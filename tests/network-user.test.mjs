@@ -48,11 +48,11 @@ function portal(storage = new MemoryStorage()) {
 
 function tenantKey(overrides = {}) {
   return {
-    user: userRecord(ids.user, { links: [{ type: "own" }], contacts: [confirmedEmail("patient@example.test")] }),
+    user: userRecord(ids.user, { type: { type: "tenant_user", logins: [{ type: "email", email: "user@example.test", since: 1_700_000_000_000 }] }, contacts: [confirmedEmail("patient@example.test")] }),
     session: {
       type: "network_user_tenant_key",
       id: keyId,
-      user_id: ids.user,
+      identity_id: ids.user,
       status: { type: "active" },
       access_token: tenantKeyToken,
     },
@@ -61,8 +61,8 @@ function tenantKey(overrides = {}) {
 }
 
 const me = {
-  account_id: ids.account,
-  logins: [{ type: "user_email", email: "patient@example.test", language: "bs", since: 1 }],
+  identity_id: ids.member,
+  logins: [{ type: "email", email: "patient@example.test", language: "bs", since: 1 }],
   session: { id: signInId, reach: { type: "network" }, signed_in_with: { type: "email", email: "patient@example.test" }, authenticated_at: 1, access_expires_at: 2, refresh_expires_at: 3 },
 };
 
@@ -105,7 +105,7 @@ test("a signed-in network user reads itself and changes its logins and linked te
   const calls = recordFetch(context, (call) => {
     if (call.path === `${base}/tenants` && call.method === "GET") return { items: [{ tenant_id: ids.tenant, name: "Klinika" }], cursor: null };
     if (call.path.endsWith("/keys") || call.path.endsWith("/invites/accept")) return key;
-    if (call.path.endsWith("/link")) return { removed: true };
+    if (call.path.endsWith("/login")) return { removed: true };
     if (call.path === `${base}/me` && call.method === "DELETE") return { deleted: true };
     if (call.path.endsWith("/logins/code")) return { code_expires_at: 1_700_000_600_000 };
     return me;
@@ -122,8 +122,8 @@ test("a signed-in network user reads itself and changes its logins and linked te
   assert.deepEqual(await client.tenant.openKey({ tenant_id: ids.tenant, id: keyId, visitor_token: visitorToken }), key);
   await client.tenant.openKey({ tenant_id: ids.tenant, id: keyId, visitor_token: null });
   await client.tenant.acceptInvite({ tenant_id: ids.tenant, id: keyId, code: "778899", sent_to: { type: "phone", number: "+38761222333" } });
-  assert.deepEqual(await client.tenant.removeLink({ tenant_id: ids.tenant }), { removed: true });
-  assert.deepEqual(await client.deleteAccount(), { deleted: true });
+  assert.deepEqual(await client.tenant.removeLogin({ tenant_id: ids.tenant }), { removed: true });
+  assert.deepEqual(await client.deleteMe(), { deleted: true });
   assert.equal(client.session, null);
   assert.equal(storage.getItem(storageKey), null);
   assert.equal(await client.getMe(), null);
@@ -137,7 +137,7 @@ test("a signed-in network user reads itself and changes its logins and linked te
     ["POST", `${base}/tenants/${ids.tenant}/keys`, {}, { id: keyId, visitor_token: visitorToken }],
     ["POST", `${base}/tenants/${ids.tenant}/keys`, {}, { id: keyId, visitor_token: null }],
     ["POST", `${base}/tenants/${ids.tenant}/invites/accept`, {}, { id: keyId, code: "778899", sent_to: { type: "phone", number: "+38761222333" } }],
-    ["DELETE", `${base}/tenants/${ids.tenant}/link`, {}, null],
+    ["DELETE", `${base}/tenants/${ids.tenant}/login`, {}, null],
     ["DELETE", `${base}/me`, {}, null],
   ]);
   for (const call of calls) assert.equal(call.headers.get("authorization"), `Bearer ${authToken().access_token}`);
@@ -248,7 +248,7 @@ test("useTenantKey takes only a tenant key for this tenant's user", () => {
   otherTenant.user = { ...otherTenant.user, tenant_id: ids.otherTenant };
   assert.throws(() => storefront.user.useTenantKey(otherTenant), (error) => error.code === "answer_mismatch");
   const otherUser = tenantKey();
-  otherUser.session = { ...otherUser.session, user_id: ids.otherUser };
+  otherUser.session = { ...otherUser.session, identity_id: ids.otherUser };
   assert.throws(() => storefront.user.useTenantKey(otherUser), (error) => error.code === "answer_mismatch");
   assert.equal(storefront.session.type, "visitor");
 });

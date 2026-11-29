@@ -5,7 +5,7 @@ import { disputeWithdrawnAmount, paymentAmounts, refundAmounts } from "../dist/s
 import { paymentAmounts as utilsPaymentAmounts } from "../dist/utils.js";
 import { ids } from "./helpers/arky-fixtures.mjs";
 
-const actor = { type: "account", account_id: ids.account };
+const actor = { type: "member", identity_id: ids.member };
 const eur = (amount) => ({ amount, currency: "eur" });
 
 function payment(id, amount, type) {

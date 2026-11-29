@@ -161,7 +161,7 @@ export type InvoiceContract = [
   Assert<Equal<OutsideInvoiceDocument, { type: "link"; url: string } | { type: "paper" }>>,
   Assert<Equal<OutsideCreditNoteDocument, { type: "link"; url: string } | { type: "paper" }>>,
   Assert<Equal<CorrectedInvoice, { invoice_id: string; number: string; issued_on: CalendarDate }>>,
-  Assert<Equal<CreditNoteSource, "cancellation" | "return" | "account" | "add_on_taken_off" | "system">>,
+  Assert<Equal<CreditNoteSource, "cancellation" | "return" | "member" | "add_on_taken_off" | "system">>,
   Assert<Equal<keyof InvoiceDocument, "number" | "issued_at" | "issued_on" | "order_number" | "language" | "seller" | "buyer" | "place" | "supplied" | "currency" | "pricing" | "lines" | "totals">>,
   Assert<Equal<InvoiceDocument["number"], { sequence: number; text: string }>>,
   Assert<Equal<keyof InvoiceDocument["seller"], "name" | "address" | "tax" | "footer">>,

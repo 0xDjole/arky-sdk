@@ -14,7 +14,7 @@ function meAnswer(storefront, contacts, updated_at) {
   const session = storefront.session;
   return {
     user: { ...session.user, contacts, updated_at },
-    session: { id: session.id, user_id: session.user.id, tenant_id: ids.tenant },
+    session: { id: session.id, identity_id: session.user.id, tenant_id: ids.tenant },
   };
 }
 

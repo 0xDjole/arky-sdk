@@ -2,13 +2,13 @@ import type { ApiConfig } from "../services/clientTypes";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
-  Account,
-  AddPlatformAccountParams,
-  DeletePlatformAccountParams,
-  FindPlatformAccountsParams,
-  ListedAccount,
-  ResetAccountSecondFactorParams,
-} from "../types/account";
+  Member,
+  AddPlatformMemberParams,
+  DeletePlatformMemberParams,
+  FindPlatformMembersParams,
+  ListedMember,
+  ResetMemberSecondFactorParams,
+} from "../types/member";
 import type { WebhookEventMetadata } from "../types/webhook";
 import type {
   FindStripeBillingEventsParams,
@@ -34,31 +34,31 @@ export const createPlatformApi = (apiConfig: ApiConfig) => ({
     return apiConfig.httpClient.get<WebhookEventMetadata[]>("/v1/platform/events", options);
   },
 
-  account: {
-    find(params: FindPlatformAccountsParams = {}, options?: RequestOptions): Promise<PaginatedResponse<ListedAccount>> {
-      return apiConfig.httpClient.get<PaginatedResponse<ListedAccount>>("/v1/accounts", {
+  member: {
+    find(params: FindPlatformMembersParams = {}, options?: RequestOptions): Promise<PaginatedResponse<ListedMember>> {
+      return apiConfig.httpClient.get<PaginatedResponse<ListedMember>>("/v1/members", {
         ...options, params: { ...params, access: "platform" },
       });
     },
-    getMe(options?: RequestOptions): Promise<Account> {
-      return apiConfig.httpClient.get<Account>("/v1/accounts/me/platform-admin", options);
+    getMe(options?: RequestOptions): Promise<Member> {
+      return apiConfig.httpClient.get<Member>("/v1/members/me/platform-admin", options);
     },
-    add(params: AddPlatformAccountParams, options?: RequestOptions): Promise<ListedAccount> {
-      return apiConfig.httpClient.post<ListedAccount>(
-        "/v1/accounts",
-        { id: requireId(params.id, "account"), email: params.email },
+    add(params: AddPlatformMemberParams, options?: RequestOptions): Promise<ListedMember> {
+      return apiConfig.httpClient.post<ListedMember>(
+        "/v1/members",
+        { id: requireId(params.id, "member"), email: params.email },
         options,
       );
     },
-    resetSecondFactor(params: ResetAccountSecondFactorParams, options?: RequestOptions): Promise<ListedAccount> {
-      return apiConfig.httpClient.post<ListedAccount>(
-        `/v1/accounts/${segment(requireId(params.account_id, "account"))}/second-factor/reset`,
+    resetSecondFactor(params: ResetMemberSecondFactorParams, options?: RequestOptions): Promise<ListedMember> {
+      return apiConfig.httpClient.post<ListedMember>(
+        `/v1/members/${segment(requireId(params.identity_id, "member"))}/second-factor/reset`,
         undefined,
         options,
       );
     },
-    delete(params: DeletePlatformAccountParams, options?: RequestOptions): Promise<ListedAccount> {
-      return apiConfig.httpClient.delete<ListedAccount>(`/v1/accounts/${segment(requireId(params.account_id, "account"))}`, options);
+    delete(params: DeletePlatformMemberParams, options?: RequestOptions): Promise<ListedMember> {
+      return apiConfig.httpClient.delete<ListedMember>(`/v1/members/${segment(requireId(params.identity_id, "member"))}`, options);
     },
   },
 

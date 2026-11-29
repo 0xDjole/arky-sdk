@@ -16,7 +16,7 @@ const deviceToken = `arky_fd_${"d".repeat(43)}`;
 const apiUrl = "https://api.example.test";
 
 function admin() {
-  return createAdmin({ apiUrl, accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 function device(type = { type: "ofs_box", uid: "AB12CD34", environment: "production" }) {
@@ -241,7 +241,7 @@ test("the desk agent never refreshes its key: a refused key ends the call once w
 });
 
 test("the desk agent takes only a device key and an exact tenant", () => {
-  for (const token of ["", "arky_at_ttttttttttttttttttttttttttttttttttttttttttA", ` ${deviceToken}`, `${deviceToken}\n`, undefined]) {
+  for (const token of ["", "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA", ` ${deviceToken}`, `${deviceToken}\n`, undefined]) {
     assert.throws(() => createFiscalDeviceAgent({ apiUrl, tenantId, token }), {
       name: "TypeError",
       message: "A fiscal device agent needs the device token the owner created for this PC",
@@ -389,7 +389,7 @@ test("an advance receipt is read with the chain its first advance recorded: the 
 });
 
 test("hand-path receipts read in the states Arky answers: TaxCore done on another device, and a printer's hand receipt from written to printed", async (context) => {
-  const by = { account_id: ids.user, snapshot: { email: "ana@example.test", credential_type: { type: "session" } } };
+  const by = { identity_id: ids.user, snapshot: { email: "ana@example.test", credential_type: { type: "session" } } };
   const printer = (state) => ({
     ...receipt(),
     document: { type: "fbih_printer_items", lines: [{ target: { type: "booking", line_item_id: ids.line }, name: "Pregled", unit: "kom", label: "E", quantity: 1, unit_price: 5000 }], state },

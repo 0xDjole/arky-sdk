@@ -16,13 +16,13 @@ const orderReturn = {
 };
 
 function returns() {
-  return createAdmin({ apiUrl: "https://api.example.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.return;
+  return createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.return;
 }
 
 test("a buyer's return is created under the app-picked id and read through storefront routes only", async (context) => {
   const retained = { id: returnId, status: { type: "requested", destination: { type: "undecided" } } };
   const calls = recordFetch(context, (call) => call.method === "GET" && call.path === "/v1/storefront/returns" ? { items: [], cursor: "next" } : retained);
-  const store = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  const store = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
   const request = { id: returnId, type: orderReturn, destination: { type: "undecided" } };
   const before = structuredClone(request);
   assert.deepEqual(await store.eshop.return.create(request), retained);
@@ -117,7 +117,7 @@ test("a return read answers each line's product with the return, for staff and f
   assert.deepEqual(staffRead, named);
   assert.equal(staffRead.products[0].product.blocks[0].value.en, "Espresso beans");
   assert.equal(staffRead.products[1].product, null);
-  const store = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  const store = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
   assert.deepEqual(await store.eshop.return.get({ id: returnId }), named);
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [
     ["GET", `/v1/tenants/${TENANT_ID}/returns/${returnId}`],

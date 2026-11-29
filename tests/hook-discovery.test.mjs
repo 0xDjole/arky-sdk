@@ -8,7 +8,7 @@ const hookId = "1c7e3a95-6b28-4d40-8f13-9a2e5c0d7b64";
 const testId = "5d9b1f37-2a84-4c60-b3e7-8f1a6c4d0e29";
 
 function tenant() {
-  return createAdmin({ apiUrl: "https://hooks.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" }).tenant;
+  return createAdmin({ apiUrl: "https://hooks.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).tenant;
 }
 
 test("webhook discovery carries its native filters and keeps the empty-page continuation", async (context) => {
@@ -78,7 +78,7 @@ test("the webhook event list carries the ten package member events and none of t
   for (const added of ["refund.created", "refund.failed", "fulfillment.dispatched", "order_booking_item.attended", "product_variant.created", "package_item_price.deleted", "inventory_level.updated", "promotion.created", "company_location.created", "package.deleted"]) {
     assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(added), added);
   }
-  for (const retired of ["order.refunded", "fulfillment.sent", "order_booking_item.completed", "package_member.next_purchase_skipped", "tenant.created", "account.updated", "price.created", "price.updated", "price.deleted"]) {
+  for (const retired of ["order.refunded", "fulfillment.sent", "order_booking_item.completed", "package_member.next_purchase_skipped", "tenant.created", "member.updated", "price.created", "price.updated", "price.deleted"]) {
     assert.equal(WEBHOOK_UNIT_EVENT_TYPES.includes(retired), false, retired);
   }
   assert.deepEqual(WEBHOOK_UNIT_EVENT_TYPES.filter((event) => event.startsWith("subscription.")), []);

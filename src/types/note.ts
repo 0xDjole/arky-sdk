@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { AccountActor } from "./common";
+import type { MemberActor } from "./common";
 
 export type NoteTarget =
   | { type: "form_submission"; form_submission_id: string }
@@ -8,7 +8,7 @@ export type NoteTarget =
       form_submission_id: string;
       changed_at: EpochMilliseconds;
     }
-  | { type: "user"; user_id: string }
+  | { type: "user"; identity_id: string }
   | { type: "company"; company_id: string }
   | { type: "order"; order_id: string }
   | { type: "conversation"; conversation_id: string };
@@ -20,7 +20,7 @@ export interface Note {
   tenant_id: string;
   target: NoteTarget;
   body: string;
-  actor: AccountActor;
+  actor: MemberActor;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -53,7 +53,7 @@ export interface OrderNoteTarget {
 
 export interface UserNoteTarget {
   tenant_id: string;
-  user_id: string;
+  identity_id: string;
 }
 
 export interface CompanyNoteTarget {

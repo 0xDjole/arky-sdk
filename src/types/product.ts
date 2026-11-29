@@ -4,6 +4,7 @@ import type { CompanyPartyQuery, PaginatedResponse, SortDirection } from "./comm
 import type { CategoryEntry, CategoryQuery } from "./content";
 import type { PackageContext, PackageReadOptions, StorefrontPrice } from "./package";
 import type { DocumentItem } from "./invoice";
+import type { PermissionAction } from "./permission";
 
 export type ProductStatus =
   | { type: "active" }
@@ -98,6 +99,7 @@ export interface BookingService {
   user_changes: BookingUserChanges;
   tax_category_id: string;
   document_item: DocumentItem;
+  access: PermissionAction;
 }
 
 export type Weekday =
@@ -216,6 +218,7 @@ export interface BookingResource {
   updated_at: EpochMilliseconds;
   hours: BookingResourceHours;
   daily_limits: BookingResourceDailyLimit[];
+  access: PermissionAction;
 }
 
 export type DigitalAssetStatus = { type: "active" } | { type: "archived" };
@@ -253,7 +256,24 @@ export interface StorefrontProductVariant {
   price: StorefrontPrice | null;
 }
 
-export type StorefrontBookingService = BookingService & { package_item_id: string };
+export interface StorefrontBookingService {
+  id: string;
+  tenant_id: string;
+  key: string;
+  slugs: Record<string, string>;
+  blocks: Block[];
+  categories: CategoryEntry[];
+  status: BookingServiceStatus;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
+  length: Duration;
+  slot_interval: Duration;
+  booking_window: BookingWindow;
+  user_changes: BookingUserChanges;
+  tax_category_id: string;
+  document_item: DocumentItem;
+  package_item_id: string;
+}
 
 export type StorefrontBookingOffering = BookingOffering & { package_item_id: string; price: StorefrontPrice | null };
 

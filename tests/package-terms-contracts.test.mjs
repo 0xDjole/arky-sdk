@@ -35,7 +35,7 @@ test("staff own-terms review and acceptance retain quantity, each frozen product
     withdrawn: null,
   };
   const calls = recordFetch(context, () => result);
-  const api = createAdmin({ apiUrl: apiUrl, accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop
+  const api = createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop
     .packageMember;
   const terms = {
     package: {
@@ -102,12 +102,12 @@ test("buyer own-terms sends only editable accepted fields and preserves the exac
     apiUrl,
     sessionStorage: visitorStorage(),
     visitorIdentity: {
-      user_id: ids.user,
+      identity_id: ids.user,
       session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63",
     },
     ...fixedIdFactories,
     createVisitorIdentity: () => ({
-      user_id: ids.user,
+      identity_id: ids.user,
       session_id: "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14",
     }),
   }).eshop.packageMember;
@@ -158,12 +158,12 @@ test("buyer current terms reads the canonical member response with authenticatio
     apiUrl,
     sessionStorage: visitorStorage(),
     visitorIdentity: {
-      user_id: ids.user,
+      identity_id: ids.user,
       session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63",
     },
     ...fixedIdFactories,
     createVisitorIdentity: () => ({
-      user_id: ids.user,
+      identity_id: ids.user,
       session_id: "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14",
     }),
   }).eshop.packageMember;
@@ -204,12 +204,12 @@ test("sale and accepted Product choices keep exact package and current member re
     apiUrl,
     sessionStorage: visitorStorage(),
     visitorIdentity: {
-      user_id: ids.user,
+      identity_id: ids.user,
       session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63",
     },
     ...fixedIdFactories,
     createVisitorIdentity: () => ({
-      user_id: ids.user,
+      identity_id: ids.user,
       session_id: "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14",
     }),
   });
@@ -288,12 +288,12 @@ test("member delivery options preserve proposed terms and exact authenticated ve
     apiUrl,
     sessionStorage: visitorStorage(),
     visitorIdentity: {
-      user_id: ids.user,
+      identity_id: ids.user,
       session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63",
     },
     ...fixedIdFactories,
     createVisitorIdentity: () => ({
-      user_id: ids.user,
+      identity_id: ids.user,
       session_id: "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14",
     }),
   }).eshop.packageMember;
@@ -374,12 +374,12 @@ test("a switch's new delivery lists its rates through the switch delivery option
     apiUrl,
     sessionStorage: visitorStorage(),
     visitorIdentity: {
-      user_id: ids.user,
+      identity_id: ids.user,
       session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63",
     },
     ...fixedIdFactories,
     createVisitorIdentity: () => ({
-      user_id: ids.user,
+      identity_id: ids.user,
       session_id: "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14",
     }),
   }).eshop.packageMember;

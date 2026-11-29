@@ -119,7 +119,7 @@ function bookingLine() {
     booking_service_id: serviceId,
     booking_resource_id: resourceId,
     tenant_location_id: locationId,
-    user_id: ids.user,
+    identity_id: ids.user,
     interval: { from: 1_800_000_000_000, to: 1_800_003_600_000 },
     total_interval: { from: 1_800_000_000_000, to: 1_800_007_200_000 },
     capacity_intervals: [{ from: 1_800_000_000_000, to: 1_800_003_600_000 }],
@@ -154,19 +154,19 @@ function order() {
     id: ids.order,
     number: "1001",
     tenant_id: tenantId,
-    source: { type: "cart", cart_id: ids.cart, placed_by: { type: "user", user_id: ids.user, user_session_id: ids.session } },
-    user_id: ids.user,
+    source: { type: "cart", cart_id: ids.cart, placed_by: { type: "user", identity_id: ids.user, user_session_id: ids.session } },
+    identity_id: ids.user,
     line_items: [bookingLine()],
     updated_at: 2,
   };
 }
 
 function storefront(options = {}) {
-  return createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage(), ...options });
+  return createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage(), ...options });
 }
 
 function store(options = {}) {
-  return initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", sessionStorage: visitorStorage(), ...options });
+  return initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", sessionStorage: visitorStorage(), ...options });
 }
 
 test("Admin resource discovery preserves bounded opaque continuation and ordered filters, and the storefront only reads one resource", async (context) => {
@@ -176,7 +176,7 @@ test("Admin resource discovery preserves bounded opaque continuation and ordered
     calls.push({ url: new URL(url), method: init.method, body: init.body });
     return jsonResponse(calls.length === 1 ? { items: [], cursor } : { items: [bookingResource()], cursor: null });
   });
-  const admin = createAdmin({ apiUrl: apiUrl, accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const admin = createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
   const filters = {
     query: "room", status: "active", limit: 1,
     sort_field: "key", sort_direction: "desc", created_at_from: 0, created_at_to: 10,
@@ -211,7 +211,7 @@ test("Admin booking runtime creates service, resource and offering under app-pic
     if (path.endsWith("/booking-offerings")) return jsonResponse(bookingOffering());
     return jsonResponse(order());
   });
-  const admin = createAdmin({ apiUrl: apiUrl, accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const admin = createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
   const { id: _serviceId, tenant_id: _serviceTenant, created_at: _serviceCreated, updated_at: _serviceUpdated, ...serviceFields } = bookingService();
   const service = { id: serviceId, ...serviceFields };
   const { id: _resourceId, tenant_id: _resourceTenant, created_at: _resourceCreated, updated_at: _resourceUpdated, ...resourceFields } = bookingResource();
@@ -344,8 +344,8 @@ test("booking cancellation resends the caller's credit id after an uncertain res
     if (calls.length % 2 === 1) return jsonResponse({ message: "Response unavailable", status_code: 503 }, 503);
     return jsonResponse(order());
   });
-  const admin = createAdmin({ apiUrl: apiUrl, accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
-  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "bih", sessionStorage: visitorStorage() });
+  const admin = createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "bih", sessionStorage: visitorStorage() });
   for (const [client, target] of [[admin, { tenant_id: tenantId }], [storefront, {}]]) {
     const request = { ...target, order_id: "order/booking", order_booking_item_id: "item/booking", credit_id: creditId, expected_updated_at: 9 };
     await assert.rejects(client.eshop.order.cancelBookingItem(request), (error) => error.statusCode === 503);
@@ -640,7 +640,7 @@ test("a booking offering sends its resources, times, branches, hours and add-ons
     calls.push({ url: new URL(url), method: init.method || "GET", body: init.body ? JSON.parse(String(init.body)) : null });
     return jsonResponse(bookingOffering());
   });
-  const admin = createAdmin({ apiUrl: apiUrl, accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const admin = createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
   const { id: _id, tenant_id: _tenant, status: _status, created_at: _created, updated_at: _updated, ...fields } = bookingOffering();
   const created = await admin.eshop.bookingOffering.create({ tenant_id: tenantId, id: offeringId, ...fields, status: { type: "active" } });
   assert.deepEqual(created.locations, { type: "ids", tenant_location_ids: [locationId] });
@@ -667,7 +667,7 @@ test("staff change a booking line through one update route and take an add-on of
     calls.push({ url: new URL(url), method: init.method || "GET", body: init.body ? JSON.parse(String(init.body)) : null });
     return jsonResponse(order());
   });
-  const admin = createAdmin({ apiUrl: apiUrl, accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const admin = createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
   const target = { tenant_id: tenantId, order_id: ids.order, order_booking_item_id: lineId };
   const updates = [
     { type: "start", starts_at: 1_800_000_000_000 },
@@ -713,7 +713,7 @@ test("staff read booking offerings by ids and Tito pages of a service's or a res
     calls.push({ url: new URL(url), method: init.method ?? "GET" });
     return jsonResponse({ items: [], cursor: null });
   });
-  const admin = createAdmin({ apiUrl, accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop;
+  const admin = createAdmin({ apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop;
   const categoryId = "11a3c5e7-9b2d-4f68-8a0c-2e4f6a8c0b1d";
   await admin.bookingOffering.find({ tenant_id: tenantId, ids: [offeringId, addOnOfferingId] });
   await admin.bookingOffering.findByService({ tenant_id: tenantId, booking_service_id: serviceId, limit: 100 });
@@ -745,7 +745,7 @@ test("a storefront reads several booking offerings, or several resources beside 
     calls.push({ url: new URL(url), method: init.method ?? "GET" });
     return jsonResponse({ items: [], cursor: null });
   });
-  const shop = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: ids.user, session_id: ids.session }, ...fixedIdFactories, apiUrl });
+  const shop = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: ids.user, session_id: ids.session }, ...fixedIdFactories, apiUrl });
   assert.deepEqual(await shop.eshop.bookingOffering.findByIds({ ids: [offeringId], package_id: ids.package, include_price: true }), { items: [], cursor: null });
   await shop.eshop.bookingResource.findByIds({ ids: [resourceId], offering_id: offeringId, package_id: ids.package, company_id: ids.company });
   assert.deepEqual(calls.map(({ method, url }) => [method, url.pathname, Object.fromEntries(url.searchParams)]), [

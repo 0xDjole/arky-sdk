@@ -35,8 +35,8 @@ function browserStorage(context, storage) {
 function adminSession() {
   return {
     id: sessionId,
-    access_token: "account-access",
-    refresh_token: "account-refresh",
+    access_token: "member-access",
+    refresh_token: "member-refresh",
     email: "operator@example.test",
   };
 }
@@ -56,11 +56,12 @@ function refreshedSession(now) {
 
 function userSession(instant) {
   return {
-    version: 5,
+    version: 6,
+    guardian_key: null,
     user: {
       id: "user-time",
       tenant_id: tenantId,
-      links: [],
+      type: { type: "tenant_anonymous_user" },
       name: null,
       contacts: [],
       addresses: [],
@@ -72,7 +73,7 @@ function userSession(instant) {
     },
     session: {
       id: "session-time",
-      user_id: "user-time",
+      identity_id: "user-time",
       type: "visitor",
       token: "user_visitor_time",
       status: { type: "active" },
@@ -83,7 +84,7 @@ function userSession(instant) {
 
 function userKey() {
   let key;
-  createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories,
+  createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories,
     apiUrl,
     sessionStorage: {
       getItem(value) { key = value; return null; },
@@ -91,7 +92,7 @@ function userKey() {
       removeItem() {},
     },
   });
-  assert.match(key, /^arky_user_session:v5:/);
+  assert.match(key, /^arky_user_session:v6:/);
   return key;
 }
 
@@ -100,13 +101,13 @@ test("auth cutover ignores old-unit namespaces without changing durable effect r
   browserStorage(context, storage);
   storage.seed("arky_admin_session", JSON.stringify(adminSession()));
   storage.seed("arky_admin_session:v2", JSON.stringify({ version: 2, session: adminSession() }));
-  storage.seed(userKey().replace(":v5:", ":v4:"), JSON.stringify({ ...userSession(1_700_000_000), version: 4 }));
+  storage.seed(userKey().replace(":v6:", ":v5:"), JSON.stringify({ ...userSession(1_700_000_000), version: 5 }));
   const durableKey = "arky:cart-checkout:v6:pending-request";
   storage.seed(durableKey, JSON.stringify({ requestId: "frozen-id", payload: { amount: 200 } }));
   const before = [...storage.values];
   context.mock.method(globalThis, "fetch", () => { throw new Error("No network during initialization"); });
   const admin = createAdmin({ apiUrl: apiUrl });
-  const user = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
+  const user = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
   assert.equal(admin.session, null);
   assert.equal(user.session, null);
   assert.deepEqual([...storage.values], before);
@@ -119,7 +120,7 @@ test("new auth storage preserves signed and early-epoch milliseconds without gue
   for (const instant of [-1, 0, 1, 1_700_000_000, knownInstant]) {
     const record = userSession(instant);
     storage.seed(key, JSON.stringify(record));
-    const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
+    const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
     assert.equal(storefront.session.user.created_at, instant);
     assert.equal(JSON.parse(storage.getItem(key)).session.expires_at, instant);
   }
@@ -131,13 +132,13 @@ test("new auth storage rejects wrong envelopes and non-integer or unsafe instant
   const key = userKey();
   for (const instant of [0.5, -0.5, Number.MAX_SAFE_INTEGER + 1, "1704164645678", null]) {
     storage.seed(key, JSON.stringify(userSession(instant)));
-    assert.equal(createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage }).session, null);
+    assert.equal(createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage }).session, null);
   }
   for (const version of [undefined, 1, 2, 3, 4]) {
     storage.seed(adminKey, JSON.stringify({ version, session: adminSession() }));
     storage.seed(key, JSON.stringify({ ...userSession(knownInstant), version }));
     assert.equal(createAdmin({ apiUrl: apiUrl }).session, null);
-    assert.equal(createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage }).session, null);
+    assert.equal(createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage }).session, null);
   }
   for (const id of [undefined, "", "session-time", sessionId.toUpperCase()]) {
     storage.seed(adminKey, JSON.stringify({ ...adminSession(), id }));
@@ -187,7 +188,7 @@ test("request duration uses monotonic milliseconds independently of wall-clock m
     wallClock -= 60_000;
     return jsonResponse({ id: "tenant" });
   });
-  const admin = createAdmin({ apiUrl: apiUrl, accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const admin = createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
   let duration;
   await admin.tenant.update({ id: tenantId, expected_updated_at: knownInstant, name: "Time contract" }, { onSuccess(result) { duration = result.duration_ms; } });
   assert.equal(duration, 7.25);

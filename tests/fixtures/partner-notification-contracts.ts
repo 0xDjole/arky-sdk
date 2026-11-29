@@ -68,7 +68,7 @@ export type PartnerNotificationContracts = [
   Assert<Equal<Awaited<ReturnType<Admin["eshop"]["minimumProgress"]["get"]>>, MinimumProgress>>,
   Assert<Equal<Parameters<Shop["eshop"]["minimumProgress"]["get"]>[0], StorefrontGetMinimumProgressParams>>,
   Assert<Equal<Awaited<ReturnType<Shop["eshop"]["minimumProgress"]["get"]>>, MinimumProgress>>,
-  Assert<Equal<StorefrontGetMinimumProgressParams, { user_id: string; company_id?: never; company_location_id?: never } | { user_id?: never; company_id: string; company_location_id?: never } | { user_id?: never; company_id?: never; company_location_id: string }>>,
+  Assert<Equal<StorefrontGetMinimumProgressParams, { identity_id: string; company_id?: never; company_location_id?: never } | { identity_id?: never; company_id: string; company_location_id?: never } | { identity_id?: never; company_id?: never; company_location_id: string }>>,
   Assert<Equal<MinimumProgress["party"], CommerceParty>>,
   Assert<Equal<keyof MinimumProgressMonth, "month" | "timezone" | "starts_at" | "ends_at" | "package_member_id" | "progress">>,
   Assert<Equal<MinimumProgressMonth["month"], CalendarMonth>>,

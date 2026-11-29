@@ -47,7 +47,7 @@ function gate() {
 const scope = { buyer: userBuyer, package_id: ids.package };
 
 function storeWithCart(options = {}) {
-  const store = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", market: "market-a", sessionStorage: visitorStorage(), ...options });
+  const store = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", market: "market-a", sessionStorage: visitorStorage(), ...options });
   const cart = store.eshop.cart(scope);
   cart.cart.set(cartRecord({ line_items: [productLine] }));
   return { store, cart };
@@ -121,7 +121,7 @@ test("a market change clears the selected cart view, and a late read for the old
     await reads.get(id).waiting;
     return cartRecord({ id });
   });
-  const store = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", market: "market-a", sessionStorage: visitorStorage() });
+  const store = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", market: "market-a", sessionStorage: visitorStorage() });
   const cart = store.eshop.cart(scope);
   await cart.create({ id: ids.cart });
   store.setContext({ market: "market-b" });
@@ -175,7 +175,7 @@ for (const change of ["buyer", "language"]) {
     const pending = cart.quote();
     const rejected = assert.rejects(pending, change === "buyer" ? /changed during the cart operation/ : /language changed while quoting/);
     await quote.started;
-    if (change === "buyer") await store.user.identify({ user_id: ids.otherUser, session_id: ids.otherSession });
+    if (change === "buyer") await store.user.identify({ identity_id: ids.otherUser, session_id: ids.otherSession });
     else store.setContext({ locale: "de" });
     quote.release();
     await rejected;
@@ -203,7 +203,7 @@ test("a buyer or market change leaves an unresolved checkout request byte for by
     assert.equal(call.path, "/v1/storefront/carts/accept");
     throw new TypeError("response lost");
   });
-  const store = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", market: "market-a", sessionStorage: visitorStorage() });
+  const store = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", market: "market-a", sessionStorage: visitorStorage() });
   const scoped = store.eshop.cart(scope);
   const request = checkoutRequest();
   await store.client.eshop.cart.retainCheckout({ ...request, scope });
@@ -214,7 +214,7 @@ test("a buyer or market change leaves an unresolved checkout request byte for by
   const retained = durable.getItem(key);
   assert.ok(retained);
   store.setContext({ market: "market-b" });
-  await store.user.identify({ user_id: ids.otherUser, session_id: ids.otherSession });
+  await store.user.identify({ identity_id: ids.otherUser, session_id: ids.otherSession });
   assert.equal(scoped.cart.get(), null);
   assert.equal(durable.getItem(key), retained);
   assert.equal(await store.eshop.cart(scope).pendingCheckout(), null);

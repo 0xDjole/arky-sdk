@@ -10,12 +10,12 @@ const ENTRY_ID = "3d5f7b9c-1e2a-4b4d-8f6c-8e0a2c4e6f7b";
 const storefrontIdentity = { tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" };
 
 function admin() {
-  return createAdmin({ apiUrl: "https://content-contract.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: "https://content-contract.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 test("Collection discovery retains native filters and empty-page continuation", async (context) => {
   const calls = [];
-  const collection = { id: COLLECTION_ID, tenant_id: TENANT_ID, key: "guides", schema: [], blocks: [], status: { type: "archived" }, created_at: 1, updated_at: 2 };
+  const collection = { id: COLLECTION_ID, tenant_id: TENANT_ID, key: "guides", schema: [], blocks: [], status: { type: "archived" }, created_at: 1, updated_at: 2, access: "write" };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ url: new URL(url), method: init.method, body: init.body });
     return new Response(JSON.stringify(calls.length === 1 ? { items: [], cursor: "next:+/=" } : { items: [collection], cursor: null }), { headers: { "content-type": "application/json" } });
@@ -43,7 +43,7 @@ test("Collection discovery retains native filters and empty-page continuation", 
 test("Collection writes carry the app-picked id, typed schema and tagged editorial status with the version", async (context) => {
   const calls = [];
   const schema = [{ id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d", key: "heading", type: { type: "localized_text", required: true } }];
-  const collection = { id: COLLECTION_ID, tenant_id: TENANT_ID, key: "guides", schema, blocks: [], status: { type: "active" }, created_at: 1, updated_at: 1 };
+  const collection = { id: COLLECTION_ID, tenant_id: TENANT_ID, key: "guides", schema, blocks: [], status: { type: "active" }, created_at: 1, updated_at: 1, access: "write" };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     const body = init.body ? JSON.parse(init.body) : undefined;
     calls.push({ url: new URL(url), method: init.method, body });
@@ -97,13 +97,13 @@ test("Entry discovery preserves Block predicates, native ordering and opaque con
     return new Response(JSON.stringify({ items: [], cursor: "entry:+/=" }), { headers: { "content-type": "application/json" } });
   });
   const filters = {
-    collection_id: COLLECTION_ID, query: "heading", key: "guide",
-    filters: [{ type: "localized_text", key: "heading", locale: "en", values: ["Exact title"] }],
+    collection_id: COLLECTION_ID, query: "heading",
+    filters: [{ type: "localized_text", key: "heading", locale: "en", values: ["Exact title"] }, { type: "identity", key: "patient", identity_ids: [ENTRY_ID] }],
     sort_field: "key", sort_direction: "desc", limit: 0,
   };
   for (const [client, target] of [
     [admin(), { tenant_id: TENANT_ID, status: "active" }],
-    [createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl: "https://entry.test", locale: "en", market: "market-contract", sessionStorage: new SessionStorage() }), {}],
+    [createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl: "https://entry.test", locale: "en", market: "market-contract", sessionStorage: new SessionStorage() }), {}],
   ]) {
     const page = await client.content.entry.find({ ...target, ...filters });
     assert.deepEqual(page, { items: [], cursor: "entry:+/=" });
@@ -127,37 +127,43 @@ test("Entry discovery preserves Block predicates, native ordering and opaque con
   assert.equal(calls[2].url.pathname, "/v1/storefront/entries");
 });
 
-test("entry slug lookups name their collection; Admin names the language and the storefront sends it only as X-Arky-Locale", async (context) => {
+test("an entry is read by its key or its slug within its collection, and the site's slug read names the language only as X-Arky-Locale", async (context) => {
   const calls = [];
-  const entry = { id: ENTRY_ID, tenant_id: TENANT_ID, collection_id: COLLECTION_ID, key: "guide", slugs: { bs: "vodic", en: "guide" }, blocks: [], status: { type: "active" }, created_at: 1, updated_at: 1 };
-  let items = [entry];
+  const slug = { type: "slug", id: "b1b1b1b1-0000-4000-8000-000000000001", key: "slug", value: { bs: "vodic", en: "guide" } };
+  const entry = { id: ENTRY_ID, tenant_id: TENANT_ID, collection_id: COLLECTION_ID, key: "guide", blocks: [slug], created_at: 1, updated_at: 1 };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ url: new URL(url), headers: new Headers(init.headers) });
-    return new Response(JSON.stringify({ items, cursor: null }), { headers: { "content-type": "application/json" } });
+    return new Response(JSON.stringify(entry), { headers: { "content-type": "application/json" } });
   });
-  assert.deepEqual(await admin().content.entry.find({ tenant_id: TENANT_ID, collection_id: COLLECTION_ID, slug: "vodic", language: "bs" }), { items: [entry], cursor: null });
-  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl: "https://entry.test", locale: "bs", sessionStorage: new SessionStorage() });
-  assert.deepEqual(await storefront.content.entry.find({ collection_id: COLLECTION_ID, slug: "vodic" }), { items: [entry], cursor: null });
-  items = [];
-  assert.deepEqual(await storefront.content.entry.find({ collection_id: COLLECTION_ID, slug: "missing" }), { items: [], cursor: null });
-  assert.deepEqual(Object.fromEntries(calls[0].url.searchParams), { collection_id: COLLECTION_ID, slug: "vodic", language: "bs" });
-  assert.deepEqual(Object.fromEntries(calls[1].url.searchParams), { collection_id: COLLECTION_ID, slug: "vodic" });
-  assert.equal(calls[1].url.pathname, "/v1/storefront/entries");
-  assert.equal(calls[1].headers.get("x-arky-locale"), "bs");
-  assert.equal(calls[0].headers.has("x-arky-locale"), false);
+  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl: "https://entry.test", locale: "bs", sessionStorage: new SessionStorage() });
+  assert.deepEqual(await storefront.content.entry.getBySlug({ collection_id: COLLECTION_ID, slug: "vodic" }), entry);
+  assert.deepEqual(await storefront.content.entry.getByKey({ collection_id: COLLECTION_ID, key: "guide" }), entry);
+  assert.deepEqual(await admin().content.entry.getByKey({ tenant_id: TENANT_ID, collection_id: COLLECTION_ID, key: "guide" }), entry);
+  assert.deepEqual(calls.map(({ url }) => [url.pathname, Object.fromEntries(url.searchParams)]), [
+    ["/v1/storefront/entries/by-slug/vodic", { collection_id: COLLECTION_ID }],
+    ["/v1/storefront/entries/by-key/guide", { collection_id: COLLECTION_ID }],
+    [`/v1/tenants/${TENANT_ID}/entries/by-key/guide`, { collection_id: COLLECTION_ID }],
+  ]);
+  assert.equal(calls[0].headers.get("x-arky-locale"), "bs");
+  assert.equal(calls[2].headers.has("x-arky-locale"), false);
+  for (const collection_id of [undefined, "guides"]) {
+    await assert.rejects(async () => storefront.content.entry.getBySlug({ collection_id, slug: "vodic" }), TypeError);
+  }
+  assert.equal(calls.length, 3);
 });
 
-test("Entry writes use the app-picked id, slugs per language, tagged status and exact id batches without list cursors", async (context) => {
+test("Entry writes use the app-picked id, keep a slug in its block, and send tagged status and exact id batches without list cursors", async (context) => {
   const calls = [];
-  const entry = { id: ENTRY_ID, collection_id: COLLECTION_ID, tenant_id: TENANT_ID, key: "guide", slugs: { en: "guide" }, blocks: [], status: { type: "draft" }, created_at: 1, updated_at: 1 };
+  const blocks = [{ type: "slug", id: "b1b1b1b1-0000-4000-8000-000000000001", key: "slug", value: { en: "guide" } }];
+  const entry = { id: ENTRY_ID, collection_id: COLLECTION_ID, tenant_id: TENANT_ID, key: "guide", blocks, status: { type: "draft" }, created_at: 1, updated_at: 1, validation_errors: [], access: "write" };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ url: new URL(url), method: init.method, body: init.body ? JSON.parse(init.body) : undefined });
     if (init.method === "DELETE") return new Response(JSON.stringify({ deleted: true }), { headers: { "content-type": "application/json" } });
     return new Response(JSON.stringify(init.method === "GET" ? { items: [entry], cursor: null } : entry), { headers: { "content-type": "application/json" } });
   });
   const api = admin().content.entry;
-  await api.create({ tenant_id: TENANT_ID, id: ENTRY_ID, collection_id: COLLECTION_ID, key: "guide", slugs: { en: "guide" }, blocks: [] });
-  assert.deepEqual(calls[0].body, { id: ENTRY_ID, collection_id: COLLECTION_ID, key: "guide", slugs: { en: "guide" }, blocks: [] });
+  await api.create({ tenant_id: TENANT_ID, id: ENTRY_ID, collection_id: COLLECTION_ID, key: "guide", blocks });
+  assert.deepEqual(calls[0].body, { id: ENTRY_ID, collection_id: COLLECTION_ID, key: "guide", blocks });
   assert.deepEqual((await api.update({ tenant_id: TENANT_ID, id: ENTRY_ID, expected_updated_at: 1, status: { type: "draft" } })).status, { type: "draft" });
   assert.equal(calls[1].url.pathname, `/v1/tenants/${TENANT_ID}/entries/${ENTRY_ID}`);
   assert.deepEqual(calls[1].body, { expected_updated_at: 1, status: { type: "draft" } });
@@ -168,6 +174,6 @@ test("Entry writes use the app-picked id, slugs per language, tagged status and 
   assert.equal(calls[2].url.searchParams.has("collection_id"), false);
   assert.deepEqual(await api.delete({ tenant_id: TENANT_ID, id: ENTRY_ID, expected_updated_at: 2 }), { deleted: true });
   assert.equal(calls[3].url.search, "?expected_updated_at=2");
-  await assert.rejects(async () => api.create({ tenant_id: TENANT_ID, id: "guide", collection_id: COLLECTION_ID, key: "guide", slugs: {}, blocks: [] }), TypeError);
+  await assert.rejects(async () => api.create({ tenant_id: TENANT_ID, id: "guide", collection_id: COLLECTION_ID, key: "guide", blocks: [] }), TypeError);
   assert.equal(calls.length, 4);
 });

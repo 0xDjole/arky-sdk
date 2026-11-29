@@ -71,6 +71,18 @@ export interface ProductBlock extends BlockBase {
   value: string | null;
 }
 
+export interface IdentityBlock extends BlockBase {
+  type: "identity";
+  value: string | null;
+}
+
+export type LocalizedSlugs = Record<string, string>;
+
+export interface SlugBlock extends BlockBase {
+  type: "slug";
+  value: LocalizedSlugs;
+}
+
 export interface ArrayBlock extends BlockBase {
   type: "array";
   value: Block[];
@@ -95,6 +107,8 @@ export type Block =
   | EntryBlock
   | FormBlock
   | ProductBlock
+  | IdentityBlock
+  | SlugBlock
   | ArrayBlock
   | ObjectBlock;
 
@@ -103,6 +117,8 @@ export type BlockType = Block["type"];
 export type CollectionFilter =
   | { type: "all" }
   | { type: "ids"; collection_ids: string[] };
+
+export type IdentityFieldDelete = { type: "delete_entry" } | { type: "clear" };
 
 export interface BlockSchema {
   id: string;
@@ -136,6 +152,8 @@ export type BlockSchemaType =
   | { type: "entry"; required: boolean; collections: CollectionFilter }
   | { type: "form"; required: boolean }
   | { type: "product"; required: boolean }
+  | { type: "identity"; required: boolean; on_delete: IdentityFieldDelete }
+  | { type: "slug"; required: boolean }
   | {
       type: "array";
       items: BlockSchema[];
@@ -162,4 +180,5 @@ export type BlockQuery =
   | { type: "number"; key: string; operation: BlockQueryOperation; value: number }
   | { type: "boolean"; key: string; value: boolean }
   | { type: "date"; key: string; operation: BlockQueryOperation; value: CalendarDate }
-  | { type: "date_time"; key: string; operation: BlockQueryOperation; value: EpochMilliseconds };
+  | { type: "date_time"; key: string; operation: BlockQueryOperation; value: EpochMilliseconds }
+  | { type: "identity"; key: string; identity_ids: string[] };

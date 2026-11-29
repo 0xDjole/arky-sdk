@@ -160,7 +160,7 @@ export interface CorrectedInvoice {
   issued_on: CalendarDate;
 }
 
-export type CreditNoteSource = "cancellation" | "return" | "account" | "add_on_taken_off" | "system";
+export type CreditNoteSource = "cancellation" | "return" | "member" | "add_on_taken_off" | "system";
 
 export type OutsideInvoiceDocument =
   | { type: "link"; url: string }

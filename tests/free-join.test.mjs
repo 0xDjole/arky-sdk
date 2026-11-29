@@ -94,7 +94,7 @@ function joinServer(context, { loseAccept = false, packageRecord = freePackage()
       }
       return placedAcceptance({ order_id: call.body.order_id });
     }
-    if (call.path === `/v1/storefront/orders/${ids.order}`) return placedOrder({ source: { type: "cart", cart_id: cart.id, placed_by: { type: "user", user_id: ids.user, user_session_id: ids.session } } });
+    if (call.path === `/v1/storefront/orders/${ids.order}`) return placedOrder({ source: { type: "cart", cart_id: cart.id, placed_by: { type: "user", identity_id: ids.user, user_session_id: ids.session } } });
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
 }
@@ -162,7 +162,7 @@ test("a sign-up kept for another market is dropped, so a retry there never repla
     if (call.path.endsWith("/package-items")) return cartRecord({ id: factoryId(3), market_id: ids.otherTenant, line_items: [{ type: "package", ...call.body.package, deliveries: [] }] });
     if (call.path.endsWith("/quote")) return quoteRecord({ cart_id: factoryId(3), totals: { subtotal: 0, delivery: 0, discount: 0, tax: 0, total: 0 }, lines: [{ type: "package" }] });
     if (call.path === "/v1/storefront/carts/accept") return placedAcceptance({ order_id: call.body.order_id });
-    if (call.path === `/v1/storefront/orders/${ids.otherOrder}`) return placedOrder({ id: ids.otherOrder, source: { type: "cart", cart_id: factoryId(3), placed_by: { type: "user", user_id: ids.user, user_session_id: ids.session } } });
+    if (call.path === `/v1/storefront/orders/${ids.otherOrder}`) return placedOrder({ id: ids.otherOrder, source: { type: "cart", cart_id: factoryId(3), placed_by: { type: "user", identity_id: ids.user, user_session_id: ids.session } } });
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   }, { answerMarkets: false });
   api.setContext({ market: "at" });
@@ -223,13 +223,13 @@ test("newsletter.requestCode skips a code for the signed-in address and signs ou
     if (call.path === "/v1/storefront/user/logout") return new Response(null, { status: 204 });
     if (call.path === "/v1/storefront/user/identify") return sessionResult(ids.otherUser, visitorSession(ids.otherUser, ids.otherSession));
     if (call.path === "/v1/storefront/user/request-code") {
-      return { user: userRecord(ids.otherUser), session: { id: ids.otherSession, tenant_id: ids.tenant, user_id: ids.otherUser }, code: { issued_at: 1, expires_at: 2 } };
+      return { user: userRecord(ids.otherUser), session: { id: ids.otherSession, tenant_id: ids.tenant, identity_id: ids.otherUser }, code: { issued_at: 1, expires_at: 2 } };
     }
     throw new Error(`Unexpected request ${call.path}`);
   });
   const api = createStorefront(storefrontIdentity, {
     ...idFactories,
-    createVisitorIdentity: () => ({ user_id: ids.otherUser, session_id: ids.otherSession }),
+    createVisitorIdentity: () => ({ identity_id: ids.otherUser, session_id: ids.otherSession }),
     createId: idSequence(factoryId(4)),
     apiUrl,
     locale: "en",
@@ -253,7 +253,7 @@ test("newsletter.requestCode skips the code for a phone sign-in's own confirmed 
   });
   const signedIn = sessionResult(ids.user, phoneSession());
   signedIn.user.contacts = [...signedIn.user.contacts, confirmedEmail("reader@example.test", "bs")];
-  const api = client(new SessionStorage(JSON.stringify({ version: 5, ...signedIn })));
+  const api = client(new SessionStorage(JSON.stringify({ version: 6, guardian_key: null, ...signedIn })));
   assert.deepEqual(await api.newsletter.requestCode({ contact: { email: " Reader@Example.test ", language: "en" } }), { type: "verified" });
   assert.equal(calls.length, 0);
   assert.deepEqual(api.session.signed_in_with, { type: "phone", number: "+38761222333" });
@@ -290,7 +290,7 @@ test("newsletter.join verifies the code, checks the address and joins in the cal
 function signedInWithLanguage(language) {
   const signedIn = sessionResult(ids.user, emailSession());
   signedIn.user.contacts = [confirmedEmail(verifiedEmail, language)];
-  return new SessionStorage(JSON.stringify({ version: 5, ...signedIn }));
+  return new SessionStorage(JSON.stringify({ version: 6, guardian_key: null, ...signedIn }));
 }
 
 test("a free sign-up names the Order contact in the caller's language, not the language the verified contact saved", async (context) => {
@@ -308,7 +308,7 @@ test("a free join needs a sign-in by an email the user confirmed, so a phone sig
   const byPhone = new SessionStorage(storedSession(ids.user, phoneSession()));
   const unconfirmed = sessionResult(ids.user, emailSession());
   unconfirmed.user.contacts = [{ type: "unconfirmed_email", email: verifiedEmail, language: "en" }];
-  const notConfirmed = new SessionStorage(JSON.stringify({ version: 5, ...unconfirmed }));
+  const notConfirmed = new SessionStorage(JSON.stringify({ version: 6, guardian_key: null, ...unconfirmed }));
   for (const storage of [byPhone, notConfirmed]) {
     await assert.rejects(client(storage).eshop.package.joinFree({ key: "newsletter", package_id: ids.package, language: "en" }), (error) => {
       assert.ok(error instanceof PackageJoinError);

@@ -48,7 +48,7 @@ const companyTax = { type: "standard", registrations: [{ country: "BA", region: 
 const rate = { numerator: 17, denominator: 100 };
 
 function admin() {
-  return createAdmin({ apiUrl: "https://api.example.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 function unissued(id = invoiceId) {
@@ -123,7 +123,7 @@ test("invoices are listed for an order or the whole tenant and read with their f
     ["GET", base, { limit: "50", cursor }, null],
     ["GET", `${base}/${invoiceId}`, {}, null],
   ]);
-  for (const call of calls) assert.equal(call.headers.get("authorization"), "Bearer arky_at_ttttttttttttttttttttttttttttttttttttttttttA");
+  for (const call of calls) assert.equal(call.headers.get("authorization"), "Bearer arky_mt_ttttttttttttttttttttttttttttttttttttttttttA");
 });
 
 test("an Order is issued to the order's buyer or a buyer staff name, with a memo or none", async (context) => {

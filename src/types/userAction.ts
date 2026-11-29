@@ -1,9 +1,9 @@
 import type { EpochMilliseconds } from "./time";
-import type { AccountActor } from "./common";
+import type { MemberActor } from "./common";
 
 export type UserActionOrigin =
   | { type: "storefront"; user_session_id: string }
-  | { type: "account"; actor: AccountActor }
+  | { type: "member"; actor: MemberActor }
   | { type: "system" };
 
 export type UserActionType =
@@ -36,7 +36,7 @@ export const TYPED_USER_ACTION_KEYS = [
 export interface UserAction {
   id: string;
   tenant_id: string;
-  user_id: string;
+  identity_id: string;
   origin: UserActionOrigin;
   type: UserActionType;
   occurred_at: EpochMilliseconds;
@@ -44,7 +44,7 @@ export interface UserAction {
 
 export interface FindUserActionsParams {
   tenant_id: string;
-  user_id?: string;
+  identity_id?: string;
   limit?: number;
   cursor?: string | null;
 }

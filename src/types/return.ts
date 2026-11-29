@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { AccountActor, SortDirection, UnitSpan } from "./common";
+import type { MemberActor, SortDirection, UnitSpan } from "./common";
 import type { Tracking } from "./fulfillment";
 import type { ProductReference } from "./product";
 
@@ -25,7 +25,7 @@ export type ReturnDisposition =
 export interface ReturnItemDecision {
   quantity: number;
   disposition: ReturnDisposition;
-  actor: AccountActor;
+  actor: MemberActor;
   decided_at: EpochMilliseconds;
 }
 
@@ -60,8 +60,8 @@ export type ReturnType =
 
 export type ReturnRequester =
   | { type: "system" }
-  | { type: "user"; user_id: string }
-  | { type: "account"; actor: AccountActor };
+  | { type: "user"; identity_id: string }
+  | { type: "member"; actor: MemberActor };
 
 export type ReturnDestination =
   | { type: "undecided" }
@@ -137,8 +137,8 @@ export type StorefrontReturnType =
 
 export type StorefrontReturnRequester =
   | { type: "system" }
-  | { type: "user"; user_id: string }
-  | { type: "account" };
+  | { type: "user"; identity_id: string }
+  | { type: "member" };
 
 export interface StorefrontReturn {
   id: string;

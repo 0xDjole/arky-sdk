@@ -1,11 +1,11 @@
 import type { EpochMilliseconds } from "./time";
-import type { AccountActor, Currency, Money, PostalAddressInput, ProviderEffectError, ProviderOperationClaim, SortDirection, TaxMode } from "./common";
+import type { MemberActor, Currency, Money, PostalAddressInput, ProviderEffectError, ProviderOperationClaim, SortDirection, TaxMode } from "./common";
 import type { PaymentRunsOn } from "./payment";
 import type { CreateTenantAgreementInput, NetworkPlan } from "./network";
 import type { TenantInvoicing } from "./invoice";
 
 export type TenantType =
-  | { type: "live"; account_id: string; network_id: string }
+  | { type: "live"; identity_id: string; network_id: string }
   | { type: "test"; live_tenant_id: string };
 
 export type TenantStatus =
@@ -137,9 +137,9 @@ export type TenantPlanStripeChargeStatus =
       stripe_refund_id: string;
       error: ProviderEffectError;
     }
-  | { type: "confirmed_paid"; stripe_payment_intent_id: string; by: AccountActor }
-  | { type: "confirmed_refunded"; stripe_payment_intent_id: string; stripe_refund_id: string; by: AccountActor }
-  | { type: "confirmed_not_paid"; stripe_payment_intent_id: string; by: AccountActor };
+  | { type: "confirmed_paid"; stripe_payment_intent_id: string; by: MemberActor }
+  | { type: "confirmed_refunded"; stripe_payment_intent_id: string; stripe_refund_id: string; by: MemberActor }
+  | { type: "confirmed_not_paid"; stripe_payment_intent_id: string; by: MemberActor };
 
 export type TenantPlanChargeType = {
   type: "stripe";
@@ -259,7 +259,8 @@ export type CreateTenantPlan =
 
 export type CreateTenantOwner =
   | { type: "caller" }
-  | { type: "email"; email: string; language: string };
+  | { type: "email"; email: string; language: string }
+  | { type: "code"; session_id: string; code: string };
 
 export type CreateTenantType =
   | { type: "live"; network_id: string; plan: CreateTenantPlan; owner: CreateTenantOwner }

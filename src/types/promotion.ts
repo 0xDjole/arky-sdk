@@ -34,8 +34,8 @@ export type PromotionEffect =
   | { type: "buy_x_get_y"; id: string; buy: PromotionBuyRequirement; get: PromotionGetDiscount };
 
 export type PromotionCondition =
-  | { type: "signed_in" }
-  | { type: "user"; user_ids: string[] }
+  | { type: "login" }
+  | { type: "user"; identity_ids: string[] }
   | { type: "package"; package_ids: string[] }
   | { type: "package_offering"; package_offering_ids: string[] }
   | { type: "company"; company_ids: string[] }

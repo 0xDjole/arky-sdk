@@ -4,7 +4,7 @@ import { createAdmin } from "../dist/admin.js";
 import { apiUrl, ids, recordFetch } from "./helpers/arky-fixtures.mjs";
 
 function admin() {
-  return createAdmin({ apiUrl, accountToken: `arky_at_${"a".repeat(42)}A` });
+  return createAdmin({ apiUrl, memberToken: `arky_mt_${"a".repeat(42)}A` });
 }
 
 test("a_tenant_create_names_its_network_and_plan", async (context) => {
@@ -153,7 +153,7 @@ test("the tenant list filters by type and status, and the test tenants of a page
 test("network sign-in requires the exact network before sending its code request", async (context) => {
   const result = { session_id: ids.session, verification_expires_at: 1_900_000_000_000 };
   const calls = recordFetch(context, () => result);
-  const auth = createAdmin({ apiUrl }).account.auth;
+  const auth = createAdmin({ apiUrl }).member.auth;
   assert.deepEqual(await auth.requestCode({ session_id: ids.session, network_id: ids.network, email: "owner@example.test", language: "bs" }), result);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", "/v1/auth/code", { session_id: ids.session, email: "owner@example.test", network_id: ids.network, language: "bs" }],
@@ -205,7 +205,7 @@ test("a network's SMS reports are posts a platform Admin lists by the network's 
 });
 
 test("a network's tenants page by the network with the opaque continuation", async (context) => {
-  const tenant = { id: ids.tenant, name: "Shop", timezone: "Europe/Sarajevo", languages: ["en"], type: { type: "live", account_id: ids.account, network_id: ids.network }, status: { type: "active" }, email_sending: { type: "allowed" }, invoicing: { type: "arky" }, created_at: 2, updated_at: 2 };
+  const tenant = { id: ids.tenant, name: "Shop", timezone: "Europe/Sarajevo", languages: ["en"], type: { type: "live", identity_id: ids.member, network_id: ids.network }, status: { type: "active" }, email_sending: { type: "allowed" }, invoicing: { type: "arky" }, created_at: 2, updated_at: 2 };
   const calls = recordFetch(context, (_call, count) => count === 1 ? { items: [tenant], cursor: "next:+/=" } : { items: [], cursor: null });
   const tenants = admin().network.tenant;
   const first = await tenants.find({ network_id: ids.network, limit: 1 });
@@ -219,6 +219,23 @@ test("a network's tenants page by the network with the opaque continuation", asy
     await assert.rejects(async () => tenants.find({ network_id }), TypeError);
   }
   assert.equal(calls.length, 2);
+});
+
+test("a network searches its own tenants by name, city and status, a page at a time", async (context) => {
+  const calls = recordFetch(context, (_call, count) => count === 1 ? { items: [], cursor: "next:+/=" } : { items: [], cursor: null });
+  const tenants = admin().network.tenant;
+  const first = await tenants.search({ network_id: ids.network, query: "Klinika", city: "Sarajevo", status: "active", limit: 25, sort_direction: "desc" });
+  await tenants.search({ network_id: ids.network, query: "Klinika", cursor: first.cursor });
+  await tenants.search({ network_id: ids.network });
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
+    ["GET", `/v1/networks/${ids.network}/tenants/search`, { query: "Klinika", city: "Sarajevo", status: "active", limit: "25", sort_direction: "desc" }, null],
+    ["GET", `/v1/networks/${ids.network}/tenants/search`, { query: "Klinika", cursor: "next:+/=" }, null],
+    ["GET", `/v1/networks/${ids.network}/tenants/search`, {}, null],
+  ]);
+  for (const network_id of [undefined, "network", ids.network.toUpperCase()]) {
+    await assert.rejects(async () => tenants.search({ network_id }), TypeError);
+  }
+  assert.equal(calls.length, 3);
 });
 
 test("network roles, members and tenant agreements keep their network, target and version", async (context) => {
@@ -237,7 +254,7 @@ test("network roles, members and tenant agreements keep their network, target an
   await network.member.invite({ network_id, id, contact: { email: "team@example.test", language: "bs" }, role_ids: [ids.plan] });
   await network.member.updateRoles({ network_id, id, expected_updated_at: 4, role_ids: [ids.plan] });
   await network.member.changeStatus({ network_id, id, expected_updated_at: 5, status: { type: "disabled" } });
-  await network.member.remove({ network_id, id, expected_updated_at: 6 });
+  await network.member.delete({ network_id, id, expected_updated_at: 6 });
   await network.member.resetSecondFactor({ network_id, id });
   await network.member.getOwn({ network_id });
   await network.member.acceptInvite({ network_id, expected_updated_at: 7 });
@@ -307,7 +324,7 @@ test("a network's clinic read names its network and clinic and answers the count
     name: "Clinic",
     timezone: "Europe/Sarajevo",
     languages: ["bs"],
-    type: { type: "live", account_id: ids.account, network_id: ids.network },
+    type: { type: "live", identity_id: ids.member, network_id: ids.network },
     status: { type: "active" },
     email_sending: { type: "allowed" },
     invoicing: { type: "outside" },

@@ -112,7 +112,7 @@ export const createFormsApi = (apiConfig: ApiConfig) => {
     createSubmission(params: CreateFormSubmissionParams, options?: RequestOptions): Promise<FormSubmission> {
       requireId(params.id, "form submission");
       const body = formSubmissionBody(
-        { id: params.id, user_id: params.user_id, language: params.language },
+        { id: params.id, identity_id: params.identity_id, language: params.language },
         params.answers,
       );
       return apiConfig.httpClient.post<FormSubmission>(

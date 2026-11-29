@@ -166,9 +166,7 @@ test("content.load resolves block media in batches of 100 and reads blocks in th
     id: ids.form,
     tenant_id: ids.tenant,
     key: "website",
-    type: "public",
     schema: [],
-    status: { type: "active" },
     created_at: 1,
     updated_at: 1,
     blocks: [
@@ -187,7 +185,7 @@ test("content.load resolves block media in batches of 100 and reads blocks in th
     ],
   };
   const calls = recordFetch(context, (call) => {
-    if (call.path === "/v1/storefront/collections/website") return collection;
+    if (call.path === "/v1/storefront/collections/by-key/website") return collection;
     if (call.path === "/v1/storefront/media") return JSON.parse(call.query.ids).map(media);
     throw new Error(`Unexpected request ${call.path}`);
   });
@@ -215,11 +213,12 @@ test("content.load and loadEntries never swallow a failed read", async (context)
   recordFetch(context, (call) => {
     if (call.path === "/v1/storefront/entries") {
       return call.query.cursor
-        ? { items: [{ id: ids.otherLine, type: { type: "public", key: "two", slugs: {} }, blocks: [], collection_id: ids.form, tenant_id: ids.tenant, status: { type: "active" }, created_at: 1, updated_at: 1, validation_errors: [] }], cursor: null }
-        : { items: [{ id: ids.line, type: { type: "public", key: "one", slugs: {} }, blocks: [{ id: mediaId(1), key: "cover", type: "media", value: mediaId(1) }], collection_id: ids.form, tenant_id: ids.tenant, status: { type: "active" }, created_at: 1, updated_at: 1, validation_errors: [] }], cursor: "next" };
+        ? { items: [{ id: ids.otherLine, key: "two", blocks: [], collection_id: ids.form, tenant_id: ids.tenant, created_at: 1, updated_at: 1 }], cursor: null }
+        : { items: [{ id: ids.line, key: "one", blocks: [{ id: mediaId(1), key: "cover", type: "media", value: mediaId(1) }], collection_id: ids.form, tenant_id: ids.tenant, created_at: 1, updated_at: 1 }], cursor: "next" };
     }
     if (call.path === "/v1/storefront/media") return failMedia ? errorResponse(503, "GENERAL.UNAVAILABLE", "Media is down") : JSON.parse(call.query.ids).map(media);
-    if (call.path === "/v1/storefront/collections/broken") return errorResponse(500, "GENERAL.INTERNAL", "Boom");
+    if (call.path === "/v1/storefront/collections/by-key/broken") return errorResponse(500, "GENERAL.INTERNAL", "Boom");
+    if (call.path === "/v1/storefront/entries/by-key/absent") return errorResponse(404, "ENTRY.NOT_FOUND", "Entry not found");
     throw new Error(`Unexpected request ${call.path}`);
   });
   const client = storefront();
@@ -227,26 +226,26 @@ test("content.load and loadEntries never swallow a failed read", async (context)
   await assert.rejects(client.content.loadEntries({ collection_id: ids.form }), /Media is down/);
   failMedia = false;
   const first = await client.content.loadEntries({ collection_id: ids.form, limit: 1 });
-  assert.deepEqual(first.items.map((entry) => entry.record.type.key), ["one"]);
+  assert.deepEqual(first.items.map((entry) => entry.record.key), ["one"]);
   assert.equal(first.items[0].media("cover").id, mediaId(1));
   assert.equal(first.cursor, "next");
   const second = await client.content.loadEntries({ collection_id: ids.form, limit: 1, cursor: first.cursor });
-  assert.deepEqual(second.items.map((entry) => entry.record.type.key), ["two"]);
+  assert.deepEqual(second.items.map((entry) => entry.record.key), ["two"]);
   assert.equal(second.cursor, null);
-  await assert.rejects(client.content.load({ entry: { collection_id: ids.form, key: "absent" } }), /No entry has the key 'absent'/);
+  await assert.rejects(client.content.load({ entry: { collection_id: ids.form, key: "absent" } }), { code: "ENTRY.NOT_FOUND", statusCode: 404 });
 });
 
 test("content.loadEntries reads one page of entries and their media, never the whole collection", async (context) => {
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/storefront/entries") {
-      const item = (index) => ({ id: `00000000-0000-4000-a000-${String(index).padStart(12, "0")}`, type: { type: "public", key: `entry-${index}`, slugs: {} }, blocks: [{ id: mediaId(index), key: "cover", type: "media", value: mediaId(index) }], collection_id: ids.form, tenant_id: ids.tenant, status: { type: "active" }, created_at: 1, updated_at: 1, validation_errors: [] });
+      const item = (index) => ({ id: `00000000-0000-4000-a000-${String(index).padStart(12, "0")}`, key: `entry-${index}`, blocks: [{ id: mediaId(index), key: "cover", type: "media", value: mediaId(index) }], collection_id: ids.form, tenant_id: ids.tenant, created_at: 1, updated_at: 1 });
       return { items: [item(1), item(2)], cursor: "page-2" };
     }
     if (call.path === "/v1/storefront/media") return JSON.parse(call.query.ids).map(media);
     throw new Error(`Unexpected request ${call.path}`);
   });
   const page = await storefront().content.loadEntries({ collection_id: ids.form, limit: 2 });
-  assert.deepEqual(page.items.map((entry) => entry.record.type.key), ["entry-1", "entry-2"]);
+  assert.deepEqual(page.items.map((entry) => entry.record.key), ["entry-1", "entry-2"]);
   assert.equal(page.cursor, "page-2");
   assert.deepEqual(calls.map((call) => [call.path, call.query.limit ?? null, call.query.cursor ?? null]), [
     ["/v1/storefront/entries", "2", null],

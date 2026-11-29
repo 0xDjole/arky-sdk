@@ -68,7 +68,7 @@ export type MembershipContracts = [
   Expect<Equal<Extract<PackageMemberStatus, { type: "blocked" }>["cause"], PackageMemberBlockCause>>,
   Expect<Equal<Extract<PackageMemberSelf["status"], { type: "blocked" }>["cause"], PackageMemberBlockCause>>,
   Expect<Equal<PackageMemberRenewal["type"], "never" | "every">>,
-  Expect<Missing<PackageMember, "user_id" | "order_id" | "purchases">>,
+  Expect<Missing<PackageMember, "identity_id" | "order_id" | "purchases">>,
   Expect<Equal<keyof PackageMemberSelf, keyof PackageMember>>,
   Expect<Equal<Extract<PackageMemberSelf["status"], { type: "paused" }>["cause"], PackageMemberSelfPauseCause>>,
   Expect<Equal<keyof Eshop["package"], "find" | "findByIds" | "findPurchasable" | "get" | "getByKey" | "create" | "update" | "copy" | "delete">>,

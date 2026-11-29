@@ -20,6 +20,7 @@ export function blockContent(block: Block, locale: string): unknown {
   switch (block.type) {
     case "localized_text":
     case "localized_markdown":
+    case "slug":
       return selectLocalizedText(block.value, locale);
     case "array":
       return block.value.map((item) => blockContent(item, locale));
@@ -51,6 +52,7 @@ export function getBlockTextValue(block: Block | null | undefined, locale: strin
       return block.value;
     case "localized_text":
     case "localized_markdown":
+    case "slug":
       return selectLocalizedText(block.value, locale) ?? "";
     case "number":
     case "boolean":

@@ -387,17 +387,17 @@ test("after_logout_another_user_gets_a_new_cart", async (context) => {
   installGlobal(context, "window", globalThis);
   installGlobal(context, "localStorage", durable);
   installGlobal(context, "navigator", { locks: new ExclusiveLockManager() });
-  const nextShopper = { user_id: ids.otherUser, session_id: ids.otherSession };
+  const nextShopper = { identity_id: ids.otherUser, session_id: ids.otherSession };
   const nextToken = `user_visitor_${"b".repeat(64)}`;
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/storefront/user/logout") return new Response(null, { status: 204 });
     if (call.path === "/v1/storefront/user/identify") {
-      return sessionResult(call.body.user_id, visitorSession(call.body.user_id, call.body.session_id, nextToken));
+      return sessionResult(call.body.identity_id, visitorSession(call.body.identity_id, call.body.session_id, nextToken));
     }
     if (call.path === "/v1/storefront/carts/accept") throw new TypeError("Lost response");
     if (call.method === "POST" && call.path === "/v1/storefront/carts") {
       const owner = call.headers.get("authorization") === `Bearer ${nextToken}` ? ids.otherUser : ids.user;
-      return { type: "created", cart: cartRecord({ id: call.body.id, user_id: owner }), recovery_token: `token-${call.body.id}` };
+      return { type: "created", cart: cartRecord({ id: call.body.id, identity_id: owner }), recovery_token: `token-${call.body.id}` };
     }
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
@@ -426,7 +426,7 @@ test("after_logout_another_user_gets_a_new_cart", async (context) => {
   assert.equal(cart.cart.get(), null);
   const fresh = await cart.ensure();
   assert.equal(fresh.id, ids.otherCart);
-  assert.equal(fresh.user_id, ids.otherUser);
+  assert.equal(fresh.identity_id, ids.otherUser);
   assert.equal(await cart.pendingCheckout(), null);
   assert.equal(await arky.client.eshop.cart.pendingCheckout({ scope: cart.scope }), null);
   assert.equal(durable.getItem(keptKeys[0]), kept);

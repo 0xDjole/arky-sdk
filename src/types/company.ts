@@ -1,7 +1,7 @@
 import type { Days, EpochMilliseconds } from "./time";
 import type { Block } from "./block";
 import type { EmailContact, PostalAddress, PostalAddressInput, SortDirection } from "./common";
-import type { CompanyPermissionType, CompanyRolePermission } from "./permission";
+import type { CompanyPermissionType, CompanyRolePermission, PermissionAction } from "./permission";
 
 export type CompanyStatus =
   | { type: "active" }
@@ -73,13 +73,22 @@ export interface StorefrontCompany {
   tax: StorefrontBuyerTax;
   purchasing: CompanyPurchasingPolicy;
   status: CompanyStatus;
+  access: PermissionAction;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface Company extends StorefrontCompany {
+export interface Company {
+  id: string;
+  tenant_id: string;
+  name: string;
+  contact: EmailContact | null;
   tax: BuyerTax;
+  purchasing: CompanyPurchasingPolicy;
+  status: CompanyStatus;
   blocks: Block[];
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
 }
 
 export type CompanyLocationFulfillment =
@@ -102,13 +111,24 @@ export interface StorefrontCompanyLocation {
   purchasing: CompanyPurchasingPolicy;
   fulfillment: CompanyLocationFulfillment;
   status: CompanyLocationStatus;
+  access: PermissionAction;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface CompanyLocation extends StorefrontCompanyLocation {
+export interface CompanyLocation {
+  id: string;
+  tenant_id: string;
+  company_id: string;
+  name: string;
+  shipping_address: PostalAddress | null;
   tax: BuyerTax;
+  purchasing: CompanyPurchasingPolicy;
+  fulfillment: CompanyLocationFulfillment;
+  status: CompanyLocationStatus;
   blocks: Block[];
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
 }
 
 export interface CompanyRole {
@@ -123,8 +143,8 @@ export interface CompanyRole {
 
 export type CompanyMembershipStatus =
   | { type: "invited"; contact: EmailContact }
-  | { type: "active"; user_id: string }
-  | { type: "disabled"; user_id: string };
+  | { type: "active"; identity_id: string }
+  | { type: "disabled"; identity_id: string };
 
 export interface CompanyMembership {
   id: string;
@@ -132,6 +152,18 @@ export interface CompanyMembership {
   company_id: string;
   role_ids: string[];
   status: CompanyMembershipStatus;
+  access: PermissionAction;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
+}
+
+export interface StorefrontCompanyMembership {
+  id: string;
+  tenant_id: string;
+  company_id: string;
+  role_ids: string[];
+  status: CompanyMembershipStatus;
+  access: PermissionAction;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -425,12 +457,12 @@ export type FindCompanyMembershipsBySearchParams = {
   role_id?: string;
   limit?: number;
   cursor?: string | null;
-} & ({ company_id?: string; user_id?: never } | { company_id?: never; user_id?: string });
+} & ({ company_id?: string; identity_id?: never } | { company_id?: never; identity_id?: string });
 
 export interface FindCompanyMembershipByUserParams {
   tenant_id: string;
   company_id: string;
-  user_id: string;
+  identity_id: string;
   email?: never;
   role_id?: never;
   limit?: never;
@@ -441,7 +473,7 @@ export interface FindCompanyMembershipByEmailParams {
   tenant_id: string;
   company_id: string;
   email: string;
-  user_id?: never;
+  identity_id?: never;
   role_id?: never;
   limit?: never;
   cursor?: never;

@@ -20,7 +20,7 @@ export type RequestOptionContracts = [
   Assert<Equal<StorefrontRequestOptions, RequestOptions>>,
   Assert<Equal<Parameters<AdminClient["users"]["find"]>[1], AdminRequestOptions | undefined>>,
   Assert<Equal<Parameters<AdminClient["eshop"]["order"]["notes"]["create"]>[1], AdminRequestOptions | undefined>>,
-  Assert<Equal<Parameters<AdminClient["account"]["getMe"]>[0], AdminRequestOptions | undefined>>,
+  Assert<Equal<Parameters<AdminClient["member"]["getMe"]>[0], AdminRequestOptions | undefined>>,
   Assert<Equal<Parameters<AdminClient["tenant"]["country"]["find"]>[0], AdminRequestOptions | undefined>>,
   Assert<Equal<Parameters<AdminClient["users"]["find"]>[0], FindUsersParams>>,
   Assert<Equal<ReturnType<AdminClient["users"]["find"]>, Promise<PaginatedResponse<UserSearchSnapshot>>>>,

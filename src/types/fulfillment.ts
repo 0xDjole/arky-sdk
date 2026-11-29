@@ -1,6 +1,6 @@
 import type { CalendarMonth, EpochMilliseconds } from "./time";
 import type { Block } from "./block";
-import type { AccountActor, CommerceParty, EmailContact, Money, PostalAddress, SortDirection, UnitSpan } from "./common";
+import type { MemberActor, CommerceParty, EmailContact, Money, PostalAddress, SortDirection, UnitSpan } from "./common";
 import type { FiscalJurisdiction } from "./market";
 import type { InventoryRequirement } from "./product";
 import type { OrderDeliveryTiming, OrderPlaceOfSale } from "./order";
@@ -83,7 +83,7 @@ export type FulfillmentAssignmentSource =
   | { type: "served_from" }
   | { type: "routing_rule"; rule_id: string }
   | { type: "otherwise" }
-  | { type: "account"; actor: AccountActor };
+  | { type: "member"; actor: MemberActor };
 
 export type FulfillmentJobMethod =
   | {
@@ -98,8 +98,8 @@ export type FulfillmentHoldReason =
   | { type: "awaiting_payment" }
   | { type: "awaiting_location_choice" }
   | { type: "out_of_stock" }
-  | { type: "manual"; actor: AccountActor; note: string }
-  | { type: "handed_back"; actor: AccountActor; note: string };
+  | { type: "manual"; actor: MemberActor; note: string }
+  | { type: "handed_back"; actor: MemberActor; note: string };
 
 export interface FulfillmentHold {
   id: string;
@@ -108,7 +108,7 @@ export interface FulfillmentHold {
 }
 
 export type FulfillmentJobBuyer =
-  | { type: "user"; user_id: string }
+  | { type: "user"; identity_id: string }
   | { type: "company"; company_id: string; company_name: string }
   | {
       type: "company_location";
@@ -158,7 +158,7 @@ export type FulfillmentExecutionTiming =
 
 export interface FulfillmentExecution {
   executed_at: EpochMilliseconds;
-  actor: AccountActor;
+  actor: MemberActor;
   timing: FulfillmentExecutionTiming;
 }
 
@@ -199,7 +199,7 @@ export interface Fulfillment {
   tenant_id: string;
   fulfillment_job_id: string;
   source: FulfillmentSource;
-  created_by: AccountActor;
+  created_by: MemberActor;
   lines: FulfillmentLine[];
   type: FulfillmentType;
   created_at: EpochMilliseconds;
@@ -434,8 +434,8 @@ export interface MinimumProgress {
 }
 
 export type StorefrontGetMinimumProgressParams =
-  | { user_id: string; company_id?: never; company_location_id?: never }
-  | { user_id?: never; company_id: string; company_location_id?: never }
-  | { user_id?: never; company_id?: never; company_location_id: string };
+  | { identity_id: string; company_id?: never; company_location_id?: never }
+  | { identity_id?: never; company_id: string; company_location_id?: never }
+  | { identity_id?: never; company_id?: never; company_location_id: string };
 
 export type GetMinimumProgressParams = StorefrontGetMinimumProgressParams & { tenant_id: string };

@@ -26,7 +26,7 @@ import {
 const missingFactories = /createVisitorIdentity, createSessionId, createId and createOrderToken/;
 const firstSignInId = "0c4b8e21-7d36-4a95-b1f8-5e2a9c7d3b60";
 const secondSignInId = "5d1f9a73-2e48-4c06-8b3d-7a6c0e9f1b24";
-const replacementUserId = "2a7c4e91-6b35-4d08-9f1e-3c8b5a0d7e62";
+const replacementIdentityId = "2a7c4e91-6b35-4d08-9f1e-3c8b5a0d7e62";
 const replacementSessionId = "7b3e1d59-4c82-4a6f-a0d7-9e5f2c1b8a43";
 const replacementVisitorToken = `user_visitor_${"n".repeat(64)}`;
 
@@ -38,7 +38,7 @@ test("a storefront without every id factory is refused when it is created", () =
     { apiUrl, locale: "it", market: "ita" },
     { apiUrl, locale: "en", createVisitorIdentity },
     { apiUrl, locale: "en", createSessionId },
-    { apiUrl, visitorIdentity: { user_id: ids.user, session_id: ids.session }, createSessionId },
+    { apiUrl, visitorIdentity: { identity_id: ids.user, session_id: ids.session }, createSessionId },
     { apiUrl, createVisitorIdentity, createSessionId },
     { apiUrl, createVisitorIdentity, createSessionId, createId },
     { apiUrl, createVisitorIdentity, createSessionId, createOrderToken },
@@ -94,13 +94,13 @@ test("a signed-in session that Arky refuses to refresh is cleared and reported a
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/storefront/user/refresh") return errorResponse(401, "GENERAL.UNAUTHENTICATED", "Refresh token rejected");
     if (call.path === "/v1/storefront/user/identify") {
-      return sessionResult(replacementUserId, visitorSession(replacementUserId, replacementSessionId, replacementVisitorToken));
+      return sessionResult(replacementIdentityId, visitorSession(replacementIdentityId, replacementSessionId, replacementVisitorToken));
     }
     if (call.path === "/v1/storefront/user/me") {
       if (call.headers.get("authorization") === `Bearer ${accessToken}`) return errorResponse(401, "GENERAL.UNAUTHENTICATED", "Access expired");
       return {
-        user: userRecord(replacementUserId),
-        session: { ...visitorSession(replacementUserId, replacementSessionId, replacementVisitorToken), tenant_id: ids.tenant },
+        user: userRecord(replacementIdentityId),
+        session: { ...visitorSession(replacementIdentityId, replacementSessionId, replacementVisitorToken), tenant_id: ids.tenant },
       };
     }
     throw new Error(`Unexpected request: ${call.path}`);
@@ -110,7 +110,7 @@ test("a signed-in session that Arky refuses to refresh is cleared and reported a
     apiUrl,
     sessionStorage: storage,
     ...idFactories,
-    createVisitorIdentity: () => ({ user_id: replacementUserId, session_id: replacementSessionId }),
+    createVisitorIdentity: () => ({ identity_id: replacementIdentityId, session_id: replacementSessionId }),
     createSessionId: () => ids.otherSession,
   });
   const reported = [];
@@ -292,13 +292,13 @@ test("a 401 that Arky did not send keeps the visitor, and only Arky's own 401 re
   let answer;
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/storefront/user/identify") {
-      return sessionResult(replacementUserId, visitorSession(replacementUserId, replacementSessionId, replacementVisitorToken));
+      return sessionResult(replacementIdentityId, visitorSession(replacementIdentityId, replacementSessionId, replacementVisitorToken));
     }
     if (call.path !== "/v1/storefront/user/me") throw new Error(`Unexpected request: ${call.path}`);
     if (call.headers.get("authorization") === `Bearer ${visitorToken}`) return answer();
     return {
-      user: userRecord(replacementUserId),
-      session: { ...visitorSession(replacementUserId, replacementSessionId, replacementVisitorToken), tenant_id: ids.tenant },
+      user: userRecord(replacementIdentityId),
+      session: { ...visitorSession(replacementIdentityId, replacementSessionId, replacementVisitorToken), tenant_id: ids.tenant },
     };
   });
   for (const proxyAnswer of proxyAnswers) {
@@ -308,7 +308,7 @@ test("a 401 that Arky did not send keeps the visitor, and only Arky's own 401 re
       ...idFactories,
       apiUrl,
       sessionStorage: storage,
-      createVisitorIdentity: () => ({ user_id: replacementUserId, session_id: replacementSessionId }),
+      createVisitorIdentity: () => ({ identity_id: replacementIdentityId, session_id: replacementSessionId }),
     });
     const reported = [];
     const unsubscribe = client.onAuthStateChanged((session) => reported.push(session));
@@ -324,14 +324,14 @@ test("a 401 that Arky did not send keeps the visitor, and only Arky's own 401 re
 
     answer = () => errorResponse(401, "GENERAL.UNAUTHENTICATED", "Unauthenticated");
     const me = await client.user.getMe();
-    assert.equal(me.user.id, replacementUserId);
+    assert.equal(me.user.id, replacementIdentityId);
     assert.equal(client.session.id, replacementSessionId);
     const [key] = storage.keys("arky_user_session:");
     assert.equal(JSON.parse(storage.getItem(key)).session.token, replacementVisitorToken);
     assert.deepEqual(calls.slice(sent).map((call) => [call.path, call.headers.get("authorization"), call.body]), [
       ["/v1/storefront/user/me", `Bearer ${visitorToken}`, null],
       ["/v1/storefront/user/me", `Bearer ${visitorToken}`, null],
-      ["/v1/storefront/user/identify", null, { user_id: replacementUserId, session_id: replacementSessionId }],
+      ["/v1/storefront/user/identify", null, { identity_id: replacementIdentityId, session_id: replacementSessionId }],
       ["/v1/storefront/user/me", `Bearer ${replacementVisitorToken}`, null],
     ]);
     unsubscribe();
@@ -339,19 +339,19 @@ test("a 401 that Arky did not send keeps the visitor, and only Arky's own 401 re
 });
 
 test("ensure_session_retries_identify_once_after_a_409", async (context) => {
-  const firstPair = { user_id: "0b1c2d3e-4f50-4a61-8b72-9c83d4e5f601", session_id: "1c2d3e4f-5061-4b72-8c83-9d94e5f60712" };
-  const secondPair = { user_id: replacementUserId, session_id: replacementSessionId };
+  const firstPair = { identity_id: "0b1c2d3e-4f50-4a61-8b72-9c83d4e5f601", session_id: "1c2d3e4f-5061-4b72-8c83-9d94e5f60712" };
+  const secondPair = { identity_id: replacementIdentityId, session_id: replacementSessionId };
   const picks = [firstPair, secondPair];
   let identifies = 0;
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/storefront/user/identify") {
       identifies += 1;
       if (identifies === 1) throw new TypeError("Lost response");
-      if (call.body.user_id === firstPair.user_id) return errorResponse(409, "GENERAL.CONFLICT", "The visitor ids are taken");
-      return sessionResult(secondPair.user_id, visitorSession(secondPair.user_id, secondPair.session_id, replacementVisitorToken));
+      if (call.body.identity_id === firstPair.identity_id) return errorResponse(409, "GENERAL.CONFLICT", "The visitor ids are taken");
+      return sessionResult(secondPair.identity_id, visitorSession(secondPair.identity_id, secondPair.session_id, replacementVisitorToken));
     }
     if (call.method === "POST" && call.path === "/v1/storefront/carts") {
-      return { type: "created", cart: cartRecord({ id: call.body.id, user_id: secondPair.user_id }), recovery_token: "token" };
+      return { type: "created", cart: cartRecord({ id: call.body.id, identity_id: secondPair.identity_id }), recovery_token: "token" };
     }
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
@@ -367,6 +367,6 @@ test("ensure_session_retries_identify_once_after_a_409", async (context) => {
   await assert.rejects(cart.create({ id: ids.cart }), /Lost response/);
   assert.equal((await cart.create({ id: ids.cart })).id, ids.cart);
   assert.deepEqual(calls.filter((call) => call.path === "/v1/storefront/user/identify").map((call) => call.body), [firstPair, firstPair, secondPair]);
-  assert.equal(store.session.get().user.id, secondPair.user_id);
+  assert.equal(store.session.get().user.id, secondPair.identity_id);
   assert.equal(picks.length, 0);
 });

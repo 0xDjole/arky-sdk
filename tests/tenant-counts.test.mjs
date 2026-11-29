@@ -7,7 +7,7 @@ const tenantId = "6d2b8f41-3a75-4c09-9e1d-7b5c2a8f0e36";
 const marketId = "1c8e4a97-5d23-4f60-b9a1-3e7d5c0b2f84";
 
 function admin() {
-  return createAdmin({ apiUrl: "https://counts.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: "https://counts.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 test("status counts read the named counts by status in one call", async (context) => {
@@ -22,17 +22,17 @@ test("status counts read the named counts by status in one call", async (context
           { segment: "cancelled", value: 0 },
         ],
       },
-      { type: "users_by_link", segments: [{ segment: "anonymous", value: 4 }, { segment: "linked", value: 1 }] },
+      { type: "users_by_type", segments: [{ segment: "tenant_anonymous_user", value: 4 }, { segment: "tenant_user", value: 1 }] },
     ],
   };
   const calls = recordFetch(context, () => answer);
-  const read = await admin().counts.getStatuses({ tenant_id: tenantId, types: ["orders_by_status", "users_by_link"] });
+  const read = await admin().counts.getStatuses({ tenant_id: tenantId, types: ["orders_by_status", "users_by_type"] });
   assert.deepEqual(read, answer);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].method, "GET");
   assert.equal(calls[0].body, null);
   assert.equal(calls[0].path, `/v1/tenants/${tenantId}/counts/statuses`);
-  assert.deepEqual(calls[0].query, { types: JSON.stringify(["orders_by_status", "users_by_link"]) });
+  assert.deepEqual(calls[0].query, { types: JSON.stringify(["orders_by_status", "users_by_type"]) });
 });
 
 test("a count report sends its span and reads as JSON query values and leaves out reads it does not name", async (context) => {

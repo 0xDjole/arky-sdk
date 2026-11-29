@@ -1,11 +1,11 @@
 import type { EpochMilliseconds } from "./time";
-import type { AccountActor, Actor, Currency, SortDirection, UnitSpan } from "./common";
+import type { MemberActor, Actor, Currency, SortDirection, UnitSpan } from "./common";
 
 export type OrderCreditSource =
   | { type: "cancellation"; by: Actor }
-  | { type: "return"; return_id: string; actor: AccountActor }
-  | { type: "account"; actor: AccountActor; reason: string }
-  | { type: "add_on_taken_off"; actor: AccountActor; booked_add_on_id: string }
+  | { type: "return"; return_id: string; actor: MemberActor }
+  | { type: "member"; actor: MemberActor; reason: string }
+  | { type: "add_on_taken_off"; actor: MemberActor; booked_add_on_id: string }
   | { type: "system" };
 
 export type CreditTarget =
@@ -69,7 +69,7 @@ export interface OrderCreditAllocation {
 
 export type OrderCreditStatus =
   | { type: "active" }
-  | { type: "voided"; voided_at: EpochMilliseconds; actor: AccountActor; reason: string };
+  | { type: "voided"; voided_at: EpochMilliseconds; actor: MemberActor; reason: string };
 
 export interface OrderCredit {
   id: string;
@@ -87,7 +87,7 @@ export interface OrderCredit {
 export type StorefrontOrderCreditSource =
   | { type: "cancellation" }
   | { type: "return"; return_id: string }
-  | { type: "account" }
+  | { type: "member" }
   | { type: "add_on_taken_off"; booked_add_on_id: string }
   | { type: "system" };
 

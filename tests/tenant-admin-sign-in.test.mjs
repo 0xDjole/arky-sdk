@@ -10,7 +10,7 @@ const otherSessionId = "9a2c4e61-8b3d-4f07-b5e9-1c6d8f0a2b74";
 
 test("a tenant-admin code is asked for in the language its tenant email is written in, and a network's code names its network, each under the app's sign-in session id", async (context) => {
   const calls = recordFetch(context, (call) => ({ session_id: call.body.session_id, verification_expires_at: 900 }));
-  const auth = createAdmin({ apiUrl: baseUrl }).account.auth;
+  const auth = createAdmin({ apiUrl: baseUrl }).member.auth;
   assert.deepEqual(await auth.requestCode({ session_id: sessionId, email: "owner@example.test", tenant_id: tenantId, language: "bs" }), { session_id: sessionId, verification_expires_at: 900 });
   await auth.requestCode({ session_id: otherSessionId, email: "operator@example.test", network_id: ids.network });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
@@ -26,7 +26,7 @@ test("a tenant-admin code is asked for in the language its tenant email is writt
 
 test("a code request without the app's canonical sign-in session id is refused before any request", async (context) => {
   const calls = recordFetch(context, (call) => ({ session_id: call.body.session_id, verification_expires_at: 900 }));
-  const auth = createAdmin({ apiUrl: baseUrl }).account.auth;
+  const auth = createAdmin({ apiUrl: baseUrl }).member.auth;
   for (const session_id of [undefined, "pending", sessionId.toUpperCase(), "00000000-0000-1000-8000-000000000000"]) {
     for (const params of [{ session_id, email: "operator@example.test", network_id: ids.network }, { session_id, email: "owner@example.test", tenant_id: tenantId, language: "bs" }]) {
       await assert.rejects(async () => auth.requestCode(params), {
@@ -47,7 +47,7 @@ test("a retried code request sends the same app-picked sign-in session id, so th
     }
     return { session_id: call.body.session_id, verification_expires_at: 900 };
   });
-  const auth = createAdmin({ apiUrl: baseUrl }).account.auth;
+  const auth = createAdmin({ apiUrl: baseUrl }).member.auth;
   const params = { session_id: sessionId, email: "owner@example.test", tenant_id: tenantId, language: "en" };
   await assert.rejects(auth.requestCode(params), /Lost response/);
   assert.deepEqual(await auth.requestCode(params), { session_id: sessionId, verification_expires_at: 900 });
@@ -57,9 +57,9 @@ test("a retried code request sends the same app-picked sign-in session id, so th
 });
 
 test("a refused tenant-admin code request keeps the Server's code", async (context) => {
-  for (const code of ["TENANT_SIGN_IN.UNAVAILABLE", "EMAIL_ADDRESS.NOT_SENDING", "GENERAL.CONFLICT", "ACCOUNT_SIGN_IN.CODE_RECENT"]) {
+  for (const code of ["MEMBER_SIGN_IN.UNAVAILABLE", "EMAIL_ADDRESS.NOT_SENDING", "GENERAL.CONFLICT", "MEMBER_SIGN_IN.CODE_RECENT"]) {
     const calls = recordFetch(context, () => Response.json({ message: "Refused", error: code, status_code: 409, validation_errors: [] }, { status: 409 }));
-    await assert.rejects(createAdmin({ apiUrl: baseUrl }).account.auth.requestCode({ session_id: sessionId, email: "owner@example.test", tenant_id: tenantId, language: "en" }), (error) => {
+    await assert.rejects(createAdmin({ apiUrl: baseUrl }).member.auth.requestCode({ session_id: sessionId, email: "owner@example.test", tenant_id: tenantId, language: "en" }), (error) => {
       assert.equal(error.code, code);
       assert.equal(error.statusCode, 409);
       return true;

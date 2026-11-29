@@ -1,6 +1,6 @@
 import { QueryClient, useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import type {
-  AccountMe,
+  MemberMe,
   AdminRequestOptions,
   CartQuote,
   User,
@@ -54,7 +54,7 @@ export function useHookContracts() {
   const users = useQuery(arky.users.find.query({ tenant_id }));
   const count = useQuery(arky.users.find.query({ tenant_id }, { select: (page) => page.items.length, staleTime: 1_000 }));
   const user = useSuspenseQuery(arky.users.get.query({ tenant_id, id }));
-  const me = useQuery(arky.account.getMe.query());
+  const me = useQuery(arky.member.getMe.query());
   const tenants = useQuery(arky.tenant.find.query());
   const quote = useQuery(arky.eshop.cart.quote.query({ tenant_id, id, language: "en" }));
   const setup = useQuery(shop.getSetup.query());
@@ -91,12 +91,12 @@ export type ReactHookContracts = [
   Assert<Equal<PathsWithoutParams<AdminClient>, Extract<ListedWithoutParams, MethodPaths<AdminClient>>>>,
   Assert<Equal<PathsWithoutParams<StorefrontClient>, Extract<ListedWithoutParams, MethodPaths<StorefrontClient>>>>,
   Assert<Equal<PathsWithoutParams<NetworkUserClient>, Extract<ListedWithoutParams, MethodPaths<NetworkUserClient>>>>,
-  Assert<Equal<PathsWithoutParams<NetworkUserClient>, "refresh" | "logout" | "getMe" | "deleteAccount">>,
+  Assert<Equal<PathsWithoutParams<NetworkUserClient>, "refresh" | "logout" | "getMe" | "deleteMe">>,
   Assert<Equal<ListedWithoutParams, PathsWithoutParams<AdminClient> | PathsWithoutParams<StorefrontClient> | PathsWithoutParams<NetworkUserClient>>>,
   Assert<Equal<Used["users"]["data"], PaginatedResponse<UserSearchSnapshot> | undefined>>,
   Assert<Equal<Used["count"]["data"], number | undefined>>,
   Assert<Equal<Used["user"]["data"], User>>,
-  Assert<Equal<Used["me"]["data"], AccountMe | undefined>>,
+  Assert<Equal<Used["me"]["data"], MemberMe | undefined>>,
   Assert<Equal<Used["tenants"]["data"], PaginatedResponse<Tenant> | undefined>>,
   Assert<Equal<Used["quote"]["data"], CartQuote | undefined>>,
   Assert<Equal<Used["setup"]["data"], StorefrontSetup | undefined>>,
@@ -107,7 +107,7 @@ export type ReactHookContracts = [
   Assert<Equal<Awaited<ReturnType<Used["save"]["mutateAsync"]>>, User>>,
   Assert<Equal<NonNullable<QueryRequest<typeof shop.eshop.order.get.query>>, Omit<RequestOptions, "signal">>>,
   Assert<Missing<NonNullable<QueryRequest<typeof shop.eshop.order.get.query>>, "signal">>,
-  Assert<Equal<NonNullable<QueryRequest<typeof arky.account.getMe.query>>, Omit<AdminRequestOptions, "signal">>>,
+  Assert<Equal<NonNullable<QueryRequest<typeof arky.member.getMe.query>>, Omit<AdminRequestOptions, "signal">>>,
   Assert<Equal<NonNullable<QueryRequest<typeof arky.users.find.query>>, Omit<AdminRequestOptions, "signal">>>,
   Assert<Missing<NonNullable<QueryRequest<typeof arky.users.find.query>>, "locale" | "market" | "order_token">>,
   Assert<Missing<NonNullable<MutationRequest<typeof arky.users.update.mutation>>, "locale" | "market" | "order_token">>,
@@ -115,7 +115,7 @@ export type ReactHookContracts = [
   Assert<Equal<Extract<ReturnType<typeof arky.users.get.key>, { length: 5 }>, never>>,
   Assert<Equal<QueryRequest<typeof shop.forms.pendingSubmission.query>, undefined>>,
   Assert<Equal<NonNullable<MutationRequest<typeof arky.users.update.mutation>>, AdminRequestOptions>>,
-  Assert<Equal<NonNullable<MutationRequest<typeof arky.account.delete.mutation>>, AdminRequestOptions>>,
+  Assert<Equal<NonNullable<MutationRequest<typeof arky.member.delete.mutation>>, AdminRequestOptions>>,
   Assert<Equal<NonNullable<MutationRequest<typeof shop.eshop.order.resumePayment.mutation>>, RequestOptions>>,
   Assert<Equal<MutationRequest<typeof arky.logout.mutation>, undefined>>,
   Assert<Equal<MutationRequest<typeof shop.user.identify.mutation>, undefined>>,
@@ -126,7 +126,7 @@ export type ReactHookContracts = [
   Assert<Equal<ReturnType<typeof arky.users.key>, readonly ["arky", "users"]>>,
   Assert<Equal<ReturnType<typeof arky.eshop.order.notes.key>, readonly ["arky", "eshop", "order", "notes"]>>,
   Assert<Equal<ReturnType<typeof arky.users.find.query>["queryKey"][3], Parameters<AdminClient["users"]["find"]>[0]>>,
-  Assert<Equal<Parameters<typeof arky.account.getMe.query>[0], undefined>>,
+  Assert<Equal<Parameters<typeof arky.member.getMe.query>[0], undefined>>,
   Assert<Equal<Parameters<typeof arky.tenant.find.query>[0], Parameters<AdminClient["tenant"]["find"]>[0]>>,
   Assert<Missing<typeof arky, "session" | "isAuthenticated" | "sessionStorageUnavailable">>,
   Assert<Missing<typeof shop, "session" | "hasSession" | "isAuthenticated" | "sessionStorageUnavailable">>,

@@ -17,7 +17,7 @@ export interface CartSelectionContext {
     removeItem(key: string): void;
   } | null;
   storageRefused(): void;
-  userId(): string | null;
+  identityId(): string | null;
   market(): string | null;
   marketId(): Promise<string>;
 }

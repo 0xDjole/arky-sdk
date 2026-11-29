@@ -25,7 +25,7 @@ for (const definition of [
       calls.push({ url: new URL(url), method: init.method ?? "GET" });
       return new Response(JSON.stringify({ items: [], cursor: calls.length === 1 ? cursor : null }), { status: 200, headers: { "content-type": "application/json" } });
     });
-    const admin = createAdmin({ apiUrl: "https://api.example.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+    const admin = createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
     const query = { tenant_id: selectedTenantId, order_id: orderId };
     const first = await definition.find(admin, query);
     assert.deepEqual(first, { items: [], cursor });
@@ -48,7 +48,7 @@ test("tenant-wide credit history needs no order, lists by last change, and credi
     calls.push({ url: new URL(url), method: init.method ?? "GET", body: init.body ? JSON.parse(init.body) : null });
     return new Response(JSON.stringify(init.method === "GET" ? { items: [], cursor: null } : { id: creditId }), { status: 200, headers: { "content-type": "application/json" } });
   });
-  const admin = createAdmin({ apiUrl: "https://api.example.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const admin = createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
   await admin.eshop.order.credit.find({ tenant_id: selectedTenantId, sort_field: "updated_at", sort_direction: "desc", limit: 10 });
   const create = {
     id: creditId,
@@ -91,7 +91,7 @@ test("the staff order read carries the money left to credit and refund, as the c
     calls.push({ url: new URL(url), method: init.method ?? "GET" });
     return new Response(JSON.stringify(answers[calls.length - 1]), { status: 200, headers: { "content-type": "application/json" } });
   });
-  const admin = createAdmin({ apiUrl: "https://api.example.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const admin = createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
   assert.deepEqual((await admin.eshop.order.get({ tenant_id: selectedTenantId, id: orderId })).money_left, shown);
   assert.deepEqual((await admin.eshop.order.get({ tenant_id: selectedTenantId, id: orderId })).money_left, { type: "not_shown" });
   assert.deepEqual(calls.map(({ method, url }) => [method, url.pathname, url.search]), [

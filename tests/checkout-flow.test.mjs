@@ -100,7 +100,7 @@ function server(context, accept, paymentStatus = "paid", readPayment = () => pay
     if (call.path === "/v1/storefront/markets/by-key/hrv") return { id: ids.market, key: "hrv", currency: "eur", payment_option_ids: [ids.paymentOption] };
     if (call.path === "/v1/storefront/user/refresh") return refresh();
     if (call.path === "/v1/storefront/user/identify") {
-      return sessionResult(call.body.user_id, visitorSession(call.body.user_id, call.body.session_id, `user_visitor_${"w".repeat(64)}`));
+      return sessionResult(call.body.identity_id, visitorSession(call.body.identity_id, call.body.session_id, `user_visitor_${"w".repeat(64)}`));
     }
     if (call.path === "/v1/storefront/carts") return { type: "created", cart: current, recovery_token: "token" };
     if (call.method === "GET" && call.path === `/v1/storefront/carts/${ids.cart}`) return current;
@@ -295,7 +295,7 @@ for (const change of ["shopper", "market"]) {
     assert.deepEqual(checkout.state.get().contact_name, { first_name: "Ana", last_name: "Horvat" });
     assert.equal(checkout.state.get().placed.order_id, ids.order);
     if (change === "shopper") {
-      await arky.user.identify({ user_id: ids.otherUser, session_id: ids.otherSession });
+      await arky.user.identify({ identity_id: ids.otherUser, session_id: ids.otherSession });
     } else {
       arky.setContext({ market: "other-market" });
     }
@@ -350,7 +350,7 @@ test("a payment read finishing after the shopper changes cannot restore the prev
   delay = true;
   const reading = checkout.refreshPayment();
   await started;
-  await arky.user.identify({ user_id: ids.otherUser, session_id: ids.otherSession });
+  await arky.user.identify({ identity_id: ids.otherUser, session_id: ids.otherSession });
   release();
   await assert.rejects(reading, (error) => error instanceof CheckoutFlowError && error.code === "interrupted");
   const state = checkout.state.get();
@@ -518,7 +518,7 @@ test("the flow keeps its checkout in its own cart scope, so the client's shared 
 function storageWithContact(contact) {
   const signedIn = sessionResult(ids.user, emailSession(ids.user, ids.session, { email: contact.email }));
   signedIn.user.contacts = [{ type: "confirmed_email", email: contact.email, language: contact.language }];
-  return new SessionStorage(JSON.stringify({ version: 5, ...signedIn }));
+  return new SessionStorage(JSON.stringify({ version: 6, guardian_key: null, ...signedIn }));
 }
 
 function contactCheckout(sessionStorage, locale) {
@@ -628,9 +628,9 @@ test("a zero total placed with a card to save sends the payment option, and plac
     method: {
       id: methodId,
       tenant_id: ids.tenant,
-      owner: { type: "user", user_id: ids.user },
+      owner: { type: "user", identity_id: ids.user },
       payment_option_id: ids.paymentOption,
-      consent: { given_by: { type: "user", user_id: ids.user, user_session_id: ids.session }, accepted_at: 1, language: "en", terms: "Save my card for renewals" },
+      consent: { given_by: { type: "user", identity_id: ids.user, user_session_id: ids.session }, accepted_at: 1, language: "en", terms: "Save my card for renewals" },
       type: { type: "stripe", setup: { type: "dedicated" }, status: { type: "requested" } },
       created_at: 1,
       updated_at: 1,

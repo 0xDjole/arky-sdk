@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { LoginAddress, LoginContact } from "./account";
+import type { LoginAddress, LoginContact } from "./member";
 import type { UserSessionIssued, StorefrontUser } from "./user";
 
 export type NetworkSignInReach = { type: "network" } | { type: "tenant"; tenant_id: string };
@@ -20,8 +20,8 @@ export interface NetworkUserAuthToken {
 }
 
 export type NetworkUserLogin =
-  | { type: "user_email"; email: string; language: string; since: EpochMilliseconds }
-  | { type: "user_phone"; number: string; language: string; since: EpochMilliseconds };
+  | { type: "email"; email: string; language: string; since: EpochMilliseconds }
+  | { type: "phone"; number: string; language: string; since: EpochMilliseconds };
 
 export interface NetworkUserSession {
   id: string;
@@ -33,12 +33,12 @@ export interface NetworkUserSession {
 }
 
 export interface NetworkUserMe {
-  account_id: string;
+  identity_id: string;
   logins: NetworkUserLogin[];
   session: NetworkUserSession;
 }
 
-export interface LinkedTenant {
+export interface NetworkUserTenant {
   tenant_id: string;
   name: string;
 }
@@ -70,11 +70,7 @@ export type NetworkUserLogoutResult =
   | { type: "unconfirmed"; session_id: string }
   | { type: "local_only" };
 
-export interface NetworkUserLinkRemoved {
-  removed: true;
-}
-
-export interface NetworkUserAccountDeleted {
+export interface NetworkUserDeleted {
   deleted: true;
 }
 
@@ -103,7 +99,7 @@ export interface RemoveNetworkUserLoginParams {
   address: LoginAddress;
 }
 
-export interface FindLinkedTenantsParams {
+export interface FindNetworkUserTenantsParams {
   limit?: number;
   cursor?: string | null;
 }
@@ -121,6 +117,6 @@ export interface AcceptNetworkUserInviteParams {
   sent_to: LoginAddress;
 }
 
-export interface RemoveNetworkUserTenantLinkParams {
+export interface RemoveNetworkUserTenantLoginParams {
   tenant_id: string;
 }

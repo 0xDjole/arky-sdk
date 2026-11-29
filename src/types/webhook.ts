@@ -9,7 +9,7 @@ export type WebhookOrderLineItem =
   | ({ type: "package" } & Omit<OrderPackageLineItem, "package">)
   | ({ type: "rental_use" } & Omit<OrderRentalUseLineItem, "product_id">);
 
-export type WebhookOrder = Omit<Order, "status" | "totals" | "line_items"> & { line_items: WebhookOrderLineItem[] };
+export type WebhookOrder = Omit<Order, "status" | "totals" | "line_items" | "access"> & { line_items: WebhookOrderLineItem[] };
 
 export type KeyFilter = { type: "all" } | { type: "keys"; keys: string[] };
 

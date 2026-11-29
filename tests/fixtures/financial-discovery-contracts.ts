@@ -19,7 +19,7 @@ import type {
   StripeRefund,
   MonriRefund,
   RecordedRefund,
-  AccountActor,
+  MemberActor,
   AllocatePaymentRefundParams,
   CalendarDate,
   CardReceiptDevice,
@@ -64,7 +64,7 @@ const payments: FindPaymentsParams = {
 };
 const client = createAdmin({
   apiUrl: "https://example.test",
-  accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA",
+  memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA",
 });
 void client.eshop.payment.find(payments);
 void client.eshop.order.findPayments({ tenant_id, order_id: "order" });
@@ -112,9 +112,9 @@ export type FinancialContracts = [
   Assert<Equal<keyof Extract<PaymentType, { type: "recorded" }>, "type" | "method" | "reference" | "recorded_by" | "status" | "refunds">>,
   Assert<Missing<Extract<PaymentType, { type: "recorded" }>, "collections" | "requested">>,
   Assert<Equal<RecordedMethod, { type: "cash" } | { type: "card" } | { type: "bank_transfer"; received_on: CalendarDate } | { type: "other" }>>,
-  Assert<Equal<RecordedPaymentStatus, { type: "active" } | { type: "voided"; by: AccountActor; reason: string; at: EpochMilliseconds }>>,
+  Assert<Equal<RecordedPaymentStatus, { type: "active" } | { type: "voided"; by: MemberActor; reason: string; at: EpochMilliseconds }>>,
   Assert<Equal<Extract<StripeDashboardRefundSource, { type: "unallocated" }>, { type: "unallocated"; reason: string | null }>>,
-  Assert<Equal<Extract<StripeDashboardRefundSource, { type: "allocated" }>, { type: "allocated"; reason: string | null; by: AccountActor; application: RefundApplication }>>,
+  Assert<Equal<Extract<StripeDashboardRefundSource, { type: "allocated" }>, { type: "allocated"; reason: string | null; by: MemberActor; application: RefundApplication }>>,
   Assert<Equal<StripePaymentRefund, StripeRefund | StripeDashboardRefund>>,
   Assert<Equal<StripeRefund["request"], RefundRequest>>,
   Assert<Equal<StripeRefund["type"], "stripe">>,

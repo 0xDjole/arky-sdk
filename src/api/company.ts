@@ -7,6 +7,7 @@ import type {
   CompanyUserAccess,
   CompanyLocation,
   CompanyMembership,
+  StorefrontCompanyMembership,
   CompanyRole,
   CreateCompanyLocationParams,
   CreateCompanyMembershipParams,
@@ -283,21 +284,21 @@ export function createStorefrontCompanyApi(httpClient: HttpClient, ensureVisitor
       async find(
         params: StorefrontFindCompanyMembershipsParams = {},
         options?: RequestOptions,
-      ): Promise<PaginatedResponse<CompanyMembership>> {
+      ): Promise<PaginatedResponse<StorefrontCompanyMembership>> {
         await ensureVisitorSession();
-        return httpClient.get<PaginatedResponse<CompanyMembership>>(`${storefrontBase}/company-memberships`, { ...options, params });
+        return httpClient.get<PaginatedResponse<StorefrontCompanyMembership>>(`${storefrontBase}/company-memberships`, { ...options, params });
       },
 
-      async create(params: StorefrontCreateCompanyMembershipParams, options?: RequestOptions): Promise<CompanyMembership> {
+      async create(params: StorefrontCreateCompanyMembershipParams, options?: RequestOptions): Promise<StorefrontCompanyMembership> {
         requireId(params.id, "company membership");
         await ensureVisitorSession();
-        return httpClient.post<CompanyMembership>(`${storefrontBase}/company-memberships`, params, options);
+        return httpClient.post<StorefrontCompanyMembership>(`${storefrontBase}/company-memberships`, params, options);
       },
 
-      async update(params: StorefrontUpdateCompanyMembershipParams, options?: RequestOptions): Promise<CompanyMembership> {
+      async update(params: StorefrontUpdateCompanyMembershipParams, options?: RequestOptions): Promise<StorefrontCompanyMembership> {
         await ensureVisitorSession();
         const { id, ...body } = params;
-        return httpClient.put<CompanyMembership>(membershipPath(id), body, options);
+        return httpClient.put<StorefrontCompanyMembership>(membershipPath(id), body, options);
       },
 
       async delete(params: StorefrontDeleteCompanyMembershipParams, options?: RequestOptions): Promise<DeletedResponse> {
@@ -308,9 +309,9 @@ export function createStorefrontCompanyApi(httpClient: HttpClient, ensureVisitor
         });
       },
 
-      async resendInvite(params: StorefrontResendCompanyInviteParams, options?: RequestOptions): Promise<CompanyMembership> {
+      async resendInvite(params: StorefrontResendCompanyInviteParams, options?: RequestOptions): Promise<StorefrontCompanyMembership> {
         await ensureVisitorSession();
-        return httpClient.post<CompanyMembership>(
+        return httpClient.post<StorefrontCompanyMembership>(
           `${membershipPath(params.id)}/resend-invite`,
           { expected_updated_at: params.expected_updated_at },
           options,

@@ -51,7 +51,7 @@ import type {
 } from "./types";
 
 export interface CartScope {
-  userId: string;
+  identityId: string;
   isCurrent(): boolean;
   assertCurrent(): void;
 }
@@ -250,7 +250,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
 
   function applyCart(operation: CartScope, value: StorefrontCart, revision: number): StorefrontCart {
     operation.assertCurrent();
-    if (value.user_id !== operation.userId) throw new CartError("other_cart", "The cart belongs to another user");
+    if (value.identity_id !== operation.identityId) throw new CartError("other_cart", "The cart belongs to another user");
     if (revision === cartRevision) {
       cart.set(value);
       quote.set(null);

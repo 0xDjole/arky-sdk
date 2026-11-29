@@ -82,17 +82,13 @@ export type AuditSubjectType =
   | "incoming_webhook"
   | "tenant_subscription"
   | "tenant_plan_charge"
-  | "account"
-  | "account_session"
+  | "member"
+  | "member_session"
   | "layout"
   | "layout_element";
 
-export type AuditEntryOwner =
-  | { type: "tenant" }
-  | { type: "user"; user_id: string };
-
 export type AuditNoteOwner =
-  | { type: "user"; user_id: string }
+  | { type: "user"; identity_id: string }
   | { type: "company"; company_id: string };
 
 export type AuditAction =
@@ -155,45 +151,41 @@ export type AuditAction =
   | { action: "tenant_role_created"; tenant_role_id: string }
   | { action: "tenant_role_updated"; tenant_role_id: string }
   | { action: "tenant_role_deleted"; tenant_role_id: string }
-  | { action: "conversation_created"; conversation_id: string; user_id: string }
-  | { action: "conversation_updated"; conversation_id: string; user_id: string }
-  | { action: "conversation_message_created"; conversation_id: string; conversation_message_id: string; user_id: string }
-  | { action: "conversation_message_updated"; conversation_id: string; conversation_message_id: string; user_id: string }
-  | { action: "conversation_message_list_read"; conversation_id: string; user_id: string }
-  | { action: "conversation_message_file_read"; conversation_id: string; conversation_message_id: string; user_id: string; sha256: string }
-  | { action: "call_read"; conversation_id: string; conversation_message_id: string; user_id: string }
-  | { action: "call_recording_read"; conversation_id: string; conversation_message_id: string; user_id: string }
+  | { action: "conversation_created"; conversation_id: string; identity_id: string }
+  | { action: "conversation_updated"; conversation_id: string; identity_id: string }
+  | { action: "conversation_message_created"; conversation_id: string; conversation_message_id: string; identity_id: string }
+  | { action: "conversation_message_updated"; conversation_id: string; conversation_message_id: string; identity_id: string }
+  | { action: "conversation_message_list_read"; conversation_id: string; identity_id: string }
+  | { action: "conversation_message_file_read"; conversation_id: string; conversation_message_id: string; identity_id: string; sha256: string }
+  | { action: "call_read"; conversation_id: string; conversation_message_id: string; identity_id: string }
+  | { action: "call_recording_read"; conversation_id: string; conversation_message_id: string; identity_id: string }
   | { action: "collection_created"; collection_id: string }
   | { action: "collection_updated"; collection_id: string }
   | { action: "collection_deleted"; collection_id: string }
-  | { action: "entry_read"; collection_id: string; entry_id: string; owner: AuditEntryOwner }
-  | { action: "entry_file_read"; collection_id: string; entry_id: string; media_id: string; owner: AuditEntryOwner }
-  | { action: "entry_list_read"; collection_id: string }
-  | { action: "entry_created"; collection_id: string; entry_id: string; owner: AuditEntryOwner }
-  | { action: "entry_updated"; collection_id: string; entry_id: string; owner: AuditEntryOwner }
-  | { action: "entry_deleted"; collection_id: string; entry_id: string; owner: AuditEntryOwner }
-  | { action: "entry_printed"; collection_id: string; entry_id: string; owner: AuditEntryOwner }
+  | { action: "entry_file_read"; collection_id: string; entry_id: string; media_id: string; identity_ids: string[] }
+  | { action: "entry_created"; collection_id: string; entry_id: string; identity_ids: string[] }
+  | { action: "entry_updated"; collection_id: string; entry_id: string; identity_ids: string[] }
+  | { action: "entry_deleted"; collection_id: string; entry_id: string; identity_ids: string[] }
+  | { action: "entry_printed"; collection_id: string; entry_id: string; identity_ids: string[] }
   | { action: "note_created"; note_id: string; owner: AuditNoteOwner }
   | { action: "note_updated"; note_id: string; owner: AuditNoteOwner }
   | { action: "note_deleted"; note_id: string; owner: AuditNoteOwner }
   | { action: "note_list_read"; owner: AuditNoteOwner }
-  | { action: "form_submission_created"; form_submission_id: string; user_id: string }
-  | { action: "form_submission_stage_changed"; form_submission_id: string; user_id: string }
-  | { action: "form_submission_deleted"; form_submission_id: string; user_id: string }
-  | { action: "form_submission_read"; form_id: string; form_submission_id: string; user_id: string }
-  | { action: "form_submission_file_read"; form_submission_id: string; user_id: string; sha256: string }
-  | { action: "form_submission_list_read" }
+  | { action: "form_submission_created"; form_submission_id: string; identity_id: string }
+  | { action: "form_submission_stage_changed"; form_submission_id: string; identity_id: string }
+  | { action: "form_submission_deleted"; form_submission_id: string; identity_id: string }
+  | { action: "form_submission_file_read"; form_submission_id: string; identity_id: string; sha256: string }
   | { action: "category_created"; category_id: string }
   | { action: "category_updated"; category_id: string }
   | { action: "category_deleted"; category_id: string }
   | { action: "user_action_created"; user_action_id: string }
-  | { action: "user_created"; user_id: string }
-  | { action: "user_read"; user_id: string }
+  | { action: "user_created"; identity_id: string }
+  | { action: "user_read"; identity_id: string }
   | { action: "user_list_read" }
-  | { action: "user_updated"; user_id: string }
-  | { action: "user_deleted"; user_id: string }
-  | { action: "user_merged"; user_id: string; target_user_id: string }
-  | { action: "user_exported"; user_id: string }
+  | { action: "user_updated"; identity_id: string }
+  | { action: "user_deleted"; identity_id: string }
+  | { action: "user_merged"; identity_id: string; target_identity_id: string }
+  | { action: "user_exported"; identity_id: string }
   | { action: "digital_asset_created"; digital_asset_id: string }
   | { action: "digital_asset_updated"; digital_asset_id: string }
   | { action: "cart_created"; cart_id: string }
@@ -355,21 +347,23 @@ export type AuditAction =
   | { action: "experiment_updated"; experiment_id: string }
   | { action: "experiment_deleted"; experiment_id: string }
   | { action: "experiment_assignment_created"; experiment_id: string; experiment_assignment_id: string }
-  | { action: "user_session_created"; user_id: string; user_session_id: string }
-  | { action: "user_session_updated"; user_id: string; user_session_id: string }
-  | { action: "user_contact_added"; user_id: string }
-  | { action: "user_contact_changed"; user_id: string }
-  | { action: "user_contact_confirmed"; user_id: string }
-  | { action: "user_contact_removed"; user_id: string }
-  | { action: "user_invite_sent"; user_id: string; user_invite_id: string }
-  | { action: "user_link_added"; user_id: string }
-  | { action: "user_link_removed"; user_id: string }
+  | { action: "user_session_created"; identity_id: string; user_session_id: string }
+  | { action: "user_session_updated"; identity_id: string; user_session_id: string }
+  | { action: "user_contact_added"; identity_id: string }
+  | { action: "user_contact_changed"; identity_id: string }
+  | { action: "user_contact_confirmed"; identity_id: string }
+  | { action: "user_contact_removed"; identity_id: string }
+  | { action: "user_invite_sent"; identity_id: string; user_invite_id: string }
+  | { action: "user_login_added"; identity_id: string }
+  | { action: "user_login_removed"; identity_id: string }
+  | { action: "user_guardian_added"; identity_id: string; guardian_identity_id: string }
+  | { action: "user_guardian_removed"; identity_id: string; guardian_identity_id: string }
   | { action: "incoming_webhook_retried"; incoming_webhook_id: string }
   | { action: "incoming_webhook_ignored"; incoming_webhook_id: string }
   | { action: "tenant_subscription_created"; tenant_subscription_id: string }
   | { action: "tenant_subscription_updated"; tenant_subscription_id: string }
   | { action: "tenant_plan_charge_settled"; tenant_plan_charge_id: string }
-  | { action: "account_session_revoked"; account_id: string; account_session_id: string }
+  | { action: "member_session_revoked"; identity_id: string; member_session_id: string }
   | { action: "layout_created"; layout_id: string }
   | { action: "layout_updated"; layout_id: string }
   | { action: "layout_deleted"; layout_id: string }
@@ -396,6 +390,6 @@ interface FindAuditLogsPage {
 }
 
 export type FindAuditLogsParams =
-  | (FindAuditLogsPage & { account_id?: never; subject_type?: never; subject_id?: never })
-  | (FindAuditLogsPage & { account_id: string; subject_type?: never; subject_id?: never })
-  | (FindAuditLogsPage & { subject_type: AuditSubjectType; subject_id: string; account_id?: never });
+  | (FindAuditLogsPage & { identity_id?: never; subject_type?: never; subject_id?: never })
+  | (FindAuditLogsPage & { identity_id: string; subject_type?: never; subject_id?: never })
+  | (FindAuditLogsPage & { subject_type: AuditSubjectType; subject_id: string; identity_id?: never });

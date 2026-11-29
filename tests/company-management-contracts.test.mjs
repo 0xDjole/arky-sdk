@@ -42,7 +42,7 @@ const definitions = [
     path: ["companies"],
     route: "companies",
     response: { tax: { type: "standard", registrations: [] }, purchasing: standardCheckout },
-    create: { name: "Buyer", contact: { email: "accounts@example.test", language: "bs" }, billing_address: null, blocks: detailBlocks, status: { type: "active" } },
+    create: { name: "Buyer", contact: { email: "members@example.test", language: "bs" }, billing_address: null, blocks: detailBlocks, status: { type: "active" } },
     update: { name: "Buyer 2", contact: null, billing_address: address, blocks: [], status: { type: "archived" } },
     query: { query: "Buyer registration", status: "archived", sort_field: "updated_at", sort_direction: "asc" },
     deletion: "deleting",
@@ -52,7 +52,7 @@ const definitions = [
     route: "company-memberships",
     create: { company_id: selectedTenantId, contact: { email: "buyer@example.test", language: "en" }, role_ids: [otherId] },
     update: { role_ids: [selectedTenantId, otherId], status: { type: "disabled" } },
-    query: { company_id: selectedTenantId, user_id: otherId, role_id: otherId },
+    query: { company_id: selectedTenantId, identity_id: otherId, role_id: otherId },
     deletion: "deleted",
   },
   {
@@ -62,22 +62,22 @@ const definitions = [
       company_id: selectedTenantId,
       key: "purchaser",
       permissions: [
-        { type: "company_place_orders", tenant_id: selectedTenantId, company_id: selectedTenantId, locations: { type: "all" } },
-        { type: "company_digital_products_read", tenant_id: selectedTenantId, company_id: selectedTenantId, locations: { type: "filtered", filters: [{ type: "ids", ids: [otherId] }] } },
-        { type: "company_join_packages", tenant_id: selectedTenantId, company_id: selectedTenantId, locations: { type: "all" } },
-        { type: "company_own_packages_read", tenant_id: selectedTenantId, company_id: selectedTenantId, locations: { type: "all" } },
+        { type: "company_place_orders", tenant_id: selectedTenantId, company_id: selectedTenantId, filters: [] },
+        { type: "company_digital_products", tenant_id: selectedTenantId, company_id: selectedTenantId, filters: [{ type: "at_locations", company_location_ids: [otherId] }] },
+        { type: "company_join_packages", tenant_id: selectedTenantId, company_id: selectedTenantId, filters: [] },
+        { type: "company_packages", tenant_id: selectedTenantId, company_id: selectedTenantId, action: "read", filters: [{ type: "own" }] },
       ],
     },
     response: {
       permissions: [
-        { id: otherId, role_id: id, type: { type: "company_place_orders", tenant_id: selectedTenantId, company_id: selectedTenantId, locations: { type: "all" } }, created_at: now },
+        { id: otherId, role_id: id, type: { type: "company_place_orders", tenant_id: selectedTenantId, company_id: selectedTenantId, filters: [] }, created_at: now },
       ],
     },
     update: {
       company_id: selectedTenantId,
       permissions: [
-        { type: "company_write", tenant_id: selectedTenantId, company_id: selectedTenantId },
-        { type: "company_all_packages", tenant_id: selectedTenantId, company_id: selectedTenantId, action: "write", locations: { type: "all" } },
+        { type: "company_profile", tenant_id: selectedTenantId, company_id: selectedTenantId },
+        { type: "company_packages", tenant_id: selectedTenantId, company_id: selectedTenantId, action: "write", filters: [] },
       ],
     },
     scope: { company_id: selectedTenantId },
@@ -124,7 +124,7 @@ const definitions = [
 ];
 
 const getApi = (client, path) => path.reduce((owner, key) => owner[key], client);
-const createClient = () => createAdmin({ apiUrl: "https://api.example.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+const createClient = () => createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
 const response = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 test("a company membership names the company's roles for an invited contact and survives exact reads", async (context) => {
@@ -139,7 +139,7 @@ test("a company membership names the company's roles for an invited contact and 
   const api = createClient().companies.membership;
   assert.deepEqual(await api.create({ tenant_id: tenantId, id, company_id: selectedTenantId, contact, role_ids }), record);
   assert.deepEqual(calls[0].body, { id, company_id: selectedTenantId, contact, role_ids });
-  for (const removed of ["grants", "scope", "locations", "email", "language", "user_id"]) assert.equal(removed in calls[0].body, false, removed);
+  for (const removed of ["grants", "scope", "locations", "email", "language", "identity_id"]) assert.equal(removed in calls[0].body, false, removed);
   assert.equal(calls[0].path, `/v1/tenants/${tenantId}/company-memberships`);
   assert.deepEqual(await api.get({ tenant_id: tenantId, id }), record);
   assert.equal(calls[1].path, `/v1/tenants/${tenantId}/company-memberships/${id}`);
@@ -231,7 +231,7 @@ for (const definition of definitions) {
     for (const [key, value] of Object.entries(scope)) assert.equal(calls.at(-1).target.searchParams.get(key), value, key);
     for (const call of calls) {
       assert.ok(call.target.pathname.startsWith(`/v1/tenants/${selectedTenantId}/${definition.route}`));
-      assert.equal(call.headers.get("authorization"), "Bearer arky_at_ttttttttttttttttttttttttttttttttttttttttttA");
+      assert.equal(call.headers.get("authorization"), "Bearer arky_mt_ttttttttttttttttttttttttttttttttttttttttttA");
       assert.equal(call.body?.tenant_id, undefined);
       assert.equal(call.target.searchParams.has("tenant_id"), false);
     }
@@ -308,7 +308,7 @@ test("Market management sends explicit creation, a tax mode fixed at creation, p
   assert.equal(calls.at(-1).body, null);
   assert.deepEqual([...calls.at(-1).target.searchParams], [["expected_updated_at", String(now + 1)]]);
   for (const call of calls) {
-    assert.equal(call.headers.get("authorization"), "Bearer arky_at_ttttttttttttttttttttttttttttttttttttttttttA");
+    assert.equal(call.headers.get("authorization"), "Bearer arky_mt_ttttttttttttttttttttttttttttttttttttttttttA");
     assert.equal(call.body?.tenant_id, undefined);
     assert.equal(call.target.searchParams.has("tenant_id"), false);
   }
@@ -340,11 +340,11 @@ test("B2B management keeps server denials and conflicts without replacing the mu
 
 test("a buyer reads their company access as the permissions of their roles, their memberships and the locations they may buy for", async (context) => {
   const access = {
-    company: { type: "company", id: selectedTenantId, tenant_id: tenantId, name: "Buyer", contact: { email: "accounts@example.test", language: "en" }, tax: { type: "standard", registrations: [{ country: "BA", region: null, identifier: "4200000000000", status: { type: "rejected", rejected_at: now } }] }, purchasing: standardCheckout, status: { type: "active" }, created_at: now, updated_at: now },
+    company: { type: "company", id: selectedTenantId, tenant_id: tenantId, name: "Buyer", contact: { email: "members@example.test", language: "en" }, tax: { type: "standard", registrations: [{ country: "BA", region: null, identifier: "4200000000000", status: { type: "rejected", rejected_at: now } }] }, purchasing: standardCheckout, status: { type: "active" }, access: "write", created_at: now, updated_at: now },
     permissions: [
-      { type: "company_place_orders", tenant_id: tenantId, company_id: selectedTenantId, locations: { type: "all" } },
-      { type: "company_all_orders_read", tenant_id: tenantId, company_id: selectedTenantId, locations: { type: "filtered", filters: [{ type: "ids", ids: [otherId] }] } },
-      { type: "company_all_packages", tenant_id: tenantId, company_id: selectedTenantId, action: "write", locations: { type: "filtered", filters: [{ type: "ids", ids: [otherId] }] } },
+      { type: "company_place_orders", tenant_id: tenantId, company_id: selectedTenantId, filters: [] },
+      { type: "company_orders", tenant_id: tenantId, company_id: selectedTenantId, filters: [{ type: "at_locations", company_location_ids: [otherId] }] },
+      { type: "company_packages", tenant_id: tenantId, company_id: selectedTenantId, action: "write", filters: [{ type: "at_locations", company_location_ids: [otherId] }] },
     ],
   };
   const calls = [];
@@ -355,7 +355,7 @@ test("a buyer reads their company access as the permissions of their roles, thei
     if (target.pathname.endsWith("/company-memberships") || target.pathname.endsWith("/company-locations")) return response({ items: [], cursor: null });
     return response({ id: otherId });
   });
-  const shop = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).companies;
+  const shop = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).companies;
   assert.deepEqual(await shop.getAccess({ id: selectedTenantId }), access);
   const locationsOnly = { company: { type: "locations", id: selectedTenantId, name: "Buyer", status: { type: "active" } }, permissions: access.permissions.slice(1) };
   access.company = locationsOnly.company;
@@ -376,7 +376,7 @@ test("a buyer reads their company access as the permissions of their roles, thei
 });
 
 function storefrontCompanies() {
-  return createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).companies;
+  return createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).companies;
 }
 
 test("a company manager changes the company, its locations and its members through the storefront twins of the staff routes", async (context) => {
@@ -456,7 +456,7 @@ test("a storefront company location or membership is created only under the app'
 });
 
 function tenantCompanies() {
-  return initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).companies;
+  return initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).companies;
 }
 
 test("the tenant's companies has the client's getAccess, update, location, membership and role, and each call reaches its /v1/storefront route", async (context) => {
@@ -516,17 +516,34 @@ test("the tenant's companies has the client's getAccess, update, location, membe
 
 test("staff read companies and company locations by ids, companies by one tax registration, and one company membership by email or user from Tito", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
-  const admin = createAdmin({ apiUrl, accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" }).companies;
+  const admin = createAdmin({ apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).companies;
   await admin.find({ tenant_id: ids.tenant, ids: [ids.company] });
   await admin.location.find({ tenant_id: ids.tenant, ids: [ids.companyLocation, ids.otherCompanyLocation] });
   await admin.membership.find({ tenant_id: ids.tenant, company_id: ids.company, email: "buyer@example.test" });
-  await admin.membership.find({ tenant_id: ids.tenant, company_id: ids.company, user_id: ids.user });
+  await admin.membership.find({ tenant_id: ids.tenant, company_id: ids.company, identity_id: ids.user });
   await admin.find({ tenant_id: ids.tenant, tax_registration_country: "HR", tax_registration_identifier: "HR12345678901", limit: 2 });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query]), [
     ["GET", `/v1/tenants/${ids.tenant}/companies`, { ids: JSON.stringify([ids.company]) }],
     ["GET", `/v1/tenants/${ids.tenant}/company-locations`, { ids: JSON.stringify([ids.companyLocation, ids.otherCompanyLocation]) }],
     ["GET", `/v1/tenants/${ids.tenant}/company-memberships`, { company_id: ids.company, email: "buyer@example.test" }],
-    ["GET", `/v1/tenants/${ids.tenant}/company-memberships`, { company_id: ids.company, user_id: ids.user }],
+    ["GET", `/v1/tenants/${ids.tenant}/company-memberships`, { company_id: ids.company, identity_id: ids.user }],
     ["GET", `/v1/tenants/${ids.tenant}/companies`, { tax_registration_country: "HR", tax_registration_identifier: "HR12345678901", limit: "2" }],
   ]);
+});
+
+test("the site's company, location and member answers say what the caller itself may do with each record", async (context) => {
+  const company = { id: selectedTenantId, access: "write" };
+  const location = { id: otherId, company_id: selectedTenantId, access: "read" };
+  const membership = { id, company_id: selectedTenantId, access: "read" };
+  context.mock.method(globalThis, "fetch", async (url) => {
+    const target = new URL(url);
+    if (target.pathname === "/v1/storefront/company-memberships") return response({ items: [membership], cursor: null });
+    if (target.pathname.startsWith("/v1/storefront/company-locations/")) return response(location);
+    return response(company);
+  });
+  const shop = storefrontCompanies();
+
+  assert.equal((await shop.update({ id: selectedTenantId, expected_updated_at: now, name: "Buyer", contact: null, billing_address: null })).access, "write");
+  assert.equal((await shop.location.get({ id: otherId })).access, "read");
+  assert.deepEqual((await shop.membership.find({ limit: 10 })).items.map((item) => item.access), ["read"]);
 });

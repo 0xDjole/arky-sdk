@@ -51,7 +51,7 @@ export type PaymentMethodContracts = [
   Assert<Missing<Admin, "consentText" | "currentConsentText">>,
   Assert<Missing<Front, "consentText" | "currentConsentText">>,
   Assert<Equal<StorefrontPaymentOption["saved_card_terms"], LocalizedMarkdown | null>>,
-  Assert<Equal<keyof StorefrontFindPaymentMethodsParams, "user_id" | "company_id" | "company_location_id" | "limit" | "cursor">>,
+  Assert<Equal<keyof StorefrontFindPaymentMethodsParams, "identity_id" | "company_id" | "company_location_id" | "limit" | "cursor">>,
   Assert<Missing<StorefrontFindPaymentMethodsParams, "payment_option_id">>,
   Assert<Equal<StripeCardPayment["payment_method"], PackageMemberCard>>,
   Assert<Equal<MonriCardPayment["payment_method"], PackageMemberCard>>,

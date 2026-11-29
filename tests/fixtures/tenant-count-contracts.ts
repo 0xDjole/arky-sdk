@@ -35,7 +35,8 @@ export type TenantCountContracts = [
       "stripe_checkout" | "stripe_card" | "monri_checkout" | "monri_card" | "recorded"
     >
   >,
-  Assert<Equal<TenantStatusCountSegments["users_by_link"], "anonymous" | "linked">>,
+  Assert<Equal<TenantStatusCountSegments["users_by_type"], "tenant_anonymous_user" | "tenant_user">>,
+  Assert<Equal<"users_by_link" extends TenantStatusCountType ? true : false, false>>,
   Assert<Equal<TenantStatusCountSegments["open_shipments_by_type"], "fulfillment_job" | "fulfillment">>,
   Assert<Equal<TenantStatusCountSegments["conversations_by_status"], "flow" | "waiting_for_tenant" | "resolved">>,
   Assert<Equal<Segment<"conversations_by_status">, TenantStatusCountSegments["conversations_by_status"]>>,
@@ -71,7 +72,7 @@ export type TenantCountContracts = [
   Assert<Equal<Accepts<TenantCountBreakdownRead, { type: "booking_lines_by_status_day"; tenant_location_id: string }>, false>>,
   Assert<Equal<TenantCountTotal["tenant_location_id"], string | null>>,
   Assert<Equal<TenantCountBreakdown["tenant_location_id"], string | null>>,
-  Assert<Equal<Accepts<TenantStatusCountSegments["users_by_link"], "verified">, false>>,
+  Assert<Equal<Accepts<TenantStatusCountSegments["users_by_type"], "linked">, false>>,
   Assert<Equal<TenantCountTotal["market_id"], string | null>>,
   Assert<Equal<TenantCountBreakdown["market_id"], string | null>>,
   Assert<Equal<Parameters<Admin["counts"]["getStatuses"]>[0], GetTenantStatusCountsParams>>,

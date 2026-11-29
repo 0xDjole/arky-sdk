@@ -16,7 +16,7 @@ const tenantId = retained.tenant_id;
 const otherTenantId = "7d3b9f15-c2a6-4e80-9b4d-1a6e8c2f5d73";
 
 function client() {
-  return createAdmin({ apiUrl: baseUrl, accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: baseUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 test("an order read keeps its cart source, the placed snapshot and every line family as sent", async (context) => {
@@ -25,7 +25,7 @@ test("an order read keeps its cart source, the placed snapshot and every line fa
   assert.deepEqual(order, retained);
   assert.deepEqual(order.source, { type: "cart", cart_id: retained.source.cart_id, placed_by: retained.source.placed_by });
   assert.deepEqual(order.line_items.map((line) => line.type), ["product", "booking", "package"]);
-  assert.deepEqual(order.source.placed_by, { type: "user", user_id: retained.user_id, user_session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" });
+  assert.deepEqual(order.source.placed_by, { type: "user", identity_id: retained.identity_id, user_session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" });
   assert.deepEqual(order.buyer, { type: "user" });
   const [product] = orderProductItems(order);
   const [booking] = orderBookingItems(order);
@@ -60,8 +60,8 @@ test("a company location order keeps its buyer, purchase order number, tax regis
     purchase_order_number: "PO-2026-7",
     tax_registrations: [{ country: "BA", region: null, identifier: "4200000000000" }],
   });
-  assert.deepEqual(order.source.placed_by, { type: "account", account_id: ids.account, snapshot: { email: "staff@example.test", credential_type: "session" } });
-  assert.deepEqual(order.collection.approval, { type: "account", reason: "One-time Net30 for the location" });
+  assert.deepEqual(order.source.placed_by, { type: "member", identity_id: ids.member, snapshot: { email: "staff@example.test", credential_type: "session" } });
+  assert.deepEqual(order.collection.approval, { type: "member", reason: "One-time Net30 for the location" });
   assert.equal("actor" in order.collection.approval, false);
   assert.equal("company_id" in order.buyer, false);
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [["GET", `/v1/tenants/${tenantId}/orders/${companyLocationOrder.id}`]]);
@@ -209,7 +209,7 @@ test("visit steps, a new length and this-one-and-after changes each name the lin
 });
 
 test("an order read keeps each booking line's branch, add-ons, changes and the visit's marks as sent", async (context) => {
-  const mark = { by: { account_id: ids.account, snapshot: { email: "staff@example.test", credential_type: { type: "session" } } }, at: 1_800_000_100_000 };
+  const mark = { by: { identity_id: ids.member, snapshot: { email: "staff@example.test", credential_type: { type: "session" } } }, at: 1_800_000_100_000 };
   const addOn = {
     add_on_id: "4a6c8e0b-2d4f-4b6a-8c0e-2a4c6e8a0b2d",
     booking_offering_id: ids.otherLine,
@@ -224,7 +224,7 @@ test("an order read keeps each booking line's branch, add-ons, changes and the v
     add_ons: [],
     status: { type: "taken_off", by: mark.by, at: 1_800_000_300_000 },
   };
-  const change = { type: { type: "add_on_added", add_on_id: addOn.add_on_id }, by: { type: "account", ...mark.by }, at: 1_800_000_050_000 };
+  const change = { type: { type: "add_on_added", add_on_id: addOn.add_on_id }, by: { type: "member", ...mark.by }, at: 1_800_000_050_000 };
   const visit = {
     ...orderBookingItems(retained)[0],
     add_ons: [addOn],

@@ -37,7 +37,7 @@ class RecordingStorage {
 }
 
 function admin() {
-  return createAdmin({ apiUrl: "https://api.example.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 test("changing a tenant plan sends its version and optional confirmed card setup, without keeping billing secrets in browser storage", async (context) => {
@@ -146,7 +146,7 @@ test("the tenant owner reports a plan payment the bank checked and lists the pla
     const body = parsed.pathname.endsWith("/report") || parsed.pathname.endsWith("/settle") ? charge : { items: [charge], cursor: null };
     return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
   });
-  const admin = createAdmin({ apiUrl: "https://api.subscription.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const admin = createAdmin({ apiUrl: "https://api.subscription.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
   assert.deepEqual(await admin.tenant.subscription.reportPayment({ tenant_id: tenantId, payment_intent_id: "pi_1" }), charge);
   await admin.tenant.subscription.findCharges({ tenant_id: tenantId, limit: 10 });
   await admin.platform.tenantPlanCharge.find({ network_id: networkId, network_provider_id: providerId, limit: 20 });

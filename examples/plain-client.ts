@@ -4,7 +4,7 @@ const client = createStorefront({ tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f1
   apiUrl: "https://api.arky.io",
   locale: "en",
   market: "eu",
-  createVisitorIdentity: () => ({ user_id: crypto.randomUUID(), session_id: crypto.randomUUID() }),
+  createVisitorIdentity: () => ({ identity_id: crypto.randomUUID(), session_id: crypto.randomUUID() }),
   createSessionId: () => crypto.randomUUID(),
   createId: () => crypto.randomUUID(),
   createOrderToken,

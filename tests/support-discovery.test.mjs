@@ -18,11 +18,11 @@ const proposalId = "6b4d8f20-1a3c-4e57-9b2d-7f0c5e3a1d86";
 const contact = { email: "buyer@example.test", language: "bs" };
 
 function support() {
-  return createAdmin({ apiUrl: "https://support-contract.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" }).support;
+  return createAdmin({ apiUrl: "https://support-contract.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).support;
 }
 
 function storefront() {
-  return createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "bs", sessionStorage: visitorStorage() });
+  return createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "bs", sessionStorage: visitorStorage() });
 }
 
 function storefrontConversation(state = "flow") {
@@ -35,7 +35,7 @@ test("staff starts an email conversation for a contact with a reply selection an
     message: { id: messageId },
   };
   const calls = recordFetch(context, () => answer);
-  const params = { tenant_id: TENANT_ID, id: conversationId, message_id: messageId, user_id: ids.user, contact, subject: "Delivery", reply, text: "We can help." };
+  const params = { tenant_id: TENANT_ID, id: conversationId, message_id: messageId, identity_id: ids.user, contact, subject: "Delivery", reply, text: "We can help." };
   assert.deepEqual(await support().conversation.startEmail(params), answer);
   assert.deepEqual(await support().conversation.startEmail(params), answer);
   assert.equal(calls.length, 2);
@@ -85,8 +85,8 @@ test("the conversation inbox keeps native multi-status filters, the contact filt
     tenant_id: TENANT_ID,
     statuses: ["flow", "waiting_for_tenant"],
     contact: "email",
-    user_id: ids.user,
-    assigned_account_id: ids.account,
+    identity_id: ids.user,
+    assigned_identity_id: ids.member,
     query: "refund",
     sort_field: "created_at",
     sort_direction: "asc",
@@ -133,8 +133,8 @@ test("conversation history pages its messages with the empty-page continuation, 
   const conversation = {
     id: conversationId,
     tenant_id: TENANT_ID,
-    user_id: ids.user,
-    assigned_account_id: null,
+    identity_id: ids.user,
+    assigned_identity_id: null,
     type: { type: "chat_and_email", chat_language: "bs", email: { contact, reply }, subject: "Chat follow-up" },
     state: { type: "waiting_for_tenant", reason: "message", flow: { type: "none" } },
     next_message_sequence: 2,
@@ -144,7 +144,7 @@ test("conversation history pages its messages with the empty-page continuation, 
     created_at: 0,
     updated_at: 2,
   };
-  const message = { id: messageId, tenant_id: TENANT_ID, conversation_id: conversationId, sequence: 1, type: { type: "user_chat", text: "Help", assistant: { type: "none" } }, created_at: 0, updated_at: 2 };
+  const message = { id: messageId, tenant_id: TENANT_ID, conversation_id: conversationId, sequence: 1, type: { type: "user_chat", text: "Help", assistant: { type: "none" }, author: { type: "guardian", guardian_identity_id: "8d2f4b61-7c39-4e05-a1b8-3f6e9c0d2a47", user_session_id: "1b7e3c95-4d28-4f60-b9a1-6c0e8f2d5a34" } }, created_at: 0, updated_at: 2 };
   const calls = recordFetch(context, (_call, count) => count === 1
     ? conversation
     : count === 2 ? { items: [], cursor: "older:+/=" }
@@ -200,8 +200,8 @@ test("support writes carry the app-picked id, the conversation version or, for a
   await api.flow.delete({ tenant_id: TENANT_ID, id: flowId, expected_updated_at: 4 });
   await api.conversation.resolve({ tenant_id: TENANT_ID, conversation_id: conversationId, newest_message_sequence: 7 });
   await api.conversation.resolve({ tenant_id: TENANT_ID, conversation_id: conversationId, newest_message_sequence: null });
-  await api.conversation.assign({ tenant_id: TENANT_ID, conversation_id: conversationId, expected_account_id: ids.account, account_id: null });
-  await api.conversation.assign({ tenant_id: TENANT_ID, conversation_id: conversationId, expected_account_id: null, account_id: ids.account });
+  await api.conversation.assign({ tenant_id: TENANT_ID, conversation_id: conversationId, expected_assigned_identity_id: ids.member, assigned_identity_id: null });
+  await api.conversation.assign({ tenant_id: TENANT_ID, conversation_id: conversationId, expected_assigned_identity_id: null, assigned_identity_id: ids.member });
   const base = `/v1/tenants/${TENANT_ID}/conversations/${conversationId}`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `/v1/tenants/${TENANT_ID}/support-flows`, {}, { id: flowId, key: "welcome", entries, steps }],
@@ -210,8 +210,8 @@ test("support writes carry the app-picked id, the conversation version or, for a
     ["DELETE", `/v1/tenants/${TENANT_ID}/support-flows/${flowId}`, { expected_updated_at: "4" }, null],
     ["POST", `${base}/resolve`, {}, { newest_message_sequence: 7 }],
     ["POST", `${base}/resolve`, {}, { newest_message_sequence: null }],
-    ["POST", `${base}/assign`, {}, { expected_account_id: ids.account, account_id: null }],
-    ["POST", `${base}/assign`, {}, { expected_account_id: null, account_id: ids.account }],
+    ["POST", `${base}/assign`, {}, { expected_assigned_identity_id: ids.member, assigned_identity_id: null }],
+    ["POST", `${base}/assign`, {}, { expected_assigned_identity_id: null, assigned_identity_id: ids.member }],
   ]);
   for (const body of [calls[0].body, calls[1].body, calls[2].body]) assert.equal("start_step_key" in body, false);
   for (const write of calls.slice(4)) assert.equal("expected_updated_at" in write.body, false);
@@ -222,7 +222,7 @@ test("support writes carry the app-picked id, the conversation version or, for a
 test("an account reply is one write of the app-picked message id, its text and its delivery", async (context) => {
   const answer = { conversation: { id: conversationId }, message: { id: messageId } };
   const calls = recordFetch(context, () => answer);
-  const admin = createAdmin({ apiUrl: apiUrl, accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const admin = createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
   assert.equal("sendConversationMessage" in admin.support.conversation, false);
   assert.deepEqual(await admin.support.conversation.reply({ tenant_id: ids.tenant, conversation_id: conversationId, id: messageId, newest_message_sequence: 4, text: "I can help from here.", delivery: "chat_and_email", resolve: false }), answer);
   await admin.support.conversation.reply({ tenant_id: ids.tenant, conversation_id: conversationId, id: promptId, newest_message_sequence: null, text: "Done.", delivery: "email" });
@@ -274,7 +274,7 @@ test("a storefront chat message is one write with the app-picked id, the input a
   const flowReply = {
     conversation: storefrontConversation("flow"),
     messages: [
-      { id: messageId, conversation_id: conversationId, sequence: 2, type: { type: "user_chat", text: "Talk to a person" }, created_at: 2, updated_at: 2 },
+      { id: messageId, conversation_id: conversationId, sequence: 2, type: { type: "user_chat", text: "Talk to a person", author: { type: "user", user_session_id: "1b7e3c95-4d28-4f60-b9a1-6c0e8f2d5a34" } }, created_at: 2, updated_at: 2 },
       { id: "flow-reply", conversation_id: conversationId, sequence: 3, type: { type: "flow_email_contact", text: "Your email?" }, created_at: 2, updated_at: 2 },
     ],
   };
@@ -332,7 +332,7 @@ test("staff send an SMS and move their read mark with the newest message they re
 });
 
 test("calls are listed with their filters, and a call's transcript and recording are read through the call routes", async (context) => {
-  const item = { call: { id: messageId, type: { type: "call" } }, user_id: ids.user, user_name: "Ana Anić", waiting_callback: true };
+  const item = { call: { id: messageId, type: { type: "call" } }, identity_id: ids.user, user_name: "Ana Anić", waiting_callback: true };
   const link = { url: "https://recordings.example.test/call.mp3?signature=x", expires_at: 1_900_000_300_000 };
   const calls = recordFetch(context, (call) => call.path.endsWith("/calls") ? { items: [item], cursor: "next" } : call.path.endsWith("/recording") ? link : item.call);
   const api = support().call;
@@ -406,7 +406,7 @@ test("a signed-in user pages their own chats, newest message first, under their 
   ]);
   for (const call of calls) {
     assert.equal(call.headers.get("authorization"), `Bearer ${accessToken}`);
-    for (const named of ["user_id", "tenant_id", "contact", "sort_field"]) assert.equal(named in call.query, false, named);
+    for (const named of ["identity_id", "tenant_id", "contact", "sort_field"]) assert.equal(named in call.query, false, named);
   }
 });
 
@@ -422,7 +422,7 @@ test("staff start a chat with a user, with or without files, and a reply carries
   const answer = { conversation: { id: conversationId }, message: { id: messageId } };
   const calls = recordFetch(context, () => answer);
   const api = support().conversation;
-  const start = { tenant_id: TENANT_ID, id: conversationId, message_id: messageId, user_id: ids.user, language: "bs", subject: "Nalaz", text: "Nalaz je stigao." };
+  const start = { tenant_id: TENANT_ID, id: conversationId, message_id: messageId, identity_id: ids.user, language: "bs", subject: "Nalaz", text: "Nalaz je stigao." };
   assert.deepEqual(await api.startChat(start), answer);
   const scan = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "scan.png", { type: "image/png" });
   const report = new File(["%PDF-1.4 %%EOF"], "report.pdf", { type: "application/pdf" });
@@ -455,8 +455,8 @@ test("staff start a chat with a user, with or without files, and a reply carries
 test("staff text a user straight into their Phone thread and reopen a resolved conversation", async (context) => {
   const calls = recordFetch(context, (call) => call.path.endsWith("/reopen") ? { id: conversationId } : { conversation: { id: conversationId }, message: { id: messageId } });
   const api = support().conversation;
-  await api.sendUserSms({ tenant_id: TENANT_ID, user_id: ids.user, id: messageId, text: "Vrijeme je za kontrolu." });
-  await api.sendUserSms({ tenant_id: TENANT_ID, user_id: ids.user, id: promptId, text: "Vidimo se.", resolve: true });
+  await api.sendUserSms({ tenant_id: TENANT_ID, identity_id: ids.user, id: messageId, text: "Vrijeme je za kontrolu." });
+  await api.sendUserSms({ tenant_id: TENANT_ID, identity_id: ids.user, id: promptId, text: "Vidimo se.", resolve: true });
   assert.deepEqual(await api.reopen({ tenant_id: TENANT_ID, conversation_id: conversationId, newest_message_sequence: 4 }), { id: conversationId });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${TENANT_ID}/users/${ids.user}/sms`, { id: messageId, text: "Vrijeme je za kontrolu.", resolve: false }],
@@ -528,11 +528,11 @@ test("a call's provider posts are paged for one login and resolved under their v
 test("the inbox lists unread or unassigned threads, and a history reads the messages after a sequence oldest first", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
   await support().conversation.find({ tenant_id: TENANT_ID, unread: true, unassigned: true, limit: 20 });
-  await support().conversation.find({ tenant_id: TENANT_ID, unread: false, assigned_account_id: ids.account });
+  await support().conversation.find({ tenant_id: TENANT_ID, unread: false, assigned_identity_id: ids.member });
   await support().conversation.findMessages({ tenant_id: TENANT_ID, conversation_id: conversationId, after_sequence: 41, limit: 50 });
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", `/v1/tenants/${TENANT_ID}/conversations`, { unread: "true", unassigned: "true", limit: "20" }],
-    ["GET", `/v1/tenants/${TENANT_ID}/conversations`, { unread: "false", assigned_account_id: ids.account }],
+    ["GET", `/v1/tenants/${TENANT_ID}/conversations`, { unread: "false", assigned_identity_id: ids.member }],
     ["GET", `/v1/tenants/${TENANT_ID}/conversations/${conversationId}/messages`, { after_sequence: "41", limit: "50" }],
   ]);
 });

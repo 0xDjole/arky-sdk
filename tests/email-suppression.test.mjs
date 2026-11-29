@@ -7,7 +7,7 @@ import { fixedIdFactories } from "./helpers/arky-fixtures.mjs";
 const tenantId = "c8b7fcf9-d026-483a-a549-c6c9bab678e2";
 const id = "78e6daf8-0253-47ac-956a-75b998f838f0";
 const baseUrl = "https://email-restriction-contract.test";
-const actor = { account_id: "2254288f-9778-4e51-8354-20b3d78d2dd4", snapshot: { email: "operator@example.test", credential_type: "session" } };
+const actor = { identity_id: "2254288f-9778-4e51-8354-20b3d78d2dd4", snapshot: { email: "operator@example.test", credential_type: "session" } };
 const record = {
   id,
   tenant_id: tenantId,
@@ -17,7 +17,7 @@ const record = {
 };
 
 function client() {
-  return createAdmin({ apiUrl: baseUrl, accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" }).users.suppression;
+  return createAdmin({ apiUrl: baseUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).users.suppression;
 }
 
 function response(value) {
@@ -63,7 +63,7 @@ test("suppressions are blocked and released by explicit commands with the app's 
   assert.deepEqual(calls[6].body, { note: release.note, expected_updated_at: release.expected_updated_at });
   assert.equal(calls[0].headers.get("X-Trace-Id"), "restriction-test");
   for (const call of calls) {
-    for (const field of ["type", "status", "changed_by", "tenant_id", "user_id", "request_id", "expected_version"]) {
+    for (const field of ["type", "status", "changed_by", "tenant_id", "identity_id", "request_id", "expected_version"]) {
       assert.equal(field in call.body, false, field);
     }
   }
@@ -77,9 +77,9 @@ test("suppressions are blocked and released by explicit commands with the app's 
   for (const method of ["delete", "update", "releaseAll", "sendAnyway", "unsubscribe", "block", "unblock"]) {
     assert.equal(method in restrictions, false, method);
   }
-  const admin = createAdmin({ apiUrl: baseUrl, accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const admin = createAdmin({ apiUrl: baseUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
   assert.equal("emailSuppression" in admin.users, false);
-  const storefront = createStorefront({ tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" }, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl: baseUrl });
+  const storefront = createStorefront({ tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" }, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl: baseUrl });
   assert.equal("suppression" in storefront, false);
   assert.equal("suppression" in storefront.user, false);
 });

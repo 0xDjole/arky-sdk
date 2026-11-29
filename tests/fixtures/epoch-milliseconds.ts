@@ -12,7 +12,7 @@ import {
 } from "arky-sdk/utils";
 import type { EpochMilliseconds as UtilityEpochMilliseconds } from "arky-sdk/utils";
 import type {
-  Account,
+  Member,
   BookingOffering,
   BookingService,
   BookingHours,
@@ -61,7 +61,7 @@ export type ContractChecks = [
   Assert<string extends Parameters<typeof epochMilliseconds>[0] ? false : true>,
   Assert<Date extends Parameters<typeof epochMilliseconds>[0] ? false : true>,
   Assert<number extends Parameters<typeof epochMillisecondsFromDate>[0] ? false : true>,
-  Assert<Checked<Account["created_at"]>>,
+  Assert<Checked<Member["created_at"]>>,
   Assert<Checked<User["updated_at"]>>,
   Assert<Checked<Cart["updated_at"]>>,
   Assert<Checked<Order["created_at"]>>,

@@ -1,6 +1,7 @@
 import type { Days, Duration, EpochMilliseconds } from "./time";
+import type { PermissionAction } from "./permission";
 import type {
-  AccountActor,
+  MemberActor,
   EmailContact,
   LocalizedText,
   PostalAddress,
@@ -242,14 +243,15 @@ export type ReadPosition = { type: "unread" } | { type: "through"; sequence: num
 export interface Conversation {
   id: string;
   tenant_id: string;
-  user_id: string;
-  assigned_account_id: string | null;
+  identity_id: string;
+  assigned_identity_id: string | null;
   type: ConversationType;
   state: ConversationState;
   next_message_sequence: number;
   user_read: ReadPosition;
   tenant_read: ReadPosition;
   unread: boolean;
+  access: PermissionAction;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -323,7 +325,7 @@ export interface ReplyEmail {
 }
 
 export type ConversationReplyAuthor =
-  | { type: "account"; actor: AccountActor }
+  | { type: "member"; actor: MemberActor }
   | { type: "flow"; step_key: string };
 
 export type ConversationReplyDelivery =
@@ -367,7 +369,7 @@ export type AssistantRefusal =
   | "payment_required"
   | "no_caller_reply"
   | "not_sold"
-  | "user_not_verified"
+  | "login_required"
   | "booking_overlap"
   | "order_changed";
 
@@ -432,7 +434,7 @@ export interface CallFlow {
 export type Caller =
   | { type: "known"; number: string }
   | { type: "unknown"; number: string }
-  | { type: "shared"; number: string; identified_user_id: string | null }
+  | { type: "shared"; number: string; identity_id: string | null }
   | { type: "withheld" };
 
 export type CallHandler = "tenant" | "assistant";
@@ -495,8 +497,12 @@ export interface Call {
   elevenlabs_conversation: ElevenLabsConversation;
 }
 
+export type ConversationUserChatAuthor =
+  | { type: "user"; user_session_id: string }
+  | { type: "guardian"; guardian_identity_id: string; user_session_id: string };
+
 export type ConversationMessageType =
-  | { type: "user_chat"; text: string; assistant: ChatAssistantRequest }
+  | { type: "user_chat"; text: string; assistant: ChatAssistantRequest; author: ConversationUserChatAuthor }
   | {
       type: "received_email";
       text: string;
@@ -514,7 +520,7 @@ export type ConversationMessageType =
       author: ConversationReplyAuthor;
       delivery: ConversationReplyDelivery;
     }
-  | { type: "sms"; author: AccountActor; text: string; outgoing_message_ids: string[] }
+  | { type: "sms"; author: MemberActor; text: string; outgoing_message_ids: string[] }
   | {
       type: "reminder";
       order_id: string;
@@ -554,6 +560,7 @@ export interface ConversationMessage {
   sequence: number;
   type: ConversationMessageType;
   transcript_state?: CallTranscriptState;
+  access?: "read" | null;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -577,9 +584,10 @@ export type CallListOutcome = CallOutcome | "missed";
 
 export interface CallListItem {
   call: ConversationMessage;
-  user_id: string;
+  identity_id: string;
   user_name: string | null;
   waiting_callback: boolean;
+  access: PermissionAction | null;
 }
 
 export type StorefrontConversationType = { type: "chat"; language: string; subject: string } | { type: "phone" };
@@ -621,7 +629,7 @@ export type StorefrontCallOutcome =
   | "answered";
 
 export type StorefrontConversationMessageType =
-  | { type: "user_chat"; text: string }
+  | { type: "user_chat"; text: string; author: ConversationUserChatAuthor }
   | { type: "received_email"; text: string }
   | { type: "flow_message"; text: string }
   | { type: "flow_choice"; text: string; buttons: string[] }
@@ -715,7 +723,7 @@ export interface StartEmailConversationParams {
   tenant_id: string;
   id: string;
   message_id: string;
-  user_id: string;
+  identity_id: string;
   contact: EmailContact;
   subject: string;
   reply: Email;
@@ -726,7 +734,7 @@ export interface StartChatConversationParams {
   tenant_id: string;
   id: string;
   message_id: string;
-  user_id: string;
+  identity_id: string;
   language: string;
   subject: string;
   text: string;
@@ -775,8 +783,8 @@ export interface FindConversationsParams {
   tenant_id: string;
   statuses?: ConversationStateName[];
   contact?: ConversationContactName;
-  user_id?: string;
-  assigned_account_id?: string;
+  identity_id?: string;
+  assigned_identity_id?: string;
   unassigned?: boolean;
   unread?: boolean;
   query?: string;
@@ -834,7 +842,7 @@ export interface SendConversationSmsParams {
 
 export interface SendUserSmsParams {
   tenant_id: string;
-  user_id: string;
+  identity_id: string;
   id: string;
   text: string;
   resolve?: boolean;
@@ -876,8 +884,8 @@ export interface ReopenConversationParams {
 export interface AssignConversationParams {
   tenant_id: string;
   conversation_id: string;
-  expected_account_id: string | null;
-  account_id: string | null;
+  expected_assigned_identity_id: string | null;
+  assigned_identity_id: string | null;
 }
 
 export interface FindCallsParams {

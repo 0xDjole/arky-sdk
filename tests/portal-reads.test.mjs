@@ -42,7 +42,7 @@ test("a signed-in user pages their own form submissions, newest first, under the
   ]);
   for (const call of calls) {
     assert.equal(call.headers.get("authorization"), `Bearer ${accessToken}`);
-    for (const named of ["user_id", "tenant_id", "form_id", "sort_field"]) assert.equal(named in call.query, false, named);
+    for (const named of ["identity_id", "tenant_id", "form_id", "sort_field"]) assert.equal(named in call.query, false, named);
   }
 });
 

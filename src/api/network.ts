@@ -8,17 +8,17 @@ import type {
   SetNetworkProviderStatusParams, DeleteNetworkProviderParams, ConnectNetworkResendParams,
   ReplaceNetworkResendKeyParams, UpdateNetworkResendParams, ConnectNetworkStripeParams,
   ReplaceNetworkStripeKeysParams, ConnectNetworkTwilioParams, ReplaceNetworkTwilioAuthTokenParams,
-  ConnectNetworkElevenLabsParams, SetUpNetworkElevenLabsAgainParams, FindNetworkTenantsParams,
+  ConnectNetworkElevenLabsParams, SetUpNetworkElevenLabsAgainParams, FindNetworkTenantsParams, SearchNetworkTenantsParams,
   ReplaceNetworkEmailUserTextsParams, ReplaceNetworkSmsUserTextsParams,
-  NetworkRole, NetworkMember, NetworkMembership, OwnNetworkMembership, TenantAgreement,
+  NetworkRole, ListedNetworkMembership, NetworkMembership, OwnNetworkMembership, TenantAgreement,
   FindNetworkRolesParams, GetNetworkRoleParams, CreateNetworkRoleParams, UpdateNetworkRoleParams,
   DeleteNetworkRoleParams, FindNetworkMembersParams, InviteNetworkMemberParams,
-  UpdateNetworkMemberRolesParams, ChangeNetworkMemberStatusParams, RemoveNetworkMemberParams,
+  UpdateNetworkMemberRolesParams, ChangeNetworkMemberStatusParams, DeleteNetworkMemberParams,
   GetOwnNetworkMembershipParams, AcceptNetworkInviteParams, GetNetworkTenantAgreementParams, FindNetworkTenantSubscriptionsParams,
   ResetNetworkMemberSecondFactorParams, NetworkTenant, GetNetworkTenantParams, NameNetworkTenantOwnerParams,
 } from "../types/network";
 import type { Tenant, TenantSubscription } from "../types/tenant";
-import type { ListedAccount } from "../types/account";
+import type { ListedMember } from "../types/member";
 import { requireId } from "../utils/ids";
 import { segment } from "./paths";
 
@@ -204,6 +204,13 @@ export const createNetworkApi = (apiConfig: ApiConfig) => ({
       const { network_id, ...query } = params;
       return apiConfig.httpClient.get<PaginatedResponse<NetworkTenant>>(`${networkPath(network_id)}/tenants`, { ...options, params: query });
     },
+    search(params: SearchNetworkTenantsParams, options?: RequestOptions): Promise<PaginatedResponse<NetworkTenant>> {
+      const { network_id, ...query } = params;
+      return apiConfig.httpClient.get<PaginatedResponse<NetworkTenant>>(`${networkPath(network_id)}/tenants/search`, {
+        ...options,
+        params: query,
+      });
+    },
     get(params: GetNetworkTenantParams, options?: RequestOptions): Promise<NetworkTenant> {
       return apiConfig.httpClient.get<NetworkTenant>(
         `${networkPath(params.network_id)}/tenants/${segment(requireId(params.tenant_id, "tenant"))}`,
@@ -261,8 +268,8 @@ export const createNetworkApi = (apiConfig: ApiConfig) => ({
     },
   },
   member: {
-    find(params: FindNetworkMembersParams, options?: RequestOptions): Promise<PaginatedResponse<NetworkMember>> {
-      return apiConfig.httpClient.get<PaginatedResponse<NetworkMember>>(`${networkPath(params.network_id)}/members`, {
+    find(params: FindNetworkMembersParams, options?: RequestOptions): Promise<PaginatedResponse<ListedNetworkMembership>> {
+      return apiConfig.httpClient.get<PaginatedResponse<ListedNetworkMembership>>(`${networkPath(params.network_id)}/members`, {
         ...options, params: { limit: params.limit, cursor: params.cursor },
       });
     },
@@ -286,13 +293,13 @@ export const createNetworkApi = (apiConfig: ApiConfig) => ({
         status: params.status,
       }, options);
     },
-    remove(params: RemoveNetworkMemberParams, options?: RequestOptions): Promise<NetworkMembership> {
+    delete(params: DeleteNetworkMemberParams, options?: RequestOptions): Promise<NetworkMembership> {
       return apiConfig.httpClient.delete<NetworkMembership>(memberPath(params.network_id, params.id), {
         ...options, params: { expected_updated_at: params.expected_updated_at },
       });
     },
-    resetSecondFactor(params: ResetNetworkMemberSecondFactorParams, options?: RequestOptions): Promise<ListedAccount> {
-      return apiConfig.httpClient.post<ListedAccount>(`${memberPath(params.network_id, params.id)}/second-factor/reset`, undefined, options);
+    resetSecondFactor(params: ResetNetworkMemberSecondFactorParams, options?: RequestOptions): Promise<ListedMember> {
+      return apiConfig.httpClient.post<ListedMember>(`${memberPath(params.network_id, params.id)}/second-factor/reset`, undefined, options);
     },
     getOwn(params: GetOwnNetworkMembershipParams, options?: RequestOptions): Promise<OwnNetworkMembership | null> {
       return apiConfig.httpClient.get<OwnNetworkMembership | null>(`${networkPath(params.network_id)}/membership`, options);

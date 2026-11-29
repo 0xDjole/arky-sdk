@@ -36,7 +36,7 @@ export const ids = {
   credit: "bef10d85-72e3-4853-9c12-8e419dc2d8dc",
   form: "0f6a3c84-2d19-4e75-b8a1-5c9e7d3b2f60",
   submission: "4b9e2d71-8a36-4c05-9f1e-6d3a7b0c5e92",
-  account: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f",
+  member: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f",
   price: "2c9e4a7b-5d31-4f86-a0b2-7e3c9d1f5a64",
   otherPrice: "7f3b1d95-0c2e-4a68-b4d1-9e6a2c8f0b37",
   packageItem: "5a8d2f61-3b7e-4c09-9f14-6d2b8e0a4c73",
@@ -63,14 +63,14 @@ export function idSequence(...values) {
 }
 
 export const idFactories = {
-  createVisitorIdentity: () => ({ user_id: ids.user, session_id: ids.session }),
+  createVisitorIdentity: () => ({ identity_id: ids.user, session_id: ids.session }),
   createSessionId: () => ids.otherSession,
   createId: () => factoryId(++factoryIdCount),
   createOrderToken: () => factoryOrderToken,
 };
 
 export const fixedIdFactories = {
-  createVisitorIdentity: () => ({ user_id: ids.otherUser, session_id: ids.otherSession }),
+  createVisitorIdentity: () => ({ identity_id: ids.otherUser, session_id: ids.otherSession }),
   createSessionId: () => ids.otherSession,
   createId: () => ids.picked,
   createOrderToken: () => factoryOrderToken,
@@ -125,7 +125,7 @@ export function userRecord(id = ids.user, overrides = {}) {
   return {
     id,
     tenant_id: ids.tenant,
-    links: [],
+    type: { type: "tenant_anonymous_user" },
     name: null,
     contacts: [],
     addresses: [],
@@ -145,25 +145,29 @@ export function confirmedEmail(email = signedInEmail, language = "en") {
 }
 
 export function signedInUser(id = ids.user, email = signedInEmail, overrides = {}) {
-  return userRecord(id, { links: [{ type: "own" }], contacts: [confirmedEmail(email)], ...overrides });
+  return userRecord(id, {
+    type: { type: "tenant_user", logins: [{ type: "email", email, since: 1_700_000_000_000 }] },
+    contacts: [confirmedEmail(email)],
+    ...overrides,
+  });
 }
 
-export function visitorSession(userId = ids.user, sessionId = ids.session, token = visitorToken) {
+export function visitorSession(identityId = ids.user, sessionId = ids.session, token = visitorToken) {
   return {
     type: "visitor",
     id: sessionId,
-    user_id: userId,
+    identity_id: identityId,
     status: { type: "active" },
     token,
     expires_at: 1_900_000_000_000,
   };
 }
 
-export function emailSession(userId = ids.user, sessionId = ids.session, overrides = {}) {
+export function emailSession(identityId = ids.user, sessionId = ids.session, overrides = {}) {
   return {
     type: "tenant_user_signed_in_by_email",
     id: sessionId,
-    user_id: userId,
+    identity_id: identityId,
     status: { type: "active" },
     email: signedInEmail,
     access_token: accessToken,
@@ -175,11 +179,11 @@ export function emailSession(userId = ids.user, sessionId = ids.session, overrid
   };
 }
 
-export function phoneSession(userId = ids.user, sessionId = ids.session, number = "+38761222333", overrides = {}) {
+export function phoneSession(identityId = ids.user, sessionId = ids.session, number = "+38761222333", overrides = {}) {
   return {
     type: "tenant_user_signed_in_by_phone",
     id: sessionId,
-    user_id: userId,
+    identity_id: identityId,
     status: { type: "active" },
     number,
     access_token: accessToken,
@@ -191,25 +195,30 @@ export function phoneSession(userId = ids.user, sessionId = ids.session, number 
   };
 }
 
-export function sessionResult(userId = ids.user, session = visitorSession(userId)) {
+export function sessionResult(identityId = ids.user, session = visitorSession(identityId)) {
   switch (session.type) {
     case "tenant_user_signed_in_by_email":
-      return { user: signedInUser(userId, session.email), session };
+      return { user: signedInUser(identityId, session.email), session };
     case "tenant_user_signed_in_by_phone":
       return {
-        user: userRecord(userId, {
-          links: [{ type: "own" }],
+        user: userRecord(identityId, {
+          type: { type: "tenant_user", logins: [{ type: "phone", number: session.number, since: 1_700_000_000_000 }] },
           contacts: [{ type: "confirmed_phone", number: session.number, language: "en", sms: { type: "off" } }],
         }),
         session,
       };
+    case "network_user_tenant_key":
+      return {
+        user: userRecord(identityId, { type: { type: "tenant_user", logins: [{ type: "network", since: 1_700_000_000_000 }] } }),
+        session,
+      };
     default:
-      return { user: userRecord(userId), session };
+      return { user: userRecord(identityId), session };
   }
 }
 
-export function storedSession(userId = ids.user, session = visitorSession(userId)) {
-  return JSON.stringify({ version: 5, ...sessionResult(userId, session) });
+export function storedSession(identityId = ids.user, session = visitorSession(identityId)) {
+  return JSON.stringify({ version: 6, ...sessionResult(identityId, session), guardian_key: null });
 }
 
 export class SessionStorage {
@@ -238,19 +247,19 @@ export class SessionStorage {
   }
 }
 
-export function visitorStorage(userId = ids.user, sessionId = ids.session) {
-  return new SessionStorage(storedSession(userId, visitorSession(userId, sessionId)));
+export function visitorStorage(identityId = ids.user, sessionId = ids.session) {
+  return new SessionStorage(storedSession(identityId, visitorSession(identityId, sessionId)));
 }
 
-export function signedInStorage(userId = ids.user, sessionId = ids.session) {
-  return new SessionStorage(storedSession(userId, emailSession(userId, sessionId)));
+export function signedInStorage(identityId = ids.user, sessionId = ids.session) {
+  return new SessionStorage(storedSession(identityId, emailSession(identityId, sessionId)));
 }
 
 export function cartRecord(overrides = {}) {
   return {
     id: ids.cart,
     tenant_id: ids.tenant,
-    user_id: ids.user,
+    identity_id: ids.user,
     buyer: { type: "user" },
     sales_channel_id: ids.channel,
     package_id: ids.package,
@@ -273,7 +282,7 @@ export function quoteRecord(overrides = {}) {
   return {
     cart_id: ids.cart,
     tenant_id: ids.tenant,
-    user_id: ids.user,
+    identity_id: ids.user,
     buyer: { type: "user" },
     market_id: ids.market,
     sales_channel_id: ids.channel,
@@ -316,8 +325,8 @@ export function placedOrder(overrides = {}) {
     id: ids.order,
     number: "1001",
     tenant_id: ids.tenant,
-    source: { type: "cart", cart_id: ids.cart, placed_by: { type: "user", user_id: ids.user, user_session_id: ids.session } },
-    user_id: ids.user,
+    source: { type: "cart", cart_id: ids.cart, placed_by: { type: "user", identity_id: ids.user, user_session_id: ids.session } },
+    identity_id: ids.user,
     status: "confirmed",
     ...overrides,
   };

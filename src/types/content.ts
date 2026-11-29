@@ -1,6 +1,7 @@
 import type { EpochMilliseconds } from "./time";
 import type { Block, BlockQuery, BlockSchema } from "./block";
 import type { Coordinates, LocalizedText, SelectOption, SortDirection } from "./common";
+import type { PermissionAction } from "./permission";
 
 export type CollectionStatus =
   | { type: "active" }
@@ -10,40 +11,26 @@ export type CollectionStatus =
 
 export type CollectionEditableStatus = Exclude<CollectionStatus, { type: "deleting" }>;
 
-export type CollectionType = "public" | "private" | "user";
-
-export type PrivateCollectionType = "private" | "user";
-
 export interface Collection {
   id: string;
   tenant_id: string;
   key: string;
-  type: CollectionType;
   schema: BlockSchema[];
   blocks: Block[];
   status: CollectionStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
-}
-
-export interface PublicCollection extends Collection {
-  type: "public";
+  access: PermissionAction;
 }
 
 export interface StorefrontCollection {
   id: string;
   tenant_id: string;
   key: string;
-  type: "public";
   schema: BlockSchema[];
   blocks: Block[];
-  status: CollectionStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
-}
-
-export interface PrivateCollection extends Collection {
-  type: PrivateCollectionType;
 }
 
 export interface CollectionCleanupReference {
@@ -66,61 +53,27 @@ export type EntryStatus =
 
 export type EntryEditableStatus = Exclude<EntryStatus, { type: "deleting" }>;
 
-export type PublicEntryType = { type: "public"; key: string; slugs: Record<string, string> };
-
-export type PrivateEntryType = { type: "private" };
-
-export type UserEntryType = { type: "user"; user_id: string };
-
-export type EntryType = PublicEntryType | PrivateEntryType | UserEntryType;
-
-export type PrivateEntryStatus = Exclude<EntryStatus, { type: "scheduled" }>;
-
-export type PrivateEntryEditableStatus = Exclude<PrivateEntryStatus, { type: "deleting" }>;
-
 export interface Entry {
   id: string;
   tenant_id: string;
   collection_id: string;
-  type: EntryType;
+  key: string;
   blocks: Block[];
   status: EntryStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
   validation_errors: { field: string; error: string }[];
-}
-
-export interface PublicEntry extends Entry {
-  type: PublicEntryType;
-}
-
-export interface PrivateEntry extends Entry {
-  type: PrivateEntryType | UserEntryType;
-  status: PrivateEntryStatus;
+  access: PermissionAction;
 }
 
 export interface StorefrontEntry {
   id: string;
   tenant_id: string;
   collection_id: string;
-  type: PublicEntryType;
+  key: string;
   blocks: Block[];
-  status: EntryStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
-  validation_errors: { field: string; error: string }[];
-}
-
-export interface StorefrontUserEntry {
-  id: string;
-  tenant_id: string;
-  collection_id: string;
-  type: UserEntryType;
-  blocks: Block[];
-  status: PrivateEntryStatus;
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
-  validation_errors: { field: string; error: string }[];
 }
 
 export interface PrivateFileLink {
@@ -220,9 +173,12 @@ export type MediaContent =
     }
   | { type: "video"; format: VideoFormat; original: MediaFile }
   | { type: "audio"; format: AudioFormat; original: MediaFile }
-  | { type: "pdf"; original: MediaFile };
+  | { type: "pdf"; original: MediaFile }
+  | { type: "dicom"; original: MediaFile };
 
 export type MediaContentType = MediaContent["type"];
+
+export type MediaLibraryType = Exclude<MediaContentType, "dicom">;
 
 export type MediaImageSize = "original" | "thumbnail" | "small" | "medium" | "large";
 
@@ -267,12 +223,9 @@ export interface GetCollectionByKeyParams {
   key: string;
 }
 
-export interface FindCollectionEntryPageParams {
-  tenant_id: string;
-  id: string;
-  limit?: number;
-  cursor?: string | null;
-}
+export type FindCollectionEntryPageParams =
+  | { tenant_id: string; id: string; identity_id: string; status?: undefined; limit?: number; cursor?: string | null }
+  | { tenant_id: string; id: string; identity_id?: undefined; status?: EntryStatus["type"]; limit?: number; cursor?: string | null };
 
 export interface GetCollectionCleanupParams {
   tenant_id: string;
@@ -315,9 +268,6 @@ export interface DeleteCollectionParams {
 export interface FindCollectionEntriesParams {
   tenant_id: string;
   collection_id: string;
-  key?: string;
-  slug?: string;
-  language?: string;
   status?: EntryStatus["type"];
   query?: string;
   filters?: BlockQuery[];
@@ -340,8 +290,6 @@ export type FindEntriesParams = FindCollectionEntriesParams | FindEntriesByIdsPa
 
 export interface StorefrontFindCollectionEntriesParams {
   collection_id: string;
-  key?: string;
-  slug?: string;
   query?: string;
   filters?: BlockQuery[];
   sort_field?: "key" | "status" | "created_at" | "updated_at";
@@ -369,6 +317,17 @@ export interface StorefrontGetEntryParams {
   id: string;
 }
 
+export interface StorefrontGetEntryByKeyParams {
+  collection_id: string;
+  key: string;
+}
+
+export interface StorefrontEntryFileLinkParams {
+  id: string;
+  media_id: string;
+  variant?: MediaImageSize;
+}
+
 export interface StorefrontFindMediaParams {
   ids: string[];
 }
@@ -389,7 +348,6 @@ export interface CreateEntryParams {
   id: string;
   collection_id: string;
   key: string;
-  slugs: Record<string, string>;
   blocks: Block[];
   status?: EntryEditableStatus;
 }
@@ -399,7 +357,6 @@ export interface UpdateEntryParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
-  slugs?: Record<string, string>;
   blocks?: Block[];
   status?: EntryEditableStatus;
 }
@@ -410,76 +367,16 @@ export interface DeleteEntryParams {
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface FindPrivateCollectionsParams extends FindCollectionsParams {
-  type?: PrivateCollectionType;
-}
-
-export interface CreatePrivateCollectionParams extends CreateCollectionParams {
-  type: PrivateCollectionType;
-}
-
-export interface GetPrivateCollectionParams extends GetCollectionParams {}
-
-export interface GetPrivateCollectionByKeyParams extends GetCollectionByKeyParams {}
-
-export interface UpdatePrivateCollectionParams extends UpdateCollectionParams {}
-
-export interface DeletePrivateCollectionParams extends DeleteCollectionParams {}
-
-export interface FindPrivateEntriesParams {
+export interface PrintEntryParams {
   tenant_id: string;
-  collection_id: string;
-  user_id?: string;
-  status?: PrivateEntryStatus["type"];
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface GetPrivateEntryParams {
-  tenant_id: string;
-  collection_id: string;
   id: string;
 }
 
-export interface CreatePrivateEntryParams {
+export interface EntryFileLinkParams {
   tenant_id: string;
-  collection_id: string;
   id: string;
-  type: PrivateEntryType | UserEntryType;
-  blocks: Block[];
-  status?: PrivateEntryEditableStatus;
-}
-
-export interface UpdatePrivateEntryParams extends GetPrivateEntryParams {
-  expected_updated_at: EpochMilliseconds;
-  blocks?: Block[];
-  status?: PrivateEntryEditableStatus;
-}
-
-export interface DeletePrivateEntryParams extends GetPrivateEntryParams {
-  expected_updated_at: EpochMilliseconds;
-}
-
-export interface PrintPrivateEntryParams extends GetPrivateEntryParams {}
-
-export interface PrivateEntryFileLinkParams extends GetPrivateEntryParams {
   media_id: string;
-  variant: MediaImageSize;
-}
-
-export interface StorefrontFindUserEntriesParams {
-  collection_id?: string;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface StorefrontGetUserEntryParams {
-  id: string;
-}
-
-export interface StorefrontUserEntryFileLinkParams extends StorefrontGetUserEntryParams {
-  media_id: string;
-  variant: MediaImageSize;
+  variant?: MediaImageSize;
 }
 
 export interface FindCategoriesParams {
@@ -581,7 +478,7 @@ export interface FindMediaParams {
   tenant_id: string;
   ids?: string[];
   query?: string;
-  type?: MediaContentType;
+  type?: MediaLibraryType;
   sort_field?: "file_name" | "created_at" | "updated_at";
   sort_direction?: SortDirection;
   limit?: number;

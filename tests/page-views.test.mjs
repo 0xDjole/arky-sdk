@@ -73,7 +73,7 @@ test("a page view forwards no session, user, tenant or visitor field from the ca
     path: "/",
     referrer: null,
     user_session_id: ids.session,
-    user_id: ids.user,
+    identity_id: ids.user,
     tenant_id: ids.otherTenant,
     visitor_id: ids.otherSession,
   });
@@ -90,7 +90,7 @@ test("an empty referrer travels as none, and a page view never creates or stores
   const storefront = createStorefront(storefrontIdentity, {
     apiUrl,
     sessionStorage: storage,
-    createVisitorIdentity: () => ({ user_id: ids.user, session_id: ids.session }),
+    createVisitorIdentity: () => ({ identity_id: ids.user, session_id: ids.session }),
     createSessionId: () => ids.otherSession,
     createId: () => ids.submission,
     createOrderToken: () => factoryOrderToken,

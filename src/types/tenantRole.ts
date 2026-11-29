@@ -1,6 +1,7 @@
 import type { EpochMilliseconds } from "./time";
 import type { EmailContact, SortDirection } from "./common";
-import type { AccountName, AccountSortField } from "./account";
+import type { ListedMembershipUser, MemberSortField } from "./member";
+import type { IdentityName } from "./user";
 import type { TenantType } from "./tenant";
 import type { CreateTenantAgreementInput } from "./network";
 import type {
@@ -33,21 +34,18 @@ export interface TenantRoleAccess {
   permissions: TenantPermissionType[];
 }
 
-export type WithheldTenantPermission =
-  | { type: "second_factor_off"; role_id: string; permission: TenantPermissionType }
-  | { type: "account_token"; role_id: string; permission: TenantPermissionType };
-
 export interface TenantAccess {
   owner: boolean;
   roles: TenantRoleAccess[];
-  withheld: WithheldTenantPermission[];
 }
+
+export type TenantAccessLocations = { type: "all" } | { type: "at_locations"; tenant_location_ids: string[] };
 
 export type TenantMembershipStatus =
   | { type: "invited"; contact: EmailContact }
   | { type: "owner_invited"; contact: EmailContact }
-  | { type: "active"; account_id: string }
-  | { type: "disabled"; account_id: string };
+  | { type: "active"; identity_id: string }
+  | { type: "disabled"; identity_id: string };
 
 export type TenantMembershipEditableStatus = { type: "active" } | { type: "disabled" };
 
@@ -75,19 +73,9 @@ export interface TenantMembershipWithTenantName extends TenantMembership {
   access: TenantAccess;
 }
 
-export type TenantMemberSecondFactor = "on" | "off" | "hidden";
-
-export interface TenantMemberAccount {
-  id: string;
-  email: string;
-  name: AccountName | null;
-  phone: string | null;
-  second_factor: TenantMemberSecondFactor;
-}
-
 export interface TenantMemberProfile {
-  account_id: string;
-  name: AccountName | null;
+  identity_id: string;
+  name: IdentityName | null;
   phone: string | null;
 }
 
@@ -110,8 +98,8 @@ export interface RevokeTenantMemberSessionParams {
   session_id: string;
 }
 
-export interface TenantMember {
-  account: TenantMemberAccount | null;
+export interface ListedTenantMembership {
+  user: ListedMembershipUser | null;
   membership: TenantMembership;
 }
 
@@ -215,7 +203,7 @@ export interface ResendTenantInviteParams {
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface RemoveTenantMemberParams {
+export interface DeleteTenantMemberParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
@@ -248,8 +236,8 @@ export interface FindTenantMembersParams {
   query?: string;
   role_id?: string;
   status?: TenantMemberSearchStatus;
-  account_id?: string;
-  sort_field?: AccountSortField;
+  identity_id?: string;
+  sort_field?: MemberSortField;
   sort_direction?: SortDirection;
   limit?: number;
   cursor?: string | null;

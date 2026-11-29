@@ -1,7 +1,5 @@
 import { ArkyApiError, ArkyError } from "./types/apiError";
 import { requireId } from "./utils/ids";
-import { isRecord } from "./utils/record";
-import { isEpochMilliseconds } from "./utils/time";
 import { isDefiniteRefusal } from "./utils/durableRequest";
 import { isOrderToken } from "./utils/orderToken";
 import { createAdminSessionState } from "./services/adminSession";
@@ -28,27 +26,36 @@ import {
 import type {
   AddOwnContactParams,
   OwnContactParams,
-  OwnLinkRemoved,
   RemoveOwnContactParams,
-  StorefrontUser,
+  RemoveOwnLoginParams,
   UserCodeResult,
   UserMe,
-  UserSessionIssued,
   UserSessionResult,
-  NetworkUserTenantKeyStatus,
-  TenantUserSignedInByEmailStatus,
-  TenantUserSignedInByPhoneStatus,
   UpdateUserMeParams,
   UpdateOwnContactParams,
   VerifyOwnContactParams,
-  VisitorStatus,
 } from "./types/user";
-import type { LoginAddress } from "./types/account";
+import {
+  guardianKeyOf,
+  guardianKeyTokenPrefix,
+  isSignedIn,
+  hasRefreshToken,
+  ownSessionOf,
+  parseStoredSessions,
+  publicSession,
+  sameEmail,
+  sessionTokens,
+  storedSessionsText,
+  storefrontSessionStorageKey,
+  type StorefrontSessions,
+  type StorefrontUserSession,
+} from "./services/storefrontSessions";
+import { createGuardianApi, type GuardianKeyHolder } from "./api/guardian";
 import type { NetworkUserTenantKey } from "./types/networkUser";
 import { CartError } from "./types/cartSelection";
 import type { StorefrontMarket, StorefrontSetup } from "./types/storefront";
-import type { EmailContact } from "./types/common";
-import { createAccountApi } from "./api/account";
+import type { EmailContact, RemovedResponse } from "./types/common";
+import { createMemberApi } from "./api/member";
 import { createActionsApi } from "./api/actions";
 import { createAuditLogApi } from "./api/auditLog";
 import { createCountsApi } from "./api/counts";
@@ -64,7 +71,6 @@ import {
   createCompanyRoleApi,
 } from "./api/company";
 import { createCollectionApi, createEntryApi } from "./api/content";
-import { createPrivateCollectionApi, createPrivateEntryApi } from "./api/privateContent";
 import { createUsersApi } from "./api/users";
 import { createDigitalAssetApi } from "./api/digitalAsset";
 import { createExperimentsApi } from "./api/experiments";
@@ -203,7 +209,7 @@ export type * from "./storefrontStore";
 export { createNetworkUser } from "./networkUser";
 export type { NetworkUserClient } from "./networkUser";
 
-export const SDK_VERSION = "0.26.146";
+export const SDK_VERSION = "0.26.147";
 
 export interface AdminSession {
   id: string;
@@ -215,16 +221,7 @@ export type StorefrontLogoutResult =
   | { type: "unconfirmed"; session_id: string }
   | { type: "local_only" };
 
-export type StorefrontUserSession = {
-  user: StorefrontUser;
-  id: string;
-  signed_in_with: LoginAddress | null;
-} & (
-  | { type: "visitor"; status: VisitorStatus }
-  | { type: "tenant_user_signed_in_by_email"; status: TenantUserSignedInByEmailStatus }
-  | { type: "tenant_user_signed_in_by_phone"; status: TenantUserSignedInByPhoneStatus }
-  | { type: "network_user_tenant_key"; status: NetworkUserTenantKeyStatus }
-);
+export type { StorefrontUserSession } from "./services/storefrontSessions";
 
 export type AuthStateListener<T> = (session: T | null) => void;
 
@@ -234,22 +231,22 @@ function reportListenerFailure(error: unknown): void {
 
 export interface CreateAdminConfig {
   apiUrl: string;
-  accountToken?: string;
+  memberToken?: string;
   refreshPath?: string | (() => string);
   forcedHeaders?: HttpClientConfig["forcedHeaders"];
   onUnauthorized?: HttpClientConfig["onUnauthorized"];
 }
 
-function validateAccountToken(accountToken: string): string {
-  const message = "A valid Arky account token is required (arky_at_ followed by 43 URL-safe characters)";
-  if (typeof accountToken !== "string") throw new TypeError(message);
-  const token = accountToken.trim();
-  if (!/^arky_at_[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(token)) throw new TypeError(message);
+function validateMemberToken(memberToken: string): string {
+  const message = "A valid Arky member token is required (arky_mt_ followed by 43 URL-safe characters)";
+  if (typeof memberToken !== "string") throw new TypeError(message);
+  const token = memberToken.trim();
+  if (!/^arky_mt_[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(token)) throw new TypeError(message);
   return token;
 }
 
 function createAdminClient(config: CreateAdminConfig) {
-  const accountToken = config.accountToken === undefined ? null : validateAccountToken(config.accountToken);
+  const memberToken = config.memberToken === undefined ? null : validateMemberToken(config.memberToken);
   const apiUrl = config.apiUrl.replace(/\/+$/, "");
   const sessionState = createAdminSessionState(apiUrl, config.refreshPath);
   const readAdminSession = sessionState.read;
@@ -271,13 +268,13 @@ function createAdminClient(config: CreateAdminConfig) {
   }
 
   const updateSession: AdminSessionUpdater = (updater) => {
-    if (accountToken) return;
+    if (memberToken) return;
     writeAdminSession(updater(readAdminSession()));
     emit();
   };
 
-  const authStorage: AuthStorage = accountToken
-    ? { getTokens: () => ({ access_token: accountToken }) }
+  const authStorage: AuthStorage = memberToken
+    ? { getTokens: () => ({ access_token: memberToken }) }
     : {
         getTokens() {
           const session = readAdminSession();
@@ -293,8 +290,8 @@ function createAdminClient(config: CreateAdminConfig) {
   const httpClient = createHttpClient({
     baseUrl: apiUrl,
     forcedHeaders: config.forcedHeaders,
-    refreshCredentials: accountToken ? undefined : sessionState.refresh,
-    onUnauthorized: accountToken ? () => false : config.onUnauthorized,
+    refreshCredentials: memberToken ? undefined : sessionState.refresh,
+    onUnauthorized: memberToken ? () => false : config.onUnauthorized,
     authStorage,
   });
 
@@ -308,8 +305,8 @@ function createAdminClient(config: CreateAdminConfig) {
   const supportApi = createAdminSupportApi(apiConfig);
 
   return {
-    account: {
-      ...createAccountApi(apiConfig),
+    member: {
+      ...createMemberApi(apiConfig),
       auth: createAuthApi({ ...apiConfig, httpClient: authHttpClient }, updateSession, sessionState.refreshExplicit),
     },
     platform: createPlatformApi(apiConfig),
@@ -356,8 +353,6 @@ function createAdminClient(config: CreateAdminConfig) {
     content: {
       collection: createCollectionApi(apiConfig),
       entry: createEntryApi(apiConfig),
-      privateCollection: createPrivateCollectionApi(apiConfig),
-      privateEntry: createPrivateEntryApi(apiConfig),
     },
     forms: {
       ...createFormsApi(apiConfig),
@@ -415,17 +410,17 @@ function createAdminClient(config: CreateAdminConfig) {
     },
 
     get session(): AdminSession | null {
-      if (accountToken) return null;
+      if (memberToken) return null;
       return toPublic(readAdminSession());
     },
 
     getAccessToken(): string | null {
-      if (accountToken) return accountToken;
+      if (memberToken) return memberToken;
       return readAdminSession()?.access_token ?? null;
     },
 
     get isAuthenticated(): boolean {
-      if (accountToken) return true;
+      if (memberToken) return true;
       return readAdminSession() !== null;
     },
 
@@ -434,7 +429,7 @@ function createAdminClient(config: CreateAdminConfig) {
     },
 
     onAuthStateChanged(listener: AuthStateListener<AdminSession>): () => void {
-      if (accountToken) return () => {};
+      if (memberToken) return () => {};
       listeners.add(listener);
       if (!unsubscribeStorage) unsubscribeStorage = sessionState.subscribe(emit);
       const current = toPublic(readAdminSession());
@@ -453,7 +448,7 @@ function createAdminClient(config: CreateAdminConfig) {
     },
 
     async logout(): Promise<import("./services/adminSession").AdminLogoutResult> {
-      if (accountToken) return { type: "account_token" };
+      if (memberToken) return { type: "member_token" };
       const result = await sessionState.logout();
       emit();
       return result;
@@ -514,6 +509,16 @@ type DefaultSessionStorage =
   | { type: "refused" }
   | { type: "available"; storage: StorefrontSessionStorage };
 
+interface SetupRead {
+  credential: string | null;
+  read: SharedRequest<StorefrontSetup>;
+}
+
+interface MarketRead {
+  credential: string | null;
+  read: Promise<StorefrontMarket>;
+}
+
 function defaultStorefrontSessionStorage(): DefaultSessionStorage {
   if (typeof window === "undefined") return { type: "none" };
   try {
@@ -537,128 +542,6 @@ function normalizeStorefrontApiUrl(value: string | undefined): string {
   return input.replace(/\/+$/, "");
 }
 
-function storefrontSessionStorageKey(apiUrl: string, tenantId: string, salesChannelId: string): string {
-  return `arky_user_session:v5:${encodeURIComponent(apiUrl)}:${tenantId}:${salesChannelId}`;
-}
-
-type StoredUserSession = UserSessionResult & { version: 5 };
-
-function isSignedInByCode(value: Record<string, unknown>): boolean {
-  return (
-    typeof value.access_token === "string" &&
-    value.access_token.startsWith("user_access_") &&
-    typeof value.refresh_token === "string" &&
-    value.refresh_token.startsWith("user_refresh_") &&
-    isEpochMilliseconds(value.access_expires_at) &&
-    isEpochMilliseconds(value.refresh_expires_at) &&
-    isEpochMilliseconds(value.authenticated_at)
-  );
-}
-
-function isIssuedUserSession(value: unknown): value is UserSessionIssued {
-  if (!isRecord(value)) return false;
-  if (
-    typeof value.id !== "string" ||
-    typeof value.user_id !== "string" ||
-    !isRecord(value.status) ||
-    value.status.type !== "active" ||
-    Object.keys(value.status).length !== 1
-  ) {
-    return false;
-  }
-  switch (value.type) {
-    case "visitor":
-      return (
-        typeof value.token === "string" && value.token.startsWith("user_visitor_") && isEpochMilliseconds(value.expires_at)
-      );
-    case "tenant_user_signed_in_by_email":
-      return typeof value.email === "string" && isSignedInByCode(value);
-    case "tenant_user_signed_in_by_phone":
-      return typeof value.number === "string" && isSignedInByCode(value);
-    case "network_user_tenant_key":
-      return (
-        typeof value.access_token === "string" &&
-        value.access_token.startsWith("user_tenant_key_") &&
-        value.refresh_token === undefined
-      );
-    default:
-      return false;
-  }
-}
-
-function publicSession({ user, session }: UserSessionResult): StorefrontUserSession {
-  switch (session.type) {
-    case "visitor":
-      return { user, id: session.id, type: session.type, status: session.status, signed_in_with: null };
-    case "tenant_user_signed_in_by_email":
-      return {
-        user,
-        id: session.id,
-        type: session.type,
-        status: session.status,
-        signed_in_with: { type: "email", email: session.email },
-      };
-    case "tenant_user_signed_in_by_phone":
-      return {
-        user,
-        id: session.id,
-        type: session.type,
-        status: session.status,
-        signed_in_with: { type: "phone", number: session.number },
-      };
-    case "network_user_tenant_key":
-      return { user, id: session.id, type: session.type, status: session.status, signed_in_with: null };
-  }
-}
-
-function hasRefreshToken(session: UserSessionIssued): boolean {
-  return session.type === "tenant_user_signed_in_by_email" || session.type === "tenant_user_signed_in_by_phone";
-}
-
-function isStoredName(value: unknown): boolean {
-  return value === null || (isRecord(value) && typeof value.first_name === "string" && typeof value.last_name === "string");
-}
-
-function isStoredOptionalId(value: unknown): boolean {
-  return value === null || typeof value === "string";
-}
-
-function isStoredUser(value: unknown): value is StorefrontUser {
-  return (
-    isRecord(value) &&
-    typeof value.id === "string" &&
-    typeof value.tenant_id === "string" &&
-    isStoredName(value.name) &&
-    Array.isArray(value.links) &&
-    Array.isArray(value.contacts) &&
-    Array.isArray(value.addresses) &&
-    isStoredOptionalId(value.default_shipping_address_id) &&
-    isStoredOptionalId(value.default_billing_address_id) &&
-    Array.isArray(value.profile) &&
-    isEpochMilliseconds(value.created_at) &&
-    isEpochMilliseconds(value.updated_at)
-  );
-}
-
-function parseStoredUserSession(value: string | null): UserSessionResult | null {
-  if (!value) return null;
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (
-      !isRecord(parsed) ||
-      parsed.version !== 5 ||
-      !isStoredUser(parsed.user) ||
-      !isIssuedUserSession(parsed.session) ||
-      parsed.session.user_id !== parsed.user.id
-    ) {
-      return null;
-    }
-    return { user: parsed.user, session: parsed.session };
-  } catch {
-    return null;
-  }
-}
-
 function contextKey(value: string | undefined, label: string): string {
   const key = value?.trim() ?? "";
   if (key && !isValidKey(key)) throw new TypeError(`The ${label} must be a valid exact key`);
@@ -679,10 +562,6 @@ function requireIdFactories(options: StorefrontOptions | undefined): StorefrontO
   return options;
 }
 
-function sameEmail(left: string, right: string): boolean {
-  return left.trim().toLowerCase() === right.trim().toLowerCase();
-}
-
 function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOptions: StorefrontOptions) {
   const tenantId = requireId(identity?.tenantId, "tenant");
   const salesChannelId = requireId(identity?.salesChannelId, "sales channel");
@@ -698,8 +577,8 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
   let pendingVisitorIdentity: IdentifyUserParams | null = null;
   let visitorIdentityConsumed = false;
   let identityTail: Promise<void> = Promise.resolve();
-  let setupRequest: SharedRequest<StorefrontSetup> | null = null;
-  let setupValue: StorefrontSetup | null = null;
+  let setupRequest: SetupRead | null = null;
+  let setupValue: { credential: string | null; setup: StorefrontSetup } | null = null;
   const explicitSessionStorage = options.sessionStorage;
   const defaultSessionStorage: DefaultSessionStorage = explicitSessionStorage
     ? { type: "none" }
@@ -710,7 +589,7 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
   let storageUnavailable = defaultSessionStorage.type === "refused";
   const canCreateVisitorSession = typeof window !== "undefined" || Boolean(explicitSessionStorage);
   const storageKey = storefrontSessionStorageKey(apiUrl, tenantId, salesChannelId);
-  let memorySession: UserSessionResult | null = null;
+  let memorySessions: StorefrontSessions | null = null;
   let unsubscribeStorage: (() => void) | null = null;
 
   function readStoredText(): { type: "read"; value: string | null } | { type: "refused" } {
@@ -725,8 +604,8 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
 
   const startup = readStoredText();
   if (startup.type === "read") {
-    memorySession = parseStoredUserSession(startup.value);
-    if (startup.value && !memorySession && sessionStorage) {
+    memorySessions = parseStoredSessions(startup.value);
+    if (startup.value && !memorySessions && sessionStorage) {
       try {
         sessionStorage.removeItem(storageKey);
       } catch {
@@ -735,39 +614,44 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
     }
   }
 
-  function storedSession(): UserSessionResult | null {
+  function storedSessions(): StorefrontSessions | null {
     const read = readStoredText();
-    if (read.type === "refused") return memorySession;
-    memorySession = parseStoredUserSession(read.value);
-    return memorySession;
+    if (read.type === "refused") return memorySessions;
+    memorySessions = parseStoredSessions(read.value);
+    return memorySessions;
   }
 
-  visitorIdentityConsumed = Boolean(memorySession && options.visitorIdentity && memorySession.session.id === options.visitorIdentity.session_id);
+  function storedSession(): UserSessionResult | null {
+    const current = storedSessions();
+    return current ? current.guardian_key ?? current.own : null;
+  }
+
+  function ownSession(): UserSessionResult | null {
+    return storedSessions()?.own ?? null;
+  }
+
+  visitorIdentityConsumed = Boolean(
+    memorySessions && options.visitorIdentity && memorySessions.own.session.id === options.visitorIdentity.session_id,
+  );
 
   function authorizationToken(session: UserSessionResult | null = storedSession()): string | null {
-    if (!session || session.session.status.type !== "active") return null;
-    return session.session.type === "visitor" ? session.session.token : session.session.access_token;
+    return session ? sessionTokens(session.session)?.access_token ?? null : null;
   }
 
-  function writeUserSession(session: UserSessionResult | null): void {
+  function writeSessions(sessions: StorefrontSessions | null): void {
     if (
-      session &&
-      (!isIssuedUserSession(session.session) ||
-        !isStoredUser(session.user) ||
-        session.session.user_id !== session.user.id)
+      sessions &&
+      (!ownSessionOf(sessions.own.user, sessions.own.session) ||
+        (sessions.guardian_key !== null &&
+          !guardianKeyOf(sessions.guardian_key.user, sessions.guardian_key.session, sessions.own)))
     ) {
       throw new RangeError("The user session must be active, name its user and carry epoch-millisecond times");
     }
-    memorySession = session;
+    memorySessions = sessions;
     if (!sessionStorage || storageUnavailable) return;
     try {
-      if (session) {
-        const stored: StoredUserSession = {
-          version: 5,
-          user: session.user,
-          session: session.session,
-        };
-        sessionStorage.setItem(storageKey, JSON.stringify(stored));
+      if (sessions) {
+        sessionStorage.setItem(storageKey, storedSessionsText(sessions));
       } else {
         sessionStorage.removeItem(storageKey);
       }
@@ -789,32 +673,79 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
     }
   }
 
-  const updateSession: UserSessionUpdater = (updater) => {
-    const previous = storedSession();
-    const next = updater(previous);
-    if (next === previous) return;
-    writeUserSession(next);
+  function keptGuardianKey(own: UserSessionResult, key: UserSessionResult | null): UserSessionResult | null {
+    if (!key || key.session.type !== "tenant_user_guardian_key" || !isSignedIn(own.session)) return null;
+    return key.session.guardian_identity_id === own.user.id ? key : null;
+  }
+
+  const updateOwnSession: UserSessionUpdater = (updater) => {
+    const previous = storedSessions();
+    const previousOwn = previous?.own ?? null;
+    const next = updater(previousOwn);
+    if (next === previousOwn) return;
+    writeSessions(next ? { own: next, guardian_key: keptGuardianKey(next, previous?.guardian_key ?? null) } : null);
     emit();
   };
 
-  const authStorage: AuthStorage = {
-    getTokens() {
-      const current = storedSession();
-      if (!current || current.session.status.type !== "active") return null;
-      const issued = current.session;
-      switch (issued.type) {
-        case "visitor":
-          return { access_token: issued.token };
-        case "tenant_user_signed_in_by_email":
-        case "tenant_user_signed_in_by_phone":
-          return { access_token: issued.access_token, refresh_token: issued.refresh_token };
-        case "network_user_tenant_key":
-          return { access_token: issued.access_token };
+  const updateActingSession: UserSessionUpdater = (updater) => {
+    const previous = storedSessions();
+    if (!previous?.guardian_key) {
+      updateOwnSession(updater);
+      return;
+    }
+    const next = updater(previous.guardian_key);
+    if (next === previous.guardian_key) return;
+    writeSessions({ own: previous.own, guardian_key: next });
+    emit();
+  };
+
+  const guardianKeys: GuardianKeyHolder = {
+    guardianSignedIn() {
+      const own = ownSession();
+      return Boolean(own && isSignedIn(own.session));
+    },
+    keep(result) {
+      const current = storedSessions();
+      const key = current ? guardianKeyOf(result.user, result.session, current.own) : null;
+      if (!current || !key) {
+        throw new ArkyError("answer_mismatch", "The guardian key names another guardian, tenant or kind of session");
       }
+      writeSessions({ own: current.own, guardian_key: key });
+      emit();
+      return key;
+    },
+    open() {
+      const key = storedSessions()?.guardian_key ?? null;
+      return key ? { key_id: key.session.id, identity_id: key.user.id } : null;
+    },
+    drop(keyId) {
+      const current = storedSessions();
+      if (!current?.guardian_key || current.guardian_key.session.id !== keyId) return;
+      writeSessions({ own: current.own, guardian_key: null });
+      emit();
     },
   };
 
-  let recoverUnauthorized: (authorizationToken: string | null, path: string, response: { status: number; data: unknown }) => Promise<boolean> = async () => false;
+  const actingAuthStorage: AuthStorage = {
+    getTokens() {
+      const current = storedSession();
+      return current ? sessionTokens(current.session) : null;
+    },
+  };
+
+  const ownAuthStorage: AuthStorage = {
+    getTokens() {
+      const own = ownSession();
+      return own ? sessionTokens(own.session) : null;
+    },
+  };
+
+  let recoverUnauthorized: (
+    authorizationToken: string | null,
+    path: string,
+    response: { status: number; data: unknown },
+    client: "acting" | "own",
+  ) => Promise<boolean> = async () => false;
   let visitorRecoveryPromise: Promise<void> | null = null;
 
   function requestLocale(value: string | undefined): string {
@@ -843,10 +774,18 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
   };
   const httpClient = createHttpClient({
     baseUrl: apiUrl,
-    authStorage,
+    authStorage: actingAuthStorage,
     storefrontMode: true,
     forcedHeaders: storefrontHeaders,
-    onUnauthorized: ({ authorizationToken, path, response }) => recoverUnauthorized(authorizationToken, path, response),
+    onUnauthorized: ({ authorizationToken, path, response }) => recoverUnauthorized(authorizationToken, path, response, "acting"),
+    onRefused: forgetChangedSetup,
+  });
+  const ownHttpClient = createHttpClient({
+    baseUrl: apiUrl,
+    authStorage: ownAuthStorage,
+    storefrontMode: true,
+    forcedHeaders: storefrontHeaders,
+    onUnauthorized: ({ authorizationToken, path, response }) => recoverUnauthorized(authorizationToken, path, response, "own"),
     onRefused: forgetChangedSetup,
   });
   const publicHttpClient = createHttpClient({
@@ -857,7 +796,15 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
     onUnauthorized: () => false,
   });
 
-  const apiConfig: StorefrontApiConfig = { httpClient, publicHttpClient, apiUrl, tenantId, salesChannelId, authStorage };
+  const apiConfig: StorefrontApiConfig = {
+    httpClient,
+    ownHttpClient,
+    publicHttpClient,
+    apiUrl,
+    tenantId,
+    salesChannelId,
+    authStorage: ownAuthStorage,
+  };
 
   function requireVisitorSessionCapability(): void {
     if (!canCreateVisitorSession) {
@@ -870,22 +817,26 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
   }
 
   async function getSetup(requestOptions?: RequestOptions): Promise<StorefrontSetup> {
-    if (setupValue) return setupValue;
-    if (!setupRequest || setupRequest.abandoned) {
-      const request = shareRequest({ method: "GET", url: `${apiUrl}/v1/storefront` }, (signal) =>
-        httpClient
-          .get<StorefrontSetup>("/v1/storefront", { ...requestOptions, signal })
-          .then((setup) => {
-            setupValue = setup;
-            return setup;
-          })
-          .finally(() => {
-            if (setupRequest === request) setupRequest = null;
-          }),
-      );
+    const credential = authorizationToken();
+    if (setupValue && setupValue.credential === credential) return setupValue.setup;
+    if (!setupRequest || setupRequest.credential !== credential || setupRequest.read.abandoned) {
+      const request: SetupRead = {
+        credential,
+        read: shareRequest({ method: "GET", url: `${apiUrl}/v1/storefront` }, (signal) =>
+          httpClient
+            .get<StorefrontSetup>("/v1/storefront", { ...requestOptions, signal })
+            .then((setup) => {
+              if (authorizationToken() === credential) setupValue = { credential, setup };
+              return setup;
+            })
+            .finally(() => {
+              if (setupRequest === request) setupRequest = null;
+            }),
+        ),
+      };
       setupRequest = request;
     }
-    return setupRequest.join(requestOptions?.signal);
+    return setupRequest.read.join(requestOptions?.signal);
   }
 
   async function ensureVisitorSession(): Promise<void> {
@@ -894,30 +845,36 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
     try {
       await identify();
     } catch (error) {
+      if (error instanceof ArkyError && error.code === "session_changed" && authorizationToken()) return;
       if (!(error instanceof ArkyApiError) || error.statusCode !== 409) throw error;
       await identify();
     }
   }
 
-  const markets = new Map<string, Promise<StorefrontMarket>>();
+  const markets = new Map<string, MarketRead>();
 
   function currentMarket(): Promise<StorefrontMarket> {
     const key = market;
     if (!key) return Promise.reject(new CartError("not_ready", "Set the storefront market with setContext({ market }) first"));
+    const credential = authorizationToken();
     const known = markets.get(key);
-    if (known) return known;
-    const read = httpClient
-      .get<StorefrontMarket>(`/v1/storefront/markets/by-key/${encodeURIComponent(key)}`)
-      .then((value) => {
-        if (value.key !== key) throw new CartError("answer_mismatch", "The market read didn't confirm the selected key");
-        return value;
-      })
-      .catch((error: unknown) => {
-        markets.delete(key);
-        throw error;
-      });
-    markets.set(key, read);
-    return read;
+    if (known && known.credential === credential) return known.read;
+    const entry: MarketRead = {
+      credential,
+      read: httpClient
+        .get<StorefrontMarket>(`/v1/storefront/markets/by-key/${encodeURIComponent(key)}`)
+        .then((value) => {
+          if (value.key !== key) throw new CartError("answer_mismatch", "The market read didn't confirm the selected key");
+          if (authorizationToken() !== credential && markets.get(key) === entry) markets.delete(key);
+          return value;
+        })
+        .catch((error: unknown) => {
+          if (markets.get(key) === entry) markets.delete(key);
+          throw error;
+        }),
+    };
+    markets.set(key, entry);
+    return entry.read;
   }
 
   function marketId(): Promise<string> {
@@ -937,9 +894,9 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
   }
 
   function pendingKey(flow: string, target: string): string {
-    const userId = storedSession()?.user.id;
-    if (!userId) throw new ArkyError("no_session", "A retry-safe create needs the user session first");
-    return durableCreateKey(storageKey, flow, userId, target);
+    const identityId = storedSession()?.user.id;
+    if (!identityId) throw new ArkyError("no_session", "A retry-safe create needs the user session first");
+    return durableCreateKey(storageKey, flow, identityId, target);
   }
 
   function verifiedContact(): EmailContact | null {
@@ -980,7 +937,7 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
 
   const storefrontApi = createStorefrontApi(
     apiConfig,
-    updateSession,
+    { acting: updateActingSession, own: updateOwnSession, ownIdentityId: () => ownSession()?.user.id ?? null },
     { ensureVisitorSession, hasSession: () => Boolean(authorizationToken()), getSetup },
     {
       namespace: storageKey,
@@ -988,13 +945,14 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
       storageRefused: () => {
         storageUnavailable = true;
       },
-      userId: () => storedSession()?.user.id ?? null,
+      identityId: () => storedSession()?.user.id ?? null,
       market: () => market || null,
       marketId,
     },
     flows,
   );
   const userApi = storefrontApi.user;
+  const guardianApi = createGuardianApi(ownHttpClient, guardianKeys);
 
   function pickVisitorIdentity(): IdentifyUserParams {
     if (pendingVisitorIdentity) return pendingVisitorIdentity;
@@ -1002,7 +960,7 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
       ? options.visitorIdentity
       : options.createVisitorIdentity();
     pendingVisitorIdentity = {
-      user_id: requireId(picked.user_id, "user"),
+      identity_id: requireId(picked.identity_id, "user"),
       session_id: requireId(picked.session_id, "user session"),
     };
     return pendingVisitorIdentity;
@@ -1010,10 +968,10 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
 
   async function identify(params: IdentifyUserParams = pickVisitorIdentity()): Promise<UserSessionResult> {
     requireVisitorSessionCapability();
-    const key = `${params.user_id}:${params.session_id}`;
+    const key = `${params.identity_id}:${params.session_id}`;
     if (identifyPromise && identifyKey === key) return identifyPromise;
     const pending = () =>
-      pendingVisitorIdentity?.user_id === params.user_id && pendingVisitorIdentity.session_id === params.session_id;
+      pendingVisitorIdentity?.identity_id === params.identity_id && pendingVisitorIdentity.session_id === params.session_id;
     const promise = identityTail.then(() => userApi.identify(params)).then(
       (result) => {
         visitorIdentityConsumed = true;
@@ -1026,7 +984,7 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
           visitorIdentityConsumed = true;
           const replacement = options.createVisitorIdentity();
           pendingVisitorIdentity = {
-            user_id: requireId(replacement.user_id, "user"),
+            identity_id: requireId(replacement.identity_id, "user"),
             session_id: requireId(replacement.session_id, "user session"),
           };
         }
@@ -1127,13 +1085,13 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
     return result;
   }
 
-  async function removeLink(options?: RequestOptions): Promise<OwnLinkRemoved> {
+  async function removeLogin(params: RemoveOwnLoginParams, options?: RequestOptions): Promise<RemovedResponse> {
     const current = storedSession();
     if (!current || current.session.type === "visitor" || !authorizationToken(current)) {
-      throw new ArkyError("no_session", "Removing the link needs a signed-in user");
+      throw new ArkyError("no_session", "Removing a login needs a signed-in user");
     }
     identifyPromise = null;
-    return userApi.removeLink(options);
+    return userApi.removeLogin(params, options);
   }
 
   function useTenantKey(key: NetworkUserTenantKey): UserSessionResult {
@@ -1165,12 +1123,12 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
       current.user.id !== requested.user.id ||
       user.id !== requested.user.id ||
       result.session.id !== requested.session.id ||
-      result.session.user_id !== requested.user.id ||
+      result.session.identity_id !== requested.user.id ||
       result.session.tenant_id !== requested.user.tenant_id
     ) {
       return;
     }
-    updateSession((previous) => (previous ? { ...previous, user } : previous));
+    updateActingSession((previous) => (previous ? { ...previous, user } : previous));
   }
 
   async function me(options?: RequestOptions): Promise<UserMe | null> {
@@ -1201,9 +1159,9 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
 
   async function logout(): Promise<StorefrontLogoutResult> {
     identifyPromise = null;
-    const requested = storedSession();
+    const requested = ownSession();
     if (!requested || !authorizationToken(requested)) {
-      updateSession(() => null);
+      updateOwnSession(() => null);
       return { type: "local_only" };
     }
     try {
@@ -1256,15 +1214,24 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
     if (context.market !== undefined) setMarket(context.market);
   }
 
-  recoverUnauthorized = async (failedAuthorizationToken: string | null, path: string, response: { status: number; data: unknown }) => {
+  recoverUnauthorized = async (failedAuthorizationToken, path, response, client) => {
     if (!failedAuthorizationToken) return false;
-    const stored = storedSession();
+    const current = storedSessions();
+    const key = current?.guardian_key ?? null;
+    if (failedAuthorizationToken.startsWith(guardianKeyTokenPrefix)) {
+      if (key && authorizationToken(key) === failedAuthorizationToken && refusedByArky(response)) {
+        guardianKeys.drop(key.session.id);
+      }
+      return false;
+    }
+    if (client === "acting" && key) return false;
+    const stored = current?.own ?? null;
     const storedToken = authorizationToken(stored);
     if (storedToken && storedToken !== failedAuthorizationToken) return true;
     if (storedToken === failedAuthorizationToken && stored && hasRefreshToken(stored.session)) {
       try {
         await exclusive(`${storageKey}:refresh`, async () => {
-          if (authorizationToken() !== failedAuthorizationToken) return;
+          if (authorizationToken(ownSession()) !== failedAuthorizationToken) return;
           if (!automaticRefreshPromise) {
             automaticRefreshPromise = refresh({ session_id: requireId(options.createSessionId(), "user session") }).finally(() => {
               automaticRefreshPromise = null;
@@ -1275,16 +1242,16 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
         return true;
       } catch (error) {
         if (!(error instanceof ArkyApiError) || !refusedByArky({ status: error.statusCode, data: error.response })) throw error;
-        if (authorizationToken() === failedAuthorizationToken) updateSession(() => null);
+        if (authorizationToken(ownSession()) === failedAuthorizationToken) updateOwnSession(() => null);
         return false;
       }
     }
     if (visitorRecoveryPromise) {
       await visitorRecoveryPromise;
-      return Boolean(authorizationToken());
+      return Boolean(authorizationToken(ownSession()));
     }
     if (!refusedByArky(response)) return false;
-    if (authorizationToken() === failedAuthorizationToken) updateSession(() => null);
+    if (authorizationToken(ownSession()) === failedAuthorizationToken) updateOwnSession(() => null);
     if (/\/user\/identify$/.test(path)) return true;
     if (/\/user\/logout$/.test(path)) return false;
     const recovery = ensureVisitorSession();
@@ -1308,6 +1275,11 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
   return {
     get session(): StorefrontUserSession | null {
       return toPublic(storedSession());
+    },
+
+    get guardian(): StorefrontUserSession | null {
+      const current = storedSessions();
+      return current?.guardian_key ? publicSession(current.own) : null;
     },
 
     get hasSession(): boolean {
@@ -1348,7 +1320,6 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
     category: storefrontApi.category,
     media: storefrontApi.media,
     content: storefrontApi.content,
-    userEntries: storefrontApi.userEntries,
     forms: storefrontApi.forms,
     eshop: storefrontApi.eshop,
     companies: storefrontApi.companies,
@@ -1361,7 +1332,7 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
       addContact,
       updateContact,
       removeContact,
-      removeLink,
+      removeLogin,
       useTenantKey,
       get visitorToken(): string | null {
         return visitorToken();
@@ -1372,6 +1343,7 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
       updateMe,
       resubscribe,
       unsubscribe,
+      guardian: guardianApi,
     },
     newsletter: {
       requestCode: requestNewsletterCode,

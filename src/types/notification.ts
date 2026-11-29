@@ -40,7 +40,7 @@ export type OutgoingMessageType =
       notification_id: string;
       event_id: string;
       tenant_id: string;
-      user_id: string;
+      identity_id: string;
       language: string;
     }
   | { type: "form_received_email"; form_id: string; email_address_id: string; event_id: string }
@@ -61,7 +61,7 @@ export type OutgoingMessageType =
       order_booking_line_item_id: string;
       starts_at: EpochMilliseconds;
       tenant_id: string;
-      user_id: string;
+      identity_id: string;
       language: string;
     }
   | {
@@ -77,7 +77,7 @@ export type OutgoingMessageType =
       order_id: string;
       order_booking_line_item_id: string;
       tenant_id: string;
-      user_id: string;
+      identity_id: string;
       language: string;
     }
   | {
@@ -93,17 +93,17 @@ export type OutgoingMessageType =
       order_id: string;
       order_booking_line_item_id: string;
       tenant_id: string;
-      user_id: string;
+      identity_id: string;
       language: string;
     }
   | { type: "receipt_resend_email"; notification_id: string; email_address_id: string; order_id: string }
   | { type: "broadcast_email"; broadcast_id: string; email_address_id: string }
-  | { type: "broadcast_sms"; broadcast_id: string; tenant_id: string; user_id: string; language: string }
+  | { type: "broadcast_sms"; broadcast_id: string; tenant_id: string; identity_id: string; language: string }
   | { type: "template_test_email"; email_address_id: string }
   | { type: "support_reply_email"; email_address_id: string }
-  | { type: "support_reply_sms"; tenant_id: string; user_id: string; language: string }
-  | { type: "user_sign_in_sms"; notification_id: string; tenant_id: string; user_id: string; language: string }
-  | { type: "user_invite_sms"; notification_id: string; tenant_id: string; user_id: string; language: string };
+  | { type: "support_reply_sms"; tenant_id: string; identity_id: string; language: string }
+  | { type: "user_sign_in_sms"; notification_id: string; tenant_id: string; identity_id: string; language: string }
+  | { type: "user_invite_sms"; notification_id: string; tenant_id: string; identity_id: string; language: string };
 
 export interface OutgoingEmailRecovery {
   retry_until: EpochMilliseconds;

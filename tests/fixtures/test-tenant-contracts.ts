@@ -10,7 +10,7 @@ import {
   simulatePayment as storefrontSimulatePayment,
 } from "arky-sdk/storefront";
 import type {
-  Account,
+  Member,
   CheckoutPaymentAction,
   ConnectArkyElevenLabsTenantProviderParams,
   ConnectArkyMonriTenantProviderParams,
@@ -95,11 +95,11 @@ type PlanAction = Extract<TenantSubscriptionPayment, { type: "stripe" }>;
 type SimulatorMount = Extract<EmbeddedCheckoutMount, { type: "simulator" }>;
 
 export type TestTenantContracts = [
-  Assert<Equal<TenantType, { type: "live"; account_id: string; network_id: string } | { type: "test"; live_tenant_id: string }>>,
+  Assert<Equal<TenantType, { type: "live"; identity_id: string; network_id: string } | { type: "test"; live_tenant_id: string }>>,
   Assert<Equal<Tenant["type"], TenantType>>,
   Assert<Equal<CreateTenantParams["type"], CreateTenantType>>,
   Assert<RequiredField<CreateTenantParams, "type">>,
-  Assert<Missing<Account, "test_tenants">>,
+  Assert<Missing<Member, "test_tenants">>,
   Assert<Equal<TenantMembershipWithTenantName["tenant_type"], TenantType>>,
 
   Assert<Equal<PaymentRunsOn, { type: "provider" } | { type: "simulator"; api_url: string }>>,
@@ -317,6 +317,6 @@ export async function mounts(element: string, action: CheckoutPaymentAction, set
   const mount = await mountCheckoutAction({ action, element });
   if (mount?.type === "simulator") mount.destroy();
   const card = await mountPaymentMethodSetup({ setup, element });
-  const answer = await card.confirm({ return_url: "http://localhost:4173/account" });
+  const answer = await card.confirm({ return_url: "http://localhost:4173/member" });
   void answer.setup_intent_id;
 }

@@ -20,7 +20,7 @@ function setup(context, respond = () => ({})) {
     calls.push(call);
     return new Response(JSON.stringify(respond(call)), { headers: { "content-type": "application/json" } });
   });
-  return { client: createAdmin({ apiUrl: "https://templates.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" }), calls };
+  return { client: createAdmin({ apiUrl: "https://templates.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }), calls };
 }
 
 function selection(templateId) {

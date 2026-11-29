@@ -5,7 +5,7 @@ import { FulfillmentSelectionError, selectFulfillmentMoveUnits, selectFulfillmen
 import { recordFetch } from "./helpers/arky-fixtures.mjs";
 
 const TENANT_ID = "4e6a0c8d-2f19-4b37-a5e8-1d7c9b3f0a62";
-const actor = { account_id: "0e7d3b59-8a14-4c62-b9f0-3d6a2c8e1f47", snapshot: { email: "picker@example.test", credential_type: "session" } };
+const actor = { identity_id: "0e7d3b59-8a14-4c62-b9f0-3d6a2c8e1f47", snapshot: { email: "picker@example.test", credential_type: "session" } };
 const address = { name: null, company: null, street1: "1 Main Street", street2: null, city: "Sarajevo", state: null, postal_code: "71000", country: "BA", phone: null, email: null };
 const replacement = { predecessor_inventory_unit_id: "old-unit", predecessor_fulfillment_job_line_id: "delivered-line", predecessor_fulfillment_unit_index: 0, overlap_authorized: false };
 
@@ -20,7 +20,7 @@ test("order execution reads keep empty continuations, the order filter and exact
     [{ fulfillment_job_line_id: "line", order_number: "1042", product_key: "stock-item", product_blocks: [], variant_sku: null, image: null, quantity: 2, source: { type: "order_product", order_product_line_item_id: "product", order_unit_spans: [] } }],
   ];
   const calls = recordFetch(context, () => replies.shift());
-  const api = createAdmin({ apiUrl: "https://api.example.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop;
+  const api = createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop;
   const scope = { tenant_id: TENANT_ID, order_ids: ["accepted", "settled"], limit: 20 };
   assert.deepEqual(await api.fulfillment.find(scope), { items: [], cursor });
   assert.equal(calls.length, 1);
@@ -83,7 +83,7 @@ function job(method = "delivery") {
       ? { type: "pickup", tenant_location_id: "location" }
       : { type: "delivery", destination: address, tenant_location_id: "location", source: { type: "otherwise" } },
     holds: [],
-    contact: { email: null, name: null, phone: null, buyer: { type: "user", user_id: "user" } },
+    contact: { email: null, name: null, phone: null, buyer: { type: "user", identity_id: "user" } },
     status: "open",
     created_at: 1,
     updated_at: 1,

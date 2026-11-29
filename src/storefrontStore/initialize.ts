@@ -122,7 +122,7 @@ function initializeStoreCore(identity: StorefrontIdentity, config: ArkyStoreConf
     }
     const isCurrent = () => revision === contextRevision && sameBuyer(client.session, current);
     return {
-      userId: current.user.id,
+      identityId: current.user.id,
       isCurrent,
       assertCurrent() {
         if (!isCurrent()) throw new CartError("context_changed", "The buyer or the store context changed during the cart operation");
@@ -213,7 +213,6 @@ function initializeStoreCore(identity: StorefrontIdentity, config: ArkyStoreConf
     },
     media: client.media,
     content: client.content,
-    userEntries: client.userEntries,
     forms: client.forms,
     category: client.category,
     eshop: {

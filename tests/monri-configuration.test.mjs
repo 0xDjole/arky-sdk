@@ -10,7 +10,7 @@ const savedCardTerms = { bs: "Kartica će se koristiti za vaše prihvaćene obno
 const PROVIDER_ID = "3d8a5c17-6e29-4b40-9f1c-8a2e7d5b0c63";
 
 function admin() {
-  return createAdmin({ apiUrl: "https://api.example.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 function paymentOptions() {

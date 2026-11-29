@@ -58,7 +58,7 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
     await cfg.refreshCredentials(expected);
     const refreshed = authStorage.getTokens();
     if (expected.id && refreshed?.id !== expected.id) {
-      throw sessionEnded("The Account session changed");
+      throw sessionEnded("The session changed");
     }
     return refreshed;
   }
@@ -120,7 +120,7 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
       signal: options?.signal,
       redirect: cfg.redirect ?? "follow",
     };
-    if (method !== "GET" && method !== "DELETE" && body !== undefined) {
+    if (method !== "GET" && body !== undefined) {
       fetchOptions.body = multipart
         ? (body as FormData)
         : body instanceof URLSearchParams
@@ -287,7 +287,7 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
       request<T>("PUT", path, body, opts),
     patch: <T>(path: string, body: unknown, opts?: TransportOptions<T>) =>
       request<T>("PATCH", path, body, opts),
-    delete: <T>(path: string, opts?: TransportOptions<T>) =>
-      request<T>("DELETE", path, undefined, opts),
+    delete: <T>(path: string, opts?: TransportOptions<T>, body?: unknown) =>
+      request<T>("DELETE", path, body, opts),
   };
 }

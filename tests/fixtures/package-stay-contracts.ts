@@ -254,7 +254,7 @@ const terms: StorefrontPackageItemTerms = { id: "item", type: { type: "rent_prod
 const renewing: PackageMemberRenewal = {
   type: "every",
   next_occurrence_index: 2,
-  payment_method: { type: "card", payment_method_id: "method", by: { type: "user", user_id: "user", user_session_id: "session" }, accepted_at: epochMilliseconds(1) },
+  payment_method: { type: "card", payment_method_id: "method", by: { type: "user", identity_id: "user", user_session_id: "session" }, accepted_at: epochMilliseconds(1) },
   renewal_end: { type: "never" },
 };
 void [monthly, yearly, rental, terms, renewing];

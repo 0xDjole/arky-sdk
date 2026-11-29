@@ -13,7 +13,7 @@ test("tenant webhooks subscribe to package item price events by their Server nam
   for (const retired of ["price.created", "price.updated", "price.deleted"]) assert.equal(WEBHOOK_UNIT_EVENT_TYPES.includes(retired), false, retired);
   const calls = recordFetch(context, () => ({ id: webhookId }));
   const events = [{ type: "package_item_price.created" }, { type: "package_item_price.deleted" }];
-  await createAdmin({ apiUrl: "https://webhooks.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" }).tenant.webhook.create({
+  await createAdmin({ apiUrl: "https://webhooks.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).tenant.webhook.create({
     tenant_id: tenantId,
     id: webhookId,
     url: "https://hooks.example.test/arky",
@@ -40,7 +40,7 @@ test("tenant webhooks subscribe to fiscal receipt, invoice and credit note event
   ];
   for (const { type } of events) assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(type), type);
   const calls = recordFetch(context, () => ({ id: webhookId }));
-  await createAdmin({ apiUrl: "https://webhooks.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" }).tenant.webhook.create({
+  await createAdmin({ apiUrl: "https://webhooks.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).tenant.webhook.create({
     tenant_id: tenantId,
     id: webhookId,
     url: "https://hooks.example.test/accounting",

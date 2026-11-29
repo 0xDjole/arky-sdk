@@ -1,6 +1,6 @@
 import type { createStorefront } from "arky-sdk/storefront";
 import type {
-  AccountActor,
+  MemberActor,
   Cart,
   ChargeResolution,
   CheckoutAcceptance,
@@ -80,11 +80,11 @@ export type StorefrontCopyContracts = [
   Assert<Assignable<OrderCredit, StorefrontOrderCredit>>,
   Assert<Equal<keyof StorefrontOrderCredit, "id" | "tenant_id" | "order_id" | "source" | "status" | "created_at" | "updated_at" | "currency" | "total">>,
   Assert<Missing<StorefrontOrderCredit, "allocations">>,
-  Assert<Equal<StorefrontOrderCreditSource, { type: "cancellation" } | { type: "return"; return_id: string } | { type: "account" } | { type: "add_on_taken_off"; booked_add_on_id: string } | { type: "system" }>>,
+  Assert<Equal<StorefrontOrderCreditSource, { type: "cancellation" } | { type: "return"; return_id: string } | { type: "member" } | { type: "add_on_taken_off"; booked_add_on_id: string } | { type: "system" }>>,
   Assert<Equal<StorefrontOrderCreditStatus, { type: "active" } | { type: "voided"; voided_at: EpochMilliseconds }>>,
   Assert<Equal<Payment["payment_option_key"], string>>,
   Assert<Equal<StorefrontPayment["payment_option_key"], string>>,
-  Assert<Equal<StorefrontOrderPlacer, { type: "user"; user_id: string } | { type: "account" }>>,
+  Assert<Equal<StorefrontOrderPlacer, { type: "user"; identity_id: string } | { type: "guardian"; identity_id: string; guardian_identity_id: string } | { type: "member" }>>,
   Assert<Assignable<Cart, StorefrontCart>>,
   Assert<Assignable<Return, StorefrontReturn>>,
   Assert<Assignable<PaymentMethod, StorefrontPaymentMethod>>,
@@ -109,6 +109,6 @@ export type StorefrontCopyContracts = [
   Assert<Missing<StorefrontOrder, "placed_by">>,
   Assert<Missing<StorefrontReturn, "reviewed_by" | "actor">>,
   Assert<Equal<ResolvePaymentChargeParams["outcome"], ChargeResolution>>,
-  Assert<Equal<Extract<StripeCardPaymentStatus, { type: "confirmed_not_made" }>, { type: "confirmed_not_made"; by: AccountActor }>>,
+  Assert<Equal<Extract<StripeCardPaymentStatus, { type: "confirmed_not_made" }>, { type: "confirmed_not_made"; by: MemberActor }>>,
   Assert<Equal<Awaited<ReturnType<Storefront["eshop"]["order"]["get"]>>, StorefrontOrder>>,
 ];

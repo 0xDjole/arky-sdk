@@ -1,64 +1,16 @@
-import type { PermissionIds, TenantPermissionType, TenantPermissionTypeName } from "../types/permission";
-import type { TenantAccess, TenantRoleAccess } from "../types/tenantRole";
+import type { TenantPermissionType, TenantPermissionTypeName } from "../types/permission";
+import type { PermissionTenantLocationFilter } from "../types/permissionFilter";
+import type { TenantAccess, TenantAccessLocations } from "../types/tenantRole";
 
-const notHeldByAdmin: readonly TenantPermissionTypeName[] = [
-  "tenant_private_collections",
-  "tenant_user_collections",
-  "tenant_private_forms",
-  "tenant_calls",
-  "tenant_users_deny",
-];
-
-const needsSecondFactor: readonly TenantPermissionTypeName[] = [
-  "tenant_private_collections",
-  "tenant_user_collections",
-  "tenant_private_forms",
-];
+const notHeldByAdmin: readonly TenantPermissionTypeName[] = ["tenant_calls", "tenant_users_deny"];
 
 function heldPermissions(access: TenantAccess): TenantPermissionType[] {
   return access.roles.flatMap((role) => role.permissions);
 }
 
-function isTenantWide(permission: TenantPermissionType): boolean {
-  switch (permission.type) {
-    case "tenant_admin":
-    case "tenant_packages":
-    case "tenant_marketing":
-    case "tenant_support":
-    case "tenant_email":
-    case "tenant_analytics":
-    case "tenant_orders":
-    case "tenant_payments":
-    case "tenant_layouts":
-      return true;
-    case "tenant_fulfillment":
-    case "tenant_inventory":
-      return permission.locations.type === "all";
-    case "tenant_bookings":
-      return permission.bookings.type === "all";
-    case "tenant_booking_resources":
-      return permission.resources.type === "all";
-    case "tenant_booking_services":
-      return permission.services.type === "all";
-    case "tenant_public_collections":
-    case "tenant_private_collections":
-      return permission.collections.type === "all" && permission.entries.type === "all";
-    case "tenant_user_collections":
-      return (
-        permission.collections.type === "all" &&
-        permission.entries.type === "all" &&
-        permission.users.type === "all"
-      );
-    case "tenant_private_forms":
-      return permission.forms.type === "all" && permission.users.type === "all";
-    case "tenant_users":
-    case "tenant_conversations":
-      return permission.users.type === "all";
-    case "tenant_calls":
-      return permission.phone_numbers.type === "all" && permission.users.type === "all";
-    case "tenant_users_deny":
-      return false;
-  }
+function isAreaWide(permission: TenantPermissionType): boolean {
+  if (permission.type === "tenant_users_deny") return false;
+  return !("filters" in permission) || permission.filters.length === 0;
 }
 
 function writes(permission: TenantPermissionType): boolean {
@@ -69,16 +21,25 @@ function heldByAdmin(access: TenantAccess, type: TenantPermissionTypeName): bool
   return !notHeldByAdmin.includes(type) && tenantAccessIsAdmin(access);
 }
 
-function locationChoices(access: TenantAccess, type: "tenant_fulfillment" | "tenant_inventory"): PermissionIds[] {
+function locationFilterLists(
+  access: TenantAccess,
+  type: "tenant_fulfillment" | "tenant_inventory",
+): PermissionTenantLocationFilter[][] {
   return heldPermissions(access).flatMap((permission) =>
     (permission.type === "tenant_fulfillment" || permission.type === "tenant_inventory") && permission.type === type
-      ? [permission.locations]
+      ? [permission.filters]
       : [],
   );
 }
 
-function coversLocation(locations: PermissionIds, tenantLocationId: string): boolean {
-  return locations.type === "all" || locations.filters.every((filter) => filter.ids.includes(tenantLocationId));
+function coversLocation(filters: PermissionTenantLocationFilter[], tenantLocationId: string): boolean {
+  return filters.every((filter) => filter.tenant_location_ids.includes(tenantLocationId));
+}
+
+function reachedLocations(filters: PermissionTenantLocationFilter[]): string[] {
+  const [first, ...rest] = filters;
+  if (!first) return [];
+  return first.tenant_location_ids.filter((id) => rest.every((filter) => filter.tenant_location_ids.includes(id)));
 }
 
 export function tenantAccessIsAdmin(access: TenantAccess | null | undefined): boolean {
@@ -98,7 +59,7 @@ export function tenantAccessReads(
   if (!access) return false;
   return (
     heldByAdmin(access, type) ||
-    heldPermissions(access).some((permission) => permission.type === type && isTenantWide(permission))
+    heldPermissions(access).some((permission) => permission.type === type && isAreaWide(permission))
   );
 }
 
@@ -110,7 +71,7 @@ export function tenantAccessPermits(
   return (
     heldByAdmin(access, type) ||
     heldPermissions(access).some(
-      (permission) => permission.type === type && isTenantWide(permission) && writes(permission),
+      (permission) => permission.type === type && isAreaWide(permission) && writes(permission),
     )
   );
 }
@@ -122,34 +83,18 @@ export function tenantAccessCovers(
 ): boolean {
   if (!access) return false;
   if (tenantAccessIsAdmin(access)) return true;
-  return locationChoices(access, type).some((locations) => coversLocation(locations, tenantLocationId));
+  return locationFilterLists(access, type).some((filters) => coversLocation(filters, tenantLocationId));
 }
 
 export function tenantAccessLocations(
   access: TenantAccess | null | undefined,
   type: "tenant_fulfillment" | "tenant_inventory",
-): PermissionIds | null {
+): TenantAccessLocations | null {
   if (!access) return null;
   if (tenantAccessIsAdmin(access)) return { type: "all" };
-  const choices = locationChoices(access, type);
-  if (choices.length === 0) return null;
-  if (choices.some((locations) => locations.type === "all")) return { type: "all" };
-  const ids = choices.flatMap((locations) =>
-    locations.type === "filtered" ? locations.filters.flatMap((filter) => filter.ids) : [],
-  );
-  return { type: "filtered", filters: [{ type: "ids", ids: [...new Set(ids)].sort() }] };
-}
-
-export function tenantAccessWithheld(access: TenantAccess | null | undefined): TenantAccess {
-  const roles: TenantRoleAccess[] = [];
-  for (const item of access?.withheld ?? []) {
-    const role = roles.find((entry) => entry.role_id === item.role_id);
-    if (role) role.permissions.push(item.permission);
-    else roles.push({ role_id: item.role_id, permissions: [item.permission] });
-  }
-  return { owner: false, roles, withheld: [] };
-}
-
-export function tenantPermissionNeedsSecondFactor(type: TenantPermissionTypeName): boolean {
-  return needsSecondFactor.includes(type);
+  const lists = locationFilterLists(access, type);
+  if (lists.length === 0) return null;
+  if (lists.some((filters) => filters.length === 0)) return { type: "all" };
+  const ids = lists.flatMap((filters) => reachedLocations(filters));
+  return { type: "at_locations", tenant_location_ids: [...new Set(ids)].sort() };
 }

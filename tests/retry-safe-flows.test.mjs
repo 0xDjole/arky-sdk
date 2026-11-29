@@ -157,7 +157,7 @@ test("support start and send reuse their factory ids after a lost answer", async
     if (call.path === "/v1/storefront/conversations") return { conversation, messages: [] };
     return {
       conversation,
-      messages: [{ id: call.body.id, conversation_id: conversationId, sequence: 1, type: { type: "user_chat", text: "Hi" }, created_at: 1, updated_at: 1 }],
+      messages: [{ id: call.body.id, conversation_id: conversationId, sequence: 1, type: { type: "user_chat", text: "Hi", author: { type: "user", user_session_id: "1b7e3c95-4d28-4f60-b9a1-6c0e8f2d5a34" } }, created_at: 1, updated_at: 1 }],
     };
   });
   const client = storefront(idSequence(conversationId, messageId));
@@ -188,7 +188,7 @@ test("requestCode keeps its factory id for the same email and takes a new one fo
     }
     return {
       user: userRecord(),
-      session: { id: ids.session, tenant_id: ids.tenant, user_id: ids.user },
+      session: { id: ids.session, tenant_id: ids.tenant, identity_id: ids.user },
       code: { issued_at: 1, expires_at: 2 },
     };
   });

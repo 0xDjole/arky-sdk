@@ -35,7 +35,7 @@ function browser(storage = new MemoryStorage()) {
 }
 
 function storefront() {
-  return createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", market: "bih", sessionStorage: visitorStorage() });
+  return createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", market: "bih", sessionStorage: visitorStorage() });
 }
 
 function capture(respond) {
@@ -321,7 +321,7 @@ test("a placed answer whose order read fails or does not confirm this cart stays
     () => Response.json({ message: "Bad read", status_code: 400 }, { status: 400 }),
     () => { throw new TypeError("read lost"); },
     () => Response.json(placedOrder({ id: ids.otherOrder })),
-    () => Response.json(placedOrder({ source: { type: "cart", cart_id: ids.otherCart, placed_by: { type: "user", user_id: ids.user, user_session_id: ids.session } } })),
+    () => Response.json(placedOrder({ source: { type: "cart", cart_id: ids.otherCart, placed_by: { type: "user", identity_id: ids.user, user_session_id: ids.session } } })),
     () => Response.json(placedOrder({ source: { type: "renewal", recovery: null } })),
     () => Response.json(placedOrder({ source: null })),
   ]) {
@@ -483,7 +483,7 @@ test("each branch keeps its own checkout: a pending one blocks only its own cart
   const writes = capture((call) => {
     if (call.method === "PUT") return Response.json({ id: ids.otherCart });
     if (call.path === "/v1/storefront/carts/accept") return Response.json(placedAcceptance({ order_id: call.body.order_id }));
-    return Response.json(placedOrder({ id: ids.otherOrder, source: { type: "cart", cart_id: ids.otherCart, placed_by: { type: "user", user_id: ids.user, user_session_id: ids.session } } }));
+    return Response.json(placedOrder({ id: ids.otherOrder, source: { type: "cart", cart_id: ids.otherCart, placed_by: { type: "user", identity_id: ids.user, user_session_id: ids.session } } }));
   });
   await client.eshop.cart.update({ id: ids.otherCart, expected_updated_at: 1, promotion_codes: [] });
   await assert.rejects(client.eshop.cart.update({ id: ids.cart, expected_updated_at: 1, promotion_codes: [] }), (error) => error instanceof DurableRequestError && error.code === "pending");

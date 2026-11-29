@@ -1,7 +1,7 @@
 import type { OrderContactName } from "./order";
 import type { EpochMilliseconds } from "./time";
 import type {
-  AccountActor,
+  MemberActor,
   Currency,
   EmailContact,
   PostalAddress,
@@ -64,7 +64,7 @@ export type CartStatus =
 export type CartOrigin =
   | { type: "storefront"; user_session_id: string }
   | { type: "reorder"; user_session_id: string; order_id: string }
-  | { type: "account"; actor: AccountActor }
+  | { type: "member"; actor: MemberActor }
   | { type: "assistant"; conversation_message_id: string };
 
 export interface CartProductLineItem {
@@ -158,7 +158,7 @@ export type CartOfferStatus =
   | { type: "reviewed" }
   | {
       type: "sent";
-      by: AccountActor;
+      by: MemberActor;
       at: EpochMilliseconds;
       expires_at: EpochMilliseconds | null;
       note: string | null;
@@ -170,7 +170,7 @@ export type CartOfferLine =
 
 export interface CartOffer {
   contact: EmailContact;
-  reviewed_by: AccountActor;
+  reviewed_by: MemberActor;
   reviewed_at: EpochMilliseconds;
   lines: CartOfferLine[];
   supersedes_cart_id: string | null;
@@ -181,7 +181,7 @@ export interface Cart {
   id: string;
   blocks: Block[];
   tenant_id: string;
-  user_id: string;
+  identity_id: string;
   buyer: CartBuyer;
   sales_channel_id: string;
   package_id: string;
@@ -216,7 +216,7 @@ export interface ReorderedCart {
 export type StorefrontCartOrigin =
   | { type: "storefront" }
   | { type: "reorder"; order_id: string }
-  | { type: "account" }
+  | { type: "member" }
   | { type: "assistant" };
 
 export type StorefrontPackageStart =
@@ -269,7 +269,7 @@ export interface StorefrontCart {
   id: string;
   blocks: Block[];
   tenant_id: string;
-  user_id: string;
+  identity_id: string;
   buyer: CartBuyer;
   sales_channel_id: string;
   package_id: string;
@@ -633,7 +633,7 @@ export interface QuotePromotionCode {
 export interface CartQuote {
   cart_id: string | null;
   tenant_id: string;
-  user_id: string;
+  identity_id: string;
   buyer: CartBuyer;
   market_id: string;
   place_of_sale: CartPlaceOfSale;
@@ -677,7 +677,7 @@ export type StorefrontQuoteLine =
 export interface StorefrontCartQuote {
   cart_id: string | null;
   tenant_id: string;
-  user_id: string;
+  identity_id: string;
   buyer: CartBuyer;
   market_id: string;
   place_of_sale: CartPlaceOfSale;
@@ -781,7 +781,7 @@ export type CartOriginFilter = CartOrigin["type"];
 export interface CreateCartParams {
   tenant_id: string;
   id: string;
-  user_id: string;
+  identity_id: string;
   buyer: CartBuyer;
   sales_channel_id: string;
   package_id: string;
@@ -822,7 +822,7 @@ export interface GetCartOrderParams {
 
 export interface FindCartsParams {
   tenant_id: string;
-  user_id?: string;
+  identity_id?: string;
   statuses?: CartStatusFilter[];
   origins?: CartOriginFilter[];
   has_offer?: boolean;
@@ -899,7 +899,7 @@ export interface QuotePurchaseParams {
   contact_email?: string;
   tenant_id: string;
   language: string;
-  user_id: string;
+  identity_id: string;
   buyer: CartBuyer;
   sales_channel_id: string;
   package_id: string;

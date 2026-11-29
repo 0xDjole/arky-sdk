@@ -32,7 +32,7 @@ const productLine = {
 const scope = { buyer: { type: "user" }, package_id: ids.package };
 
 function checkoutCart() {
-  const store = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "ita", locale: "it", sessionStorage: visitorStorage() });
+  const store = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "ita", locale: "it", sessionStorage: visitorStorage() });
   const cart = store.eshop.cart(scope);
   cart.cart.set(cartRecord({ line_items: [productLine] }));
   cart.quote_result.set(quoteRecord());
@@ -45,15 +45,17 @@ function cardPayment() {
 
 test("initialize is the root API and exposes the module facade without tenant switching", () => {
   const rootStore = initializeFromRoot(storefrontIdentity, { ...idFactories, locale: "it" });
-  const store = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, locale: "it", market: "ita" });
+  const store = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, locale: "it", market: "ita" });
   for (const facade of [rootStore, store]) {
     const cart = facade.eshop.cart(scope);
     assert.equal(typeof facade.content.entry.get, "function");
     assert.equal(typeof facade.content.entry.find, "function");
     assert.equal(typeof facade.media.find, "function");
-    assert.equal(typeof facade.userEntries.find, "function");
-    assert.equal(typeof facade.userEntries.get, "function");
-    assert.equal(typeof facade.userEntries.fileLink, "function");
+    assert.equal(typeof facade.content.entry.getByKey, "function");
+    assert.equal(typeof facade.content.entry.getBySlug, "function");
+    assert.equal(typeof facade.content.entry.fileLink, "function");
+    assert.equal(facade.content.entry.fileLinks, undefined);
+    assert.equal(facade.userEntries, undefined);
     assert.equal(facade.sharedEntries, undefined);
     assert.equal(typeof facade.forms.get, "function");
     assert.equal(typeof facade.forms.getByKey, "function");
@@ -77,8 +79,10 @@ test("initialize is the root API and exposes the module facade without tenant sw
     assert.equal(typeof facade.user.addContact, "function");
     assert.equal(typeof facade.user.updateContact, "function");
     assert.equal(typeof facade.user.removeContact, "function");
-    assert.equal(typeof facade.user.removeLink, "function");
+    assert.equal(typeof facade.user.removeLogin, "function");
+    assert.equal(facade.user.removeLink, undefined);
     assert.equal(typeof facade.user.useTenantKey, "function");
+    for (const call of ["findPeople", "openKey", "closeKey", "remove"]) assert.equal(typeof facade.user.guardian[call], "function", call);
     for (const removed of ["changeEmail", "verifyNewLogin", "addLogin", "updateLogin", "deleteLogin"]) assert.equal(removed in facade.user, false, removed);
     assert.equal(typeof facade.setContext, "function");
     assert.equal(typeof facade.eshop.checkoutFlow, "function");
@@ -114,7 +118,7 @@ test("initialize is the root API and exposes the module facade without tenant sw
 
 test("storefront reference batches use their typed endpoints with the ids JSON-encoded", async (context) => {
   const calls = recordFetch(context, (call) => (call.path === "/v1/storefront/media" ? [] : { items: [], cursor: null }));
-  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl });
+  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl });
   assert.deepEqual(await storefront.media.find({ ids: ["media-1", "media-2"] }), []);
   await storefront.content.entry.find({ ids: ["entry-1"] });
   assert.deepEqual(calls.map((call) => [call.method, call.path, JSON.parse(call.query.ids)]), [
@@ -124,7 +128,7 @@ test("storefront reference batches use their typed endpoints with the ids JSON-e
 });
 
 test("market and locale stay independent, a market change clears the cart view, and the client identity fixes the channel", () => {
-  const store = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, locale: "it", market: "ita" });
+  const store = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, locale: "it", market: "ita" });
   store.setContext({ locale: "en" });
   assert.equal(store.getLocale(), "en");
   assert.equal(store.getMarket(), "ita");
@@ -259,7 +263,7 @@ test("a card checkout hands back the embedded Stripe action without navigating",
 
 test("payment resume asks the placed order for its payment action, and payments are read exactly", async (context) => {
   const calls = recordFetch(context, (call) => call.path.endsWith("/payment-action") ? { type: "none" } : call.path.endsWith("/payments") ? [] : { id: ids.payment });
-  const store = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  const store = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
   assert.deepEqual(await store.eshop.order.resumePayment({ order_id: ids.order }), { type: "none" });
   await store.eshop.order.getPayment({ order_id: ids.order, payment_id: ids.payment });
   assert.deepEqual(await store.eshop.order.findPayments({ order_id: ids.order }), []);
@@ -269,7 +273,7 @@ test("payment resume asks the placed order for its payment action, and payments 
     ["GET", `/v1/storefront/orders/${ids.order}/payments`, null],
   ]);
   assert.ok(calls.every((call) => call.headers.get("authorization") === `Bearer ${visitorToken}`));
-  assert.equal("checkout" in createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl }).eshop, false);
+  assert.equal("checkout" in createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl }).eshop, false);
 });
 
 test("storefront order, payment, return and cart reads are typed as the buyer's copies", async () => {

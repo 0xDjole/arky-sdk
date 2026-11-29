@@ -12,15 +12,15 @@ test('Action timeline preserves User scope and empty-page continuation', async c
       { headers: { 'content-type': 'application/json' } });
   });
   const api = createAdmin({ apiUrl: 'https://actions.test' }).actions;
-  const first = await api.find({ tenant_id: TENANT_ID, user_id: 'user', limit: 1 });
+  const first = await api.find({ tenant_id: TENANT_ID, identity_id: 'user', limit: 1 });
   assert.deepEqual(first, { items: [], cursor: 'action:+/=' });
-  assert.deepEqual(await api.find({ tenant_id: TENANT_ID, user_id: 'user', limit: 1, cursor: first.cursor }), { items: [], cursor: null });
+  assert.deepEqual(await api.find({ tenant_id: TENANT_ID, identity_id: 'user', limit: 1, cursor: first.cursor }), { items: [], cursor: null });
   assert.equal(calls[1].url.searchParams.get('cursor'), first.cursor);
   for (const call of calls) {
     assert.equal(call.method, 'GET');
     assert.equal(call.body, undefined);
     assert.equal(call.url.pathname, `/v1/tenants/${TENANT_ID}/actions`);
-    assert.equal(call.url.searchParams.get('user_id'), 'user');
+    assert.equal(call.url.searchParams.get('identity_id'), 'user');
     assert.equal(call.url.searchParams.get('limit'), '1');
     for (const field of ['tenant_id', 'origin', 'data', 'type', 'offset']) assert.equal(call.url.searchParams.has(field), false);
   }

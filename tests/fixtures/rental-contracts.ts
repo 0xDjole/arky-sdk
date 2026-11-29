@@ -17,7 +17,7 @@ import type {
   PaginatedResponse,
   PostalAddress,
   ProductReference,
-  AccountActor,
+  MemberActor,
   Rental,
   RentalCommand,
   RentalDetail,
@@ -40,7 +40,7 @@ type Admin = ReturnType<typeof createAdmin>["eshop"];
 type RentalApi = Admin["rental"];
 type BuyerRentals = ReturnType<typeof createStorefront>["eshop"]["rental"];
 type Action<T extends RentalCommand["type"]> = Extract<RentalCommand, { type: T }>;
-type EndingByAccount = Extract<RentalStatus, { type: "ending_by_account" }>;
+type EndingByMember = Extract<RentalStatus, { type: "ending_by_member" }>;
 type EndingBySystem = Extract<RentalStatus, { type: "ending_by_system" }>;
 type Withdrawn = Extract<RentalStatus, { type: "withdrawn" }>;
 type BuyerWithdrawn = Extract<UserRentalStatus, { type: "withdrawn" }>;
@@ -63,16 +63,16 @@ export type RentalContract = [
   Assert<Missing<Rental, "product">>,
   Assert<Missing<RentalTerms, "product">>,
   Assert<Missing<Rental, "product_id" | "quantity" | "inventory_item_id">>,
-  Assert<Equal<RentalStatus["type"], "waiting" | "active" | "ending_by_account" | "ending_by_system" | "closed_after_account_ending" | "closed_after_system_ending" | "withdrawn">>,
-  Assert<Equal<keyof Extract<RentalStatus, { type: "closed_after_account_ending" }>, "type" | "requested_at" | "actor" | "reason" | "return_due_at" | "closed_at">>,
+  Assert<Equal<RentalStatus["type"], "waiting" | "active" | "ending_by_member" | "ending_by_system" | "closed_after_member_ending" | "closed_after_system_ending" | "withdrawn">>,
+  Assert<Equal<keyof Extract<RentalStatus, { type: "closed_after_member_ending" }>, "type" | "requested_at" | "actor" | "reason" | "return_due_at" | "closed_at">>,
   Assert<Equal<keyof Extract<RentalStatus, { type: "closed_after_system_ending" }>, "type" | "requested_at" | "cause" | "closed_at">>,
   Assert<Equal<Extract<RentalStatus, { type: "waiting" }>, { type: "waiting" }>>,
   Assert<Equal<keyof Withdrawn, "type" | "withdrawn_at">>,
   Assert<Equal<Withdrawn["withdrawn_at"], EpochMilliseconds>>,
   Assert<Equal<FindRentalsParams["status"], "waiting" | "active" | "ending" | "closed" | "withdrawn" | undefined>>,
-  Assert<Equal<keyof EndingByAccount, "type" | "requested_at" | "actor" | "reason" | "return_due_at">>,
-  Assert<Equal<EndingByAccount["return_due_at"], EpochMilliseconds | null>>,
-  Assert<Equal<EndingByAccount["actor"], AccountActor>>,
+  Assert<Equal<keyof EndingByMember, "type" | "requested_at" | "actor" | "reason" | "return_due_at">>,
+  Assert<Equal<EndingByMember["return_due_at"], EpochMilliseconds | null>>,
+  Assert<Equal<EndingByMember["actor"], MemberActor>>,
   Assert<Equal<keyof EndingBySystem, "type" | "requested_at" | "cause">>,
   Assert<Equal<EndingBySystem["cause"], RentalEndCause>>,
   Assert<Equal<RentalEndCause, { type: "package_changed" } | { type: "purchase_cancelled" } | { type: "member_ended" }>>,

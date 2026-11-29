@@ -55,7 +55,7 @@ export interface HttpClient {
   post<T>(path: string, body: unknown, opts?: TransportOptions<T>): Promise<T>;
   put<T>(path: string, body: unknown, opts?: TransportOptions<T>): Promise<T>;
   patch<T>(path: string, body: unknown, opts?: TransportOptions<T>): Promise<T>;
-  delete<T>(path: string, opts?: TransportOptions<T>): Promise<T>;
+  delete<T>(path: string, opts?: TransportOptions<T>, body?: unknown): Promise<T>;
 }
 
 export interface HttpClientConfig {

@@ -13,7 +13,7 @@ import {
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
 
-const visitorIdentity = { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" };
+const visitorIdentity = { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" };
 const doctorOffering = "6a1f2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b";
 const roomOffering = "7b2a3c4d-5e6f-4a71-9b8c-0d1e2f3a4b5c";
 const roomAddOn = "8c3b4d5e-6f7a-4b82-8c9d-1e2f3a4b5c6d";

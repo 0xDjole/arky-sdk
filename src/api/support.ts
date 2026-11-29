@@ -404,7 +404,7 @@ export function createAdminSupportApi(apiConfig: ApiConfig) {
       sendUserSms(params: SendUserSmsParams, options?: RequestOptions): Promise<ConversationReply> {
         requireId(params.id, "conversation message");
         return apiConfig.httpClient.post<ConversationReply>(
-          `${tenantRecordPath(params.tenant_id, "users", params.user_id)}/sms`,
+          `${tenantRecordPath(params.tenant_id, "users", params.identity_id)}/sms`,
           { id: params.id, text: params.text, resolve: params.resolve ?? false },
           options,
         );

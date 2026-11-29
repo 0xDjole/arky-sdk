@@ -1,16 +1,15 @@
 import { ArkyApiError, ArkyError } from "./types/apiError";
 import type { RequestOptions } from "./types/api";
-import type { LoginCodeSent } from "./types/account";
-import type { PaginatedResponse } from "./types/common";
+import type { LoginCodeSent } from "./types/member";
+import type { PaginatedResponse, RemovedResponse } from "./types/common";
 import type { AuthStorage, TokenSet } from "./types/httpClient";
 import type {
   AcceptNetworkUserInviteParams,
-  FindLinkedTenantsParams,
-  LinkedTenant,
-  NetworkUserAccountDeleted,
+  FindNetworkUserTenantsParams,
+  NetworkUserTenant,
+  NetworkUserDeleted,
   NetworkUserAuthToken,
   NetworkUserConfig,
-  NetworkUserLinkRemoved,
   NetworkUserLogoutResult,
   NetworkUserMe,
   NetworkUserSignedIn,
@@ -20,7 +19,7 @@ import type {
   OpenNetworkUserTenantKeyParams,
   PendingNetworkUserSignIn,
   RemoveNetworkUserLoginParams,
-  RemoveNetworkUserTenantLinkParams,
+  RemoveNetworkUserTenantLoginParams,
   RequestNetworkUserCodeParams,
   RequestNetworkUserLoginCodeParams,
   VerifyNetworkUserCodeParams,
@@ -342,10 +341,10 @@ export function createNetworkUser(config: NetworkUserConfig) {
       return httpClient.get<NetworkUserMe>(`${base}/me`, options);
     },
 
-    async deleteAccount(options?: RequestOptions): Promise<NetworkUserAccountDeleted> {
+    async deleteMe(options?: RequestOptions): Promise<NetworkUserDeleted> {
       const requested = read();
-      if (!requested) throw new ArkyError("no_session", "Deleting the account needs the network user sign-in");
-      const answer = await httpClient.delete<NetworkUserAccountDeleted>(`${base}/me`, options);
+      if (!requested) throw new ArkyError("no_session", "Deleting the network user needs its own sign-in");
+      const answer = await httpClient.delete<NetworkUserDeleted>(`${base}/me`, options);
       if (read()?.id === requested.id) write(null);
       return answer;
     },
@@ -369,8 +368,8 @@ export function createNetworkUser(config: NetworkUserConfig) {
     },
 
     tenant: {
-      find(params: FindLinkedTenantsParams = {}, options?: RequestOptions): Promise<PaginatedResponse<LinkedTenant>> {
-        return httpClient.get<PaginatedResponse<LinkedTenant>>(`${base}/tenants`, {
+      find(params: FindNetworkUserTenantsParams = {}, options?: RequestOptions): Promise<PaginatedResponse<NetworkUserTenant>> {
+        return httpClient.get<PaginatedResponse<NetworkUserTenant>>(`${base}/tenants`, {
           ...options,
           params: { limit: params.limit, cursor: params.cursor },
         });
@@ -392,8 +391,8 @@ export function createNetworkUser(config: NetworkUserConfig) {
         );
       },
 
-      removeLink(params: RemoveNetworkUserTenantLinkParams, options?: RequestOptions): Promise<NetworkUserLinkRemoved> {
-        return httpClient.delete<NetworkUserLinkRemoved>(tenantPath(params.tenant_id, "link"), options);
+      removeLogin(params: RemoveNetworkUserTenantLoginParams, options?: RequestOptions): Promise<RemovedResponse> {
+        return httpClient.delete<RemovedResponse>(tenantPath(params.tenant_id, "login"), options);
       },
     },
   };

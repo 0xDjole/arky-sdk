@@ -395,6 +395,24 @@ const removedIdentifiers = [
   "note_form_submission_stage_change",
   "AssistantAction",
   "propose",
+  "WithheldTenantPermission",
+  "tenantAccessWithheld",
+  "tenantPermissionNeedsSecondFactor",
+  "PrivateCollection",
+  "PrivateEntry",
+  "privateCollection",
+  "privateEntry",
+  "userEntries",
+  "UserLink",
+  "OwnLinkRemoved",
+  "removeLink",
+  "LinkedTenant",
+  "FormType",
+  "user_own_entries",
+  "TenantMemberUser",
+  "NetworkMemberUser",
+  "PermissionIds",
+  "PermissionUsers",
 ];
 
 const removedIdentifierPattern = new RegExp(`\\b(?:${removedIdentifiers.join("|")})\\b`, "g");
@@ -469,7 +487,7 @@ requirePattern("api/notification.ts", /export const createEmailAddressApi\b/, "e
 requirePattern("api/broadcast.ts", /export const createBroadcastApi\b/, "broadcasts replace campaigns");
 requirePattern("api/support.ts", /support-flows/, "support flows replace support agents");
 requirePattern("api/payment.ts", /incoming-webhooks/, "incoming webhooks have a dedicated history");
-requirePattern("api/platform.ts", /\/v1\/accounts\/me\/platform-admin/, "platform administrators read their account access");
+requirePattern("api/platform.ts", /\/v1\/members\/me\/platform-admin/, "platform administrators read their account access");
 requirePattern("index.ts", /"X-Arky-Tenant-Id":\s*tenantId/, "storefront requests name their tenant");
 requirePattern("index.ts", /"X-Arky-Sales-Channel-Id":\s*salesChannelId/, "storefront requests name their sales channel");
 requirePattern("index.ts", /"X-Arky-Locale"/, "storefront requests name their language");
@@ -488,7 +506,7 @@ requirePattern("api/order.ts", /attended: "attend"/, "staff mark a booking atten
 requirePattern("api/fulfillment.ts", /\/cash-collections`/, "a pickup clerk records collected cash on the fulfillment job");
 requirePattern("api/storefront.ts", /\/user\/me\/contacts\/unsubscribe`,\s*\{\s*address:\s*params\.address\s*\}/, "a user unsubscribes one of their own contacts on the storefront by its address");
 requirePattern("networkUser.ts", /\/v1\/networks\/\$\{segment\(networkId\)\}\/user`/, "the network user sign-in lives under its network's user routes");
-requirePattern("index.ts", /value\.access_token\.startsWith\("user_tenant_key_"\)/, "a stored tenant key carries its user_tenant_key_ token");
+requirePattern("services/storefrontSessions.ts", /value\.access_token\.startsWith\("user_tenant_key_"\)/, "a stored tenant key carries its user_tenant_key_ token");
 requirePattern("api/storefront.ts", /\/promotions\/\$\{segment\(params\.id\)\}`/, "a storefront reads a promotion's key and blocks by id");
 requirePattern("api/tenantProvider.ts", /replaceResendKey\(/, "a tenant replaces its Resend key on the same provider");
 requirePattern("api/support.ts", /\/chat-visibility`/, "staff show or hide a received email in the chat");

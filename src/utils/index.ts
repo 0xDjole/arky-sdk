@@ -82,8 +82,6 @@ export {
   tenantAccessLocations,
   tenantAccessPermits,
   tenantAccessReads,
-  tenantAccessWithheld,
-  tenantPermissionNeedsSecondFactor,
 } from "./tenantAccess";
 export { FulfillmentSelectionError } from "../types/fulfillmentSelection";
 export { copyPackagePriceRef } from "./cartInputs";

@@ -21,7 +21,7 @@ const emailType = {
 };
 
 function broadcasts() {
-  return createAdmin({ apiUrl: "https://broadcasts.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" }).broadcast;
+  return createAdmin({ apiUrl: "https://broadcasts.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).broadcast;
 }
 
 test("a broadcast names its audience and one email selection, and preview and test name only a language", async (context) => {

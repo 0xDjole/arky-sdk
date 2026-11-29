@@ -1,4 +1,4 @@
-import type { Block, BlockQuery, LocalizedMarkdownBlock, LocalizedText, LocalizedTextBlock, ObjectBlock } from "arky-sdk";
+import type { Block, BlockQuery, LocalizedMarkdownBlock, LocalizedSlugs, LocalizedText, LocalizedTextBlock, ObjectBlock, SlugBlock, IdentityBlock, IdentityFieldDelete } from "arky-sdk";
 import type { Block as PublicBlock, LocalizedTextBlock as PublicLocalizedTextBlock, BlockSchemaType, BlockType } from "arky-sdk/types";
 import { selectLocalizedText } from "arky-sdk/storefront";
 
@@ -16,6 +16,13 @@ export type BlockContracts = [
   AssertTrue<"localized_text" extends BlockSchemaType["type"] ? true : false>,
   AssertTrue<"localized_markdown" extends BlockType ? true : false>,
   AssertTrue<"digital_product" extends BlockType ? false : true>,
+  AssertTrue<Equal<IdentityBlock, { id: string; key: string; type: "identity"; value: string | null }>>,
+  AssertTrue<Equal<SlugBlock["value"], LocalizedSlugs>>,
+  AssertTrue<null extends SlugBlock["value"] ? false : true>,
+  AssertTrue<Equal<Extract<BlockSchemaType, { type: "identity" }>, { type: "identity"; required: boolean; on_delete: IdentityFieldDelete }>>,
+  AssertTrue<Equal<IdentityFieldDelete, { type: "delete_entry" } | { type: "clear" }>>,
+  AssertTrue<Equal<Extract<BlockSchemaType, { type: "slug" }>, { type: "slug"; required: boolean }>>,
+  AssertTrue<Equal<Extract<BlockQuery, { type: "identity" }>, { type: "identity"; key: string; identity_ids: string[] }>>,
   AssertTrue<Equal<ObjectBlock["value"], Block[]>>,
   AssertTrue<Equal<LocalizedMarkdownBlock["value"], Record<string, string> | null>>,
   AssertTrue<Equal<LocalizedQuery["locale"], string>>,

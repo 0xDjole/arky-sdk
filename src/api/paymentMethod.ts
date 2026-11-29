@@ -29,7 +29,7 @@ function paymentMethodRoutes<Method, SetupStart>(httpClient: HttpClient, base: s
       return httpClient.get<PaginatedResponse<Method>>(base, {
         ...options,
         params: {
-          user_id: query.user_id,
+          identity_id: query.identity_id,
           company_id: query.company_id,
           company_location_id: query.company_location_id,
           payment_option_id: query.payment_option_id,
@@ -109,7 +109,7 @@ export const createStorefrontPaymentMethodApi = (httpClient: HttpClient) => {
   return {
     find(params: StorefrontFindPaymentMethodsParams = {}, options?: RequestOptions): Promise<PaginatedResponse<StorefrontPaymentMethod>> {
       return routes.find({
-        user_id: params.user_id,
+        identity_id: params.identity_id,
         company_id: params.company_id,
         company_location_id: params.company_location_id,
         limit: params.limit,

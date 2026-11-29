@@ -9,7 +9,7 @@ const address = "4b6d8f0a-2e3a-4b7d-9f1c-3e5a7b9d1f2a";
 const event = "d8b35cf1-6867-49b0-863d-fdc1a6a6e6dc";
 
 function admin() {
-  return createAdmin({ apiUrl: "https://email-connections.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: "https://email-connections.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 function notification() {

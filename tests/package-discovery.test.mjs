@@ -34,7 +34,7 @@ const storefrontMemberCalls = [
 test("the storefront reads packages, offerings and the shopper's own members under eshop, with no assign or email consent calls", () => {
   const client = createStorefront(storefrontIdentity, {
     visitorIdentity: {
-      user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
+      identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
       session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63",
     },
     ...fixedIdFactories,
@@ -43,7 +43,7 @@ test("the storefront reads packages, offerings and the shopper's own members und
   });
   const store = initialize(storefrontIdentity, {
     visitorIdentity: {
-      user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
+      identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
       session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63",
     },
     ...fixedIdFactories,
@@ -96,7 +96,7 @@ test("package and member transport keeps combined predicates, empty continuation
   const memberPackageId = "cf8a15f4-1489-40a1-a850-a98b7e311699";
   const offeringId = "a3d5f7b9-2c4e-4a6b-8d0f-1e3a5c7e9b2d";
   const memberId = "e245588f-0542-4bb3-97c8-23de326627d1";
-  const userId = "70b5f662-f3d8-48c9-8c16-c60dd4ff1703";
+  const identityId = "70b5f662-f3d8-48c9-8c16-c60dd4ff1703";
   const cursor = "opaque:/+==next";
   const packageFields = {
     key: "members",
@@ -115,7 +115,7 @@ test("package and member transport keeps combined predicates, empty continuation
     created_at: 1,
     updated_at: 1,
   };
-  const subject = { type: "user", user_id: userId };
+  const subject = { type: "user", identity_id: identityId };
   const member = {
     id: memberId,
     tenant_id: tenant,
@@ -153,7 +153,7 @@ test("package and member transport keeps combined predicates, empty continuation
   });
   const admin = createAdmin({
     apiUrl: "https://api.example.test",
-    accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA",
+    memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA",
   });
   const filter = {
     tenant_id: tenant,
@@ -193,7 +193,7 @@ test("package and member transport keeps combined predicates, empty continuation
   const members = {
     tenant_id: tenant,
     package_id: memberPackageId,
-    user_id: userId,
+    identity_id: identityId,
     status: "active",
     limit: 20,
   };
@@ -234,7 +234,7 @@ test("package and member transport keeps combined predicates, empty continuation
     calls.every(
       (call) =>
         call.url.pathname.startsWith(`/v1/tenants/${tenant}/`) &&
-        call.headers.get("authorization") === "Bearer arky_at_ttttttttttttttttttttttttttttttttttttttttttA",
+        call.headers.get("authorization") === "Bearer arky_mt_ttttttttttttttttttttttttttttttttttttttttttA",
     ),
   );
   assert.deepEqual(Object.fromEntries(calls[1].url.searchParams), {
@@ -251,7 +251,7 @@ test("package and member transport keeps combined predicates, empty continuation
   assert.deepEqual(calls[3].body, { id: memberPackageId, ...packageFields });
   assert.deepEqual(Object.fromEntries(calls[5].url.searchParams), {
     package_id: memberPackageId,
-    user_id: userId,
+    identity_id: identityId,
     status: "active",
     limit: "20",
     cursor,

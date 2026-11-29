@@ -1,8 +1,9 @@
 import { ArkyError } from "./apiError";
 import type { AlertRecipient, Email } from "./notification";
 import type { CalendarDate, EpochMilliseconds } from "./time";
+import type { PermissionAction } from "./permission";
 import type {
-  AccountActor,
+  MemberActor,
   Coordinates,
   UserAuthenticationSnapshot,
   EmailContact,
@@ -55,8 +56,6 @@ export interface FormStage {
 
 export type FormStatus = { type: "active" } | { type: "draft" } | { type: "closed" };
 
-export type FormType = "public" | "private";
-
 export interface FormEmails {
   received: FormEmailSetting;
   submission_alert: FormSubmissionAlert;
@@ -66,7 +65,6 @@ export interface Form {
   id: string;
   tenant_id: string;
   key: string;
-  type: FormType;
   emails: FormEmails;
   questions: FormQuestion[];
   stages: FormStage[];
@@ -74,6 +72,7 @@ export interface Form {
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
   questions_updated_at: EpochMilliseconds;
+  access: PermissionAction;
 }
 
 export interface StorefrontForm {
@@ -90,7 +89,13 @@ export type FormSubmissionSource =
       user_session_id: string;
       authentication: UserAuthenticationSnapshot;
     }
-  | { type: "account"; actor: AccountActor };
+  | {
+      type: "guardian";
+      guardian_identity_id: string;
+      user_session_id: string;
+      authenticated_at: EpochMilliseconds;
+    }
+  | { type: "member"; actor: MemberActor };
 
 export interface FormQuestionSnapshot {
   question_id: string;
@@ -153,7 +158,7 @@ export type FormSubmissionStage =
 export interface FormSubmissionStageChange {
   from_stage_id: string;
   to_stage_id: string;
-  actor: AccountActor;
+  actor: MemberActor;
   changed_at: EpochMilliseconds;
 }
 
@@ -161,7 +166,7 @@ export interface FormSubmission {
   id: string;
   form_id: string;
   tenant_id: string;
-  user_id: string;
+  identity_id: string;
   source: FormSubmissionSource;
   language: string;
   email_contact: EmailContact | null;
@@ -171,6 +176,7 @@ export interface FormSubmission {
   stage_history: FormSubmissionStageChange[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
+  access: PermissionAction;
 }
 
 export interface StorefrontFormSubmission {
@@ -207,7 +213,6 @@ export interface FindFormsParams {
   ids?: string[];
   key?: string;
   query?: string;
-  type?: FormType;
   status?: FormStatus["type"];
   sort_field?: "key" | "status" | "created_at" | "updated_at";
   sort_direction?: SortDirection;
@@ -232,7 +237,6 @@ export interface CreateFormParams {
   tenant_id: string;
   id: string;
   key: string;
-  type: FormType;
   questions: FormQuestion[];
   stages?: FormStage[];
 }
@@ -258,7 +262,7 @@ export interface FindFormSubmissionsParams {
   tenant_id: string;
   form_id?: string;
   form_ids?: string[];
-  user_id?: string;
+  identity_id?: string;
   stage?: string;
   select?: FormSubmissionSelectFilter[];
   query?: string;
@@ -280,7 +284,7 @@ export interface CreateFormSubmissionParams {
   tenant_id: string;
   form_id: string;
   id: string;
-  user_id: string;
+  identity_id: string;
   language: string;
   answers: FormAnswerInput[];
 }

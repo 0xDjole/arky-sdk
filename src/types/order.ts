@@ -1,6 +1,6 @@
 import type { EpochMilliseconds } from "./time";
 import type {
-  AccountActor,
+  MemberActor,
   Actor,
   CompanyPartyQuery,
   Currency,
@@ -23,6 +23,7 @@ import type { ReminderResult } from "./notification";
 import type { OrderMoneyLeft, StorefrontOrderCredit } from "./orderCredit";
 import type { ProductVariantMeasure } from "./product";
 import type { Block } from "./block";
+import type { PermissionAction } from "./permission";
 
 export type RenewalRecoveryStatus = "recovering" | "exhausted" | "resolved";
 
@@ -73,7 +74,7 @@ export type OrderBuyer =
       tax: OrderBuyerTax;
     };
 
-export type OnAccountApproval = { type: "buyer_terms" } | { type: "account"; reason: string };
+export type OnAccountApproval = { type: "buyer_terms" } | { type: "member"; reason: string };
 
 export type OrderCollection =
   | { type: "free" }
@@ -108,7 +109,7 @@ export type OrderLineItemOrigin =
   | { type: "package"; order_package_line_item_id: string; package_item_id: string };
 
 export interface OrderAccessRevocation {
-  actor: AccountActor;
+  actor: MemberActor;
   effective_at: EpochMilliseconds;
   reason: string;
 }
@@ -267,7 +268,7 @@ export type OrderBookingLineAddOnPrice = { type: "free" } | { type: "listed"; pr
 
 export type OrderBookingLineAddOnStatus =
   | { type: "held" }
-  | { type: "taken_off"; by: AccountActor; at: EpochMilliseconds };
+  | { type: "taken_off"; by: MemberActor; at: EpochMilliseconds };
 
 export interface OrderBookingLineAddOn {
   booked_add_on_id: string;
@@ -305,7 +306,7 @@ export interface OrderBookingChange {
 export type BookingResponder =
   | { type: "link" }
   | { type: "user"; user_session_id: string }
-  | { type: "account"; actor: AccountActor }
+  | { type: "member"; actor: MemberActor }
   | { type: "assistant"; conversation_message_id: string };
 
 export type BookingResponse =
@@ -316,7 +317,7 @@ export type BookingResponse =
 export type BookingAnswer = "coming" | "change_requested";
 
 export interface VisitMark {
-  by: AccountActor;
+  by: MemberActor;
   at: EpochMilliseconds;
 }
 
@@ -340,7 +341,7 @@ export interface OrderBookingLineItem {
   booking_service_id: string;
   booking_resource_id: string;
   tenant_location_id: string;
-  user_id: string;
+  identity_id: string;
   interval: TimeRange;
   total_interval: TimeRange;
   capacity_intervals: TimeRange[];
@@ -479,7 +480,7 @@ export interface Order {
   number: string;
   tenant_id: string;
   source: OrderSource;
-  user_id: string;
+  identity_id: string;
   contact: OrderContact;
   buyer: OrderBuyer;
   market_id: string;
@@ -498,6 +499,7 @@ export interface Order {
   updated_at: EpochMilliseconds;
   status: OrderStatus;
   totals: OrderTotals;
+  access: PermissionAction;
 }
 
 export interface OrderDetail extends Order {
@@ -508,9 +510,12 @@ export type StorefrontOrderSource =
   | { type: "cart"; cart_id: string; placed_by: StorefrontOrderPlacer }
   | { type: "renewal"; recovery: RenewalRecovery | null };
 
-export type StorefrontOrderPlacer = { type: "user"; user_id: string } | { type: "account" };
+export type StorefrontOrderPlacer =
+  | { type: "user"; identity_id: string }
+  | { type: "guardian"; identity_id: string; guardian_identity_id: string }
+  | { type: "member" };
 
-export type StorefrontOnAccountApproval = { type: "buyer_terms" } | { type: "account" };
+export type StorefrontOnAccountApproval = { type: "buyer_terms" } | { type: "member" };
 
 export type StorefrontOrderCollection =
   | { type: "free" }
@@ -752,7 +757,7 @@ export interface StorefrontOrder {
   credits: StorefrontOrderCredit[];
   tenant_id: string;
   source: StorefrontOrderSource;
-  user_id: string;
+  identity_id: string;
   contact: OrderContact;
   buyer: OrderBuyer;
   market_id: string;
@@ -776,7 +781,7 @@ export interface OrderBookingItem {
   tenant_id: string;
   order_id: string;
   order_number: string;
-  user_id: string;
+  identity_id: string;
   contact: OrderContact;
   line: OrderBookingLineItem;
 }
@@ -788,6 +793,7 @@ export interface OrderBookingItemFullRow extends OrderBookingItem {
   sales_channel_id: string;
   booking_line_count: number;
   live_invoice: Invoice | null;
+  access: PermissionAction;
 }
 
 export interface OrderBookingItemTakenResource {
@@ -850,7 +856,7 @@ export type OrderBookingStatusFilter =
 export interface FindOrdersBySearchParams {
   tenant_id: string;
   ids?: never;
-  user_id?: string;
+  identity_id?: string;
   company_id?: string;
   company_location_id?: string;
   statuses?: OrderStatus[];
@@ -877,7 +883,7 @@ export interface FindOrdersBySearchParams {
 export interface FindOrdersByIdsParams {
   tenant_id: string;
   ids: string[];
-  user_id?: never;
+  identity_id?: never;
   company_id?: never;
   company_location_id?: never;
   statuses?: never;
@@ -926,7 +932,7 @@ export interface CorrectOrderDeliveryAddressParams {
 
 export interface FindOrderBookingItemsParams {
   tenant_id: string;
-  user_id?: string;
+  identity_id?: string;
   tenant_location_id?: string;
   not_invoiced?: boolean;
   booking_service_ids?: string[];
@@ -1107,7 +1113,7 @@ export interface ResumeOrderPaymentParams {
 }
 
 export type StorefrontFindOrdersParams = CompanyPartyQuery &
-  Omit<FindOrdersBySearchParams, "tenant_id" | "ids" | "user_id" | "company_id" | "company_location_id" | "package_member_ids" | "delivery_steps">;
+  Omit<FindOrdersBySearchParams, "tenant_id" | "ids" | "identity_id" | "company_id" | "company_location_id" | "package_member_ids" | "delivery_steps">;
 
 export interface StorefrontGetOrderParams {
   id: string;

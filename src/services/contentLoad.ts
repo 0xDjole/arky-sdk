@@ -7,6 +7,7 @@ import type {
   Media,
   StorefrontFindEntriesParams,
   StorefrontFindEntryBySlugParams,
+  StorefrontGetEntryByKeyParams,
 } from "../types/content";
 import type {
   ContentBlocks,
@@ -22,8 +23,9 @@ import { collectBlockReferences, selectLocalizedText } from "../utils/blocks";
 export interface ContentReads {
   getCollection(params: LoadContentCollectionParams, options?: RequestOptions): Promise<StorefrontCollection>;
   getEntry(params: { id: string }, options?: RequestOptions): Promise<StorefrontEntry>;
+  getEntryByKey(params: StorefrontGetEntryByKeyParams, options?: RequestOptions): Promise<StorefrontEntry>;
+  getEntryBySlug(params: StorefrontFindEntryBySlugParams, options?: RequestOptions): Promise<StorefrontEntry>;
   findEntries(params: StorefrontFindEntriesParams, options?: RequestOptions): Promise<PaginatedResponse<StorefrontEntry>>;
-  findEntryBySlug(params: StorefrontFindEntryBySlugParams, options?: RequestOptions): Promise<StorefrontEntry | null>;
   findMedia(params: { ids: string[] }, options?: RequestOptions): Promise<Media[]>;
 }
 
@@ -81,15 +83,8 @@ function loaded<T extends StorefrontCollection | StorefrontEntry>(record: T, loc
 
 async function readEntry(reads: ContentReads, params: LoadContentEntryParams, options?: RequestOptions): Promise<StorefrontEntry> {
   if ("id" in params) return reads.getEntry({ id: params.id }, options);
-  if ("slug" in params) {
-    const found = await reads.findEntryBySlug({ collection_id: params.collection_id, slug: params.slug }, options);
-    if (!found) throw new ArkyError("not_found", `No entry has the slug '${params.slug}' in this collection`);
-    return found;
-  }
-  const page = await reads.findEntries({ collection_id: params.collection_id, key: params.key, limit: 1 }, options);
-  const found = page.items[0];
-  if (!found || found.type.key !== params.key) throw new ArkyError("not_found", `No entry has the key '${params.key}' in this collection`);
-  return found;
+  if ("slug" in params) return reads.getEntryBySlug({ collection_id: params.collection_id, slug: params.slug }, options);
+  return reads.getEntryByKey({ collection_id: params.collection_id, key: params.key }, options);
 }
 
 export async function loadContent(

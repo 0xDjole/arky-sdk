@@ -1,7 +1,7 @@
 import { isOrderToken, orderTokenOptions, readOrderToken, replaceOrderToken, retainOrderToken } from "../utils/orderToken";
 import type { StorefrontApiConfig, StorefrontFlowContext } from "../services/clientTypes";
 import type { RequestOptions } from "../types/api";
-import type { PaginatedResponse } from "../types/common";
+import type { PaginatedResponse, RemovedResponse } from "../types/common";
 import type {
   StorefrontCart,
   StorefrontCartQuote,
@@ -69,12 +69,16 @@ import type {
   StorefrontGetCollectionByKeyParams,
   StorefrontGetCollectionParams,
   StorefrontGetEntryParams,
+  StorefrontGetEntryByKeyParams,
+  StorefrontFindEntryBySlugParams,
+  StorefrontEntryFileLinkParams,
+  PrivateFileLink,
 } from "../types/content";
 import type {
   AddOwnContactParams,
   OwnContactParams,
-  OwnLinkRemoved,
   RemoveOwnContactParams,
+  RemoveOwnLoginParams,
   StorefrontUser,
   UserCodeResult,
   UserMe,
@@ -84,7 +88,7 @@ import type {
   UpdateOwnContactParams,
   VerifyOwnContactParams,
 } from "../types/user";
-import type { LoginContact } from "../types/account";
+import type { LoginContact } from "../types/member";
 import type { NetworkUserTenantKey } from "../types/networkUser";
 import type { TrackUserActionParams } from "../types/userAction";
 import type { ExperimentUseResponse, UseExperimentParams } from "../types/experiment";
@@ -204,13 +208,19 @@ import { createStorefrontCompanyApi } from "./company";
 import { createStorefrontFormsApi } from "./forms";
 import { createStorefrontPackageApi } from "./packageMember";
 import { createStorefrontPaymentMethodApi } from "./paymentMethod";
-import { createUserEntriesApi } from "./privateContent";
+import { afterLoginRemoved } from "../services/storefrontSessions";
 import { segment, storefrontBase } from "./paths";
 import { createCountryApi } from "./location";
 
 export type UserSessionUpdater = (
   updater: (previous: UserSessionResult | null) => UserSessionResult | null,
 ) => void;
+
+export interface StorefrontSessionUpdaters {
+  acting: UserSessionUpdater;
+  own: UserSessionUpdater;
+  ownIdentityId(): string | null;
+}
 
 export interface StorefrontLifecycle {
   ensureVisitorSession(): Promise<void>;
@@ -219,7 +229,7 @@ export interface StorefrontLifecycle {
 }
 
 export interface IdentifyUserParams {
-  user_id: string;
+  identity_id: string;
   session_id: string;
 }
 
@@ -271,6 +281,12 @@ export type CommonUserActionKey = (typeof COMMON_USER_ACTION_KEYS)[number];
 
 const mediaIdsPerRead = 100;
 
+function sessionChanged(): ArkyError {
+  return Object.assign(new ArkyError("session_changed", "The user session changed while this request was pending"), {
+    statusCode: 401,
+  });
+}
+
 function submissionDraft(params: SubmitFormParams | RetainFormSubmissionParams): {
   form_id: string;
   questions_updated_at: SubmitFormRequest["questions_updated_at"];
@@ -307,19 +323,19 @@ function packageQuery(params: PackageReadOptions) {
 
 export const createStorefrontApi = (
   apiConfig: StorefrontApiConfig,
-  updateUserSession: UserSessionUpdater,
+  sessions: StorefrontSessionUpdaters,
   lifecycle: StorefrontLifecycle,
   cartSelectionContext: CartSelectionContext,
   flows: StorefrontFlowContext,
 ) => {
-  const { httpClient } = apiConfig;
+  const { httpClient, ownHttpClient } = apiConfig;
   const checkoutScope = `storefront:${apiConfig.apiUrl}:${apiConfig.tenantId}:${apiConfig.salesChannelId}`;
   const cartPath = (id: string) => `${storefrontBase}/carts/${segment(id)}`;
   const keptCheckoutScopes = (): readonly string[] => {
-    const userId = cartSelectionContext.userId();
-    if (!userId) throw new ArkyError("no_session", "A cart change or a kept checkout needs the user session first");
-    const signedInFrom = cartSelection.signedInFrom(userId);
-    const own = `${checkoutScope}:${userId}`;
+    const identityId = cartSelectionContext.identityId();
+    if (!identityId) throw new ArkyError("no_session", "A cart change or a kept checkout needs the user session first");
+    const signedInFrom = cartSelection.signedInFrom(identityId);
+    const own = `${checkoutScope}:${identityId}`;
     return signedInFrom === null ? [own] : [own, `${checkoutScope}:${signedInFrom}`];
   };
   const cartSelection = createCartSelection(cartSelectionContext, keptCheckoutScopes, {
@@ -400,7 +416,7 @@ export const createStorefrontApi = (
       return httpClient.get<StorefrontCollection>(`${storefrontBase}/collections/${segment(params.id)}`, options);
     },
     getByKey(params: StorefrontGetCollectionByKeyParams, options?: RequestOptions): Promise<StorefrontCollection> {
-      return httpClient.get<StorefrontCollection>(`${storefrontBase}/collections/${segment(params.key)}`, options);
+      return httpClient.get<StorefrontCollection>(`${storefrontBase}/collections/by-key/${segment(params.key)}`, options);
     },
   };
 
@@ -411,16 +427,32 @@ export const createStorefrontApi = (
     get(params: StorefrontGetEntryParams, options?: RequestOptions): Promise<StorefrontEntry> {
       return httpClient.get<StorefrontEntry>(`${storefrontBase}/entries/${segment(params.id)}`, options);
     },
+    getByKey(params: StorefrontGetEntryByKeyParams, options?: RequestOptions): Promise<StorefrontEntry> {
+      return httpClient.get<StorefrontEntry>(`${storefrontBase}/entries/by-key/${segment(params.key)}`, {
+        ...options,
+        params: { collection_id: requireId(params.collection_id, "collection") },
+      });
+    },
+    getBySlug(params: StorefrontFindEntryBySlugParams, options?: RequestOptions): Promise<StorefrontEntry> {
+      return httpClient.get<StorefrontEntry>(`${storefrontBase}/entries/by-slug/${segment(params.slug)}`, {
+        ...options,
+        params: { collection_id: requireId(params.collection_id, "collection") },
+      });
+    },
+    fileLink(params: StorefrontEntryFileLinkParams, options?: RequestOptions): Promise<PrivateFileLink> {
+      return httpClient.get<PrivateFileLink>(
+        `${storefrontBase}/entries/${segment(params.id)}/files/${segment(requireId(params.media_id, "media"))}`,
+        { ...options, params: { variant: params.variant } },
+      );
+    },
   };
 
   const contentReads: ContentReads = {
     getCollection: (params, options) => ("id" in params ? collection.get(params, options) : collection.getByKey(params, options)),
     getEntry: (params, options) => entry.get(params, options),
+    getEntryByKey: (params, options) => entry.getByKey(params, options),
+    getEntryBySlug: (params, options) => entry.getBySlug(params, options),
     findEntries: (params, options) => entry.find(params, options),
-    async findEntryBySlug(params, options) {
-      const found = await entry.find({ collection_id: params.collection_id, slug: params.slug }, options);
-      return found.items[0] ?? null;
-    },
     findMedia: (params, options) => media.find(params, options),
   };
 
@@ -573,18 +605,18 @@ export const createStorefrontApi = (
   }
 
   function persistIssuedSession<T extends UserSessionResult>(result: T): T {
-    updateUserSession(() => ({ user: result.user, session: result.session }));
+    sessions.own(() => ({ user: result.user, session: result.session }));
     return result;
   }
 
   function persistUserRead(result: UserMe): UserMe {
-    if (result.session.user_id !== result.user.id ||
+    if (result.session.identity_id !== result.user.id ||
         result.session.tenant_id !== result.user.tenant_id) {
       throw new ArkyError("answer_mismatch", "The user answer does not match its user session");
     }
-    updateUserSession((previous) => {
+    sessions.acting((previous) => {
       if (!previous || previous.session.id !== result.session.id ||
-          previous.session.user_id !== result.session.user_id ||
+          previous.session.identity_id !== result.session.identity_id ||
           previous.user.id !== result.user.id ||
           previous.user.tenant_id !== result.user.tenant_id) {
         return previous;
@@ -595,31 +627,33 @@ export const createStorefrontApi = (
   }
 
   return {
-    userEntries: createUserEntriesApi(httpClient),
     user: {
       async identify(params: IdentifyUserParams, options?: RequestOptions): Promise<UserSessionResult> {
-        requireId(params.user_id, "user");
+        requireId(params.identity_id, "user");
         requireId(params.session_id, "user session");
-        const result = await httpClient.post<UserSessionResult>(
+        const sentWith = apiConfig.authStorage.getTokens()?.access_token ?? null;
+        const result = await ownHttpClient.post<UserSessionResult>(
           `${storefrontBase}/user/identify`,
-          { user_id: params.user_id, session_id: params.session_id },
+          { identity_id: params.identity_id, session_id: params.session_id },
           options,
         );
+        const current = apiConfig.authStorage.getTokens()?.access_token ?? null;
+        if (current !== null && current !== sentWith) throw sessionChanged();
         return persistIssuedSession(result);
       },
 
       async requestCode(params: RequestUserCodeRequest, options?: RequestOptions): Promise<UserCodeResult> {
         requireId(params.id, "sign-in email");
-        const result = await httpClient.post<UserCodeResult>(
+        const result = await ownHttpClient.post<UserCodeResult>(
           `${storefrontBase}/user/request-code`,
           { id: params.id, contact: params.contact },
           options,
         );
-        updateUserSession((previous) => {
+        sessions.own((previous) => {
           if (
             !previous ||
             previous.session.id !== result.session.id ||
-            previous.session.user_id !== result.session.user_id
+            previous.session.identity_id !== result.session.identity_id
           ) {
             throw new ArkyError("answer_mismatch", "The code answer does not match the active user session");
           }
@@ -634,9 +668,9 @@ export const createStorefrontApi = (
           { address: params.address, code: params.code },
           options,
         );
-        updateUserSession((previous) => {
+        sessions.acting((previous) => {
           if (!previous || previous.session.id !== result.session.id ||
-              previous.session.user_id !== result.session.user_id ||
+              previous.session.identity_id !== result.session.identity_id ||
               previous.user.id !== result.user.id ||
               previous.user.tenant_id !== result.user.tenant_id ||
               result.session.tenant_id !== result.user.tenant_id) {
@@ -671,9 +705,11 @@ export const createStorefrontApi = (
         );
       },
 
-      async removeLink(options?: RequestOptions): Promise<OwnLinkRemoved> {
-        const result = await httpClient.delete<OwnLinkRemoved>(`${storefrontBase}/user/me/link`, options);
-        updateUserSession(() => null);
+      async removeLogin(params: RemoveOwnLoginParams, options?: RequestOptions): Promise<RemovedResponse> {
+        const result = await httpClient.delete<RemovedResponse>(`${storefrontBase}/user/me/logins`, options, {
+          login: params.login,
+        });
+        if (result.removed) sessions.acting((previous) => (previous ? afterLoginRemoved(previous, params.login) : previous));
         return result;
       },
 
@@ -681,9 +717,9 @@ export const createStorefrontApi = (
         if (params.email !== undefined && params.number !== undefined) {
           throw new TypeError("A code check names an email or a number, not both");
         }
-        const signedInFrom = cartSelectionContext.userId();
+        const signedInFrom = sessions.ownIdentityId();
         const sessionId = requireId(params.session_id, "user session");
-        const result = await httpClient.post<UserSessionResult>(
+        const result = await ownHttpClient.post<UserSessionResult>(
           `${storefrontBase}/user/verify`,
           params.email !== undefined
             ? { session_id: sessionId, code: params.code, email: params.email }
@@ -701,10 +737,10 @@ export const createStorefrontApi = (
         if (key.session.type !== "network_user_tenant_key") {
           throw new TypeError("A tenant key comes from the network user sign-in's openKey or acceptInvite");
         }
-        if (key.user.tenant_id !== apiConfig.tenantId || key.session.user_id !== key.user.id) {
+        if (key.user.tenant_id !== apiConfig.tenantId || key.session.identity_id !== key.user.id) {
           throw new ArkyError("answer_mismatch", "The tenant key names another tenant or another user");
         }
-        const signedInFrom = cartSelectionContext.userId();
+        const signedInFrom = sessions.ownIdentityId();
         persistIssuedSession(key);
         cartSelection.signedIn(signedInFrom, key.user.id);
         return { user: key.user, session: key.session };
@@ -718,14 +754,15 @@ export const createStorefrontApi = (
           { session_id: requireId(params.session_id, "user session"), refresh_token: refreshToken },
           options,
         );
+        if (apiConfig.authStorage.getTokens()?.refresh_token !== refreshToken) throw sessionChanged();
         return persistIssuedSession(result);
       },
 
       async logout(options?: RequestOptions): Promise<void> {
         try {
-          await httpClient.post<void>(`${storefrontBase}/user/logout`, undefined, options);
+          await ownHttpClient.post<void>(`${storefrontBase}/user/logout`, undefined, options);
         } finally {
-          updateUserSession(() => null);
+          sessions.own(() => null);
         }
       },
 

@@ -5,10 +5,10 @@ import { errorResponse, ids, recordFetch } from "./helpers/arky-fixtures.mjs";
 
 const deskDevice = "2d7f9b14-6c38-4a05-9e21-8b4c0f6a3d57";
 const cardPayment = "8b3e6f21-4c97-4d0a-b5e2-1f7c9a3d6e84";
-const actor = { account_id: ids.account, snapshot: { email: "desk@example.test", credential_type: { type: "session" } } };
+const actor = { identity_id: ids.member, snapshot: { email: "desk@example.test", credential_type: { type: "session" } } };
 
 function admin() {
-  return createAdmin({ apiUrl: "https://desk.example.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: "https://desk.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 function saleReceipt() {
@@ -127,7 +127,7 @@ test("a refund Stripe started is allocated with the payment version, to the orde
   const refundId = "6e2a9d47-1b85-4c30-9f7e-2d4c8a1b5e93";
   const credit = { type: "commercial_credit", allocations: [{ order_credit_id: ids.credit, order_credit_allocation_id: "7c4d1e92-5a38-4b06-9f2e-1d8b3c6a0e57", amount: 500 }] };
   const excess = { type: "excess_collection", reason: "The user paid twice" };
-  const by = { account_id: ids.account, snapshot: { email: "owner@example.test", credential_type: { type: "session" } } };
+  const by = { identity_id: ids.member, snapshot: { email: "owner@example.test", credential_type: { type: "session" } } };
   const allocated = (application) => ({
     id: ids.payment,
     type: {

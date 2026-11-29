@@ -46,15 +46,15 @@ import type {
   InviteTenantMemberParams,
   ResendTenantInviteParams,
   FindTenantMemberSessionsParams,
-  RemoveTenantMemberParams,
+  DeleteTenantMemberParams,
   RevokeTenantMemberSessionParams,
-  TenantMember,
+  ListedTenantMembership,
   TenantMemberProfile,
   TenantMembership,
   TenantMembershipWithTenantName,
   UpdateTenantMemberRolesParams,
 } from "../types/tenantRole";
-import type { AccountSession } from "../types/account";
+import type { MemberSession } from "../types/member";
 import type { TenantAgreement } from "../types/network";
 import { requireTenantId } from "../utils/tenantTarget";
 import { requireId } from "../utils/ids";
@@ -230,9 +230,9 @@ export const createTenantApi = (apiConfig: ApiConfig) => ({
       );
     },
 
-    find(params: FindTenantMembersParams, options?: RequestOptions): Promise<PaginatedResponse<TenantMember>> {
+    find(params: FindTenantMembersParams, options?: RequestOptions): Promise<PaginatedResponse<ListedTenantMembership>> {
       const { tenant_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<TenantMember>>(tenantPath(tenant_id, "members"), {
+      return apiConfig.httpClient.get<PaginatedResponse<ListedTenantMembership>>(tenantPath(tenant_id, "members"), {
         ...options,
         params: query,
       });
@@ -268,7 +268,7 @@ export const createTenantApi = (apiConfig: ApiConfig) => ({
       return apiConfig.httpClient.post<TenantMembership>(tenantPath(tenant_id, "membership/accept"), body, options);
     },
 
-    remove(params: RemoveTenantMemberParams, options?: RequestOptions): Promise<true> {
+    delete(params: DeleteTenantMemberParams, options?: RequestOptions): Promise<true> {
       return apiConfig.httpClient.delete<true>(
         tenantPath(params.tenant_id, `members/${segment(requireId(params.id, "membership"))}`),
         {
@@ -297,16 +297,16 @@ export const createTenantApi = (apiConfig: ApiConfig) => ({
     findSessions(
       params: FindTenantMemberSessionsParams,
       options?: RequestOptions,
-    ): Promise<PaginatedResponse<AccountSession>> {
+    ): Promise<PaginatedResponse<MemberSession>> {
       const { tenant_id, id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<AccountSession>>(
+      return apiConfig.httpClient.get<PaginatedResponse<MemberSession>>(
         tenantPath(tenant_id, `members/${segment(requireId(id, "membership"))}/sessions`),
         { ...options, params: query },
       );
     },
 
-    revokeSession(params: RevokeTenantMemberSessionParams, options?: RequestOptions): Promise<AccountSession> {
-      return apiConfig.httpClient.delete<AccountSession>(
+    revokeSession(params: RevokeTenantMemberSessionParams, options?: RequestOptions): Promise<MemberSession> {
+      return apiConfig.httpClient.delete<MemberSession>(
         tenantPath(
           params.tenant_id,
           `members/${segment(requireId(params.id, "membership"))}/sessions/${segment(requireId(params.session_id, "session"))}`,

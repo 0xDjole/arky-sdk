@@ -5,15 +5,15 @@ import { createStorefront } from "../dist/storefront.js";
 import { factoryOrderToken, idFactories, storefrontIdentity, recordFetch, ids, visitorSession, storedSession, SessionStorage, errorResponse } from "./helpers/arky-fixtures.mjs";
 
 const tenantId = "ab73eb42-89fd-4cbf-a1fd-fb84e6d78590";
-const userId = "63ebda09-b0da-40c7-85ee-4ad9f2310c30";
+const identityId = "63ebda09-b0da-40c7-85ee-4ad9f2310c30";
 const sessionId = "ce6ebdd2-cc85-4e54-81fe-df0cb14d9339";
 const emailId = "3175e0eb-0ceb-47e7-a7a8-081c14cce3b1";
 
 function user() {
   return {
-    id: userId,
+    id: identityId,
     tenant_id: tenantId,
-    links: [],
+    type: { type: "tenant_anonymous_user" },
     name: null,
     contacts: [],
     addresses: [],
@@ -26,7 +26,7 @@ function user() {
 }
 
 function issued() {
-  return { user: user(), session: { type: "visitor", id: sessionId, user_id: userId, token: "user_visitor_domain4", status: { type: "active" }, expires_at: 9000000000000 } };
+  return { user: user(), session: { type: "visitor", id: sessionId, identity_id: identityId, token: "user_visitor_domain4", status: { type: "active" }, expires_at: 9000000000000 } };
 }
 
 
@@ -34,12 +34,12 @@ function issued() {
 
 
 test("visitor identity and code sends use caller-picked UUIDs without exposing staff blocks", async (context) => {
-  const calls = recordFetch(context, (call) => call.path.endsWith("request-code") ? { user: user(), session: { id: sessionId, tenant_id: tenantId, user_id: userId }, code: { issued_at: 1, expires_at: 600001 } } : issued());
+  const calls = recordFetch(context, (call) => call.path.endsWith("request-code") ? { user: user(), session: { id: sessionId, tenant_id: tenantId, identity_id: identityId }, code: { issued_at: 1, expires_at: 600001 } } : issued());
   const memory = new Map();
-  const client = createStorefront(storefrontIdentity, { ...idFactories, apiUrl: "https://api.example.test", locale: "en", sessionStorage: { getItem: (key) => memory.get(key) ?? null, setItem: (key, value) => memory.set(key, value), removeItem: (key) => memory.delete(key) }, visitorIdentity: { user_id: userId, session_id: sessionId } });
-  await client.user.identify({ user_id: userId, session_id: sessionId });
+  const client = createStorefront(storefrontIdentity, { ...idFactories, apiUrl: "https://api.example.test", locale: "en", sessionStorage: { getItem: (key) => memory.get(key) ?? null, setItem: (key, value) => memory.set(key, value), removeItem: (key) => memory.delete(key) }, visitorIdentity: { identity_id: identityId, session_id: sessionId } });
+  await client.user.identify({ identity_id: identityId, session_id: sessionId });
   await client.user.requestCode({ id: emailId, contact: { type: "email", email: "buyer@example.test", language: "en" } });
-  assert.deepEqual(calls.map((call) => call.body), [{ user_id: userId, session_id: sessionId }, { id: emailId, contact: { type: "email", email: "buyer@example.test", language: "en" } }]);
+  assert.deepEqual(calls.map((call) => call.body), [{ identity_id: identityId, session_id: sessionId }, { id: emailId, contact: { type: "email", email: "buyer@example.test", language: "en" } }]);
   assert.equal("blocks" in client.session.user, false);
   assert.equal(calls[1].headers.get("X-Arky-Locale"), "en");
 });
@@ -56,12 +56,12 @@ test("expired Visitor replacement keeps the application-picked pair after a lost
       return issued();
     }
     if (call.headers.get("authorization") === `Bearer ${prior.token}`) return errorResponse(401, "GENERAL.UNAUTHENTICATED", "Visitor expired");
-    return { user: user(), session: { id: sessionId, tenant_id: tenantId, user_id: userId } };
+    return { user: user(), session: { id: sessionId, tenant_id: tenantId, identity_id: identityId } };
   });
   const client = createStorefront(storefrontIdentity, {
     apiUrl: "https://api.example.test",
     sessionStorage: new SessionStorage(storedSession(ids.user, prior)),
-    createVisitorIdentity: () => { picks++; return { user_id: userId, session_id: sessionId }; },
+    createVisitorIdentity: () => { picks++; return { identity_id: identityId, session_id: sessionId }; },
     createSessionId: () => ids.otherSession,
     createId: () => ids.submission,
     createOrderToken: () => factoryOrderToken,
@@ -76,8 +76,8 @@ test("expired Visitor replacement keeps the application-picked pair after a lost
   assert.equal(attempts, 2);
   const identities = calls.filter((call) => call.path.endsWith("/identify"));
   assert.deepEqual(identities.map((call) => call.body), [
-    { user_id: userId, session_id: sessionId },
-    { user_id: userId, session_id: sessionId },
+    { identity_id: identityId, session_id: sessionId },
+    { identity_id: identityId, session_id: sessionId },
   ]);
   assert.ok(identities.every((call) => call.headers.get("authorization") === null));
   assert.equal(client.session.id, sessionId);
@@ -86,18 +86,18 @@ test("expired Visitor replacement keeps the application-picked pair after a lost
 
 
 test("a refused first identify picks new visitor ids and the request goes on", async (context) => {
-  const firstPair = { user_id: "0b1c2d3e-4f50-4a61-8b72-9c83d4e5f601", session_id: "1c2d3e4f-5061-4b72-8c83-9d94e5f60712" };
-  const secondPair = { user_id: "2d3e4f50-6172-4c83-9d94-aea5f6071823", session_id: "3e4f5061-7283-4d94-aea5-bfb607182934" };
+  const firstPair = { identity_id: "0b1c2d3e-4f50-4a61-8b72-9c83d4e5f601", session_id: "1c2d3e4f-5061-4b72-8c83-9d94e5f60712" };
+  const secondPair = { identity_id: "2d3e4f50-6172-4c83-9d94-aea5f6071823", session_id: "3e4f5061-7283-4d94-aea5-bfb607182934" };
   const picks = [firstPair, secondPair];
   let picked = 0;
-  const answeredUser = { ...user(), id: secondPair.user_id };
+  const answeredUser = { ...user(), id: secondPair.identity_id };
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/storefront/user/identify") {
-      if (call.body.user_id === firstPair.user_id) return errorResponse(409, "GENERAL.CONFLICT", "Conflict");
-      return { user: answeredUser, session: { type: "visitor", id: secondPair.session_id, user_id: secondPair.user_id, token: "user_visitor_second", status: { type: "active" }, expires_at: 9000000000000 } };
+      if (call.body.identity_id === firstPair.identity_id) return errorResponse(409, "GENERAL.CONFLICT", "Conflict");
+      return { user: answeredUser, session: { type: "visitor", id: secondPair.session_id, identity_id: secondPair.identity_id, token: "user_visitor_second", status: { type: "active" }, expires_at: 9000000000000 } };
     }
     if (call.path === "/v1/storefront/user/me") {
-      return { user: answeredUser, session: { id: secondPair.session_id, tenant_id: tenantId, user_id: secondPair.user_id } };
+      return { user: answeredUser, session: { id: secondPair.session_id, tenant_id: tenantId, identity_id: secondPair.identity_id } };
     }
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
@@ -110,7 +110,7 @@ test("a refused first identify picks new visitor ids and the request goes on", a
     sessionStorage: { getItem: (key) => memory.get(key) ?? null, setItem: (key, value) => memory.set(key, value), removeItem: (key) => memory.delete(key) },
   });
   const me = await client.user.updateMe({ expected_updated_at: 1, profile: [] });
-  assert.equal(me.user.id, secondPair.user_id);
+  assert.equal(me.user.id, secondPair.identity_id);
   const identifies = calls.filter((call) => call.path === "/v1/storefront/user/identify");
   assert.deepEqual(identifies.map((call) => call.body), [firstPair, secondPair]);
   assert.equal(picked, 2);
@@ -132,8 +132,8 @@ test("a_storefront_request_names_its_tenant_and_channel", async (context) => {
 
 for (const status of [400, 401, 403, 404, 409, 422]) {
   test(`a definite identify refusal ${status} replaces the durable pair before reload`, async (context) => {
-    const first = { user_id: ids.user, session_id: ids.session };
-    const replacement = { user_id: ids.otherUser, session_id: ids.otherSession };
+    const first = { identity_id: ids.user, session_id: ids.session };
+    const replacement = { identity_id: ids.otherUser, session_id: ids.otherSession };
     let retained = first;
     let picks = 0;
     const calls = recordFetch(context, () => errorResponse(status, "USER.IDENTIFY_REFUSED", "Refused"));
@@ -154,7 +154,7 @@ for (const status of [400, 401, 403, 404, 409, 422]) {
 
 for (const status of [408, 429, 500, 503]) {
   test(`an ambiguous identify response ${status} retains the same pair`, async (context) => {
-    const pair = { user_id: ids.user, session_id: ids.session };
+    const pair = { identity_id: ids.user, session_id: ids.session };
     let picks = 0;
     const calls = recordFetch(context, () => errorResponse(status, "GENERAL.UNAVAILABLE", "Try again"));
     const client = createStorefront(storefrontIdentity, {

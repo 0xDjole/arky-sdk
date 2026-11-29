@@ -9,13 +9,13 @@ const methodId = "3c7e1a95-4d28-4b60-9f13-8e2a5d0c7b46";
 const language = "bs";
 const terms = "Pristajem da trgovina čuva karticu.\n\nDozvoljavam naplatu prihvaćenih obnova.";
 const owners = [
-  { type: "user", user_id: ids.user },
+  { type: "user", identity_id: ids.user },
   { type: "company", company_id: ids.company },
   { type: "company_location", company_location_id: ids.companyLocation },
 ];
 
 function surfaceApi(surface) {
-  if (surface === "admin") return createAdmin({ apiUrl: apiUrl, accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.paymentMethod;
+  if (surface === "admin") return createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.paymentMethod;
   const make = surface === "initialized" ? initialize : createStorefront;
   return make(storefrontIdentity, { ...idFactories, apiUrl, sessionStorage: visitorStorage() }).eshop.paymentMethod;
 }
@@ -84,7 +84,7 @@ for (const surface of ["admin", "storefront", "initialized"]) {
   test(`${surface} replays the same saved-method identity and exact wording without a registry lookup`, async (context) => {
     const method = {
       id: methodId,
-      consent: { given_by: { type: "user", user_id: ids.user, user_session_id: ids.session }, accepted_at: 7, language, terms },
+      consent: { given_by: { type: "user", identity_id: ids.user, user_session_id: ids.session }, accepted_at: 7, language, terms },
     };
     const calls = recordFetch(context, () => method);
     const api = surfaceApi(surface);
@@ -139,11 +139,11 @@ test("storefront setup exposes each option's own saved-card wording and preserve
 test("a storefront card list names exactly the user, company or location it lists and never a payment option", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
   const api = surfaceApi("storefront");
-  await api.find({ user_id: ids.user });
+  await api.find({ identity_id: ids.user });
   await api.find({ company_id: ids.company, limit: 10 });
   await api.find();
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
-    ["GET", "/v1/storefront/payment-methods", { user_id: ids.user }],
+    ["GET", "/v1/storefront/payment-methods", { identity_id: ids.user }],
     ["GET", "/v1/storefront/payment-methods", { company_id: ids.company, limit: "10" }],
     ["GET", "/v1/storefront/payment-methods", {}],
   ]);

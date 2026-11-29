@@ -1,7 +1,7 @@
 import type { CalendarDate, EpochMilliseconds } from "./time";
 import type { Block } from "./block";
 import type {
-  AccountActor,
+  MemberActor,
   Actor,
   CommerceParty,
   CommercePartyQuery,
@@ -16,6 +16,7 @@ import type { PackageMemberCard, PackageMemberSelfCard } from "./packageMember";
 import type { EmailFailure } from "./notification";
 import type { TenantProviderStatus } from "./tenantProvider";
 import type { FiscalReceipt } from "./fiscalReceipt";
+import type { PermissionAction } from "./permission";
 
 export type MonriEnvironment = "test" | "live";
 
@@ -302,7 +303,7 @@ export type RefundApplication =
   | { type: "excess_collection"; reason: string };
 
 export interface RefundRequest {
-  actor: AccountActor;
+  actor: MemberActor;
   reason: RefundReason;
   application: RefundApplication;
   notify_user: boolean;
@@ -345,7 +346,7 @@ export interface StripeRefund {
 
 export type StripeDashboardRefundSource =
   | { type: "unallocated"; reason: string | null }
-  | { type: "allocated"; reason: string | null; by: AccountActor; application: RefundApplication };
+  | { type: "allocated"; reason: string | null; by: MemberActor; application: RefundApplication };
 
 export type StripeDashboardRefundStatus =
   | {
@@ -394,8 +395,8 @@ export type MonriRefundStatus =
   | { type: "succeeded"; transaction: MonriTransaction }
   | { type: "declined"; transaction: MonriTransaction }
   | { type: "not_sent"; error: ProviderEffectError }
-  | { type: "confirmed_made"; transaction_id: string; by: AccountActor }
-  | { type: "confirmed_not_made"; by: AccountActor };
+  | { type: "confirmed_made"; transaction_id: string; by: MemberActor }
+  | { type: "confirmed_not_made"; by: MemberActor };
 
 export interface MonriRefund {
   type: "monri";
@@ -414,7 +415,7 @@ export type RecordedMethod =
 
 export type RecordedPaymentStatus =
   | { type: "active" }
-  | { type: "voided"; by: AccountActor; reason: string; at: EpochMilliseconds };
+  | { type: "voided"; by: MemberActor; reason: string; at: EpochMilliseconds };
 
 export type RecordedRefundMethod =
   | { type: "cash" }
@@ -430,14 +431,14 @@ export type StorefrontRecordedRefundMethod =
   | { type: "other" };
 
 export interface RecordedRefundSent {
-  recorded_by: AccountActor;
+  recorded_by: MemberActor;
   reference: string;
   recorded_at: EpochMilliseconds;
   method: RecordedRefundMethod;
 }
 
 export interface RecordedRefundReturned {
-  recorded_by: AccountActor;
+  recorded_by: MemberActor;
   reference: string;
   recorded_at: EpochMilliseconds;
 }
@@ -450,7 +451,7 @@ export type RecordedRefundStatus =
       sent: RecordedRefundSent;
       returned: RecordedRefundReturned;
     }
-  | { type: "cancelled"; by: AccountActor };
+  | { type: "cancelled"; by: MemberActor };
 
 export interface RecordedRefund {
   type: "recorded";
@@ -529,8 +530,8 @@ export type StripeCardPaymentStatus =
     }
   | { type: "cancelled"; payment_intent_id: string }
   | { type: "failed"; error: ProviderEffectError }
-  | { type: "confirmed_made"; payment_intent_id: string; by: AccountActor }
-  | { type: "confirmed_not_made"; by: AccountActor };
+  | { type: "confirmed_made"; payment_intent_id: string; by: MemberActor }
+  | { type: "confirmed_not_made"; by: MemberActor };
 
 export interface StripeCardPayment {
   payment_method: PackageMemberCard;
@@ -549,7 +550,7 @@ export type MonriCheckoutStatus =
   | { type: "paid"; transaction: MonriTransaction }
   | { type: "failed"; error: ProviderEffectError }
   | { type: "cancelled" }
-  | { type: "confirmed_made"; transaction_id: string; by: AccountActor };
+  | { type: "confirmed_made"; transaction_id: string; by: MemberActor };
 
 export interface MonriCheckoutPayment {
   status: MonriCheckoutStatus;
@@ -564,8 +565,8 @@ export type MonriCardPaymentStatus =
   | { type: "paid"; transaction: MonriTransaction }
   | { type: "declined"; transaction: MonriTransaction }
   | { type: "failed"; error: ProviderEffectError }
-  | { type: "confirmed_made"; transaction_id: string; by: AccountActor }
-  | { type: "confirmed_not_made"; by: AccountActor };
+  | { type: "confirmed_made"; transaction_id: string; by: MemberActor }
+  | { type: "confirmed_not_made"; by: MemberActor };
 
 export interface MonriCardPayment {
   payment_method: PackageMemberCard;
@@ -578,7 +579,7 @@ export interface MonriCardPayment {
 export interface RecordedPayment {
   method: RecordedMethod;
   reference: string | null;
-  recorded_by: AccountActor;
+  recorded_by: MemberActor;
   status: RecordedPaymentStatus;
   refunds: RecordedRefund[];
 }
@@ -616,7 +617,7 @@ export interface PaymentHold {
 
 export type PaymentHoldStatus =
   | { type: "open" }
-  | { type: "resolved"; by: AccountActor; note: string; at: EpochMilliseconds };
+  | { type: "resolved"; by: MemberActor; note: string; at: EpochMilliseconds };
 
 export type PaymentVoid =
   | { type: "available" }
@@ -636,6 +637,7 @@ export interface Payment {
   holds: PaymentHold[];
   status: PaymentStatusName;
   void: PaymentVoid;
+  access: PermissionAction;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -1121,7 +1123,7 @@ export interface UpdatePaymentOptionParams {
 export type FindPaymentMethodsParams = (
   | (CommercePartyQuery & { payment_option_id?: never })
   | {
-      user_id?: never;
+      identity_id?: never;
       company_id?: never;
       company_location_id?: never;
       payment_option_id?: string;
@@ -1196,7 +1198,7 @@ export interface FindPaymentsParams {
   created_at_from?: EpochMilliseconds;
   created_at_to?: EpochMilliseconds;
   method?: RecordedMethod["type"];
-  cashier_account_id?: string;
+  cashier_identity_id?: string;
   tenant_location_id?: string;
   updated_at_from?: EpochMilliseconds;
   sort_field?: "created_at" | "updated_at";

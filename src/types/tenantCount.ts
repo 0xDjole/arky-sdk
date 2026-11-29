@@ -13,7 +13,7 @@ export interface TenantStatusCountSegments {
   broadcasts_by_status: "draft" | "scheduled" | "sending" | "sent";
   conversations_by_status: "flow" | "waiting_for_tenant" | "resolved";
   carts_by_status: "active" | "abandoned" | "converted" | "superseded" | "merged" | "expired";
-  users_by_link: "anonymous" | "linked";
+  users_by_type: "tenant_anonymous_user" | "tenant_user";
   orders_by_status: "pending" | "confirmed" | "partially_cancelled" | "cancelled";
   order_product_items_by_status: "pending" | "confirmed" | "cancelled";
   open_recurring_members_by_status: "awaiting_activation" | "active" | "blocked" | "paused";

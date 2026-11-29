@@ -37,7 +37,7 @@ const contactForm = {
 };
 
 function storedSessionOf(storage) {
-  const [key] = storage.keys("arky_user_session:v5:");
+  const [key] = storage.keys("arky_user_session:v6:");
   return key ? JSON.parse(storage.getItem(key)) : null;
 }
 
@@ -55,7 +55,7 @@ test("the tenant loads its setup and confirms the selected market before it expo
     if (call.path === "/v1/storefront/markets/by-key/ita") return { ...market, key: marketKey };
     throw new Error(`Unexpected setup request: ${call.method} ${call.path}`);
   }, { answerMarkets: false });
-  const tenant = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "ita", locale: "it", sessionStorage: visitorStorage() });
+  const tenant = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "ita", locale: "it", sessionStorage: visitorStorage() });
   assert.deepEqual(await tenant.tenant.load(), setupRecord);
   assert.deepEqual(tenant.market.get(), market);
   assert.equal(tenant.currency.get(), "eur");
@@ -72,7 +72,7 @@ test("the tenant loads its setup and confirms the selected market before it expo
     assert.equal(call.headers.get("x-arky-sales-channel-id"), storefrontIdentity.salesChannelId);
   }
   marketKey = "deu";
-  const other = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "ita", sessionStorage: visitorStorage() });
+  const other = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "ita", sessionStorage: visitorStorage() });
   await assert.rejects(other.tenant.load(), /didn't confirm the selected key/);
   assert.equal(other.market.get(), null);
   assert.equal(other.currency.get(), null);
@@ -89,7 +89,7 @@ test("a fresh visitor's first cart load sends nothing, and a create identifies o
     if (call.method === "GET" && call.path === `/v1/storefront/carts/${ids.cart}`) return cart;
     throw new Error(`Unexpected cart request: ${call.method} ${call.path}`);
   });
-  const firstPage = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "ita", sessionStorage: storage });
+  const firstPage = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "ita", sessionStorage: storage });
   const firstCart = firstPage.eshop.cart(scope);
   assert.equal(await firstCart.load(), null);
   assert.equal(firstCart.status.get().error, null);
@@ -101,13 +101,13 @@ test("a fresh visitor's first cart load sends nothing, and a create identifies o
   assert.deepEqual(firstCart.product_items.get(), [productItem]);
   assert.equal(firstCart.item_count.get(), 2);
 
-  const reloaded = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "ita", sessionStorage: storage });
+  const reloaded = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "ita", sessionStorage: storage });
   assert.equal(reloaded.hasSession, true);
   const reloadedCart = reloaded.eshop.cart(scope);
   assert.equal((await reloadedCart.load()).id, ids.cart);
   assert.deepEqual(reloadedCart.cart.get(), cart);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", "/v1/storefront/user/identify", { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }],
+    ["POST", "/v1/storefront/user/identify", { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }],
     ["POST", "/v1/storefront/carts", { id: ids.cart, buyer: userBuyer, package_id: ids.package, market_id: ids.market }],
     ["GET", `/v1/storefront/carts/${ids.cart}`, null],
   ]);
@@ -120,7 +120,7 @@ test("a fresh visitor's first cart load sends nothing, and a create identifies o
     assert.equal(call.headers.has("x-arky-sales-channel"), false);
   }
   const stored = storedSessionOf(storage);
-  assert.equal(stored.version, 5);
+  assert.equal(stored.version, 6);
   assert.equal(stored.session.token, visitorToken);
 });
 
@@ -137,7 +137,7 @@ test("a cart operation that starts with a session still refuses when the store c
     }
     throw new Error(`Unexpected cart request: ${call.method} ${call.path}`);
   });
-  const tenant = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "ita", sessionStorage: visitorStorage() });
+  const tenant = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "ita", sessionStorage: visitorStorage() });
   const cart = tenant.eshop.cart(scope);
   await cart.create({ id: ids.cart });
   const loading = cart.load();
@@ -150,7 +150,7 @@ test("a cart operation that starts with a session still refuses when the store c
 
 test("forms.submit with the loaded form reads it anonymously, identifies lazily and submits only given answers as multipart with no tenant routing", async (context) => {
   const storage = new SessionStorage();
-  const tenant = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "it", market: "ita", sessionStorage: storage });
+  const tenant = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "it", market: "ita", sessionStorage: storage });
   const calls = recordFetch(context, (call) => {
     if (call.method === "GET" && call.path === "/v1/storefront/forms/contact-form") return contactForm;
     if (call.path === "/v1/storefront/user/identify") return sessionResult();
@@ -179,7 +179,7 @@ test("forms.submit with the loaded form reads it anonymously, identifies lazily 
   assert.equal(calls[2].headers.get("x-arky-locale"), "it");
   assert.equal(calls[2].headers.get("x-arky-market"), "ita");
   assert.equal(calls[2].headers.get("content-type"), null);
-  assert.deepEqual(calls[1].body, { user_id: ids.user, session_id: ids.session });
+  assert.deepEqual(calls[1].body, { identity_id: ids.user, session_id: ids.session });
   assert.deepEqual(submissionOf(calls[2]), {
     id: ids.submission,
     questions_updated_at: contactForm.questions_updated_at,
@@ -193,12 +193,12 @@ test("forms.submit with the loaded form reads it anonymously, identifies lazily 
   });
   assert.deepEqual([...calls[2].body.keys()], ["submission"]);
   assert.equal(calls.some((call) => call.href.includes("tenant_id")), false);
-  assert.equal(storedSessionOf(storage).version, 5);
+  assert.equal(storedSessionOf(storage).version, 6);
 });
 
 test("forms.submit checks the values against the shown form before identifying or submitting, and a whitespace-only required answer is missing", async (context) => {
   const storage = new SessionStorage();
-  const tenant = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
+  const tenant = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
   const calls = recordFetch(context, (call) => {
     if (call.method === "GET") return contactForm;
     throw new Error(`Validation must not issue ${call.method} ${call.path}`);
@@ -217,7 +217,7 @@ test("forms.submit checks the values against the shown form before identifying o
 
 test("a raw storefront submission stays stateful and sends only the id, the loaded form's version, the language and the given answers", async (context) => {
   const storage = new SessionStorage();
-  const tenant = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "it", sessionStorage: storage });
+  const tenant = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "it", sessionStorage: storage });
   const calls = recordFetch(context, (call) => call.path === "/v1/storefront/user/identify"
     ? sessionResult()
     : { id: ids.submission, form_id: ids.form, language: "it", answers: [], stage_id: "new", created_at: 2, updated_at: 2 });
@@ -251,7 +251,7 @@ test("Visitor identify sends only the application-picked IDs and does not claim 
   const storage = new SessionStorage();
   const tenant = initialize(storefrontIdentity, { ...idFactories, apiUrl, sessionStorage: storage });
   const calls = recordFetch(context, () => ({ user: userRecord(), session: visitorSession() }));
-  const identity = { user_id: ids.user, session_id: ids.session };
+  const identity = { identity_id: ids.user, session_id: ids.session };
   const result = await tenant.user.identify(identity);
   assert.equal("login" in result, false);
   assert.deepEqual(result.user.contacts, []);

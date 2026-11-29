@@ -35,6 +35,7 @@ import type {
   FindStorefrontBookingResourcesByIdsParams,
   PaginatedResponse,
   StorefrontBookingOffering,
+  PermissionAction,
 } from "arky-sdk/types";
 import type { createAdmin } from "arky-sdk/admin";
 import type { createStorefront } from "arky-sdk/storefront";
@@ -89,7 +90,11 @@ export type BookingDefinitionContracts = [
   Assert<Equal<BookingResource["daily_limits"], BookingResourceDailyLimit[]>>,
   Assert<Equal<BookingResourceDailyLimit, { booking_service_id: string; bookings: number }>>,
   Assert<Missing<BookingResource, "type">>,
-  Assert<Missing<StorefrontBookingResource, "type" | "daily_limits">>,
+  Assert<Missing<StorefrontBookingResource, "type" | "daily_limits" | "access">>,
+  Assert<Equal<BookingResource["access"], PermissionAction>>,
+  Assert<Equal<BookingService["access"], PermissionAction>>,
+  Assert<Missing<StorefrontBookingService, "access">>,
+  Assert<Equal<keyof StorefrontBookingService, Exclude<keyof BookingService, "access"> | "package_item_id">>,
   Assert<Missing<CreateBookingResourceParams, "type">>,
   Assert<Required<CreateBookingOfferingParams, "hours">>,
   Assert<Required<CreateBookingOfferingParams, "resources">>,

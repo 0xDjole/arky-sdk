@@ -26,12 +26,12 @@ const visitorTokenA = `user_visitor_${"a".repeat(64)}`;
 const visitorTokenB = `user_visitor_${"b".repeat(64)}`;
 const userBuyer = { type: "user" };
 
-function issued(token = visitorTokenA, userId = ids.user, sessionId = ids.session) {
-  return { user: userRecord(userId), session: visitorSession(userId, sessionId, token) };
+function issued(token = visitorTokenA, identityId = ids.user, sessionId = ids.session) {
+  return { user: userRecord(identityId), session: visitorSession(identityId, sessionId, token) };
 }
 
-function storedVisitor(token = visitorTokenA, userId = ids.user, sessionId = ids.session) {
-  return storedSession(userId, visitorSession(userId, sessionId, token));
+function storedVisitor(token = visitorTokenA, identityId = ids.user, sessionId = ids.session) {
+  return storedSession(identityId, visitorSession(identityId, sessionId, token));
 }
 
 function sessionValues(storage) {
@@ -39,7 +39,7 @@ function sessionValues(storage) {
 }
 
 test("a stored user session needs version 5 and the exact active status tag", () => {
-  const visitorIdentity = { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" };
+  const visitorIdentity = { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" };
   const read = (stored, factories = { visitorIdentity, ...fixedIdFactories }) =>
     createStorefront(storefrontIdentity, { ...factories, apiUrl, sessionStorage: new SessionStorage(stored) });
   const good = read(storedVisitor());
@@ -47,24 +47,24 @@ test("a stored user session needs version 5 and the exact active status tag", ()
   assert.deepEqual(good.session.status, { type: "active" });
   assert.equal(good.session.signed_in_with, null);
   for (const status of ["active", null, {}, { type: "revoked" }, { type: "superseded" }, { type: "active", extra: true }]) {
-    const record = JSON.stringify({ version: 5, user: userRecord(), session: { ...visitorSession(), status } });
+    const record = JSON.stringify({ version: 6, guardian_key: null, user: userRecord(), session: { ...visitorSession(), status } });
     const rejected = read(record);
     assert.equal(rejected.hasSession, false);
     assert.equal(rejected.session, null);
   }
   const older = JSON.stringify({ version: 4, user: userRecord(), session: visitorSession() });
   assert.equal(read(older).hasSession, false);
-  const signedInUser = userRecord(ids.user, { links: [{ type: "own" }], contacts: [confirmedEmail("new@example.test", "bs")] });
-  const byEmail = JSON.stringify({ version: 5, user: signedInUser, session: emailSession(ids.user, ids.session, { email: "new@example.test" }) });
-  const byPhone = JSON.stringify({ version: 5, user: signedInUser, session: phoneSession(ids.user, ids.session, "+38761222333") });
+  const signedInUser = userRecord(ids.user, { type: { type: "tenant_user", logins: [{ type: "email", email: "user@example.test", since: 1_700_000_000_000 }] }, contacts: [confirmedEmail("new@example.test", "bs")] });
+  const byEmail = JSON.stringify({ version: 6, guardian_key: null, user: signedInUser, session: emailSession(ids.user, ids.session, { email: "new@example.test" }) });
+  const byPhone = JSON.stringify({ version: 6, guardian_key: null, user: signedInUser, session: phoneSession(ids.user, ids.session, "+38761222333") });
   const tenantKey = {
     type: "network_user_tenant_key",
     id: ids.session,
-    user_id: ids.user,
+    identity_id: ids.user,
     status: { type: "active" },
     access_token: `user_tenant_key_${"k".repeat(64)}`,
   };
-  const withKey = JSON.stringify({ version: 5, user: signedInUser, session: tenantKey });
+  const withKey = JSON.stringify({ version: 6, guardian_key: null, user: signedInUser, session: tenantKey });
   for (const [stored, signedInWith] of [
     [byEmail, { type: "email", email: "new@example.test" }],
     [byPhone, { type: "phone", number: "+38761222333" }],
@@ -84,12 +84,12 @@ test("a stored user session needs version 5 and the exact active status tag", ()
     { ...tenantKey, refresh_token: `user_refresh_${"r".repeat(64)}` },
     { ...tenantKey, access_token: `user_access_${"a".repeat(64)}` },
   ]) {
-    assert.equal(read(JSON.stringify({ version: 5, user: signedInUser, session }), idFactories).hasSession, false, session.type);
+    assert.equal(read(JSON.stringify({ version: 6, guardian_key: null, user: signedInUser, session }), idFactories).hasSession, false, session.type);
   }
-  const foreign = JSON.stringify({ version: 5, user: userRecord(ids.otherUser), session: visitorSession() });
+  const foreign = JSON.stringify({ version: 6, guardian_key: null, user: userRecord(ids.otherUser), session: visitorSession() });
   assert.equal(read(foreign).hasSession, false);
   const { name: _name, addresses: _addresses, ...beforeNames } = userRecord();
-  const { links: _links, ...beforeLinks } = userRecord();
+  const { type: _type, ...beforeTypes } = userRecord();
   const { contacts: _contacts, ...beforeContacts } = userRecord();
   const named = userRecord(ids.user, {
     name: { first_name: "Ana", last_name: "Anić" },
@@ -98,13 +98,14 @@ test("a stored user session needs version 5 and the exact active status tag", ()
   });
   for (const [user, kept] of [
     [beforeNames, false],
-    [beforeLinks, false],
+    [beforeTypes, false],
+    [{ ...userRecord(), type: { type: "tenant_user" } }, false],
     [beforeContacts, false],
     [{ ...userRecord(), name: { first_name: "Ana" } }, false],
     [{ ...userRecord(), default_billing_address_id: 7 }, false],
     [named, true],
   ]) {
-    const storage = JSON.stringify({ version: 5, user, session: visitorSession() });
+    const storage = JSON.stringify({ version: 6, guardian_key: null, user, session: visitorSession() });
     const stored = read(storage);
     assert.equal(stored.hasSession, kept);
     if (kept) {
@@ -118,19 +119,19 @@ test("an issued session with a malformed lifecycle is refused and never stored",
   for (const type of ["visitor", "tenant_user_signed_in_by_email"]) {
     for (const status of [{ type: "active" }, "active", null, { type: "revoked" }, { type: "active", extra: true }]) {
       const base = type === "visitor" ? visitorSession() : emailSession();
-      const user = type === "visitor" ? userRecord() : userRecord(ids.user, { links: [{ type: "own" }], contacts: [confirmedEmail()] });
+      const user = type === "visitor" ? userRecord() : userRecord(ids.user, { type: { type: "tenant_user", logins: [{ type: "email", email: "user@example.test", since: 1_700_000_000_000 }] }, contacts: [confirmedEmail()] });
       recordFetch(context, () => ({ user, session: { ...base, status } }));
       const storage = new SessionStorage();
-      const client = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
+      const client = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
       if (status && typeof status === "object" && Object.keys(status).length === 1 && status.type === "active") {
-        const result = await client.user.identify({ user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" });
+        const result = await client.user.identify({ identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" });
         assert.deepEqual(result.session.status, { type: "active" });
         assert.deepEqual(client.session.status, { type: "active" });
         assert.equal(client.hasSession, true);
         assert.equal(client.isAuthenticated, type !== "visitor");
         assert.deepEqual(sessionValues(storage)[0].session.status, { type: "active" });
       } else {
-        await assert.rejects(client.user.identify({ user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }), { name: "RangeError", message: "The user session must be active, name its user and carry epoch-millisecond times" });
+        await assert.rejects(client.user.identify({ identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }), { name: "RangeError", message: "The user session must be active, name its user and carry epoch-millisecond times" });
         assert.equal(client.session, null);
         assert.equal(storage.keys("arky_user_session:").length, 0);
       }
@@ -139,14 +140,14 @@ test("an issued session with a malformed lifecycle is refused and never stored",
   }
 });
 
-test("an issued answer whose user lacks its links or contacts is refused and never stored", async (context) => {
-  const { links: _links, ...unlinked } = userRecord();
+test("an issued answer whose user lacks its kind or contacts is refused and never stored", async (context) => {
+  const { type: _type, ...noKind } = userRecord();
   const { contacts: _contacts, ...noContacts } = userRecord();
-  for (const user of [unlinked, noContacts]) {
+  for (const user of [noKind, noContacts]) {
     recordFetch(context, () => ({ user, session: visitorSession() }));
     const storage = new SessionStorage();
-    const client = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: ids.user, session_id: ids.session }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
-    await assert.rejects(client.user.identify({ user_id: ids.user, session_id: ids.session }), { name: "RangeError" });
+    const client = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: ids.user, session_id: ids.session }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
+    await assert.rejects(client.user.identify({ identity_id: ids.user, session_id: ids.session }), { name: "RangeError" });
     assert.equal(client.session, null);
     assert.equal(storage.keys("arky_user_session:").length, 0);
     context.mock.restoreAll();
@@ -173,7 +174,7 @@ test("storefront initialization requires canonical tenant and sales-channel IDs 
 
 test("requests use the production URL by default and force the tenant, sales-channel and context headers", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
-  const root = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, locale: "en" });
+  const root = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, locale: "en" });
   root.setContext({ market: "bih" });
   await root.eshop.packageItem.find(
     { package_id: ids.package, limit: 1, tenant_id: "caller-tenant", market: "caller-market" },
@@ -203,7 +204,7 @@ test("the setup is read lazily, once, and without creating a visitor", async (co
     await response;
     return setup;
   });
-  const client = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl });
+  const client = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl });
   assert.equal(calls.length, 0);
   const first = client.getSetup();
   const second = client.getSetup();
@@ -231,7 +232,7 @@ function abortableSetupFetch(context, setup) {
 }
 
 function setupClient() {
-  return createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl });
+  return createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl });
 }
 
 const abortedRead = (error) => error.code === "aborted" && error.aborted === true;
@@ -285,7 +286,7 @@ test("a remount after every caller aborted reads the setup again instead of the 
 
 test("package text search keeps its selection, the price range and the continuation together", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: "next-search-page" }));
-  const client = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "bih", locale: "bs" });
+  const client = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "bih", locale: "bs" });
   const selection = { types: ["product"], text: "KOŠULJA-0001", choice: { price: { min_amount: 0, max_amount: 5000 } }, sort: "package_order" };
   const params = { package_id: ids.package, selection, limit: 20, cursor: "current-search-page" };
   assert.deepEqual(await client.eshop.packageItem.find(params), { items: [], cursor: "next-search-page" });
@@ -317,7 +318,7 @@ test("anonymous reads don't identify, and concurrent first stateful calls share 
     throw new Error(`Unexpected visitor request: ${call.path}`);
   });
   const storage = new SessionStorage();
-  const client = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", market: "bih", sessionStorage: storage });
+  const client = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", market: "bih", sessionStorage: storage });
   await client.eshop.packageItem.find({ package_id: ids.package });
   assert.equal(await client.eshop.cart.getCurrent({ buyer: userBuyer, package_id: ids.package }), null);
   assert.equal(await client.user.getMe(), null);
@@ -330,14 +331,14 @@ test("anonymous reads don't identify, and concurrent first stateful calls share 
   releaseIdentify();
   assert.deepEqual((await Promise.all([first, second])).map((answer) => answer.user.id), [ids.user, ids.user]);
   const identify = calls.find((call) => call.path.endsWith("/user/identify"));
-  assert.deepEqual(identify.body, { user_id: ids.user, session_id: ids.session });
+  assert.deepEqual(identify.body, { identity_id: ids.user, session_id: ids.session });
   assert.equal(identify.headers.get("authorization"), null);
   assert.equal(calls.filter((call) => call.path.includes("/carts")).length, 0);
   assert.equal(calls.filter((call) => call.method === "PATCH").length, 2);
   const [key] = storage.keys("arky_user_session:");
   assert.equal(storage.keys("").length, 1);
   assert.ok(key.endsWith(`:${storefrontIdentity.tenantId}:${storefrontIdentity.salesChannelId}`));
-  assert.equal(JSON.parse(storage.getItem(key)).version, 5);
+  assert.equal(JSON.parse(storage.getItem(key)).version, 6);
   assert.equal(JSON.parse(storage.getItem(key)).session.token, visitorTokenA);
 });
 
@@ -348,11 +349,11 @@ test("an expired visitor re-identifies once and retries, while a refused storefr
     if (call.path === "/v1/storefront/user/identify") return issued(visitorTokenB, ids.otherUser, ids.otherSession);
     if (call.path === `/v1/storefront/carts/${ids.cart}`) {
       cartReads += 1;
-      return cartReads === 1 ? errorResponse(401, "GENERAL.UNAUTHENTICATED", "Unauthenticated") : cartRecord({ user_id: ids.otherUser });
+      return cartReads === 1 ? errorResponse(401, "GENERAL.UNAUTHENTICATED", "Unauthenticated") : cartRecord({ identity_id: ids.otherUser });
     }
     throw new Error(`Unexpected retry request: ${call.path}`);
   });
-  const client = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: new SessionStorage(storedVisitor(expiredToken)) });
+  const client = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: new SessionStorage(storedVisitor(expiredToken)) });
   assert.equal((await client.eshop.cart.get({ id: ids.cart })).id, ids.cart);
   assert.deepEqual(calls.map((call) => [call.path, call.headers.get("authorization")]), [
     [`/v1/storefront/carts/${ids.cart}`, `Bearer ${expiredToken}`],
@@ -361,7 +362,7 @@ test("an expired visitor re-identifies once and retries, while a refused storefr
   ]);
   context.mock.restoreAll();
   const refused = recordFetch(context, () => errorResponse(401, "GENERAL.UNAUTHENTICATED", "Unauthenticated"));
-  const invalid = createStorefront(otherStorefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl });
+  const invalid = createStorefront(otherStorefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl });
   await assert.rejects(invalid.eshop.packageItem.find({ package_id: ids.package }), (error) => error.statusCode === 401);
   assert.equal(refused.filter((call) => call.path.endsWith("/user/identify")).length, 0);
   assert.equal(refused.length, 1);
@@ -374,8 +375,8 @@ test("identify retries its own request once without the expired visitor token", 
     return call.headers.get("authorization") ? errorResponse(401, "GENERAL.UNAUTHENTICATED", "Unauthenticated") : issued(visitorTokenB, ids.otherUser, ids.otherSession);
   });
   const storage = new SessionStorage(storedVisitor(expiredToken));
-  const client = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
-  const result = await client.user.identify({ user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" });
+  const client = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
+  const result = await client.user.identify({ identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" });
   assert.equal(result.user.id, ids.otherUser);
   assert.equal("token" in result, false);
   assert.deepEqual(calls.map((call) => call.headers.get("authorization")), [`Bearer ${expiredToken}`, null]);
@@ -408,10 +409,10 @@ test("a late stale 401 retries with the newer visitor without replacing it", asy
       await secondOldResponseGate;
       return errorResponse(401, "GENERAL.UNAUTHENTICATED", "Unauthenticated");
     }
-    return cartRecord({ user_id: ids.otherUser });
+    return cartRecord({ identity_id: ids.otherUser });
   });
   const storage = new SessionStorage(storedVisitor(visitorTokenA));
-  const client = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
+  const client = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
   const first = client.eshop.cart.get({ id: ids.cart });
   const second = client.eshop.cart.get({ id: ids.cart });
   assert.equal((await first).id, ids.cart);
@@ -429,12 +430,12 @@ test("a late stale 401 retries with the newer visitor without replacing it", asy
 
 test("server-side rendering allows anonymous reads but needs request-local storage for stateful calls", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
-  const serverClient = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl });
+  const serverClient = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl });
   await serverClient.content.entry.find({ collection_id: "pages" });
   assert.equal(await serverClient.eshop.cart.getCurrent({ buyer: userBuyer, package_id: ids.package }), null);
   assert.equal(await serverClient.user.getMe(), null);
   await assert.rejects(serverClient.eshop.cart.create({ id: ids.cart, buyer: userBuyer, package_id: ids.package }), /request-local sessionStorage adapter/);
-  await assert.rejects(serverClient.user.identify({ user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }), /request-local sessionStorage adapter/);
+  await assert.rejects(serverClient.user.identify({ identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }), /request-local sessionStorage adapter/);
   assert.equal(calls.length, 1);
 });
 
@@ -455,11 +456,11 @@ test("visitor storage is kept apart by API URL, tenant and sales channel", async
   for (const [endpoint, identity] of scopes) {
     const client = createStorefront(identity, { ...fixedIdFactories, apiUrl: endpoint, sessionStorage: storage });
     assert.equal(client.session, null);
-    await client.user.identify({ user_id: ids.user, session_id: ids.session });
+    await client.user.identify({ identity_id: ids.user, session_id: ids.session });
   }
-  assert.equal(storage.keys("arky_user_session:v5:").length, scopes.length);
+  assert.equal(storage.keys("arky_user_session:v6:").length, scopes.length);
   for (const [index, [endpoint, identity]] of scopes.entries()) {
-    const key = `arky_user_session:v5:${encodeURIComponent(endpoint)}:${identity.tenantId}:${identity.salesChannelId}`;
+    const key = `arky_user_session:v6:${encodeURIComponent(endpoint)}:${identity.tenantId}:${identity.salesChannelId}`;
     assert.equal(JSON.parse(storage.getItem(key)).session.token, `user_visitor_${index + 1}`);
     assert.equal(createStorefront(identity, { ...fixedIdFactories, apiUrl: endpoint, sessionStorage: storage }).session.id, ids.session);
   }
@@ -468,7 +469,7 @@ test("visitor storage is kept apart by API URL, tenant and sales channel", async
 test("a sign-in code and refresh rotate the user session atomically, and logout forgets it", async (context) => {
   const signInId = "3d8f1a62-7c45-4b09-9e2d-6a1c4f8b0e37";
   const user = userRecord(ids.user, {
-    links: [{ type: "own" }],
+    type: { type: "tenant_user", logins: [{ type: "email", email: "user@example.test", since: 1_700_000_000_000 }] },
     contacts: [confirmedEmail("person@example.com")],
     profile: [{ id: ids.line, key: "name", type: "text", value: null }],
   });
@@ -485,7 +486,7 @@ test("a sign-in code and refresh rotate the user session atomically, and logout 
       case "/v1/storefront/user/request-code":
         return {
           user: userRecord(ids.user),
-          session: { id: ids.session, tenant_id: ids.tenant, user_id: ids.user, type: { type: "visitor", expires_at: 1_900_000_000_000, sign_in_codes: [] }, status: { type: "active" }, last_seen_at: 2, created_at: 1, updated_at: 2 },
+          session: { id: ids.session, tenant_id: ids.tenant, identity_id: ids.user, type: { type: "visitor", expires_at: 1_900_000_000_000, sign_in_codes: [] }, status: { type: "active" }, last_seen_at: 2, created_at: 1, updated_at: 2 },
           code: { issued_at: 2, expires_at: 62 },
         };
       case "/v1/storefront/user/verify":
@@ -501,7 +502,7 @@ test("a sign-in code and refresh rotate the user session atomically, and logout 
     }
   });
   const storage = new SessionStorage();
-  const client = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
+  const client = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
   await assert.rejects(client.user.requestCode({ id: "code-1", contact: { type: "email", email: "person@example.com", language: "en" } }), TypeError);
   const requested = await client.user.requestCode({ id: signInId, contact: { type: "email", email: "person@example.com", language: "en" } });
   assert.equal(requested.code.issued_at, 2);
@@ -521,7 +522,7 @@ test("a sign-in code and refresh rotate the user session atomically, and logout 
   await client.user.logout();
   assert.equal(client.session, null);
   assert.deepEqual(calls.map((call) => [call.path, call.headers.get("authorization"), call.body]), [
-    ["/v1/storefront/user/identify", null, { user_id: ids.user, session_id: ids.session }],
+    ["/v1/storefront/user/identify", null, { identity_id: ids.user, session_id: ids.session }],
     ["/v1/storefront/user/request-code", `Bearer ${visitorTokenA}`, { id: signInId, contact: { type: "email", email: "person@example.com", language: "en" } }],
     ["/v1/storefront/user/verify", `Bearer ${visitorTokenA}`, { session_id: ids.otherSession, code: "123456" }],
     ["/v1/storefront/user/refresh", null, { session_id: rotated.id, refresh_token: authenticated.refresh_token }],
@@ -537,16 +538,16 @@ test("a refused refresh keeps the signed-in session and is never retried with Au
   const initialRecord = storedSession(ids.user, session);
   let storedRecord = initialRecord;
   const storage = {
-    getItem: (key) => key.startsWith("arky_user_session:v5:") ? storedRecord : null,
+    getItem: (key) => key.startsWith("arky_user_session:v6:") ? storedRecord : null,
     setItem: (_key, value) => {
       storedRecord = value;
     },
     removeItem: (key) => {
-      if (key.startsWith("arky_user_session:v5:")) storedRecord = null;
+      if (key.startsWith("arky_user_session:v6:")) storedRecord = null;
     },
   };
   const calls = recordFetch(context, () => errorResponse(401, "USER_SESSION_REFRESH_REJECTED", "Refresh token rejected"));
-  const client = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
+  const client = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
   await assert.rejects(client.user.refresh({ session_id: "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14" }), /Refresh token rejected/);
   assert.deepEqual(client.session, { user: JSON.parse(initialRecord).user, id: session.id, type: "tenant_user_signed_in_by_email", status: { type: "active" }, signed_in_with: { type: "email", email: session.email } });
   assert.deepEqual(calls.map((call) => [call.href, call.headers.get("authorization"), call.headers.get("x-arky-tenant-id"), call.headers.get("x-arky-sales-channel-id"), call.body]), [
@@ -558,20 +559,20 @@ test("a refused refresh keeps the signed-in session and is never retried with Au
 test("a stored record with an invalid visitor credential is dropped at startup", () => {
   const removed = [];
   const invalid = storedSession(ids.user, visitorSession(ids.user, ids.session, "invalid-visitor-token"));
-  const client = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories,
+  const client = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories,
     apiUrl,
     sessionStorage: {
-      getItem: (key) => key.startsWith("arky_user_session:v5:") ? invalid : null,
+      getItem: (key) => key.startsWith("arky_user_session:v6:") ? invalid : null,
       setItem() {},
       removeItem: (key) => removed.push(key),
     },
   });
   assert.equal(client.session, null);
-  assert.equal(removed.some((key) => key.startsWith("arky_user_session:v5:")), true);
+  assert.equal(removed.some((key) => key.startsWith("arky_user_session:v6:")), true);
 });
 
 test("a profile answer that lands after a sign-in leaves the signed-in user alone, while the caller still gets it", async (context) => {
-  const signedInUser = userRecord(ids.otherUser, { links: [{ type: "own" }], contacts: [confirmedEmail()], profile: [{ id: ids.line, key: "name", type: "text", value: "Signed" }] });
+  const signedInUser = userRecord(ids.otherUser, { type: { type: "tenant_user", logins: [{ type: "email", email: "user@example.test", since: 1_700_000_000_000 }] }, contacts: [confirmedEmail()], profile: [{ id: ids.line, key: "name", type: "text", value: "Signed" }] });
   const signedIn = emailSession(ids.otherUser, ids.otherSession);
   const answers = new Map();
   const calls = recordFetch(context, async (call) => {
@@ -591,7 +592,7 @@ test("a profile answer that lands after a sign-in leaves the signed-in user alon
     answers.set(method, { waiting, release });
   }
   const storage = new SessionStorage(storedVisitor());
-  const client = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
+  const client = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
   const reading = client.user.getMe();
   const editing = client.user.updateMe({ expected_updated_at: 1_700_000_000_000, profile: [{ id: ids.line, key: "name", type: "text", value: "Edited" }] });
   await new Promise((resolve) => setImmediate(resolve));
@@ -617,7 +618,7 @@ test("a profile answer that lands after a sign-in leaves the signed-in user alon
 test("a profile answer for the session that asked updates the stored user", async (context) => {
   recordFetch(context, (call) => ({ user: userRecord(ids.user, { profile: [{ id: "name", key: "name", type: "text", value: call.method === "PATCH" ? "Ana" : "Visitor" }] }), session: { ...visitorSession(), tenant_id: ids.tenant } }));
   const storage = new SessionStorage(storedVisitor());
-  const client = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
+  const client = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: storage });
   await client.user.getMe();
   assert.equal(client.session.user.profile[0].value, "Visitor");
   await client.user.updateMe({ expected_updated_at: 1_700_000_000_000, profile: [{ id: "name", key: "name", type: "text", value: "Ana" }] });
@@ -630,7 +631,7 @@ const refreshedAccess = `user_access_${"u".repeat(64)}`;
 const refreshedRefresh = `user_refresh_${"w".repeat(64)}`;
 
 function signedInUser() {
-  return userRecord(ids.user, { name: { first_name: "Ana", last_name: "Anić" }, links: [{ type: "own" }], contacts: [confirmedEmail()] });
+  return userRecord(ids.user, { name: { first_name: "Ana", last_name: "Anić" }, type: { type: "tenant_user", logins: [{ type: "email", email: "user@example.test", since: 1_700_000_000_000 }] }, contacts: [confirmedEmail()] });
 }
 
 function plainStorefront(options = {}) {
@@ -647,8 +648,8 @@ test("a session another tab refreshed is used, and its old token's refusal never
   const user = signedInUser();
   const first = emailSession(ids.user, ids.session);
   const second = emailSession(ids.user, "7e2c9b14-5a63-4d80-b1f7-3c8e0a6d2f95", { access_token: refreshedAccess, refresh_token: refreshedRefresh });
-  const firstRecord = JSON.stringify({ version: 5, user, session: first });
-  const secondRecord = JSON.stringify({ version: 5, user, session: second });
+  const firstRecord = JSON.stringify({ version: 6, guardian_key: null, user, session: first });
+  const secondRecord = JSON.stringify({ version: 6, guardian_key: null, user, session: second });
   const storage = new SessionStorage(firstRecord);
   let refreshes = 0;
   let writeOnOldToken = false;
@@ -662,7 +663,7 @@ test("a session another tab refreshed is used, and its old token's refusal never
     }
     if (call.path === "/v1/storefront/user/me") {
       if (authorization === `Bearer ${first.access_token}`) {
-        if (writeOnOldToken) storage.setItem(storage.keys("arky_user_session:v5:")[0], secondRecord);
+        if (writeOnOldToken) storage.setItem(storage.keys("arky_user_session:v6:")[0], secondRecord);
         return errorResponse(401, "GENERAL.UNAUTHENTICATED", "Expired");
       }
       return { user, session: { ...second, tenant_id: ids.tenant } };
@@ -673,7 +674,7 @@ test("a session another tab refreshed is used, and its old token's refusal never
   const tabB = plainStorefront({ sessionStorage: storage });
   await tabA.user.getMe();
   assert.equal(refreshes, 1);
-  const [key] = storage.keys("arky_user_session:v5:");
+  const [key] = storage.keys("arky_user_session:v6:");
   assert.equal(JSON.parse(storage.getItem(key)).session.access_token, refreshedAccess);
   calls.length = 0;
   await tabB.user.getMe();
@@ -697,15 +698,15 @@ test("a storage event from another tab reports the stored session", async (conte
   installWindow(context, browser);
   recordFetch(context, () => issued(visitorTokenA));
   const tab = plainStorefront();
-  await tab.user.identify({ user_id: ids.user, session_id: ids.session });
+  await tab.user.identify({ identity_id: ids.user, session_id: ids.session });
   const key = localStorage.key(0);
-  assert.ok(key.startsWith("arky_user_session:v5:"));
+  assert.ok(key.startsWith("arky_user_session:v6:"));
   const seen = [];
   const unsubscribe = tab.onAuthStateChanged((session) => seen.push(session));
   await new Promise((resolve) => setImmediate(resolve));
   const user = signedInUser();
   const other = emailSession(ids.user, "7e2c9b14-5a63-4d80-b1f7-3c8e0a6d2f95", { access_token: refreshedAccess, refresh_token: refreshedRefresh });
-  localStorage.setItem(key, JSON.stringify({ version: 5, user, session: other }));
+  localStorage.setItem(key, JSON.stringify({ version: 6, guardian_key: null, user, session: other }));
   browser.dispatchEvent(Object.assign(new Event("storage"), { key }));
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(seen.at(-1), { user, id: other.id, type: "tenant_user_signed_in_by_email", status: { type: "active" }, signed_in_with: { type: "email", email: other.email } });
@@ -715,13 +716,13 @@ test("a storage event from another tab reports the stored session", async (conte
 test("a browser that refuses storage keeps the session in the tab and reports it", async (context) => {
   const calls = recordFetch(context, (call) => call.path === "/v1/storefront/user/identify"
     ? issued(visitorTokenA)
-    : { user: userRecord(ids.user), session: { id: ids.session, tenant_id: ids.tenant, user_id: ids.user } });
+    : { user: userRecord(ids.user), session: { id: ids.session, tenant_id: ids.tenant, identity_id: ids.user } });
   const refuse = () => {
     throw new DOMException("Storage is blocked", "SecurityError");
   };
   const blocked = plainStorefront({ sessionStorage: { getItem: refuse, setItem: refuse, removeItem: refuse } });
   assert.equal(blocked.sessionStorageUnavailable, true);
-  await blocked.user.identify({ user_id: ids.user, session_id: ids.session });
+  await blocked.user.identify({ identity_id: ids.user, session_id: ids.session });
   assert.equal(blocked.hasSession, true);
   await blocked.user.getMe();
   assert.equal(calls.at(-1).headers.get("authorization"), `Bearer ${visitorTokenA}`);
@@ -731,7 +732,7 @@ test("a browser that refuses storage keeps the session in the tab and reports it
   installWindow(context, browser);
   const refusedDefault = plainStorefront();
   assert.equal(refusedDefault.sessionStorageUnavailable, true);
-  await refusedDefault.user.identify({ user_id: ids.user, session_id: ids.session });
+  await refusedDefault.user.identify({ identity_id: ids.user, session_id: ids.session });
   assert.equal(refusedDefault.hasSession, true);
   await refusedDefault.user.getMe();
   assert.equal(calls.at(-1).headers.get("authorization"), `Bearer ${visitorTokenA}`);
@@ -747,7 +748,7 @@ test("a_first_cart_read_and_get_me_send_no_identify", async (context) => {
     }
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
-  const visitorIdentity = { user_id: ids.user, session_id: ids.session };
+  const visitorIdentity = { identity_id: ids.user, session_id: ids.session };
   const client = createStorefront(storefrontIdentity, { ...fixedIdFactories, visitorIdentity, apiUrl, locale: "en", market: "bih", sessionStorage: new SessionStorage() });
   assert.equal(await client.eshop.cart.getCurrent({ buyer: userBuyer, package_id: ids.package }), null);
   assert.equal(await client.user.getMe(), null);
@@ -766,4 +767,84 @@ test("a_first_cart_read_and_get_me_send_no_identify", async (context) => {
   ]);
   assert.equal(store.hasSession, true);
   assert.equal(client.hasSession, false);
+});
+
+test("a visitor identify that answers after a tenant key was taken never replaces the key, and the call that waited goes on with it", async (context) => {
+  let markIdentifySent;
+  let releaseIdentify;
+  const identifySent = new Promise((resolve) => {
+    markIdentifySent = resolve;
+  });
+  const identifyGate = new Promise((resolve) => {
+    releaseIdentify = resolve;
+  });
+  const calls = recordFetch(context, async (call) => {
+    assert.equal(call.path, "/v1/storefront/user/identify");
+    markIdentifySent();
+    await identifyGate;
+    return issued();
+  });
+  const storage = new SessionStorage();
+  const client = plainStorefront({ sessionStorage: storage });
+  const tenantKey = {
+    user: userRecord(ids.otherUser, { type: { type: "tenant_user", logins: [{ type: "network", since: 1_700_000_000_000 }] } }),
+    session: {
+      type: "network_user_tenant_key",
+      id: ids.otherSession,
+      identity_id: ids.otherUser,
+      status: { type: "active" },
+      access_token: `user_tenant_key_${"k".repeat(64)}`,
+    },
+  };
+
+  const ensured = client.user.ensureSession();
+  const identified = assert.rejects(client.user.identify(), { code: "session_changed", statusCode: 401 });
+  await identifySent;
+  client.user.useTenantKey(tenantKey);
+  releaseIdentify();
+  await ensured;
+  await identified;
+  assert.equal(client.session.type, "network_user_tenant_key");
+  assert.equal(client.session.user.id, ids.otherUser);
+  assert.equal(sessionValues(storage)[0].session.type, "network_user_tenant_key");
+  assert.deepEqual(calls.map((call) => [call.path, call.headers.get("authorization")]), [["/v1/storefront/user/identify", null]]);
+});
+
+test("a refresh that answers after the shopper signed out stores nothing, and the read that waited for it fails as a changed session", async (context) => {
+  let markRefreshSent;
+  let releaseRefresh;
+  const refreshSent = new Promise((resolve) => {
+    markRefreshSent = resolve;
+  });
+  const refreshGate = new Promise((resolve) => {
+    releaseRefresh = resolve;
+  });
+  const user = signedInUser();
+  const signedIn = emailSession(ids.user, ids.session);
+  const rotated = emailSession(ids.user, ids.otherSession, { access_token: refreshedAccess, refresh_token: refreshedRefresh });
+  const calls = recordFetch(context, async (call) => {
+    if (call.path === "/v1/storefront/user/refresh") {
+      markRefreshSent();
+      await refreshGate;
+      return { user, session: rotated };
+    }
+    if (call.path === "/v1/storefront/user/logout") return undefined;
+    if (call.path === "/v1/storefront/user/me") return errorResponse(401, "GENERAL.UNAUTHENTICATED", "Expired");
+    throw new Error(`Unexpected request ${call.method} ${call.path}`);
+  });
+  const storage = new SessionStorage(JSON.stringify({ version: 6, guardian_key: null, user, session: signedIn }));
+  const client = plainStorefront({ sessionStorage: storage });
+
+  const reading = assert.rejects(client.user.getMe(), { code: "session_changed", statusCode: 401 });
+  await refreshSent;
+  assert.deepEqual(await client.user.logout(), { type: "revoked", session_id: ids.session });
+  releaseRefresh();
+  await reading;
+  assert.equal(client.session, null);
+  assert.equal(storage.keys("arky_user_session:").length, 0);
+  assert.deepEqual(calls.map((call) => [call.path, call.headers.get("authorization")]), [
+    ["/v1/storefront/user/me", `Bearer ${signedIn.access_token}`],
+    ["/v1/storefront/user/refresh", null],
+    ["/v1/storefront/user/logout", `Bearer ${signedIn.access_token}`],
+  ]);
 });

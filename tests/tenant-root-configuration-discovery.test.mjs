@@ -9,7 +9,7 @@ const OTHER_TENANT_ID = "a0d6f2b8-3e51-4c79-9f24-7b1e5a3c8d60";
 const marketId = "4e8b2d61-7c35-4a09-9f1e-2b6d8a0c3e57";
 
 function tenant() {
-  return createAdmin({ apiUrl: "https://api.example.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" }).tenant;
+  return createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).tenant;
 }
 
 test("market changes use the named tenant, an app-picked id and the version, without routing fields in the body", async (context) => {
@@ -100,7 +100,7 @@ test("exact configuration reads never fall back to a search or a create", async 
 
 test("storefront markets and locations are listed in pages within the named tenant and sales channel, with only the fields the Server knows", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: "next" }));
-  const client = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "configured" });
+  const client = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "configured" });
   for (const owner of ["market", "location"]) {
     assert.deepEqual(await client.tenant[owner].find({ key: "trade", sort_field: "updated_at", limit: 1, cursor: "previous", sort_direction: "asc" }), { items: [], cursor: "next" });
     const call = calls.at(-1);

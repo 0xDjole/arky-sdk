@@ -216,7 +216,7 @@ export type PackageAudience =
   | { type: "everyone" }
   | { type: "package"; package_id: string }
   | { type: "package_offering"; package_offering_id: string }
-  | { type: "user"; user_id: string }
+  | { type: "user"; identity_id: string }
   | { type: "all_companies" }
   | { type: "company"; company_id: string }
   | { type: "company_location"; company_location_id: string };
@@ -609,7 +609,7 @@ export type FindPurchasablePackagesParams = CompanyPartyQuery & {
   tenant_id: string;
   market_id: string;
   sales_channel_id: string;
-  user_id: string;
+  identity_id: string;
 };
 
 export type FindPackageItemsParams = {

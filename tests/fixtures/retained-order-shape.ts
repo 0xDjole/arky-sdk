@@ -32,6 +32,7 @@ const bookingMoney: LineMoney = {
 
 export const typedRetainedOrder: Order = {
   delivery_step: "none",
+  access: "write",
   blocks: [],
   id: "4a2c7c0d-4389-4aae-b3d7-02ff834a024d",
   number: "1001",
@@ -39,9 +40,9 @@ export const typedRetainedOrder: Order = {
   source: {
     type: "cart",
     cart_id: "9f1b6e23-e2ea-4ab9-a1b7-eaaf550ddf41",
-    placed_by: { type: "user", user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", user_session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" },
+    placed_by: { type: "user", identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", user_session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" },
   },
-  user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
+  identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
   contact: { email: { email: "ana@example.test", language: "en" }, name: { first_name: "Ana", last_name: "Buyer" }, phone: null },
   buyer: { type: "user" },
   market_id: "9c1d5e83-4a27-4f60-b8e2-6d3a0f7c1b94",
@@ -81,7 +82,7 @@ export const typedRetainedOrder: Order = {
       booking_service_id: "service",
       booking_resource_id: "resource",
       tenant_location_id: "0d4f6a8c-2e1b-4c3d-9a5e-7f9b1d3c5e7a",
-      user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
+      identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
       interval: { from: bookingFrom, to: bookingTo },
       total_interval: { from: bookingFrom, to: bookingTo },
       capacity_intervals: [{ from: bookingFrom, to: bookingTo }],
@@ -144,7 +145,7 @@ export const typedCompanyLocationOrder: Order = {
   source: {
     type: "cart",
     cart_id: "9f1b6e23-e2ea-4ab9-a1b7-eaaf550ddf41",
-    placed_by: { type: "account", account_id: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f", snapshot: { email: "staff@example.test", credential_type: { type: "session" } } },
+    placed_by: { type: "member", identity_id: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f", snapshot: { email: "staff@example.test", credential_type: { type: "session" } } },
   },
   buyer: {
     type: "company_location",
@@ -157,6 +158,6 @@ export const typedCompanyLocationOrder: Order = {
     payment_option_id: "5b8c1e47-3d29-4a6f-9c15-7e0d2f4a8b31",
     terms: { type: "net", term: 30 },
     due_at: epochMilliseconds(1791462000000),
-    approval: { type: "account", reason: "One-time Net30 for the location" },
+    approval: { type: "member", reason: "One-time Net30 for the location" },
   },
 };

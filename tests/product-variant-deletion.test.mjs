@@ -12,7 +12,7 @@ test("variant discovery forwards combined parent, exact SKU, lifecycle and order
     return new Response(JSON.stringify({ items: [], cursor: "continue-after-stale" }), { headers: { "content-type": "application/json" } });
   };
   try {
-    const api = createAdmin({ apiUrl: "https://api.example.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.productVariant;
+    const api = createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.productVariant;
     const input = { product_id: "product", sku: "a".repeat(255), status: "archived", sort_field: "updated_at", sort_direction: "asc", limit: 200, cursor: "previous" };
     assert.deepEqual(await api.find({ tenant_id: SELECTED_TENANT_ID, ...input }), { items: [], cursor: "continue-after-stale" });
     assert.equal(calls.length, 1);
@@ -37,7 +37,7 @@ test("variant deletion preserves the version and distinguishes accepted deletion
     return new Response(JSON.stringify(status === 404 ? { message: "Not found", error: "GENERAL.NOT_FOUND", status_code: 404, validation_errors: [] } : value), { status, headers: { "content-type": "application/json" } });
   };
   try {
-    const api = createAdmin({ apiUrl: "https://api.example.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.productVariant;
+    const api = createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.productVariant;
     const params = { tenant_id: tenantId, id, expected_updated_at: expected };
     assert.deepEqual(await api.delete(params), value);
     assert.deepEqual(await api.delete(params), value);

@@ -9,7 +9,7 @@ const unitId = "5c9e2a71-8d34-4b06-9f1a-3e7c0b5d2a84";
 const actionId = "7c4e1a93-2d58-4b06-9f3e-5a8c0d2b6e19";
 
 function units() {
-  return createAdmin({ apiUrl: "https://api.example.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.inventoryUnit;
+  return createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.inventoryUnit;
 }
 
 test("individual stock discovery keeps the exact tag case, combined filters and the continuation", async (context) => {
@@ -91,7 +91,7 @@ test("a physical unit is set aside and made available by exact action identity a
 });
 
 test("a written-off unit names where it was lost with its ids flat, and staff find all three losses with status written_off", async (context) => {
-  const actor = { account_id: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f", snapshot: { email: "desk@example.test", credential_type: { type: "session" } } };
+  const actor = { identity_id: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f", snapshot: { email: "desk@example.test", credential_type: { type: "session" } } };
   const lost = { actor, reason: "Not found at count", written_off_at: 1_700_000_000_000 };
   const statuses = [
     { type: "written_off_at_warehouse", tenant_location_id: "location", ...lost },

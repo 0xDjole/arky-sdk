@@ -26,20 +26,20 @@ test("a_token_client_reports_no_session_changes", async (context) => {
   storage.setItem(storageKey, JSON.stringify({ id: ids.session, access_token: "held-access", refresh_token: "held-refresh" }));
   const browser = Object.assign(new EventTarget(), { localStorage: storage });
   installGlobal(context, "window", browser);
-  const calls = recordFetch(context, () => ({ id: ids.account }));
-  const accountToken = `arky_at_${"a".repeat(42)}A`;
-  const client = createAdmin({ apiUrl, accountToken });
+  const calls = recordFetch(context, () => ({ id: ids.member }));
+  const memberToken = `arky_mt_${"a".repeat(42)}A`;
+  const client = createAdmin({ apiUrl, memberToken });
   const sessions = [];
   const unsubscribe = client.onAuthStateChanged((session) => sessions.push(session));
   await Promise.resolve();
   storage.removeItem(storageKey);
   browser.dispatchEvent(Object.assign(new Event("storage"), { storageArea: storage, key: storageKey }));
   browser.dispatchEvent(Object.assign(new Event("arky-admin-session-changed"), { detail: storageKey }));
-  await client.account.getMe();
+  await client.member.getMe();
   assert.equal(client.session, null);
   assert.equal(client.isAuthenticated, true);
   assert.deepEqual(sessions, []);
-  assert.equal(calls[0].headers.get("authorization"), `Bearer ${accountToken}`);
+  assert.equal(calls[0].headers.get("authorization"), `Bearer ${memberToken}`);
   unsubscribe();
 });
 
@@ -77,8 +77,8 @@ test("per-call context is checked, refused on cart calls and refused by Admin", 
   assert.equal(calls.length, 1);
   assert.equal(calls[0].headers.get("x-arky-locale"), "it");
   assert.equal(calls[0].headers.get("authorization"), `Bearer ${visitorToken}`);
-  const admin = createAdmin({ apiUrl: apiUrl, accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
-  await assert.rejects(admin.account.getMe({ locale: "it" }), /storefront request option/);
+  const admin = createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  await assert.rejects(admin.member.getMe({ locale: "it" }), /storefront request option/);
   assert.equal(calls.length, 1);
 });
 

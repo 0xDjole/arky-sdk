@@ -9,6 +9,7 @@ export interface ApiConfig {
 
 export interface StorefrontApiConfig {
   httpClient: HttpClient;
+  ownHttpClient: HttpClient;
   publicHttpClient: HttpClient;
   apiUrl: string;
   tenantId: string;

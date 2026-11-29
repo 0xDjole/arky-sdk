@@ -9,6 +9,10 @@ export interface DeletedResponse {
   deleted: boolean;
 }
 
+export interface RemovedResponse {
+  removed: boolean;
+}
+
 export type SortDirection = "asc" | "desc";
 
 export type LocalizedText = Record<string, string>;
@@ -104,42 +108,43 @@ export interface Money {
   currency: Currency;
 }
 
-export type AccountCredentialType =
+export type MemberCredentialType =
   | { type: "session" }
-  | { type: "account_token"; account_token_id: string };
+  | { type: "member_token"; member_token_id: string };
 
-export interface AccountActorSnapshot {
+export interface MemberActorSnapshot {
   email: string;
-  credential_type: AccountCredentialType;
+  credential_type: MemberCredentialType;
 }
 
-export interface AccountActor {
-  account_id: string;
-  snapshot: AccountActorSnapshot;
+export interface MemberActor {
+  identity_id: string;
+  snapshot: MemberActorSnapshot;
 }
 
 export type Actor =
-  | { type: "user"; user_id: string; user_session_id: string }
-  | ({ type: "account" } & AccountActor)
+  | { type: "user"; identity_id: string; user_session_id: string }
+  | { type: "guardian"; identity_id: string; guardian_identity_id: string; user_session_id: string }
+  | ({ type: "member" } & MemberActor)
   | { type: "assistant"; conversation_message_id: string };
 
 export type CommerceParty =
-  | { type: "user"; user_id: string }
+  | { type: "user"; identity_id: string }
   | { type: "company"; company_id: string }
   | { type: "company_location"; company_location_id: string };
 
 export type CommercePartyQuery =
-  | { user_id?: string; company_id?: never; company_location_id?: never }
-  | { user_id?: never; company_id?: string; company_location_id?: never }
-  | { user_id?: never; company_id?: never; company_location_id?: string };
+  | { identity_id?: string; company_id?: never; company_location_id?: never }
+  | { identity_id?: never; company_id?: string; company_location_id?: never }
+  | { identity_id?: never; company_id?: never; company_location_id?: string };
 
 export type CompanyPartyQuery =
   | { company_id?: string; company_location_id?: never }
   | { company_id?: never; company_location_id?: string };
 
 export type UserAuthenticationSnapshot =
-  | { type: "visitor" }
-  | { type: "signed_in"; authenticated_at: EpochMilliseconds };
+  | { type: "tenant_anonymous_user" }
+  | { type: "tenant_user"; authenticated_at: EpochMilliseconds };
 
 export type ProviderLogin =
   | { type: "tenant"; tenant_provider_id: string }

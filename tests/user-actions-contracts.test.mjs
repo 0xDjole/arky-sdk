@@ -32,7 +32,7 @@ test("Admin reads the typed User Action timeline with only the user filter and i
     {
       id: "a1d5c3e7-2b94-4f60-8e1a-7c3d9b5f2a46",
       tenant_id: ids.tenant,
-      user_id: ids.user,
+      identity_id: ids.user,
       origin: { type: "storefront", user_session_id: ids.session },
       type: { type: "custom", key: "product.view", data: { path: "/products/example" } },
       occurred_at: 1,
@@ -40,7 +40,7 @@ test("Admin reads the typed User Action timeline with only the user filter and i
     {
       id: "c8e2a6f4-1d37-4b95-a0c8-3e5f7d9b1c62",
       tenant_id: ids.tenant,
-      user_id: ids.user,
+      identity_id: ids.user,
       origin: { type: "system" },
       type: { type: "order_placed", order_id: ids.order },
       occurred_at: 2,
@@ -48,7 +48,7 @@ test("Admin reads the typed User Action timeline with only the user filter and i
     {
       id: "e4b7d1a9-3c52-4f86-b0d3-8a6c2e9f5b17",
       tenant_id: ids.tenant,
-      user_id: ids.user,
+      identity_id: ids.user,
       origin: { type: "system" },
       type: { type: "package_member_switched", from_package_id: ids.product, to_package_id: ids.variant },
       occurred_at: 3,
@@ -57,13 +57,13 @@ test("Admin reads the typed User Action timeline with only the user filter and i
   const calls = recordFetch(context, (call) => call.path.endsWith("/actions")
     ? { items: actions, cursor: null }
     : { items: [], cursor: null });
-  const admin = createAdmin({ apiUrl: apiUrl, accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
-  const found = await admin.actions.find({ tenant_id: ids.tenant, user_id: ids.user, limit: 20 });
+  const admin = createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const found = await admin.actions.find({ tenant_id: ids.tenant, identity_id: ids.user, limit: 20 });
   await admin.users.find({ tenant_id: ids.tenant, has_user_action: true });
   assert.deepEqual(found, { items: actions, cursor: null });
   assert.deepEqual(found.items.map((action) => action.type.type), ["custom", "order_placed", "package_member_switched"]);
   assert.deepEqual(calls.map((call) => [call.method, call.href]), [
-    ["GET", `${apiUrl}/v1/tenants/${ids.tenant}/actions?user_id=${ids.user}&limit=20`],
+    ["GET", `${apiUrl}/v1/tenants/${ids.tenant}/actions?identity_id=${ids.user}&limit=20`],
     ["GET", `${apiUrl}/v1/tenants/${ids.tenant}/users?has_user_action=true`],
   ]);
 });
@@ -105,7 +105,7 @@ test("the server records commerce, support and package actions itself, so the st
 test("initialized storefront tracks an action with the visitor session and only its id, key and data, and page views are no action", async (context) => {
   browser();
   const calls = recordFetch(context, () => new Response(null, { status: 204 }));
-  const store = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", sessionStorage: visitorStorage() });
+  const store = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", sessionStorage: visitorStorage() });
   assert.equal(store.actions.pageView, undefined);
   await store.actions.track({ key: "product.view", data: { path: "/products/example" } });
   await store.actions.track({ key: "search" });
@@ -123,8 +123,8 @@ test("initialized storefront tracks an action with the visitor session and only 
 test("the storefront action client forwards no tenant, user or session field from the caller", async (context) => {
   browser();
   const calls = recordFetch(context, () => new Response(null, { status: 204 }));
-  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  await storefront.actions.track({ key: "share", data: { channel: "email" }, tenant_id: ids.otherTenant, user_id: ids.otherUser });
+  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  await storefront.actions.track({ key: "share", data: { channel: "email" }, tenant_id: ids.otherTenant, identity_id: ids.otherUser });
   assert.deepEqual(calls[0].body, { id: actionId, key: "share", data: { channel: "email" } });
 });
 
@@ -140,7 +140,7 @@ test("a tracked action names its id and a retry sends the same id", async (conte
     }
     return new Response(null, { status: 204 });
   });
-  const store = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, createVisitorIdentity: () => ({ user_id: "3a7d9c15-6e24-4b80-9f1c-8d5e2a6b0c47", session_id: "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14" }), createSessionId: () => "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14", createId: () => picks[picked++], createOrderToken: () => `arky_ot_${"F".repeat(42)}A`, apiUrl, locale: "en", sessionStorage: visitorStorage() });
+  const store = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, createVisitorIdentity: () => ({ identity_id: "3a7d9c15-6e24-4b80-9f1c-8d5e2a6b0c47", session_id: "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14" }), createSessionId: () => "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14", createId: () => picks[picked++], createOrderToken: () => `arky_ot_${"F".repeat(42)}A`, apiUrl, locale: "en", sessionStorage: visitorStorage() });
   await assert.rejects(store.actions.track({ key: "share", data: { channel: "email" } }));
   assert.equal(storage.length, 1);
   await store.actions.track({ key: "share", data: { channel: "email" } });

@@ -378,11 +378,11 @@ test("a simulated card setup answers not_confirmed when the post isn't confirmed
   let status = 502;
   const calls = recordFetch(context, () => (status === 204 ? accepted() : jsonResponse({}, status)));
   const mounted = await mountPaymentMethodSetup({ setup, element: target, simulator_texts });
-  await assert.rejects(mounted.confirm({ return_url: "https://shop.example.test/account" }), (error) => error instanceof ArkyError && error.code === "not_confirmed");
+  await assert.rejects(mounted.confirm({ return_url: "https://shop.example.test/member" }), (error) => error instanceof ArkyError && error.code === "not_confirmed");
   const { complete } = outcomeButtons(target);
   assert.equal(complete.disabled, false);
   status = 204;
-  assert.deepEqual(await mounted.confirm({ return_url: "https://shop.example.test/account" }), { type: "completed", setup_intent_id: "seti_arky_3" });
+  assert.deepEqual(await mounted.confirm({ return_url: "https://shop.example.test/member" }), { type: "completed", setup_intent_id: "seti_arky_3" });
   assert.equal(calls.length, 2);
   mounted.destroy();
 });

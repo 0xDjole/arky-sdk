@@ -27,7 +27,7 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ?
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 
 const tenant_id = "56c82765-4f5a-47e9-bd6d-dba7c6354919";
-const admin = createAdmin({ apiUrl: "https://api.example.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+const admin = createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
 const packages: FindPackagesParams = { tenant_id, package_offering_id: "offering", status: { type: "active" }, query: "members", limit: 20, cursor: "opaque" };
 const offerings: FindPackageOfferingsParams = { tenant_id, key: "club", sort_field: "updated_at", limit: 20 };
 const members: FindPackageMembersParams = { tenant_id, package_id: "package", company_location_id: "location", status: "active", limit: 20 };
@@ -51,13 +51,13 @@ export type PackageDiscoveryContracts = [
   Assert<Equal<FindPackagesParams["cursor"], string | null | undefined>>,
   Assert<Equal<FindPackagesParams["status"], PackageStatus | undefined>>,
   Assert<Equal<keyof FindPackageOfferingsParams, "tenant_id" | "key" | "sort_field" | "sort_direction" | "limit" | "cursor">>,
-  Assert<Equal<keyof FindPackageMembersParams, "tenant_id" | "ids" | "user_id" | "company_id" | "company_location_id" | "package_id" | "package_offering_id" | "status" | "renewal_type" | "limit" | "cursor">>,
+  Assert<Equal<keyof FindPackageMembersParams, "tenant_id" | "ids" | "identity_id" | "company_id" | "company_location_id" | "package_id" | "package_offering_id" | "status" | "renewal_type" | "limit" | "cursor">>,
   Assert<Equal<{ tenant_id: string; ids: string[]; status: "active" } extends FindPackageMembersParams ? true : false, false>>,
   Assert<Equal<keyof AssignPackageMemberParams, "tenant_id" | "id" | "package_id" | "subject" | "access_end">>,
   Assert<RequiredField<AssignPackageMemberParams, "id">>,
   Assert<RequiredField<AssignPackageMemberParams, "access_end">>,
   Assert<Equal<AssignPackageMemberParams["subject"], CommerceParty>>,
-  Assert<Equal<CommerceParty, { type: "user"; user_id: string } | { type: "company"; company_id: string } | { type: "company_location"; company_location_id: string }>>,
+  Assert<Equal<CommerceParty, { type: "user"; identity_id: string } | { type: "company"; company_id: string } | { type: "company_location"; company_location_id: string }>>,
   Assert<Equal<Awaited<ReturnType<typeof admin.eshop.package.delete>>, Package>>,
   Assert<Equal<Awaited<ReturnType<typeof admin.eshop.packageOffering.delete>>, DeletedResponse>>,
   Assert<Equal<Awaited<ReturnType<typeof admin.eshop.packageMember.assign>>, PackageMember>>,

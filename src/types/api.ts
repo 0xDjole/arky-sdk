@@ -2,32 +2,48 @@ import type { EpochMilliseconds } from "./time";
 
 export type { AdminRequestOptions, RequestOptions, StorefrontRequestOptions } from "./httpClient";
 
-export type RequestPendingAccountSessionParams =
+export type RequestPendingMemberSessionParams =
   | { session_id: string; email: string; network_id: string; language: string; tenant_id?: undefined }
   | { session_id: string; email: string; tenant_id: string; language: string };
 
-export interface RequestPlatformAccountSessionParams {
+export interface RequestPlatformMemberSessionParams {
   session_id: string;
   email: string;
   language: string;
 }
 
-export interface VerifyPlatformAccountSessionParams {
+export interface VerifyPlatformMemberSessionParams {
   session_id: string;
   code: string;
 }
 
-export type VerifyPendingAccountSessionParams =
+export type VerifyPendingMemberSessionParams =
   | { session_id: string; code: string; network_id: string; tenant_id?: undefined }
   | { session_id: string; code: string; tenant_id: string; network_id?: undefined };
 
-export interface RefreshAccountSessionParams {
+export interface RefreshMemberSessionParams {
   refresh_token: string;
 }
 
-export interface PendingAccountSession {
+export interface PendingMemberSession {
   session_id: string;
   verification_expires_at: EpochMilliseconds;
+}
+
+export interface FindMemberSignInChoicesParams {
+  session_id: string;
+  code: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export type MemberSignInChoice =
+  | { type: "network"; network_id: string; name: string }
+  | { type: "tenant"; tenant_id: string; name: string };
+
+export interface MemberSignInChoices {
+  choices: MemberSignInChoice[];
+  cursor: string | null;
 }
 
 export type VerifySecondFactorParams =

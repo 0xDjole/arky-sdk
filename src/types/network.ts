@@ -1,9 +1,9 @@
-import type { AccountActor, Currency, EmailContact, ProviderEffectError } from "./common";
+import type { MemberActor, Currency, EmailContact, ProviderEffectError, SortDirection } from "./common";
 import type { Days, EpochMilliseconds } from "./time";
-import type { FeatureType, Tenant } from "./tenant";
+import type { FeatureType, Tenant, TenantSearchStatus } from "./tenant";
 import type { NetworkTenantAddresses } from "./notification";
 import type { StripeSecretKeyType } from "./tenantProvider";
-import type { AccountName } from "./account";
+import type { ListedMembershipUser } from "./member";
 import type { NetworkPermissionType, NetworkRolePermission } from "./permission";
 import type { AssistantTool } from "./support";
 
@@ -147,6 +147,16 @@ export interface UpdateNetworkPlanParams {
 export interface DeleteNetworkPlanParams extends DeleteNetworkParams { network_id: string }
 export interface FindNetworkTenantsParams extends FindNetworksParams { network_id: string }
 
+export interface SearchNetworkTenantsParams {
+  network_id: string;
+  query?: string;
+  city?: string;
+  status?: TenantSearchStatus;
+  limit?: number;
+  cursor?: string | null;
+  sort_direction?: SortDirection;
+}
+
 export interface GetNetworkTenantParams { network_id: string; tenant_id: string }
 
 export interface NameNetworkTenantOwnerParams {
@@ -277,8 +287,8 @@ export interface NetworkAccess {
 
 export type NetworkMembershipStatus =
   | { type: "invited"; contact: EmailContact }
-  | { type: "active"; account_id: string }
-  | { type: "disabled"; account_id: string };
+  | { type: "active"; identity_id: string }
+  | { type: "disabled"; identity_id: string };
 
 export type NetworkMembershipEditableStatus = { type: "active" } | { type: "disabled" };
 
@@ -295,18 +305,8 @@ export interface OwnNetworkMembership extends NetworkMembership {
   access: NetworkAccess;
 }
 
-export type NetworkMemberSecondFactor = "on" | "off";
-
-export interface NetworkMemberAccount {
-  id: string;
-  email: string;
-  name: AccountName | null;
-  phone: string | null;
-  second_factor: NetworkMemberSecondFactor;
-}
-
-export interface NetworkMember {
-  account: NetworkMemberAccount | null;
+export interface ListedNetworkMembership {
+  user: ListedMembershipUser | null;
   membership: NetworkMembership;
 }
 
@@ -315,7 +315,7 @@ export interface TenantAgreement {
   network_id: string;
   tenant_id: string;
   document: string;
-  accepted_by: AccountActor;
+  accepted_by: MemberActor;
   accepted_at: EpochMilliseconds;
 }
 
@@ -360,7 +360,7 @@ export interface ChangeNetworkMemberStatusParams {
   expected_updated_at: EpochMilliseconds;
   status: NetworkMembershipEditableStatus;
 }
-export interface RemoveNetworkMemberParams { network_id: string; id: string; expected_updated_at: EpochMilliseconds }
+export interface DeleteNetworkMemberParams { network_id: string; id: string; expected_updated_at: EpochMilliseconds }
 export interface GetOwnNetworkMembershipParams { network_id: string }
 export interface ResetNetworkMemberSecondFactorParams { network_id: string; id: string }
 export interface AcceptNetworkInviteParams { network_id: string; expected_updated_at: EpochMilliseconds }

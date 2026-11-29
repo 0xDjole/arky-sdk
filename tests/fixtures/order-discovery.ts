@@ -56,7 +56,7 @@ export type OrderDiscoveryContracts = [
   Assert<Equal<keyof OrderBookingItemTakenRow, "type" | "tenant_id" | "tenant_location_id" | "interval" | "total_interval" | "resources">>,
   Assert<Equal<OrderBookingItemTakenRow["resources"], OrderBookingItemTakenResource[]>>,
   Assert<Equal<OrderBookingItemTakenResource, { booking_resource_id: string; interval: TimeRange; capacity_intervals: TimeRange[] }>>,
-  Assert<Missing<OrderBookingItemTakenRow, "order_id" | "user_id" | "contact" | "line" | "live_invoice">>,
+  Assert<Missing<OrderBookingItemTakenRow, "order_id" | "identity_id" | "contact" | "line" | "live_invoice">>,
   Assert<Equal<Awaited<ReturnType<AdminOrders["findBookingReminders"]>>, OrderBookingLineReminder[]>>,
   Assert<Equal<OrderBookingLineReminder["result"], ReminderResult | null>>,
   Assert<Equal<OrderBookingLineReminder["sent_at"], EpochMilliseconds | null>>,
@@ -84,7 +84,7 @@ export type OrderDiscoveryContracts = [
   Assert<Equal<{ tenant_id: string; ids: string[]; query: string } extends FindOrdersParams ? true : false, false>>,
   Assert<Equal<{ tenant_id: string; ids: string[]; limit: number } extends FindOrdersParams ? true : false, false>>,
   Assert<Missing<StorefrontFindOrdersParams, "ids">>,
-  Assert<Missing<StorefrontFindOrdersParams, "tenant_id" | "user_id" | "subscription_id" | "package_member_id" | "package_member_ids">>,
+  Assert<Missing<StorefrontFindOrdersParams, "tenant_id" | "identity_id" | "subscription_id" | "package_member_id" | "package_member_ids">>,
   Assert<Equal<NonNullable<Parameters<StorefrontOrders["find"]>[0]>, StorefrontFindOrdersParams>>,
 ];
 

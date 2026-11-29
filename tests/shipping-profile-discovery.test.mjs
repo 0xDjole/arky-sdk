@@ -15,7 +15,7 @@ test("shipping profile discovery forwards exact-key filters, ordering and empty-
     return response({ items: [], cursor: "continue-after-stale" });
   };
   try {
-    const api = createAdmin({ apiUrl: "https://api.example.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" }).tenant.shippingProfile;
+    const api = createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).tenant.shippingProfile;
     const query = { key: "a".repeat(255), sort_field: "updated_at", sort_direction: "asc", limit: 20, cursor: "previous" };
     const signal = new AbortController().signal;
     assert.deepEqual(await api.find({ tenant_id: otherTenant, ...query }, { signal }), { items: [], cursor: "continue-after-stale" });
@@ -32,7 +32,7 @@ test("shipping profile exact-key lookup does not list or create and preserves se
   const calls = [];
   globalThis.fetch = async (url, init) => { calls.push({ url: new URL(url), init }); return response(profile); };
   try {
-    const api = createAdmin({ apiUrl: "https://api.example.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" }).tenant.shippingProfile;
+    const api = createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).tenant.shippingProfile;
     assert.deepEqual(await api.getByKey({ tenant_id: otherTenant, key: "one/segment?only" }), profile);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].url.pathname, `/v1/tenants/${otherTenant}/shipping-profiles/by-key/one%2Fsegment%3Fonly`);

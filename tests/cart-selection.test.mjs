@@ -25,7 +25,7 @@ const selectionPrefix = "arky:selected-cart:v3:";
 const tokenPrefix = "arky:cart-token:v1:";
 
 function client(storage, options = {}) {
-  return createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "bih", sessionStorage: storage, ...options });
+  return createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "bih", sessionStorage: storage, ...options });
 }
 
 function created(cart, token = `recovery-${cart.id}`) {
@@ -142,7 +142,7 @@ test("the selection belongs to the market and the tenant and sales channel it wa
   const calls = recordFetch(context, (call) => store.respond(call));
   await client(storage).eshop.cart.create({ id: ids.cart, buyer: userBuyer, package_id: ids.package });
   assert.equal(await client(storage, { market: "ita" }).eshop.cart.getCurrent({ buyer: userBuyer, package_id: ids.package }), null);
-  const otherStorefront = createStorefront(otherStorefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "bih", sessionStorage: storage });
+  const otherStorefront = createStorefront(otherStorefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "bih", sessionStorage: storage });
   assert.equal(await otherStorefront.eshop.cart.getCurrent({ buyer: userBuyer, package_id: ids.package }), null);
   assert.equal(calls.length, 1);
   assert.equal((await client(storage).eshop.cart.getCurrent({ buyer: userBuyer, package_id: ids.package })).id, ids.cart);
@@ -202,7 +202,7 @@ test("a_cart_of_another_market_is_released", async (context) => {
 
 test("a created cart for another user, buyer or package, or with another id, is never selected", async (context) => {
   for (const [answer, message] of [
-    [cartRecord({ user_id: ids.otherUser }), /does not belong/],
+    [cartRecord({ identity_id: ids.otherUser }), /does not belong/],
     [cartRecord({ buyer: locationA }), /does not belong/],
     [cartRecord({ buyer: companyBuyer }), /does not belong/],
     [cartRecord({ package_id: ids.otherPackage }), /different package/],
@@ -367,7 +367,7 @@ test("a visitor who signs in as an existing user lands on the cart the server me
   const storage = visitorStorage(ids.user, ids.session);
   const guestLine = { type: "product", id: ids.line, variant_id: ids.variant, quantity: 1, form_submission_id: null, price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price } };
   const store = carts();
-  const target = cartRecord({ id: ids.otherCart, user_id: ids.otherUser, line_items: [guestLine] });
+  const target = cartRecord({ id: ids.otherCart, identity_id: ids.otherUser, line_items: [guestLine] });
   const calls = recordFetch(context, (call) => {
     if (call.path === `/v1/storefront/carts/${ids.cart}/product-items`) {
       const cart = { ...store.records.get(ids.cart), line_items: [guestLine], updated_at: 2 };
@@ -375,7 +375,7 @@ test("a visitor who signs in as an existing user lands on the cart the server me
       return cart;
     }
     if (call.path === "/v1/storefront/user/request-code") {
-      return { user: sessionResult().user, session: { id: ids.session, user_id: ids.user }, code: { issued_at: 1, expires_at: 2 } };
+      return { user: sessionResult().user, session: { id: ids.session, identity_id: ids.user }, code: { issued_at: 1, expires_at: 2 } };
     }
     if (call.path === "/v1/storefront/user/verify") {
       store.records.set(ids.cart, { ...store.records.get(ids.cart), status: { type: "merged", target_cart_id: ids.otherCart } });
@@ -397,7 +397,7 @@ test("a visitor who signs in as an existing user lands on the cart the server me
   const signInLinks = storage.keys("arky:cart-sign-in:v1:");
   assert.equal(signInLinks.length, 1);
   assert.ok(signInLinks[0].endsWith(`:${ids.otherUser}`));
-  assert.deepEqual(JSON.parse(storage.getItem(signInLinks[0])), { version: 1, from_user_id: ids.user });
+  assert.deepEqual(JSON.parse(storage.getItem(signInLinks[0])), { version: 1, from_identity_id: ids.user });
 
   const before = calls.length;
   const landed = await storefront.eshop.cart.getCurrent({ buyer: userBuyer, package_id: ids.package });
@@ -429,11 +429,11 @@ test("an explicit new cart after sign-in is kept instead of being replaced by a 
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/storefront/user/verify") {
       store.records.set(ids.cart, { ...store.records.get(ids.cart), status: { type: "merged", target_cart_id: ids.otherCart } });
-      store.records.set(ids.otherCart, cartRecord({ id: ids.otherCart, user_id: ids.otherUser }));
+      store.records.set(ids.otherCart, cartRecord({ id: ids.otherCart, identity_id: ids.otherUser }));
       return sessionResult(ids.otherUser, emailSession(ids.otherUser, ids.otherSession));
     }
     if (call.method === "POST" && call.path === "/v1/storefront/carts") {
-      const cart = cartRecord({ id: call.body.id, user_id: call.body.id === ids.cart ? ids.user : ids.otherUser });
+      const cart = cartRecord({ id: call.body.id, identity_id: call.body.id === ids.cart ? ids.user : ids.otherUser });
       store.records.set(cart.id, cart);
       return created(cart);
     }
@@ -455,7 +455,7 @@ test("a merged guest cart is never followed into a cart the signed-in user does 
   recordFetch(context, (call) => {
     if (call.path === "/v1/storefront/user/verify") {
       store.records.set(ids.cart, { ...store.records.get(ids.cart), status: { type: "merged", target_cart_id: ids.otherCart } });
-      store.records.set(ids.otherCart, cartRecord({ id: ids.otherCart, user_id: ids.thirdCart }));
+      store.records.set(ids.otherCart, cartRecord({ id: ids.otherCart, identity_id: ids.thirdCart }));
       return sessionResult(ids.otherUser, emailSession(ids.otherUser, ids.otherSession));
     }
     return store.respond(call);
@@ -490,7 +490,7 @@ test("a reordered cart is built in the package the reorder names, becomes its se
 test("a reorder that answers another cart, another user's cart or a cart in another package is never selected", async (context) => {
   for (const [cart, message] of [
     [cartRecord({ id: ids.thirdCart }), /reorder returned a different cart/],
-    [cartRecord({ id: ids.otherCart, user_id: ids.otherUser }), /does not belong/],
+    [cartRecord({ id: ids.otherCart, identity_id: ids.otherUser }), /does not belong/],
     [cartRecord({ id: ids.otherCart, package_id: ids.otherPackage }), /different package/],
     [cartRecord({ id: ids.otherCart, market_id: ids.tenant }), /different market/],
   ]) {
@@ -504,7 +504,7 @@ test("a reorder that answers another cart, another user's cart or a cart in anot
 
 test("selection needs request-local storage: a server-side client cannot create or reorder, and with no session reads no selection", async (context) => {
   const calls = recordFetch(context, () => { throw new Error("no request expected"); });
-  const serverSide = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "bih" });
+  const serverSide = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "bih" });
   await assert.rejects(serverSide.eshop.cart.create({ id: ids.cart, buyer: userBuyer, package_id: ids.package }), /request-local sessionStorage/);
   await assert.rejects(serverSide.eshop.cart.reorder({ id: ids.cart, order_id: ids.order, buyer: userBuyer, package_id: ids.package }), /request-local sessionStorage/);
   assert.equal(await serverSide.eshop.cart.getCurrent({ package_id: ids.package }), null);

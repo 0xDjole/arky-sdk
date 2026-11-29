@@ -18,7 +18,7 @@ export type PortalReadContracts = [
   Assert<Equal<keyof StorefrontFormSubmissionListItem, "id" | "form_id" | "form_key" | "language" | "answers" | "stage_id" | "created_at" | "updated_at">>,
   Assert<Assignable<StorefrontFormSubmissionListItem, StorefrontFormSubmission>>,
   Assert<Equal<StorefrontFormSubmissionListItem["form_key"], string>>,
-  Assert<Missing<StorefrontFormSubmissionListItem, "user_id" | "source" | "email_contact" | "stage_history" | "snapshot">>,
+  Assert<Missing<StorefrontFormSubmissionListItem, "identity_id" | "source" | "email_contact" | "stage_history" | "snapshot">>,
   Assert<Equal<keyof FindStorefrontFormSubmissionsParams, "limit" | "cursor">>,
   Assert<Equal<Awaited<ReturnType<StorefrontForms["findSubmissions"]>>, PaginatedResponse<StorefrontFormSubmissionListItem>>>,
   Assert<Equal<Awaited<ReturnType<TenantForms["findSubmissions"]>>, PaginatedResponse<StorefrontFormSubmissionListItem>>>,

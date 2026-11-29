@@ -10,7 +10,7 @@ const FORM_ID = ids.form;
 const SUBMISSION_ID = ids.submission;
 
 function admin() {
-  return createAdmin({ apiUrl: "https://forms.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: "https://forms.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 function submissionOf(call) {
@@ -22,7 +22,6 @@ const intake = {
   id: FORM_ID,
   tenant_id: TENANT_ID,
   key: "intake",
-  type: "private",
   questions: [
     { id: "q-answer", key: "answer", type: "text", required: true, label: { type: "shown", text: { en: "Answer" } }, min_length: null, max_length: null, pattern: null },
     { id: "q-topic", key: "topic", type: "select_one", required: false, label: { type: "hidden" }, options: [{ key: "sales", label: { en: "Sales" } }] },
@@ -32,12 +31,13 @@ const intake = {
   created_at: 1,
   updated_at: 1,
   questions_updated_at: 1,
+  access: "write",
 };
 
 test("Form discovery keeps native filters, nullable continuations and exact id batches", async (context) => {
   const calls = recordFetch(context, (_call, count) => ({ items: [], cursor: count === 1 ? "form:+/=" : null }));
   const api = admin().forms;
-  const filters = { key: "intake", query: "intake", type: "public", status: "closed", limit: 0, sort_field: "key", sort_direction: "asc", created_at_from: 0, created_at_to: 3 };
+  const filters = { key: "intake", query: "intake", status: "closed", limit: 0, sort_field: "key", sort_direction: "asc", created_at_from: 0, created_at_to: 3 };
   const page = await api.find({ tenant_id: TENANT_ID, ...filters });
   assert.equal(page.cursor, "form:+/=");
   await api.find({ tenant_id: TENANT_ID, ...filters, cursor: page.cursor });
@@ -59,7 +59,7 @@ test("Form discovery keeps native filters, nullable continuations and exact id b
 test("Form writes carry the app-picked id, typed questions and stages, and the version", async (context) => {
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? { deleted: true } : intake);
   const api = admin().forms;
-  const create = { id: FORM_ID, key: "intake", type: "private", questions: intake.questions, stages: intake.stages };
+  const create = { id: FORM_ID, key: "intake", questions: intake.questions, stages: intake.stages };
   assert.deepEqual(await api.create({ tenant_id: TENANT_ID, ...create }), intake);
   await api.update({ tenant_id: TENANT_ID, id: FORM_ID, expected_updated_at: 1, status: { type: "closed" } });
   await api.get({ tenant_id: TENANT_ID, id: FORM_ID });
@@ -80,20 +80,20 @@ test("submission discovery reads every form or one form and sends the select fil
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
   const api = admin().forms;
   const select = [{ question_id: "q-topic", option_keys: ["sales"] }];
-  const filters = { form_ids: [FORM_ID], user_id: ids.user, stage: "new", select, query: "answer", sort_field: "created_at", sort_direction: "asc", limit: 1, created_at_from: 0, cursor: "sub:+/=" };
+  const filters = { form_ids: [FORM_ID], identity_id: ids.user, stage: "new", select, query: "answer", sort_field: "created_at", sort_direction: "asc", limit: 1, created_at_from: 0, cursor: "sub:+/=" };
   await api.findSubmissions({ tenant_id: TENANT_ID, ...filters });
   await api.findSubmissions({ tenant_id: TENANT_ID, form_id: FORM_ID, select });
   await api.findSubmissions({ tenant_id: TENANT_ID, form_id: FORM_ID, stage: "none" });
   assert.equal(calls[0].path, `/v1/tenants/${TENANT_ID}/forms/submissions`);
   assert.deepEqual(JSON.parse(calls[0].query.form_ids), [FORM_ID]);
   assert.deepEqual(JSON.parse(calls[0].query.select), select);
-  assert.equal(calls[0].query.user_id, ids.user);
+  assert.equal(calls[0].query.identity_id, ids.user);
   assert.equal(calls[0].query.cursor, "sub:+/=");
   assert.equal(calls[0].query.created_at_from, "0");
   assert.equal(calls[0].query.stage, "new");
   assert.equal("stage_id" in calls[0].query, false);
   assert.deepEqual(calls[2].query, { form_id: FORM_ID, stage: "none" });
-  for (const removed of ["company_id", "assignee_account_id"]) assert.equal(removed in calls[0].query, false, removed);
+  for (const removed of ["company_id", "assignee_identity_id"]) assert.equal(removed in calls[0].query, false, removed);
   assert.ok(calls.every((call) => call.path === `/v1/tenants/${TENANT_ID}/forms/submissions`), "every submission list reads the one tenant route");
   assert.deepEqual(Object.keys(calls[1].query).sort(), ["form_id", "select"]);
   assert.equal(calls[1].query.form_id, FORM_ID);
@@ -105,7 +105,7 @@ test("storefront submit with the loaded form keeps the caller's id and answers a
     if (++submissions === 1) throw new TypeError("response lost");
     return { id: SUBMISSION_ID, form_id: FORM_ID, language: "en", answers: [], stage_id: "new", created_at: 2, updated_at: 2 };
   });
-  const store = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", sessionStorage: visitorStorage() });
+  const store = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", sessionStorage: visitorStorage() });
   const request = { id: SUBMISSION_ID, form: intake, language: "en", values: { answer: "kept" } };
   await assert.rejects(store.forms.submit(request), /response lost/);
   const answer = await store.forms.submit(request);
@@ -125,7 +125,7 @@ test("storefront submit with the loaded form keeps the caller's id and answers a
 
 test("a submission against a form that changed since it loaded is refused as FORM_CHANGED without a hidden reload or resubmission", async (context) => {
   const calls = recordFetch(context, () => Response.json({ message: "The form changed; reload it", error: "FORM_SUBMISSION.FORM_CHANGED", status_code: 409, validation_errors: [] }, { status: 409 }));
-  const store = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", sessionStorage: visitorStorage() });
+  const store = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", sessionStorage: visitorStorage() });
   const loaded = { ...intake, questions_updated_at: 7, updated_at: 8 };
   await assert.rejects(store.forms.submit({ id: SUBMISSION_ID, form: loaded, language: "en", values: { answer: "Kept" } }), (error) => {
     assert.equal(error.code, "FORM_SUBMISSION.FORM_CHANGED");
@@ -140,7 +140,7 @@ test("a submission against a form that changed since it loaded is refused as FOR
 
 test("a refused submission whose answers don't fit the form propagates its field errors without a resubmission", async (context) => {
   const calls = recordFetch(context, () => Response.json({ message: "The answers don't fit the form", error: "FORM_SUBMISSION.INVALID_INPUT", status_code: 400, validation_errors: [{ field: "answers[0].question_id", error: "FORM_SUBMISSION.UNKNOWN_QUESTION" }] }, { status: 400 }));
-  const store = initialize(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", sessionStorage: visitorStorage() });
+  const store = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", sessionStorage: visitorStorage() });
   await assert.rejects(store.forms.submit({ id: SUBMISSION_ID, form: intake, language: "en", values: { answer: "Kept" } }), (error) => {
     assert.equal(error.code, "FORM_SUBMISSION.INVALID_INPUT");
     assert.equal(error.statusCode, 400);
@@ -159,7 +159,7 @@ test("staff submission work uses exact stage, file, note and deletion routes and
   for (const removed of ["processSubmission", "assignSubmission", "setSubmissionCompany"]) assert.equal(removed in api, false, removed);
   const file = new File(["%PDF"], "brief.pdf", { type: "application/pdf" });
   await api.createSubmission({
-    tenant_id: TENANT_ID, form_id: FORM_ID, id: SUBMISSION_ID, user_id: ids.user, language: "en",
+    tenant_id: TENANT_ID, form_id: FORM_ID, id: SUBMISSION_ID, identity_id: ids.user, language: "en",
     answers: [
       { type: "text", question_id: "q-answer", key: "answer", value: "Called" },
       { type: "file", question_id: "q-files", key: "files", files: [file] },
@@ -182,7 +182,7 @@ test("staff submission work uses exact stage, file, note and deletion routes and
   ]);
   assert.deepEqual(submissionOf(calls[0]), {
     id: SUBMISSION_ID,
-    user_id: ids.user,
+    identity_id: ids.user,
     language: "en",
     answers: [
       { type: "text", question_id: "q-answer", key: "answer", value: "Called" },
@@ -195,7 +195,7 @@ test("staff submission work uses exact stage, file, note and deletion routes and
   assert.deepEqual(calls[1].body, { expected_stage: { type: "at", stage_id: "new", changed_at: 5 }, to_stage_id: "won", note: { id: noteId, body: "Signed" } });
   assert.deepEqual(calls[3].body, { id: noteId, body: "Called back" });
   await assert.rejects(async () => api.changeSubmissionStage({ tenant_id: TENANT_ID, form_id: FORM_ID, id: SUBMISSION_ID, expected_stage: { type: "none" }, to_stage_id: "won", note: { id: "note-1", body: "x" } }), TypeError);
-  await assert.rejects(async () => api.createSubmission({ tenant_id: TENANT_ID, form_id: FORM_ID, id: "submission-1", user_id: ids.user, language: "en", answers: [] }), TypeError);
+  await assert.rejects(async () => api.createSubmission({ tenant_id: TENANT_ID, form_id: FORM_ID, id: "submission-1", identity_id: ids.user, language: "en", answers: [] }), TypeError);
   await assert.rejects(async () => api.notes.create({ tenant_id: TENANT_ID, form_id: FORM_ID, form_submission_id: SUBMISSION_ID, id: "note-1", body: "x" }), TypeError);
   assert.equal(calls.length, 6);
 });
@@ -235,8 +235,8 @@ test("a staff submission read carries the email contact the Server derived from 
     id: SUBMISSION_ID,
     form_id: FORM_ID,
     tenant_id: TENANT_ID,
-    user_id: ids.user,
-    source: { type: "account", actor: { account_id: ids.account, snapshot: { email: "staff@example.test", credential_type: { type: "session" } } } },
+    identity_id: ids.user,
+    source: { type: "member", actor: { identity_id: ids.member, snapshot: { email: "staff@example.test", credential_type: { type: "session" } } } },
     language: "bs",
     email_contact: { email: "buyer@example.test", language: "bs" },
     snapshot: { form_key: "intake", questions: [], options: [] },
@@ -245,18 +245,19 @@ test("a staff submission read carries the email contact the Server derived from 
     stage_history: [],
     created_at: 1,
     updated_at: 1,
+    access: "read",
   };
   const calls = recordFetch(context, () => submission);
   const read = await admin().forms.getSubmission({ tenant_id: TENANT_ID, form_id: FORM_ID, id: SUBMISSION_ID });
   assert.deepEqual(read.email_contact, { email: "buyer@example.test", language: "bs" });
-  for (const removed of ["company_id", "assignee_account_id"]) assert.equal(removed in read, false, removed);
+  for (const removed of ["company_id", "assignee_identity_id"]) assert.equal(removed in read, false, removed);
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [["GET", `/v1/tenants/${TENANT_ID}/forms/${FORM_ID}/submissions/${SUBMISSION_ID}`]]);
 });
 
 test("an empty file answer is refused before any upload, and the Server's configured limits decide every larger or longer file list", async (context) => {
   const calls = recordFetch(context, () => ({ id: SUBMISSION_ID }));
   const api = admin().forms;
-  const answer = (files) => ({ tenant_id: TENANT_ID, form_id: FORM_ID, id: SUBMISSION_ID, user_id: ids.user, language: "en", answers: [{ type: "file", question_id: "q", key: "files", files }] });
+  const answer = (files) => ({ tenant_id: TENANT_ID, form_id: FORM_ID, id: SUBMISSION_ID, identity_id: ids.user, language: "en", answers: [{ type: "file", question_id: "q", key: "files", files }] });
   await assert.rejects(async () => api.createSubmission(answer([new File([], "empty.pdf")])), (error) => error.code === "file_size" && /is empty/.test(error.message));
   await assert.rejects(async () => api.createSubmission(answer([new File(["x"], "kept.pdf"), new File([], "empty.pdf")])), /The file 'empty.pdf' is empty/);
   assert.equal(calls.length, 0);
@@ -287,7 +288,7 @@ test("a file list over the Server's configured limits comes back as the Server's
   ];
   const calls = recordFetch(context, () => refusals.shift());
   const api = admin().forms;
-  const answer = (files) => ({ tenant_id: TENANT_ID, form_id: FORM_ID, id: SUBMISSION_ID, user_id: ids.user, language: "en", answers: [{ type: "file", question_id: "q", key: "files", files }] });
+  const answer = (files) => ({ tenant_id: TENANT_ID, form_id: FORM_ID, id: SUBMISSION_ID, identity_id: ids.user, language: "en", answers: [{ type: "file", question_id: "q", key: "files", files }] });
   const expected = [[413, "FORM_SUBMISSION.FILE_TOO_LARGE"], [409, "FORM_SUBMISSION.TOO_MANY_FILES"], [413, "GENERAL.PAYLOAD_TOO_LARGE"]];
   for (const [statusCode, code] of expected) {
     await assert.rejects(async () => api.createSubmission(answer([new File(["x"], "a.pdf")])), (error) => error.statusCode === statusCode && error.code === code);
@@ -301,7 +302,7 @@ test("a staff submission leaves out whitespace-only text, empty choices and empt
     tenant_id: TENANT_ID,
     form_id: FORM_ID,
     id: SUBMISSION_ID,
-    user_id: ids.user,
+    identity_id: ids.user,
     language: "en",
     answers: [
       { type: "text", question_id: "q-answer", key: "answer", value: "  " },
@@ -312,7 +313,7 @@ test("a staff submission leaves out whitespace-only text, empty choices and empt
   });
   assert.deepEqual(submissionOf(calls[0]), {
     id: SUBMISSION_ID,
-    user_id: ids.user,
+    identity_id: ids.user,
     language: "en",
     answers: [{ type: "boolean", question_id: "q-member", key: "member", value: false }],
   });

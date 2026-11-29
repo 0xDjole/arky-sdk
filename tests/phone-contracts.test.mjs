@@ -9,7 +9,7 @@ const lineId = "8c2e6a14-7d39-4b05-9e1f-3a5c7b9d1f28";
 const sender = { type: "name", name: "Clinic" };
 
 function admin() {
-  return createAdmin({ apiUrl: "https://phone.example.test", accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: "https://phone.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 test("a tenant's own and its network's Twilio logins carry the SMS sender, and later changes name the login's version", async (context) => {

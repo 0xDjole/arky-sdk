@@ -568,7 +568,7 @@ export type FindPackageMembersBySearchParams = CommercePartyQuery & {
 export interface FindPackageMembersByIdsParams {
   tenant_id: string;
   ids: string[];
-  user_id?: never;
+  identity_id?: never;
   company_id?: never;
   company_location_id?: never;
   package_id?: never;

@@ -12,7 +12,7 @@ const sessionId = "7f2a5c90-1d64-4e38-b9a7-0c3e8f6d2b15";
 const pendingSessionId = "3c8e1a64-7b29-4d05-9f3e-2a6c8b0d4e17";
 
 function admin() {
-  return createAdmin({ apiUrl: baseUrl, accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: baseUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 function issued(overrides = {}) {
@@ -62,12 +62,12 @@ test("email and webhook histories use distinct routes and preserve their public 
   assert.equal("stop" in client.notification.outgoingMessage, false);
 });
 
-test("admin code login activates the same pending Account Session and remembers the email it was asked for", async (context) => {
+test("admin code login activates the same pending member session and remembers the email it was asked for", async (context) => {
   const responses = [{ session_id: pendingSessionId, verification_expires_at: 900 }, issued()];
   const calls = recordFetch(context, () => responses.shift());
   const client = createAdmin({ apiUrl: baseUrl });
-  const pending = await client.account.auth.requestCode({ session_id: pendingSessionId, email: "operator@example.test", network_id: ids.network, language: "bs" });
-  const verified = await client.account.auth.verify({ session_id: pending.session_id, network_id: ids.network, code: "123456" });
+  const pending = await client.member.auth.requestCode({ session_id: pendingSessionId, email: "operator@example.test", network_id: ids.network, language: "bs" });
+  const verified = await client.member.auth.verify({ session_id: pending.session_id, network_id: ids.network, code: "123456" });
   assert.equal(verified.id, sessionId);
   assert.equal("scope" in verified, false);
   assert.deepEqual(client.session, { id: sessionId, email: "operator@example.test" });
@@ -78,12 +78,12 @@ test("admin code login activates the same pending Account Session and remembers 
   ]);
 });
 
-test("platform sign-in sends its own code and verify bodies and keeps the verified Account Session", async (context) => {
+test("platform sign-in sends its own code and verify bodies and keeps the verified member session", async (context) => {
   const responses = [{ session_id: pendingSessionId, verification_expires_at: 900 }, issued()];
   const calls = recordFetch(context, () => responses.shift());
   const client = createAdmin({ apiUrl: baseUrl });
-  const pending = await client.account.auth.requestPlatformCode({ session_id: pendingSessionId, email: "platform@example.test", language: "en" });
-  const verified = await client.account.auth.verifyPlatform({ session_id: pending.session_id, code: "123456" });
+  const pending = await client.member.auth.requestPlatformCode({ session_id: pendingSessionId, email: "platform@example.test", language: "en" });
+  const verified = await client.member.auth.verifyPlatform({ session_id: pending.session_id, code: "123456" });
   assert.equal(verified.id, sessionId);
   assert.deepEqual(client.session, { id: sessionId, email: "platform@example.test" });
   assert.equal(client.isAuthenticated, true);
@@ -91,33 +91,33 @@ test("platform sign-in sends its own code and verify bodies and keeps the verifi
     ["POST", `${baseUrl}/v1/platform/auth/code`, { session_id: pendingSessionId, email: "platform@example.test", language: "en" }],
     ["POST", `${baseUrl}/v1/platform/auth/verify`, { session_id: pendingSessionId, code: "123456" }],
   ]);
-  await assert.rejects(async () => client.account.auth.requestPlatformCode({ session_id: "pending", email: "platform@example.test", language: "en" }), TypeError);
+  await assert.rejects(async () => client.member.auth.requestPlatformCode({ session_id: "pending", email: "platform@example.test", language: "en" }), TypeError);
   assert.equal(calls.length, 2);
 });
 
-test("Tenant invitation login names its Tenant and wraps the platform-wide pending Account Session", async (context) => {
+test("Tenant invitation login names its Tenant and wraps the platform-wide pending member session", async (context) => {
   const responses = [{ session_id: pendingSessionId, verification_expires_at: 900 }, issued({ id: "0b8e4d27-5f13-4a69-9c2e-7d1a6f3b8e40" })];
   const calls = recordFetch(context, () => responses.shift());
   const client = createAdmin({ apiUrl: baseUrl });
-  const pending = await client.account.auth.requestCode({ session_id: pendingSessionId, email: "invitee@example.test", tenant_id: otherTenantId, language: "bs" });
-  const verified = await client.account.auth.verify({ session_id: pending.session_id, code: "123456", tenant_id: otherTenantId });
+  const pending = await client.member.auth.requestCode({ session_id: pendingSessionId, email: "invitee@example.test", tenant_id: otherTenantId, language: "bs" });
+  const verified = await client.member.auth.verify({ session_id: pending.session_id, code: "123456", tenant_id: otherTenantId });
   assert.equal(verified.id, "0b8e4d27-5f13-4a69-9c2e-7d1a6f3b8e40");
-  await assert.rejects(async () => client.account.auth.requestCode({ session_id: pendingSessionId, email: "invitee@example.test", tenant_id: "tenant-invitation-contract", language: "bs" }), TypeError);
-  await assert.rejects(async () => client.account.auth.verify({ session_id: "pending", code: "123456", tenant_id: "" }), TypeError);
+  await assert.rejects(async () => client.member.auth.requestCode({ session_id: pendingSessionId, email: "invitee@example.test", tenant_id: "tenant-invitation-contract", language: "bs" }), TypeError);
+  await assert.rejects(async () => client.member.auth.verify({ session_id: "pending", code: "123456", tenant_id: "" }), TypeError);
   assert.deepEqual(calls.map((call) => [call.method, call.href, call.body]), [
     ["POST", `${baseUrl}/v1/tenants/${otherTenantId}/auth/code`, { session_id: pendingSessionId, email: "invitee@example.test", language: "bs" }],
     ["POST", `${baseUrl}/v1/tenants/${otherTenantId}/auth/verify`, { session_id: pendingSessionId, code: "123456" }],
   ]);
 });
 
-test("admin refresh rotates only the current Account Session", async (context) => {
+test("admin refresh rotates only the current member session", async (context) => {
   const responses = [issued({ access_token: "access-previous", refresh_token: "refresh-previous" }), issued({ access_token: "access-rotated", refresh_token: "refresh-rotated", updated_at: 1000 })];
   const calls = recordFetch(context, () => responses.shift());
   const client = createAdmin({ apiUrl: baseUrl });
-  await client.account.auth.verify({ session_id: "pending-session", code: "123456", tenant_id: tenantId });
-  await assert.rejects(client.account.auth.refresh({ refresh_token: "refresh-unknown" }), /Account session changed/);
+  await client.member.auth.verify({ session_id: "pending-session", code: "123456", tenant_id: tenantId });
+  await assert.rejects(client.member.auth.refresh({ refresh_token: "refresh-unknown" }), /member session changed/);
   assert.equal(calls.length, 1);
-  const result = await client.account.auth.refresh({ refresh_token: "refresh-previous" });
+  const result = await client.member.auth.refresh({ refresh_token: "refresh-previous" });
   assert.equal(result.access_token, "access-rotated");
   assert.equal(result.authenticated_at, 20);
   assert.deepEqual(client.session, { id: sessionId, email: undefined });
@@ -141,7 +141,7 @@ test("request errors keep the server response and read its snake_case status and
   let errorContext;
   recordFetch(context, () => jsonResponse(response, 400));
   await assert.rejects(
-    admin().account.auth.requestCode({ session_id: pendingSessionId, email: "invalid", network_id: ids.network, language: "en" }, { onError: (failure) => { errorContext = failure; } }),
+    admin().member.auth.requestCode({ session_id: pendingSessionId, email: "invalid", network_id: ids.network, language: "en" }, { onError: (failure) => { errorContext = failure; } }),
     (error) => {
       assert.equal(error.name, "ApiError");
       assert.equal(error.message, response.message);
@@ -165,7 +165,7 @@ test("a field error keeps the Server's own text and the SDK invents no code for 
     validation_errors: [{ field: "email", error: "" }],
   };
   recordFetch(context, () => jsonResponse(response, 400));
-  await assert.rejects(admin().account.auth.requestCode({ session_id: pendingSessionId, email: "invalid", network_id: ids.network, language: "en" }), (error) => {
+  await assert.rejects(admin().member.auth.requestCode({ session_id: pendingSessionId, email: "invalid", network_id: ids.network, language: "en" }), (error) => {
     assert.deepEqual(error.validationErrors, [{ field: "email", error: "" }]);
     assert.equal(JSON.stringify(error.validationErrors).includes("GENERAL."), false);
     return true;
@@ -219,7 +219,7 @@ test("a refusal without Arky's error body is no Arky refusal: the SDK invents no
     assert.deepEqual(contexts.map((failure) => [failure.status, failure.error.code]), [[statuses[index], "unreadable_answer"]]);
   }
   recordFetch(context, () => jsonResponse({ message: "The tenant changed", error: "GENERAL.CONFLICT", status_code: 409, validation_errors: [] }, 409));
-  await assert.rejects(admin().account.getMe(), (error) => {
+  await assert.rejects(admin().member.getMe(), (error) => {
     assert.equal(error instanceof ArkyApiError, true);
     assert.equal(error.code, "GENERAL.CONFLICT");
     assert.equal(error.message, "The tenant changed");
@@ -229,7 +229,7 @@ test("a refusal without Arky's error body is no Arky refusal: the SDK invents no
 });
 
 test("Tenant create carries the app-picked id, its languages, first market and channel; update carries the version", async (context) => {
-  const tenant = { id: tenantId, name: "Client Contract", timezone: "Europe/Sarajevo", languages: ["en", "bs"], type: { type: "live", account_id: ids.account, network_id: ids.network }, status: { type: "active" }, email_sending: { type: "allowed" }, invoicing: { type: "none" }, created_at: 1, updated_at: 1 };
+  const tenant = { id: tenantId, name: "Client Contract", timezone: "Europe/Sarajevo", languages: ["en", "bs"], type: { type: "live", identity_id: ids.member, network_id: ids.network }, status: { type: "active" }, email_sending: { type: "allowed" }, invoicing: { type: "none" }, created_at: 1, updated_at: 1 };
   const calls = recordFetch(context, () => tenant);
   const create = {
     id: tenantId,
@@ -318,14 +318,14 @@ test("admin Order reads by user and cancels product units under the app's credit
     return { id: ids.order };
   });
   const client = admin();
-  await client.eshop.order.find({ tenant_id: tenantId, user_id: ids.user });
+  await client.eshop.order.find({ tenant_id: tenantId, identity_id: ids.user });
   const request = { tenant_id: otherTenantId, order_id: "order/one", line_item_id: "line/one", credit_id: ids.credit, expected_updated_at: 1789990000000, notify_user: false, units: [{ first_unit: 1, quantity: 2 }, { first_unit: 5, quantity: 1 }] };
   await assert.rejects(client.eshop.order.cancelProductItem(request), (error) => error.statusCode === 503);
   assert.deepEqual(await client.eshop.order.cancelProductItem(request), { id: ids.order });
   assert.equal(calls.length, 3);
   assert.deepEqual(calls[1].body, calls[2].body);
   assert.deepEqual(calls.map((call) => [call.method, call.href, call.body]), [
-    ["GET", `${baseUrl}/v1/tenants/${tenantId}/orders?user_id=${ids.user}`, null],
+    ["GET", `${baseUrl}/v1/tenants/${tenantId}/orders?identity_id=${ids.user}`, null],
     ["POST", `${baseUrl}/v1/tenants/${otherTenantId}/orders/order%2Fone/product-items/line%2Fone/cancel`, { credit_id: ids.credit, expected_updated_at: 1789990000000, notify_user: false, units: request.units }],
     ["POST", `${baseUrl}/v1/tenants/${otherTenantId}/orders/order%2Fone/product-items/line%2Fone/cancel`, { credit_id: ids.credit, expected_updated_at: 1789990000000, notify_user: false, units: request.units }],
   ]);
@@ -364,7 +364,7 @@ test("admin market deletion sends the version and answers the market marked dele
 });
 
 test("Category is top-level on both clients", () => {
-  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl: baseUrl });
+  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl: baseUrl });
   assert.equal("category" in admin().content, false);
   assert.equal("category" in storefront.content, false);
   assert.equal(typeof admin().category.find, "function");
@@ -373,10 +373,10 @@ test("Category is top-level on both clients", () => {
 
 test("storefront collection lookup uses a keyless route with the tenant, sales-channel and locale headers", async (context) => {
   const calls = recordFetch(context, () => ({ id: "collection-contract", key: "articles" }));
-  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl: baseUrl, locale: "en" });
+  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl: baseUrl, locale: "en" });
   await storefront.content.collection.getByKey({ key: "articles" });
   await storefront.content.collection.get({ id: ids.form });
-  assert.deepEqual(calls.map((call) => call.href), [`${baseUrl}/v1/storefront/collections/articles`, `${baseUrl}/v1/storefront/collections/${ids.form}`]);
+  assert.deepEqual(calls.map((call) => call.href), [`${baseUrl}/v1/storefront/collections/by-key/articles`, `${baseUrl}/v1/storefront/collections/${ids.form}`]);
   for (const call of calls) {
     assert.equal(call.headers.get("x-arky-tenant-id"), storefrontIdentity.tenantId);
     assert.equal(call.headers.get("x-arky-sales-channel-id"), storefrontIdentity.salesChannelId);
@@ -405,7 +405,7 @@ test("admin Product writes carry the app-picked id and version and InventoryLeve
 
 test("storefront variant read carries the exact product and buyer context", async (context) => {
   const calls = recordFetch(context, () => ({}));
-  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl: baseUrl, locale: "en" });
+  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl: baseUrl, locale: "en" });
   await storefront.eshop.productVariant.get({ product_id: "lean-product", id: "variant-one", package_id: ids.package, company_location_id: "location-one", include_price: true });
   await storefront.eshop.productVariant.get({ product_id: "lean-product", id: "variant-one", package_id: ids.package, company_id: "company-one" });
   assert.equal(calls[0].href, `${baseUrl}/v1/storefront/products/lean-product/variants/variant-one?package_id=${ids.package}&company_location_id=location-one&include_price=true`);
@@ -417,7 +417,7 @@ test("storefront variant read carries the exact product and buyer context", asyn
 test("storefront cart reads send the recovery credential only in the cart-token header", async (context) => {
   const recoveryToken = "cart-recovery-contract-token";
   const calls = recordFetch(context, () => ({ id: ids.cart }));
-  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl: baseUrl, sessionStorage: visitorStorage() });
+  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl: baseUrl, sessionStorage: visitorStorage() });
   await storefront.eshop.cart.get(
     { id: ids.cart, token: recoveryToken },
     {
@@ -433,7 +433,7 @@ test("storefront cart reads send the recovery credential only in the cart-token 
 });
 
 test("storefront money helpers preserve exact zero, need an explicit locale and reject invalid minor units", () => {
-  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { user_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl: baseUrl, market: "ita" });
+  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl: baseUrl, market: "ita" });
   assert.equal("utils" in storefront, false);
   assert.equal("utils" in admin(), false);
   const price = { price_id: ids.price, tax_mode: "inclusive", unit_price: { amount: 0, currency: "eur" }, compare_at: null, priced_at: 1 };
@@ -451,7 +451,7 @@ test("storefront money helpers preserve exact zero, need an explicit locale and 
 test("SDK_VERSION equals the package version", async () => {
   const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   assert.equal(SDK_VERSION, packageJson.version);
-  assert.equal(SDK_VERSION, "0.26.146");
+  assert.equal(SDK_VERSION, "0.26.147");
 });
 
 test("recursive storefront declarations never degrade to any", async () => {

@@ -10,20 +10,22 @@ import type {
   AuthToken,
   ConfirmPlatformSecondFactorParams,
   ConfirmSecondFactorParams,
-  PendingAccountSession,
-  RefreshAccountSessionParams,
+  FindMemberSignInChoicesParams,
+  MemberSignInChoices,
+  PendingMemberSession,
+  RefreshMemberSessionParams,
   RequestOptions,
-  RequestPendingAccountSessionParams,
-  RequestPlatformAccountSessionParams,
+  RequestPendingMemberSessionParams,
+  RequestPlatformMemberSessionParams,
   SecondFactorSignedIn,
   SetUpPlatformSecondFactorParams,
   SetUpSecondFactorParams,
-  VerifyPendingAccountSessionParams,
-  VerifyPlatformAccountSessionParams,
+  VerifyPendingMemberSessionParams,
+  VerifyPlatformMemberSessionParams,
   VerifyPlatformSecondFactorParams,
   VerifySecondFactorParams,
 } from "../types/api";
-import type { SecondFactorSetup } from "../types/account";
+import type { SecondFactorSetup } from "../types/member";
 
 export const createAuthApi = (
   apiConfig: ApiConfig,
@@ -35,7 +37,7 @@ export const createAuthApi = (
   function applyAuthToken(result: AuthToken, expectedSessionId: string | undefined, email?: string) {
     updateSession((previous) => {
       if (previous?.id !== expectedSessionId) {
-        throw new ArkyError('session_changed', 'The Account session changed during sign-in');
+        throw new ArkyError('session_changed', 'The member session changed during sign-in');
       }
       const keptEmail = email ?? previous?.email;
       const next: AdminSessionInternal = {
@@ -71,20 +73,33 @@ export const createAuthApi = (
 
   return {
     async requestCode(
-      params: RequestPendingAccountSessionParams,
+      params: RequestPendingMemberSessionParams,
       options?: RequestOptions,
-    ): Promise<PendingAccountSession> {
+    ): Promise<PendingMemberSession> {
       const sessionId = requireId(params.session_id, "sign-in session");
       const body = params.tenant_id === undefined
         ? { session_id: sessionId, email: params.email, network_id: requireId(params.network_id, "network"), language: params.language }
         : { session_id: sessionId, email: params.email, language: params.language };
-      const result = await apiConfig.httpClient.post<PendingAccountSession>(authPath(params.tenant_id, "code"), body, options);
+      const result = await apiConfig.httpClient.post<PendingMemberSession>(authPath(params.tenant_id, "code"), body, options);
       pendingEmails.set(result.session_id, params.email);
       return result;
     },
 
+    findChoices(params: FindMemberSignInChoicesParams, options?: RequestOptions): Promise<MemberSignInChoices> {
+      return apiConfig.httpClient.post<MemberSignInChoices>(
+        "/v1/auth/choices",
+        {
+          session_id: requireId(params.session_id, "sign-in session"),
+          code: params.code,
+          limit: params.limit,
+          cursor: params.cursor,
+        },
+        options,
+      );
+    },
+
     async verify(
-      params: VerifyPendingAccountSessionParams,
+      params: VerifyPendingMemberSessionParams,
       options?: RequestOptions,
     ): Promise<AuthToken> {
       const expectedSessionId = apiConfig.authStorage.getTokens()?.id;
@@ -96,10 +111,10 @@ export const createAuthApi = (
     },
 
     async requestPlatformCode(
-      params: RequestPlatformAccountSessionParams,
+      params: RequestPlatformMemberSessionParams,
       options?: RequestOptions,
-    ): Promise<PendingAccountSession> {
-      const result = await apiConfig.httpClient.post<PendingAccountSession>(
+    ): Promise<PendingMemberSession> {
+      const result = await apiConfig.httpClient.post<PendingMemberSession>(
         "/v1/platform/auth/code",
         { session_id: requireId(params.session_id, "sign-in session"), email: params.email, language: params.language },
         options,
@@ -109,7 +124,7 @@ export const createAuthApi = (
     },
 
     async verifyPlatform(
-      params: VerifyPlatformAccountSessionParams,
+      params: VerifyPlatformMemberSessionParams,
       options?: RequestOptions,
     ): Promise<AuthToken> {
       const expectedSessionId = apiConfig.authStorage.getTokens()?.id;
@@ -206,7 +221,7 @@ export const createAuthApi = (
     },
 
     async refresh(
-      params: RefreshAccountSessionParams,
+      params: RefreshMemberSessionParams,
       options?: RequestOptions,
     ): Promise<AuthToken> {
       return refreshSession(params.refresh_token);

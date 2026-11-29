@@ -16,7 +16,7 @@ import {
   visitorToken,
 } from "./helpers/arky-fixtures.mjs";
 
-const accountToken = "arky_at_ttttttttttttttttttttttttttttttttttttttttttA";
+const memberToken = "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA";
 const inviteId = "0f6a3c84-2d19-4e75-b8a1-5c9e7d3b2f61";
 const inviteMessage = "5b1d2e7c-9a43-4f60-8c21-7e3f9d0a6b14";
 
@@ -24,7 +24,7 @@ test("staff invite a user's contact by its address with the invite id they pick"
   const address = { type: "email", email: "patient@example.test" };
   const answer = {
     id: inviteId,
-    user_id: ids.user,
+    identity_id: ids.user,
     sent_to: address,
     language: "bs",
     code: { failed_attempts: 0, outgoing_message_id: inviteMessage, issued_at: 1_700_000_000_000, expires_at: 1_700_604_800_000 },
@@ -33,10 +33,10 @@ test("staff invite a user's contact by its address with the invite id they pick"
     updated_at: 1_700_000_000_000,
   };
   const calls = recordFetch(context, () => answer);
-  const admin = createAdmin({ apiUrl, accountToken });
+  const admin = createAdmin({ apiUrl, memberToken });
   const sent = await admin.users.inviteContact({
     tenant_id: ids.tenant,
-    user_id: ids.user,
+    identity_id: ids.user,
     id: inviteId,
     address,
   });
@@ -49,7 +49,7 @@ test("staff invite a user's contact by its address with the invite id they pick"
   await assert.rejects(
     async () => admin.users.inviteContact({
       tenant_id: ids.tenant,
-      user_id: ids.user,
+      identity_id: ids.user,
       id: "invite-message",
       address,
     }),
@@ -62,7 +62,7 @@ test("staff list a user's invites, each naming where it went and whether it stil
   const invites = [
     {
       id: inviteId,
-      user_id: ids.user,
+      identity_id: ids.user,
       sent_to: { type: "phone", number: "+38761222333" },
       language: "bs",
       code: { failed_attempts: 1, outgoing_message_id: inviteMessage, issued_at: 1, expires_at: 2 },
@@ -72,8 +72,8 @@ test("staff list a user's invites, each naming where it went and whether it stil
     },
   ];
   const calls = recordFetch(context, () => invites);
-  const admin = createAdmin({ apiUrl, accountToken });
-  assert.deepEqual(await admin.users.findInvites({ tenant_id: ids.tenant, user_id: ids.user }), invites);
+  const admin = createAdmin({ apiUrl, memberToken });
+  assert.deepEqual(await admin.users.findInvites({ tenant_id: ids.tenant, identity_id: ids.user }), invites);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
     ["GET", `/v1/tenants/${ids.tenant}/users/${ids.user}/invites`, null],
   ]);
@@ -132,7 +132,7 @@ test("staff read a user's sessions with their open codes", async (context) => {
   const visitor = {
     id: ids.session,
     tenant_id: ids.tenant,
-    user_id: ids.user,
+    identity_id: ids.user,
     type: {
       type: "visitor",
       expires_at: 1_900_000_000_000,
@@ -151,8 +151,8 @@ test("staff read a user's sessions with their open codes", async (context) => {
     updated_at: 1_700_000_000_000,
   };
   const calls = recordFetch(context, () => ({ items: [visitor], cursor: null }));
-  const admin = createAdmin({ apiUrl, accountToken });
-  const sessions = await admin.users.findSessions({ tenant_id: ids.tenant, user_id: ids.user });
+  const admin = createAdmin({ apiUrl, memberToken });
+  const sessions = await admin.users.findSessions({ tenant_id: ids.tenant, identity_id: ids.user });
   assert.equal(calls[0].path, `/v1/tenants/${ids.tenant}/users/${ids.user}/sessions`);
   assert.equal(sessions.items[0].type.type, "visitor");
   assert.equal(sessions.items[0].type.sign_in_codes[0].number, "+38761222333");

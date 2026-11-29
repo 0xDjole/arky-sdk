@@ -49,7 +49,7 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
           created_at_from: params.created_at_from,
           created_at_to: params.created_at_to,
           method: params.method,
-          cashier_account_id: params.cashier_account_id,
+          cashier_identity_id: params.cashier_identity_id,
           tenant_location_id: params.tenant_location_id,
           updated_at_from: params.updated_at_from,
           sort_field: params.sort_field,

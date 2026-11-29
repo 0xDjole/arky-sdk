@@ -12,7 +12,7 @@ import { MemoryStorage } from "./helpers/durable-request-fixtures.mjs";
 
 const reviewedWriteVerbs = new Set([
   "accept", "add", "allocate", "allow", "answer", "archive", "assign", "attach", "attend", "batch", "block", "call", "cancel", "change",
-  "checkout", "clear", "complete", "confirm", "connect", "copy", "correct", "create", "credit", "decline", "delete", "deliver", "detach", "end",
+  "checkout", "clear", "close", "complete", "confirm", "connect", "copy", "correct", "create", "credit", "decline", "delete", "deliver", "detach", "end",
   "ensure", "erase", "execute", "expire", "finish", "forget", "grant", "identify", "import", "invite", "issue", "join", "logout", "make", "mark", "merge",
   "move", "name", "new", "on", "open", "pause", "pay", "print", "receive", "record", "recover", "refresh", "reissue", "release", "remove",
   "rename", "reopen", "reorder", "replace", "reply", "report", "request", "reschedule", "resend", "reset", "resize", "resolve", "resubscribe",
@@ -22,7 +22,7 @@ const reviewedWriteVerbs = new Set([
 ]);
 
 function admin() {
-  return createAdmin({ apiUrl, accountToken: "arky_at_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 function storefront() {
@@ -117,7 +117,7 @@ test("keys are arky, the group path, the method and its params, and every group'
   assert.deepEqual(arky.eshop.order.notes.find.key({ tenant_id: ids.tenant, order_id: ids.order }), [
     "arky", "eshop", "order", "notes", "find", { tenant_id: ids.tenant, order_id: ids.order },
   ]);
-  assert.deepEqual(arky.account.getMe.key(), ["arky", "account", "getMe", undefined]);
+  assert.deepEqual(arky.member.getMe.key(), ["arky", "member", "getMe", undefined]);
   assert.deepEqual(arky.key(), ["arky"]);
   assert.deepEqual(arky.users.key(), ["arky", "users"]);
   assert.deepEqual(arky.eshop.order.notes.key(), ["arky", "eshop", "order", "notes"]);
@@ -175,8 +175,8 @@ test("a storefront read's key names the client's language and market, so changin
 test("a read runs its SDK call under its key with TanStack's abort signal, also a read without params and one Arky takes as a POST", async (context) => {
   const user = { id: ids.user, tenant_id: ids.tenant, updated_at: 1 };
   const quote = { blockers: [] };
-  const account = { id: ids.account };
-  const calls = recordFetch(context, (call) => (call.path.endsWith("/quote") ? quote : call.path === "/v1/accounts/me" ? account : user));
+  const member = { id: ids.member };
+  const calls = recordFetch(context, (call) => (call.path.endsWith("/quote") ? quote : call.path === "/v1/members/me" ? member : user));
   const queryClient = new QueryClient();
   const { hooks: arky } = hooksFor(admin(), queryClient);
   const params = { tenant_id: ids.tenant, id: ids.user };
@@ -186,13 +186,13 @@ test("a read runs its SDK call under its key with TanStack's abort signal, also 
 
   const quoteParams = { tenant_id: ids.tenant, id: ids.cart, language: "en" };
   assert.deepEqual(await queryClient.fetchQuery(arky.eshop.cart.quote.query(quoteParams)), quote);
-  assert.deepEqual(await queryClient.fetchQuery(arky.account.getMe.query()), account);
-  assert.deepEqual(queryClient.getQueryData(arky.account.getMe.key()), account);
+  assert.deepEqual(await queryClient.fetchQuery(arky.member.getMe.query()), member);
+  assert.deepEqual(queryClient.getQueryData(arky.member.getMe.key()), member);
 
   assert.deepEqual(calls.map((call) => [call.method, call.href, call.body]), [
     ["GET", `${apiUrl}/v1/tenants/${ids.tenant}/users/${ids.user}`, null],
     ["POST", `${apiUrl}/v1/tenants/${ids.tenant}/carts/${ids.cart}/quote`, { language: "en" }],
-    ["GET", `${apiUrl}/v1/accounts/me`, null],
+    ["GET", `${apiUrl}/v1/members/me`, null],
   ]);
   for (const call of calls) assert.ok(call.signal instanceof AbortSignal, call.href);
 });
@@ -219,8 +219,8 @@ test("a read sends its request options with the call, also an order token and a 
   for (const call of calls) assert.ok(call.signal instanceof AbortSignal, call.href);
 
   const { hooks: arky } = hooksFor(admin(), queryClient);
-  await queryClient.fetchQuery(arky.account.getMe.query(undefined, { request: { headers: { "x-request-label": "profile" } } }));
-  assert.equal(calls[2].href, `${apiUrl}/v1/accounts/me`);
+  await queryClient.fetchQuery(arky.member.getMe.query(undefined, { request: { headers: { "x-request-label": "profile" } } }));
+  assert.equal(calls[2].href, `${apiUrl}/v1/members/me`);
   assert.equal(calls[2].headers.get("x-request-label"), "profile");
   assert.ok(calls[2].signal instanceof AbortSignal);
 });
@@ -235,7 +235,7 @@ test("a write invalidates its group's prefix and the keys it names, then runs th
   const keys = {
     user: arky.users.get.key({ tenant_id, id: ids.user }),
     users: arky.users.find.key({ tenant_id }),
-    userNotes: arky.users.notes.find.key({ tenant_id, user_id: ids.user }),
+    userNotes: arky.users.notes.find.key({ tenant_id, identity_id: ids.user }),
     order: arky.eshop.order.get.key({ tenant_id, id: ids.order }),
     orderNotes: arky.eshop.order.notes.find.key({ tenant_id, order_id: ids.order }),
     tenant: arky.tenant.get.key({ id: tenant_id }),
@@ -272,11 +272,11 @@ test("a write in a nested group invalidates only that group's prefix", async (co
   const { hooks: arky } = hooksFor(admin(), queryClient);
   const tenant_id = ids.tenant;
   const userKey = arky.users.get.key({ tenant_id, id: ids.user });
-  const notesKey = arky.users.notes.find.key({ tenant_id, user_id: ids.user });
+  const notesKey = arky.users.notes.find.key({ tenant_id, identity_id: ids.user });
   queryClient.setQueryData(userKey, { seeded: true });
   queryClient.setQueryData(notesKey, { seeded: true });
 
-  const variables = { tenant_id, user_id: ids.user, id: ids.picked, body: "Called back" };
+  const variables = { tenant_id, identity_id: ids.user, id: ids.picked, body: "Called back" };
   assert.deepEqual(await new MutationObserver(queryClient, arky.users.notes.create.mutation()).mutate(variables), note);
   assert.equal(queryClient.getQueryState(notesKey).isInvalidated, true);
   assert.equal(queryClient.getQueryState(userKey).isInvalidated, false);
@@ -288,7 +288,7 @@ test("a write in a nested group invalidates only that group's prefix", async (co
 test("a write sends its request options with the call, also a write without params and an order token", async (context) => {
   const action = { type: "redirect", url: "https://pay.example.test" };
   const calls = recordFetch(context, (call) =>
-    call.path === "/v1/accounts" ? { id: ids.account } : call.path.endsWith("/payment-action") ? action : { id: ids.user, updated_at: 2 },
+    call.path === "/v1/members/me" ? { id: ids.member } : call.path.endsWith("/payment-action") ? action : { id: ids.user, updated_at: 2 },
   );
   const queryClient = new QueryClient();
   const { hooks: arky } = hooksFor(admin(), queryClient);
@@ -299,7 +299,7 @@ test("a write sends its request options with the call, also a write without para
 
   const variables = { tenant_id: ids.tenant, id: ids.user, expected_updated_at: 1 };
   await new MutationObserver(queryClient, arky.users.update.mutation({ request: { headers: label } })).mutate(variables);
-  await new MutationObserver(queryClient, arky.account.delete.mutation({ request: { headers: label } })).mutate();
+  await new MutationObserver(queryClient, arky.member.delete.mutation({ request: { headers: label } })).mutate();
   const resume = new MutationObserver(queryClient, shop.eshop.order.resumePayment.mutation({ request: { order_token: factoryOrderToken } }));
   assert.deepEqual(await resume.mutate({ order_id: ids.order }), action);
 
@@ -307,7 +307,7 @@ test("a write sends its request options with the call, also a write without para
     calls.map((call) => [call.method, call.href, call.body, call.headers.get("x-request-label"), call.headers.get("x-arky-order-token")]),
     [
       ["PATCH", `${apiUrl}/v1/tenants/${ids.tenant}/users/${ids.user}`, { expected_updated_at: 1 }, "staff page", null],
-      ["DELETE", `${apiUrl}/v1/accounts`, null, "staff page", null],
+      ["DELETE", `${apiUrl}/v1/members/me`, null, "staff page", null],
       ["POST", `${apiUrl}/v1/storefront/orders/${ids.order}/payment-action`, null, null, factoryOrderToken],
     ],
   );
@@ -355,7 +355,7 @@ test("a network user's own reads and writes take no params, and the tenant key i
   };
   const storage = new MemoryStorage();
   storage.seed(`arky_network_user_session:v1:${encodeURIComponent(apiUrl)}:${ids.network}`, JSON.stringify({ version: 1, token }));
-  const me = { account_id: ids.account, logins: [], session: { id: ids.session, reach: { type: "network" }, signed_in_with: { type: "email", email: "ana@example.test" }, authenticated_at: 1, access_expires_at: 2, refresh_expires_at: 3 } };
+  const me = { identity_id: ids.member, logins: [], session: { id: ids.session, reach: { type: "network" }, signed_in_with: { type: "email", email: "ana@example.test" }, authenticated_at: 1, access_expires_at: 2, refresh_expires_at: 3 } };
   const calls = recordFetch(context, (call) => (call.method === "DELETE" ? { deleted: true } : me));
   const queryClient = new QueryClient();
   const { hooks: portal } = hooksFor(networkUser(storage), queryClient);
@@ -363,7 +363,7 @@ test("a network user's own reads and writes take no params, and the tenant key i
   assert.deepEqual(await queryClient.fetchQuery(portal.getMe.query()), me);
   assert.deepEqual(Object.keys(portal.tenant.openKey).sort(), ["mutation"]);
   assert.deepEqual(Object.keys(portal.tenant.find).sort(), ["key", "query"]);
-  assert.deepEqual(await new MutationObserver(queryClient, portal.deleteAccount.mutation()).mutate(), { deleted: true });
+  assert.deepEqual(await new MutationObserver(queryClient, portal.deleteMe.mutation()).mutate(), { deleted: true });
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [
     ["GET", `/v1/networks/${ids.network}/user/me`],
     ["DELETE", `/v1/networks/${ids.network}/user/me`],

@@ -12,7 +12,7 @@ export type AdminLogoutResult =
   | { type: 'revoked'; session_id: string }
   | { type: 'unconfirmed'; session_id: string }
   | { type: 'local_only' }
-  | { type: 'account_token' };
+  | { type: 'member_token' };
 
 const changedEvent = 'arky-admin-session-changed';
 
@@ -62,7 +62,7 @@ function sameCredentials(left: AdminSessionInternal | null, right: AdminSessionI
 }
 
 function changedLogin(): ArkyError {
-  return Object.assign(new ArkyError('session_changed', 'The Account session changed while this request was pending'), {
+  return Object.assign(new ArkyError('session_changed', 'The member session changed while this request was pending'), {
     statusCode: 401,
   });
 }
@@ -93,7 +93,7 @@ export function createAdminSessionState(baseUrl: string, refreshPath?: string | 
   }
 
   function write(value: AdminSessionInternal | null): void {
-    if (value !== null && !validSession(value)) throw new ArkyError('answer_mismatch', 'The Account session answer is invalid');
+    if (value !== null && !validSession(value)) throw new ArkyError('answer_mismatch', 'The member session answer is invalid');
     memory = value;
     if (typeof window === 'undefined') return;
     if (!storageUnavailable) {
@@ -134,11 +134,11 @@ export function createAdminSessionState(baseUrl: string, refreshPath?: string | 
     try {
       const response = await fetch(`${apiUrl}${path}`, { ...init, signal: controller.signal });
       const body = await response.text();
-      if (body.length > 16_384) throw new ArkyNetworkError('unreadable_answer', 'Account session response exceeds its bound', { url: `${apiUrl}${path}`, statusCode: response.status });
+      if (body.length > 16_384) throw new ArkyNetworkError('unreadable_answer', 'Member session response exceeds its bound', { url: `${apiUrl}${path}`, statusCode: response.status });
       if (!response.ok) return { ok: false, status: response.status, data: parsedBody(body) };
       const data = parsedBody(body);
       if (data === null) {
-        throw new ArkyNetworkError('unreadable_answer', 'Arky answered the Account session call without a readable JSON body', { url: `${apiUrl}${path}`, statusCode: response.status });
+        throw new ArkyNetworkError('unreadable_answer', 'Arky answered the member session call without a readable JSON body', { url: `${apiUrl}${path}`, statusCode: response.status });
       }
       return { ok: true, status: response.status, data };
     } finally {
@@ -155,11 +155,11 @@ export function createAdminSessionState(baseUrl: string, refreshPath?: string | 
     });
     if (!response.ok) {
       if (refusedByArky(response) && sameCredentials(read(), expected)) write(null);
-      throw Object.assign(new ArkyError('refresh_failed', 'Account session refresh failed'), { statusCode: response.status });
+      throw Object.assign(new ArkyError('refresh_failed', 'Member session refresh failed'), { statusCode: response.status });
     }
     const result = response.data;
     if (!validRefreshAnswer(result, expected.id)) {
-      throw new ArkyError('answer_mismatch', 'Account session refresh returned invalid credentials');
+      throw new ArkyError('answer_mismatch', 'Member session refresh returned invalid credentials');
     }
     return result;
   }
@@ -192,7 +192,7 @@ export function createAdminSessionState(baseUrl: string, refreshPath?: string | 
   }
 
   async function revoke(sessionId: string, accessToken: string) {
-    return send(`/v1/accounts/me/sessions/${sessionId}`, {
+    return send(`/v1/members/me/sessions/${sessionId}`, {
       method: 'DELETE',
       headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}` },
     });
