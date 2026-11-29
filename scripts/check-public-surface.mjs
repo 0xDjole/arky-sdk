@@ -413,6 +413,25 @@ const removedIdentifiers = [
   "NetworkMemberUser",
   "PermissionIds",
   "PermissionUsers",
+  "SupportFlow",
+  "SupportAssistant",
+  "SupportEntry",
+  "SupportStep",
+  "SupportStepType",
+  "AssistantPlaceOfSale",
+  "CreateSupportFlowParams",
+  "UpdateSupportFlowParams",
+  "GetSupportFlowParams",
+  "DeleteSupportFlowParams",
+  "FindSupportFlowsParams",
+  "CreateSupportAssistantParams",
+  "UpdateSupportAssistantParams",
+  "GetSupportAssistantParams",
+  "DeleteSupportAssistantParams",
+  "FindSupportAssistantsParams",
+  "MediaLibraryType",
+  "flow_key",
+  "flow_id",
 ];
 
 const removedIdentifierPattern = new RegExp(`\\b(?:${removedIdentifiers.join("|")})\\b`, "g");
@@ -485,7 +504,7 @@ requirePattern("api/notification.ts", /export const createOutgoingWebhookApi\b/,
 requirePattern("api/tenantProvider.ts", /export const createTenantProviderApi\b/, "a tenant's Resend login exposes live domain discovery");
 requirePattern("api/notification.ts", /export const createEmailAddressApi\b/, "email addresses replace email senders and support channels");
 requirePattern("api/broadcast.ts", /export const createBroadcastApi\b/, "broadcasts replace campaigns");
-requirePattern("api/support.ts", /support-flows/, "support flows replace support agents");
+requirePattern("api/support.ts", /"desks"/, "desks replace support flows and support assistants");
 requirePattern("api/payment.ts", /incoming-webhooks/, "incoming webhooks have a dedicated history");
 requirePattern("api/platform.ts", /\/v1\/members\/me\/platform-admin/, "platform administrators read their account access");
 requirePattern("index.ts", /"X-Arky-Tenant-Id":\s*tenantId/, "storefront requests name their tenant");

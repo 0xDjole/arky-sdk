@@ -8,8 +8,10 @@ import type {
   PermissionCompanyLocationFilter,
   PermissionCompanyOrderFilter,
   PermissionCompanyPackageFilter,
+  PermissionConversationFilter,
   PermissionFormFilter,
   PermissionTenantLocationFilter,
+  PermissionUserDeskFilter,
   PermissionUserEntryFilter,
   PermissionUserFilter,
   PermissionUserFormFilter,
@@ -64,6 +66,7 @@ export type TenantPermissionType =
   | { type: "tenant_support"; tenant_id: string }
   | { type: "tenant_email"; tenant_id: string }
   | { type: "tenant_analytics"; tenant_id: string }
+  | { type: "tenant_transcription"; tenant_id: string }
   | { type: "tenant_orders"; tenant_id: string; action: PermissionAction }
   | { type: "tenant_payments"; tenant_id: string; action: PermissionAction }
   | { type: "tenant_layouts"; tenant_id: string; action: PermissionAction }
@@ -85,7 +88,7 @@ export type TenantPermissionType =
   | { type: "tenant_collections"; tenant_id: string; action: PermissionAction; filters: PermissionCollectionFilter[] }
   | { type: "tenant_forms"; tenant_id: string; action: PermissionAction; filters: PermissionFormFilter[] }
   | { type: "tenant_users"; tenant_id: string; action: PermissionAction; filters: PermissionUserFilter[] }
-  | { type: "tenant_conversations"; tenant_id: string; action: PermissionAction; filters: PermissionUserFilter[] }
+  | { type: "tenant_conversations"; tenant_id: string; action: PermissionAction; filters: PermissionConversationFilter[] }
   | { type: "tenant_calls"; tenant_id: string; filters: PermissionCallFilter[] }
   | { type: "tenant_users_deny"; tenant_id: string; filters: PermissionUserFilter[] };
 
@@ -93,7 +96,8 @@ export type TenantPermissionTypeName = TenantPermissionType["type"];
 
 export type UserPermissionType =
   | { type: "user_submit_forms"; tenant_id: string; filters: PermissionUserFormFilter[] }
-  | { type: "user_entries"; tenant_id: string; filters: PermissionUserEntryFilter[] };
+  | { type: "user_entries"; tenant_id: string; filters: PermissionUserEntryFilter[] }
+  | { type: "user_start_conversations"; tenant_id: string; filters: PermissionUserDeskFilter[] };
 
 export type UserPermissionTypeName = UserPermissionType["type"];
 

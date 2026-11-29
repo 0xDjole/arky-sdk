@@ -216,12 +216,20 @@ export type FeatureType =
   | "test_tenants"
   | "tenant_locations";
 
+export type MonthFeatureType =
+  | "assistant_seconds_month"
+  | "model_tokens_month"
+  | "transcriptions_month"
+  | "call_seconds_month"
+  | "sms_month"
+  | "emails_month";
+
 export type TenantUsageAllowance =
   | { type: "limited"; limit: number }
   | { type: "unlimited" };
 
 export interface TenantUsageItem {
-  feature: FeatureType;
+  feature: FeatureType | MonthFeatureType;
   count: number;
   allowance: TenantUsageAllowance;
 }

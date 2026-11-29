@@ -153,7 +153,7 @@ test("support start and send reuse their factory ids after a lost answer", async
       lose = false;
       throw new TypeError("Lost response");
     }
-    const conversation = { id: conversationId, type: { type: "chat", language: "en", subject: "" }, state: "waiting_for_tenant", next_message_sequence: 2, user_read: { type: "unread" }, created_at: 1, updated_at: 1 };
+    const conversation = { id: conversationId, desk_id: factoryId(3), type: { type: "chat", language: "en", subject: "" }, state: "waiting_for_tenant", next_message_sequence: 2, user_read: { type: "unread" }, created_at: 1, updated_at: 1 };
     if (call.path === "/v1/storefront/conversations") return { conversation, messages: [] };
     return {
       conversation,
@@ -161,8 +161,8 @@ test("support start and send reuse their factory ids after a lost answer", async
     };
   });
   const client = storefront(idSequence(conversationId, messageId));
-  await assert.rejects(client.support.conversation.start({ language: "en", flow_key: "default" }), /Lost response/);
-  const started = await client.support.conversation.start({ language: "en", flow_key: "default" });
+  await assert.rejects(client.support.conversation.start({ language: "en", desk_key: "default" }), /Lost response/);
+  const started = await client.support.conversation.start({ language: "en", desk_key: "default" });
   assert.equal(started.conversation.id, conversationId);
   lose = true;
   const send = { conversation_id: conversationId, input: { type: "text", text: "Hi" } };

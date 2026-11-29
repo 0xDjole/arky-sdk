@@ -6,7 +6,7 @@ export interface TenantStatusCountSegments {
   booking_services_by_status: "active" | "draft" | "archived" | "deleting";
   booking_resources_by_status: "active" | "draft" | "archived" | "deleting";
   collections_by_status: "active" | "draft" | "archived" | "deleting";
-  entries_by_status: "active" | "draft" | "scheduled" | "archived" | "deleting";
+  entries_by_status: "active" | "draft" | "scheduled" | "archived" | "deleting" | "final" | "withdrawn";
   categories_by_status: "active" | "draft" | "archived" | "deleting";
   forms_by_status: "active" | "draft" | "closed";
   packages_by_status: "draft" | "active" | "closed" | "archived" | "deleting";

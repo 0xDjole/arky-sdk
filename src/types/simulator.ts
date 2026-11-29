@@ -62,7 +62,9 @@ export type SimulatorTwilioOperation =
   | "delete_recording"
   | "deliver_webhook";
 
-export type SimulatorElevenLabsOperation = "register_call" | "delete_conversation" | "deliver_webhook";
+export type SimulatorElevenLabsOperation = "register_call" | "delete_conversation" | "create_single_use_token" | "deliver_webhook";
+
+export type SimulatorAnthropicOperation = "create_message" | "deliver_webhook";
 
 export type SimulatorCroatiaCisOperation = "submit_fiscal_receipt" | "deliver_webhook";
 
@@ -75,7 +77,8 @@ export type SimulatorPlannedOperation =
   | { provider: "twilio"; operation: SimulatorTwilioOperation }
   | { provider: "eleven_labs"; operation: SimulatorElevenLabsOperation }
   | { provider: "croatia_cis"; operation: SimulatorCroatiaCisOperation }
-  | { provider: "ofs_cloud"; operation: SimulatorOfsCloudOperation };
+  | { provider: "ofs_cloud"; operation: SimulatorOfsCloudOperation }
+  | { provider: "anthropic"; operation: SimulatorAnthropicOperation };
 
 export type SimulatorProvider = SimulatorPlannedOperation["provider"];
 

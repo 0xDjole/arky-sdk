@@ -1,7 +1,7 @@
 import { createAdmin, createStorefront, type Collection, type Entry, type StorefrontCollection, type StorefrontEntry, type EpochMilliseconds, type FindCollectionEntriesParams,
   type FindCollectionEntryPageParams, type FindEntriesByIdsParams, type FindEntriesParams, type UpdateEntryParams, type CreateEntryParams, type StorefrontFindCollectionEntriesParams,
   type StorefrontFindEntriesByIdsParams, type StorefrontFindEntriesParams, type StorefrontFindEntryBySlugParams, type StorefrontGetEntryByKeyParams, type StorefrontEntryFileLinkParams,
-  type PrintEntryParams, type EntryFileLinkParams, type PrivateFileLink, type PermissionAction, type MediaImageSize, type EntryStatus, type AuditAction } from "../../dist/index.js";
+  type PrintEntryParams, type EntryFileLinkParams, type PrivateFileLink, type PermissionAction, type MediaImageSize, type EntryStatus, type AuditAction, type Actor, type EntryEditableStatus, type EntryCreateStatus } from "../../dist/index.js";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -56,7 +56,15 @@ export type EntryDiscoveryContracts = [
   Assert<RequiredField<CreateEntryParams, "blocks">>,
   Assert<Missing<CreateEntryParams, "slugs" | "type">>,
   Assert<Missing<UpdateEntryParams, "slugs" | "type">>,
-  Assert<Equal<UpdateEntryParams["status"], { type: "active" } | { type: "draft" } | { type: "archived" } | { type: "scheduled"; publish_at: EpochMilliseconds } | undefined>>,
+  Assert<Equal<UpdateEntryParams["status"], { type: "active" } | { type: "draft" } | { type: "archived" } | { type: "scheduled"; publish_at: EpochMilliseconds } | { type: "final" } | { type: "withdrawn" } | undefined>>,
+  Assert<Equal<UpdateEntryParams["status"], EntryEditableStatus | undefined>>,
+  Assert<Equal<CreateEntryParams["status"], EntryCreateStatus | undefined>>,
+  Assert<Equal<Extract<EntryCreateStatus, { type: "withdrawn" }>, never>>,
+  Assert<Equal<Extract<EntryCreateStatus, { type: "final" }>, { type: "final" }>>,
+  Assert<Equal<Extract<EntryStatus, { type: "final" }>, { type: "final"; by: Actor; finalized_at: EpochMilliseconds }>>,
+  Assert<Equal<Extract<EntryStatus, { type: "withdrawn" }>, { type: "withdrawn"; finalized_by: Actor; finalized_at: EpochMilliseconds; by: Actor; withdrawn_at: EpochMilliseconds }>>,
+  Assert<Equal<Extract<Actor, { type: "arky" }>, { type: "arky" }>>,
+  Assert<Equal<EntryStatus["type"], "active" | "draft" | "scheduled" | "archived" | "deleting" | "final" | "withdrawn">>,
   Assert<RequiredField<UpdateEntryParams, "expected_updated_at">>,
   Assert<Missing<Collection, "type">>,
   Assert<Equal<Collection["access"], PermissionAction>>,
@@ -74,6 +82,10 @@ export type EntryDiscoveryContracts = [
   Assert<Equal<Answer<Storefront["content"]["entry"]["fileLink"]>, PrivateFileLink>>,
   Assert<Equal<PrivateFileLink, { url: string; expires_at: EpochMilliseconds }>>,
   Assert<Equal<Extract<AuditAction, { action: "entry_printed" }>, { action: "entry_printed"; collection_id: string; entry_id: string; identity_ids: string[] }>>,
+  Assert<Equal<Extract<AuditAction, { action: "transcription_started" }>, { action: "transcription_started"; identity_ids: string[] }>>,
+  Assert<Equal<Extract<AuditAction, { action: "text_written" }>, { action: "text_written"; identity_ids: string[] }>>,
+  Assert<Equal<Extract<AuditAction, { action: "desk_created" | "desk_updated" | "desk_deleted" }>, { action: "desk_created"; desk_id: string } | { action: "desk_updated"; desk_id: string } | { action: "desk_deleted"; desk_id: string }>>,
+  Assert<Equal<Extract<AuditAction["action"], `support_${string}`>, never>>,
   Assert<Equal<Extract<AuditAction, { action: "entry_file_read" }>, { action: "entry_file_read"; collection_id: string; entry_id: string; media_id: string; identity_ids: string[] }>>,
   Assert<Equal<Extract<AuditAction, { action: "entry_created" | "entry_updated" | "entry_deleted" }>["identity_ids"], string[]>>,
   Assert<Equal<Extract<AuditAction, { action: "entry_read" | "entry_list_read" }>, never>>,

@@ -1,6 +1,6 @@
 import type { EpochMilliseconds } from "./time";
 import type { Block, BlockQuery, BlockSchema } from "./block";
-import type { Coordinates, LocalizedText, SelectOption, SortDirection } from "./common";
+import type { Actor, Coordinates, LocalizedText, SelectOption, SortDirection } from "./common";
 import type { PermissionAction } from "./permission";
 
 export type CollectionStatus =
@@ -49,9 +49,25 @@ export type EntryStatus =
   | { type: "draft" }
   | { type: "scheduled"; publish_at: EpochMilliseconds }
   | { type: "archived" }
-  | { type: "deleting" };
+  | { type: "deleting" }
+  | { type: "final"; by: Actor; finalized_at: EpochMilliseconds }
+  | {
+      type: "withdrawn";
+      finalized_by: Actor;
+      finalized_at: EpochMilliseconds;
+      by: Actor;
+      withdrawn_at: EpochMilliseconds;
+    };
 
-export type EntryEditableStatus = Exclude<EntryStatus, { type: "deleting" }>;
+export type EntryEditableStatus =
+  | { type: "active" }
+  | { type: "draft" }
+  | { type: "scheduled"; publish_at: EpochMilliseconds }
+  | { type: "archived" }
+  | { type: "final" }
+  | { type: "withdrawn" };
+
+export type EntryCreateStatus = Exclude<EntryEditableStatus, { type: "withdrawn" }>;
 
 export interface Entry {
   id: string;
@@ -173,12 +189,9 @@ export type MediaContent =
     }
   | { type: "video"; format: VideoFormat; original: MediaFile }
   | { type: "audio"; format: AudioFormat; original: MediaFile }
-  | { type: "pdf"; original: MediaFile }
-  | { type: "dicom"; original: MediaFile };
+  | { type: "pdf"; original: MediaFile };
 
 export type MediaContentType = MediaContent["type"];
-
-export type MediaLibraryType = Exclude<MediaContentType, "dicom">;
 
 export type MediaImageSize = "original" | "thumbnail" | "small" | "medium" | "large";
 
@@ -349,7 +362,7 @@ export interface CreateEntryParams {
   collection_id: string;
   key: string;
   blocks: Block[];
-  status?: EntryEditableStatus;
+  status?: EntryCreateStatus;
 }
 
 export interface UpdateEntryParams {
@@ -478,7 +491,7 @@ export interface FindMediaParams {
   tenant_id: string;
   ids?: string[];
   query?: string;
-  type?: MediaLibraryType;
+  type?: MediaContentType;
   sort_field?: "file_name" | "created_at" | "updated_at";
   sort_direction?: SortDirection;
   limit?: number;

@@ -107,6 +107,24 @@ test("subscription reads, a pending confirmation and ending a grant use the name
   assert.equal(calls.length, 4);
 });
 
+test("a tenant's usage page lists the month counts so far beside the current numbers, with zero as the switch off the network's login", async (context) => {
+  const usage = {
+    tenant_id: tenantId,
+    items: [
+      { feature: "entries", count: 40, allowance: { type: "limited", limit: 1000 } },
+      { feature: "assistant_seconds_month", count: 5_400, allowance: { type: "limited", limit: 36_000 } },
+      { feature: "model_tokens_month", count: 129_000, allowance: { type: "unlimited" } },
+      { feature: "transcriptions_month", count: 0, allowance: { type: "limited", limit: 0 } },
+      { feature: "call_seconds_month", count: 7_200, allowance: { type: "limited", limit: 60_000 } },
+      { feature: "sms_month", count: 40, allowance: { type: "limited", limit: 500 } },
+      { feature: "emails_month", count: 300, allowance: { type: "limited", limit: 5_000 } },
+    ],
+  };
+  const calls = recordFetch(context, () => usage);
+  assert.deepEqual(await admin().tenant.usage.get({ tenant_id: tenantId }), usage);
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [["GET", `/v1/tenants/${tenantId}/usage`, {}, null]]);
+});
+
 test("the plan read names its tenant and answers the plan the tenant is on with its status", async (context) => {
   const summary = {
     tenant_id: tenantId,

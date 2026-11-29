@@ -4,12 +4,7 @@ import type { HttpClient } from "../types/httpClient";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
-  SupportAssistant,
-  CreateSupportAssistantParams,
-  UpdateSupportAssistantParams,
-  DeleteSupportAssistantParams,
-  GetSupportAssistantParams,
-  FindSupportAssistantsParams,
+  AddConversationParticipantParams,
   AssignConversationParams,
   CallListItem,
   CallRecordingLink,
@@ -18,19 +13,23 @@ import type {
   ConversationAttachmentLink,
   ConversationMessage,
   ConversationReply,
-  CreateSupportFlowParams,
-  DeleteSupportFlowParams,
+  CreateDeskParams,
+  DeleteDeskParams,
+  Desk,
+  DeskAssistantParams,
   FindCallsParams,
   FindConversationMessagesParams,
   FindConversationsParams,
-  FindSupportFlowsParams,
+  FindDesksParams,
   GetCallParams,
   GetConversationAttachmentLinkParams,
   GetConversationMessageParams,
   GetConversationParams,
-  GetSupportFlowParams,
+  GetDeskParams,
+  HandBackToAssistantParams,
   MarkConversationReadParams,
   MarkStorefrontConversationReadParams,
+  RemoveConversationParticipantParams,
   ReopenConversationParams,
   ReplyConversationParams,
   ResolveConversationParams,
@@ -51,8 +50,7 @@ import type {
   StorefrontGetConversationAttachmentLinkParams,
   StorefrontGetConversationMessageParams,
   StorefrontGetConversationParams,
-  SupportFlow,
-  UpdateSupportFlowParams,
+  UpdateDeskParams,
 } from "../types/support";
 import type { FindCallPostsParams, ResolveCallPostParams } from "../types/support";
 import type { ElevenLabsCallIncomingWebhook, TwilioCallIncomingWebhook } from "../types/payment";
@@ -86,14 +84,14 @@ export function createStorefrontSupportApi(
   return {
     conversation: {
       async start(params: StartConversationParams, options?: RequestOptions): Promise<StorefrontConversationReply> {
-        if (typeof params.flow_key !== "string" || !isValidKey(params.flow_key)) {
-          throw new TypeError("A chat starts on a support flow: pass its flow_key, an exact key");
+        if (typeof params.desk_key !== "string" || !isValidKey(params.desk_key)) {
+          throw new TypeError("A chat starts at a desk: pass its desk_key, an exact key");
         }
         const subject = params.subject ?? "";
         const send = (id: string) =>
           httpClient.post<StorefrontConversationReply>(
             base,
-            { id, language: params.language, flow_key: params.flow_key, subject },
+            { id, language: params.language, desk_key: params.desk_key, subject },
             options,
           );
         if (params.id !== undefined) {
@@ -103,9 +101,9 @@ export function createStorefrontSupportApi(
         }
         await ensureSession();
         return runDurableCreate({
-          key: flows.pendingKey("conversation", params.flow_key),
+          key: flows.pendingKey("conversation", params.desk_key),
           label: "support conversation",
-          input: { language: params.language, flow_key: params.flow_key, subject },
+          input: { language: params.language, desk_key: params.desk_key, subject },
           appId: () => flows.appId("conversation"),
           send,
           confirms: (reply, id) => reply.conversation.id === id,
@@ -233,69 +231,49 @@ export function createStorefrontSupportApi(
 
 export function createAdminSupportApi(apiConfig: ApiConfig) {
   const conversationPath = (tenantId: string, id: string) => tenantRecordPath(tenantId, "conversations", id);
+  const deskAssistantPath = (params: DeskAssistantParams) =>
+    `${tenantRecordPath(params.tenant_id, "desks", params.desk_id)}/assistants/${segment(params.assistant_id)}`;
 
   return {
-    assistant: {
-      find(params: FindSupportAssistantsParams, options?: RequestOptions): Promise<PaginatedResponse<SupportAssistant>> {
+    desk: {
+      find(params: FindDesksParams, options?: RequestOptions): Promise<PaginatedResponse<Desk>> {
         const { tenant_id, ...query } = params;
-        return apiConfig.httpClient.get<PaginatedResponse<SupportAssistant>>(tenantPath(tenant_id, "support-assistants"), {
+        return apiConfig.httpClient.get<PaginatedResponse<Desk>>(tenantPath(tenant_id, "desks"), {
           ...options,
           params: query,
         });
       },
 
-      get(params: GetSupportAssistantParams, options?: RequestOptions): Promise<SupportAssistant> {
-        return apiConfig.httpClient.get<SupportAssistant>(tenantRecordPath(params.tenant_id, "support-assistants", params.id), options);
+      get(params: GetDeskParams, options?: RequestOptions): Promise<Desk> {
+        return apiConfig.httpClient.get<Desk>(tenantRecordPath(params.tenant_id, "desks", params.id), options);
       },
 
-      create(params: CreateSupportAssistantParams, options?: RequestOptions): Promise<SupportAssistant> {
-        requireId(params.id, "support assistant");
+      create(params: CreateDeskParams, options?: RequestOptions): Promise<Desk> {
+        requireId(params.id, "desk");
+        for (const assistantId of Object.keys(params.assistants)) requireId(assistantId, "desk assistant");
         const { tenant_id, ...body } = params;
-        return apiConfig.httpClient.post<SupportAssistant>(tenantPath(tenant_id, "support-assistants"), body, options);
+        return apiConfig.httpClient.post<Desk>(tenantPath(tenant_id, "desks"), body, options);
       },
 
-      update(params: UpdateSupportAssistantParams, options?: RequestOptions): Promise<SupportAssistant> {
+      update(params: UpdateDeskParams, options?: RequestOptions): Promise<Desk> {
+        for (const assistantId of Object.keys(params.assistants)) requireId(assistantId, "desk assistant");
         const { tenant_id, id, ...body } = params;
-        return apiConfig.httpClient.put<SupportAssistant>(tenantRecordPath(tenant_id, "support-assistants", id), body, options);
+        return apiConfig.httpClient.put<Desk>(tenantRecordPath(tenant_id, "desks", id), body, options);
       },
 
-      delete(params: DeleteSupportAssistantParams, options?: RequestOptions): Promise<{ deleted: boolean }> {
+      delete(params: DeleteDeskParams, options?: RequestOptions): Promise<{ deleted: boolean }> {
         return apiConfig.httpClient.delete<{ deleted: boolean }>(
-          tenantRecordPath(params.tenant_id, "support-assistants", params.id),
+          tenantRecordPath(params.tenant_id, "desks", params.id),
           { ...options, params: { expected_updated_at: params.expected_updated_at } },
         );
       },
-    },
 
-    flow: {
-      find(params: FindSupportFlowsParams, options?: RequestOptions): Promise<PaginatedResponse<SupportFlow>> {
-        const { tenant_id, ...query } = params;
-        return apiConfig.httpClient.get<PaginatedResponse<SupportFlow>>(tenantPath(tenant_id, "support-flows"), {
-          ...options,
-          params: query,
-        });
+      pauseAssistant(params: DeskAssistantParams, options?: RequestOptions): Promise<Desk> {
+        return apiConfig.httpClient.post<Desk>(`${deskAssistantPath(params)}/pause`, undefined, options);
       },
 
-      get(params: GetSupportFlowParams, options?: RequestOptions): Promise<SupportFlow> {
-        return apiConfig.httpClient.get<SupportFlow>(tenantRecordPath(params.tenant_id, "support-flows", params.id), options);
-      },
-
-      create(params: CreateSupportFlowParams, options?: RequestOptions): Promise<SupportFlow> {
-        requireId(params.id, "support flow");
-        const { tenant_id, ...body } = params;
-        return apiConfig.httpClient.post<SupportFlow>(tenantPath(tenant_id, "support-flows"), body, options);
-      },
-
-      update(params: UpdateSupportFlowParams, options?: RequestOptions): Promise<SupportFlow> {
-        const { tenant_id, id, ...body } = params;
-        return apiConfig.httpClient.put<SupportFlow>(tenantRecordPath(tenant_id, "support-flows", id), body, options);
-      },
-
-      delete(params: DeleteSupportFlowParams, options?: RequestOptions): Promise<{ deleted: boolean }> {
-        return apiConfig.httpClient.delete<{ deleted: boolean }>(
-          tenantRecordPath(params.tenant_id, "support-flows", params.id),
-          { ...options, params: { expected_updated_at: params.expected_updated_at } },
-        );
+      resumeAssistant(params: DeskAssistantParams, options?: RequestOptions): Promise<Desk> {
+        return apiConfig.httpClient.post<Desk>(`${deskAssistantPath(params)}/resume`, undefined, options);
       },
     },
 
@@ -405,7 +383,7 @@ export function createAdminSupportApi(apiConfig: ApiConfig) {
         requireId(params.id, "conversation message");
         return apiConfig.httpClient.post<ConversationReply>(
           `${tenantRecordPath(params.tenant_id, "users", params.identity_id)}/sms`,
-          { id: params.id, text: params.text, resolve: params.resolve ?? false },
+          { id: params.id, desk_id: params.desk_id, text: params.text, resolve: params.resolve ?? false },
           options,
         );
       },
@@ -445,6 +423,29 @@ export function createAdminSupportApi(apiConfig: ApiConfig) {
       assign(params: AssignConversationParams, options?: RequestOptions): Promise<Conversation> {
         const { tenant_id, conversation_id, ...body } = params;
         return apiConfig.httpClient.post<Conversation>(`${conversationPath(tenant_id, conversation_id)}/assign`, body, options);
+      },
+
+      addParticipant(params: AddConversationParticipantParams, options?: RequestOptions): Promise<Conversation> {
+        return apiConfig.httpClient.post<Conversation>(
+          `${conversationPath(params.tenant_id, params.conversation_id)}/participants`,
+          { participant: params.participant },
+          options,
+        );
+      },
+
+      removeParticipant(params: RemoveConversationParticipantParams, options?: RequestOptions): Promise<Conversation> {
+        return apiConfig.httpClient.delete<Conversation>(
+          `${conversationPath(params.tenant_id, params.conversation_id)}/participants/${segment(params.participant_id)}`,
+          options,
+        );
+      },
+
+      handBackToAssistant(params: HandBackToAssistantParams, options?: RequestOptions): Promise<Conversation> {
+        return apiConfig.httpClient.post<Conversation>(
+          `${conversationPath(params.tenant_id, params.conversation_id)}/hand-back`,
+          { assistant_id: params.assistant_id },
+          options,
+        );
       },
 
       notes: createConversationNoteApi(apiConfig),

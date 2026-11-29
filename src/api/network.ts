@@ -8,7 +8,7 @@ import type {
   SetNetworkProviderStatusParams, DeleteNetworkProviderParams, ConnectNetworkResendParams,
   ReplaceNetworkResendKeyParams, UpdateNetworkResendParams, ConnectNetworkStripeParams,
   ReplaceNetworkStripeKeysParams, ConnectNetworkTwilioParams, ReplaceNetworkTwilioAuthTokenParams,
-  ConnectNetworkElevenLabsParams, SetUpNetworkElevenLabsAgainParams, FindNetworkTenantsParams, SearchNetworkTenantsParams,
+  ConnectNetworkElevenLabsParams, SetUpNetworkElevenLabsAgainParams, ConnectNetworkAnthropicParams, ReplaceNetworkAnthropicKeyParams, FindNetworkTenantsParams, SearchNetworkTenantsParams,
   ReplaceNetworkEmailUserTextsParams, ReplaceNetworkSmsUserTextsParams,
   NetworkRole, ListedNetworkMembership, NetworkMembership, OwnNetworkMembership, TenantAgreement,
   FindNetworkRolesParams, GetNetworkRoleParams, CreateNetworkRoleParams, UpdateNetworkRoleParams,
@@ -175,6 +175,20 @@ export const createNetworkApi = (apiConfig: ApiConfig) => ({
       return apiConfig.httpClient.post<NetworkProvider>(
         `${providerPath(params.network_id, params.id)}/elevenlabs-setup`,
         { expected_updated_at: params.expected_updated_at },
+        options,
+      );
+    },
+    connectAnthropic(params: ConnectNetworkAnthropicParams, options?: RequestOptions): Promise<NetworkProvider> {
+      requireId(params.id, "network provider");
+      return apiConfig.httpClient.post<NetworkProvider>(`${networkPath(params.network_id)}/providers/anthropic`, {
+        id: params.id,
+        api_key: params.api_key,
+      }, options);
+    },
+    replaceAnthropicKey(params: ReplaceNetworkAnthropicKeyParams, options?: RequestOptions): Promise<NetworkProvider> {
+      return apiConfig.httpClient.put<NetworkProvider>(
+        `${providerPath(params.network_id, params.id)}/anthropic-key`,
+        { expected_updated_at: params.expected_updated_at, api_key: params.api_key },
         options,
       );
     },

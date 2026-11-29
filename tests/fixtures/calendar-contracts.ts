@@ -119,4 +119,5 @@ export type CalendarContracts = [
     >
   >,
   Assert<Equal<Extract<AuditSubjectType, "tenant_plan_charge">, "tenant_plan_charge">>,
+  Assert<Equal<Extract<AuditSubjectType, "desk" | "support_flow" | "support_assistant">, "desk">>,
 ];

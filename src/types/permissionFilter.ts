@@ -60,6 +60,16 @@ export type PermissionUserFilter =
   | { type: "in_companies"; company_ids: string[] }
   | { type: "in_categories"; category_ids: string[] };
 
+export type PermissionConversationFilter =
+  | { type: "in_desks"; desk_ids: string[] }
+  | { type: "users"; identity_ids: string[] }
+  | { type: "booked_on_resources"; booking_resource_ids: string[] }
+  | { type: "booked_on_services"; booking_service_ids: string[] }
+  | { type: "booked_at_locations"; tenant_location_ids: string[] }
+  | { type: "in_packages"; package_ids: string[] }
+  | { type: "in_companies"; company_ids: string[] }
+  | { type: "in_categories"; category_ids: string[] };
+
 export type PermissionCallFilter =
   | { type: "on_phone_numbers"; phone_number_ids: string[] }
   | { type: "users"; identity_ids: string[] }
@@ -80,4 +90,8 @@ export type PermissionUserEntryFilter =
   | { type: "number"; key: string; operation: PermissionFilterOperation; value: number }
   | { type: "boolean"; key: string; value: boolean }
   | { type: "own"; key: string }
+  | { type: "login" };
+
+export type PermissionUserDeskFilter =
+  | { type: "ids"; desk_ids: string[] }
   | { type: "login" };

@@ -58,8 +58,7 @@ export type AuditSubjectType =
   | "phone_number"
   | "email_address"
   | "email_layout"
-  | "support_flow"
-  | "support_assistant"
+  | "desk"
   | "form"
   | "sales_channel"
   | "zone"
@@ -151,12 +150,12 @@ export type AuditAction =
   | { action: "tenant_role_created"; tenant_role_id: string }
   | { action: "tenant_role_updated"; tenant_role_id: string }
   | { action: "tenant_role_deleted"; tenant_role_id: string }
-  | { action: "conversation_created"; conversation_id: string; identity_id: string }
-  | { action: "conversation_updated"; conversation_id: string; identity_id: string }
-  | { action: "conversation_message_created"; conversation_id: string; conversation_message_id: string; identity_id: string }
-  | { action: "conversation_message_updated"; conversation_id: string; conversation_message_id: string; identity_id: string }
-  | { action: "conversation_message_list_read"; conversation_id: string; identity_id: string }
-  | { action: "conversation_message_file_read"; conversation_id: string; conversation_message_id: string; identity_id: string; sha256: string }
+  | { action: "conversation_created"; conversation_id: string; identity_ids: string[] }
+  | { action: "conversation_updated"; conversation_id: string; identity_ids: string[] }
+  | { action: "conversation_message_created"; conversation_id: string; conversation_message_id: string; identity_ids: string[] }
+  | { action: "conversation_message_updated"; conversation_id: string; conversation_message_id: string; identity_ids: string[] }
+  | { action: "conversation_message_list_read"; conversation_id: string; identity_ids: string[] }
+  | { action: "conversation_message_file_read"; conversation_id: string; conversation_message_id: string; identity_ids: string[]; sha256: string }
   | { action: "call_read"; conversation_id: string; conversation_message_id: string; identity_id: string }
   | { action: "call_recording_read"; conversation_id: string; conversation_message_id: string; identity_id: string }
   | { action: "collection_created"; collection_id: string }
@@ -167,6 +166,13 @@ export type AuditAction =
   | { action: "entry_updated"; collection_id: string; entry_id: string; identity_ids: string[] }
   | { action: "entry_deleted"; collection_id: string; entry_id: string; identity_ids: string[] }
   | { action: "entry_printed"; collection_id: string; entry_id: string; identity_ids: string[] }
+  | { action: "entry_finalized"; collection_id: string; entry_id: string; identity_ids: string[] }
+  | { action: "entry_withdrawn"; collection_id: string; entry_id: string; identity_ids: string[] }
+  | { action: "entry_identity_deleted"; collection_id: string; entry_id: string; identity_id: string }
+  | { action: "entry_user_erased"; collection_id: string; entry_id: string; identity_id: string }
+  | { action: "entry_user_merged"; collection_id: string; entry_id: string; identity_id: string; target_identity_id: string }
+  | { action: "transcription_started"; identity_ids: string[] }
+  | { action: "text_written"; identity_ids: string[] }
   | { action: "note_created"; note_id: string; owner: AuditNoteOwner }
   | { action: "note_updated"; note_id: string; owner: AuditNoteOwner }
   | { action: "note_deleted"; note_id: string; owner: AuditNoteOwner }
@@ -300,12 +306,9 @@ export type AuditAction =
   | { action: "email_layout_created"; email_layout_id: string }
   | { action: "email_layout_updated"; email_layout_id: string }
   | { action: "email_layout_deleted"; email_layout_id: string }
-  | { action: "support_flow_created"; support_flow_id: string }
-  | { action: "support_flow_updated"; support_flow_id: string }
-  | { action: "support_flow_deleted"; support_flow_id: string }
-  | { action: "support_assistant_created"; support_assistant_id: string }
-  | { action: "support_assistant_updated"; support_assistant_id: string }
-  | { action: "support_assistant_deleted"; support_assistant_id: string }
+  | { action: "desk_created"; desk_id: string }
+  | { action: "desk_updated"; desk_id: string }
+  | { action: "desk_deleted"; desk_id: string }
   | { action: "form_created"; form_id: string }
   | { action: "form_updated"; form_id: string }
   | { action: "form_deleted"; form_id: string }

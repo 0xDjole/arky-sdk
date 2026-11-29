@@ -1,7 +1,7 @@
 import type { EpochMilliseconds } from "./time";
 import type { ProviderEffectError } from "./common";
 import type { MonriEnvironment, StripeWebhook } from "./payment";
-import type { AssistantTool } from "./support";
+import type { AssistantToolType } from "./support";
 
 export type TenantProviderStatus = "active" | "disabled";
 
@@ -32,7 +32,7 @@ export interface ElevenLabsTools {
   confirm: string;
   transfer: string;
   request_callback: string;
-  optional: Partial<Record<AssistantTool, string>>;
+  optional: Partial<Record<AssistantToolType, string>>;
 }
 
 export type ElevenLabsSetup =
@@ -44,7 +44,7 @@ export interface ArkyElevenLabsTools {
   confirm: string;
   transfer: string;
   request_callback: string;
-  optional: Partial<Record<AssistantTool, string>>;
+  optional: Partial<Record<AssistantToolType, string>>;
 }
 
 export type ArkyElevenLabsSetup =
@@ -71,7 +71,9 @@ export type TenantProviderType =
   | { type: "croatia_cis"; certificate: CroatiaCertificate }
   | { type: "arky_croatia_cis"; certificate: CroatiaCertificate }
   | { type: "ofs_cloud" }
-  | { type: "arky_ofs_cloud" };
+  | { type: "arky_ofs_cloud" }
+  | { type: "anthropic" }
+  | { type: "arky_anthropic" };
 
 export interface TenantProvider {
   id: string;
@@ -90,7 +92,7 @@ export interface TenantProviderLogin {
   status: TenantProviderStatus;
 }
 
-export type TenantNetworkLoginType = "resend" | "twilio" | "eleven_labs";
+export type TenantNetworkLoginType = "resend" | "twilio" | "eleven_labs" | "anthropic";
 
 export type TenantNetworkLoginStatus = "active" | "disabled";
 
@@ -337,6 +339,24 @@ export interface ConnectOfsCloudTenantProviderParams {
 export interface ConnectArkyOfsCloudTenantProviderParams {
   tenant_id: string;
   id: string;
+}
+
+export interface ConnectAnthropicTenantProviderParams {
+  tenant_id: string;
+  id: string;
+  api_key: string;
+}
+
+export interface ConnectArkyAnthropicTenantProviderParams {
+  tenant_id: string;
+  id: string;
+}
+
+export interface ReplaceAnthropicKeyParams {
+  tenant_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  api_key: string;
 }
 
 export interface FindResendDomainsParams {

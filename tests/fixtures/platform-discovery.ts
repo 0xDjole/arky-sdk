@@ -1,5 +1,5 @@
 import type { createAdmin } from "arky-sdk/admin";
-import type { MemberSortField, FeatureType, FindTenantsParams, FindTestTenantsByLiveTenantsParams, PaginatedResponse, FindMembersParams, Tenant, TenantSearchStatus, TenantSearchType, NetworkPlan, PlanLimit, WebhookEventMetadata, WebhookEventScopeField } from "arky-sdk";
+import type { MemberSortField, FeatureType, MonthFeatureType, FindTenantsParams, FindTestTenantsByLiveTenantsParams, PaginatedResponse, FindMembersParams, Tenant, TenantSearchStatus, TenantSearchType, NetworkPlan, PlanLimit, WebhookEventMetadata, WebhookEventScopeField } from "arky-sdk";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -22,7 +22,7 @@ export type PlatformDiscoveryContracts = [
   Assert<Equal<NonNullable<Parameters<Admin["tenant"]["find"]>[0]>, FindTenantsParams>>,
   Assert<Equal<Awaited<ReturnType<Admin["tenant"]["find"]>>, PaginatedResponse<Tenant>>>,
   Assert<Equal<Awaited<ReturnType<Admin["network"]["plan"]["find"]>>, PaginatedResponse<NetworkPlan>>>,
-  Assert<Equal<NetworkPlan["features"], Record<FeatureType, PlanLimit>>>,
+  Assert<Equal<NetworkPlan["features"], Record<FeatureType | MonthFeatureType, PlanLimit>>>,
   Assert<Equal<Awaited<ReturnType<Admin["platform"]["findWebhookEvents"]>>, WebhookEventMetadata[]>>,
   Assert<Equal<Awaited<ReturnType<Admin["platform"]["findCurrencies"]>>, string[]>>,
   Assert<Equal<NonNullable<Parameters<Admin["member"]["find"]>[0]>, FindMembersParams>>,

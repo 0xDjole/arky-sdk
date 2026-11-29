@@ -46,6 +46,7 @@ export type * from "./packageMember";
 export type * from "./product";
 export type * from "./broadcast";
 export type * from "./support";
+export type * from "./transcription";
 export type * from "./cart";
 export {
   cartProductItems,

@@ -161,7 +161,7 @@ export type OrderContracts = [
   Assert<Equal<OrderBuyerTax["type"], "standard" | "reverse_charge" | "exempt">>,
   Assert<Equal<Extract<OrderBuyerTax, { type: "standard" }>, { type: "standard"; registrations: OrderTaxRegistration[] }>>,
   Assert<Equal<Extract<OrderBuyerTax, { type: "exempt" }>, { type: "exempt"; reason: string; registrations: OrderTaxRegistration[] }>>,
-  Assert<Equal<Actor, { type: "user"; identity_id: string; user_session_id: string } | { type: "guardian"; identity_id: string; guardian_identity_id: string; user_session_id: string } | ({ type: "member" } & MemberActor) | { type: "assistant"; conversation_message_id: string }>>,
+  Assert<Equal<Actor, { type: "user"; identity_id: string; user_session_id: string } | { type: "guardian"; identity_id: string; guardian_identity_id: string; user_session_id: string } | ({ type: "member" } & MemberActor) | { type: "assistant"; conversation_message_id: string } | { type: "arky" }>>,
   Assert<Equal<MemberActor["identity_id"], string>>,
   Assert<Equal<Order["collection"], OrderCollection>>,
   Assert<Equal<OrderCollection["type"], "free" | "payment_option" | "package_member" | "on_account">>,

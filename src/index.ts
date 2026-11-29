@@ -138,6 +138,7 @@ import {
 } from "./api/storefront";
 import { createStorefrontPageViewsApi } from "./api/pageViews";
 import { createAdminSupportApi, createStorefrontSupportApi } from "./api/support";
+import { createTranscriptionApi, createWrittenTextApi } from "./api/transcription";
 import { createTaxCategoryApi } from "./api/taxCategory";
 import { createWebhookApi } from "./api/webhook";
 import { createZoneApi } from "./api/zone";
@@ -209,7 +210,7 @@ export type * from "./storefrontStore";
 export { createNetworkUser } from "./networkUser";
 export type { NetworkUserClient } from "./networkUser";
 
-export const SDK_VERSION = "0.26.147";
+export const SDK_VERSION = "0.26.148";
 
 export interface AdminSession {
   id: string;
@@ -347,6 +348,8 @@ function createAdminClient(config: CreateAdminConfig) {
     },
     broadcast: createBroadcastApi(apiConfig),
     support: supportApi,
+    transcription: createTranscriptionApi(apiConfig),
+    writtenText: createWrittenTextApi(apiConfig),
     media: createMediaApi(apiConfig),
     category: createCategoryApi(apiConfig),
     layout: createLayoutApi(apiConfig),

@@ -1,11 +1,11 @@
 import type { MemberActor, Currency, EmailContact, ProviderEffectError, SortDirection } from "./common";
-import type { Days, EpochMilliseconds } from "./time";
-import type { FeatureType, Tenant, TenantSearchStatus } from "./tenant";
+import type { CalendarMonth, Days, EpochMilliseconds } from "./time";
+import type { FeatureType, MonthFeatureType, Tenant, TenantSearchStatus } from "./tenant";
 import type { NetworkTenantAddresses } from "./notification";
 import type { StripeSecretKeyType } from "./tenantProvider";
 import type { ListedMembershipUser } from "./member";
 import type { NetworkPermissionType, NetworkRolePermission } from "./permission";
-import type { AssistantTool } from "./support";
+import type { AssistantToolType } from "./support";
 
 export type NetworkType = { type: "isolated" } | { type: "connected" };
 
@@ -53,7 +53,7 @@ export interface NetworkElevenLabsTools {
   confirm: string;
   transfer: string;
   request_callback: string;
-  optional: Partial<Record<AssistantTool, string>>;
+  optional: Partial<Record<AssistantToolType, string>>;
 }
 
 export type NetworkElevenLabsSetup =
@@ -76,7 +76,8 @@ export type NetworkProviderType =
     }
   | { type: "stripe"; account_id: string; publishable_key: string; secret_key: StripeSecretKeyType }
   | { type: "twilio"; account_sid: string; user_texts: NetworkUserSmsTexts }
-  | { type: "eleven_labs"; region: NetworkElevenLabsRegion; setup: NetworkElevenLabsSetup };
+  | { type: "eleven_labs"; region: NetworkElevenLabsRegion; setup: NetworkElevenLabsSetup }
+  | { type: "anthropic" };
 
 export interface NetworkProvider {
   id: string;
@@ -88,7 +89,7 @@ export interface NetworkProvider {
 }
 
 export type PlanLimit = { type: "unlimited" } | { type: "max"; count: number };
-export type PlanFeatures = Record<FeatureType, PlanLimit>;
+export type PlanFeatures = Record<FeatureType | MonthFeatureType, PlanLimit>;
 export type PlanTrial = { type: "none" } | { type: "days"; period: Days };
 export type NetworkPlanPublicPrice =
   | { type: "free" }
@@ -147,15 +148,27 @@ export interface UpdateNetworkPlanParams {
 export interface DeleteNetworkPlanParams extends DeleteNetworkParams { network_id: string }
 export interface FindNetworkTenantsParams extends FindNetworksParams { network_id: string }
 
-export interface SearchNetworkTenantsParams {
+export type NetworkTenantUsageField =
+  | "assistant_seconds"
+  | "model_input_tokens"
+  | "model_output_tokens"
+  | "transcriptions"
+  | "call_seconds"
+  | "sms"
+  | "emails";
+
+interface SearchNetworkTenantsFilters {
   network_id: string;
   query?: string;
   city?: string;
   status?: TenantSearchStatus;
   limit?: number;
   cursor?: string | null;
-  sort_direction?: SortDirection;
 }
+
+export type SearchNetworkTenantsParams =
+  | (SearchNetworkTenantsFilters & { sort_direction?: SortDirection; sort_field?: never; month?: never })
+  | (SearchNetworkTenantsFilters & { sort_field: NetworkTenantUsageField; month: CalendarMonth; sort_direction?: never });
 
 export interface GetNetworkTenantParams { network_id: string; tenant_id: string }
 
@@ -172,10 +185,22 @@ export interface NetworkTenantCounts {
   users: number;
 }
 
+export interface NetworkTenantUsage {
+  month: CalendarMonth;
+  assistant_seconds: number;
+  model_input_tokens: number;
+  model_output_tokens: number;
+  transcriptions: number;
+  call_seconds: number;
+  sms: number;
+  emails: number;
+}
+
 export interface NetworkTenant extends Tenant {
   owner_email: string;
   city: string | null;
   counts: NetworkTenantCounts;
+  usage: NetworkTenantUsage;
 }
 
 export interface FindNetworkProvidersParams { network_id: string; limit?: number; cursor?: string | null }
@@ -270,6 +295,18 @@ export interface SetUpNetworkElevenLabsAgainParams {
   network_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
+}
+export interface ConnectNetworkAnthropicParams {
+  network_id: string;
+  id: string;
+  api_key: string;
+}
+
+export interface ReplaceNetworkAnthropicKeyParams {
+  network_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  api_key: string;
 }
 
 export interface NetworkRole {

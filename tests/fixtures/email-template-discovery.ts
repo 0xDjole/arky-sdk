@@ -1,5 +1,5 @@
 import { createAdmin } from '../../dist/index.js';
-import type { AlertCollections, AlertRecipient, Days, Duration, NotificationServices, CheckResendSetupParams, ConnectResendTenantProviderParams, CreateEmailAddressParams, CreateEmailLayoutParams, CreateTemplateParams, Email, EmailAddress, EmailAddressReadiness, EmailCapabilityReadiness, EmailReadinessReason, EmailContent, EmailLayout, EmailLayoutContent, EmailPreview, EmailPreviewSummary, EmailTemplateTypeName, EpochMilliseconds, FindOutgoingMessagesParams, FindTemplatesParams, IncomingWebhook, Notification, NotificationType, NotificationTypeName, OutgoingMessage, OutgoingMessageSummary, PaginatedResponse, ProviderLogin, ProviderLoginInput, ReplaceResendKeyParams, ResendDnsRecord, ResendDomain, ResendDomainStatus, ResendSetup, ResendSetupProblem, SendEmailTemplateTestParams, SmsTemplateTypeName, SmsNotSentReason, TenantProvider, Template, TemplateDefault, TemplateSummary, TemplateSummaryType, TemplateType, EmailLayoutSummary, UpdateEmailLayoutParams, UpdateTemplateParams } from '../../dist/index.js';
+import type { AlertCollections, AlertRecipient, Days, Duration, NotificationServices, CheckResendSetupParams, ConnectResendTenantProviderParams, CreateEmailAddressParams, CreateEmailLayoutParams, CreateTemplateParams, Email, EmailAddress, EmailAddressReadiness, EmailCapabilityReadiness, EmailReadinessReason, EmailContent, EmailLayout, EmailLayoutContent, EmailPreview, EmailPreviewSummary, EmailTemplateTypeName, EpochMilliseconds, FindOutgoingMessagesParams, FindTemplatesParams, IncomingWebhook, Notification, NotificationType, NotificationTypeName, OutgoingMessage, OutgoingMessageSummary, PaginatedResponse, ProviderLogin, ProviderLoginInput, ReplaceResendKeyParams, ResendDnsRecord, ResendDomain, ResendDomainStatus, ResendSetup, ResendSetupProblem, SendEmailTemplateTestParams, SmsTemplateTypeName, SmsNotSentReason, NotificationRefusalCode, TenantProvider, Template, TemplateDefault, TemplateSummary, TemplateSummaryType, TemplateType, EmailLayoutSummary, UpdateEmailLayoutParams, UpdateTemplateParams } from '../../dist/index.js';
 type Assert<T extends true> = T;
 type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
@@ -41,6 +41,8 @@ const notifications: Promise<PaginatedResponse<Notification>> = client.notificat
 void [create, sms, tested, selection, recipients, alert, fiscalAlert, fiscalAlertTemplates, templatesByIds, layout, connection, setup, receiptResends, address, networkAddress, sent, ready, inbox, layouts, notifications];
 export type EmailTemplateContracts = [
   Assert<Equal<Extract<SmsNotSentReason, { type: 'order_history_limit' }>, { type: 'order_history_limit' }>>,
+  Assert<Equal<Extract<SmsNotSentReason, { type: 'network_login_not_in_plan' | 'month_limit_exceeded' }>, { type: 'network_login_not_in_plan' } | { type: 'month_limit_exceeded' }>>,
+  Assert<Equal<Extract<NotificationRefusalCode, 'NOTIFICATION.REMINDER_DESK_ELSEWHERE' | 'NOTIFICATION.REMINDER_MISSING'>, 'NOTIFICATION.REMINDER_DESK_ELSEWHERE' | 'NOTIFICATION.REMINDER_MISSING'>>,
   Assert<Equal<keyof TemplateSummary, 'id' | 'tenant_id' | 'key' | 'name' | 'type' | 'created_at' | 'updated_at'>>,
   Assert<Equal<keyof Extract<TemplateSummaryType, { type: 'email' }>, 'type' | 'purpose' | 'default_language' | 'languages' | 'layout_id'>>,
   Assert<Equal<keyof Extract<TemplateSummaryType, { type: 'sms' }>, 'type' | 'purpose' | 'languages'>>,
@@ -88,7 +90,8 @@ export type EmailTemplateContracts = [
   Assert<Equal<Extract<NotificationType, { type: 'user_invite_sms' }>, { type: 'user_invite_sms'; sms_template_id: string }>>,
   Assert<Equal<Extract<NotificationType, { type: 'login_changed_email' }>, { type: 'login_changed_email'; email: Email }>>,
   Assert<Equal<Extract<NotificationType, { type: 'login_changed_sms' }>, { type: 'login_changed_sms'; sms_template_id: string }>>,
-  Assert<Equal<Extract<NotificationType, { type: 'booking_reminder_email' }>, { type: 'booking_reminder_email'; email: Email; before: Duration; services: NotificationServices }>>,
+  Assert<Equal<Extract<NotificationType, { type: 'booking_reminder_email' }>, { type: 'booking_reminder_email'; email: Email; before: Duration; services: NotificationServices; desk_id: string }>>,
+  Assert<Equal<Extract<NotificationType, { type: 'booking_reminder_sms' }>, { type: 'booking_reminder_sms'; sms_template_id: string; before: Duration; services: NotificationServices; desk_id: string }>>,
   Assert<Equal<Extract<NotificationType, { type: 'booking_recall_sms' }>, { type: 'booking_recall_sms'; sms_template_id: string; after_visit: Days; services: NotificationServices }>>,
   Assert<Equal<Extract<NotificationType, { type: 'after_visit_email' }>['after'], Duration>>,
   Assert<Equal<Extract<NotificationType, { type: 'offer_reminder' }>['after'], Days>>,

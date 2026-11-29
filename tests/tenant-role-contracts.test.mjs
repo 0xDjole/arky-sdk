@@ -145,8 +145,9 @@ test("the tenant's one users role is read, created, replaced and deleted at its 
     filters: [{ type: "in_collections", collection_ids: [locationA] }, { type: "own", key: "patient" }, { type: "boolean", key: "released", value: true }],
   };
   const signedInForms = { type: "user_submit_forms", tenant_id: tenantId, filters: [{ type: "login" }] };
+  const receptionChats = { type: "user_start_conversations", tenant_id: tenantId, filters: [{ type: "ids", desk_ids: ["3f8a1c62-9d4e-4b07-a5c3-8e1d6f2b9a40"] }, { type: "login" }] };
   const role = { id: roleId, tenant_id: tenantId, key: "patients", permissions: [{ id: permissionId, role_id: roleId, type: ownCharts, created_at: 1 }], created_at: 1, updated_at: 2 };
-  const both = [ownCharts, signedInForms];
+  const both = [ownCharts, signedInForms, receptionChats];
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? { deleted: true } : role);
   const admin = createAdmin({ apiUrl: baseUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
   assert.deepEqual(await admin.tenant.userRole.get({ tenant_id: tenantId }), role);
@@ -324,9 +325,18 @@ test("tenant access helpers follow the Server's tenant-wide and area checks", ()
   assert.equal(tenantAccessPermits(nurse, "tenant_forms"), false);
   assert.equal(tenantAccessHolds(nurse, "tenant_users_deny"), true);
 
+  const reception = accessOf(
+    { type: "tenant_conversations", tenant_id: tenantId, action: "write", filters: [{ type: "in_desks", desk_ids: [resourceId] }] },
+    { type: "tenant_transcription", tenant_id: tenantId },
+  );
+  assert.equal(tenantAccessHolds(reception, "tenant_conversations"), true);
+  assert.equal(tenantAccessReads(reception, "tenant_conversations"), false, "a desk filter reaches only that desk's conversations");
+  assert.equal(tenantAccessPermits(reception, "tenant_transcription"), true);
+  assert.equal(tenantAccessHolds(nurse, "tenant_transcription"), false);
+
   const admin = accessOf({ type: "tenant_admin", tenant_id: tenantId });
   assert.equal(tenantAccessIsAdmin(admin), true);
-  for (const type of ["tenant_admin", "tenant_orders", "tenant_fulfillment", "tenant_bookings", "tenant_users", "tenant_collections", "tenant_forms", "tenant_conversations", "tenant_analytics"]) {
+  for (const type of ["tenant_admin", "tenant_orders", "tenant_fulfillment", "tenant_bookings", "tenant_users", "tenant_collections", "tenant_forms", "tenant_conversations", "tenant_analytics", "tenant_transcription"]) {
     assert.equal(tenantAccessHolds(admin, type), true, type);
     assert.equal(tenantAccessReads(admin, type), true, type);
     assert.equal(tenantAccessPermits(admin, type), true, type);

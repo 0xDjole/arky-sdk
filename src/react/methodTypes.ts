@@ -25,6 +25,7 @@ export const ARKY_METHOD_TYPES = {
   "eshop.packageMember.reviewTerms": "read",
   "forms.pendingSubmission": "read",
   "media.speak": "write",
+  "support.conversation.handBackToAssistant": "write",
   "notification.template.preview": "read",
   "tenant.provider.checkResendSetup": "read",
   "tenant.provider.checkStripeSetup": "read",

@@ -126,7 +126,8 @@ export type Actor =
   | { type: "user"; identity_id: string; user_session_id: string }
   | { type: "guardian"; identity_id: string; guardian_identity_id: string; user_session_id: string }
   | ({ type: "member" } & MemberActor)
-  | { type: "assistant"; conversation_message_id: string };
+  | { type: "assistant"; conversation_message_id: string }
+  | { type: "arky" };
 
 export type CommerceParty =
   | { type: "user"; identity_id: string }

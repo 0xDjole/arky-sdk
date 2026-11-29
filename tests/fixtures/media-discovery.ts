@@ -1,5 +1,5 @@
 import { createAdmin, createStorefront } from '../../dist/index.js';
-import type { FindMediaParams, Media, MediaContent, MediaFile, MediaLibraryType } from '../../dist/index.js';
+import type { FindMediaParams, Media, MediaContent, MediaContentType } from '../../dist/index.js';
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -19,9 +19,8 @@ export type MediaDiscoveryContracts = [
   Assert<Missing<FindMediaParams, 'visibility'>>,
   Assert<Equal<keyof Parameters<typeof storefront.media.find>[0], 'ids'>>,
   Assert<Missing<typeof storefront.media, 'findByIds'>>,
-  Assert<Equal<MediaContent['type'], 'image' | 'video' | 'audio' | 'pdf' | 'dicom'>>,
-  Assert<Equal<Extract<MediaContent, { type: 'dicom' }>, { type: 'dicom'; original: MediaFile }>>,
-  Assert<Equal<MediaLibraryType, 'image' | 'video' | 'audio' | 'pdf'>>,
+  Assert<Equal<MediaContent['type'], 'image' | 'video' | 'audio' | 'pdf'>>,
+  Assert<Equal<FindMediaParams['type'], MediaContentType | undefined>>,
   Assert<Missing<typeof admin.media, 'createLarge' | 'limits'>>,
   Assert<Equal<Extract<MediaContent, { type: 'pdf' }>['original']['url'], string | null>>,
   Assert<Equal<Extract<MediaContent, { type: 'audio' }>['format'], 'mp3' | 'wav'>>,

@@ -4,6 +4,9 @@ import type { DeletedResponse, PaginatedResponse } from "../types/common";
 import type { StripeSetup } from "../types/payment";
 import type {
   CheckResendSetupParams,
+  ConnectAnthropicTenantProviderParams,
+  ConnectArkyAnthropicTenantProviderParams,
+  ReplaceAnthropicKeyParams,
   CheckStripeSetupParams,
   ConnectArkyCroatiaCisTenantProviderParams,
   ConnectArkyElevenLabsTenantProviderParams,
@@ -325,6 +328,32 @@ export const createTenantProviderApi = (apiConfig: ApiConfig) => {
       requireId(params.id, "tenant provider");
       return apiConfig.httpClient.post<TenantProvider>(
         tenantPath(params.tenant_id, `${collection}/arky-ofs-cloud`),
+        { id: params.id },
+        options,
+      );
+    },
+
+    connectAnthropic(params: ConnectAnthropicTenantProviderParams, options?: RequestOptions): Promise<TenantProvider> {
+      requireId(params.id, "tenant provider");
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/anthropic`),
+        { id: params.id, api_key: params.api_key },
+        options,
+      );
+    },
+
+    replaceAnthropicKey(params: ReplaceAnthropicKeyParams, options?: RequestOptions): Promise<TenantProvider> {
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/anthropic/${segment(params.id)}/replace-api-key`),
+        { expected_updated_at: params.expected_updated_at, api_key: params.api_key },
+        options,
+      );
+    },
+
+    connectArkyAnthropic(params: ConnectArkyAnthropicTenantProviderParams, options?: RequestOptions): Promise<TenantProvider> {
+      requireId(params.id, "tenant provider");
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/arky-anthropic`),
         { id: params.id },
         options,
       );

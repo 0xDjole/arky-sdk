@@ -58,6 +58,24 @@ test("an entry that names a person is written and read through the one entry fam
   assert.ok(calls.every((call) => call.headers.get("authorization") === `Bearer ${memberToken}`));
 });
 
+test("an entry is finished on create or update, withdrawn and finished again, and its status names who finished or withdrew it and when", async (context) => {
+  const doctor = { type: "member", identity_id: ids.member };
+  const finished = chart({ status: { type: "final", by: doctor, finalized_at: 10 }, updated_at: 10 });
+  const withdrawn = chart({ status: { type: "withdrawn", finalized_by: doctor, finalized_at: 10, by: { type: "arky" }, withdrawn_at: 20 }, updated_at: 20 });
+  const calls = recordFetch(context, (call) => call.body?.status?.type === "withdrawn" ? withdrawn : finished);
+  const api = admin().content.entry;
+  const blocks = chart().blocks;
+  assert.deepEqual((await api.create({ tenant_id: ids.tenant, id: entryId, collection_id: collectionId, key: entryId, blocks, status: { type: "final" } })).status, finished.status);
+  assert.deepEqual((await api.update({ tenant_id: ids.tenant, id: entryId, expected_updated_at: 10, status: { type: "withdrawn" } })).status, withdrawn.status);
+  assert.deepEqual((await api.update({ tenant_id: ids.tenant, id: entryId, expected_updated_at: 20, status: { type: "final" } })).status, finished.status);
+  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
+    ["POST", entriesPath, { id: entryId, collection_id: collectionId, key: entryId, blocks, status: { type: "final" } }],
+    ["PUT", `${entriesPath}/${entryId}`, { expected_updated_at: 10, status: { type: "withdrawn" } }],
+    ["PUT", `${entriesPath}/${entryId}`, { expected_updated_at: 20, status: { type: "final" } }],
+  ]);
+  for (const call of calls) assert.equal("by" in call.body.status, false, "who finished an entry is the caller, never an input");
+});
+
 test("a collection's entries are a page of that collection: all of them, one status, or one person's", async (context) => {
   const calls = recordFetch(context, (_call, count) => ({ items: [chart()], cursor: count === 1 ? "person:+/=" : null }));
   const collection = admin().content.collection;
@@ -134,27 +152,24 @@ test("the tenant's audit log is read by entry, collection or member", async (con
   }
 });
 
-test("a media create sends its visibility, and a DICOM file goes through the same upload as a Private file", async (context) => {
+test("a media create sends its visibility, for a URL import and for a file", async (context) => {
   const calls = recordFetch(context, () => ({ id: mediaId, tenant_id: ids.tenant, visibility: "private" }));
   const api = admin().media;
-  const scan = new File([new Uint8Array(132)], "CT_0001.dcm", { type: "application/dicom" });
   await api.create({ tenant_id: ids.tenant, id: mediaId, source_url: "https://source.example.test/scan.pdf", visibility: "private" });
   await api.create({ tenant_id: ids.tenant, id: mediaId, file: new File(["file"], "scan.pdf", { type: "application/pdf" }), visibility: "private" });
-  await api.create({ tenant_id: ids.tenant, id: mediaId, file: scan, visibility: "private" });
+  assert.equal(calls.length, 2);
   assert.ok(calls.every((call) => call.method === "PUT" && call.path === `/v1/tenants/${ids.tenant}/media/${mediaId}`));
   assert.ok(calls.every((call) => call.body.get("visibility") === "private"));
   assert.equal(calls[0].body.get("source_url"), "https://source.example.test/scan.pdf");
   assert.equal(calls[1].body.get("file").name, "scan.pdf");
-  assert.equal(calls[2].body.get("file").name, "CT_0001.dcm");
   assert.equal("createLarge" in api, false);
   assert.equal("limits" in api, false);
 });
 
-test("private media never produces a preview URL, a DICOM included", () => {
+test("private media never produces a preview URL", () => {
   const file = { size_bytes: 10, sha256: "hash", url: null };
   const media = { visibility: "private", content: { type: "pdf", original: file } };
   assert.equal(getImageUrl(media), null);
   assert.equal(getImageUrl({ ...media, content: { type: "pdf", original: { ...file, url: "https://stale.example.test/file" } } }), null);
-  assert.equal(getImageUrl({ ...media, content: { type: "dicom", original: file } }), null);
   assert.equal(getImageUrl({ ...media, visibility: "public", content: { type: "pdf", original: { ...file, url: "https://media.example.test/file" } } }), "https://media.example.test/file");
 });

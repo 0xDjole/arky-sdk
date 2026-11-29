@@ -124,6 +124,8 @@ export type SmsNotSentReason =
   | { type: "tenant_unavailable" }
   | { type: "expired" }
   | { type: "order_history_limit" }
+  | { type: "network_login_not_in_plan" }
+  | { type: "month_limit_exceeded" }
   | { type: "provider_rejected"; code: string };
 
 export type OutgoingMessageStatus =
@@ -483,8 +485,8 @@ export type NotificationType =
   | { type: "conversation_message_notice_sms"; sms_template_id: string }
   | { type: "entry_shared_email"; email: Email }
   | { type: "entry_shared_sms"; sms_template_id: string }
-  | { type: "booking_reminder_email"; email: Email; before: Duration; services: NotificationServices }
-  | { type: "booking_reminder_sms"; sms_template_id: string; before: Duration; services: NotificationServices }
+  | { type: "booking_reminder_email"; email: Email; before: Duration; services: NotificationServices; desk_id: string }
+  | { type: "booking_reminder_sms"; sms_template_id: string; before: Duration; services: NotificationServices; desk_id: string }
   | { type: "booking_recall_email"; email: Email; after_visit: Days; services: NotificationServices }
   | { type: "booking_recall_sms"; sms_template_id: string; after_visit: Days; services: NotificationServices }
   | { type: "after_visit_email"; email: Email; after: Duration; services: NotificationServices }
@@ -537,6 +539,19 @@ export interface Notification {
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
+
+export type NotificationRefusalCode =
+  | "NOTIFICATION.COUNT_LIMIT"
+  | "NOTIFICATION.LIMIT"
+  | "NOTIFICATION.TYPE_TAKEN"
+  | "NOTIFICATION.TYPE_CHANGED"
+  | "NOTIFICATION.ORDER_RECEIVED_MISSING"
+  | "NOTIFICATION.ALERT_RECIPIENT_COUNT"
+  | "NOTIFICATION.ALERT_RECIPIENT_DUPLICATE"
+  | "NOTIFICATION.ALERT_RECIPIENT_LANGUAGE"
+  | "NOTIFICATION.ALERT_RECIPIENT_TENANT_ADDRESS"
+  | "NOTIFICATION.REMINDER_MISSING"
+  | "NOTIFICATION.REMINDER_DESK_ELSEWHERE";
 
 export interface EmailLayout {
   id: string;

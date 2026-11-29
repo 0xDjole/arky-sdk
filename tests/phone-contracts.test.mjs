@@ -104,16 +104,61 @@ test("a phone line is made on a login, set up again and deleted with its version
   assert.equal(calls.length, 6);
 });
 
-test("a phone line a flow or a role still names is refused with the holder the Server names", async (context) => {
-  const refusal = errorResponse(409, "REFERENCE.STILL_REFERENCED", "Phone line is used by support_flow", {
-    validation_errors: [{ field: "holder_type", error: "support_flow" }, { field: "holder_id", error: ids.form }],
+test("a phone line a desk or a role still names is refused with the holder the Server names", async (context) => {
+  const refusal = errorResponse(409, "REFERENCE.STILL_REFERENCED", "Phone line is used by desk", {
+    validation_errors: [{ field: "holder_type", error: "desk" }, { field: "holder_id", error: ids.form }],
   });
   const calls = recordFetch(context, () => refusal);
   await assert.rejects(admin().tenant.phoneNumber.delete({ tenant_id: tenantId, id: lineId, expected_updated_at: 3 }), (error) => {
     assert.equal(error.statusCode, 409);
     assert.equal(error.code, "REFERENCE.STILL_REFERENCED");
-    assert.deepEqual(error.validationErrors, [{ field: "holder_type", error: "support_flow" }, { field: "holder_id", error: ids.form }]);
+    assert.deepEqual(error.validationErrors, [{ field: "holder_type", error: "desk" }, { field: "holder_id", error: ids.form }]);
     return true;
   });
   assert.equal(calls.length, 1);
+});
+
+test("a tenant connects its own Anthropic key, and a test tenant the Anthropic twin with no key", async (context) => {
+  const own = { id: loginId, tenant_id: tenantId, type: { type: "anthropic" }, status: "active", created_at: 1, updated_at: 2 };
+  const twin = { ...own, type: { type: "arky_anthropic" } };
+  const calls = recordFetch(context, (call) => call.path.endsWith("/arky-anthropic") ? twin : own);
+  const api = admin().tenant.provider;
+  assert.deepEqual(await api.connectAnthropic({ tenant_id: tenantId, id: loginId, api_key: "sk-ant-own" }), own);
+  assert.deepEqual(await api.connectArkyAnthropic({ tenant_id: tenantId, id: loginId }), twin);
+  assert.deepEqual(await api.replaceAnthropicKey({ tenant_id: tenantId, id: loginId, expected_updated_at: 2, api_key: "sk-ant-next" }), own);
+  const base = `/v1/tenants/${tenantId}/tenant-providers`;
+  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
+    ["POST", `${base}/anthropic`, { id: loginId, api_key: "sk-ant-own" }],
+    ["POST", `${base}/arky-anthropic`, { id: loginId }],
+    ["POST", `${base}/anthropic/${loginId}/replace-api-key`, { expected_updated_at: 2, api_key: "sk-ant-next" }],
+  ]);
+  await assert.rejects(async () => api.connectAnthropic({ tenant_id: tenantId, id: "own", api_key: "k" }), TypeError);
+  await assert.rejects(async () => api.connectArkyAnthropic({ tenant_id: tenantId, id: "twin" }), TypeError);
+  assert.equal(calls.length, 3);
+});
+
+test("replacing the Anthropic key on a login of another type is refused with the Server's code", async (context) => {
+  const calls = recordFetch(context, () => errorResponse(409, "TENANT_PROVIDER.NOT_ANTHROPIC", "This login is not an Anthropic login"));
+  await assert.rejects(admin().tenant.provider.replaceAnthropicKey({ tenant_id: tenantId, id: loginId, expected_updated_at: 4, api_key: "sk-ant-next" }), (error) => {
+    assert.equal(error.statusCode, 409);
+    assert.equal(error.code, "TENANT_PROVIDER.NOT_ANTHROPIC");
+    return true;
+  });
+  assert.equal(calls.length, 1);
+});
+
+test("listening answers a short-lived address to stream to, and writing sends a JSON Schema and answers the JSON that fits it, each on a named login", async (context) => {
+  const listen = { url: "wss://listen.example.test/v1/speech?token=one-time", expires_at: 1_800_000_000_000 };
+  const written = { value: { complaint: "Bol u koljenu", findings: ["otok"] } };
+  const calls = recordFetch(context, (call) => call.path.endsWith("/transcriptions") ? listen : written);
+  const client = admin();
+  const network = { type: "network", network_provider_id: ids.picked };
+  const own = { type: "tenant", tenant_provider_id: loginId };
+  const schema = { type: "object", properties: { complaint: { type: "string" }, findings: { type: "array", items: { type: "string" } } }, required: ["complaint", "findings"], additionalProperties: false };
+  assert.deepEqual(await client.transcription.create({ tenant_id: tenantId, language: "bs", keyterms: ["koljeno", "otok"], identity_ids: [ids.user], login: network }), listen);
+  assert.deepEqual(await client.writtenText.create({ tenant_id: tenantId, instruction: "Write the finding.", text: "Pacijent kaže da ga boli koljeno.", schema, identity_ids: [], login: own }), written);
+  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
+    ["POST", `/v1/tenants/${tenantId}/transcriptions`, { language: "bs", keyterms: ["koljeno", "otok"], identity_ids: [ids.user], login: network }],
+    ["POST", `/v1/tenants/${tenantId}/written-texts`, { instruction: "Write the finding.", text: "Pacijent kaže da ga boli koljeno.", schema, identity_ids: [], login: own }],
+  ]);
 });

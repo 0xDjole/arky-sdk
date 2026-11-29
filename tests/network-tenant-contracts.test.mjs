@@ -66,6 +66,8 @@ test("network, login and plan changes keep their target and version", async (con
   await network.provider.replaceSmsUserTexts({ network_id, id, expected_updated_at: 16, user_texts: { type: "off" } });
   await network.provider.connectElevenLabs({ network_id, id, api_key: "el_fixture", region: "eu" });
   await network.provider.setUpElevenLabsAgain({ network_id, id, expected_updated_at: 8 });
+  await network.provider.connectAnthropic({ network_id, id, api_key: "sk-ant-fixture" });
+  await network.provider.replaceAnthropicKey({ network_id, id, expected_updated_at: 17, api_key: "sk-ant-next" });
   await network.provider.setStatus({ network_id, id, expected_updated_at: 9, status: "disabled" });
   await network.provider.delete({ network_id, id, expected_updated_at: 10 });
   await network.plan.find({ network_id, limit: 10, cursor: "plans" });
@@ -93,6 +95,8 @@ test("network, login and plan changes keep their target and version", async (con
     ["PUT", `${providers}/${id}/sms-user-texts`, {}, { expected_updated_at: 16, user_texts: { type: "off" } }],
     ["POST", `${providers}/elevenlabs`, {}, { id, api_key: "el_fixture", region: "eu" }],
     ["POST", `${providers}/${id}/elevenlabs-setup`, {}, { expected_updated_at: 8 }],
+    ["POST", `${providers}/anthropic`, {}, { id, api_key: "sk-ant-fixture" }],
+    ["PUT", `${providers}/${id}/anthropic-key`, {}, { expected_updated_at: 17, api_key: "sk-ant-next" }],
     ["PUT", `${providers}/${id}/status`, {}, { expected_updated_at: 9, status: "disabled" }],
     ["DELETE", `${providers}/${id}`, { expected_updated_at: "10" }, null],
     ["GET", `${path}/plans`, { limit: "10", cursor: "plans" }, null],
@@ -101,11 +105,11 @@ test("network, login and plan changes keep their target and version", async (con
     ["DELETE", path, { expected_updated_at: "13" }, null],
   ]);
   for (const removed of ["stripe", "email"]) assert.equal(removed in network, false, removed);
-  for (const connect of ["connectResend", "connectStripe", "connectTwilio", "connectElevenLabs"]) {
+  for (const connect of ["connectResend", "connectStripe", "connectTwilio", "connectElevenLabs", "connectAnthropic"]) {
     await assert.rejects(async () => network.provider[connect]({ network_id, id: "login" }), TypeError);
   }
   await assert.rejects(async () => network.create({ id: "network", name: "Network", type: { type: "isolated" } }), TypeError);
-  assert.equal(calls.length, 24);
+  assert.equal(calls.length, 26);
 });
 
 test("tenant children, wipes and subscription actions send only their own inputs", async (context) => {
@@ -236,6 +240,23 @@ test("a network searches its own tenants by name, city and status, a page at a t
     await assert.rejects(async () => tenants.search({ network_id }), TypeError);
   }
   assert.equal(calls.length, 3);
+});
+
+test("a network sorts its tenants by one usage number of a named month, most first, and each tenant carries that month's usage", async (context) => {
+  const usage = { month: "2026-11", assistant_seconds: 5_400, model_input_tokens: 120_000, model_output_tokens: 9_000, transcriptions: 14, call_seconds: 7_200, sms: 40, emails: 300 };
+  const tenant = { id: ids.tenant, name: "Klinika", counts: { members: 5, users: 120 }, usage };
+  const calls = recordFetch(context, () => ({ items: [tenant], cursor: null }));
+  const tenants = admin().network.tenant;
+  for (const sort_field of ["assistant_seconds", "model_input_tokens", "model_output_tokens", "transcriptions", "call_seconds", "sms", "emails"]) {
+    assert.deepEqual((await tenants.search({ network_id: ids.network, sort_field, month: "2026-11" })).items[0].usage, usage);
+  }
+  await tenants.search({ network_id: ids.network, query: "Klinika", sort_field: "model_output_tokens", month: "2026-10", limit: 10 });
+  assert.deepEqual(calls.map(({ query }) => query.sort_field), ["assistant_seconds", "model_input_tokens", "model_output_tokens", "transcriptions", "call_seconds", "sms", "emails", "model_output_tokens"]);
+  assert.deepEqual(calls.at(-1).query, { query: "Klinika", sort_field: "model_output_tokens", month: "2026-10", limit: "10" });
+  for (const call of calls) {
+    assert.equal(call.path, `/v1/networks/${ids.network}/tenants/search`);
+    assert.equal("sort_direction" in call.query, false);
+  }
 });
 
 test("network roles, members and tenant agreements keep their network, target and version", async (context) => {

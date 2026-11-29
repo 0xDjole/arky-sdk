@@ -12,7 +12,7 @@ import type {
   TimeRange,
 } from "./common";
 import type { Email, ReminderResult } from "./notification";
-import type { BookingAnswer, BookingResponder } from "./order";
+import type { BookingAnswer, BookingResponder, OrderPlaceOfSale } from "./order";
 import type { BookingHours } from "./product";
 import type { IncomingWebhookResolution, IncomingWebhookStatusName } from "./payment";
 
@@ -24,22 +24,28 @@ export interface SupportButton {
 }
 
 export type AssistantTool =
-  | "find_items"
-  | "find_slots"
-  | "find_locations"
-  | "find_entries"
-  | "find_orders"
-  | "read_user"
-  | "save_user"
-  | "save_entry"
-  | "book"
-  | "move"
-  | "cancel"
-  | "confirm_attendance"
-  | "order"
-  | "record_sms_consent";
+  | { type: "find_items"; sales_channel_id: string; market_id: string; package_id: string }
+  | { type: "find_slots"; sales_channel_id: string; market_id: string; package_id: string }
+  | { type: "find_locations" }
+  | { type: "find_entries" }
+  | { type: "find_orders" }
+  | { type: "read_user" }
+  | { type: "save_user" }
+  | { type: "save_entry" }
+  | { type: "book"; sales_channel_id: string; market_id: string; package_id: string }
+  | { type: "move" }
+  | { type: "cancel" }
+  | { type: "confirm_attendance" }
+  | {
+      type: "order";
+      sales_channel_id: string;
+      market_id: string;
+      package_id: string;
+      place_of_sale: OrderPlaceOfSale;
+    }
+  | { type: "record_sms_consent" };
 
-export type AssistantPlaceOfSale = { type: "none" } | { type: "tenant_location"; tenant_location_id: string };
+export type AssistantToolType = AssistantTool["type"];
 
 export type AssistantStatus = { type: "active" } | { type: "paused" };
 
@@ -48,19 +54,16 @@ export interface AssistantSettings {
   login: ProviderLogin;
   languages: string[];
   instructions: string;
-  tools: AssistantTool[];
-  sales_channel_id: string;
-  market_id: string;
-  package_id: string;
-  place_of_sale: AssistantPlaceOfSale;
+  tools: Record<string, AssistantTool>;
 }
 
-export interface SupportAssistant extends AssistantSettings {
-  id: string;
-  tenant_id: string;
+export interface DeskAssistant {
   key: string;
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
+  status: AssistantStatus;
+  login: ProviderLogin;
+  languages: string[];
+  instructions: string;
+  tools: Record<string, AssistantTool>;
 }
 
 export interface AssistantOperation {
@@ -71,17 +74,53 @@ export interface AssistantOperation {
 export type ChatAssistantRequest = { type: "none" } | { type: "reply"; operation: AssistantOperation };
 export type CallAssistantSession = { type: "none" } | { type: "session"; step_key: string; operation: AssistantOperation };
 
-export interface CreateSupportAssistantParams extends AssistantSettings {
-  tenant_id: string;
-  id: string;
-  key: string;
-}
-export interface UpdateSupportAssistantParams extends CreateSupportAssistantParams {
-  expected_updated_at: EpochMilliseconds;
-}
-export interface GetSupportAssistantParams { tenant_id: string; id: string; }
-export interface DeleteSupportAssistantParams extends GetSupportAssistantParams { expected_updated_at: EpochMilliseconds; }
-export interface FindSupportAssistantsParams { tenant_id: string; key?: string; limit?: number; cursor?: string | null; }
+export type DeskRefusalCode =
+  | "DESK.KEY_TAKEN"
+  | "DESK.LIMIT"
+  | "DESK.ADDRESS_TAKEN"
+  | "DESK.PHONE_NUMBER_TAKEN"
+  | "DESK.RING_NUMBER_IS_LINE"
+  | "DESK.NO_TWILIO_VOICE"
+  | "DESK.PROMPT_NOT_AUDIO"
+  | "DESK.NOT_FOR_CHAT"
+  | "DESK.LANGUAGE_MISSING"
+  | "DESK.EMAIL_TEMPLATE_UNSUITABLE"
+  | "DESK.NOT_A_MEMBER";
+
+export type DeskAssistantRefusalCode =
+  | "DESK_ASSISTANT.KEY_TAKEN"
+  | "DESK_ASSISTANT.ID_TAKEN"
+  | "DESK_ASSISTANT.LOGIN_UNSUPPORTED"
+  | "DESK_ASSISTANT.NOT_READY"
+  | "DESK_ASSISTANT.PHONE_ONLY_TOOL"
+  | "DESK_ASSISTANT.CHANNEL_NOT_ACTIVE"
+  | "DESK_ASSISTANT.MARKET_NOT_LISTED"
+  | "DESK_ASSISTANT.ELEVENLABS_FAILED"
+  | "DESK_ASSISTANT.TOOL_KEY_INVALID"
+  | "DESK_ASSISTANT.TOOL_KEY_RESERVED"
+  | "DESK_ASSISTANT.TOOL_TYPE_REPEATED"
+  | "DESK_ASSISTANT.TOOL_WITHOUT_FIND"
+  | "DESK_ASSISTANT.PHONE_NEEDS_ELEVENLABS";
+
+export type ConversationRefusalCode =
+  | "CONVERSATION.NO_EMAIL"
+  | "CONVERSATION.NO_CHAT"
+  | "CONVERSATION.NO_PHONE"
+  | "CONVERSATION.NO_SMS_CONSENT"
+  | "CONVERSATION.SMS_NOT_SET_UP"
+  | "CONVERSATION.FILES_CHAT_ONLY"
+  | "CONVERSATION.ASSIGNEE_NO_ACCESS"
+  | "CONVERSATION.LANGUAGE_NOT_SUPPORTED"
+  | "CONVERSATION.NOT_AT_ASSISTANT"
+  | "CONVERSATION.PROPOSAL_NOT_OPEN"
+  | "CONVERSATION.NO_RECORDING"
+  | "CONVERSATION.PARTICIPANT_NOT_MEMBER"
+  | "CONVERSATION.ASSISTANT_NOT_ALLOWED"
+  | "CONVERSATION.ASSISTANT_NOT_LISTED"
+  | "CONVERSATION.FLOW_RUNNING"
+  | "CONVERSATION.USER_STAYS"
+  | "CONVERSATION.ENDED"
+  | "CONVERSATION.STALE_PROMPT";
 
 export type CallPostLogin =
   | { tenant_provider_id: string; network_provider_id?: never }
@@ -133,7 +172,7 @@ export interface SpeakMediaParams {
   voice: CallVoice;
 }
 
-export type SupportStep =
+export type DeskStep =
   | { type: "chat_message"; text: LocalizedText; next_step_key: string }
   | { type: "chat_choice"; text: LocalizedText; buttons: SupportButton[] }
   | { type: "chat_question"; text: LocalizedText; input_type: ChatInputType; next_step_key: string }
@@ -159,11 +198,12 @@ export type SupportStep =
     }
   | { type: "open_hours"; hours: BookingHours; open_step_key: string; closed_step_key: string }
   | { type: "hand_to_tenant" }
+  | { type: "hand_to_members"; identity_ids: string[] }
   | { type: "resolve" };
 
-export type SupportStepType = SupportStep["type"];
+export type DeskStepType = DeskStep["type"];
 
-export type SupportEntry =
+export type DeskStart =
   | { type: "chat"; start_step_key: string }
   | {
       type: "incoming_email";
@@ -174,12 +214,13 @@ export type SupportEntry =
     }
   | { type: "phone"; phone_number_id: string; language: string; start_step_key: string };
 
-export interface SupportFlow {
+export interface Desk {
   id: string;
   tenant_id: string;
   key: string;
-  entries: SupportEntry[];
-  steps: Record<string, SupportStep>;
+  assistants: Record<string, DeskAssistant>;
+  starts: DeskStart[];
+  steps: Record<string, DeskStep>;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -197,10 +238,11 @@ export type ConversationFlowFailureReason =
   | "email_language_missing"
   | "phone_step_outside_call"
   | "chat_step_in_call"
-  | "entry_gone"
+  | "start_gone"
   | "assistant_not_ready"
   | "assistant_refused"
   | "assistant_no_answer"
+  | "assistant_limit_reached"
   | "prompt_recording_missing";
 
 export type ConversationFlowFailure =
@@ -208,8 +250,7 @@ export type ConversationFlowFailure =
   | { type: "failed"; step_key: string; reason: ConversationFlowFailureReason; at: EpochMilliseconds };
 
 export interface ConversationFlow {
-  flow_id: string;
-  steps: Record<string, SupportStep>;
+  steps: Record<string, DeskStep>;
   answers: Record<string, string>;
   failure: ConversationFlowFailure;
 }
@@ -220,6 +261,7 @@ export type WaitingReason = "message" | "booking_change_requested" | "callback_r
 
 export type ConversationState =
   | { type: "flow"; step_key: string; flow: ConversationFlow }
+  | { type: "assistant"; assistant_id: string; flow: ConversationPastFlow }
   | { type: "waiting_for_tenant"; reason: WaitingReason; flow: ConversationPastFlow }
   | { type: "resolved"; flow: ConversationPastFlow };
 
@@ -240,15 +282,20 @@ export type ConversationType =
 
 export type ReadPosition = { type: "unread" } | { type: "through"; sequence: number };
 
+export type ConversationParticipant =
+  | { type: "user"; read: ReadPosition }
+  | { type: "member"; read: ReadPosition }
+  | { type: "assistant"; has_turn: boolean };
+
 export interface Conversation {
   id: string;
   tenant_id: string;
-  identity_id: string;
+  desk_id: string;
+  participants: Record<string, ConversationParticipant>;
   assigned_identity_id: string | null;
   type: ConversationType;
   state: ConversationState;
   next_message_sequence: number;
-  user_read: ReadPosition;
   tenant_read: ReadPosition;
   unread: boolean;
   access: PermissionAction;
@@ -391,6 +438,7 @@ export type AssistantProposalState =
 
 export interface AssistantProposal {
   id: string;
+  tool_key: string;
   command: AssistantCommand;
   state: AssistantProposalState;
 }
@@ -413,10 +461,11 @@ export type CallFlowFailureReason =
   | "email_language_missing"
   | "phone_step_outside_call"
   | "chat_step_in_call"
-  | "entry_gone"
+  | "start_gone"
   | "assistant_not_ready"
   | "assistant_refused"
   | "assistant_no_answer"
+  | "assistant_limit_reached"
   | "prompt_recording_missing";
 
 export type CallFlowFailure =
@@ -424,9 +473,9 @@ export type CallFlowFailure =
   | { type: "failed"; step_key: string; reason: CallFlowFailureReason; at: EpochMilliseconds };
 
 export interface CallFlow {
-  flow_id: string;
+  desk_id: string;
   step_key: string;
-  steps: Record<string, SupportStep>;
+  steps: Record<string, DeskStep>;
   answers: Record<string, string>;
   failure: CallFlowFailure;
 }
@@ -594,6 +643,7 @@ export type StorefrontConversationType = { type: "chat"; language: string; subje
 
 export interface StorefrontConversation {
   id: string;
+  desk_id: string;
   type: StorefrontConversationType;
   state: ConversationStateName;
   next_message_sequence: number;
@@ -604,6 +654,7 @@ export interface StorefrontConversation {
 
 export interface StorefrontConversationListItem {
   id: string;
+  desk_id: string;
   type: StorefrontConversationType;
   state: ConversationStateName;
   user_read: ReadPosition;
@@ -670,7 +721,7 @@ export type ChatInput =
 export interface StartConversationParams {
   id?: string;
   language: string;
-  flow_key: string;
+  desk_key: string;
   subject?: string;
 }
 
@@ -723,6 +774,7 @@ export interface StartEmailConversationParams {
   tenant_id: string;
   id: string;
   message_id: string;
+  desk_id: string;
   identity_id: string;
   contact: EmailContact;
   subject: string;
@@ -734,6 +786,7 @@ export interface StartChatConversationParams {
   tenant_id: string;
   id: string;
   message_id: string;
+  desk_id: string;
   identity_id: string;
   language: string;
   subject: string;
@@ -741,7 +794,7 @@ export interface StartChatConversationParams {
   files?: File[];
 }
 
-export interface FindSupportFlowsParams {
+export interface FindDesksParams {
   tenant_id: string;
   key?: string;
   query?: string;
@@ -751,32 +804,40 @@ export interface FindSupportFlowsParams {
   cursor?: string | null;
 }
 
-export interface GetSupportFlowParams {
+export interface GetDeskParams {
   tenant_id: string;
   id: string;
 }
 
-export interface CreateSupportFlowParams {
+export interface CreateDeskParams {
   tenant_id: string;
   id: string;
   key: string;
-  entries: SupportEntry[];
-  steps: Record<string, SupportStep>;
+  assistants: Record<string, DeskAssistant>;
+  starts: DeskStart[];
+  steps: Record<string, DeskStep>;
 }
 
-export interface UpdateSupportFlowParams {
+export interface UpdateDeskParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
-  entries: SupportEntry[];
-  steps: Record<string, SupportStep>;
+  assistants: Record<string, DeskAssistant>;
+  starts: DeskStart[];
+  steps: Record<string, DeskStep>;
 }
 
-export interface DeleteSupportFlowParams {
+export interface DeleteDeskParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
+}
+
+export interface DeskAssistantParams {
+  tenant_id: string;
+  desk_id: string;
+  assistant_id: string;
 }
 
 export interface FindConversationsParams {
@@ -843,6 +904,7 @@ export interface SendConversationSmsParams {
 export interface SendUserSmsParams {
   tenant_id: string;
   identity_id: string;
+  desk_id: string;
   id: string;
   text: string;
   resolve?: boolean;
@@ -879,6 +941,28 @@ export interface ReopenConversationParams {
   tenant_id: string;
   conversation_id: string;
   newest_message_sequence: number | null;
+}
+
+export type ConversationParticipantInput =
+  | { type: "member"; identity_id: string }
+  | { type: "assistant"; assistant_id: string };
+
+export interface AddConversationParticipantParams {
+  tenant_id: string;
+  conversation_id: string;
+  participant: ConversationParticipantInput;
+}
+
+export interface RemoveConversationParticipantParams {
+  tenant_id: string;
+  conversation_id: string;
+  participant_id: string;
+}
+
+export interface HandBackToAssistantParams {
+  tenant_id: string;
+  conversation_id: string;
+  assistant_id: string;
 }
 
 export interface AssignConversationParams {
