@@ -24,12 +24,14 @@ const adminSurface = {
   member: ["delete", "find", "getMe", "updateProfile"],
   "member.login": ["remove", "requestCode", "verify"],
   "member.auth": ["confirmPlatformSecondFactor", "confirmSecondFactor", "findChoices", "refresh", "requestCode", "requestPlatformCode", "setUpPlatformSecondFactor", "setUpSecondFactor", "verify", "verifyPlatform", "verifyPlatformSecondFactor", "verifySecondFactor"],
+  "member.alertPhone": ["choose", "turnOff"],
+  "member.contact": ["add", "remove", "requestCode", "verify"],
   "member.secondFactor": ["newRecoveryCodes", "setup", "turnOff", "turnOn"],
   "member.session": ["find", "revoke"],
   "member.token": ["create", "delete", "find", "revoke"],
   actions: ["find"],
   counts: ["getReport", "getStatuses"],
-  broadcast: ["create", "delete", "find", "get", "preview", "schedule", "send", "test", "unschedule", "update"],
+  broadcast: ["create", "delete", "fields", "find", "get", "preview", "schedule", "send", "test", "unschedule", "update"],
   category: ["create", "delete", "find", "findChildren", "get", "getByKey", "update"],
   companies: ["create", "delete", "find", "get", "reviewTaxRegistration", "setPurchasing", "setTax", "submitTaxRegistration", "update"],
   "companies.location": ["create", "delete", "find", "get", "reviewTaxRegistration", "setFulfillment", "setPurchasing", "setTax", "submitTaxRegistration", "update"],
@@ -42,19 +44,18 @@ const adminSurface = {
   "users.suppression": ["blockEmail", "blockSms", "find", "get", "recordResubscribe", "recordUnsubscribe", "releaseSms", "unblockEmail"],
   "users.notes": ["create", "delete", "find", "update"],
   "eshop.bookingOffering": ["create", "delete", "find", "findAll", "findByResource", "findByService", "get", "update"],
-  "eshop.bookingResource": ["create", "delete", "find", "findAll", "findByCategory", "get", "getByKey", "update"],
+  "eshop.bookingResource": ["create", "delete", "find", "findAll", "findByCategory", "findNetwork", "get", "getByKey", "update", "updateLocationHours"],
   "eshop.bookingService": ["create", "delete", "find", "findAll", "findByBlockTarget", "get", "getAvailability", "getByKey", "update"],
-  "eshop.cart": ["addBooking", "addPackage", "addProduct", "checkout", "checkoutOnAccount", "clear", "create", "find", "get", "getOrder", "quote", "quoteFutureDeliveries", "quotePurchase", "removeItem", "selectShippingMethod", "setFutureDeliveries", "update"],
+  "eshop.cart": ["addBooking", "addPackage", "addProduct", "checkout", "checkoutOnAccount", "clear", "create", "find", "get", "getOrder", "issueChallenge", "quote", "quoteFutureDeliveries", "quotePurchase", "removeItem", "review", "selectShippingMethod", "setFutureDeliveries", "update"],
   "eshop.cart.offer": ["create", "quote", "send", "withdraw"],
   "eshop.package": ["copy", "create", "delete", "find", "findByIds", "findPurchasable", "get", "getByKey", "update"],
   "eshop.packageAccess": ["create", "delete", "find", "get"],
   "eshop.packageItem": ["batch", "create", "delete", "find", "get", "setAllPrices", "update"],
   "eshop.packageItemPrice": ["batch", "create", "delete", "find", "get", "getByChoice", "update"],
   "eshop.packageMember": [
-    "assign", "cancel", "changeMinimum", "changeTerms", "find", "findCurrent", "findOrders", "findRevisionPurchaseOrders", "findRevisions", "get",
-    "getCalendar", "getChanges", "getCurrent", "getMinimum", "getRevision", "pause", "resume", "reviewMinimum",
-    "reviewSwitch", "reviewTerms", "revoke", "scheduleEnd", "selectPaymentMethod", "skipNext", "switch",
-    "transferMinimum", "withdrawRevision",
+    "assign", "cancel", "changeMinimum", "changeTerms", "find", "findCurrent", "findHistory", "findOrders", "findTermsPurchaseOrders",
+    "get", "getCalendar", "getChanges", "getCurrent", "getMinimum", "getTerms", "pause", "resume", "reviewMinimum", "reviewSwitch",
+    "reviewTerms", "revoke", "scheduleEnd", "selectPaymentMethod", "skipNext", "switch", "transferMinimum", "withdrawTerms",
   ],
   "eshop.packageOffering": ["create", "delete", "find", "get", "getByKey", "update"],
   "eshop.digitalAsset": ["archive", "find", "get", "upload"],
@@ -77,7 +78,6 @@ const adminSurface = {
   "eshop.productVariant": ["create", "delete", "find", "get", "update"],
   "eshop.promotion": ["create", "delete", "find", "get", "getByKey", "update"],
   "eshop.promotionCode": ["create", "delete", "find", "get", "getByCode", "update"],
-  "notification.incomingWebhook": ["find", "get", "resolve"],
   "eshop.rental": ["execute", "find", "get"],
   "eshop.return": ["create", "credit", "execute", "find", "findRentalOptions", "get", "getDestinationOptions", "getInspectionUnit", "getOrderOptions"],
   experiments: ["complete", "create", "delete", "find", "get", "getResults", "pause", "resume", "start", "update"],
@@ -85,28 +85,29 @@ const adminSurface = {
   "forms.notes": ["create", "delete", "find", "update"],
   layout: ["create", "delete", "find", "get", "getByKey", "update"],
   "layout.element": ["find", "save"],
+  "notification.messageRule": ["create", "delete", "find", "findStarters", "get", "preview", "sendBookingReminder", "test", "update"],
   media: ["create", "delete", "find", "findVoices", "get", "replaceContent", "speak", "update"],
-  "notification.notification": ["create", "delete", "find", "get", "sendBookingReminder", "update"],
   "notification.outgoingMessage": ["find", "get"],
-  "notification.outgoingWebhook": ["find", "get"],
+  "notification.providerEvent": ["find", "get", "resolve"],
   "notification.emailAddress": ["create", "delete", "find", "get", "getNetworkDomain", "getReadiness"],
   "notification.layout": ["create", "delete", "find", "get", "update"],
   "notification.resendEvent": ["find", "resolve"],
-  "notification.template": ["create", "delete", "find", "findDefaults", "get", "preview", "test", "update"],
   platform: ["findCurrencies", "findWebhookEvents"],
-  "platform.member": ["add", "delete", "find", "getMe", "resetSecondFactor"],
-  "platform.networkSmsPost": ["find", "resolve"],
+  "platform.member": ["add", "block", "delete", "find", "getMe", "getStatus", "resetSecondFactor", "unblock"],
+  "platform.networkProviderEvent": ["find", "resolve"],
   "platform.resendEvent": ["find", "resolve"],
   "platform.tenantPlanCharge": ["find", "settle"],
   "platform.stripeBillingEvent": ["find", "resolve"],
-  tenant: ["allowEmailSending", "create", "find", "get", "nameDefaultLocation", "pauseEmailSending", "requestDeletion", "resume", "suspend", "update", "wipe"],
+  tenant: ["allowEmailSending", "create", "find", "get", "pauseEmailSending", "requestDeletion", "resume", "setSubdomain", "suspend", "update", "wipe"],
   "tenant.country": ["find", "get"],
+  "tenant.checkout": ["get", "replace"],
   "tenant.fiscalDevice": ["archive", "create", "find", "get", "release", "rename"],
   "tenant.fiscalDevice.token": ["create", "find", "revoke"],
   "tenant.invoiceCounter": ["confirm", "find"],
   "tenant.invoicing": ["set"],
   "tenant.location": ["create", "delete", "find", "get", "getByKey", "setFiscal", "update"],
   "tenant.market": ["create", "delete", "find", "get", "getByKey", "update"],
+  "tenant.networkCategory": ["set"],
   "tenant.member": ["acceptInvite", "changeStatus", "delete", "find", "findDirectory", "findOwn", "findSessions", "getOwn", "invite", "resendInvite", "revokeSession", "updateRoles"],
   "tenant.auditLog": ["find"],
   "tenant.paymentOption": ["create", "createArkyMonri", "createArkyStripe", "createMonri", "createStripe", "find", "get", "getByKey", "update"],
@@ -114,7 +115,8 @@ const adminSurface = {
   "tenant.provider": ["checkResendSetup", "checkStripeSetup", "connectAnthropic", "connectArkyAnthropic", "connectArkyCroatiaCis", "connectArkyElevenLabs", "connectArkyMonri", "connectArkyOfsCloud", "connectArkyResend", "connectArkyStripe", "connectArkyTwilio", "connectCroatiaCis", "connectElevenLabs", "connectMonri", "connectNetworkTwilio", "connectOfsCloud", "connectResend", "connectStripe", "connectTwilio", "delete", "find", "findLogins", "findNetworkLogins", "findResendDomains", "get", "refreshStripe", "replaceAnthropicKey", "replaceCroatiaCisCertificate", "replaceMonriMerchantKey", "replaceResendKey", "replaceStripeKeys", "replaceTwilioAuthToken", "saveStripeWebhookSecret", "setSmsSender", "setStatus", "setUpElevenLabsAgain"],
   "tenant.seller": ["create", "delete", "get", "update"],
   "tenant.role": ["create", "delete", "find", "get", "update"],
-  "tenant.userRole": ["create", "delete", "get", "update"],
+  "tenant.defaultRole": ["create", "delete", "get", "update"],
+  "tenant.networkTenantRole": ["find"],
   "tenant.assistantMembership": ["create", "delete", "find", "get", "update"],
   "tenant.salesChannel": ["create", "delete", "find", "get", "getByKey", "update"],
   "tenant.shippingMethod": ["create", "delete", "find", "get", "getByKey", "update"],
@@ -128,15 +130,20 @@ const adminSurface = {
   "tenant.taxCategory": ["create", "delete", "find", "get", "getByKey", "update"],
   "tenant.usage": ["get"],
   "tenant.plan": ["get"],
-  "tenant.agreement": ["get"],
   "tenant.testTenants": ["find", "findByLiveTenants"],
-  network: ["create", "delete", "find", "get", "update"],
-  "network.provider": ["connectAnthropic", "connectElevenLabs", "connectResend", "connectStripe", "connectTwilio", "delete", "find", "get", "replaceAnthropicKey", "replaceEmailUserTexts", "replaceResendKey", "replaceSmsUserTexts", "replaceStripeKeys", "replaceTwilioAuthToken", "setStatus", "setUpElevenLabsAgain", "updateResend"],
+  network: ["create", "delete", "find", "get", "getUsage", "getVerificationActivity", "replaceCheckout", "replaceMessageBudget", "replacePhoneOrder", "replaceSubdomains", "setUserGuardians", "update"],
+  "network.auditLog": ["find"],
+  "network.bookingResource": ["create", "find", "get", "update"],
+  "network.category": ["create", "find", "findChildren", "get", "getByKey", "update"],
+  "network.identity": ["block", "unblock"],
+  "network.messageRule": ["create", "delete", "find", "findStarters", "get", "preview", "update"],
+  "network.provider": ["connectAnthropic", "connectElevenLabs", "connectResend", "connectStripe", "connectTurnstile", "connectTwilio", "connectViber", "connectWhatsApp", "delete", "find", "get", "replaceAnthropicKey", "replaceResendKey", "replaceStripeKeys", "replaceTurnstileKey", "replaceTwilioAuthToken", "replaceViberKeys", "replaceWhatsAppKeys", "setStatus", "setUpElevenLabsAgain", "updateResend"],
   "network.plan": ["create", "delete", "find", "update"],
-  "network.tenant": ["find", "findSubscriptions", "get", "getAgreement", "nameOwner", "search"],
+  "network.tenant": ["find", "findSubscriptions", "get", "nameOwner", "search", "setSubdomain"],
   "network.role": ["create", "delete", "find", "get", "update"],
+  "network.tenantRole": ["create", "delete", "find", "get", "update"],
   "network.member": ["acceptInvite", "changeStatus", "delete", "find", "getOwn", "invite", "resetSecondFactor", "updateRoles"],
-  "tenant.webhook": ["create", "delete", "find", "test", "update"],
+  "network.user": ["findGuardians", "grantGuardian", "revokeGuardian", "startRecovery"],
   "tenant.zone": ["create", "delete", "find", "get", "getByKey", "update"],
   "support.call": ["find", "get", "getRecordingLink"],
   "support.conversation": ["addParticipant", "assign", "changeChatVisibility", "find", "findMessages", "get", "getAttachmentLink", "getMessage", "handBackToAssistant", "markRead", "markUnread", "removeParticipant", "reopen", "reply", "resolve", "selectReplyEmail", "sendSms", "sendUserSms", "startChat", "startEmail"],
@@ -144,6 +151,8 @@ const adminSurface = {
   "support.desk": ["create", "delete", "find", "get", "pauseAssistant", "resumeAssistant", "update"],
   "support.elevenLabsPost": ["find", "resolve"],
   "support.twilioPost": ["find", "resolve"],
+  "support.viberPost": ["find", "resolve"],
+  "support.whatsAppPost": ["find", "resolve"],
   transcription: ["create"],
   writtenText: ["create"],
 };
@@ -226,7 +235,8 @@ test("broadcasts are created under the app-picked id, scheduled, sent and tested
   const api = admin().broadcast;
   const audience = { type: "package_members", include: [{ type: "package", package_id: "package" }], exclude: [], conditions: [] };
   const offeringAudience = { type: "package_members", include: [{ type: "package_offering", package_offering_id: "offering" }], exclude: [{ type: "package", package_id: "package" }], conditions: [{ type: "ordered_within", days: 30 }] };
-  const emailType = { type: "email", email: { email_template_id: "8c1e5a93-2d47-4b06-9f3a-6e0b4d8c2a71", email_address_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", from_name: "Shop", reply_to_address_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09" }, audience };
+  const content = { en: { subject: "Spring", preheader: null, html: "<p>Spring</p>", text: "Spring" } };
+  const emailType = { type: "email", email: { email_address_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", from_name: "Shop", reply_to_address_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", email_layout_id: "8c1e5a93-2d47-4b06-9f3a-6e0b4d8c2a71", default_language: "en", content }, audience };
   const otherType = { ...emailType, email: { ...emailType.email, from_name: "Shop team" }, audience: offeringAudience };
   await api.find({ tenant_id: TENANT_ID, query: "spring", status: "draft", limit: 5 });
   await api.create({ tenant_id: TENANT_ID, id: broadcastId, key: "spring", type: emailType });
@@ -285,7 +295,35 @@ test("a sales channel delete that finds no channel, deleted or another tenant's,
   ]);
 });
 
-test("platform accounts are listed, added and deleted, and network events name their login", async (context) => {
+test("a member adds a phone, has a code sent to it and confirms it with the code", async (context) => {
+  const member = { id: ids.member, contacts: [{ type: "confirmed_phone", number: "+38761222333", language: "bs", sms: "on" }], updated_at: 3 };
+  const calls = recordFetch(context, (call) => call.path.endsWith("/code") ? { code_expires_at: 1_900_000_000_000 } : member);
+  const api = admin().member.contact;
+  await api.add({ contact: { type: "phone", number: "+38761222333", language: "bs" }, expected_updated_at: 1 });
+  assert.deepEqual(await api.requestCode({ number: "+38761222333" }), { code_expires_at: 1_900_000_000_000 });
+  assert.deepEqual(await api.verify({ number: "+38761222333", code: "123456" }), member);
+  await api.remove({ address: { type: "phone", number: "+38761222333" }, expected_updated_at: 3 });
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
+    ["POST", "/v1/members/me/contacts", {}, { contact: { type: "phone", number: "+38761222333", language: "bs" }, expected_updated_at: 1 }],
+    ["POST", "/v1/members/me/contacts/code", {}, { number: "+38761222333" }],
+    ["POST", "/v1/members/me/contacts/verify", {}, { number: "+38761222333", code: "123456" }],
+    ["POST", "/v1/members/me/contacts/remove", {}, { address: { type: "phone", number: "+38761222333" }, expected_updated_at: 3 }],
+  ]);
+});
+
+test("a wrong or spent member contact code is refused with the Server's code", async (context) => {
+  const codes = ["MEMBER_SIGN_IN.CODE_INVALID", "MEMBER_SIGN_IN.ATTEMPTS_EXHAUSTED", "MEMBER.OWN_DOOR_SIGN_IN_REQUIRED"];
+  let index = 0;
+  recordFetch(context, () => errorResponse(409, codes[index], "Refused"));
+  for (; index < codes.length; index += 1) {
+    await assert.rejects(async () => admin().member.contact.verify({ number: "+38761222333", code: "000000" }), (error) => {
+      assert.equal(error.code, codes[index]);
+      return true;
+    });
+  }
+});
+
+test("platform accounts are listed, added, blocked and deleted, and network events name their login", async (context) => {
   const identityId = "2f6a9c13-8b47-4d05-a1e8-7c3b0d5f9e26";
   const providerId = "7b3e9d15-4c28-4a60-b8f1-3e6d0a9c5b72";
   const calls = recordFetch(context, (call) => call.path === "/v1/platform/currencies" ? ["eur"] : call.path === "/v1/platform/events" ? [] : { items: [], cursor: null });
@@ -294,7 +332,10 @@ test("platform accounts are listed, added and deleted, and network events name t
   assert.deepEqual(await platform.findWebhookEvents(), []);
   await platform.member.find({ cursor: "next" });
   await platform.member.getMe();
-  await platform.member.add({ id: identityId, email: "admin@example.test" });
+  await platform.member.add({ id: identityId, email: "admin@example.test", language: "en" });
+  await platform.member.block({ identity_id: identityId, reason: "Shared login" });
+  await platform.member.getStatus({ identity_id: identityId });
+  await platform.member.unblock({ identity_id: identityId });
   await platform.member.delete({ identity_id: identityId });
   await platform.stripeBillingEvent.find({ network_id: ids.network, network_provider_id: providerId, status: "review", limit: 10 });
   await platform.stripeBillingEvent.resolve({ network_id: ids.network, network_provider_id: providerId, id: "event/1", expected_updated_at: 4, resolution: "apply" });
@@ -303,12 +344,16 @@ test("platform accounts are listed, added and deleted, and network events name t
     ["GET", "/v1/platform/events", {}, null],
     ["GET", "/v1/members", { cursor: "next", access: "platform" }, null],
     ["GET", "/v1/members/me/platform-admin", {}, null],
-    ["POST", "/v1/members", {}, { id: identityId, email: "admin@example.test" }],
+    ["POST", "/v1/members", {}, { id: identityId, email: "admin@example.test", language: "en" }],
+    ["POST", `/v1/members/${identityId}/block`, {}, { reason: "Shared login" }],
+    ["GET", `/v1/members/${identityId}/status`, {}, null],
+    ["POST", `/v1/members/${identityId}/unblock`, {}, null],
     ["DELETE", `/v1/members/${identityId}`, {}, null],
-    ["GET", "/v1/platform/incoming-webhooks/stripe-billing", { network_id: ids.network, network_provider_id: providerId, status: "review", limit: "10" }, null],
-    ["POST", "/v1/platform/incoming-webhooks/stripe-billing/event%2F1/resolve", {}, { network_id: ids.network, network_provider_id: providerId, expected_updated_at: 4, resolution: "apply" }],
+    ["GET", "/v1/platform/provider-events/stripe-billing", { network_id: ids.network, network_provider_id: providerId, status: "review", limit: "10" }, null],
+    ["POST", "/v1/platform/provider-events/stripe-billing/event%2F1/resolve", {}, { network_id: ids.network, network_provider_id: providerId, expected_updated_at: 4, resolution: "apply" }],
   ]);
   assert.equal("access" in platform, false);
-  await assert.rejects(async () => platform.member.add({ id: "member", email: "admin@example.test" }), TypeError);
-  assert.equal(calls.length, 8);
+  await assert.rejects(async () => platform.member.add({ id: "member", email: "admin@example.test", language: "en" }), TypeError);
+  await assert.rejects(async () => platform.member.block({ identity_id: "member", reason: "x" }), TypeError);
+  assert.equal(calls.length, 11);
 });

@@ -9,7 +9,7 @@ const otherTenant = "e5f1a9c3-7b24-4d68-a0e2-9c4b7d1f3e85";
 const memberId = "0d4b8c62-3a75-4f0e-9a52-3e2bb2a3d5f1";
 const methodId = "4c2e7b19-6f3a-4d8e-b1c5-9a0d2e7f3b64";
 const memberPackageId = "7e3a9c51-2b84-4d6f-a0c7-5e1d3b9f2a68";
-const revisionId = "5b1e9d37-2c84-4a06-b3f9-7d2e0c4a8f61";
+const termsId = "5b1e9d37-2c84-4a06-b3f9-7d2e0c4a8f61";
 const packageId = "e4c8a2f6-1b73-4d95-a0e7-5f2c9b6d3a18";
 const version = 1_700_000_000_000;
 const choices = [{ package_item_id: "dc78a8a7-27c3-47c2-8063-2f62c7f7a661", variant_id: ids.variant }];
@@ -51,7 +51,7 @@ test("cancelling, pausing, resuming and revoking each send one action with the m
 });
 
 test("a skipped purchase, a payment method, a scheduled end, a switch and a withdrawal go to the named tenant with the same body", async (context) => {
-  const calls = recordFetch(context, (call) => /\/(review-switch|switch|withdraw-revision)$/.test(call.path) ? change() : { id: memberId });
+  const calls = recordFetch(context, (call) => /\/(review-switch|switch|withdraw-terms)$/.test(call.path) ? change() : { id: memberId });
   const api = members();
   const switchTo = { expected_updated_at: version, to_package_id: memberPackageId, choices, price: { package_id: packageId, package_item_id: ids.packageItem, price_id: ids.price }, deliveries: [], reason: "Upgrade" };
   const before = structuredClone(switchTo);
@@ -60,7 +60,7 @@ test("a skipped purchase, a payment method, a scheduled end, a switch and a with
   await api.scheduleEnd({ tenant_id: tenant, id: memberId, expected_updated_at: version, end_at: 1_800_000_000_000, notify_user: true });
   assert.deepEqual(await api.reviewSwitch({ tenant_id: tenant, id: memberId, ...switchTo }), change());
   await api.switch({ tenant_id: tenant, id: memberId, ...switchTo });
-  await api.withdrawRevision({ tenant_id: tenant, id: memberId, expected_updated_at: version, revision_id: revisionId, reason: "Entered by mistake" });
+  await api.withdrawTerms({ tenant_id: tenant, id: memberId, expected_updated_at: version, terms_id: termsId, reason: "Entered by mistake" });
   assert.deepEqual(switchTo, before);
   const base = `/v1/tenants/${tenant}/package-members/${memberId}`;
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
@@ -69,7 +69,7 @@ test("a skipped purchase, a payment method, a scheduled end, a switch and a with
     ["POST", `${base}/schedule-end`, { expected_updated_at: version, end_at: 1_800_000_000_000, notify_user: true }],
     ["POST", `${base}/review-switch`, switchTo],
     ["POST", `${base}/switch`, switchTo],
-    ["POST", `${base}/withdraw-revision`, { expected_updated_at: version, revision_id: revisionId, reason: "Entered by mistake" }],
+    ["POST", `${base}/withdraw-terms`, { expected_updated_at: version, terms_id: termsId, reason: "Entered by mistake" }],
   ]);
   assert.equal("language" in calls[2].body, false);
   assert.equal("rentals" in calls[4].body, false);
@@ -181,16 +181,16 @@ test("staff read which member changes they may make, so the Admin shows only the
 
 test("a buyer acts on and reads their own member through storefront routes and gets their own view back", async (context) => {
   const self = { id: memberId, status: { type: "paused", cause: { type: "requested", resumes: { type: "never" } }, paused_at: 5 } };
-  const revision = {
-    revision: { id: revisionId },
+  const detail = {
+    member_terms: { id: termsId },
     terms: {},
     package: { id: memberPackageId, key: "gold-2025", blocks: [{ id: ids.line, key: "name", type: "text", value: "Gold" }] },
   };
   const calls = recordFetch(context, (call) => {
-    if (/\/(review-switch|switch|withdraw-revision)$/.test(call.path)) return change(self);
+    if (/\/(review-switch|switch|withdraw-terms)$/.test(call.path)) return change(self);
     if (call.path.endsWith("/calendar")) return { package_member: self, next: null, after_skip: null };
     if (call.method === "GET" && (call.path.endsWith("/orders") || call.path === "/v1/storefront/package-members")) return { items: [], cursor: null };
-    if (call.path.includes("/revisions/")) return revision;
+    if (call.path.includes("/terms/")) return detail;
     return self;
   });
   const api = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).eshop.packageMember;
@@ -202,10 +202,10 @@ test("a buyer acts on and reads their own member through storefront routes and g
   await api.selectPaymentMethod({ id: memberId, expected_updated_at: 9, payment_method_id: methodId });
   assert.deepEqual(await api.reviewSwitch(switchTo), change(self));
   await api.switch(switchTo);
-  await api.withdrawRevision({ id: memberId, expected_updated_at: 10, revision_id: revisionId, reason: "Changed my mind" });
+  await api.withdrawTerms({ id: memberId, expected_updated_at: 10, terms_id: termsId, reason: "Changed my mind" });
   await api.getCalendar({ id: memberId });
   await api.get({ id: memberId });
-  assert.deepEqual(await api.getRevision({ package_member_id: memberId, revision_id: revisionId }), revision);
+  assert.deepEqual(await api.getTerms({ package_member_id: memberId, terms_id: termsId }), detail);
   await api.findOrders({ id: memberId, limit: 5, cursor: "next" });
   await api.find({ company_location_id: ids.companyLocation, status: "active", limit: 5 });
   const base = `/v1/storefront/package-members/${memberId}`;
@@ -217,10 +217,10 @@ test("a buyer acts on and reads their own member through storefront routes and g
     ["POST", `${base}/select-payment-method`, {}, { expected_updated_at: 9, payment_method_id: methodId }],
     ["POST", `${base}/review-switch`, {}, { expected_updated_at: version, to_package_id: memberPackageId, choices, price: { package_id: packageId, package_item_id: ids.packageItem, price_id: ids.price }, deliveries: [], reason: "Upgrade" }],
     ["POST", `${base}/switch`, {}, { expected_updated_at: version, to_package_id: memberPackageId, choices, price: { package_id: packageId, package_item_id: ids.packageItem, price_id: ids.price }, deliveries: [], reason: "Upgrade" }],
-    ["POST", `${base}/withdraw-revision`, {}, { expected_updated_at: 10, revision_id: revisionId, reason: "Changed my mind" }],
+    ["POST", `${base}/withdraw-terms`, {}, { expected_updated_at: 10, terms_id: termsId, reason: "Changed my mind" }],
     ["GET", `${base}/calendar`, {}, null],
     ["GET", base, {}, null],
-    ["GET", `${base}/revisions/${revisionId}`, {}, null],
+    ["GET", `${base}/terms/${termsId}`, {}, null],
     ["GET", `${base}/orders`, { limit: "5", cursor: "next" }, null],
     ["GET", "/v1/storefront/package-members", { company_location_id: ids.companyLocation, status: "active", limit: "5" }, null],
   ]);

@@ -1,4 +1,4 @@
-import { createAdmin, createStorefront, epochMilliseconds, type Category, type CategoryEntry, type CategoryField, type CategoryFieldQuery, type CategoryStatus, type FindCategoriesParams, type UpdateCategoryParams, type CreateCategoryParams, type StorefrontGetCategoryParams, type StorefrontGetCategoryByKeyParams } from "../../dist/index.js";
+import { createAdmin, createStorefront, epochMilliseconds, type Category, type CategoryEntry, type CategoryField, type CategoryFieldQuery, type CategoryStatus, type CategoryTypeName, type FindCategoriesParams, type UpdateCategoryParams, type CreateCategoryParams, type StorefrontGetCategoryParams, type StorefrontGetCategoryByKeyParams } from "../../dist/index.js";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -13,8 +13,8 @@ const filters: FindCategoriesParams = { tenant_id, status: "active", sort_field:
 const list: Promise<{ items: Category[]; cursor: string | null }> = admin.category.find(filters);
 const children: Promise<{ items: Category[]; cursor: string | null }> = admin.category.findChildren({ tenant_id, id: "parent", limit: 20, cursor: null });
 const publicChildren: Promise<{ items: Category[]; cursor: string | null }> = storefront.category.findChildren({ id: "parent", cursor: null });
-const bySlug: Promise<Category> = storefront.category.get({ slug: "topics" });
-const byKey: Promise<Category> = storefront.category.getByKey({ key: "topics" });
+const bySlug: Promise<Category> = storefront.category.get({ slug: "topics", type: "tenant_product" });
+const byKey: Promise<Category> = storefront.category.getByKey({ key: "topics", type: "tenant_product" });
 const status: CategoryStatus = { type: "draft" };
 const write: UpdateCategoryParams = { tenant_id, id: "category", expected_updated_at: epochMilliseconds(1), status: { type: "draft" } };
 void [list, children, publicChildren, bySlug, byKey, status, write];
@@ -28,8 +28,9 @@ export type CategoryDiscoveryContracts = [
   Assert<RequiredField<UpdateCategoryParams, "expected_updated_at">>,
   Assert<Equal<Category["slugs"], Record<string, string>>>,
   Assert<Equal<Parameters<typeof storefront.category.get>[0], StorefrontGetCategoryParams>>,
-  Assert<Equal<StorefrontGetCategoryParams, { id: string } | { slug: string }>>,
-  Assert<Equal<keyof StorefrontGetCategoryByKeyParams, "key">>,
+  Assert<Equal<StorefrontGetCategoryParams, { id: string; type?: CategoryTypeName } | { slug: string; type: CategoryTypeName }>>,
+  Assert<Equal<keyof StorefrontGetCategoryByKeyParams, "type" | "key">>,
+  Assert<RequiredField<StorefrontGetCategoryByKeyParams, "type">>,
   Assert<Equal<Parameters<typeof storefront.category.getByKey>[0], StorefrontGetCategoryByKeyParams>>,
   Assert<Equal<CategoryEntry["fields"], CategoryField[]>>,
   Assert<Equal<CategoryField["type"], "select_one" | "select_many" | "number" | "boolean" | "geo_location">>,

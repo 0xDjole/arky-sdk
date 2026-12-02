@@ -53,17 +53,17 @@ import {
 import { createGuardianApi, type GuardianKeyHolder } from "./api/guardian";
 import type { NetworkUserTenantKey } from "./types/networkUser";
 import { CartError } from "./types/cartSelection";
-import type { StorefrontMarket, StorefrontSetup } from "./types/storefront";
+import type { ResolveStorefrontParams, StorefrontMarket, StorefrontResolved, StorefrontSetup } from "./types/storefront";
 import type { EmailContact, RemovedResponse } from "./types/common";
 import { createMemberApi } from "./api/member";
 import { createActionsApi } from "./api/actions";
 import { createAuditLogApi } from "./api/auditLog";
 import { createCountsApi } from "./api/counts";
 import { createAuthApi } from "./api/auth";
-import { createBookingOfferingApi, createBookingResourceApi, createBookingServiceApi } from "./api/booking";
+import { createBookingOfferingApi, createBookingResourceApi, createBookingServiceApi, createNetworkBookingResourceApi } from "./api/booking";
 import { createBroadcastApi, createStorefrontBroadcastApi } from "./api/broadcast";
 import { createCartApi } from "./api/cart";
-import { createCategoryApi } from "./api/category";
+import { createCategoryApi, createNetworkCategoryApi, createTenantNetworkCategoryApi } from "./api/category";
 import {
   createCompanyApi,
   createCompanyLocationApi,
@@ -98,11 +98,10 @@ import {
 import {
   createEmailAddressApi,
   createEmailLayoutApi,
-  createNotificationApi,
+  createNetworkMessageRuleApi,
   createOutgoingMessageApi,
-  createOutgoingWebhookApi,
+  createTenantMessageRuleApi,
   createTenantResendEventApi,
-  createTemplateApi,
 } from "./api/notification";
 import { createOrderApi } from "./api/order";
 import { createInvoiceApi, createInvoiceCounterApi, createTenantInvoicingApi, createTenantSellerApi } from "./api/invoice";
@@ -110,7 +109,7 @@ import { createFiscalDeviceApi } from "./api/fiscalDevice";
 import { createFiscalReceiptApi } from "./api/fiscalReceipt";
 import { createPackageAccessApi, createPackageApi, createPackageItemApi, createPackageItemPriceApi } from "./api/package";
 import { createPackageMemberApi, createPackageOfferingApi } from "./api/packageMember";
-import { createPaymentApi, createIncomingWebhookApi } from "./api/payment";
+import { createPaymentApi, createPaymentProviderEventApi } from "./api/payment";
 import { createPaymentMethodApi } from "./api/paymentMethod";
 import { createPaymentOptionApi } from "./api/paymentOption";
 import { createPhoneNumberApi } from "./api/phoneNumber";
@@ -126,7 +125,12 @@ import { createShippingProfileApi } from "./api/shippingProfile";
 import { createTenantSimulatorApi } from "./api/simulator";
 import { createTenantApi } from "./api/tenant";
 import { createTenantProviderApi } from "./api/tenantProvider";
-import { createUserRoleApi, createTenantAssistantMembershipApi, createTenantRoleApi } from "./api/tenantRole";
+import {
+  createDefaultRoleApi,
+  createNetworkTenantRoleOfTenantApi,
+  createTenantAssistantMembershipApi,
+  createTenantRoleApi,
+} from "./api/tenantRole";
 import { createSuppressionApi } from "./api/suppression";
 import {
   createStorefrontApi,
@@ -140,7 +144,6 @@ import { createStorefrontPageViewsApi } from "./api/pageViews";
 import { createAdminSupportApi, createStorefrontSupportApi } from "./api/support";
 import { createTranscriptionApi, createWrittenTextApi } from "./api/transcription";
 import { createTaxCategoryApi } from "./api/taxCategory";
-import { createWebhookApi } from "./api/webhook";
 import { createZoneApi } from "./api/zone";
 import { isValidKey } from "./utils/keyValidation";
 
@@ -210,7 +213,7 @@ export type * from "./storefrontStore";
 export { createNetworkUser } from "./networkUser";
 export type { NetworkUserClient } from "./networkUser";
 
-export const SDK_VERSION = "0.26.148";
+export const SDK_VERSION = "0.26.153";
 
 export interface AdminSession {
   id: string;
@@ -311,14 +314,20 @@ function createAdminClient(config: CreateAdminConfig) {
       auth: createAuthApi({ ...apiConfig, httpClient: authHttpClient }, updateSession, sessionState.refreshExplicit),
     },
     platform: createPlatformApi(apiConfig),
-    network: createNetworkApi(apiConfig),
+    network: {
+      ...createNetworkApi(apiConfig),
+      category: createNetworkCategoryApi(apiConfig),
+      messageRule: createNetworkMessageRuleApi(apiConfig),
+      bookingResource: createNetworkBookingResourceApi(apiConfig),
+    },
     tenant: {
       ...createTenantApi(apiConfig),
+      networkCategory: createTenantNetworkCategoryApi(apiConfig),
       country: createCountryApi(apiConfig),
       role: createTenantRoleApi(apiConfig),
-      userRole: createUserRoleApi(apiConfig),
+      defaultRole: createDefaultRoleApi(apiConfig),
+      networkTenantRole: createNetworkTenantRoleOfTenantApi(apiConfig),
       assistantMembership: createTenantAssistantMembershipApi(apiConfig),
-      webhook: createWebhookApi(apiConfig),
       location: createLocationApi(apiConfig),
       market: createMarketApi(apiConfig),
       salesChannel: createSalesChannelApi(apiConfig),
@@ -337,11 +346,9 @@ function createAdminClient(config: CreateAdminConfig) {
       fiscalDevice: createFiscalDeviceApi(apiConfig),
     },
     notification: {
-      notification: createNotificationApi(apiConfig),
-      incomingWebhook: createIncomingWebhookApi(apiConfig),
+      messageRule: createTenantMessageRuleApi(apiConfig),
+      providerEvent: createPaymentProviderEventApi(apiConfig),
       outgoingMessage: createOutgoingMessageApi(apiConfig),
-      outgoingWebhook: createOutgoingWebhookApi(apiConfig),
-      template: createTemplateApi(apiConfig),
       layout: createEmailLayoutApi(apiConfig),
       emailAddress: createEmailAddressApi(apiConfig),
       resendEvent: createTenantResendEventApi(apiConfig),
@@ -1368,6 +1375,17 @@ export type StorefrontClient = ReturnType<typeof createStorefrontClientCore>;
 
 export function createStorefront(identity: StorefrontIdentity, options: StorefrontOptions): StorefrontClient {
   return createStorefrontClientCore(identity, options);
+}
+
+export function resolveStorefront(params: ResolveStorefrontParams, options?: RequestOptions): Promise<StorefrontResolved> {
+  const hostname = params.hostname.trim();
+  if (!hostname) throw new TypeError("Resolving a storefront needs a hostname");
+  const httpClient = createHttpClient({
+    baseUrl: normalizeStorefrontApiUrl(params.apiUrl),
+    authStorage: { getTokens: () => null },
+    onUnauthorized: () => false,
+  });
+  return httpClient.get<StorefrontResolved>("/v1/storefront/resolve", { ...options, params: { hostname } });
 }
 
 export { createOrderToken, isOrderToken, retainOrderToken, replaceOrderToken, readOrderToken } from "./utils/orderToken";

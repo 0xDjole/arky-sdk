@@ -58,12 +58,16 @@ test("a test tenant connects its Twilio and ElevenLabs twins keylessly, a tenant
 
 test("members who save support flows list the tenant's own logins and its network's by id, type and status", async (context) => {
   const own = { id: loginId, type: "eleven_labs", status: "active" };
-  const network = { id: ids.picked, type: "eleven_labs", status: "disabled" };
-  const calls = recordFetch(context, (call) => ({ items: [call.path.endsWith("/network-logins") ? network : own], cursor: null }));
+  const network = [
+    { id: ids.picked, type: "eleven_labs", status: "disabled" },
+    { id: "5d7f9b1d-3f5a-4c7e-9a1c-3e5a7c9e1b3d", type: "viber", status: "active" },
+    { id: "6e8a0c2e-4b6d-4f8a-a0c2-4e6a8c0e2b4d", type: "whats_app", status: "active" },
+  ];
+  const calls = recordFetch(context, (call) => ({ items: call.path.endsWith("/network-logins") ? network : [own], cursor: null }));
   const api = admin().tenant.provider;
   assert.deepEqual(await api.findLogins({ tenant_id: tenantId, limit: 20, cursor: "next" }), { items: [own], cursor: null });
   assert.deepEqual(await api.findLogins({ tenant_id: tenantId }), { items: [own], cursor: null });
-  assert.deepEqual(await api.findNetworkLogins({ tenant_id: tenantId }), { items: [network], cursor: null });
+  assert.deepEqual(await api.findNetworkLogins({ tenant_id: tenantId }), { items: network, cursor: null });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", `/v1/tenants/${tenantId}/tenant-providers/logins`, { limit: "20", cursor: "next" }, null],
     ["GET", `/v1/tenants/${tenantId}/tenant-providers/logins`, {}, null],

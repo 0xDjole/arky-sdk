@@ -11,6 +11,7 @@ const setup = () => ({
   payment_options: [{ id: "provider-retail", key: "manual", type: "manual", blocks: [] }],
   user_sign_in: { type: "tenant" },
   seller: { type: "none" },
+  bot_check: { type: "none" },
 });
 
 test("the setup carries no market, and the selected market is one exact read by key", async (context) => {
@@ -125,6 +126,7 @@ test("terms_changed_rereads_the_setup", async (context) => {
     payment_options: [{ id: ids.paymentOption, key: "card", blocks: [], type: "stripe", saved_card_terms: { en: wording } }],
     user_sign_in: { type: "network", network_id: ids.network },
     seller: { type: "none" },
+    bot_check: { type: "turnstile", site_key: "1x00000000000000000000AA" },
   });
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/storefront") return setupWith();

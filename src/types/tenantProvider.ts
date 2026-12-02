@@ -2,17 +2,38 @@ import type { EpochMilliseconds } from "./time";
 import type { ProviderEffectError } from "./common";
 import type { MonriEnvironment, StripeWebhook } from "./payment";
 import type { AssistantToolType } from "./support";
+import type { PhoneNumberSetup } from "./phoneNumber";
 
 export type TenantProviderStatus = "active" | "disabled";
 
-export type SmsSender = { type: "name"; name: string } | { type: "number"; number: string };
+export type SmsSender =
+  | { type: "none" }
+  | { type: "name"; name: string }
+  | { type: "number"; number: string };
 
-export type NetworkTwilioSmsSender = { type: "name"; name: string } | { type: "line"; phone_number_id: string };
+export type NetworkTwilioSmsSender =
+  | { type: "none" }
+  | { type: "name"; name: string }
+  | { type: "line"; phone_number_id: string };
 
 export type TenantSmsSender =
+  | { type: "none" }
   | { type: "name"; name: string }
   | { type: "number"; number: string }
   | { type: "line"; phone_number_id: string };
+
+export interface TenantProviderPhoneNumber {
+  id: string;
+  number: string;
+  setup: PhoneNumberSetup;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
+}
+
+export interface TenantProviderEmailAddress {
+  id: string;
+  email: string;
+}
 
 export type StripeSecretKeyType = "standard" | "restricted";
 
@@ -57,15 +78,21 @@ export type CroatiaCertificate =
   | { type: "unreadable" };
 
 export type TenantProviderType =
-  | { type: "resend"; webhook_id: string }
+  | { type: "resend"; webhook_id: string; addresses: TenantProviderEmailAddress[] }
+  | { type: "network_resend"; network_provider_id: string; addresses: TenantProviderEmailAddress[] }
   | ({ type: "stripe" } & TenantStripeLogin)
   | { type: "monri"; environment: MonriEnvironment }
-  | { type: "arky_resend" }
+  | { type: "arky_resend"; addresses: TenantProviderEmailAddress[] }
   | ({ type: "arky_stripe" } & TenantStripeLogin)
   | { type: "arky_monri"; environment: MonriEnvironment }
-  | { type: "twilio"; account_sid: string; sms_sender: SmsSender }
-  | { type: "arky_twilio"; account_sid: string; sms_sender: SmsSender }
-  | { type: "network_twilio"; network_provider_id: string; sms_sender: NetworkTwilioSmsSender }
+  | { type: "twilio"; account_sid: string; lines: TenantProviderPhoneNumber[]; sms_sender: SmsSender }
+  | { type: "arky_twilio"; account_sid: string; lines: TenantProviderPhoneNumber[]; sms_sender: SmsSender }
+  | {
+      type: "network_twilio";
+      network_provider_id: string;
+      lines: TenantProviderPhoneNumber[];
+      sms_sender: NetworkTwilioSmsSender;
+    }
   | { type: "eleven_labs"; region: ElevenLabsRegion; setup: ElevenLabsSetup }
   | { type: "arky_eleven_labs"; setup: ArkyElevenLabsSetup }
   | { type: "croatia_cis"; certificate: CroatiaCertificate }
@@ -92,7 +119,7 @@ export interface TenantProviderLogin {
   status: TenantProviderStatus;
 }
 
-export type TenantNetworkLoginType = "resend" | "twilio" | "eleven_labs" | "anthropic";
+export type TenantNetworkLoginType = "resend" | "twilio" | "whats_app" | "viber" | "eleven_labs" | "anthropic";
 
 export type TenantNetworkLoginStatus = "active" | "disabled";
 

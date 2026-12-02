@@ -1,7 +1,14 @@
 import { ArkyError } from "../types/apiError";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse, RemovedResponse } from "../types/common";
-import type { FindGuardedUsersParams, GuardedUser, OpenGuardianKeyParams, RemoveGuardedUserParams } from "../types/guardian";
+import type {
+  ClinicNetworkDependent,
+  FindClinicNetworkDependentsParams,
+  FindGuardedUsersParams,
+  GuardedUser,
+  OpenGuardianKeyParams,
+  RemoveGuardedUserParams,
+} from "../types/guardian";
 import type { HttpClient } from "../types/httpClient";
 import type { UserSessionResult } from "../types/user";
 import { requireId } from "../utils/ids";
@@ -32,6 +39,17 @@ export const createGuardianApi = (ownHttpClient: HttpClient, holder: GuardianKey
     findPeople(params: FindGuardedUsersParams = {}, options?: RequestOptions): Promise<PaginatedResponse<GuardedUser>> {
       requireGuardian();
       return ownHttpClient.get<PaginatedResponse<GuardedUser>>(guardedPath, {
+        ...options,
+        params: { limit: params.limit, cursor: params.cursor },
+      });
+    },
+
+    findNetworkPeople(
+      params: FindClinicNetworkDependentsParams = {},
+      options?: RequestOptions,
+    ): Promise<PaginatedResponse<ClinicNetworkDependent>> {
+      requireGuardian();
+      return ownHttpClient.get<PaginatedResponse<ClinicNetworkDependent>>(`${storefrontBase}/user/me/network-guarded`, {
         ...options,
         params: { limit: params.limit, cursor: params.cursor },
       });

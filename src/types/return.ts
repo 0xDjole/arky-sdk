@@ -265,6 +265,7 @@ export interface ActOnReturnParams extends GetReturnParams {
 export interface CreditReturnParams extends GetReturnParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
+  cashier_name?: string | null;
 }
 
 export interface FindReturnsParams {

@@ -1,6 +1,7 @@
 import type { EpochMilliseconds } from "./time";
 import type { SortDirection } from "./common";
-import type { IdentityName, UserStatus } from "./user";
+import type { Block } from "./block";
+import type { IdentityChannel, IdentityContact, IdentityStatus } from "./user";
 
 export type MemberSecondFactor =
   | { type: "off" }
@@ -18,44 +19,20 @@ export interface LoginCodeSent {
   code_expires_at: EpochMilliseconds;
 }
 
-export type PlatformMemberLogin = { type: "email"; email: string; since: EpochMilliseconds };
-
-export type NetworkMemberLogin = { type: "email"; email: string; language: string; since: EpochMilliseconds };
-
-export type TenantMemberLogin = { type: "email"; email: string; language: string; since: EpochMilliseconds };
-
 export type MemberType =
-  | {
-      type: "platform_member";
-      status: UserStatus;
-      logins: PlatformMemberLogin[];
-      name: IdentityName | null;
-      second_factor: MemberSecondFactor;
-    }
-  | {
-      type: "network_member";
-      network_id: string;
-      status: UserStatus;
-      logins: NetworkMemberLogin[];
-      name: IdentityName | null;
-      phone: string | null;
-      second_factor: MemberSecondFactor;
-    }
-  | {
-      type: "tenant_member";
-      tenant_id: string;
-      status: UserStatus;
-      logins: TenantMemberLogin[];
-      name: IdentityName | null;
-      phone: string | null;
-      second_factor: MemberSecondFactor;
-    };
+  | { type: "platform_member"; second_factor: MemberSecondFactor }
+  | { type: "network_member"; network_id: string; second_factor: MemberSecondFactor }
+  | { type: "tenant_member"; tenant_id: string; second_factor: MemberSecondFactor };
 
 export type MemberTypeName = MemberType["type"];
 
 export interface Member {
   id: string;
   type: MemberType;
+  status: IdentityStatus;
+  channels: IdentityChannel[];
+  contacts: IdentityContact[];
+  blocks: Block[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -63,6 +40,10 @@ export interface Member {
 export interface MemberMe {
   id: string;
   type: MemberType;
+  status: IdentityStatus;
+  channels: IdentityChannel[];
+  contacts: IdentityContact[];
+  blocks: Block[];
   session_email: string;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -77,9 +58,9 @@ export interface ListedMember {
   id: string;
   type: ListedMemberType;
   email: string;
-  name: IdentityName | null;
+  blocks: Block[];
   second_factor: MemberSecondFactor;
-  status: UserStatus;
+  status: IdentityStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -89,14 +70,48 @@ export type ListedMembershipSecondFactor = "on" | "off" | "hidden";
 export interface ListedMembershipUser {
   id: string;
   email: string;
-  name: IdentityName | null;
-  phone: string | null;
+  blocks: Block[];
   second_factor: ListedMembershipSecondFactor;
 }
 
 export interface UpdateMemberProfileParams {
-  name?: IdentityName | null;
-  phone?: string | null;
+  blocks?: Block[];
+  expected_updated_at: EpochMilliseconds;
+}
+
+export interface AddMemberContactParams {
+  contact: LoginContact;
+  expected_updated_at: EpochMilliseconds;
+}
+
+export interface RemoveMemberContactParams {
+  address: LoginAddress;
+  expected_updated_at: EpochMilliseconds;
+}
+
+export interface RequestMemberContactCodeParams {
+  number: string;
+}
+
+export interface VerifyMemberContactParams {
+  number: string;
+  code: string;
+}
+
+export type MemberContactRefusalCode =
+  | "MEMBER_SIGN_IN.CODE_RECENT"
+  | "MEMBER_SIGN_IN.CODE_INVALID"
+  | "MEMBER_SIGN_IN.ATTEMPTS_EXHAUSTED"
+  | "MEMBER_SIGN_IN.UNAVAILABLE"
+  | "MEMBER.OWN_DOOR_SIGN_IN_REQUIRED"
+  | "MEMBER_CONTACT.ALERT_PHONE_UNCONFIRMED";
+
+export interface ChooseMemberAlertPhoneParams {
+  number: string;
+  expected_updated_at: EpochMilliseconds;
+}
+
+export interface TurnOffMemberAlertPhoneParams {
   expected_updated_at: EpochMilliseconds;
 }
 
@@ -258,6 +273,20 @@ export interface FindPlatformMembersParams {
 export interface AddPlatformMemberParams {
   id: string;
   email: string;
+  language: string;
+}
+
+export interface BlockPlatformMemberParams {
+  identity_id: string;
+  reason: string;
+}
+
+export interface UnblockPlatformMemberParams {
+  identity_id: string;
+}
+
+export interface GetPlatformMemberStatusParams {
+  identity_id: string;
 }
 
 export interface DeletePlatformMemberParams {

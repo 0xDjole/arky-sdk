@@ -12,7 +12,6 @@ const newInvoiceId = "6e1b9d37-4a52-4c08-b7f6-2d9a3c5e8f10";
 const creditNoteId = "8b2e4f60-1c37-4d95-a6e8-3f7b0c9d1a52";
 const creditId = "1f7c3a95-6b28-4e40-9d13-5a2e8c0b7d46";
 const counterId = "9d4b2e71-3c56-4a08-8f1e-6b7a0c3d5e29";
-const sellerId = "2c6e8a14-7b39-4d05-a1f2-9e3c5b7d0a68";
 const lineItemId = "19f4bc18-4259-46b8-b5ef-3579d1dac971";
 const receiptId = "3c8e1a64-7b29-4d05-9f3e-2a6c8b0d4e17";
 const otherReceiptId = "7d2f9b14-6c38-4a05-9e21-8b4c0f6a3d57";
@@ -274,16 +273,16 @@ test("invoices are their own records with their lines inside, so there is no sep
   assert.equal("invoice" in admin().eshop, false);
 });
 
-test("the seller record with its payment reference format and invoice footer is read, created under the app's id, changed and deleted by version", async (context) => {
+test("the tenant's seller with its payment reference format and invoice footer is read, created, changed and deleted under the tenant's version", async (context) => {
   const tax = { type: "vat_registered", tax_id: "4200000000000", vat_id: "200000000000" };
   const bank_account = { type: "account", bank: "Raiffeisen Bank", account: "1610000000000000", reference: { type: "model97" } };
   const invoice_footer = { type: "text", text: "Hvala na povjerenju" };
-  const seller = { id: sellerId, tenant_id: tenantId, name: "Klinika d.o.o.", address: sellerAddress, tax, bank_account, invoice_footer, created_at: 1, updated_at: 1 };
+  const seller = { tenant_id: tenantId, name: "Klinika d.o.o.", address: sellerAddress, tax, bank_account, invoice_footer, updated_at: 1 };
   const calls = recordFetch(context, (call) => (call.method === "DELETE" ? { deleted: true } : seller));
   const api = admin().tenant.seller;
   const typedAddress = { country: "BA", street1: "Titova 1", city: "Sarajevo", phone: "+38761222333" };
   assert.deepEqual(await api.get({ tenant_id: tenantId }), seller);
-  await api.create({ tenant_id: tenantId, id: sellerId, name: "Klinika d.o.o.", address: typedAddress, tax, bank_account, invoice_footer });
+  await api.create({ tenant_id: tenantId, expected_updated_at: 1, name: "Klinika d.o.o.", address: typedAddress, tax, bank_account, invoice_footer });
   await api.update({ tenant_id: tenantId, expected_updated_at: 1, name: "Klinika d.o.o.", address: sellerAddress, tax: { type: "not_vat_registered", tax_id: "4200000000000" }, bank_account: { type: "account", bank: "UniCredit", account: "3380000000000000", reference: { type: "creditor" } }, invoice_footer: { type: "none" } });
   await api.update({ tenant_id: tenantId, expected_updated_at: 2, name: "Klinika d.o.o.", address: sellerAddress, tax, bank_account: { type: "account", bank: "UniCredit", account: "3380000000000000", reference: { type: "plain" } }, invoice_footer });
   await api.update({ tenant_id: tenantId, expected_updated_at: 3, name: "Klinika d.o.o.", address: sellerAddress, tax, bank_account: { type: "none" }, invoice_footer });
@@ -291,16 +290,12 @@ test("the seller record with its payment reference format and invoice footer is 
   const path = `/v1/tenants/${tenantId}/seller`;
   assert.deepEqual(calls.map(({ method, path: called, query, body }) => [method, called, query, body]), [
     ["GET", path, {}, null],
-    ["POST", path, {}, { id: sellerId, name: "Klinika d.o.o.", address: typedAddress, tax, bank_account, invoice_footer }],
+    ["POST", path, {}, { expected_updated_at: 1, name: "Klinika d.o.o.", address: typedAddress, tax, bank_account, invoice_footer }],
     ["PUT", path, {}, { expected_updated_at: 1, name: "Klinika d.o.o.", address: sellerAddress, tax: { type: "not_vat_registered", tax_id: "4200000000000" }, bank_account: { type: "account", bank: "UniCredit", account: "3380000000000000", reference: { type: "creditor" } }, invoice_footer: { type: "none" } }],
     ["PUT", path, {}, { expected_updated_at: 2, name: "Klinika d.o.o.", address: sellerAddress, tax, bank_account: { type: "account", bank: "UniCredit", account: "3380000000000000", reference: { type: "plain" } }, invoice_footer }],
     ["PUT", path, {}, { expected_updated_at: 3, name: "Klinika d.o.o.", address: sellerAddress, tax, bank_account: { type: "none" }, invoice_footer }],
     ["DELETE", path, { expected_updated_at: "4" }, null],
   ]);
-  await assert.rejects(async () => api.create({ tenant_id: tenantId, id: "seller", name: "Klinika", address: sellerAddress, tax, bank_account, invoice_footer }), {
-    name: "TypeError",
-    message: "The seller id must be a canonical UUID v4 picked by the app",
-  });
   await assert.rejects(async () => api.get({ tenant_id: "tenant" }), TypeError);
   assert.equal(calls.length, 6);
 });

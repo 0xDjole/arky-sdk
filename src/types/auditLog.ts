@@ -1,5 +1,6 @@
 import type { EpochMilliseconds } from "./time";
 import type { Actor } from "./common";
+import type { CheckoutRule } from "./checkoutPolicy";
 
 export type AuditSubjectType =
   | "tenant"
@@ -50,10 +51,8 @@ export type AuditSubjectType =
   | "payment_option"
   | "tenant_location"
   | "market"
-  | "webhook"
   | "tenant_provider"
-  | "template"
-  | "notification"
+  | "message_rule"
   | "suppression"
   | "phone_number"
   | "email_address"
@@ -65,12 +64,10 @@ export type AuditSubjectType =
   | "tax_category"
   | "shipping_profile"
   | "shipping_method"
-  | "fulfillment_routing"
   | "company_role"
   | "order_credit"
   | "invoice"
   | "invoice_counter"
-  | "tenant_seller"
   | "fiscal_device"
   | "fiscal_device_token"
   | "fiscal_receipt"
@@ -78,7 +75,7 @@ export type AuditSubjectType =
   | "experiment"
   | "experiment_assignment"
   | "user_session"
-  | "incoming_webhook"
+  | "provider_event"
   | "tenant_subscription"
   | "tenant_plan_charge"
   | "member"
@@ -89,6 +86,17 @@ export type AuditSubjectType =
 export type AuditNoteOwner =
   | { type: "user"; identity_id: string }
   | { type: "company"; company_id: string };
+
+export type AuditCollectionAudit = { type: "none" } | { type: "reads" } | { type: "writes" } | { type: "reads_and_writes" };
+
+export type AuditFormAudit = { type: "none" } | { type: "reads" } | { type: "writes" } | { type: "reads_and_writes" };
+
+export type AuditConfirmationMethod = { type: "phone_code" } | { type: "phone_link" } | { type: "email_code" } | { type: "email_link" };
+
+export interface AuditConfirmationProof {
+  method: AuditConfirmationMethod;
+  destination: string;
+}
 
 export type AuditAction =
   | { action: "promotion_code_created"; promotion_code_id: string }
@@ -161,6 +169,8 @@ export type AuditAction =
   | { action: "collection_created"; collection_id: string }
   | { action: "collection_updated"; collection_id: string }
   | { action: "collection_deleted"; collection_id: string }
+  | { action: "collection_audit_changed"; collection_id: string; from: AuditCollectionAudit; to: AuditCollectionAudit }
+  | { action: "entry_read"; collection_id: string; entry_id: string; identity_ids: string[] }
   | { action: "entry_file_read"; collection_id: string; entry_id: string; media_id: string; identity_ids: string[] }
   | { action: "entry_created"; collection_id: string; entry_id: string; identity_ids: string[] }
   | { action: "entry_updated"; collection_id: string; entry_id: string; identity_ids: string[] }
@@ -181,6 +191,7 @@ export type AuditAction =
   | { action: "form_submission_stage_changed"; form_submission_id: string; identity_id: string }
   | { action: "form_submission_deleted"; form_submission_id: string; identity_id: string }
   | { action: "form_submission_file_read"; form_submission_id: string; identity_id: string; sha256: string }
+  | { action: "form_submission_read"; form_id: string; form_submission_id: string; identity_ids: string[] }
   | { action: "category_created"; category_id: string }
   | { action: "category_updated"; category_id: string }
   | { action: "category_deleted"; category_id: string }
@@ -198,6 +209,14 @@ export type AuditAction =
   | { action: "cart_updated"; cart_id: string }
   | { action: "cart_converted"; cart_id: string }
   | { action: "cart_offer_sent"; cart_id: string }
+  | {
+      action: "cart_confirmed";
+      cart_id: string;
+      order_id: string;
+      confirmation_id: string;
+      rule: CheckoutRule;
+      proofs: AuditConfirmationProof[];
+    }
   | { action: "order_created"; order_id: string }
   | { action: "order_updated"; order_id: string }
   | { action: "order_confirmed"; order_id: string }
@@ -215,7 +234,7 @@ export type AuditAction =
   | { action: "order_booking_line_item_in_progress"; order_id: string; order_booking_line_item_id: string }
   | { action: "order_booking_line_item_no_show"; order_id: string; order_booking_line_item_id: string }
   | { action: "order_booking_line_item_cancelled"; order_id: string; order_booking_line_item_id: string }
-  | { action: "order_booking_line_item_reminder_requested"; order_id: string; order_booking_line_item_id: string; notification_id: string }
+  | { action: "order_booking_line_item_reminder_requested"; order_id: string; order_booking_line_item_id: string; message_rule_id: string }
   | { action: "payment_created"; payment_id: string }
   | { action: "payment_updated"; payment_id: string }
   | { action: "payment_paid"; payment_id: string }
@@ -274,9 +293,6 @@ export type AuditAction =
   | { action: "market_created"; market_id: string }
   | { action: "market_updated"; market_id: string }
   | { action: "market_deleted"; market_id: string }
-  | { action: "webhook_created"; webhook_id: string }
-  | { action: "webhook_updated"; webhook_id: string }
-  | { action: "webhook_deleted"; webhook_id: string }
   | { action: "tenant_provider_created"; tenant_provider_id: string }
   | { action: "tenant_provider_updated"; tenant_provider_id: string }
   | { action: "tenant_provider_deleted"; tenant_provider_id: string }
@@ -290,12 +306,9 @@ export type AuditAction =
   | { action: "fiscal_receipt_delivery_requested"; fiscal_receipt_id: string }
   | { action: "fiscal_receipt_settled"; fiscal_receipt_id: string }
   | { action: "fiscal_receipts_issued"; order_id: string }
-  | { action: "template_created"; template_id: string }
-  | { action: "template_updated"; template_id: string }
-  | { action: "template_deleted"; template_id: string }
-  | { action: "notification_created"; notification_id: string }
-  | { action: "notification_updated"; notification_id: string }
-  | { action: "notification_deleted"; notification_id: string }
+  | { action: "message_rule_created"; message_rule_id: string }
+  | { action: "message_rule_updated"; message_rule_id: string }
+  | { action: "message_rule_deleted"; message_rule_id: string }
   | { action: "suppression_created"; suppression_id: string }
   | { action: "suppression_released"; suppression_id: string }
   | { action: "phone_number_created"; phone_number_id: string }
@@ -312,6 +325,7 @@ export type AuditAction =
   | { action: "form_created"; form_id: string }
   | { action: "form_updated"; form_id: string }
   | { action: "form_deleted"; form_id: string }
+  | { action: "form_audit_changed"; form_id: string; from: AuditFormAudit; to: AuditFormAudit }
   | { action: "sales_channel_created"; sales_channel_id: string }
   | { action: "sales_channel_updated"; sales_channel_id: string }
   | { action: "sales_channel_deleted"; sales_channel_id: string }
@@ -327,7 +341,7 @@ export type AuditAction =
   | { action: "shipping_method_created"; shipping_method_id: string }
   | { action: "shipping_method_updated"; shipping_method_id: string }
   | { action: "shipping_method_deleted"; shipping_method_id: string }
-  | { action: "fulfillment_routing_updated"; fulfillment_routing_id: string }
+  | { action: "fulfillment_routing_updated" }
   | { action: "company_role_created"; company_role_id: string }
   | { action: "company_role_updated"; company_role_id: string }
   | { action: "company_role_deleted"; company_role_id: string }
@@ -339,9 +353,9 @@ export type AuditAction =
   | { action: "outside_invoice_detached"; invoice_id: string }
   | { action: "outside_credit_note_attached"; invoice_id: string }
   | { action: "outside_credit_note_detached"; invoice_id: string }
-  | { action: "tenant_seller_created"; tenant_seller_id: string }
-  | { action: "tenant_seller_updated"; tenant_seller_id: string }
-  | { action: "tenant_seller_deleted"; tenant_seller_id: string }
+  | { action: "tenant_seller_created" }
+  | { action: "tenant_seller_updated" }
+  | { action: "tenant_seller_deleted" }
   | { action: "invoice_counter_confirmed"; invoice_counter_id: string }
   | { action: "payment_method_created"; payment_method_id: string }
   | { action: "payment_method_updated"; payment_method_id: string }
@@ -361,8 +375,8 @@ export type AuditAction =
   | { action: "user_login_removed"; identity_id: string }
   | { action: "user_guardian_added"; identity_id: string; guardian_identity_id: string }
   | { action: "user_guardian_removed"; identity_id: string; guardian_identity_id: string }
-  | { action: "incoming_webhook_retried"; incoming_webhook_id: string }
-  | { action: "incoming_webhook_ignored"; incoming_webhook_id: string }
+  | { action: "provider_event_retried"; provider_event_id: string }
+  | { action: "provider_event_ignored"; provider_event_id: string }
   | { action: "tenant_subscription_created"; tenant_subscription_id: string }
   | { action: "tenant_subscription_updated"; tenant_subscription_id: string }
   | { action: "tenant_plan_charge_settled"; tenant_plan_charge_id: string }

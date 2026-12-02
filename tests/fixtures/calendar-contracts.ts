@@ -106,7 +106,7 @@ export type CalendarContracts = [
   Assert<
     Equal<
       Extract<AuditAction, { action: "order_booking_line_item_reminder_requested" }>,
-      { action: "order_booking_line_item_reminder_requested"; order_id: string; order_booking_line_item_id: string; notification_id: string }
+      { action: "order_booking_line_item_reminder_requested"; order_id: string; order_booking_line_item_id: string; message_rule_id: string }
     >
   >,
   Assert<Equal<Extract<AuditAction, { action: "tenant_plan_charge_settled" }>, { action: "tenant_plan_charge_settled"; tenant_plan_charge_id: string }>>,

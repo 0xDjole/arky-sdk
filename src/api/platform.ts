@@ -4,21 +4,25 @@ import type { PaginatedResponse } from "../types/common";
 import type {
   Member,
   AddPlatformMemberParams,
+  BlockPlatformMemberParams,
   DeletePlatformMemberParams,
   FindPlatformMembersParams,
+  GetPlatformMemberStatusParams,
   ListedMember,
   ResetMemberSecondFactorParams,
+  UnblockPlatformMemberParams,
 } from "../types/member";
+import type { IdentityStatusReview } from "../types/user";
 import type { WebhookEventMetadata } from "../types/webhook";
 import type {
   FindStripeBillingEventsParams,
   FindResendEventsParams,
-  FindNetworkSmsPostsParams,
+  FindNetworkProviderEventsParams,
   ResolveResendEventParams,
-  ResolveNetworkSmsPostParams,
-  NetworkResendIncomingWebhook,
-  NetworkTwilioSmsIncomingWebhook,
-  StripeBillingIncomingWebhook,
+  ResolveNetworkProviderEventParams,
+  NetworkResendProviderEvent,
+  ProviderEvent,
+  NetworkStripeBillingProviderEvent,
   ResolveStripeBillingEventParams,
 } from "../types/payment";
 import type { FindWaitingTenantPlanChargesParams, SettleTenantPlanChargeParams, TenantPlanCharge } from "../types/tenant";
@@ -46,7 +50,7 @@ export const createPlatformApi = (apiConfig: ApiConfig) => ({
     add(params: AddPlatformMemberParams, options?: RequestOptions): Promise<ListedMember> {
       return apiConfig.httpClient.post<ListedMember>(
         "/v1/members",
-        { id: requireId(params.id, "member"), email: params.email },
+        { id: requireId(params.id, "member"), email: params.email, language: params.language },
         options,
       );
     },
@@ -60,19 +64,39 @@ export const createPlatformApi = (apiConfig: ApiConfig) => ({
     delete(params: DeletePlatformMemberParams, options?: RequestOptions): Promise<ListedMember> {
       return apiConfig.httpClient.delete<ListedMember>(`/v1/members/${segment(requireId(params.identity_id, "member"))}`, options);
     },
+    block(params: BlockPlatformMemberParams, options?: RequestOptions): Promise<IdentityStatusReview> {
+      return apiConfig.httpClient.post<IdentityStatusReview>(
+        `/v1/members/${segment(requireId(params.identity_id, "member"))}/block`,
+        { reason: params.reason },
+        options,
+      );
+    },
+    unblock(params: UnblockPlatformMemberParams, options?: RequestOptions): Promise<IdentityStatusReview> {
+      return apiConfig.httpClient.post<IdentityStatusReview>(
+        `/v1/members/${segment(requireId(params.identity_id, "member"))}/unblock`,
+        undefined,
+        options,
+      );
+    },
+    getStatus(params: GetPlatformMemberStatusParams, options?: RequestOptions): Promise<IdentityStatusReview> {
+      return apiConfig.httpClient.get<IdentityStatusReview>(
+        `/v1/members/${segment(requireId(params.identity_id, "member"))}/status`,
+        options,
+      );
+    },
   },
 
   stripeBillingEvent: {
-    find(params: FindStripeBillingEventsParams, options?: RequestOptions): Promise<PaginatedResponse<StripeBillingIncomingWebhook>> {
-      return apiConfig.httpClient.get<PaginatedResponse<StripeBillingIncomingWebhook>>(
-        "/v1/platform/incoming-webhooks/stripe-billing",
+    find(params: FindStripeBillingEventsParams, options?: RequestOptions): Promise<PaginatedResponse<NetworkStripeBillingProviderEvent>> {
+      return apiConfig.httpClient.get<PaginatedResponse<NetworkStripeBillingProviderEvent>>(
+        "/v1/platform/provider-events/stripe-billing",
         { ...options, params },
       );
     },
 
-    resolve(params: ResolveStripeBillingEventParams, options?: RequestOptions): Promise<StripeBillingIncomingWebhook> {
-      return apiConfig.httpClient.post<StripeBillingIncomingWebhook>(
-        `/v1/platform/incoming-webhooks/stripe-billing/${segment(params.id)}/resolve`,
+    resolve(params: ResolveStripeBillingEventParams, options?: RequestOptions): Promise<NetworkStripeBillingProviderEvent> {
+      return apiConfig.httpClient.post<NetworkStripeBillingProviderEvent>(
+        `/v1/platform/provider-events/stripe-billing/${segment(params.id)}/resolve`,
         {
           network_id: params.network_id,
           network_provider_id: params.network_provider_id,
@@ -97,11 +121,11 @@ export const createPlatformApi = (apiConfig: ApiConfig) => ({
     },
   },
   resendEvent: {
-    find(params: FindResendEventsParams, options?: RequestOptions): Promise<PaginatedResponse<NetworkResendIncomingWebhook>> {
-      return apiConfig.httpClient.get<PaginatedResponse<NetworkResendIncomingWebhook>>("/v1/platform/incoming-webhooks/resend", { ...options, params });
+    find(params: FindResendEventsParams, options?: RequestOptions): Promise<PaginatedResponse<NetworkResendProviderEvent>> {
+      return apiConfig.httpClient.get<PaginatedResponse<NetworkResendProviderEvent>>("/v1/platform/provider-events/resend", { ...options, params });
     },
-    resolve(params: ResolveResendEventParams, options?: RequestOptions): Promise<NetworkResendIncomingWebhook> {
-      return apiConfig.httpClient.post<NetworkResendIncomingWebhook>(`/v1/platform/incoming-webhooks/resend/${segment(params.id)}/resolve`, {
+    resolve(params: ResolveResendEventParams, options?: RequestOptions): Promise<NetworkResendProviderEvent> {
+      return apiConfig.httpClient.post<NetworkResendProviderEvent>(`/v1/platform/provider-events/resend/${segment(params.id)}/resolve`, {
         network_id: params.network_id,
         network_provider_id: params.network_provider_id,
         expected_updated_at: params.expected_updated_at,
@@ -110,9 +134,9 @@ export const createPlatformApi = (apiConfig: ApiConfig) => ({
       }, options);
     },
   },
-  networkSmsPost: {
-    find(params: FindNetworkSmsPostsParams, options?: RequestOptions): Promise<PaginatedResponse<NetworkTwilioSmsIncomingWebhook>> {
-      return apiConfig.httpClient.get<PaginatedResponse<NetworkTwilioSmsIncomingWebhook>>("/v1/platform/incoming-webhooks/twilio", {
+  networkProviderEvent: {
+    find(params: FindNetworkProviderEventsParams, options?: RequestOptions): Promise<PaginatedResponse<ProviderEvent>> {
+      return apiConfig.httpClient.get<PaginatedResponse<ProviderEvent>>("/v1/platform/provider-events/network", {
         ...options,
         params: {
           network_id: params.network_id,
@@ -123,8 +147,8 @@ export const createPlatformApi = (apiConfig: ApiConfig) => ({
         },
       });
     },
-    resolve(params: ResolveNetworkSmsPostParams, options?: RequestOptions): Promise<NetworkTwilioSmsIncomingWebhook> {
-      return apiConfig.httpClient.post<NetworkTwilioSmsIncomingWebhook>(`/v1/platform/incoming-webhooks/twilio/${segment(params.id)}/resolve`, {
+    resolve(params: ResolveNetworkProviderEventParams, options?: RequestOptions): Promise<ProviderEvent> {
+      return apiConfig.httpClient.post<ProviderEvent>(`/v1/platform/provider-events/network/${segment(params.id)}/resolve`, {
         network_id: params.network_id,
         network_provider_id: params.network_provider_id,
         expected_updated_at: params.expected_updated_at,

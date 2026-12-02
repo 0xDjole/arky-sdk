@@ -170,6 +170,8 @@ export interface PackageMember {
   renewal: PackageMemberRenewal;
   status: PackageMemberStatus;
   sessions_used: PackageMemberSessions[];
+  current_terms: PackageMemberTerms | null;
+  pending_terms: PackageMemberTerms | null;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -219,6 +221,8 @@ export interface PackageMemberSelf {
   renewal: PackageMemberSelfRenewal;
   status: PackageMemberSelfStatus;
   sessions_used: PackageMemberSessions[];
+  current_terms: PackageMemberTermsSelf | null;
+  pending_terms: PackageMemberTermsSelf | null;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -280,18 +284,18 @@ export interface PackageProductChoice {
 
 export interface PackageMemberProductChoices {
   package_member: PackageMemberSelf;
-  revision_id: string;
+  terms_id: string;
   package_item_id: string;
   alternatives: PackageProductAlternative[];
 }
 
-export type PackageMemberRevisionOrigin =
+export type PackageMemberTermsOrigin =
   | { type: "initial" }
-  | { type: "own_terms"; previous_revision_id: string; reason: string }
-  | { type: "package_change"; previous_revision_id: string; reason: string }
-  | { type: "upgrade"; previous_revision_id: string; reason: string }
-  | { type: "amend"; previous_revision_id: string; reason: string }
-  | { type: "minimum"; previous_revision_id: string; reason: string };
+  | { type: "own_terms"; previous_terms_id: string; reason: string }
+  | { type: "package_change"; previous_terms_id: string; reason: string }
+  | { type: "upgrade"; previous_terms_id: string; reason: string }
+  | { type: "amend"; previous_terms_id: string; reason: string }
+  | { type: "minimum"; previous_terms_id: string; reason: string };
 
 export type PackageMemberSchedule =
   | { type: "never"; effective_at: EpochMilliseconds; timezone: string }
@@ -303,37 +307,39 @@ export type PackageMemberSchedule =
       anchor_occurrence_index: number;
     };
 
-export type PackageMemberRevisionStatus =
-  | { type: "accepted" }
-  | {
-      type: "withdrawn";
-      by: Actor;
-      reason: string;
-      withdrawn_at: EpochMilliseconds;
-    };
-
-export interface PackageMemberRevision {
+export interface PackageMemberTerms {
   id: string;
-  tenant_id: string;
-  package_member_id: string;
-  origin: PackageMemberRevisionOrigin;
+  origin: PackageMemberTermsOrigin;
   terms: PackageMemberAcceptedTerms;
   schedule: PackageMemberSchedule;
   accepted_by: Actor;
-  status: PackageMemberRevisionStatus;
+  accepted_at: EpochMilliseconds;
+}
+
+export type PackageMemberHistoryType =
+  | { type: "renewed"; completed_occurrence_index: number }
+  | { type: "replaced"; next_terms_id: string }
+  | { type: "withdrawn"; by: Actor; reason: string };
+
+export interface PackageMemberHistory {
+  id: string;
+  tenant_id: string;
+  package_member_id: string;
+  type: PackageMemberHistoryType;
+  terms: PackageMemberTerms;
   created_at: EpochMilliseconds;
 }
 
-export interface PackageMemberRevisionDetail {
-  revision: PackageMemberRevision;
+export interface PackageMemberTermsDetail {
+  member_terms: PackageMemberTerms;
   terms: PackageMemberAcceptedTerms;
 }
 
 export interface PackageMemberCurrent {
   package_member: PackageMember;
-  revision: PackageMemberRevision | null;
+  member_terms: PackageMemberTerms | null;
   terms: PackageMemberAcceptedTerms | null;
-  head_revision_id: string | null;
+  head_terms_id: string | null;
 }
 
 export type PackageSelfPrice =
@@ -417,30 +423,37 @@ export interface PackageMemberSelfPricedTerms extends PackageMemberSelfAcceptedT
 
 export interface PackageMemberCurrentSelf {
   package_member: PackageMemberSelf;
-  revision: PackageMemberRevisionSelf | null;
+  member_terms: PackageMemberTermsSelf | null;
   terms: PackageMemberSelfPricedTerms | null;
-  head_revision_id: string | null;
+  head_terms_id: string | null;
 }
 
-export type PackageMemberSelfRevisionOrigin =
+export type PackageMemberSelfTermsOrigin =
   | { type: "initial" }
-  | { type: "own_terms"; previous_revision_id: string }
-  | { type: "package_change"; previous_revision_id: string }
-  | { type: "upgrade"; previous_revision_id: string }
-  | { type: "amend"; previous_revision_id: string }
-  | { type: "minimum"; previous_revision_id: string };
+  | { type: "own_terms"; previous_terms_id: string }
+  | { type: "package_change"; previous_terms_id: string }
+  | { type: "upgrade"; previous_terms_id: string }
+  | { type: "amend"; previous_terms_id: string }
+  | { type: "minimum"; previous_terms_id: string };
 
-export type PackageMemberSelfRevisionStatus =
-  { type: "accepted" } | { type: "withdrawn"; withdrawn_at: EpochMilliseconds };
-
-export interface PackageMemberRevisionSelf {
+export interface PackageMemberTermsSelf {
   id: string;
-  tenant_id: string;
-  package_member_id: string;
-  origin: PackageMemberSelfRevisionOrigin;
+  origin: PackageMemberSelfTermsOrigin;
   terms: PackageMemberSelfAcceptedTerms;
   schedule: PackageMemberSchedule;
-  status: PackageMemberSelfRevisionStatus;
+  accepted_at: EpochMilliseconds;
+}
+
+export type PackageMemberSelfHistoryType =
+  | { type: "renewed"; completed_occurrence_index: number }
+  | { type: "replaced"; next_terms_id: string }
+  | { type: "withdrawn" };
+
+export interface PackageMemberHistorySelf {
+  id: string;
+  package_member_id: string;
+  type: PackageMemberSelfHistoryType;
+  terms: PackageMemberTermsSelf;
   created_at: EpochMilliseconds;
 }
 
@@ -450,16 +463,16 @@ export interface PackageMemberPackageSelf {
   blocks: Block[];
 }
 
-export interface PackageMemberRevisionDetailSelf {
-  revision: PackageMemberRevisionSelf;
+export interface PackageMemberTermsDetailSelf {
+  member_terms: PackageMemberTermsSelf;
   terms: PackageMemberSelfPricedTerms;
   package: PackageMemberPackageSelf;
 }
 
 export interface PackageMemberChange {
   package_member: PackageMember;
-  created: PackageMemberRevision | null;
-  withdrawn: PackageMemberRevision | null;
+  created: PackageMemberTerms | null;
+  withdrawn: PackageMemberTerms | null;
 }
 
 export type PackageMemberChangeAccess =
@@ -475,8 +488,8 @@ export interface PackageMemberChanges {
 
 export interface PackageMemberChangeSelf {
   package_member: PackageMemberSelf;
-  created: PackageMemberRevisionSelf | null;
-  withdrawn: PackageMemberRevisionSelf | null;
+  created: PackageMemberTermsSelf | null;
+  withdrawn: PackageMemberTermsSelf | null;
 }
 
 export interface PackageMemberMinimumTransfer {
@@ -618,13 +631,13 @@ export interface FindPackageMemberPageParams {
   cursor?: string | null;
 }
 
-export interface GetPackageMemberRevisionParams {
+export interface GetPackageMemberTermsParams {
   tenant_id: string;
   package_member_id: string;
-  revision_id: string;
+  terms_id: string;
 }
 
-export interface FindPackageMemberRevisionPurchaseOrdersParams extends GetPackageMemberRevisionParams {
+export interface FindPackageMemberTermsPurchaseOrdersParams extends GetPackageMemberTermsParams {
   limit?: number;
   cursor?: string | null;
 }
@@ -688,7 +701,7 @@ export interface StorefrontGetPackageMemberDeliveryOptionsParams extends Omit<
   StorefrontChangePackageMemberTermsParams,
   "reason"
 > {
-  revision_id: string;
+  terms_id: string;
   delivery_id: string;
   language: string;
 }
@@ -697,14 +710,14 @@ export interface StorefrontGetPackageMemberSwitchDeliveryOptionsParams extends O
   StorefrontSwitchPackageMemberParams,
   "reason"
 > {
-  revision_id: string;
+  terms_id: string;
   delivery_id: string;
   language: string;
 }
 
 export interface PackageMemberDeliveryOptions {
   package_member: PackageMemberSelf;
-  revision_id: string;
+  terms_id: string;
   delivery_id: string;
   language: string;
   currency: Currency;
@@ -714,7 +727,7 @@ export interface PackageMemberDeliveryOptions {
 
 export interface StorefrontGetPackageMemberProductChoicesParams extends StorefrontPackageMemberActionParams {
   package_item_id: string;
-  revision_id: string;
+  terms_id: string;
 }
 
 export interface ChangePackageMemberMinimumParams extends PackageMemberActionParams {
@@ -722,9 +735,10 @@ export interface ChangePackageMemberMinimumParams extends PackageMemberActionPar
   reason: string;
 }
 
-export interface WithdrawPackageMemberRevisionParams extends PackageMemberActionParams {
-  revision_id: string;
+export interface WithdrawPackageMemberTermsParams extends PackageMemberActionParams {
+  terms_id: string;
   reason: string;
+  cashier_name?: string | null;
 }
 
 export interface RevokePackageMemberParams extends PackageMemberActionParams {
@@ -757,9 +771,15 @@ export interface StorefrontGetPackageMemberParams {
   id: string;
 }
 
-export interface StorefrontGetPackageMemberRevisionParams {
+export interface StorefrontGetPackageMemberTermsParams {
   package_member_id: string;
-  revision_id: string;
+  terms_id: string;
+}
+
+export interface StorefrontFindPackageMemberHistoryParams {
+  id: string;
+  limit?: number;
+  cursor?: string | null;
 }
 
 export interface StorefrontFindPackageMemberOrdersParams {
@@ -793,7 +813,7 @@ export type StorefrontSwitchPackageMemberParams = Omit<
   "tenant_id"
 >;
 
-export type StorefrontWithdrawPackageMemberRevisionParams = Omit<
-  WithdrawPackageMemberRevisionParams,
-  "tenant_id"
+export type StorefrontWithdrawPackageMemberTermsParams = Omit<
+  WithdrawPackageMemberTermsParams,
+  "tenant_id" | "cashier_name"
 >;

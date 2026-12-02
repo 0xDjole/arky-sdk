@@ -1,7 +1,7 @@
 import type { EpochMilliseconds } from "./time";
 import type { MemberActor, Currency, Money, PostalAddressInput, ProviderEffectError, ProviderOperationClaim, SortDirection, TaxMode } from "./common";
 import type { PaymentRunsOn } from "./payment";
-import type { CreateTenantAgreementInput, NetworkPlan } from "./network";
+import type { NetworkPlan } from "./network";
 import type { TenantInvoicing } from "./invoice";
 
 export type TenantType =
@@ -17,6 +17,8 @@ export type TenantStatus =
 
 export type TenantEmailSending = { type: "allowed" } | { type: "paused"; reason: string };
 
+export type TenantSubdomain = { type: "none" } | { type: "subdomain"; key: string };
+
 export interface Tenant {
   id: string;
   name: string;
@@ -25,8 +27,8 @@ export interface Tenant {
   type: TenantType;
   status: TenantStatus;
   email_sending: TenantEmailSending;
+  subdomain: TenantSubdomain;
   invoicing: TenantInvoicing;
-  default_location_id: string;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -208,7 +210,7 @@ export type FeatureType =
   | "media"
   | "members"
   | "categories"
-  | "templates"
+  | "email_and_phone_rules"
   | "forms"
   | "webhooks"
   | "support_flows"
@@ -275,12 +277,14 @@ export type CreateTenantType =
   | { type: "test"; live_tenant_id: string };
 
 export interface CreateTenantMarketInput {
+  id: string;
   key: string;
   currency: Currency;
   tax_mode: TaxMode;
 }
 
 export interface CreateTenantSalesChannelInput {
+  id: string;
   key: string;
 }
 
@@ -290,10 +294,10 @@ export interface CreateTenantParams {
   name: string;
   timezone: string;
   languages: string[];
+  location_id: string;
+  location_address: PostalAddressInput;
   market: CreateTenantMarketInput;
   sales_channel: CreateTenantSalesChannelInput;
-  location_address: PostalAddressInput;
-  agreement?: CreateTenantAgreementInput;
 }
 
 export interface UpdateTenantParams {
@@ -304,10 +308,10 @@ export interface UpdateTenantParams {
   languages?: string[];
 }
 
-export interface NameTenantDefaultLocationParams {
+export interface SetTenantSubdomainParams {
   id: string;
-  tenant_location_id: string;
   expected_updated_at: EpochMilliseconds;
+  subdomain: TenantSubdomain;
 }
 
 export interface GetTenantParams {
@@ -389,10 +393,6 @@ export interface FindTestTenantsByLiveTenantsParams { live_tenant_ids: string[];
 export interface WipeTenantParams extends RequestTenantDeletionParams {}
 
 export interface GetTenantUsageParams {
-  tenant_id: string;
-}
-
-export interface GetTenantAgreementParams {
   tenant_id: string;
 }
 

@@ -518,7 +518,7 @@ test("the flow keeps its checkout in its own cart scope, so the client's shared 
 function storageWithContact(contact) {
   const signedIn = sessionResult(ids.user, emailSession(ids.user, ids.session, { email: contact.email }));
   signedIn.user.contacts = [{ type: "confirmed_email", email: contact.email, language: contact.language }];
-  return new SessionStorage(JSON.stringify({ version: 6, guardian_key: null, ...signedIn }));
+  return new SessionStorage(JSON.stringify({ version: 7, guardian_key: null, ...signedIn }));
 }
 
 function contactCheckout(sessionStorage, locale) {

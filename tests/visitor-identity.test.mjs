@@ -14,12 +14,12 @@ function user() {
     id: identityId,
     tenant_id: tenantId,
     type: { type: "tenant_anonymous_user" },
-    name: null,
+    channels: [],
     contacts: [],
     addresses: [],
     default_shipping_address_id: null,
     default_billing_address_id: null,
-    profile: [],
+    blocks: [],
     created_at: 1,
     updated_at: 1,
   };
@@ -40,7 +40,7 @@ test("visitor identity and code sends use caller-picked UUIDs without exposing s
   await client.user.identify({ identity_id: identityId, session_id: sessionId });
   await client.user.requestCode({ id: emailId, contact: { type: "email", email: "buyer@example.test", language: "en" } });
   assert.deepEqual(calls.map((call) => call.body), [{ identity_id: identityId, session_id: sessionId }, { id: emailId, contact: { type: "email", email: "buyer@example.test", language: "en" } }]);
-  assert.equal("blocks" in client.session.user, false);
+  assert.equal("private_blocks" in client.session.user, false);
   assert.equal(calls[1].headers.get("X-Arky-Locale"), "en");
 });
 
@@ -69,8 +69,8 @@ test("expired Visitor replacement keeps the application-picked pair after a lost
   await assert.rejects(client.user.getMe(), /Lost response/);
   assert.equal(await client.user.getMe(), null);
   await Promise.all([
-    client.user.updateMe({ expected_updated_at: 1, profile: [] }),
-    client.user.updateMe({ expected_updated_at: 1, profile: [] }),
+    client.user.updateMe({ expected_updated_at: 1, blocks: [] }),
+    client.user.updateMe({ expected_updated_at: 1, blocks: [] }),
   ]);
   assert.equal(picks, 1);
   assert.equal(attempts, 2);
@@ -109,7 +109,7 @@ test("a refused first identify picks new visitor ids and the request goes on", a
     locale: "en",
     sessionStorage: { getItem: (key) => memory.get(key) ?? null, setItem: (key, value) => memory.set(key, value), removeItem: (key) => memory.delete(key) },
   });
-  const me = await client.user.updateMe({ expected_updated_at: 1, profile: [] });
+  const me = await client.user.updateMe({ expected_updated_at: 1, blocks: [] });
   assert.equal(me.user.id, secondPair.identity_id);
   const identifies = calls.filter((call) => call.path === "/v1/storefront/user/identify");
   assert.deepEqual(identifies.map((call) => call.body), [firstPair, secondPair]);

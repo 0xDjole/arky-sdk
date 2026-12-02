@@ -137,7 +137,7 @@ export type CartContracts = [
   Assert<RequiredField<CheckoutCartParams, "language">>,
   Assert<RequiredField<CheckoutCartParams, "order_id">>,
   Assert<Missing<StorefrontCheckoutCartInput, "language">>,
-  Assert<Equal<keyof StorefrontCheckoutCartInput, "order_id" | "order_token" | "cart_id" | "expected_updated_at" | "presentation_digest" | "contact_email" | "contact_name" | "payment">>,
+  Assert<Equal<keyof StorefrontCheckoutCartInput, "order_id" | "order_token" | "cart_id" | "expected_updated_at" | "presentation_digest" | "contact_email" | "contact_name" | "payment" | "confirmation">>,
   Assert<OptionalField<StorefrontCheckoutCartInput, "contact_name">>,
   Assert<Equal<StorefrontCheckoutCartInput["contact_name"], { first_name: string; last_name: string } | null | undefined>>,
   Assert<OptionalField<CheckoutCartParams, "contact_name">>,

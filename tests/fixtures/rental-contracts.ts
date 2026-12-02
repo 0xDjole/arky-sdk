@@ -48,7 +48,7 @@ type BuyerWithdrawn = Extract<UserRentalStatus, { type: "withdrawn" }>;
 export type RentalContract = [
   Assert<Equal<Rental, PublicRental>>,
   Assert<Equal<RentalDetail, PublicDetail>>,
-  Assert<Equal<keyof Rental, "id" | "tenant_id" | "package_member_id" | "package_member_revision_id" | "package_item_id" | "status" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof Rental, "id" | "tenant_id" | "package_member_id" | "package_member_terms_id" | "package_item_id" | "status" | "created_at" | "updated_at">>,
   Assert<Equal<Extract<RentalReturnState, { type: "missing" }>, { type: "missing" }>>,
   Assert<Equal<keyof FindRentalsParams, "tenant_id" | "ids" | "package_member_ids" | "company_id" | "company_location_id" | "status" | "sort_field" | "sort_direction" | "limit" | "cursor">>,
   Assert<Equal<FindRentalsParams["package_member_ids"], string[] | undefined>>,
@@ -112,7 +112,7 @@ export type RentalContract = [
 ];
 
 export type RentalWorkContract = [
-  Assert<Equal<Extract<FulfillmentJobLineSource, { type: "rental_issue" }>, { type: "rental_issue"; rental_id: string; package_member_revision_id: string; quantity: number }>>,
+  Assert<Equal<Extract<FulfillmentJobLineSource, { type: "rental_issue" }>, { type: "rental_issue"; rental_id: string; package_member_terms_id: string; quantity: number }>>,
   Assert<Equal<FulfillmentJobType["type"], "order_delivery" | "rental_replacement">>,
   Assert<Equal<Extract<FulfillmentJobType, { type: "rental_replacement" }>["replacement"], RentalIssueReplacement>>,
   Assert<Equal<InventoryUnit["status"], InventoryUnitStatus>>,

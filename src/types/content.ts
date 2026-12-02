@@ -11,6 +11,8 @@ export type CollectionStatus =
 
 export type CollectionEditableStatus = Exclude<CollectionStatus, { type: "deleting" }>;
 
+export type CollectionAudit = { type: "none" } | { type: "reads" } | { type: "writes" } | { type: "reads_and_writes" };
+
 export interface Collection {
   id: string;
   tenant_id: string;
@@ -18,6 +20,7 @@ export interface Collection {
   schema: BlockSchema[];
   blocks: Block[];
   status: CollectionStatus;
+  audit: CollectionAudit;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
   access: PermissionAction;
@@ -144,9 +147,28 @@ export interface CategoryQuery {
   query: CategoryFieldQuery[];
 }
 
+export type CategoryType =
+  | { type: "network_tenant"; network_id: string }
+  | { type: "network_booking_service"; network_id: string }
+  | { type: "network_booking_resource"; network_id: string }
+  | { type: "network_product"; network_id: string }
+  | { type: "network_user"; network_id: string }
+  | { type: "network_layout_element"; network_id: string }
+  | { type: "tenant_booking_service"; tenant_id: string }
+  | { type: "tenant_booking_resource"; tenant_id: string }
+  | { type: "tenant_product"; tenant_id: string }
+  | { type: "tenant_user"; tenant_id: string }
+  | { type: "tenant_layout_element"; tenant_id: string };
+
+export type CategoryTypeName = CategoryType["type"];
+
+export type NetworkCategoryTypeName = Extract<CategoryType, { network_id: string }>["type"];
+
+export type TenantCategoryTypeName = Extract<CategoryType, { tenant_id: string }>["type"];
+
 export interface Category {
   id: string;
-  tenant_id: string;
+  type: CategoryType;
   key: string;
   parent_id: string | null;
   slugs: Record<string, string>;
@@ -260,6 +282,7 @@ export interface CreateCollectionParams {
   schema: BlockSchema[];
   blocks: Block[];
   status?: CollectionEditableStatus;
+  audit?: CollectionAudit;
 }
 
 export interface UpdateCollectionParams {
@@ -270,6 +293,7 @@ export interface UpdateCollectionParams {
   schema?: BlockSchema[];
   blocks?: Block[];
   status?: CollectionEditableStatus;
+  audit?: CollectionAudit;
 }
 
 export interface DeleteCollectionParams {
@@ -394,6 +418,7 @@ export interface EntryFileLinkParams {
 
 export interface FindCategoriesParams {
   tenant_id: string;
+  type?: TenantCategoryTypeName;
   ids?: string[];
   parent_id?: string;
   key?: string;
@@ -414,13 +439,24 @@ export interface GetCategoryParams {
 
 export interface GetCategoryByKeyParams {
   tenant_id: string;
+  type: TenantCategoryTypeName;
   key: string;
 }
 
-export type StorefrontGetCategoryParams = { id: string } | { slug: string };
+export type StorefrontGetCategoryParams =
+  | { id: string; type?: CategoryTypeName }
+  | { slug: string; type: CategoryTypeName };
 
 export interface StorefrontGetCategoryByKeyParams {
+  type: CategoryTypeName;
   key: string;
+}
+
+export interface FindStorefrontNetworkCategoriesParams {
+  type?: NetworkCategoryTypeName;
+  parent_id?: string;
+  limit?: number;
+  cursor?: string | null;
 }
 
 export interface StorefrontFindCategoryChildrenParams {
@@ -439,6 +475,7 @@ export interface FindCategoryChildrenParams {
 export interface CreateCategoryParams {
   tenant_id: string;
   id: string;
+  type: TenantCategoryTypeName;
   key: string;
   parent_id: string | null;
   slugs: Record<string, string>;
@@ -462,6 +499,61 @@ export interface DeleteCategoryParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
+}
+
+export interface FindNetworkCategoriesParams {
+  network_id: string;
+  type?: NetworkCategoryTypeName;
+  status?: CategoryStatus["type"];
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface GetNetworkCategoryParams {
+  network_id: string;
+  id: string;
+}
+
+export interface GetNetworkCategoryByKeyParams {
+  network_id: string;
+  type: NetworkCategoryTypeName;
+  key: string;
+}
+
+export interface FindNetworkCategoryChildrenParams {
+  network_id: string;
+  id: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface CreateNetworkCategoryParams {
+  network_id: string;
+  id: string;
+  type: NetworkCategoryTypeName;
+  key: string;
+  parent_id: string | null;
+  slugs: Record<string, string>;
+  blocks: Block[];
+  schema: CategorySchema[];
+}
+
+export interface UpdateNetworkCategoryParams {
+  network_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  key?: string;
+  parent_id?: string | null;
+  slugs?: Record<string, string>;
+  blocks?: Block[];
+  schema?: CategorySchema[];
+  status?: CategoryEditableStatus;
+}
+
+export interface SetTenantNetworkCategoriesParams {
+  tenant_id: string;
+  expected_updated_at: EpochMilliseconds;
+  categories: CategoryEntry[];
 }
 
 export type CreateMediaParams =

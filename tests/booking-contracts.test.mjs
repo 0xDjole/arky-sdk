@@ -44,20 +44,21 @@ function storefrontService(overrides = {}) {
   return { ...bookingService(), package_item_id: ids.packageItem, ...overrides };
 }
 
+const resourceHours = {
+  weekly_availability: { monday: [{ tenant_location_id: locationId, from: 32_400_000, to: 61_200_000 }] },
+  date_overrides: { "2026-08-24": [] },
+};
+
 function bookingResource(overrides = {}) {
   return {
     id: resourceId,
-    tenant_id: tenantId,
+    type: { type: "tenant", tenant_id: tenantId, hours: resourceHours },
     key: "room-one",
     slugs: { en: "room-one" },
     blocks: [],
     categories: [],
     timezone: "Europe/Sarajevo",
     capacity: 3,
-    hours: {
-      weekly_availability: { monday: [{ tenant_location_id: locationId, from: 32_400_000, to: 61_200_000 }] },
-      date_overrides: { "2026-08-24": [] },
-    },
     daily_limits: [{ booking_service_id: serviceId, bookings: 8 }],
     status: { type: "active" },
     created_at: 1,
@@ -67,8 +68,8 @@ function bookingResource(overrides = {}) {
 }
 
 function storefrontResource(overrides = {}) {
-  const { daily_limits: _dailyLimits, ...resource } = bookingResource();
-  return { ...resource, ...overrides };
+  const { daily_limits: _dailyLimits, type: _type, ...resource } = bookingResource();
+  return { ...resource, hours: resourceHours, ...overrides };
 }
 
 function bookingOffering(overrides = {}) {
@@ -214,8 +215,8 @@ test("Admin booking runtime creates service, resource and offering under app-pic
   const admin = createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
   const { id: _serviceId, tenant_id: _serviceTenant, created_at: _serviceCreated, updated_at: _serviceUpdated, ...serviceFields } = bookingService();
   const service = { id: serviceId, ...serviceFields };
-  const { id: _resourceId, tenant_id: _resourceTenant, created_at: _resourceCreated, updated_at: _resourceUpdated, ...resourceFields } = bookingResource();
-  const resource = { id: resourceId, ...resourceFields };
+  const { id: _resourceId, type: _resourceType, created_at: _resourceCreated, updated_at: _resourceUpdated, ...resourceFields } = bookingResource();
+  const resource = { id: resourceId, type: { type: "tenant", hours: resourceHours }, ...resourceFields };
   const { id: _offeringId, tenant_id: _tenant, status: _status, created_at: _created, updated_at: _updated, ...offeringFields } = bookingOffering();
   const offering = { id: offeringId, ...offeringFields, status: { type: "active" } };
   await admin.eshop.bookingService.create({ tenant_id: tenantId, ...service });
@@ -227,7 +228,7 @@ test("Admin booking runtime creates service, resource and offering under app-pic
   await admin.eshop.order.cancelBookingItem({ tenant_id: tenantId, order_id: loadedOrder.id, order_booking_item_id: line.id, credit_id: creditId, expected_updated_at: 2 });
   await admin.eshop.order.stepBookingItem({ tenant_id: tenantId, order_id: loadedOrder.id, order_booking_item_id: line.id, expected_updated_at: 3, step: "attended", fiscal_device_id: ids.picked });
   await admin.eshop.order.stepBookingItem({ tenant_id: tenantId, order_id: loadedOrder.id, order_booking_item_id: line.id, expected_updated_at: 4, step: "no_show", fiscal_device_id: null });
-  const { id: _updatedId, ...resourceUpdate } = { ...resource, capacity: 2, daily_limits: [], expected_updated_at: 5 };
+  const { id: _updatedId, type: _updatedType, ...resourceUpdate } = { ...resource, hours: resourceHours, capacity: 2, daily_limits: [], expected_updated_at: 5 };
   await admin.eshop.bookingResource.update({ tenant_id: tenantId, id: resourceId, ...resourceUpdate });
 
   for (const removed of ["service", "provider", "booking"]) assert.equal(removed in admin.eshop, false, removed);
@@ -248,8 +249,10 @@ test("Admin booking runtime creates service, resource and offering under app-pic
     [`/v1/tenants/${tenantId}/orders/${ids.order}/booking-items/${lineId}/no-show`, "POST", { expected_updated_at: 4, fiscal_device_id: null }],
     [`/v1/tenants/${tenantId}/booking-resources/${resourceId}`, "PUT", resourceUpdate],
   ]);
-  assert.equal("type" in calls[1].body, false);
-  assert.deepEqual(calls[1].body.hours.weekly_availability.monday, [{ tenant_location_id: locationId, from: 32_400_000, to: 61_200_000 }]);
+  assert.deepEqual(calls[1].body.type, { type: "tenant", hours: resourceHours });
+  assert.equal("hours" in calls[1].body, false);
+  assert.deepEqual(calls[1].body.type.hours.weekly_availability.monday, [{ tenant_location_id: locationId, from: 32_400_000, to: 61_200_000 }]);
+  assert.equal("type" in calls[7].body, false);
   assert.deepEqual(calls[1].body.daily_limits, [{ booking_service_id: serviceId, bookings: 8 }]);
   assert.deepEqual(calls[7].body.daily_limits, []);
   assert.equal(calls[0].body.length, 3_600_000);
@@ -701,6 +704,8 @@ test("a storefront resource slug keeps the locale and offering visibility contex
   const client = storefront({ locale: "bs-BA" });
   const resource = await client.eshop.bookingResource.get({ id: "ordinacija", offering_id: offeringId, package_id: ids.package });
   assert.equal(resource.id, resourceId);
+  assert.deepEqual(resource.hours, resourceHours);
+  assert.equal("type" in resource, false);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url.pathname, "/v1/storefront/booking-resources/ordinacija");
   assert.equal(calls[0].headers.get("x-arky-locale"), "bs-BA");

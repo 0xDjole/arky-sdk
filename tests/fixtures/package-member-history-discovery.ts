@@ -7,8 +7,8 @@ import type {
   PackageMember,
   PackageMemberAcceptedTerms,
   PackageMemberSelfAcceptedTerms,
-  PackageMemberRevisionOrigin,
-  PackageMemberSelfRevisionOrigin,
+  PackageMemberTermsOrigin,
+  PackageMemberSelfTermsOrigin,
   PackageMemberChangeAccess,
   PackageMemberChanges,
   PackageMemberCurrent,
@@ -20,11 +20,15 @@ import type {
   PackageProductChoices,
   GetStorefrontPackageProductChoicesParams,
   StorefrontGetPackageMemberProductChoicesParams,
-  PackageMemberRevision,
-  PackageMemberRevisionDetail,
-  PackageMemberRevisionDetailSelf,
+  PackageMemberHistory,
+  PackageMemberHistorySelf,
+  PackageMemberHistoryType,
+  PackageMemberSelfHistoryType,
+  PackageMemberTerms,
+  PackageMemberTermsDetail,
+  PackageMemberTermsDetailSelf,
   PackageMemberPackageSelf,
-  PackageMemberRevisionSelf,
+  PackageMemberTermsSelf,
   PackageMemberSelf,
   FindPackageMembersParams,
   Order,
@@ -61,23 +65,23 @@ const orders: Promise<PaginatedResponse<Order>> =
     id: "member",
     limit: 20,
   });
-const revisions: Promise<PaginatedResponse<PackageMemberRevision>> =
-  admin.eshop.packageMember.findRevisions({ tenant_id, id: "member" });
-const revision: Promise<PackageMemberRevisionDetail> =
-  admin.eshop.packageMember.getRevision({
+const history: Promise<PaginatedResponse<PackageMemberHistory>> =
+  admin.eshop.packageMember.findHistory({ tenant_id, id: "member" });
+const terms: Promise<PackageMemberTermsDetail> =
+  admin.eshop.packageMember.getTerms({
     tenant_id,
     package_member_id: "member",
-    revision_id: "revision",
+    terms_id: "terms",
   });
-const revisionPurchases: Promise<PaginatedResponse<Order>> =
-  admin.eshop.packageMember.findRevisionPurchaseOrders({
+const termsPurchases: Promise<PaginatedResponse<Order>> =
+  admin.eshop.packageMember.findTermsPurchaseOrders({
     tenant_id,
     package_member_id: "member",
-    revision_id: "revision",
+    terms_id: "terms",
     limit: 2,
     cursor: "next",
   });
-void [current, orders, revisions, revision, revisionPurchases];
+void [current, orders, history, terms, termsPurchases];
 
 export type PackageMemberHistoryContracts = [
   Assert<Equal<PackageMemberCurrentSelf["terms"], PackageMemberSelfPricedTerms | null>>,
@@ -91,14 +95,14 @@ export type PackageMemberHistoryContracts = [
   Assert<
     Equal<
       keyof PackageMemberCurrentSelf,
-      "package_member" | "revision" | "terms" | "head_revision_id"
+      "package_member" | "member_terms" | "terms" | "head_terms_id"
     >
   >,
   Assert<
     Equal<
       keyof PackageMemberDeliveryOptions,
       | "package_member"
-      | "revision_id"
+      | "terms_id"
       | "delivery_id"
       | "language"
       | "currency"
@@ -111,7 +115,7 @@ export type PackageMemberHistoryContracts = [
       keyof StorefrontGetPackageMemberDeliveryOptionsParams,
       | "id"
       | "expected_updated_at"
-      | "revision_id"
+      | "terms_id"
       | "delivery_id"
       | "language"
       | "quantity"
@@ -126,7 +130,7 @@ export type PackageMemberHistoryContracts = [
       keyof StorefrontGetPackageMemberSwitchDeliveryOptionsParams,
       | "id"
       | "expected_updated_at"
-      | "revision_id"
+      | "terms_id"
       | "delivery_id"
       | "language"
       | "to_package_id"
@@ -173,7 +177,7 @@ export type PackageMemberHistoryContracts = [
       | "id"
       | "expected_updated_at"
       | "package_item_id"
-      | "revision_id"
+      | "terms_id"
     >
   >,
   Assert<
@@ -185,13 +189,19 @@ export type PackageMemberHistoryContracts = [
   Assert<
     Equal<
       keyof PackageMemberCurrent,
-      "package_member" | "revision" | "terms" | "head_revision_id"
+      "package_member" | "member_terms" | "terms" | "head_terms_id"
     >
   >,
   Assert<
     Equal<
       PackageMemberCurrent["terms"],
       PackageMemberAcceptedTerms | null
+    >
+  >,
+  Assert<
+    Equal<
+      PackageMemberCurrent["member_terms"],
+      PackageMemberTerms | null
     >
   >,
   Assert<
@@ -207,9 +217,18 @@ export type PackageMemberHistoryContracts = [
     >
   >,
   Assert<Equal<PackageMemberSelfAcceptedTerms["purchase_order_number"], string | null>>,
-  Assert<Equal<PackageMemberRevision["terms"], PackageMemberAcceptedTerms>>,
-  Assert<Equal<PackageMemberRevisionSelf["terms"], PackageMemberSelfAcceptedTerms>>,
-  Assert<Equal<PackageMemberRevisionDetail["terms"], PackageMemberAcceptedTerms>>,
+  Assert<Equal<PackageMemberTerms["terms"], PackageMemberAcceptedTerms>>,
+  Assert<Equal<PackageMemberTermsSelf["terms"], PackageMemberSelfAcceptedTerms>>,
+  Assert<Equal<PackageMemberTermsDetail["terms"], PackageMemberAcceptedTerms>>,
+  Assert<Equal<PackageMemberTermsDetail["member_terms"], PackageMemberTerms>>,
+  Assert<Equal<keyof PackageMemberHistory, "id" | "tenant_id" | "package_member_id" | "type" | "terms" | "created_at">>,
+  Assert<Equal<PackageMemberHistory["type"], PackageMemberHistoryType>>,
+  Assert<Equal<PackageMemberHistory["terms"], PackageMemberTerms>>,
+  Assert<Equal<PackageMemberHistoryType["type"], "renewed" | "replaced" | "withdrawn">>,
+  Assert<Equal<Extract<PackageMemberHistoryType, { type: "replaced" }>, { type: "replaced"; next_terms_id: string }>>,
+  Assert<Equal<PackageMemberHistorySelf["terms"], PackageMemberTermsSelf>>,
+  Assert<Equal<Extract<PackageMemberSelfHistoryType, { type: "withdrawn" }>, { type: "withdrawn" }>>,
+  Assert<Missing<PackageMemberHistorySelf, "tenant_id">>,
   Assert<Equal<Awaited<ReturnType<ReturnType<typeof createAdmin>["eshop"]["packageMember"]["getChanges"]>>, PackageMemberChanges>>,
   Assert<Equal<keyof PackageMemberChanges, "package_member_id" | "change" | "select_payment_method">>,
   Assert<Equal<PackageMemberChanges["change"], PackageMemberChangeAccess>>,
@@ -217,26 +236,26 @@ export type PackageMemberHistoryContracts = [
   Assert<Equal<PackageMemberChangeAccess, { type: "allowed" } | { type: "forbidden" } | { type: "change_scheduled" }>>,
   Assert<
     Equal<
-      PackageMemberRevisionOrigin["type"],
+      PackageMemberTermsOrigin["type"],
       "initial" | "own_terms" | "package_change" | "upgrade" | "amend" | "minimum"
     >
   >,
   Assert<
     Equal<
-      Extract<PackageMemberRevisionOrigin, { type: "amend" }>,
-      { type: "amend"; previous_revision_id: string; reason: string }
+      Extract<PackageMemberTermsOrigin, { type: "amend" }>,
+      { type: "amend"; previous_terms_id: string; reason: string }
     >
   >,
-  Assert<Missing<Extract<PackageMemberRevisionOrigin, { type: "minimum" }>, "change">>,
-  Assert<Equal<PackageMemberSelfRevisionOrigin["type"], PackageMemberRevisionOrigin["type"]>>,
+  Assert<Missing<Extract<PackageMemberTermsOrigin, { type: "minimum" }>, "change">>,
+  Assert<Equal<PackageMemberSelfTermsOrigin["type"], PackageMemberTermsOrigin["type"]>>,
   Assert<
     Equal<
-      Extract<PackageMemberSelfRevisionOrigin, { type: "amend" }>,
-      { type: "amend"; previous_revision_id: string }
+      Extract<PackageMemberSelfTermsOrigin, { type: "amend" }>,
+      { type: "amend"; previous_terms_id: string }
     >
   >,
-  Assert<Equal<Extract<PackageMemberSelfRevisionOrigin, { type: "initial" }>, { type: "initial" }>>,
-  Assert<Missing<Extract<PackageMemberSelfRevisionOrigin, { type: "minimum" }>, "reason" | "change">>,
+  Assert<Equal<Extract<PackageMemberSelfTermsOrigin, { type: "initial" }>, { type: "initial" }>>,
+  Assert<Missing<Extract<PackageMemberSelfTermsOrigin, { type: "minimum" }>, "reason" | "change">>,
   Assert<
     Equal<
       keyof ReturnType<typeof createAdmin>["eshop"]["packageMember"],
@@ -245,9 +264,9 @@ export type PackageMemberHistoryContracts = [
       | "get"
       | "assign"
       | "getCurrent"
-      | "findRevisions"
-      | "getRevision"
-      | "findRevisionPurchaseOrders"
+      | "findHistory"
+      | "getTerms"
+      | "findTermsPurchaseOrders"
       | "findOrders"
       | "getMinimum"
       | "getCalendar"
@@ -264,7 +283,7 @@ export type PackageMemberHistoryContracts = [
       | "changeMinimum"
       | "reviewTerms"
       | "changeTerms"
-      | "withdrawRevision"
+      | "withdrawTerms"
       | "revoke"
       | "transferMinimum"
     >
@@ -302,29 +321,29 @@ export type PackageMemberHistoryContracts = [
       "block"
     >
   >,
-  Assert<Missing<PackageMemberRevisionSelf, "accepted_by">>,
+  Assert<Missing<PackageMemberTermsSelf, "accepted_by">>,
   Assert<
     Equal<
-      PackageMemberRevisionDetailSelf["revision"],
-      PackageMemberRevisionSelf
+      PackageMemberTermsDetailSelf["member_terms"],
+      PackageMemberTermsSelf
     >
   >,
   Assert<
     Equal<
-      keyof PackageMemberRevisionDetailSelf,
-      "revision" | "terms" | "package"
+      keyof PackageMemberTermsDetailSelf,
+      "member_terms" | "terms" | "package"
     >
   >,
   Assert<
     Equal<
-      PackageMemberRevisionDetailSelf["package"],
+      PackageMemberTermsDetailSelf["package"],
       PackageMemberPackageSelf
     >
   >,
   Assert<
     Equal<PackageMemberPackageSelf, { id: string; key: string; blocks: Block[] }>
   >,
-  Assert<Missing<PackageMemberRevisionDetail, "package">>,
+  Assert<Missing<PackageMemberTermsDetail, "package">>,
   Assert<
     Missing<
       ReturnType<typeof createAdmin>["eshop"],

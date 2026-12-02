@@ -31,6 +31,7 @@ import type {
   WithdrawCartOfferParams,
 } from "../types/cart";
 import type { Order } from "../types/order";
+import type { CartConfirmation, CartReview, IssueCartChallengeParams, ReviewCartParams } from "../types/checkoutPolicy";
 import { requireId } from "../utils/ids";
 import { tenantPath, tenantRecordPath } from "./paths";
 
@@ -172,6 +173,17 @@ export const createCartApi = (apiConfig: ApiConfig) => {
         body,
         options,
       );
+    },
+
+    review(params: ReviewCartParams, options?: RequestOptions): Promise<CartReview> {
+      const { tenant_id, id, ...body } = params;
+      return action<CartReview>(tenant_id, id, "confirmation/review", body, options);
+    },
+
+    issueChallenge(params: IssueCartChallengeParams, options?: RequestOptions): Promise<CartConfirmation> {
+      requireId(params.confirmation_id, "cart confirmation");
+      const { tenant_id, id, ...body } = params;
+      return action<CartConfirmation>(tenant_id, id, "confirmation/challenges", body, options);
     },
   };
 };

@@ -16,6 +16,7 @@ export type * from "./member";
 export type * from "./tenantRole";
 export type * from "./permission";
 export type * from "./permissionFilter";
+export type * from "./checkoutPolicy";
 export type * from "./market";
 export type * from "./webhook";
 export { WEBHOOK_UNIT_EVENT_TYPES } from "./webhook";

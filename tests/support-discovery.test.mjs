@@ -10,9 +10,8 @@ const conversationId = "7c2e9a41-5b3d-4f86-a1e0-3d4c2b9f6e18";
 const messageId = "2a6d8f13-9c47-4e05-b1a8-6f3e0c2d7b95";
 const promptId = "8b3e5d71-2c96-4f04-a7d1-9e2c4b6a8f30";
 const addressId = "4b6d8f0a-2e3a-4b7d-9f1c-3e5a7b9d1f2a";
-const templateId = "5e1a9c37-4b28-4d60-8f13-2c7a6e0b9d45";
-const returnsAddressId = "8e0a2c4e-6b7d-4f9a-b1c3-5d7f9b1d3f5a";
-const reply = { email_template_id: templateId, email_address_id: addressId, from_name: "Support", reply_to_address_id: addressId };
+const replyRuleId = "5e1a9c37-4b28-4d60-8f13-2c7a6e0b9d45";
+const returnsRuleId = "8e0a2c4e-6b7d-4f9a-b1c3-5d7f9b1d3f5a";
 const phoneNumberId = "9d2f6b41-7a38-4c05-b1e9-3f6a8c2d5e70";
 const proposalId = "6b4d8f20-1a3c-4e57-9b2d-7f0c5e3a1d86";
 const contact = { email: "buyer@example.test", language: "bs" };
@@ -30,13 +29,13 @@ function storefrontConversation(state = "flow") {
   return { id: conversationId, desk_id: deskId, type: { type: "chat", language: "bs", subject: "" }, state, next_message_sequence: 1, user_read: { type: "unread" }, created_at: 1, updated_at: 1 };
 }
 
-test("staff starts an email conversation for a contact with a reply selection and retained caller-picked IDs", async (context) => {
+test("staff starts an email conversation for a contact with the message rule its replies are sent under and retained caller-picked IDs", async (context) => {
   const answer = {
-    conversation: { id: conversationId, state: { type: "waiting_for_tenant", reason: "message", flow: { type: "none" } }, type: { type: "email", email: { contact, reply }, subject: "Delivery" } },
+    conversation: { id: conversationId, state: { type: "waiting_for_tenant", reason: "message", flow: { type: "none" } }, type: { type: "email", email: { contact, message_rule_id: replyRuleId }, subject: "Delivery" } },
     message: { id: messageId },
   };
   const calls = recordFetch(context, () => answer);
-  const params = { tenant_id: TENANT_ID, id: conversationId, message_id: messageId, desk_id: deskId, identity_id: ids.user, contact, subject: "Delivery", reply, text: "We can help." };
+  const params = { tenant_id: TENANT_ID, id: conversationId, message_id: messageId, desk_id: deskId, identity_id: ids.user, contact, subject: "Delivery", message_rule_id: replyRuleId, text: "We can help." };
   assert.deepEqual(await support().conversation.startEmail(params), answer);
   assert.deepEqual(await support().conversation.startEmail(params), answer);
   assert.equal(calls.length, 2);
@@ -44,18 +43,17 @@ test("staff starts an email conversation for a contact with a reply selection an
   const { tenant_id, ...body } = params;
   assert.deepEqual(calls[0].body, body);
   assert.deepEqual(calls[1].body, body);
-  for (const removed of ["email", "language", "sending_address_id", "email_template_id"]) assert.equal(removed in calls[0].body, false, removed);
+  for (const removed of ["email", "language", "sending_address_id", "email_template_id", "reply"]) assert.equal(removed in calls[0].body, false, removed);
 });
 
-test("staff choose the conversation's reply email, and a reply sends its own text without a template", async (context) => {
+test("staff choose the message rule a conversation's replies are sent under, and a reply sends its own text without a template", async (context) => {
   const answer = { conversation: { id: conversationId }, message: { id: messageId } };
   const calls = recordFetch(context, (call) => call.path.endsWith("/reply-email") ? { id: conversationId } : answer);
   const api = support().conversation;
-  const other = { ...reply, from_name: "Returns", reply_to_address_id: returnsAddressId };
-  assert.deepEqual(await api.selectReplyEmail({ tenant_id: TENANT_ID, conversation_id: conversationId, expected_reply: reply, reply: other }), { id: conversationId });
+  assert.deepEqual(await api.selectReplyEmail({ tenant_id: TENANT_ID, conversation_id: conversationId, expected_message_rule_id: replyRuleId, message_rule_id: returnsRuleId }), { id: conversationId });
   await api.reply({ tenant_id: TENANT_ID, conversation_id: conversationId, id: promptId, newest_message_sequence: 6, text: "Your parcel ships today.", delivery: "email" });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/tenants/${TENANT_ID}/conversations/${conversationId}/reply-email`, { expected_reply: reply, reply: other }],
+    ["POST", `/v1/tenants/${TENANT_ID}/conversations/${conversationId}/reply-email`, { expected_message_rule_id: replyRuleId, message_rule_id: returnsRuleId }],
     ["POST", `/v1/tenants/${TENANT_ID}/conversations/${conversationId}/messages`, { id: promptId, newest_message_sequence: 6, text: "Your parcel ships today.", delivery: "email" }],
   ]);
   assert.equal("expected_updated_at" in calls[0].body, false);
@@ -141,7 +139,7 @@ test("conversation history pages its messages with the empty-page continuation, 
       [proposalId]: { type: "assistant", has_turn: false },
     },
     assigned_identity_id: null,
-    type: { type: "chat_and_email", chat_language: "bs", email: { contact, reply }, subject: "Chat follow-up" },
+    type: { type: "chat_and_email", chat_language: "bs", email: { contact, message_rule_id: replyRuleId }, subject: "Chat follow-up" },
     state: { type: "waiting_for_tenant", reason: "message", flow: { type: "none" } },
     next_message_sequence: 2,
     tenant_read: { type: "unread" },
@@ -180,14 +178,14 @@ test("desk writes carry the app-picked ids, assistants keyed by id with tools ke
   const sale = { sales_channel_id: ids.channel, market_id: ids.market, package_id: ids.package };
   const steps = {
     start: { type: "chat_choice", text: { en: "How can we help?" }, buttons: [{ label: { en: "Talk to a person" }, next_step_key: "contact" }, { label: { en: "Ask the doctor" }, next_step_key: "doctor" }] },
-    contact: { type: "collect_email_contact", text: { en: "Your email?" }, subject: { en: "Chat follow-up" }, reply, next_step_key: "thanks" },
-    thanks: { type: "send_email", email: { ...reply, email_template_id: "2c4e6a8c-0e1f-4b3d-9f5a-7c9e1b3d5f7a" }, next_step_key: "team" },
+    contact: { type: "collect_email_contact", text: { en: "Your email?" }, subject: { en: "Chat follow-up" }, message_rule_id: replyRuleId, next_step_key: "thanks" },
+    thanks: { type: "send_email", message_rule_id: "2c4e6a8c-0e1f-4b3d-9f5a-7c9e1b3d5f7a", next_step_key: "team" },
     team: { type: "hand_to_tenant" },
     doctor: { type: "hand_to_members", identity_ids: [ids.member] },
   };
   const starts = [
     { type: "chat", start_step_key: "start" },
-    { type: "incoming_email", email_address_id: addressId, reply_language: "en", reply, start_step_key: "team" },
+    { type: "incoming_email", email_address_id: addressId, reply_language: "en", message_rule_id: replyRuleId, start_step_key: "team" },
   ];
   const reception = {
     key: "reception",
@@ -404,6 +402,18 @@ test("a call read keeps a recording that is starting or failed and a proposal re
   assert.equal(calls.length, 2);
 });
 
+test("a call read keeps a booking by phone link the caller confirmed and the link refusals, as the Server sends them", async (context) => {
+  const interval = { from: 1_900_000_600_000, to: 1_900_002_400_000 };
+  const command = { type: "book_by_phone_link", booking_offering_id: "6a2e4c8f-1b3d-4f5a-9c7e-2d4f6a8c0e1b", tenant_location_id: "3c5e7a9b-1d2f-4b6a-8c0e-4f6a8c0e2d1b", interval, contact_name: { first_name: "Ana", last_name: "Horvat" }, number: "+38761234567" };
+  const confirmation = { type: "spoken", caller_text: "Yes, text me the link." };
+  const sent = { id: proposalId, tool_key: "book", command, state: { type: "link_sent", confirmation, at: 1_900_000_004_000 } };
+  const refusals = ["contact_proof_required", "link_unavailable", "too_many_links"].map((reason) => ({ ...sent, state: { type: "refused", confirmation, reason, at: 1_900_000_005_000 } }));
+  const message = { id: messageId, type: { type: "call", call: { recording: { type: "none" }, proposals: [sent, ...refusals] } } };
+  const calls = recordFetch(context, () => message);
+  assert.deepEqual(await support().call.get({ tenant_id: TENANT_ID, conversation_id: conversationId, message_id: messageId }), message);
+  assert.equal(calls.length, 1);
+});
+
 test("a storefront chat answers the assistant's proposal with a bodiless confirm or decline under the user's session", async (context) => {
   const answered = { id: messageId, conversation_id: conversationId, sequence: 4, type: { type: "assistant_reply", text: "Booked.", proposal: { id: proposalId, command: { type: "cancel", order_id: ids.order, order_booking_line_item_id: ids.line }, state: { type: "closed", reason: "declined", at: 2 } } }, created_at: 1, updated_at: 2 };
   const calls = recordFetch(context, () => answered);
@@ -585,14 +595,33 @@ test("a call's provider posts are paged for one login and resolved under their v
   await api.twilioPost.resolve({ tenant_id: TENANT_ID, id: messageId, expected_updated_at: 3, resolution: "apply" });
   await api.elevenLabsPost.resolve({ tenant_id: TENANT_ID, id: messageId, expected_updated_at: 3, resolution: "ignore", reason: "Test call" });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["GET", `/v1/tenants/${TENANT_ID}/incoming-webhooks/twilio`, { tenant_provider_id: ids.picked, status: "review", limit: "10" }, null],
-    ["GET", `/v1/tenants/${TENANT_ID}/incoming-webhooks/elevenlabs`, { network_provider_id: networkProviderId, status: "unmatched", cursor: "next" }, null],
-    ["POST", `/v1/tenants/${TENANT_ID}/incoming-webhooks/twilio/${messageId}/resolve`, {}, { expected_updated_at: 3, resolution: "apply" }],
-    ["POST", `/v1/tenants/${TENANT_ID}/incoming-webhooks/elevenlabs/${messageId}/resolve`, {}, { expected_updated_at: 3, resolution: "ignore", reason: "Test call" }],
+    ["GET", `/v1/tenants/${TENANT_ID}/provider-events/twilio`, { tenant_provider_id: ids.picked, status: "review", limit: "10" }, null],
+    ["GET", `/v1/tenants/${TENANT_ID}/provider-events/elevenlabs`, { network_provider_id: networkProviderId, status: "unmatched", cursor: "next" }, null],
+    ["POST", `/v1/tenants/${TENANT_ID}/provider-events/twilio/${messageId}/resolve`, {}, { expected_updated_at: 3, resolution: "apply" }],
+    ["POST", `/v1/tenants/${TENANT_ID}/provider-events/elevenlabs/${messageId}/resolve`, {}, { expected_updated_at: 3, resolution: "ignore", reason: "Test call" }],
   ]);
   for (const login of [{}, { tenant_provider_id: ids.picked, network_provider_id: networkProviderId }, { tenant_provider_id: "twilio" }]) {
     await assert.rejects(async () => api.twilioPost.find({ tenant_id: TENANT_ID, status: "review", ...login }), TypeError);
   }
+  assert.equal(calls.length, 4);
+});
+
+test("a clinic's Viber and WhatsApp reports through the network's login are paged by that login and resolved under their version", async (context) => {
+  const post = { id: messageId, updated_at: 3 };
+  const calls = recordFetch(context, (call) => call.method === "GET" ? { items: [post], cursor: null } : post);
+  const api = support();
+  const networkProviderId = "7b9d1f3a-5c2e-4a6b-8d0f-1a3c5e7b9d2f";
+  await api.viberPost.find({ tenant_id: TENANT_ID, network_provider_id: networkProviderId, status: "review", limit: 10 });
+  await api.whatsAppPost.find({ tenant_id: TENANT_ID, network_provider_id: networkProviderId, status: "unmatched", cursor: "next" });
+  await api.viberPost.resolve({ tenant_id: TENANT_ID, id: messageId, expected_updated_at: 3, resolution: "apply" });
+  await api.whatsAppPost.resolve({ tenant_id: TENANT_ID, id: messageId, expected_updated_at: 3, resolution: "ignore", reason: "Sent by hand" });
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
+    ["GET", `/v1/tenants/${TENANT_ID}/provider-events/viber`, { network_provider_id: networkProviderId, status: "review", limit: "10" }, null],
+    ["GET", `/v1/tenants/${TENANT_ID}/provider-events/whatsapp`, { network_provider_id: networkProviderId, status: "unmatched", cursor: "next" }, null],
+    ["POST", `/v1/tenants/${TENANT_ID}/provider-events/viber/${messageId}/resolve`, {}, { expected_updated_at: 3, resolution: "apply" }],
+    ["POST", `/v1/tenants/${TENANT_ID}/provider-events/whatsapp/${messageId}/resolve`, {}, { expected_updated_at: 3, resolution: "ignore", reason: "Sent by hand" }],
+  ]);
+  await assert.rejects(async () => api.viberPost.find({ tenant_id: TENANT_ID, network_provider_id: "viber", status: "review" }), TypeError);
   assert.equal(calls.length, 4);
 });
 

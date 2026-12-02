@@ -1,19 +1,19 @@
-import type { TenantPermissionType, TenantPermissionTypeName } from "../types/permission";
+import type { TenantPermission, TenantPermissionTypeName } from "../types/permission";
 import type { PermissionTenantLocationFilter } from "../types/permissionFilter";
 import type { TenantAccess, TenantAccessLocations } from "../types/tenantRole";
 
-const notHeldByAdmin: readonly TenantPermissionTypeName[] = ["tenant_calls", "tenant_users_deny"];
+const notHeldByAdmin: readonly TenantPermissionTypeName[] = ["calls", "users_deny", "receive_bookings"];
 
-function heldPermissions(access: TenantAccess): TenantPermissionType[] {
+function heldPermissions(access: TenantAccess): TenantPermission[] {
   return access.roles.flatMap((role) => role.permissions);
 }
 
-function isAreaWide(permission: TenantPermissionType): boolean {
-  if (permission.type === "tenant_users_deny") return false;
+function isAreaWide(permission: TenantPermission): boolean {
+  if (permission.type === "users_deny") return false;
   return !("filters" in permission) || permission.filters.length === 0;
 }
 
-function writes(permission: TenantPermissionType): boolean {
+function writes(permission: TenantPermission): boolean {
   return !("action" in permission) || permission.action === "write";
 }
 
@@ -23,10 +23,10 @@ function heldByAdmin(access: TenantAccess, type: TenantPermissionTypeName): bool
 
 function locationFilterLists(
   access: TenantAccess,
-  type: "tenant_fulfillment" | "tenant_inventory",
+  type: "fulfillment" | "inventory",
 ): PermissionTenantLocationFilter[][] {
   return heldPermissions(access).flatMap((permission) =>
-    (permission.type === "tenant_fulfillment" || permission.type === "tenant_inventory") && permission.type === type
+    (permission.type === "fulfillment" || permission.type === "inventory") && permission.type === type
       ? [permission.filters]
       : [],
   );
@@ -44,7 +44,7 @@ function reachedLocations(filters: PermissionTenantLocationFilter[]): string[] {
 
 export function tenantAccessIsAdmin(access: TenantAccess | null | undefined): boolean {
   if (!access) return false;
-  return access.owner || heldPermissions(access).some((permission) => permission.type === "tenant_admin");
+  return access.owner || heldPermissions(access).some((permission) => permission.type === "admin");
 }
 
 export function tenantAccessHolds(access: TenantAccess | null | undefined, type: TenantPermissionTypeName): boolean {
@@ -54,7 +54,7 @@ export function tenantAccessHolds(access: TenantAccess | null | undefined, type:
 
 export function tenantAccessReads(
   access: TenantAccess | null | undefined,
-  type: Exclude<TenantPermissionTypeName, "tenant_users_deny">,
+  type: Exclude<TenantPermissionTypeName, "users_deny">,
 ): boolean {
   if (!access) return false;
   return (
@@ -65,7 +65,7 @@ export function tenantAccessReads(
 
 export function tenantAccessPermits(
   access: TenantAccess | null | undefined,
-  type: Exclude<TenantPermissionTypeName, "tenant_users_deny">,
+  type: Exclude<TenantPermissionTypeName, "users_deny">,
 ): boolean {
   if (!access) return false;
   return (
@@ -78,7 +78,7 @@ export function tenantAccessPermits(
 
 export function tenantAccessCovers(
   access: TenantAccess | null | undefined,
-  type: "tenant_fulfillment" | "tenant_inventory",
+  type: "fulfillment" | "inventory",
   tenantLocationId: string,
 ): boolean {
   if (!access) return false;
@@ -88,7 +88,7 @@ export function tenantAccessCovers(
 
 export function tenantAccessLocations(
   access: TenantAccess | null | undefined,
-  type: "tenant_fulfillment" | "tenant_inventory",
+  type: "fulfillment" | "inventory",
 ): TenantAccessLocations | null {
   if (!access) return null;
   if (tenantAccessIsAdmin(access)) return { type: "all" };

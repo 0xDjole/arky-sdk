@@ -101,22 +101,22 @@ test("a refused money command is propagated once with its code and never retried
 });
 
 test("provider events are listed per card payment option and status, read by id and resolved with their version", async (context) => {
-  const calls = recordFetch(context, (call) => call.path.endsWith("incoming-webhooks") ? { items: [], cursor: null } : { id: eventId });
-  const events = createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).notification.incomingWebhook;
+  const calls = recordFetch(context, (call) => call.path.endsWith("provider-events") ? { items: [], cursor: null } : { id: eventId });
+  const events = createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).notification.providerEvent;
   await events.find({ tenant_id: tenantId, payment_option_id: ids.paymentOption, status: "review", limit: 20, cursor: "next" });
   await events.get({ tenant_id: tenantId, id: eventId });
   await events.resolve({ tenant_id: tenantId, id: eventId, expected_updated_at: 9, resolution: "ignore" });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["GET", `/v1/tenants/${tenantId}/incoming-webhooks`, { payment_option_id: ids.paymentOption, status: "review", limit: "20", cursor: "next" }, null],
-    ["GET", `/v1/tenants/${tenantId}/incoming-webhooks/${eventId}`, {}, null],
-    ["POST", `/v1/tenants/${tenantId}/incoming-webhooks/${eventId}/resolve`, {}, { expected_updated_at: 9, resolution: "ignore" }],
+    ["GET", `/v1/tenants/${tenantId}/provider-events`, { payment_option_id: ids.paymentOption, status: "review", limit: "20", cursor: "next" }, null],
+    ["GET", `/v1/tenants/${tenantId}/provider-events/${eventId}`, {}, null],
+    ["POST", `/v1/tenants/${tenantId}/provider-events/${eventId}/resolve`, {}, { expected_updated_at: 9, resolution: "ignore" }],
   ]);
 });
 
 test("a cash or manual option's inbox comes back as the Server's not-a-card-option refusal", async (context) => {
-  const calls = recordFetch(context, () => errorResponse(409, "INCOMING_WEBHOOK.NOT_CARD_OPTION", "Only card payment options receive provider events"));
-  const events = createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).notification.incomingWebhook;
-  await assert.rejects(events.find({ tenant_id: tenantId, payment_option_id: ids.otherPaymentOption, status: "review" }), (error) => error.statusCode === 409 && error.code === "INCOMING_WEBHOOK.NOT_CARD_OPTION");
+  const calls = recordFetch(context, () => errorResponse(409, "PROVIDER_EVENT.NOT_CARD_OPTION", "Only card payment options receive provider events"));
+  const events = createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).notification.providerEvent;
+  await assert.rejects(events.find({ tenant_id: tenantId, payment_option_id: ids.otherPaymentOption, status: "review" }), (error) => error.statusCode === 409 && error.code === "PROVIDER_EVENT.NOT_CARD_OPTION");
   assert.deepEqual(calls[0].query, { payment_option_id: ids.otherPaymentOption, status: "review" });
 });
 

@@ -1,7 +1,6 @@
-import type { EpochMilliseconds } from "./time";
-import type { CollectionFilter } from "./block";
-import type { SortDirection } from "./common";
+import type { MessageCollections, MessageForms, MessageKeys } from "./notification";
 import type { Order, OrderBookingLineItem, OrderPackageLineItem, OrderProductLineItem, OrderRentalUseLineItem } from "./order";
+import type { StorefrontSeller } from "./storefront";
 
 export type WebhookOrderLineItem =
   | ({ type: "product" } & Omit<OrderProductLineItem, "product_id">)
@@ -10,12 +9,6 @@ export type WebhookOrderLineItem =
   | ({ type: "rental_use" } & Omit<OrderRentalUseLineItem, "product_id">);
 
 export type WebhookOrder = Omit<Order, "status" | "totals" | "line_items" | "access"> & { line_items: WebhookOrderLineItem[] };
-
-export type KeyFilter = { type: "all" } | { type: "keys"; keys: string[] };
-
-export interface FormFilter {
-  form_ids: string[];
-}
 
 export const WEBHOOK_UNIT_EVENT_TYPES = [
   "conversation.created",
@@ -171,14 +164,19 @@ export type TenantField =
   | "type"
   | "status"
   | "email_sending"
+  | "subdomain"
+  | "checkout"
+  | "seller"
   | "invoicing"
-  | "default_location_id";
+  | "fulfillment"
+  | "categories";
 
 export interface TenantUpdated {
   id: string;
   name: string;
   timezone: string;
   languages: string[];
+  seller: StorefrontSeller;
   changed: TenantField[];
 }
 
@@ -201,32 +199,18 @@ export interface OrderRefundSucceeded {
 }
 
 export type WebhookEvent =
-  | { type: "collection.created"; collections: KeyFilter }
-  | { type: "collection.updated"; collections: CollectionFilter }
-  | { type: "collection.deleted"; collections: CollectionFilter }
-  | { type: "entry.created"; collections: CollectionFilter; entries: KeyFilter }
-  | { type: "entry.updated"; collections: CollectionFilter; entries: KeyFilter }
-  | { type: "entry.deleted"; collections: CollectionFilter; entries: KeyFilter }
-  | { type: "form_submission.created"; forms: FormFilter }
-  | { type: "form_submission.stage_changed"; forms: FormFilter }
-  | { type: "form_submission.deleted"; forms: FormFilter }
+  | { type: "collection.created"; collections: MessageKeys }
+  | { type: "collection.updated"; collections: MessageCollections }
+  | { type: "collection.deleted"; collections: MessageCollections }
+  | { type: "entry.created"; collections: MessageCollections; entries: MessageKeys }
+  | { type: "entry.updated"; collections: MessageCollections; entries: MessageKeys }
+  | { type: "entry.deleted"; collections: MessageCollections; entries: MessageKeys }
+  | { type: "form_submission.created"; forms: MessageForms }
+  | { type: "form_submission.stage_changed"; forms: MessageForms }
+  | { type: "form_submission.deleted"; forms: MessageForms }
   | { type: WebhookUnitEventType };
 
 export type WebhookEventName = WebhookEvent["type"];
-
-export type WebhookStatus = { type: "active" } | { type: "disabled" };
-
-export interface Webhook {
-  id: string;
-  tenant_id: string;
-  url: string;
-  events: WebhookEvent[];
-  headers: Record<string, string>;
-  secret: string;
-  status: WebhookStatus;
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
-}
 
 export interface WebhookEventScopeField {
   field: string;
@@ -235,47 +219,4 @@ export interface WebhookEventScopeField {
 export interface WebhookEventMetadata {
   event: WebhookEventName;
   scopes: WebhookEventScopeField[];
-}
-
-export interface FindWebhooksParams {
-  tenant_id: string;
-  query?: string;
-  status?: WebhookStatus["type"];
-  sort_field?: "created_at" | "updated_at";
-  sort_direction?: SortDirection;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface CreateWebhookParams {
-  tenant_id: string;
-  id: string;
-  url: string;
-  events: WebhookEvent[];
-  headers: Record<string, string>;
-  secret: string;
-  status: WebhookStatus;
-}
-
-export interface UpdateWebhookParams {
-  tenant_id: string;
-  id: string;
-  expected_updated_at: EpochMilliseconds;
-  url?: string;
-  events?: WebhookEvent[];
-  headers?: Record<string, string>;
-  secret?: string;
-  status?: WebhookStatus;
-}
-
-export interface DeleteWebhookParams {
-  tenant_id: string;
-  id: string;
-  expected_updated_at: EpochMilliseconds;
-}
-
-export interface TestWebhookParams {
-  tenant_id: string;
-  id: string;
-  webhook_id: string;
 }

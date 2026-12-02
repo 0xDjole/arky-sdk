@@ -1,53 +1,50 @@
 import type { ApiConfig } from "../services/clientTypes";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
-import type { TenantResendIncomingWebhook } from "../types/payment";
+import type { ResendProviderEvent } from "../types/payment";
 import type {
   CreateEmailAddressParams,
   CreateEmailLayoutParams,
-  CreateNotificationParams,
-  CreateTemplateParams,
+  CreateNetworkMessageRuleParams,
+  CreateTenantMessageRuleParams,
   DeleteEmailAddressParams,
   DeleteEmailLayoutParams,
-  DeleteNotificationParams,
-  DeleteTemplateParams,
+  DeleteNetworkMessageRuleParams,
+  DeleteTenantMessageRuleParams,
   EmailAddress,
   EmailAddressReadiness,
   EmailLayout,
   EmailLayoutSummary,
   FindEmailAddressesParams,
   FindEmailLayoutsParams,
-  FindNotificationsParams,
+  FindNetworkMessageRuleStartersParams,
+  FindNetworkMessageRulesParams,
   FindOutgoingMessagesParams,
-  FindOutgoingWebhooksParams,
+  FindTenantMessageRuleStartersParams,
+  FindTenantMessageRulesParams,
   FindTenantResendEventsParams,
-  FindTemplateDefaultsParams,
-  FindTemplatesParams,
   GetEmailAddressNetworkDomainParams,
   GetEmailAddressParams,
   GetEmailAddressReadinessParams,
   GetEmailLayoutParams,
-  GetNotificationParams,
+  GetNetworkMessageRuleParams,
   GetOutgoingMessageParams,
-  GetOutgoingWebhookParams,
-  GetTemplateParams,
+  GetTenantMessageRuleParams,
+  MessageRule,
+  MessageRulePreview,
+  MessageRuleStarter,
   NetworkTenantAddresses,
-  Notification,
   OutgoingMessage,
   OutgoingMessageSummary,
-  OutgoingWebhook,
-  PreviewTemplateParams,
+  PreviewNetworkMessageRuleParams,
+  PreviewTenantMessageRuleParams,
   ReminderResult,
   ResolveTenantResendEventParams,
   SendBookingReminderParams,
-  SendEmailTemplateTestParams,
-  Template,
-  TemplateDefault,
-  TemplatePreview,
-  TemplateSummary,
+  TestTenantMessageRuleParams,
   UpdateEmailLayoutParams,
-  UpdateNotificationParams,
-  UpdateTemplateParams,
+  UpdateNetworkMessageRuleParams,
+  UpdateTenantMessageRuleParams,
 } from "../types/notification";
 import { requireId } from "../utils/ids";
 import { segment, tenantPath, tenantRecordPath } from "./paths";
@@ -62,111 +59,47 @@ export const createOutgoingMessageApi = (apiConfig: ApiConfig) => ({
   },
 });
 
-export const createOutgoingWebhookApi = (apiConfig: ApiConfig) => ({
-  find(params: FindOutgoingWebhooksParams, options?: RequestOptions): Promise<PaginatedResponse<OutgoingWebhook>> {
+export const createTenantMessageRuleApi = (apiConfig: ApiConfig) => ({
+  find(params: FindTenantMessageRulesParams, options?: RequestOptions): Promise<PaginatedResponse<MessageRule>> {
     const { tenant_id, ...query } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<OutgoingWebhook>>(tenantPath(tenant_id, "outgoing-webhooks"), { ...options, params: query });
-  },
-  get(params: GetOutgoingWebhookParams, options?: RequestOptions): Promise<OutgoingWebhook> {
-    return apiConfig.httpClient.get<OutgoingWebhook>(tenantRecordPath(params.tenant_id, "outgoing-webhooks", params.id), options);
-  },
-});
-
-export const createTemplateApi = (apiConfig: ApiConfig) => ({
-  find(params: FindTemplatesParams, options?: RequestOptions): Promise<PaginatedResponse<TemplateSummary>> {
-    const { tenant_id, ...query } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<TemplateSummary>>(tenantPath(tenant_id, "email-templates"), {
-      ...options,
-      params: query,
-    });
+    return apiConfig.httpClient.get<PaginatedResponse<MessageRule>>(tenantPath(tenant_id, "message-rules"), { ...options, params: query });
   },
 
-  get(params: GetTemplateParams, options?: RequestOptions): Promise<Template> {
-    return apiConfig.httpClient.get<Template>(tenantRecordPath(params.tenant_id, "email-templates", params.id), options);
+  findStarters(params: FindTenantMessageRuleStartersParams, options?: RequestOptions): Promise<MessageRuleStarter[]> {
+    return apiConfig.httpClient.get<MessageRuleStarter[]>(tenantPath(params.tenant_id, "message-rules/starters"), options);
   },
 
-  findDefaults(params: FindTemplateDefaultsParams, options?: RequestOptions): Promise<TemplateDefault[]> {
-    return apiConfig.httpClient.get<TemplateDefault[]>(tenantPath(params.tenant_id, "email-templates/defaults"), options);
+  get(params: GetTenantMessageRuleParams, options?: RequestOptions): Promise<MessageRule> {
+    return apiConfig.httpClient.get<MessageRule>(tenantRecordPath(params.tenant_id, "message-rules", params.id), options);
   },
 
-  create(params: CreateTemplateParams, options?: RequestOptions): Promise<Template> {
-    requireId(params.id, "template");
+  create(params: CreateTenantMessageRuleParams, options?: RequestOptions): Promise<MessageRule> {
+    requireId(params.id, "message rule");
     const { tenant_id, ...body } = params;
-    return apiConfig.httpClient.post<Template>(tenantPath(tenant_id, "email-templates"), body, options);
+    return apiConfig.httpClient.post<MessageRule>(tenantPath(tenant_id, "message-rules"), body, options);
   },
 
-  update(params: UpdateTemplateParams, options?: RequestOptions): Promise<Template> {
+  update(params: UpdateTenantMessageRuleParams, options?: RequestOptions): Promise<MessageRule> {
     const { tenant_id, id, ...body } = params;
-    return apiConfig.httpClient.put<Template>(tenantRecordPath(tenant_id, "email-templates", id), body, options);
+    return apiConfig.httpClient.put<MessageRule>(tenantRecordPath(tenant_id, "message-rules", id), body, options);
   },
 
-  delete(params: DeleteTemplateParams, options?: RequestOptions): Promise<boolean> {
-    return apiConfig.httpClient.delete<boolean>(tenantRecordPath(params.tenant_id, "email-templates", params.id), {
+  delete(params: DeleteTenantMessageRuleParams, options?: RequestOptions): Promise<boolean> {
+    return apiConfig.httpClient.delete<boolean>(tenantRecordPath(params.tenant_id, "message-rules", params.id), {
       ...options,
       params: { expected_updated_at: params.expected_updated_at },
     });
   },
 
-  preview(params: PreviewTemplateParams, options?: RequestOptions): Promise<TemplatePreview> {
+  preview(params: PreviewTenantMessageRuleParams, options?: RequestOptions): Promise<MessageRulePreview> {
     const { tenant_id, id, ...body } = params;
-    return apiConfig.httpClient.post<TemplatePreview>(
-      `${tenantRecordPath(tenant_id, "email-templates", id)}/preview`,
-      body,
-      options,
-    );
+    return apiConfig.httpClient.post<MessageRulePreview>(`${tenantRecordPath(tenant_id, "message-rules", id)}/preview`, body, options);
   },
 
-  test(params: SendEmailTemplateTestParams, options?: RequestOptions): Promise<OutgoingMessage> {
-    requireId(params.outgoing_message_id, "test email");
-    return apiConfig.httpClient.post<OutgoingMessage>(
-      `${tenantRecordPath(params.tenant_id, "email-templates", params.id)}/test`,
-      {
-        id: params.outgoing_message_id,
-        language: params.language,
-        email_address_id: params.email_address_id,
-        from_name: params.from_name,
-        reply_to_address_id: params.reply_to_address_id,
-      },
-      options,
-    );
-  },
-});
-
-export const createNotificationApi = (apiConfig: ApiConfig) => ({
-  find(params: FindNotificationsParams, options?: RequestOptions): Promise<PaginatedResponse<Notification>> {
-    const { tenant_id, ...query } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<Notification>>(tenantPath(tenant_id, "notifications"), {
-      ...options,
-      params: query,
-    });
-  },
-
-  get(params: GetNotificationParams, options?: RequestOptions): Promise<Notification> {
-    return apiConfig.httpClient.get<Notification>(tenantRecordPath(params.tenant_id, "notifications", params.id), options);
-  },
-
-  create(params: CreateNotificationParams, options?: RequestOptions): Promise<Notification> {
-    requireId(params.id, "notification");
-    return apiConfig.httpClient.post<Notification>(
-      tenantPath(params.tenant_id, "notifications"),
-      { id: params.id, type: params.type, status: params.status },
-      options,
-    );
-  },
-
-  update(params: UpdateNotificationParams, options?: RequestOptions): Promise<Notification> {
-    return apiConfig.httpClient.put<Notification>(
-      tenantRecordPath(params.tenant_id, "notifications", params.id),
-      { expected_updated_at: params.expected_updated_at, type: params.type, status: params.status },
-      options,
-    );
-  },
-
-  delete(params: DeleteNotificationParams, options?: RequestOptions): Promise<boolean> {
-    return apiConfig.httpClient.delete<boolean>(tenantRecordPath(params.tenant_id, "notifications", params.id), {
-      ...options,
-      params: { expected_updated_at: params.expected_updated_at },
-    });
+  test(params: TestTenantMessageRuleParams, options?: RequestOptions): Promise<OutgoingMessage> {
+    requireId(params.id, "test message");
+    const { tenant_id, message_rule_id, ...body } = params;
+    return apiConfig.httpClient.post<OutgoingMessage>(`${tenantRecordPath(tenant_id, "message-rules", message_rule_id)}/test`, body, options);
   },
 
   sendBookingReminder(params: SendBookingReminderParams, options?: RequestOptions): Promise<ReminderResult> {
@@ -175,9 +108,55 @@ export const createNotificationApi = (apiConfig: ApiConfig) => ({
         params.tenant_id,
         `orders/${segment(params.order_id)}/booking-items/${segment(params.order_booking_item_id)}/reminder`,
       ),
-      { notification_id: params.notification_id },
+      { message_rule_id: params.message_rule_id },
       options,
     );
+  },
+});
+
+function networkMessageRulesPath(networkId: string): string {
+  return `/v1/networks/${segment(requireId(networkId, "network"))}/message-rules`;
+}
+
+function networkMessageRulePath(networkId: string, id: string): string {
+  return `${networkMessageRulesPath(networkId)}/${segment(requireId(id, "message rule"))}`;
+}
+
+export const createNetworkMessageRuleApi = (apiConfig: ApiConfig) => ({
+  find(params: FindNetworkMessageRulesParams, options?: RequestOptions): Promise<PaginatedResponse<MessageRule>> {
+    const { network_id, ...query } = params;
+    return apiConfig.httpClient.get<PaginatedResponse<MessageRule>>(networkMessageRulesPath(network_id), { ...options, params: query });
+  },
+
+  findStarters(params: FindNetworkMessageRuleStartersParams, options?: RequestOptions): Promise<MessageRuleStarter[]> {
+    return apiConfig.httpClient.get<MessageRuleStarter[]>(`${networkMessageRulesPath(params.network_id)}/starters`, options);
+  },
+
+  get(params: GetNetworkMessageRuleParams, options?: RequestOptions): Promise<MessageRule> {
+    return apiConfig.httpClient.get<MessageRule>(networkMessageRulePath(params.network_id, params.id), options);
+  },
+
+  create(params: CreateNetworkMessageRuleParams, options?: RequestOptions): Promise<MessageRule> {
+    requireId(params.id, "message rule");
+    const { network_id, ...body } = params;
+    return apiConfig.httpClient.post<MessageRule>(networkMessageRulesPath(network_id), body, options);
+  },
+
+  update(params: UpdateNetworkMessageRuleParams, options?: RequestOptions): Promise<MessageRule> {
+    const { network_id, id, ...body } = params;
+    return apiConfig.httpClient.put<MessageRule>(networkMessageRulePath(network_id, id), body, options);
+  },
+
+  delete(params: DeleteNetworkMessageRuleParams, options?: RequestOptions): Promise<boolean> {
+    return apiConfig.httpClient.delete<boolean>(networkMessageRulePath(params.network_id, params.id), {
+      ...options,
+      params: { expected_updated_at: params.expected_updated_at },
+    });
+  },
+
+  preview(params: PreviewNetworkMessageRuleParams, options?: RequestOptions): Promise<MessageRulePreview> {
+    const { network_id, id, ...body } = params;
+    return apiConfig.httpClient.post<MessageRulePreview>(`${networkMessageRulePath(network_id, id)}/preview`, body, options);
   },
 });
 
@@ -249,18 +228,18 @@ export const createEmailAddressApi = (apiConfig: ApiConfig) => ({
 });
 
 export const createTenantResendEventApi = (apiConfig: ApiConfig) => ({
-  find(params: FindTenantResendEventsParams, options?: RequestOptions): Promise<PaginatedResponse<TenantResendIncomingWebhook>> {
+  find(params: FindTenantResendEventsParams, options?: RequestOptions): Promise<PaginatedResponse<ResendProviderEvent>> {
     const { tenant_id, ...query } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<TenantResendIncomingWebhook>>(tenantPath(tenant_id, "incoming-webhooks/resend"), {
+    return apiConfig.httpClient.get<PaginatedResponse<ResendProviderEvent>>(tenantPath(tenant_id, "provider-events/resend"), {
       ...options,
       params: query,
     });
   },
 
-  resolve(params: ResolveTenantResendEventParams, options?: RequestOptions): Promise<TenantResendIncomingWebhook> {
+  resolve(params: ResolveTenantResendEventParams, options?: RequestOptions): Promise<ResendProviderEvent> {
     const { tenant_id, id, ...body } = params;
-    return apiConfig.httpClient.post<TenantResendIncomingWebhook>(
-      `${tenantRecordPath(tenant_id, "incoming-webhooks/resend", id)}/resolve`,
+    return apiConfig.httpClient.post<ResendProviderEvent>(
+      `${tenantRecordPath(tenant_id, "provider-events/resend", id)}/resolve`,
       body,
       options,
     );

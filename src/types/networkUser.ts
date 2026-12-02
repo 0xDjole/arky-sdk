@@ -1,4 +1,6 @@
 import type { EpochMilliseconds } from "./time";
+import type { TimeRange } from "./common";
+import type { StorefrontOrderBookingLineStatus } from "./order";
 import type { LoginAddress, LoginContact } from "./member";
 import type { UserSessionIssued, StorefrontUser } from "./user";
 
@@ -78,10 +80,16 @@ export interface RequestNetworkUserCodeParams {
   session_id: string;
   reach: NetworkSignInReach;
   contact: LoginContact;
+  turnstile_token: string | null;
 }
 
 export interface VerifyNetworkUserCodeParams {
   session_id: string;
+  code: string;
+}
+
+export interface VerifyNetworkUserRecoveryParams {
+  address: LoginAddress;
   code: string;
 }
 
@@ -100,6 +108,19 @@ export interface RemoveNetworkUserLoginParams {
 }
 
 export interface FindNetworkUserTenantsParams {
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface NetworkUserBooking {
+  tenant_id: string;
+  order_id: string;
+  order_booking_line_item_id: string;
+  interval: TimeRange;
+  status: StorefrontOrderBookingLineStatus;
+}
+
+export interface FindNetworkUserBookingsParams {
   limit?: number;
   cursor?: string | null;
 }

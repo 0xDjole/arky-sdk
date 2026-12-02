@@ -2,21 +2,23 @@ import type { ApiConfig } from "../services/clientTypes";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
-  CreateUserRoleParams,
+  CreateDefaultRoleParams,
   CreateTenantAssistantMembershipParams,
   CreateTenantRoleParams,
-  UserRole,
-  DeleteUserRoleParams,
+  DefaultRole,
+  DeleteDefaultRoleParams,
   DeleteTenantAssistantMembershipParams,
   DeleteTenantRoleParams,
+  FindNetworkTenantRolesOfTenantParams,
   FindTenantAssistantMembershipsParams,
   FindTenantRolesParams,
-  GetUserRoleParams,
+  GetDefaultRoleParams,
   GetTenantAssistantMembershipParams,
   GetTenantRoleParams,
+  NetworkTenantRole,
   TenantAssistantMembership,
   TenantRole,
-  UpdateUserRoleParams,
+  UpdateDefaultRoleParams,
   UpdateTenantAssistantMembershipParams,
   UpdateTenantRoleParams,
 } from "../types/tenantRole";
@@ -52,24 +54,34 @@ export const createTenantRoleApi = (apiConfig: ApiConfig) => ({
   },
 });
 
-export const createUserRoleApi = (apiConfig: ApiConfig) => ({
-  get(params: GetUserRoleParams, options?: RequestOptions): Promise<UserRole> {
-    return apiConfig.httpClient.get<UserRole>(tenantPath(params.tenant_id, "users-role"), options);
+export const createNetworkTenantRoleOfTenantApi = (apiConfig: ApiConfig) => ({
+  find(params: FindNetworkTenantRolesOfTenantParams, options?: RequestOptions): Promise<PaginatedResponse<NetworkTenantRole>> {
+    const { tenant_id, ...query } = params;
+    return apiConfig.httpClient.get<PaginatedResponse<NetworkTenantRole>>(tenantPath(tenant_id, "network-tenant-roles"), {
+      ...options,
+      params: query,
+    });
+  },
+});
+
+export const createDefaultRoleApi = (apiConfig: ApiConfig) => ({
+  get(params: GetDefaultRoleParams, options?: RequestOptions): Promise<DefaultRole> {
+    return apiConfig.httpClient.get<DefaultRole>(tenantPath(params.tenant_id, "default-role"), options);
   },
 
-  create(params: CreateUserRoleParams, options?: RequestOptions): Promise<UserRole> {
-    requireId(params.id, "users role");
+  create(params: CreateDefaultRoleParams, options?: RequestOptions): Promise<DefaultRole> {
+    requireId(params.id, "default role");
     const { tenant_id, ...body } = params;
-    return apiConfig.httpClient.post<UserRole>(tenantPath(tenant_id, "users-role"), body, options);
+    return apiConfig.httpClient.post<DefaultRole>(tenantPath(tenant_id, "default-role"), body, options);
   },
 
-  update(params: UpdateUserRoleParams, options?: RequestOptions): Promise<UserRole> {
+  update(params: UpdateDefaultRoleParams, options?: RequestOptions): Promise<DefaultRole> {
     const { tenant_id, ...body } = params;
-    return apiConfig.httpClient.put<UserRole>(tenantPath(tenant_id, "users-role"), body, options);
+    return apiConfig.httpClient.put<DefaultRole>(tenantPath(tenant_id, "default-role"), body, options);
   },
 
-  delete(params: DeleteUserRoleParams, options?: RequestOptions): Promise<{ deleted: true }> {
-    return apiConfig.httpClient.delete<{ deleted: true }>(tenantPath(params.tenant_id, "users-role"), {
+  delete(params: DeleteDefaultRoleParams, options?: RequestOptions): Promise<{ deleted: true }> {
+    return apiConfig.httpClient.delete<{ deleted: true }>(tenantPath(params.tenant_id, "default-role"), {
       ...options,
       params: { expected_updated_at: params.expected_updated_at },
     });

@@ -4,12 +4,14 @@ import type { RequestOptions } from "../types/api";
 import type { DeletedResponse, PaginatedResponse } from "../types/common";
 import type {
   Broadcast,
+  BroadcastFields,
   BroadcastPreview,
   BroadcastSummary,
   BroadcastUnsubscribeResponse,
   CreateBroadcastParams,
   DeleteBroadcastParams,
   FindBroadcastsParams,
+  GetBroadcastFieldsParams,
   GetBroadcastParams,
   PreviewBroadcastParams,
   ScheduleBroadcastParams,
@@ -37,6 +39,10 @@ export const createBroadcastApi = (apiConfig: ApiConfig) => {
 
     get(params: GetBroadcastParams, options?: RequestOptions): Promise<Broadcast> {
       return apiConfig.httpClient.get<Broadcast>(broadcastPath(params.tenant_id, params.id), options);
+    },
+
+    fields(params: GetBroadcastFieldsParams, options?: RequestOptions): Promise<BroadcastFields> {
+      return apiConfig.httpClient.get<BroadcastFields>(tenantPath(params.tenant_id, "broadcasts/fields"), options);
     },
 
     create(params: CreateBroadcastParams, options?: RequestOptions): Promise<Broadcast> {

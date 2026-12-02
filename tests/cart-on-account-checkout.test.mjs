@@ -71,6 +71,20 @@ test("Admin checkouts carry the contact names staff typed, and leave them out wh
   for (const key of ["contact_name"]) assert.equal(key in calls[2].body, false, key);
 });
 
+test("Admin checkouts carry the buyer's proved confirmation when staff place a cart that asks for one", async (context) => {
+  const calls = recordFetch(context, () => placedAcceptance());
+  const confirmation = { confirmation_id: "5d7f9b1d-3f5a-4c8e-a0b2-6c8e0a2c4e1f", code: "123456", continuation: null };
+  await admin().eshop.cart.checkoutOnAccount({ ...target, ...onAccount, confirmation });
+  await admin().eshop.cart.checkout({ ...target, ...checkoutRequest(), language: "en", confirmation });
+  await admin().eshop.cart.checkout({ ...target, ...checkoutRequest(), language: "en" });
+  assert.deepEqual(calls.map(({ path, body }) => [path, body.confirmation]), [
+    [`/v1/tenants/${ids.tenant}/carts/accept-on-account`, confirmation],
+    [`/v1/tenants/${ids.tenant}/carts/accept`, confirmation],
+    [`/v1/tenants/${ids.tenant}/carts/accept`, undefined],
+  ]);
+  assert.equal("confirmation" in calls[2].body, false);
+});
+
 test("an already_member answer is passed through unchanged for the Admin to show as finished", async (context) => {
   const answer = { type: "already_member", package_member_id: ids.packageMember };
   recordFetch(context, () => answer);

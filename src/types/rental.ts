@@ -35,7 +35,7 @@ export interface Rental {
   id: string;
   tenant_id: string;
   package_member_id: string;
-  package_member_revision_id: string;
+  package_member_terms_id: string;
   package_item_id: string;
   status: RentalStatus;
   created_at: EpochMilliseconds;

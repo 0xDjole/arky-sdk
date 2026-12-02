@@ -78,7 +78,9 @@ export type SimulatorPlannedOperation =
   | { provider: "eleven_labs"; operation: SimulatorElevenLabsOperation }
   | { provider: "croatia_cis"; operation: SimulatorCroatiaCisOperation }
   | { provider: "ofs_cloud"; operation: SimulatorOfsCloudOperation }
-  | { provider: "anthropic"; operation: SimulatorAnthropicOperation };
+  | { provider: "anthropic"; operation: SimulatorAnthropicOperation }
+  | { provider: "whats_app"; operation: "deliver_webhook" }
+  | { provider: "viber"; operation: "deliver_webhook" };
 
 export type SimulatorProvider = SimulatorPlannedOperation["provider"];
 
@@ -101,7 +103,8 @@ export type SimulatorPlannedResult =
   | { type: "stopped" }
   | { type: "number_missing" }
   | { type: "answer_for_another_message" }
-  | { type: "temporary_error" };
+  | { type: "temporary_error" }
+  | { type: "not_a_user" };
 
 export type SimulatorPlannedOutcome = SimulatorPlannedOperation & {
   id: string;

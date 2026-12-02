@@ -26,8 +26,9 @@ const intake = {
     { id: "q-answer", key: "answer", type: "text", required: true, label: { type: "shown", text: { en: "Answer" } }, min_length: null, max_length: null, pattern: null },
     { id: "q-topic", key: "topic", type: "select_one", required: false, label: { type: "hidden" }, options: [{ key: "sales", label: { en: "Sales" } }] },
   ],
-  stages: [{ id: "new", key: "new", changed_email: { type: "off" } }],
+  stages: [{ id: "new", key: "new" }],
   status: { type: "active" },
+  audit: { type: "none" },
   created_at: 1,
   updated_at: 1,
   questions_updated_at: 1,
@@ -200,34 +201,41 @@ test("staff submission work uses exact stage, file, note and deletion routes and
   assert.equal(calls.length, 6);
 });
 
-test("form emails are typed settings: the received email and each stage's email are off or send, and the new-submission alert is off or on with its recipients", async (context) => {
+test("a form names its stages and audit mode, and its emails are message rules that name the form", async (context) => {
   const roleId = "5b7e2c94-1d38-4f60-a9e5-3c8d0f2b6a17";
-  const selection = (email_template_id) => ({ email_template_id, email_address_id: "4b6d8f0a-2e3a-4b7d-9f1c-3e5a7b9d1f2a", from_name: "Shop", reply_to_address_id: "8e0a2c4e-6b7d-4f9a-b1c3-5d7f9b1d3f5a" });
-  const emails = {
-    received: { type: "send", email: selection("3a5c7e9b-1d2f-4a6c-8e0b-2d4f6a8c0e1f") },
-    submission_alert: {
-      type: "on",
-      email: selection("1b3d5f7a-9c2e-4a6b-8d0f-2b4d6f8a0c1e"),
-      recipients: [{ type: "tenant_role", tenant_role_id: roleId, language: "en" }, { type: "email", email: "sales@example.test", language: "bs" }],
-    },
+  const email = {
+    email_address_id: "4b6d8f0a-2e3a-4b7d-9f1c-3e5a7b9d1f2a",
+    from_name: "Shop",
+    reply_to_address_id: "8e0a2c4e-6b7d-4f9a-b1c3-5d7f9b1d3f5a",
+    email_layout_id: "3a5c7e9b-1d2f-4a6c-8e0b-2d4f6a8c0e1f",
+    default_language: "en",
+    content: { en: { subject: "Thanks", preheader: null, html: "<p>Thanks</p>", text: "Thanks" } },
   };
-  const stages = [
-    { id: "new", key: "new", changed_email: { type: "off" } },
-    { id: "won", key: "won", changed_email: { type: "send", email: selection("9c1e3a5b-7d2f-4b6a-8c0e-2a4c6e8a0b1d") } },
-  ];
-  const calls = recordFetch(context, () => ({ ...intake, stages, emails }));
-  const api = admin().forms;
-  const create = { id: FORM_ID, key: "intake", questions: intake.questions, stages, emails };
-  const created = await api.create({ tenant_id: TENANT_ID, ...create });
-  assert.deepEqual(created.emails, emails);
+  const stages = [{ id: "new", key: "new" }, { id: "won", key: "won" }];
+  const audit = { type: "reads_and_writes" };
+  const calls = recordFetch(context, (call) => call.path.endsWith("/forms") || call.path.includes("/forms/") ? { ...intake, stages, audit } : { id: "rule" });
+  const client = admin();
+  const create = { id: FORM_ID, key: "intake", questions: intake.questions, stages, audit };
+  const created = await client.forms.create({ tenant_id: TENANT_ID, ...create });
   assert.deepEqual(created.stages, stages);
-  const silent = { received: { type: "off" }, submission_alert: { type: "off" } };
-  await api.update({ tenant_id: TENANT_ID, id: FORM_ID, expected_updated_at: 1, emails: silent });
+  assert.deepEqual(created.audit, audit);
+  await client.forms.update({ tenant_id: TENANT_ID, id: FORM_ID, expected_updated_at: 1, audit: { type: "none" } });
+  const rules = [
+    { type: "form_submission_created_email", tenant_id: TENANT_ID, form_id: FORM_ID, email },
+    { type: "form_submission_created_alert_email", tenant_id: TENANT_ID, form_id: FORM_ID, recipients: [{ type: "role", role_id: roleId, language: "en" }, { type: "email", email: "sales@example.test", language: "bs" }], email },
+    { type: "form_submission_stage_changed_email", tenant_id: TENANT_ID, form_id: FORM_ID, email },
+  ];
+  const ruleIds = ["1b3d5f7a-9c2e-4a6b-8d0f-2b4d6f8a0c1e", "9c1e3a5b-7d2f-4b6a-8c0e-2a4c6e8a0b1d", "2c4e6a8c-0e1f-4b3d-9f5a-7c9e1b3d5f7a"];
+  for (const [index, type] of rules.entries()) {
+    await client.notification.messageRule.create({ tenant_id: TENANT_ID, id: ruleIds[index], name: type.type, type, status: "active" });
+  }
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${TENANT_ID}/forms`, create],
-    ["PUT", `/v1/tenants/${TENANT_ID}/forms/${FORM_ID}`, { expected_updated_at: 1, emails: silent }],
+    ["PUT", `/v1/tenants/${TENANT_ID}/forms/${FORM_ID}`, { expected_updated_at: 1, audit: { type: "none" } }],
+    ...rules.map((type, index) => ["POST", `/v1/tenants/${TENANT_ID}/message-rules`, { id: ruleIds[index], name: type.type, type, status: "active" }]),
   ]);
-  for (const removed of ["stage_changed", "alert_recipients", "alert", "staff_new_submission", "staff_recipients"]) assert.equal(removed in calls[0].body.emails, false, removed);
+  assert.equal("emails" in calls[0].body, false);
+  for (const stage of calls[0].body.stages) assert.equal("changed_email" in stage, false);
 });
 
 test("a staff submission read carries the email contact the Server derived from its email answer", async (context) => {

@@ -97,7 +97,7 @@ test("staff read Orders by ids alone, a branch's finished booking items not yet 
 
 test("staff read a booking line's reminder outcomes and the products an Order's lines name, and a buyer reads the same products under the Order token", async (context) => {
   const products = [{ type: "found", id: ids.product, key: "milkpal", blocks: [] }, { type: "gone", id: ids.variant }];
-  const calls = recordFetch(context, (call) => call.path.endsWith("/reminders") ? [{ notification_id: ids.line, result: null, sent_at: null }] : products);
+  const calls = recordFetch(context, (call) => call.path.endsWith("/reminders") ? [{ message_rule_id: ids.line, result: null, sent_at: null }] : products);
   const admin = createAdmin({ apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.order;
   await admin.findBookingReminders({ tenant_id: TENANT_ID, order_id: ids.order, order_booking_item_id: ids.line });
   assert.deepEqual(await admin.findProducts({ tenant_id: TENANT_ID, order_id: ids.order, ids: [ids.product, ids.variant] }), products);

@@ -8,9 +8,9 @@ const IDENTITY_ID = '4f0c1d2e-8a6b-4c3d-9e5f-6a7b8c9d0e1f';
 test('A patient export is one GET on the user that answers every part and names what was cut', async context => {
   const calls = [];
   const response = {
-    user: { id: IDENTITY_ID, type: { type: 'tenant_user', logins: [{ type: 'email', email: 'patient@example.test', since: 1_700_000_000_000 }] }, contacts: [{ type: 'confirmed_email', email: 'patient@example.test', language: 'bs' }] },
+    user: { id: IDENTITY_ID, type: { type: 'tenant_user', links: [] }, channels: [{ type: 'email', email: 'patient@example.test', language: 'en', since: 1_700_000_000_000 }], contacts: [{ type: 'confirmed_email', email: 'patient@example.test', language: 'bs' }] },
     company_memberships: [{ company_id: 'company', company_name: 'Firma', status: { type: 'active', identity_id: IDENTITY_ID }, role_ids: ['buyer'], created_at: 1, updated_at: 2 }],
-    guarded: [{ id: 'child', name: { first_name: 'Ena', last_name: 'Kovač' }, since: 3 }],
+    guarded: [{ id: 'child', blocks: [{ id: 'name', key: 'name', type: 'text', value: 'Ena Kovač' }], since: 3 }],
     booking_lines: [],
     entries: [{ entry: { id: 'chart' }, files: [{ media_id: 'scan', link: { url: 'https://files.test/scan', expires_at: 300000 } }] }],
     form_submissions: [],

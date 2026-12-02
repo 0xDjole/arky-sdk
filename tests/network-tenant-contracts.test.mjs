@@ -16,6 +16,7 @@ test("a_tenant_create_names_its_network_and_plan", async (context) => {
     languages: ["en"],
     market: { key: "eu", currency: "eur", tax_mode: "inclusive" },
     sales_channel: { key: "web" },
+    location_id: ids.picked,
     location_address: { country: "BA" },
   };
   const client = admin();
@@ -41,29 +42,31 @@ test("network, login and plan changes keep their target and version", async (con
   const network = admin().network;
   const network_id = ids.network;
   const id = ids.picked;
-  const sender = { from_name: "Network", from_address: "sign-in@network.example.test", sign_in_subject: "Your code", sign_in_body: "Code {{code}}" };
-  const memberNotice = { member_login_changed_subject: "Your sign-in changed", member_login_changed_body: "{{email}} now signs you in" };
-  const emailTexts = {
-    type: "on",
-    texts: [{ language: "bs", code_subject: "Vaš kod", code_body: "Kod {{code}}", invite_subject: "Poziv", invite_body: "Kod {{code}}", login_changed_subject: "Prijava promijenjena", login_changed_body: "{{email}}" }],
-  };
-  const smsTexts = { type: "on", sender_name: "Klinika", texts: [{ language: "bs", code_body: "Kod {{code}}", invite_body: "Poziv {{code}}", login_changed_body: "{{number}}" }] };
+  const sender = { from_name: "Network", from_address: "sign-in@network.example.test" };
+  const identity = { members: { type: "isolated" }, users: { type: "isolated" } };
+  const phone_order = [{ type: "viber" }, { type: "whats_app" }, { type: "sms" }];
+  const message_budget = { network_day: { type: "max", count: 5000 }, tenant_day: { type: "unlimited" } };
   await network.find({ limit: 20, cursor: "next" });
   await network.get({ id: network_id });
-  await network.create({ id: network_id, name: "Network", type: { type: "isolated" } });
+  await network.create({ id: network_id, name: "Network", identity });
   await network.update({ id: network_id, expected_updated_at: 3, name: "Network" });
-  await network.update({ id: network_id, expected_updated_at: 14, type: { type: "connected" } });
+  await network.replacePhoneOrder({ id: network_id, expected_updated_at: 14, phone_order });
+  await network.replaceMessageBudget({ id: network_id, expected_updated_at: 15, message_budget });
   await network.provider.find({ network_id, limit: 50 });
   await network.provider.get({ network_id, id });
-  await network.provider.connectResend({ network_id, id, api_key: "re_fixture", ...sender, ...memberNotice, tenant_addresses: { type: "domain", domain: "shops.network.example.test" }, user_texts: emailTexts });
+  await network.provider.connectResend({ network_id, id, api_key: "re_fixture", ...sender, tenant_addresses: { type: "domain", domain: "shops.network.example.test" } });
   await network.provider.replaceResendKey({ network_id, id, expected_updated_at: 4, api_key: "re_next" });
   await network.provider.updateResend({ network_id, id, expected_updated_at: 5, ...sender, tenant_addresses: { type: "off" } });
-  await network.provider.replaceEmailUserTexts({ network_id, id, expected_updated_at: 15, user_texts: { type: "off" } });
   await network.provider.connectStripe({ network_id, id, publishable_key: "pk_test_fixture", secret_key: "rk_test_fixture", webhook_secret: "whsec_fixture" });
   await network.provider.replaceStripeKeys({ network_id, id, expected_updated_at: 6, publishable_key: "pk_test_next", secret_key: "rk_test_next", webhook_secret: "whsec_next" });
-  await network.provider.connectTwilio({ network_id, id, account_sid: `AC${"0".repeat(32)}`, auth_token: "twilio-token", user_texts: smsTexts });
+  await network.provider.connectTwilio({ network_id, id, account_sid: `AC${"0".repeat(32)}`, auth_token: "twilio-token" });
   await network.provider.replaceTwilioAuthToken({ network_id, id, expected_updated_at: 7, auth_token: "twilio-next" });
-  await network.provider.replaceSmsUserTexts({ network_id, id, expected_updated_at: 16, user_texts: { type: "off" } });
+  await network.provider.connectWhatsApp({ network_id, id, phone_number_id: "109876543210", access_token: "wa-token", webhook_secret: "wa-secret" });
+  await network.provider.replaceWhatsAppKeys({ network_id, id, expected_updated_at: 16, access_token: "wa-next", webhook_secret: "wa-secret-next" });
+  await network.provider.connectViber({ network_id, id, sender: "Klinika", api_key: "viber-key", webhook_secret: "viber-secret" });
+  await network.provider.replaceViberKeys({ network_id, id, expected_updated_at: 18, api_key: "viber-next", webhook_secret: "viber-secret-next" });
+  await network.provider.connectTurnstile({ network_id, id, site_key: "0x4AAAAAAA", secret_key: "0x4AAAAAAB" });
+  await network.provider.replaceTurnstileKey({ network_id, id, expected_updated_at: 19, secret_key: "0x4AAAAAAC" });
   await network.provider.connectElevenLabs({ network_id, id, api_key: "el_fixture", region: "eu" });
   await network.provider.setUpElevenLabsAgain({ network_id, id, expected_updated_at: 8 });
   await network.provider.connectAnthropic({ network_id, id, api_key: "sk-ant-fixture" });
@@ -79,20 +82,25 @@ test("network, login and plan changes keep their target and version", async (con
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", "/v1/networks", { limit: "20", cursor: "next" }, null],
     ["GET", path, {}, null],
-    ["POST", "/v1/networks", {}, { id: network_id, name: "Network", type: { type: "isolated" } }],
+    ["POST", "/v1/networks", {}, { id: network_id, name: "Network", identity }],
     ["PATCH", path, {}, { expected_updated_at: 3, name: "Network" }],
-    ["PATCH", path, {}, { expected_updated_at: 14, type: { type: "connected" } }],
+    ["PUT", `${path}/phone-order`, {}, { expected_updated_at: 14, phone_order }],
+    ["PUT", `${path}/message-budget`, {}, { expected_updated_at: 15, message_budget }],
     ["GET", providers, { limit: "50" }, null],
     ["GET", `${providers}/${id}`, {}, null],
-    ["POST", `${providers}/resend`, {}, { id, api_key: "re_fixture", ...sender, ...memberNotice, tenant_addresses: { type: "domain", domain: "shops.network.example.test" }, user_texts: emailTexts }],
+    ["POST", `${providers}/resend`, {}, { id, api_key: "re_fixture", ...sender, tenant_addresses: { type: "domain", domain: "shops.network.example.test" } }],
     ["PUT", `${providers}/${id}/resend-key`, {}, { expected_updated_at: 4, api_key: "re_next" }],
     ["PUT", `${providers}/${id}/resend`, {}, { expected_updated_at: 5, ...sender, tenant_addresses: { type: "off" } }],
-    ["PUT", `${providers}/${id}/email-user-texts`, {}, { expected_updated_at: 15, user_texts: { type: "off" } }],
     ["POST", `${providers}/stripe`, {}, { id, publishable_key: "pk_test_fixture", secret_key: "rk_test_fixture", webhook_secret: "whsec_fixture" }],
     ["PUT", `${providers}/${id}/stripe-keys`, {}, { expected_updated_at: 6, publishable_key: "pk_test_next", secret_key: "rk_test_next", webhook_secret: "whsec_next" }],
-    ["POST", `${providers}/twilio`, {}, { id, account_sid: `AC${"0".repeat(32)}`, auth_token: "twilio-token", user_texts: smsTexts }],
+    ["POST", `${providers}/twilio`, {}, { id, account_sid: `AC${"0".repeat(32)}`, auth_token: "twilio-token" }],
     ["PUT", `${providers}/${id}/twilio-auth-token`, {}, { expected_updated_at: 7, auth_token: "twilio-next" }],
-    ["PUT", `${providers}/${id}/sms-user-texts`, {}, { expected_updated_at: 16, user_texts: { type: "off" } }],
+    ["POST", `${providers}/whatsapp`, {}, { id, phone_number_id: "109876543210", access_token: "wa-token", webhook_secret: "wa-secret" }],
+    ["PUT", `${providers}/${id}/whatsapp-keys`, {}, { expected_updated_at: 16, access_token: "wa-next", webhook_secret: "wa-secret-next" }],
+    ["POST", `${providers}/viber`, {}, { id, sender: "Klinika", api_key: "viber-key", webhook_secret: "viber-secret" }],
+    ["PUT", `${providers}/${id}/viber-keys`, {}, { expected_updated_at: 18, api_key: "viber-next", webhook_secret: "viber-secret-next" }],
+    ["POST", `${providers}/turnstile`, {}, { id, site_key: "0x4AAAAAAA", secret_key: "0x4AAAAAAB" }],
+    ["PUT", `${providers}/${id}/turnstile-key`, {}, { expected_updated_at: 19, secret_key: "0x4AAAAAAC" }],
     ["POST", `${providers}/elevenlabs`, {}, { id, api_key: "el_fixture", region: "eu" }],
     ["POST", `${providers}/${id}/elevenlabs-setup`, {}, { expected_updated_at: 8 }],
     ["POST", `${providers}/anthropic`, {}, { id, api_key: "sk-ant-fixture" }],
@@ -105,11 +113,12 @@ test("network, login and plan changes keep their target and version", async (con
     ["DELETE", path, { expected_updated_at: "13" }, null],
   ]);
   for (const removed of ["stripe", "email"]) assert.equal(removed in network, false, removed);
-  for (const connect of ["connectResend", "connectStripe", "connectTwilio", "connectElevenLabs", "connectAnthropic"]) {
+  for (const removed of ["replaceEmailUserTexts", "replaceSmsUserTexts"]) assert.equal(removed in network.provider, false, removed);
+  for (const connect of ["connectResend", "connectStripe", "connectTwilio", "connectElevenLabs", "connectAnthropic", "connectWhatsApp", "connectViber", "connectTurnstile"]) {
     await assert.rejects(async () => network.provider[connect]({ network_id, id: "login" }), TypeError);
   }
-  await assert.rejects(async () => network.create({ id: "network", name: "Network", type: { type: "isolated" } }), TypeError);
-  assert.equal(calls.length, 26);
+  await assert.rejects(async () => network.create({ id: "network", name: "Network", identity }), TypeError);
+  assert.equal(calls.length, 31);
 });
 
 test("tenant children, wipes and subscription actions send only their own inputs", async (context) => {
@@ -168,7 +177,7 @@ test("network sign-in requires the exact network before sending its code request
   assert.equal(calls.length, 1);
 });
 
-test("billing and network email webhook inspection retains the network and its login on reads and resolutions", async (context) => {
+test("billing and network email provider events keep the network and its login on reads and resolutions", async (context) => {
   const calls = recordFetch(context, () => ({ id: ids.picked }));
   const platform = admin().platform;
   const network_provider_id = ids.plan;
@@ -178,15 +187,15 @@ test("billing and network email webhook inspection retains the network and its l
   await platform.resendEvent.resolve({ network_id: ids.network, network_provider_id, id: ids.picked, expected_updated_at: 3, resolution: "ignore", reason: "Reviewed" });
   await platform.resendEvent.resolve({ network_id: ids.network, network_provider_id, id: ids.picked, expected_updated_at: 4, resolution: "apply" });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["GET", "/v1/platform/incoming-webhooks/stripe-billing", { network_id: ids.network, network_provider_id, status: "review", limit: "20", cursor: "billing" }, null],
-    ["POST", `/v1/platform/incoming-webhooks/stripe-billing/${ids.picked}/resolve`, {}, { network_id: ids.network, network_provider_id, expected_updated_at: 2, resolution: "apply" }],
-    ["GET", "/v1/platform/incoming-webhooks/resend", { network_id: ids.network, network_provider_id, status: "unmatched", limit: "10", cursor: "email" }, null],
-    ["POST", `/v1/platform/incoming-webhooks/resend/${ids.picked}/resolve`, {}, { network_id: ids.network, network_provider_id, expected_updated_at: 3, resolution: "ignore", reason: "Reviewed" }],
-    ["POST", `/v1/platform/incoming-webhooks/resend/${ids.picked}/resolve`, {}, { network_id: ids.network, network_provider_id, expected_updated_at: 4, resolution: "apply" }],
+    ["GET", "/v1/platform/provider-events/stripe-billing", { network_id: ids.network, network_provider_id, status: "review", limit: "20", cursor: "billing" }, null],
+    ["POST", `/v1/platform/provider-events/stripe-billing/${ids.picked}/resolve`, {}, { network_id: ids.network, network_provider_id, expected_updated_at: 2, resolution: "apply" }],
+    ["GET", "/v1/platform/provider-events/resend", { network_id: ids.network, network_provider_id, status: "unmatched", limit: "10", cursor: "email" }, null],
+    ["POST", `/v1/platform/provider-events/resend/${ids.picked}/resolve`, {}, { network_id: ids.network, network_provider_id, expected_updated_at: 3, resolution: "ignore", reason: "Reviewed" }],
+    ["POST", `/v1/platform/provider-events/resend/${ids.picked}/resolve`, {}, { network_id: ids.network, network_provider_id, expected_updated_at: 4, resolution: "apply" }],
   ]);
 });
 
-test("a network's SMS reports are posts a platform Admin lists by the network's Twilio login and resolves by version", async (context) => {
+test("a network's phone reports are provider events a platform Admin lists by the network's login and resolves by version", async (context) => {
   const post = {
     id: ids.picked,
     provider_event_id: "SM1:delivered",
@@ -198,14 +207,15 @@ test("a network's SMS reports are posts a platform Admin lists by the network's 
   const calls = recordFetch(context, (call) => (call.method === "GET" ? { items: [post], cursor: null } : post));
   const platform = admin().platform;
   const network_provider_id = ids.plan;
-  assert.deepEqual(await platform.networkSmsPost.find({ network_id: ids.network, network_provider_id, status: "review", limit: 25, cursor: "sms" }), { items: [post], cursor: null });
-  assert.deepEqual(await platform.networkSmsPost.resolve({ network_id: ids.network, network_provider_id, id: ids.picked, expected_updated_at: 2, resolution: "ignore", reason: "Reviewed" }), post);
-  await platform.networkSmsPost.resolve({ network_id: ids.network, network_provider_id, id: ids.picked, expected_updated_at: 3, resolution: "apply" });
+  assert.deepEqual(await platform.networkProviderEvent.find({ network_id: ids.network, network_provider_id, status: "review", limit: 25, cursor: "sms" }), { items: [post], cursor: null });
+  assert.deepEqual(await platform.networkProviderEvent.resolve({ network_id: ids.network, network_provider_id, id: ids.picked, expected_updated_at: 2, resolution: "ignore", reason: "Reviewed" }), post);
+  await platform.networkProviderEvent.resolve({ network_id: ids.network, network_provider_id, id: ids.picked, expected_updated_at: 3, resolution: "apply" });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["GET", "/v1/platform/incoming-webhooks/twilio", { network_id: ids.network, network_provider_id, status: "review", limit: "25", cursor: "sms" }, null],
-    ["POST", `/v1/platform/incoming-webhooks/twilio/${ids.picked}/resolve`, {}, { network_id: ids.network, network_provider_id, expected_updated_at: 2, resolution: "ignore", reason: "Reviewed" }],
-    ["POST", `/v1/platform/incoming-webhooks/twilio/${ids.picked}/resolve`, {}, { network_id: ids.network, network_provider_id, expected_updated_at: 3, resolution: "apply" }],
+    ["GET", "/v1/platform/provider-events/network", { network_id: ids.network, network_provider_id, status: "review", limit: "25", cursor: "sms" }, null],
+    ["POST", `/v1/platform/provider-events/network/${ids.picked}/resolve`, {}, { network_id: ids.network, network_provider_id, expected_updated_at: 2, resolution: "ignore", reason: "Reviewed" }],
+    ["POST", `/v1/platform/provider-events/network/${ids.picked}/resolve`, {}, { network_id: ids.network, network_provider_id, expected_updated_at: 3, resolution: "apply" }],
   ]);
+  assert.equal("networkSmsPost" in platform, false);
 });
 
 test("a network's tenants page by the network with the opaque continuation", async (context) => {
@@ -259,17 +269,44 @@ test("a network sorts its tenants by one usage number of a named month, most fir
   }
 });
 
-test("network roles, members and tenant agreements keep their network, target and version", async (context) => {
+test("a network reads its clinics' usage of a named month with SMS, email and calls by login and Viber and WhatsApp apart", async (context) => {
+  const byLogin = (tenant, network) => ({ tenant, network });
+  const clinic = {
+    tenant_id: ids.tenant,
+    sms_by_login: byLogin(12, 30),
+    viber_messages: 44,
+    whats_app_messages: 18,
+    emails_by_login: byLogin(250, 40),
+    call_seconds_by_login: byLogin(3_600, 0),
+    budget_day: "2026-11-30",
+    budget_day_messages: 7,
+  };
+  const usage = {
+    network_id: ids.network,
+    month: "2026-11",
+    message_budget: { network_day: { type: "max", count: 5000 }, tenant_day: { type: "unlimited" } },
+    budget_day: "2026-11-30",
+    budget_day_messages: 120,
+    tenants: [clinic, { ...clinic, tenant_id: ids.otherTenant }],
+  };
+  const calls = recordFetch(context, () => usage);
+  assert.deepEqual(await admin().network.getUsage({ network_id: ids.network, month: "2026-11", ids: [ids.tenant, ids.otherTenant] }), usage);
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
+    ["GET", `/v1/networks/${ids.network}/usage`, { month: "2026-11", ids: JSON.stringify([ids.tenant, ids.otherTenant]) }, null],
+  ]);
+});
+
+test("network roles and members keep their network, target and version", async (context) => {
   const calls = recordFetch(context, () => ({ id: ids.picked }));
   const client = admin();
   const network = client.network;
   const network_id = ids.network;
   const id = ids.picked;
-  const permissions = [{ type: "network_tenants", network_id, action: "write" }, { type: "network_logins", network_id }];
+  const permissions = [{ type: "tenants", action: "write" }, { type: "logins" }];
   await network.role.find({ network_id, limit: 20, cursor: "roles" });
   await network.role.get({ network_id, id });
   await network.role.create({ network_id, id, key: "desk", permissions });
-  await network.role.update({ network_id, id, expected_updated_at: 2, key: "desk", permissions: [{ type: "network_admin", network_id }] });
+  await network.role.update({ network_id, id, expected_updated_at: 2, key: "desk", permissions: [{ type: "admin" }] });
   await network.role.delete({ network_id, id, expected_updated_at: 3 });
   await network.member.find({ network_id, limit: 10, cursor: "members" });
   await network.member.invite({ network_id, id, contact: { email: "team@example.test", language: "bs" }, role_ids: [ids.plan] });
@@ -279,14 +316,12 @@ test("network roles, members and tenant agreements keep their network, target an
   await network.member.resetSecondFactor({ network_id, id });
   await network.member.getOwn({ network_id });
   await network.member.acceptInvite({ network_id, expected_updated_at: 7 });
-  await network.tenant.getAgreement({ network_id, tenant_id: ids.tenant });
-  await client.tenant.agreement.get({ tenant_id: ids.tenant });
   const path = `/v1/networks/${network_id}`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", `${path}/roles`, { limit: "20", cursor: "roles" }, null],
     ["GET", `${path}/roles/${id}`, {}, null],
     ["POST", `${path}/roles`, {}, { id, key: "desk", permissions }],
-    ["PUT", `${path}/roles/${id}`, {}, { expected_updated_at: 2, key: "desk", permissions: [{ type: "network_admin", network_id }] }],
+    ["PUT", `${path}/roles/${id}`, {}, { expected_updated_at: 2, key: "desk", permissions: [{ type: "admin" }] }],
     ["DELETE", `${path}/roles/${id}`, { expected_updated_at: "3" }, null],
     ["GET", `${path}/members`, { limit: "10", cursor: "members" }, null],
     ["POST", `${path}/members`, {}, { id, contact: { email: "team@example.test", language: "bs" }, role_ids: [ids.plan] }],
@@ -296,32 +331,12 @@ test("network roles, members and tenant agreements keep their network, target an
     ["POST", `${path}/members/${id}/second-factor/reset`, {}, null],
     ["GET", `${path}/membership`, {}, null],
     ["POST", `${path}/membership/accept`, {}, { expected_updated_at: 7 }],
-    ["GET", `${path}/tenants/${ids.tenant}/agreement`, {}, null],
-    ["GET", `/v1/tenants/${ids.tenant}/agreement`, {}, null],
   ]);
   await assert.rejects(async () => network.role.create({ network_id, id: "role", key: "desk", permissions }), TypeError);
   await assert.rejects(async () => network.member.invite({ network_id, id: "member", contact: { email: "a@example.test", language: "en" }, role_ids: [] }), TypeError);
-  await assert.rejects(async () => network.tenant.getAgreement({ network_id, tenant_id: "tenant" }), TypeError);
-  assert.equal(calls.length, 15);
-});
-
-test("a live tenant create carries the network's agreement only when it is given", async (context) => {
-  const calls = recordFetch(context, (call) => ({ id: call.body.id }));
-  const input = {
-    id: ids.tenant,
-    name: "Clinic",
-    timezone: "Europe/Sarajevo",
-    languages: ["bs"],
-    market: { key: "ba", currency: "bam", tax_mode: "inclusive" },
-    sales_channel: { key: "web" },
-    location_address: { country: "BA" },
-    type: { type: "live", network_id: ids.network, plan: { type: "free", plan_id: ids.plan }, owner: { type: "caller" } },
-  };
-  const client = admin();
-  await client.tenant.create({ ...input, agreement: { id: ids.picked, document: "Processing agreement v1" } });
-  await client.tenant.create(input);
-  assert.deepEqual(calls[0].body.agreement, { id: ids.picked, document: "Processing agreement v1" });
-  assert.equal("agreement" in calls[1].body, false);
+  assert.equal("getAgreement" in network.tenant, false);
+  assert.equal("agreement" in client.tenant, false);
+  assert.equal(calls.length, 13);
 });
 
 test("a tenant's suspension and its lifting send only the reason and the version they read", async (context) => {
@@ -354,7 +369,6 @@ test("a network's clinic read names its network and clinic and answers the count
     owner_email: "owner@clinic.example.test",
     city: "Sarajevo",
     counts: { members: 5, users: 120 },
-    default_location_id: ids.otherCompanyLocation,
   };
   const calls = recordFetch(context, () => clinic);
   const tenants = admin().network.tenant;
@@ -367,18 +381,29 @@ test("a network's clinic read names its network and clinic and answers the count
   assert.equal(calls.length, 1);
 });
 
-test("a network names a tenant's owner by email, and a tenant names its default branch, each under the version it read", async (context) => {
+test("a network names a tenant's owner by email under the version it read", async (context) => {
   const calls = recordFetch(context, () => ({ id: ids.tenant }));
   const api = admin();
-  const branch = "2b4d6f8a-0c1e-4a3b-9d5f-7b9d1f3a5c7e";
   await api.network.tenant.nameOwner({ network_id: ids.network, tenant_id: ids.tenant, email: "owner@clinic.example.test", language: "bs", expected_updated_at: 5 });
-  await api.tenant.nameDefaultLocation({ id: ids.tenant, tenant_location_id: branch, expected_updated_at: 6 });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["PUT", `/v1/networks/${ids.network}/tenants/${ids.tenant}/owner`, {}, { email: "owner@clinic.example.test", language: "bs", expected_updated_at: 5 }],
-    ["PUT", `/v1/tenants/${ids.tenant}/default-location`, {}, { tenant_location_id: branch, expected_updated_at: 6 }],
   ]);
   await assert.rejects(async () => api.network.tenant.nameOwner({ network_id: ids.network, tenant_id: "tenant", email: "owner@clinic.example.test", language: "bs", expected_updated_at: 5 }), TypeError);
-  await assert.rejects(async () => api.tenant.nameDefaultLocation({ id: ids.tenant, tenant_location_id: "branch", expected_updated_at: 6 }), TypeError);
+  assert.equal("nameDefaultLocation" in api.tenant, false);
+  assert.equal(calls.length, 1);
+});
+
+test("a network gives its tenant a subdomain or takes it away under the version it read", async (context) => {
+  const calls = recordFetch(context, (call) => ({ id: ids.tenant, subdomain: call.body.subdomain }));
+  const api = admin();
+  const named = await api.network.tenant.setSubdomain({ network_id: ids.network, tenant_id: ids.tenant, expected_updated_at: 6, subdomain: { type: "subdomain", key: "orto" } });
+  assert.deepEqual(named.subdomain, { type: "subdomain", key: "orto" });
+  await api.network.tenant.setSubdomain({ network_id: ids.network, tenant_id: ids.tenant, expected_updated_at: 7, subdomain: { type: "none" } });
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
+    ["PUT", `/v1/networks/${ids.network}/tenants/${ids.tenant}/subdomain`, {}, { expected_updated_at: 6, subdomain: { type: "subdomain", key: "orto" } }],
+    ["PUT", `/v1/networks/${ids.network}/tenants/${ids.tenant}/subdomain`, {}, { expected_updated_at: 7, subdomain: { type: "none" } }],
+  ]);
+  await assert.rejects(async () => api.network.tenant.setSubdomain({ network_id: ids.network, tenant_id: "orto", expected_updated_at: 7, subdomain: { type: "none" } }), TypeError);
   assert.equal(calls.length, 2);
 });
 

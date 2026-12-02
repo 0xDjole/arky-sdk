@@ -26,8 +26,8 @@ import type {
   FindPackageOfferingsParams,
   GetPackageMemberMinimumParams,
   GetPackageMemberParams,
-  GetPackageMemberRevisionParams,
-  FindPackageMemberRevisionPurchaseOrdersParams,
+  GetPackageMemberTermsParams,
+  FindPackageMemberTermsPurchaseOrdersParams,
   GetPackageOfferingByKeyParams,
   GetPackageOfferingParams,
   GetStorefrontPackageOfferingByKeyParams,
@@ -48,9 +48,10 @@ import type {
   PackageMemberMinimum,
   PackageMemberMinimumTransfer,
   PackageMemberProductChoices,
-  PackageMemberRevision,
-  PackageMemberRevisionDetail,
-  PackageMemberRevisionDetailSelf,
+  PackageMemberHistory,
+  PackageMemberHistorySelf,
+  PackageMemberTermsDetail,
+  PackageMemberTermsDetailSelf,
   PackageMemberSelf,
   PackageMemberSelfListItem,
   PackageOffering,
@@ -65,7 +66,8 @@ import type {
   StorefrontGetPackageMemberDeliveryOptionsParams,
   StorefrontGetPackageMemberParams,
   StorefrontGetPackageMemberProductChoicesParams,
-  StorefrontGetPackageMemberRevisionParams,
+  StorefrontFindPackageMemberHistoryParams,
+  StorefrontGetPackageMemberTermsParams,
   StorefrontGetPackageMemberSwitchDeliveryOptionsParams,
   StorefrontPackageMemberActionParams,
   StorefrontPackageOffering,
@@ -73,11 +75,11 @@ import type {
   StorefrontSelectPackageMemberPaymentMethodParams,
   StorefrontSkipNextPackageMemberRenewalParams,
   StorefrontSwitchPackageMemberParams,
-  StorefrontWithdrawPackageMemberRevisionParams,
+  StorefrontWithdrawPackageMemberTermsParams,
   SwitchPackageMemberParams,
   TransferPackageMemberMinimumParams,
   UpdatePackageOfferingParams,
-  WithdrawPackageMemberRevisionParams,
+  WithdrawPackageMemberTermsParams,
 } from "../types/packageMember";
 import { requireId } from "../utils/ids";
 import { segment, storefrontBase, tenantPath, tenantRecordPath } from "./paths";
@@ -227,36 +229,36 @@ export const createPackageMemberApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    findRevisions(
+    findHistory(
       params: FindPackageMemberPageParams,
       options?: RequestOptions,
-    ): Promise<PaginatedResponse<PackageMemberRevision>> {
+    ): Promise<PaginatedResponse<PackageMemberHistory>> {
       const { tenant_id, id, ...query } = params;
       return apiConfig.httpClient.get<
-        PaginatedResponse<PackageMemberRevision>
-      >(`${memberPath(tenant_id, id)}/revisions`, {
+        PaginatedResponse<PackageMemberHistory>
+      >(`${memberPath(tenant_id, id)}/history`, {
         ...options,
         params: query,
       });
     },
 
-    getRevision(
-      params: GetPackageMemberRevisionParams,
+    getTerms(
+      params: GetPackageMemberTermsParams,
       options?: RequestOptions,
-    ): Promise<PackageMemberRevisionDetail> {
-      return apiConfig.httpClient.get<PackageMemberRevisionDetail>(
-        `${memberPath(params.tenant_id, params.package_member_id)}/revisions/${segment(params.revision_id)}`,
+    ): Promise<PackageMemberTermsDetail> {
+      return apiConfig.httpClient.get<PackageMemberTermsDetail>(
+        `${memberPath(params.tenant_id, params.package_member_id)}/terms/${segment(params.terms_id)}`,
         options,
       );
     },
 
-    findRevisionPurchaseOrders(
-      params: FindPackageMemberRevisionPurchaseOrdersParams,
+    findTermsPurchaseOrders(
+      params: FindPackageMemberTermsPurchaseOrdersParams,
       options?: RequestOptions,
     ): Promise<PaginatedResponse<Order>> {
-      const { tenant_id, package_member_id, revision_id, ...query } = params;
+      const { tenant_id, package_member_id, terms_id, ...query } = params;
       return apiConfig.httpClient.get<PaginatedResponse<Order>>(
-        `${memberPath(tenant_id, package_member_id)}/revisions/${segment(revision_id)}/purchase-orders`,
+        `${memberPath(tenant_id, package_member_id)}/terms/${segment(terms_id)}/purchase-orders`,
         { ...options, params: query },
       );
     },
@@ -406,13 +408,13 @@ export const createPackageMemberApi = (apiConfig: ApiConfig) => {
       return action<PackageMemberChange>(params, "change-terms", options);
     },
 
-    withdrawRevision(
-      params: WithdrawPackageMemberRevisionParams,
+    withdrawTerms(
+      params: WithdrawPackageMemberTermsParams,
       options?: RequestOptions,
     ): Promise<PackageMemberChange> {
       return action<PackageMemberChange>(
         params,
-        "withdraw-revision",
+        "withdraw-terms",
         options,
       );
     },
@@ -597,13 +599,25 @@ export function createStorefrontPackageApi(
         );
       },
 
-      async getRevision(
-        params: StorefrontGetPackageMemberRevisionParams,
+      async findHistory(
+        params: StorefrontFindPackageMemberHistoryParams,
         options?: RequestOptions,
-      ): Promise<PackageMemberRevisionDetailSelf> {
+      ): Promise<PaginatedResponse<PackageMemberHistorySelf>> {
         await ensureVisitorSession();
-        return httpClient.get<PackageMemberRevisionDetailSelf>(
-          `${memberPath(params.package_member_id)}/revisions/${segment(params.revision_id)}`,
+        const { id, ...query } = params;
+        return httpClient.get<PaginatedResponse<PackageMemberHistorySelf>>(`${memberPath(id)}/history`, {
+          ...options,
+          params: query,
+        });
+      },
+
+      async getTerms(
+        params: StorefrontGetPackageMemberTermsParams,
+        options?: RequestOptions,
+      ): Promise<PackageMemberTermsDetailSelf> {
+        await ensureVisitorSession();
+        return httpClient.get<PackageMemberTermsDetailSelf>(
+          `${memberPath(params.package_member_id)}/terms/${segment(params.terms_id)}`,
           options,
         );
       },
@@ -736,13 +750,13 @@ export function createStorefrontPackageApi(
         );
       },
 
-      withdrawRevision(
-        params: StorefrontWithdrawPackageMemberRevisionParams,
+      withdrawTerms(
+        params: StorefrontWithdrawPackageMemberTermsParams,
         options?: RequestOptions,
       ): Promise<PackageMemberChangeSelf> {
         return action<PackageMemberChangeSelf>(
           params,
-          "withdraw-revision",
+          "withdraw-terms",
           options,
         );
       },

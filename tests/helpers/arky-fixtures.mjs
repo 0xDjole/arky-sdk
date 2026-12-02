@@ -126,12 +126,12 @@ export function userRecord(id = ids.user, overrides = {}) {
     id,
     tenant_id: ids.tenant,
     type: { type: "tenant_anonymous_user" },
-    name: null,
+    channels: [],
     contacts: [],
     addresses: [],
     default_shipping_address_id: null,
     default_billing_address_id: null,
-    profile: [],
+    blocks: [],
     created_at: 1_700_000_000_000,
     updated_at: 1_700_000_000_000,
     ...overrides,
@@ -146,7 +146,8 @@ export function confirmedEmail(email = signedInEmail, language = "en") {
 
 export function signedInUser(id = ids.user, email = signedInEmail, overrides = {}) {
   return userRecord(id, {
-    type: { type: "tenant_user", logins: [{ type: "email", email, since: 1_700_000_000_000 }] },
+    type: { type: "tenant_user", links: [] },
+    channels: [{ type: "email", email, language: "en", since: 1_700_000_000_000 }],
     contacts: [confirmedEmail(email)],
     ...overrides,
   });
@@ -202,14 +203,15 @@ export function sessionResult(identityId = ids.user, session = visitorSession(id
     case "tenant_user_signed_in_by_phone":
       return {
         user: userRecord(identityId, {
-          type: { type: "tenant_user", logins: [{ type: "phone", number: session.number, since: 1_700_000_000_000 }] },
+          type: { type: "tenant_user", links: [] },
+          channels: [{ type: "phone", number: session.number, language: "en", since: 1_700_000_000_000 }],
           contacts: [{ type: "confirmed_phone", number: session.number, language: "en", sms: { type: "off" } }],
         }),
         session,
       };
     case "network_user_tenant_key":
       return {
-        user: userRecord(identityId, { type: { type: "tenant_user", logins: [{ type: "network", since: 1_700_000_000_000 }] } }),
+        user: userRecord(identityId, { type: { type: "tenant_user", links: [{ type: "network", since: 1_700_000_000_000 }] } }),
         session,
       };
     default:
@@ -218,7 +220,7 @@ export function sessionResult(identityId = ids.user, session = visitorSession(id
 }
 
 export function storedSession(identityId = ids.user, session = visitorSession(identityId)) {
-  return JSON.stringify({ version: 6, ...sessionResult(identityId, session), guardian_key: null });
+  return JSON.stringify({ version: 7, ...sessionResult(identityId, session), guardian_key: null });
 }
 
 export class SessionStorage {

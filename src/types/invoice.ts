@@ -415,14 +415,12 @@ export type TenantSellerInvoiceFooter =
   | { type: "text"; text: string };
 
 export interface TenantSeller {
-  id: string;
   tenant_id: string;
   name: string;
   address: PostalAddress;
   tax: TenantSellerTax;
   bank_account: TenantSellerBankAccount;
   invoice_footer: TenantSellerInvoiceFooter;
-  created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
@@ -432,7 +430,7 @@ export interface GetTenantSellerParams {
 
 export interface CreateTenantSellerParams {
   tenant_id: string;
-  id: string;
+  expected_updated_at: EpochMilliseconds;
   name: string;
   address: PostalAddressInput;
   tax: TenantSellerTax;

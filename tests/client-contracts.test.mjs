@@ -43,20 +43,21 @@ test("Admin reads need no Market or Tenant context and invent none", async (cont
   }
 });
 
-test("email and webhook histories use distinct routes and preserve their public delivery states", async (context) => {
-  const email = { id: ids.payment, type: { type: "receipt_resend_email", notification_id: ids.credit, email_address_id: ids.paymentOption, order_id: ids.order }, to: "buyer@example.test", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "waiting" }, created_at: 1, updated_at: 1 };
-  const webhook = { id: ids.credit, tenant_id: tenantId, webhook_id: ids.form, event_id: ids.submission, event_type: "order.created", status: { type: "acknowledged", at: 2 }, created_at: 1, updated_at: 2 };
+test("emails and webhook posts are both outgoing messages, found by type, and keep their public delivery states", async (context) => {
+  const email = { id: ids.payment, type: { type: "order_created_resend_email", message_rule_id: ids.credit, email_address_id: ids.paymentOption, order_id: ids.order }, to: "buyer@example.test", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "waiting" }, created_at: 1, updated_at: 1 };
+  const webhook = { id: ids.credit, type: { type: "webhook", tenant_id: tenantId, message_rule_id: ids.form, event_id: ids.submission, event_type: "order.created" }, to: "https://events.example.test/hook", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "webhook_acknowledged", at: 2 }, created_at: 1, updated_at: 2 };
   const responses = [{ items: [email], cursor: null }, email, { items: [webhook], cursor: null }];
   const calls = recordFetch(context, () => responses.shift());
   const client = admin();
-  assert.deepEqual((await client.notification.outgoingMessage.find({ tenant_id: tenantId, to: email.to, type: "receipt_resend_email", order_id: ids.order, limit: 25 })).items, [email]);
+  assert.deepEqual((await client.notification.outgoingMessage.find({ tenant_id: tenantId, to: email.to, type: "order_created_resend_email", order_id: ids.order, limit: 25 })).items, [email]);
   assert.deepEqual(await client.notification.outgoingMessage.get({ tenant_id: tenantId, id: email.id }), email);
-  assert.deepEqual((await client.notification.outgoingWebhook.find({ tenant_id: tenantId, webhook_id: ids.form })).items, [webhook]);
+  assert.deepEqual((await client.notification.outgoingMessage.find({ tenant_id: tenantId, type: "webhook" })).items, [webhook]);
   assert.deepEqual(calls.map((call) => [call.method, call.href, call.body]), [
-    ["GET", `${baseUrl}/v1/tenants/${tenantId}/outgoing-messages?to=buyer%40example.test&type=receipt_resend_email&order_id=${ids.order}&limit=25`, null],
+    ["GET", `${baseUrl}/v1/tenants/${tenantId}/outgoing-messages?to=buyer%40example.test&type=order_created_resend_email&order_id=${ids.order}&limit=25`, null],
     ["GET", `${baseUrl}/v1/tenants/${tenantId}/outgoing-messages/${email.id}`, null],
-    ["GET", `${baseUrl}/v1/tenants/${tenantId}/outgoing-webhooks?webhook_id=${ids.form}`, null],
+    ["GET", `${baseUrl}/v1/tenants/${tenantId}/outgoing-messages?type=webhook`, null],
   ]);
+  assert.equal("outgoingWebhook" in client.notification, false);
   assert.equal("find" in client.notification, false);
   assert.equal("outgoingEmail" in client.notification, false);
   assert.equal("stop" in client.notification.outgoingMessage, false);
@@ -261,26 +262,27 @@ test("Tenant deletion request names the confirmation and version and answers the
   ]);
 });
 
-test("Tenant locations and webhooks carry app-picked ids and versions; a webhook test answers its notification", async (context) => {
+test("Tenant locations and webhook rules carry app-picked ids and versions; a webhook rule's test answers its outgoing post", async (context) => {
   const address = { street1: "1 Contract Way", city: "Sarajevo", postal_code: "71000", country: "BA" };
   const calls = recordFetch(context, () => ({}));
   const client = admin();
   await client.tenant.location.create({ tenant_id: tenantId, id: ids.companyLocation, key: "main", address, timezone: "Europe/Sarajevo" });
   await client.tenant.location.update({ tenant_id: tenantId, id: ids.companyLocation, expected_updated_at: 4, status: { type: "archived" } });
   await client.tenant.location.delete({ tenant_id: tenantId, id: ids.companyLocation, expected_updated_at: 5 });
-  const webhook = { id: ids.form, url: "https://events.example.test/hook", events: [{ type: "user.archived" }, { type: "form_submission.created", forms: { form_ids: [ids.form, ids.submission] } }, { type: "package_member.activated" }], headers: {}, secret: "s".repeat(32), status: { type: "disabled" } };
-  await client.tenant.webhook.create({ tenant_id: tenantId, ...webhook });
-  await client.tenant.webhook.update({ tenant_id: tenantId, id: ids.form, expected_updated_at: 6, status: { type: "active" } });
-  await client.tenant.webhook.test({ tenant_id: tenantId, id: ids.submission, webhook_id: ids.form });
+  const webhook = { type: "webhook", tenant_id: tenantId, url: "https://events.example.test/hook", events: [{ type: "user.updated" }, { type: "form_submission.created", forms: { form_ids: [ids.form, ids.submission] } }, { type: "package_member.activated" }], headers: {}, secret: "s".repeat(32) };
+  await client.notification.messageRule.create({ tenant_id: tenantId, id: ids.form, name: "Events", type: webhook, status: "paused" });
+  await client.notification.messageRule.update({ tenant_id: tenantId, id: ids.form, expected_updated_at: 6, name: "Events", type: webhook, status: "active" });
+  await client.notification.messageRule.test({ tenant_id: tenantId, message_rule_id: ids.form, id: ids.submission, language: "en", wording: "main" });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.body]), [
     ["POST", `/v1/tenants/${tenantId}/locations`, {}, { id: ids.companyLocation, key: "main", address, timezone: "Europe/Sarajevo" }],
     ["PUT", `/v1/tenants/${tenantId}/locations/${ids.companyLocation}`, {}, { expected_updated_at: 4, status: { type: "archived" } }],
     ["DELETE", `/v1/tenants/${tenantId}/locations/${ids.companyLocation}`, { expected_updated_at: "5" }, null],
-    ["POST", `/v1/tenants/${tenantId}/webhooks`, {}, webhook],
-    ["PUT", `/v1/tenants/${tenantId}/webhooks/${ids.form}`, {}, { expected_updated_at: 6, status: { type: "active" } }],
-    ["POST", `/v1/tenants/${tenantId}/outgoing-webhooks/test`, {}, { id: ids.submission, webhook_id: ids.form }],
+    ["POST", `/v1/tenants/${tenantId}/message-rules`, {}, { id: ids.form, name: "Events", type: webhook, status: "paused" }],
+    ["PUT", `/v1/tenants/${tenantId}/message-rules/${ids.form}`, {}, { expected_updated_at: 6, name: "Events", type: webhook, status: "active" }],
+    ["POST", `/v1/tenants/${tenantId}/message-rules/${ids.form}/test`, {}, { id: ids.submission, language: "en", wording: "main" }],
   ]);
-  await assert.rejects(async () => client.tenant.webhook.test({ tenant_id: tenantId, id: "test-1", webhook_id: ids.form }), TypeError);
+  await assert.rejects(async () => client.notification.messageRule.test({ tenant_id: tenantId, message_rule_id: ids.form, id: "test-1", language: "en", wording: "main" }), TypeError);
+  assert.equal("webhook" in client.tenant, false);
   assert.equal(calls.length, 6);
 });
 
@@ -451,7 +453,7 @@ test("storefront money helpers preserve exact zero, need an explicit locale and 
 test("SDK_VERSION equals the package version", async () => {
   const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   assert.equal(SDK_VERSION, packageJson.version);
-  assert.equal(SDK_VERSION, "0.26.148");
+  assert.equal(SDK_VERSION, "0.26.153");
 });
 
 test("recursive storefront declarations never degrade to any", async () => {

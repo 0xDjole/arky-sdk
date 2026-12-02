@@ -1,6 +1,8 @@
 import type {
+  CartConfirmationProof,
   CheckoutAcceptance,
   CheckoutCartOnAccountInput,
+  CheckoutCartParams,
   CheckoutCartOnAccountParams,
   CheckoutPaymentChoice,
   Company,
@@ -29,7 +31,11 @@ type Location = Admin["companies"]["location"];
 export type OnAccountContracts = [
   Assert<Equal<CheckoutCartOnAccountParams, Public.CheckoutCartOnAccountParams>>,
   Assert<Equal<SetCompanyPurchasingParams, Public.SetCompanyPurchasingParams>>,
-  Assert<Equal<keyof CheckoutCartOnAccountParams, "tenant_id" | "order_id" | "order_token" | "cart_id" | "expected_updated_at" | "presentation_digest" | "language" | "contact_email" | "contact_name" | "payment_option_id" | "terms" | "reason">>,
+  Assert<Equal<keyof CheckoutCartOnAccountParams, "tenant_id" | "order_id" | "order_token" | "cart_id" | "expected_updated_at" | "presentation_digest" | "language" | "contact_email" | "contact_name" | "payment_option_id" | "terms" | "reason" | "cashier_name" | "confirmation">>,
+  Assert<Equal<Required<CheckoutCartOnAccountParams, "confirmation">, false>>,
+  Assert<Equal<CheckoutCartOnAccountParams["confirmation"], CartConfirmationProof | null | undefined>>,
+  Assert<Equal<Required<CheckoutCartParams, "confirmation">, false>>,
+  Assert<Equal<CheckoutCartParams["confirmation"], CartConfirmationProof | null | undefined>>,
   Assert<Equal<Required<CheckoutCartOnAccountParams, "contact_name">, false>>,
   Assert<Equal<CheckoutCartOnAccountParams["contact_name"], { first_name: string; last_name: string } | null | undefined>>,
   Assert<Equal<CheckoutCartOnAccountInput, Omit<CheckoutCartOnAccountParams, "tenant_id">>>,

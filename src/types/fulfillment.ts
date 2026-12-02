@@ -36,11 +36,9 @@ export interface RoutingRule {
 }
 
 export interface FulfillmentRouting {
-  id: string;
   tenant_id: string;
   rules: RoutingRule[];
   otherwise: RoutingTarget;
-  created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
@@ -51,7 +49,7 @@ export interface FulfillmentUnitSpan {
 
 export type FulfillmentJobLineSource =
   | { type: "order_product"; order_product_line_item_id: string; order_unit_spans: UnitSpan[] }
-  | { type: "rental_issue"; rental_id: string; package_member_revision_id: string; quantity: number };
+  | { type: "rental_issue"; rental_id: string; package_member_terms_id: string; quantity: number };
 
 export interface FulfillmentJobLine {
   id: string;
@@ -269,6 +267,7 @@ export interface RecordPickupCashParams {
   fiscal_device_id: string | null;
   money: Money;
   reference: string | null;
+  cashier_name?: string | null;
 }
 
 export interface PickupCash {
@@ -334,6 +333,7 @@ export interface ActOnFulfillmentParams extends GetFulfillmentParams {
   expected_updated_at: EpochMilliseconds;
   command: FulfillmentCommand;
   fiscal_device_id: string | null;
+  cashier_name?: string | null;
 }
 
 export interface UpdateFulfillmentTrackingParams extends GetFulfillmentParams {

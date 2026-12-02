@@ -62,22 +62,20 @@ const definitions = [
       company_id: selectedTenantId,
       key: "purchaser",
       permissions: [
-        { type: "company_place_orders", tenant_id: selectedTenantId, company_id: selectedTenantId, filters: [] },
-        { type: "company_digital_products", tenant_id: selectedTenantId, company_id: selectedTenantId, filters: [{ type: "at_locations", company_location_ids: [otherId] }] },
-        { type: "company_join_packages", tenant_id: selectedTenantId, company_id: selectedTenantId, filters: [] },
-        { type: "company_packages", tenant_id: selectedTenantId, company_id: selectedTenantId, action: "read", filters: [{ type: "own" }] },
+        { type: "place_orders", filters: [] },
+        { type: "digital_products", filters: [{ type: "at_locations", company_location_ids: [otherId] }] },
+        { type: "join_packages", filters: [] },
+        { type: "packages", action: "read", filters: [{ type: "own" }] },
       ],
     },
     response: {
-      permissions: [
-        { id: otherId, role_id: id, type: { type: "company_place_orders", tenant_id: selectedTenantId, company_id: selectedTenantId, filters: [] }, created_at: now },
-      ],
+      permissions: [{ type: "place_orders", filters: [] }],
     },
     update: {
       company_id: selectedTenantId,
       permissions: [
-        { type: "company_profile", tenant_id: selectedTenantId, company_id: selectedTenantId },
-        { type: "company_packages", tenant_id: selectedTenantId, company_id: selectedTenantId, action: "write", filters: [] },
+        { type: "profile" },
+        { type: "packages", action: "write", filters: [] },
       ],
     },
     scope: { company_id: selectedTenantId },
@@ -342,9 +340,9 @@ test("a buyer reads their company access as the permissions of their roles, thei
   const access = {
     company: { type: "company", id: selectedTenantId, tenant_id: tenantId, name: "Buyer", contact: { email: "members@example.test", language: "en" }, tax: { type: "standard", registrations: [{ country: "BA", region: null, identifier: "4200000000000", status: { type: "rejected", rejected_at: now } }] }, purchasing: standardCheckout, status: { type: "active" }, access: "write", created_at: now, updated_at: now },
     permissions: [
-      { type: "company_place_orders", tenant_id: tenantId, company_id: selectedTenantId, filters: [] },
-      { type: "company_orders", tenant_id: tenantId, company_id: selectedTenantId, filters: [{ type: "at_locations", company_location_ids: [otherId] }] },
-      { type: "company_packages", tenant_id: tenantId, company_id: selectedTenantId, action: "write", filters: [{ type: "at_locations", company_location_ids: [otherId] }] },
+      { type: "place_orders", filters: [] },
+      { type: "orders", filters: [{ type: "at_locations", company_location_ids: [otherId] }] },
+      { type: "packages", action: "write", filters: [{ type: "at_locations", company_location_ids: [otherId] }] },
     ],
   };
   const calls = [];

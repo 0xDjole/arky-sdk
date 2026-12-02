@@ -1,5 +1,4 @@
 import { ArkyError } from "./apiError";
-import type { AlertRecipient, Email } from "./notification";
 import type { CalendarDate, EpochMilliseconds } from "./time";
 import type { PermissionAction } from "./permission";
 import type {
@@ -42,33 +41,23 @@ export type FormQuestion =
 
 export type FormQuestionType = FormQuestion["type"];
 
-export type FormEmailSetting = { type: "off" } | { type: "send"; email: Email };
-
-export type FormSubmissionAlert =
-  | { type: "off" }
-  | { type: "on"; email: Email; recipients: AlertRecipient[] };
-
 export interface FormStage {
   id: string;
   key: string;
-  changed_email: FormEmailSetting;
 }
 
 export type FormStatus = { type: "active" } | { type: "draft" } | { type: "closed" };
 
-export interface FormEmails {
-  received: FormEmailSetting;
-  submission_alert: FormSubmissionAlert;
-}
+export type FormAudit = { type: "none" } | { type: "reads" } | { type: "writes" } | { type: "reads_and_writes" };
 
 export interface Form {
   id: string;
   tenant_id: string;
   key: string;
-  emails: FormEmails;
   questions: FormQuestion[];
   stages: FormStage[];
   status: FormStatus;
+  audit: FormAudit;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
   questions_updated_at: EpochMilliseconds;
@@ -233,16 +222,15 @@ export interface GetFormByKeyParams {
 }
 
 export interface CreateFormParams {
-  emails?: FormEmails;
   tenant_id: string;
   id: string;
   key: string;
   questions: FormQuestion[];
   stages?: FormStage[];
+  audit?: FormAudit;
 }
 
 export interface UpdateFormParams {
-  emails?: FormEmails;
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
@@ -250,6 +238,7 @@ export interface UpdateFormParams {
   questions?: FormQuestion[];
   stages?: FormStage[];
   status?: FormStatus;
+  audit?: FormAudit;
 }
 
 export interface DeleteFormParams {

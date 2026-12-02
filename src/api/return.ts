@@ -95,7 +95,7 @@ export const createReturnApi = (apiConfig: ApiConfig) => {
       requireId(params.id, "credit");
       return apiConfig.httpClient.post<OrderCredit>(
         `${returnPath(params.tenant_id, params.return_id)}/credit`,
-        { id: params.id, expected_updated_at: params.expected_updated_at },
+        { id: params.id, expected_updated_at: params.expected_updated_at, ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}) },
         options,
       );
     },

@@ -218,6 +218,7 @@ export interface CopyFiscalReceiptParams {
   tenant_id: string;
   fiscal_receipt_id: string;
   id: string;
+  cashier_name: string;
 }
 
 export type FiscalCorrectionFollowUp = { type: "receipt_again" } | { type: "wait_for_money" };
@@ -228,6 +229,7 @@ export interface CorrectFiscalReceiptParams {
   id: string;
   reason: string;
   then: FiscalCorrectionFollowUp;
+  cashier_name: string;
 }
 
 export type FiscalReceiptSettlement =
@@ -250,6 +252,7 @@ export interface IssueFiscalReceiptsParams {
   tenant_id: string;
   order_id: string;
   fiscal_device_id: string;
+  cashier_name: string;
 }
 
 export type TaxCoreInvoiceType = "Normal" | "Advance" | "Copy";

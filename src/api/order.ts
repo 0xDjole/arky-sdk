@@ -125,7 +125,7 @@ export const createOrderApi = (apiConfig: ApiConfig) => {
       if (typeof params.notify_user !== "boolean") throw new TypeError("Cancellation requires an explicit user email choice");
       return apiConfig.httpClient.post<Order>(
         `${orderPath(params.tenant_id, params.order_id)}/cancel`,
-        { expected_updated_at: params.expected_updated_at, notify_user: params.notify_user },
+        { expected_updated_at: params.expected_updated_at, notify_user: params.notify_user, ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}) },
         options,
       );
     },
@@ -135,7 +135,13 @@ export const createOrderApi = (apiConfig: ApiConfig) => {
       if (typeof params.notify_user !== "boolean") throw new TypeError("Cancellation requires an explicit user email choice");
       return apiConfig.httpClient.post<Order>(
         `${orderPath(params.tenant_id, params.order_id)}/product-items/${segment(params.line_item_id)}/cancel`,
-        { credit_id: params.credit_id, expected_updated_at: params.expected_updated_at, notify_user: params.notify_user, units: params.units },
+        {
+          credit_id: params.credit_id,
+          expected_updated_at: params.expected_updated_at,
+          notify_user: params.notify_user,
+          units: params.units,
+          ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
+        },
         options,
       );
     },
@@ -148,6 +154,7 @@ export const createOrderApi = (apiConfig: ApiConfig) => {
           credit_id: params.credit_id,
           expected_updated_at: params.expected_updated_at,
           notify_user: params.notify_user,
+          ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
         },
         options,
       );
@@ -174,6 +181,7 @@ export const createOrderApi = (apiConfig: ApiConfig) => {
           credit_id: params.credit_id,
           expected_updated_at: params.expected_updated_at,
           notify_user: params.notify_user,
+          ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
         },
         options,
       );
@@ -212,7 +220,7 @@ export const createOrderApi = (apiConfig: ApiConfig) => {
       requireId(params.credit_id, "credit");
       return apiConfig.httpClient.post<Order>(
         bookingItemPath(params.tenant_id, params.order_id, params.order_booking_item_id, `add-ons/${segment(params.booked_add_on_id)}/take-off`),
-        { credit_id: params.credit_id, expected_updated_at: params.expected_updated_at },
+        { credit_id: params.credit_id, expected_updated_at: params.expected_updated_at, ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}) },
         options,
       );
     },
@@ -227,7 +235,7 @@ export const createOrderApi = (apiConfig: ApiConfig) => {
       };
       const body =
         params.step === "attended" || params.step === "no_show"
-          ? { expected_updated_at: params.expected_updated_at, fiscal_device_id: params.fiscal_device_id }
+          ? { expected_updated_at: params.expected_updated_at, fiscal_device_id: params.fiscal_device_id, ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}) }
           : { expected_updated_at: params.expected_updated_at };
       return apiConfig.httpClient.post<Order>(
         bookingItemPath(params.tenant_id, params.order_id, params.order_booking_item_id, verbs[params.step]),

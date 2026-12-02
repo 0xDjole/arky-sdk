@@ -23,7 +23,7 @@ if (signedIn) {
   if (me) {
     await arky.user.updateMe({
       expected_updated_at: me.user.updated_at,
-      profile: [{ id: crypto.randomUUID(), key: "first_name", type: "text", value: "Ana" }],
+      blocks: [{ id: crypto.randomUUID(), key: "first_name", type: "text", value: "Ana" }],
     });
   }
 

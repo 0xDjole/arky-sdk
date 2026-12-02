@@ -120,11 +120,10 @@ export const createTenantSellerApi = (apiConfig: ApiConfig) => ({
   },
 
   create(params: CreateTenantSellerParams, options?: RequestOptions): Promise<TenantSeller> {
-    requireId(params.id, "seller");
     return apiConfig.httpClient.post<TenantSeller>(
       tenantPath(params.tenant_id, "seller"),
       {
-        id: params.id,
+        expected_updated_at: params.expected_updated_at,
         name: params.name,
         address: params.address,
         tax: params.tax,

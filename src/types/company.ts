@@ -1,7 +1,7 @@
 import type { Days, EpochMilliseconds } from "./time";
 import type { Block } from "./block";
 import type { EmailContact, PostalAddress, PostalAddressInput, SortDirection } from "./common";
-import type { CompanyPermissionType, CompanyRolePermission, PermissionAction } from "./permission";
+import type { CompanyPermission, PermissionAction } from "./permission";
 
 export type CompanyStatus =
   | { type: "active" }
@@ -136,7 +136,7 @@ export interface CompanyRole {
   tenant_id: string;
   company_id: string;
   key: string;
-  permissions: CompanyRolePermission[];
+  permissions: CompanyPermission[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -174,7 +174,7 @@ export type StorefrontAccessCompany =
 
 export interface CompanyUserAccess {
   company: StorefrontAccessCompany;
-  permissions: CompanyPermissionType[];
+  permissions: CompanyPermission[];
 }
 
 export interface CreateCompanyParams {
@@ -392,7 +392,7 @@ export interface CreateCompanyRoleParams {
   id: string;
   company_id: string;
   key: string;
-  permissions: CompanyPermissionType[];
+  permissions: CompanyPermission[];
 }
 
 export interface GetCompanyRoleParams {
@@ -406,7 +406,7 @@ export interface UpdateCompanyRoleParams {
   id: string;
   company_id: string;
   expected_updated_at: EpochMilliseconds;
-  permissions: CompanyPermissionType[];
+  permissions: CompanyPermission[];
 }
 
 export interface DeleteCompanyRoleParams {

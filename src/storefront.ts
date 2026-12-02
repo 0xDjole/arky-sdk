@@ -1,5 +1,6 @@
 export {
   createStorefront,
+  resolveStorefront,
   initialize,
   CheckoutFlowError,
   COMMON_USER_ACTION_KEYS,

@@ -286,13 +286,13 @@ test("financial list failures are errors, not empty pages or replacement money c
     (error) => error.statusCode === 409,
   );
   await assert.rejects(
-    client.notification.incomingWebhook.find({ tenant_id: TENANT_ID, payment_option_id: ids.paymentOption, status: "review" }),
+    client.notification.providerEvent.find({ tenant_id: TENANT_ID, payment_option_id: ids.paymentOption, status: "review" }),
     (error) => error.statusCode === 409,
   );
   assert.deepEqual(methods, ["GET", "GET"]);
   for (const api of [
     client.eshop.payment,
-    client.notification.incomingWebhook,
+    client.notification.providerEvent,
   ]) {
     await assert.rejects(async () => api.find({}), {
       name: "TypeError",

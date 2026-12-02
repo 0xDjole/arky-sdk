@@ -2,6 +2,7 @@ import { isOrderToken, retainOrderToken } from "../utils/orderToken";
 import { reportHookFailure } from "./createHttpClient";
 import type { RequestOptions, RequestSuccessContext } from "../types/httpClient";
 import type { CheckoutSavePaymentMethod, StorefrontCartQuote, StorefrontCheckoutAcceptance } from "../types/cart";
+import type { CartConfirmationProof } from "../types/checkoutPolicy";
 import type { CartCheckoutRequest, CartCheckoutSubmission, CartCheckoutTransport } from "../types/cartCheckout";
 import { CartPresentationChangedError } from "../types/cartCheckout";
 import { isCanonicalId } from "../utils/ids";
@@ -87,8 +88,21 @@ function checkoutPayment(value: unknown): CartCheckoutRequest["payment"] | null 
   return null;
 }
 
+function checkoutConfirmation(value: unknown): CartConfirmationProof | null | undefined | false {
+  if (value === undefined || value === null) return value;
+  if (!isRecord(value) || Object.keys(value).length !== 3 || !isCanonicalId(value.confirmation_id)) return false;
+  if (value.code !== null && !text(value.code, 64)) return false;
+  if (value.continuation !== null && !text(value.continuation, 4096)) return false;
+  return {
+    confirmation_id: value.confirmation_id,
+    code: value.code as string | null,
+    continuation: value.continuation as string | null,
+  };
+}
+
 export function cartCheckoutRequest(input: unknown): CartCheckoutRequest {
   const payment = isRecord(input) ? checkoutPayment(input.payment) : null;
+  const confirmation = isRecord(input) ? checkoutConfirmation(input.confirmation) : false;
   const contact = isRecord(input) ? contactEmail(input.contact_email) : undefined;
   const name = isRecord(input) ? input.contact_name : undefined;
   if (
@@ -103,10 +117,11 @@ export function cartCheckoutRequest(input: unknown): CartCheckoutRequest {
     !isCheckoutContactName(name) ||
     "contact_first_name" in input ||
     "contact_last_name" in input ||
-    !payment
+    !payment ||
+    confirmation === false
   ) {
     throw new TypeError(
-      "Cart checkout needs the app's order id, the cart id, the cart's updated_at, the reviewed presentation, the contact email and language or null, a complete contact name or null, and how the order is paid",
+      "Cart checkout needs the app's order id, the cart id, the cart's updated_at, the reviewed presentation, the contact email and language or null, a complete contact name or null, how the order is paid, and the cart confirmation proof or none",
     );
   }
   return {
@@ -118,6 +133,7 @@ export function cartCheckoutRequest(input: unknown): CartCheckoutRequest {
     contact_email: contact,
     ...(name !== undefined ? { contact_name: name } : {}),
     payment,
+    ...(confirmation !== undefined ? { confirmation } : {}),
   };
 }
 

@@ -51,7 +51,7 @@ export type MembershipContracts = [
   Expect<Missing<PackageOffering, "transitions">>,
   Expect<Equal<keyof StorefrontPackageOffering, "id" | "key" | "blocks" | "package_ids">>,
   Expect<Equal<StorefrontPackageOffering["package_ids"], string[]>>,
-  Expect<Equal<keyof PackageMember, "id" | "tenant_id" | "package_id" | "subject" | "renewal" | "status" | "sessions_used" | "created_at" | "updated_at">>,
+  Expect<Equal<keyof PackageMember, "id" | "tenant_id" | "package_id" | "subject" | "renewal" | "status" | "sessions_used" | "current_terms" | "pending_terms" | "created_at" | "updated_at">>,
   Expect<Equal<PackageMember["sessions_used"], PackageMemberSessions[]>>,
   Expect<Equal<PackageMemberSelf["sessions_used"], PackageMemberSessions[]>>,
   Expect<Equal<keyof PackageMemberSessions, "package_item_id" | "used">>,

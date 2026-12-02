@@ -20,7 +20,6 @@ import type {
   EndTenantGrantParams,
   GetTenantUsageParams,
   GetTenantPlanParams,
-  GetTenantAgreementParams,
   FindTenantsParams,
   GetTenantParams,
   GetTenantSubscriptionParams,
@@ -34,8 +33,9 @@ import type {
   TenantSubscription,
   TenantUsageSummary,
   UpdateTenantParams,
-  NameTenantDefaultLocationParams,
+  SetTenantSubdomainParams,
 } from "../types/tenant";
+import type { GetTenantCheckoutParams, ReplaceTenantCheckoutParams, TenantCheckoutSettings } from "../types/checkoutPolicy";
 import type {
   AcceptTenantInviteParams,
   ChangeTenantMemberStatusParams,
@@ -55,7 +55,6 @@ import type {
   UpdateTenantMemberRolesParams,
 } from "../types/tenantRole";
 import type { MemberSession } from "../types/member";
-import type { TenantAgreement } from "../types/network";
 import { requireTenantId } from "../utils/tenantTarget";
 import { requireId } from "../utils/ids";
 import { segment, tenantPath } from "./paths";
@@ -75,15 +74,26 @@ export const createTenantApi = (apiConfig: ApiConfig) => ({
     return apiConfig.httpClient.get<TenantRead>(`/v1/tenants/${requireTenantId(params.id)}`, options);
   },
 
-  nameDefaultLocation(params: NameTenantDefaultLocationParams, options?: RequestOptions): Promise<Tenant> {
+  setSubdomain(params: SetTenantSubdomainParams, options?: RequestOptions): Promise<Tenant> {
     return apiConfig.httpClient.put<Tenant>(
-      `/v1/tenants/${requireTenantId(params.id)}/default-location`,
-      {
-        tenant_location_id: requireId(params.tenant_location_id, "tenant location"),
-        expected_updated_at: params.expected_updated_at,
-      },
+      `/v1/tenants/${requireTenantId(params.id)}/subdomain`,
+      { expected_updated_at: params.expected_updated_at, subdomain: params.subdomain },
       options,
     );
+  },
+
+  checkout: {
+    get(params: GetTenantCheckoutParams, options?: RequestOptions): Promise<TenantCheckoutSettings> {
+      return apiConfig.httpClient.get<TenantCheckoutSettings>(tenantPath(params.tenant_id, "checkout"), options);
+    },
+
+    replace(params: ReplaceTenantCheckoutParams, options?: RequestOptions): Promise<TenantCheckoutSettings> {
+      return apiConfig.httpClient.put<TenantCheckoutSettings>(
+        tenantPath(params.tenant_id, "checkout"),
+        { expected_updated_at: params.expected_updated_at, checkout: params.checkout },
+        options,
+      );
+    },
   },
 
   find(params: FindTenantsParams = {}, options?: RequestOptions): Promise<PaginatedResponse<Tenant>> {
@@ -204,12 +214,6 @@ export const createTenantApi = (apiConfig: ApiConfig) => ({
   plan: {
     get(params: GetTenantPlanParams, options?: RequestOptions): Promise<TenantPlanSummary> {
       return apiConfig.httpClient.get<TenantPlanSummary>(tenantPath(params.tenant_id, "plan"), options);
-    },
-  },
-
-  agreement: {
-    get(params: GetTenantAgreementParams, options?: RequestOptions): Promise<TenantAgreement> {
-      return apiConfig.httpClient.get<TenantAgreement>(tenantPath(params.tenant_id, "agreement"), options);
     },
   },
 

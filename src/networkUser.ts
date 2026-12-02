@@ -5,7 +5,9 @@ import type { PaginatedResponse, RemovedResponse } from "./types/common";
 import type { AuthStorage, TokenSet } from "./types/httpClient";
 import type {
   AcceptNetworkUserInviteParams,
+  FindNetworkUserBookingsParams,
   FindNetworkUserTenantsParams,
+  NetworkUserBooking,
   NetworkUserTenant,
   NetworkUserDeleted,
   NetworkUserAuthToken,
@@ -24,7 +26,16 @@ import type {
   RequestNetworkUserLoginCodeParams,
   VerifyNetworkUserCodeParams,
   VerifyNetworkUserLoginParams,
+  VerifyNetworkUserRecoveryParams,
 } from "./types/networkUser";
+import type { FindNetworkDependentsParams, NetworkDependent } from "./types/guardian";
+import type {
+  FindStorefrontNetworkProductsParams,
+  SearchStorefrontNetworkTenantsParams,
+  StorefrontNetworkProduct,
+  StorefrontNetworkTenant,
+} from "./types/storefront";
+import type { Category, FindStorefrontNetworkCategoriesParams } from "./types/content";
 import { createHttpClient, refusedByArky } from "./services/createHttpClient";
 import { exclusive } from "./services/sessionLock";
 import { isCanonicalId, requireId } from "./utils/ids";
@@ -294,6 +305,7 @@ export function createNetworkUser(config: NetworkUserConfig) {
           session_id: requireId(params.session_id, "network user sign-in"),
           reach: requireReach(params.reach),
           contact: params.contact,
+          turnstile_token: params.turnstile_token,
         },
         options,
       );
@@ -303,6 +315,16 @@ export function createNetworkUser(config: NetworkUserConfig) {
       const answer = await publicHttpClient.post<NetworkUserAuthToken>(
         `${base}/verify`,
         { session_id: requireId(params.session_id, "network user sign-in"), code: params.code },
+        options,
+      );
+      write(answer);
+      return answer;
+    },
+
+    async verifyRecovery(params: VerifyNetworkUserRecoveryParams, options?: RequestOptions): Promise<NetworkUserAuthToken> {
+      const answer = await publicHttpClient.post<NetworkUserAuthToken>(
+        `${base}/recovery/verify`,
+        { address: params.address, code: params.code },
         options,
       );
       write(answer);
@@ -367,7 +389,62 @@ export function createNetworkUser(config: NetworkUserConfig) {
       },
     },
 
+    category: {
+      find(params: FindStorefrontNetworkCategoriesParams = {}, options?: RequestOptions): Promise<PaginatedResponse<Category>> {
+        return publicHttpClient.get<PaginatedResponse<Category>>(`/v1/storefront/networks/${segment(networkId)}/categories`, {
+          ...options,
+          params: { type: params.type, parent_id: params.parent_id, limit: params.limit, cursor: params.cursor },
+        });
+      },
+    },
+
+    dependents: {
+      find(params: FindNetworkDependentsParams = {}, options?: RequestOptions): Promise<PaginatedResponse<NetworkDependent>> {
+        return httpClient.get<PaginatedResponse<NetworkDependent>>(`${base}/dependents`, {
+          ...options,
+          params: { limit: params.limit, cursor: params.cursor },
+        });
+      },
+    },
+
+    bookings: {
+      find(params: FindNetworkUserBookingsParams = {}, options?: RequestOptions): Promise<PaginatedResponse<NetworkUserBooking>> {
+        return httpClient.get<PaginatedResponse<NetworkUserBooking>>(`${base}/bookings`, {
+          ...options,
+          params: { limit: params.limit, cursor: params.cursor },
+        });
+      },
+    },
+
+    product: {
+      find(params: FindStorefrontNetworkProductsParams, options?: RequestOptions): Promise<PaginatedResponse<StorefrontNetworkProduct>> {
+        return publicHttpClient.get<PaginatedResponse<StorefrontNetworkProduct>>(`/v1/storefront/networks/${segment(networkId)}/products`, {
+          ...options,
+          params: { category_id: params.category_id, limit: params.limit, cursor: params.cursor },
+        });
+      },
+    },
+
     tenant: {
+      search(
+        params: SearchStorefrontNetworkTenantsParams = {},
+        options?: RequestOptions,
+      ): Promise<PaginatedResponse<StorefrontNetworkTenant>> {
+        return publicHttpClient.get<PaginatedResponse<StorefrontNetworkTenant>>(
+          `/v1/storefront/networks/${segment(networkId)}/tenants`,
+          {
+            ...options,
+            params: {
+              query: params.query,
+              city: params.city,
+              category_ids: params.category_ids,
+              limit: params.limit,
+              cursor: params.cursor,
+            },
+          },
+        );
+      },
+
       find(params: FindNetworkUserTenantsParams = {}, options?: RequestOptions): Promise<PaginatedResponse<NetworkUserTenant>> {
         return httpClient.get<PaginatedResponse<NetworkUserTenant>>(`${base}/tenants`, {
           ...options,

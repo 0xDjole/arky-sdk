@@ -29,6 +29,20 @@ import type {
   StorefrontUpdateCartParams,
 } from "../types/cart";
 import type { CartCheckoutRequest, CartCheckoutTransport } from "../types/cartCheckout";
+import type {
+  CartConfirmation,
+  CartLinkAcceptance,
+  CartLinkPreview,
+  CartReview,
+  StorefrontAcceptCartContinuationParams,
+  StorefrontAcceptCartLinkParams,
+  StorefrontIssueCartChallengeParams,
+  StorefrontPrecheckCartParams,
+  StorefrontPreviewCartLinkParams,
+  StorefrontProveCartCodeParams,
+  StorefrontRequestCartLinkCodeParams,
+  StorefrontReviewCartParams,
+} from "../types/checkoutPolicy";
 import type { LoadContentEntriesParams, LoadContentParams, LoadedContent, LoadedContentFor } from "../types/contentView";
 import type { JoinFreePackageParams, JoinFreePackageResult } from "../types/packageJoin";
 import type {
@@ -182,6 +196,7 @@ import type {
 } from "../types/storefront";
 import { cartScopeKey, createCartSelection } from "../services/cartSelection";
 import {
+  cartCheckoutPresentationChanged,
   checkoutCart,
   checkoutCartWithAppIds,
   pendingCartCheckout,
@@ -676,6 +691,7 @@ export const createStorefrontApi = (
               result.session.tenant_id !== result.user.tenant_id) {
             throw new ArkyError("answer_mismatch", "The contact answer does not match the active user session");
           }
+          if (result.session.status.type !== "active") return null;
           return { ...previous, user: result.user };
         });
         return result;
@@ -836,10 +852,16 @@ export const createStorefrontApi = (
       get(params: StorefrontGetCategoryParams, options?: RequestOptions): Promise<Category> {
         const identifier = "id" in params ? params.id : params.slug;
         if (!identifier) throw new TypeError("A category read needs its id or its slug; a key is read with getByKey");
-        return httpClient.get<Category>(`${storefrontBase}/categories/${segment(identifier)}`, options);
+        return httpClient.get<Category>(`${storefrontBase}/categories/${segment(identifier)}`, {
+          ...options,
+          params: { type: params.type },
+        });
       },
       getByKey(params: StorefrontGetCategoryByKeyParams, options?: RequestOptions): Promise<Category> {
-        return httpClient.get<Category>(`${storefrontBase}/categories/by-key/${segment(params.key)}`, options);
+        return httpClient.get<Category>(`${storefrontBase}/categories/by-key/${segment(params.key)}`, {
+          ...options,
+          params: { type: params.type },
+        });
       },
       findChildren(params: StorefrontFindCategoryChildrenParams, options?: RequestOptions): Promise<PaginatedResponse<Category>> {
         const { id, ...query } = params;
@@ -1146,6 +1168,99 @@ export const createStorefrontApi = (
           const slot = keptSlot(params.scope);
           if (!lifecycle.hasSession()) return null;
           return recoverCartCheckout(keptCheckoutScopes(), slot, checkoutTransport, options);
+        },
+
+        async precheck(params: StorefrontPrecheckCartParams, options?: RequestOptions): Promise<CartConfirmation> {
+          await lifecycle.ensureVisitorSession();
+          return httpClient.post<CartConfirmation>(
+            `${cartPath(params.id)}/confirmation/precheck`,
+            { phone: params.phone, email: params.email },
+            cartTokenOptions(options, cartToken(params)),
+          );
+        },
+
+        async review(params: StorefrontReviewCartParams, options?: RequestOptions): Promise<CartReview> {
+          await lifecycle.ensureVisitorSession();
+          return httpClient.post<CartReview>(
+            `${cartPath(params.id)}/confirmation/review`,
+            {
+              expected_updated_at: params.expected_updated_at,
+              presentation_digest: params.presentation_digest,
+              language: params.language,
+              phone: params.phone,
+              email: params.email,
+            },
+            cartTokenOptions(options, cartToken(params)),
+          );
+        },
+
+        async issueChallenge(params: StorefrontIssueCartChallengeParams, options?: RequestOptions): Promise<CartConfirmation> {
+          requireId(params.confirmation_id, "cart confirmation");
+          await lifecycle.ensureVisitorSession();
+          return httpClient.post<CartConfirmation>(
+            `${cartPath(params.id)}/confirmation/challenges`,
+            {
+              confirmation_id: params.confirmation_id,
+              method: params.method,
+              language: params.language,
+              turnstile_token: params.turnstile_token,
+            },
+            cartTokenOptions(options, cartToken(params)),
+          );
+        },
+
+        async proveCode(params: StorefrontProveCartCodeParams, options?: RequestOptions): Promise<CartConfirmation> {
+          requireId(params.confirmation_id, "cart confirmation");
+          await lifecycle.ensureVisitorSession();
+          return httpClient.post<CartConfirmation>(
+            `${cartPath(params.id)}/confirmation/code`,
+            { confirmation_id: params.confirmation_id, code: params.code, continuation: params.continuation },
+            cartTokenOptions(options, cartToken(params)),
+          );
+        },
+
+        async previewLink(params: StorefrontPreviewCartLinkParams, options?: RequestOptions): Promise<CartLinkPreview> {
+          await lifecycle.ensureVisitorSession();
+          return httpClient.get<CartLinkPreview>(`${storefrontBase}/carts/links/${segment(params.token)}`, {
+            ...cartTokenOptions(options, null),
+            params: { language: params.language },
+          });
+        },
+
+        async acceptLink(params: StorefrontAcceptCartLinkParams, options?: RequestOptions): Promise<CartLinkAcceptance> {
+          requireId(params.order_id, "order");
+          if (!isOrderToken(params.order_token)) throw new TypeError("A canonical order token is required");
+          await lifecycle.ensureVisitorSession();
+          const { token, ...body } = params;
+          try {
+            return await httpClient.post<CartLinkAcceptance>(
+              `${storefrontBase}/carts/links/${segment(token)}/accept`,
+              body,
+              cartTokenOptions(options, null),
+            );
+          } catch (error) {
+            throw cartCheckoutPresentationChanged(error);
+          }
+        },
+
+        async requestLinkCode(params: StorefrontRequestCartLinkCodeParams, options?: RequestOptions): Promise<CartConfirmation> {
+          await lifecycle.ensureVisitorSession();
+          return httpClient.post<CartConfirmation>(
+            `${storefrontBase}/carts/links/code`,
+            { continuation: params.continuation, language: params.language, turnstile_token: params.turnstile_token },
+            cartTokenOptions(options, null),
+          );
+        },
+
+        async acceptContinuation(params: StorefrontAcceptCartContinuationParams, options?: RequestOptions): Promise<CartLinkAcceptance> {
+          requireId(params.order_id, "order");
+          if (!isOrderToken(params.order_token)) throw new TypeError("A canonical order token is required");
+          await lifecycle.ensureVisitorSession();
+          try {
+            return await httpClient.post<CartLinkAcceptance>(`${storefrontBase}/carts/links/confirm`, params, cartTokenOptions(options, null));
+          } catch (error) {
+            throw cartCheckoutPresentationChanged(error);
+          }
         },
       },
 

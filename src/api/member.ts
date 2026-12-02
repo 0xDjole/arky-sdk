@@ -2,6 +2,8 @@ import type { ApiConfig } from "../services/clientTypes";
 import type { RequestOptions } from "../types/api";
 import type { DeletedResponse, PaginatedResponse } from "../types/common";
 import type {
+  AddMemberContactParams,
+  ChooseMemberAlertPhoneParams,
   Member,
   MemberMe,
   MemberSession,
@@ -16,14 +18,18 @@ import type {
   LoginCodeSent,
   NewRecoveryCodesParams,
   RecoveryCodes,
+  RemoveMemberContactParams,
   RemoveMemberLoginParams,
+  RequestMemberContactCodeParams,
   RequestMemberLoginCodeParams,
   RevokeMemberSessionParams,
   RevokeMemberTokenParams,
   SecondFactorSetup,
   SecondFactorTurnedOn,
+  TurnOffMemberAlertPhoneParams,
   TurnOffSecondFactorParams,
   TurnOnSecondFactorParams,
+  VerifyMemberContactParams,
   UpdateMemberProfileParams,
   VerifyMemberLoginParams,
 } from "../types/member";
@@ -43,12 +49,59 @@ export const createMemberApi = (apiConfig: ApiConfig) => ({
   },
 
   updateProfile(params: UpdateMemberProfileParams, options?: RequestOptions): Promise<Member> {
-    const body: { name?: UpdateMemberProfileParams["name"]; phone?: string | null; expected_updated_at: number } = {
-      expected_updated_at: params.expected_updated_at,
-    };
-    if (params.name !== undefined) body.name = params.name;
-    if (params.phone !== undefined) body.phone = params.phone;
-    return apiConfig.httpClient.patch<Member>("/v1/members/me", body, options);
+    return apiConfig.httpClient.patch<Member>(
+      "/v1/members/me",
+      { expected_updated_at: params.expected_updated_at, blocks: params.blocks },
+      options,
+    );
+  },
+
+  contact: {
+    add(params: AddMemberContactParams, options?: RequestOptions): Promise<Member> {
+      return apiConfig.httpClient.post<Member>(
+        "/v1/members/me/contacts",
+        { contact: params.contact, expected_updated_at: params.expected_updated_at },
+        options,
+      );
+    },
+
+    remove(params: RemoveMemberContactParams, options?: RequestOptions): Promise<Member> {
+      return apiConfig.httpClient.post<Member>(
+        "/v1/members/me/contacts/remove",
+        { address: params.address, expected_updated_at: params.expected_updated_at },
+        options,
+      );
+    },
+
+    requestCode(params: RequestMemberContactCodeParams, options?: RequestOptions): Promise<LoginCodeSent> {
+      return apiConfig.httpClient.post<LoginCodeSent>("/v1/members/me/contacts/code", { number: params.number }, options);
+    },
+
+    verify(params: VerifyMemberContactParams, options?: RequestOptions): Promise<Member> {
+      return apiConfig.httpClient.post<Member>(
+        "/v1/members/me/contacts/verify",
+        { number: params.number, code: params.code },
+        options,
+      );
+    },
+  },
+
+  alertPhone: {
+    choose(params: ChooseMemberAlertPhoneParams, options?: RequestOptions): Promise<Member> {
+      return apiConfig.httpClient.post<Member>(
+        "/v1/members/me/alert-phone",
+        { number: params.number, expected_updated_at: params.expected_updated_at },
+        options,
+      );
+    },
+
+    turnOff(params: TurnOffMemberAlertPhoneParams, options?: RequestOptions): Promise<Member> {
+      return apiConfig.httpClient.post<Member>(
+        "/v1/members/me/alert-phone/off",
+        { expected_updated_at: params.expected_updated_at },
+        options,
+      );
+    },
   },
 
   login: {

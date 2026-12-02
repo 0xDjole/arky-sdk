@@ -14,10 +14,31 @@ import type { PermissionAction } from "./permission";
 export interface UserAddress extends PostalAddress { id: string }
 export type UserAddressInput = PostalAddressInput & { id: string };
 
-export interface IdentityName {
-  first_name: string;
-  last_name: string;
+export type IdentityStatus =
+  | { type: "active" }
+  | { type: "suspended"; at: EpochMilliseconds }
+  | { type: "deleting" }
+  | { type: "erased"; at: EpochMilliseconds };
+
+export type IdentityStatusDetail =
+  | { type: "active" }
+  | { type: "suspended"; by: MemberActor; at: EpochMilliseconds; reason: string }
+  | { type: "deleting" }
+  | { type: "erased"; at: EpochMilliseconds };
+
+export interface IdentityStatusReview {
+  identity_id: string;
+  status: IdentityStatusDetail;
+  updated_at: EpochMilliseconds;
 }
+
+export type IdentityChannel =
+  | { type: "email"; email: string; language: string; since: EpochMilliseconds }
+  | { type: "phone"; number: string; language: string; since: EpochMilliseconds };
+
+export type TenantUserLink =
+  | { type: "network"; since: EpochMilliseconds }
+  | { type: "guardian"; identity_id: string; since: EpochMilliseconds };
 
 export type ConsentGiver =
   | { type: "user"; user_session_id: string }
@@ -37,7 +58,7 @@ export interface UserCode {
   expires_at: EpochMilliseconds;
 }
 
-export type UserContact =
+export type IdentityContact =
   | { type: "unconfirmed_email"; email: string; language: string }
   | { type: "confirmed_email"; email: string; language: string }
   | { type: "unconfirmed_phone"; number: string; language: string; sms: SmsConsent }
@@ -49,29 +70,19 @@ export type StorefrontUserContact =
   | { type: "unconfirmed_phone"; number: string; language: string; sms: StorefrontSmsConsent }
   | { type: "confirmed_phone"; number: string; language: string; sms: StorefrontSmsConsent };
 
-export type TenantUserLogin =
-  | { type: "email"; email: string; since: EpochMilliseconds }
-  | { type: "phone"; number: string; since: EpochMilliseconds }
-  | { type: "network"; since: EpochMilliseconds }
-  | { type: "guardian"; identity_id: string; since: EpochMilliseconds };
-
 export type TenantUserLoginRef =
   | { type: "email"; email: string }
   | { type: "phone"; number: string }
   | { type: "network" }
   | { type: "guardian"; identity_id: string };
 
-export type UserStatus = { type: "active" } | { type: "deleting" };
-
-export type TenantUserStatus = { type: "active" } | { type: "erased"; at: EpochMilliseconds };
-
 export type StorefrontUserType =
   | { type: "tenant_anonymous_user" }
-  | { type: "tenant_user"; logins: TenantUserLogin[] };
+  | { type: "tenant_user"; links: TenantUserLink[] };
 
 export type UserType =
-  | { type: "tenant_anonymous_user"; status: TenantUserStatus }
-  | { type: "tenant_user"; logins: TenantUserLogin[] };
+  | { type: "tenant_anonymous_user" }
+  | { type: "tenant_user"; links: TenantUserLink[] };
 
 export type UserTypeName = UserType["type"];
 
@@ -79,9 +90,14 @@ export type UserInviteStatus =
   | { type: "active" }
   | { type: "superseded" };
 
+export type UserInviteFlow =
+  | { type: "tenant" }
+  | { type: "network" };
+
 export interface UserInvite {
   id: string;
   identity_id: string;
+  flow: UserInviteFlow;
   sent_to: LoginAddress;
   language: string;
   code: UserCode;
@@ -105,12 +121,12 @@ export interface StorefrontUser {
   id: string;
   tenant_id: string;
   type: StorefrontUserType;
-  name: IdentityName | null;
+  channels: IdentityChannel[];
   contacts: StorefrontUserContact[];
   addresses: UserAddress[];
   default_shipping_address_id: string | null;
   default_billing_address_id: string | null;
-  profile: Block[];
+  blocks: Block[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -119,13 +135,14 @@ export interface User {
   id: string;
   tenant_id: string;
   type: UserType;
-  name: IdentityName | null;
-  contacts: UserContact[];
+  status: IdentityStatus;
+  channels: IdentityChannel[];
+  contacts: IdentityContact[];
   addresses: UserAddress[];
   default_shipping_address_id: string | null;
   default_billing_address_id: string | null;
-  profile: Block[];
   blocks: Block[];
+  private_blocks: Block[];
   categories: CategoryEntry[];
   access: PermissionAction;
   created_at: EpochMilliseconds;
@@ -345,9 +362,8 @@ export interface Suppression {
 export interface CreateUserParams {
   tenant_id: string;
   id: string;
-  name?: IdentityName | null;
-  profile: Block[];
   blocks: Block[];
+  private_blocks: Block[];
   categories?: CategoryEntry[];
 }
 
@@ -355,9 +371,8 @@ export interface UpdateUserParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  name?: IdentityName | null;
-  profile?: Block[];
   blocks?: Block[];
+  private_blocks?: Block[];
   categories?: CategoryEntry[];
   addresses?: UserAddressInput[];
   default_shipping_address_id?: string | null;
@@ -434,7 +449,7 @@ export type FindUsersParams =
   | FindUsersByContactEmailParams
   | FindUsersByContactNumberParams;
 
-export interface ImportUserRow { identity_id: string; profile: Block[]; blocks: Block[] }
+export interface ImportUserRow { identity_id: string; blocks: Block[]; private_blocks: Block[] }
 
 export interface ImportUsersParams {
   tenant_id: string;
@@ -536,8 +551,7 @@ export interface ReleaseSuppressionParams {
 
 export interface UpdateUserMeParams {
   expected_updated_at: EpochMilliseconds;
-  name?: IdentityName | null;
-  profile?: Block[];
+  blocks?: Block[];
   addresses?: UserAddressInput[];
   default_shipping_address_id?: string | null;
   default_billing_address_id?: string | null;

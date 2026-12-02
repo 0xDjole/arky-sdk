@@ -52,8 +52,14 @@ import type {
   StorefrontGetConversationParams,
   UpdateDeskParams,
 } from "../types/support";
-import type { FindCallPostsParams, ResolveCallPostParams } from "../types/support";
-import type { ElevenLabsCallIncomingWebhook, TwilioCallIncomingWebhook } from "../types/payment";
+import type { FindCallPostsParams, FindPhonePostsParams, ResolveCallPostParams } from "../types/support";
+import type {
+  ElevenLabsCallProviderEvent,
+  TwilioCallProviderEvent,
+  TwilioSmsProviderEvent,
+  ViberProviderEvent,
+  WhatsAppProviderEvent,
+} from "../types/payment";
 import { requireId } from "../utils/ids";
 import { segment, tenantPath, tenantRecordPath } from "./paths";
 import { createConversationNoteApi } from "./note";
@@ -360,7 +366,7 @@ export function createAdminSupportApi(apiConfig: ApiConfig) {
       selectReplyEmail(params: SelectConversationReplyEmailParams, options?: RequestOptions): Promise<Conversation> {
         return apiConfig.httpClient.post<Conversation>(
           `${conversationPath(params.tenant_id, params.conversation_id)}/reply-email`,
-          { expected_reply: params.expected_reply, reply: params.reply },
+          { expected_message_rule_id: params.expected_message_rule_id, message_rule_id: params.message_rule_id },
           options,
         );
       },
@@ -482,16 +488,19 @@ export function createAdminSupportApi(apiConfig: ApiConfig) {
     },
 
     twilioPost: {
-      find(params: FindCallPostsParams, options?: RequestOptions): Promise<PaginatedResponse<TwilioCallIncomingWebhook>> {
-        return apiConfig.httpClient.get<PaginatedResponse<TwilioCallIncomingWebhook>>(
-          tenantPath(params.tenant_id, "incoming-webhooks/twilio"),
+      find(
+        params: FindCallPostsParams,
+        options?: RequestOptions,
+      ): Promise<PaginatedResponse<TwilioCallProviderEvent | TwilioSmsProviderEvent>> {
+        return apiConfig.httpClient.get<PaginatedResponse<TwilioCallProviderEvent | TwilioSmsProviderEvent>>(
+          tenantPath(params.tenant_id, "provider-events/twilio"),
           { ...options, params: callPostsQuery(params) },
         );
       },
 
-      resolve(params: ResolveCallPostParams, options?: RequestOptions): Promise<TwilioCallIncomingWebhook> {
-        return apiConfig.httpClient.post<TwilioCallIncomingWebhook>(
-          `${tenantRecordPath(params.tenant_id, "incoming-webhooks/twilio", params.id)}/resolve`,
+      resolve(params: ResolveCallPostParams, options?: RequestOptions): Promise<TwilioCallProviderEvent | TwilioSmsProviderEvent> {
+        return apiConfig.httpClient.post<TwilioCallProviderEvent | TwilioSmsProviderEvent>(
+          `${tenantRecordPath(params.tenant_id, "provider-events/twilio", params.id)}/resolve`,
           callPostResolution(params),
           options,
         );
@@ -499,21 +508,64 @@ export function createAdminSupportApi(apiConfig: ApiConfig) {
     },
 
     elevenLabsPost: {
-      find(params: FindCallPostsParams, options?: RequestOptions): Promise<PaginatedResponse<ElevenLabsCallIncomingWebhook>> {
-        return apiConfig.httpClient.get<PaginatedResponse<ElevenLabsCallIncomingWebhook>>(
-          tenantPath(params.tenant_id, "incoming-webhooks/elevenlabs"),
+      find(params: FindCallPostsParams, options?: RequestOptions): Promise<PaginatedResponse<ElevenLabsCallProviderEvent>> {
+        return apiConfig.httpClient.get<PaginatedResponse<ElevenLabsCallProviderEvent>>(
+          tenantPath(params.tenant_id, "provider-events/elevenlabs"),
           { ...options, params: callPostsQuery(params) },
         );
       },
 
-      resolve(params: ResolveCallPostParams, options?: RequestOptions): Promise<ElevenLabsCallIncomingWebhook> {
-        return apiConfig.httpClient.post<ElevenLabsCallIncomingWebhook>(
-          `${tenantRecordPath(params.tenant_id, "incoming-webhooks/elevenlabs", params.id)}/resolve`,
+      resolve(params: ResolveCallPostParams, options?: RequestOptions): Promise<ElevenLabsCallProviderEvent> {
+        return apiConfig.httpClient.post<ElevenLabsCallProviderEvent>(
+          `${tenantRecordPath(params.tenant_id, "provider-events/elevenlabs", params.id)}/resolve`,
           callPostResolution(params),
           options,
         );
       },
     },
+
+    viberPost: {
+      find(params: FindPhonePostsParams, options?: RequestOptions): Promise<PaginatedResponse<ViberProviderEvent>> {
+        return apiConfig.httpClient.get<PaginatedResponse<ViberProviderEvent>>(
+          tenantPath(params.tenant_id, "provider-events/viber"),
+          { ...options, params: phonePostsQuery(params) },
+        );
+      },
+
+      resolve(params: ResolveCallPostParams, options?: RequestOptions): Promise<ViberProviderEvent> {
+        return apiConfig.httpClient.post<ViberProviderEvent>(
+          `${tenantRecordPath(params.tenant_id, "provider-events/viber", params.id)}/resolve`,
+          callPostResolution(params),
+          options,
+        );
+      },
+    },
+
+    whatsAppPost: {
+      find(params: FindPhonePostsParams, options?: RequestOptions): Promise<PaginatedResponse<WhatsAppProviderEvent>> {
+        return apiConfig.httpClient.get<PaginatedResponse<WhatsAppProviderEvent>>(
+          tenantPath(params.tenant_id, "provider-events/whatsapp"),
+          { ...options, params: phonePostsQuery(params) },
+        );
+      },
+
+      resolve(params: ResolveCallPostParams, options?: RequestOptions): Promise<WhatsAppProviderEvent> {
+        return apiConfig.httpClient.post<WhatsAppProviderEvent>(
+          `${tenantRecordPath(params.tenant_id, "provider-events/whatsapp", params.id)}/resolve`,
+          callPostResolution(params),
+          options,
+        );
+      },
+    },
+  };
+}
+
+function phonePostsQuery(params: FindPhonePostsParams) {
+  return {
+    network_provider_id: requireId(params.network_provider_id, "network provider"),
+    status: params.status,
+    limit: params.limit,
+    cursor: params.cursor,
   };
 }
 

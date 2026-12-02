@@ -1,6 +1,6 @@
 import type { Days, EpochMilliseconds } from "./time";
 import type { SortDirection } from "./common";
-import type { Email, EmailContent, EmailLayoutContent } from "./notification";
+import type { EmailContent, PhoneContent } from "./notification";
 
 export type BroadcastMembers =
   | { type: "package"; package_id: string }
@@ -21,49 +21,32 @@ export type BroadcastAudience =
     }
   | { type: "users"; conditions: BroadcastCondition[] };
 
-export interface EmailBroadcastContent {
+export interface BroadcastEmail {
+  email_address_id: string;
+  from_name: string;
+  reply_to_address_id: string;
+  email_layout_id: string;
   default_language: string;
-  translations: Record<string, EmailContent>;
-  layout: Record<string, EmailLayoutContent>;
-  logo_media_id: string | null;
+  content: Record<string, EmailContent>;
 }
 
-export interface SmsBroadcastContent {
-  translations: Record<string, string>;
-}
-
-export type EmailBroadcastStatus =
+export type BroadcastStatus =
   | { type: "draft" }
-  | { type: "scheduled"; send_at: EpochMilliseconds; content: EmailBroadcastContent }
-  | { type: "sending"; started_at: EpochMilliseconds; content: EmailBroadcastContent }
-  | { type: "sent"; started_at: EpochMilliseconds; recipient_count: number; content: EmailBroadcastContent };
+  | { type: "scheduled"; send_at: EpochMilliseconds }
+  | { type: "sending"; started_at: EpochMilliseconds }
+  | { type: "sent"; started_at: EpochMilliseconds; recipient_count: number };
 
-export type SmsBroadcastStatus =
-  | { type: "draft" }
-  | { type: "scheduled"; send_at: EpochMilliseconds; content: SmsBroadcastContent }
-  | { type: "sending"; started_at: EpochMilliseconds; content: SmsBroadcastContent }
-  | { type: "sent"; started_at: EpochMilliseconds; recipient_count: number; content: SmsBroadcastContent };
+export type BroadcastStatusName = BroadcastStatus["type"];
 
-export type BroadcastStatusName = EmailBroadcastStatus["type"];
-
-export type BroadcastTypeName = "email" | "sms";
+export type BroadcastTypeName = "email" | "phone";
 
 export type BroadcastType =
-  | {
-      type: "email";
-      email: Email;
-      audience: BroadcastAudience;
-      status: EmailBroadcastStatus;
-    }
-  | { type: "sms"; sms_template_id: string; audience: BroadcastAudience; status: SmsBroadcastStatus };
+  | { type: "email"; email: BroadcastEmail; audience: BroadcastAudience; status: BroadcastStatus }
+  | { type: "phone"; content: Record<string, PhoneContent>; audience: BroadcastAudience; status: BroadcastStatus };
 
 export type BroadcastTypeRequest =
-  | {
-      type: "email";
-      email: Email;
-      audience: BroadcastAudience;
-    }
-  | { type: "sms"; sms_template_id: string; audience: BroadcastAudience };
+  | { type: "email"; email: BroadcastEmail; audience: BroadcastAudience }
+  | { type: "phone"; content: Record<string, PhoneContent>; audience: BroadcastAudience };
 
 export interface Broadcast {
   id: string;
@@ -74,15 +57,17 @@ export interface Broadcast {
   updated_at: EpochMilliseconds;
 }
 
-export type BroadcastSummaryStatus =
-  | { type: "draft" }
-  | { type: "scheduled"; send_at: EpochMilliseconds }
-  | { type: "sending"; started_at: EpochMilliseconds }
-  | { type: "sent"; started_at: EpochMilliseconds; recipient_count: number };
-
 export type BroadcastSummaryType =
-  | { type: "email"; email: Email; audience: BroadcastAudience; status: BroadcastSummaryStatus }
-  | { type: "sms"; sms_template_id: string; audience: BroadcastAudience; status: BroadcastSummaryStatus };
+  | {
+      type: "email";
+      email_address_id: string;
+      from_name: string;
+      reply_to_address_id: string;
+      email_layout_id: string;
+      audience: BroadcastAudience;
+      status: BroadcastStatus;
+    }
+  | { type: "phone"; audience: BroadcastAudience; status: BroadcastStatus };
 
 export interface BroadcastSummary {
   id: string;
@@ -95,7 +80,7 @@ export interface BroadcastSummary {
 
 export type BroadcastPreview =
   | { type: "email"; language: string; subject: string; html: string; text: string }
-  | { type: "sms"; language: string; text: string };
+  | { type: "phone"; language: string; content: PhoneContent };
 
 export interface FindBroadcastsBySearchParams {
   tenant_id: string;
@@ -126,6 +111,20 @@ export type FindBroadcastsParams = FindBroadcastsBySearchParams | FindBroadcasts
 export interface GetBroadcastParams {
   tenant_id: string;
   id: string;
+}
+
+export interface GetBroadcastFieldsParams {
+  tenant_id: string;
+}
+
+export interface BroadcastWordingFields {
+  allowed_fields: string[];
+  list_fields: string[];
+}
+
+export interface BroadcastFields {
+  email: BroadcastWordingFields;
+  phone: BroadcastWordingFields;
 }
 
 export interface CreateBroadcastParams {

@@ -56,18 +56,18 @@ function refreshedSession(now) {
 
 function userSession(instant) {
   return {
-    version: 6,
+    version: 7,
     guardian_key: null,
     user: {
       id: "user-time",
       tenant_id: tenantId,
       type: { type: "tenant_anonymous_user" },
-      name: null,
+      channels: [],
       contacts: [],
       addresses: [],
       default_shipping_address_id: null,
       default_billing_address_id: null,
-      profile: [],
+      blocks: [],
       created_at: instant,
       updated_at: instant,
     },
@@ -92,7 +92,7 @@ function userKey() {
       removeItem() {},
     },
   });
-  assert.match(key, /^arky_user_session:v6:/);
+  assert.match(key, /^arky_user_session:v7:/);
   return key;
 }
 
@@ -101,7 +101,7 @@ test("auth cutover ignores old-unit namespaces without changing durable effect r
   browserStorage(context, storage);
   storage.seed("arky_admin_session", JSON.stringify(adminSession()));
   storage.seed("arky_admin_session:v2", JSON.stringify({ version: 2, session: adminSession() }));
-  storage.seed(userKey().replace(":v6:", ":v5:"), JSON.stringify({ ...userSession(1_700_000_000), version: 5 }));
+  storage.seed(userKey().replace(":v7:", ":v6:"), JSON.stringify({ ...userSession(1_700_000_000), version: 6 }));
   const durableKey = "arky:cart-checkout:v6:pending-request";
   storage.seed(durableKey, JSON.stringify({ requestId: "frozen-id", payload: { amount: 200 } }));
   const before = [...storage.values];

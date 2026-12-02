@@ -48,7 +48,7 @@ function portal(storage = new MemoryStorage()) {
 
 function tenantKey(overrides = {}) {
   return {
-    user: userRecord(ids.user, { type: { type: "tenant_user", logins: [{ type: "email", email: "user@example.test", since: 1_700_000_000_000 }] }, contacts: [confirmedEmail("patient@example.test")] }),
+    user: userRecord(ids.user, { type: { type: "tenant_user", links: [] }, channels: [{ type: "email", email: "user@example.test", language: "en", since: 1_700_000_000_000 }], contacts: [confirmedEmail("patient@example.test")] }),
     session: {
       type: "network_user_tenant_key",
       id: keyId,
@@ -77,8 +77,8 @@ test("a network user asks for a code without credentials, reaching the network o
   assert.equal(client.isAuthenticated, false);
   assert.equal(client.session, null);
   const contact = { type: "email", email: "patient@example.test", language: "bs" };
-  assert.deepEqual(await client.requestCode({ session_id: signInId, reach: { type: "network" }, contact }), pending);
-  await client.requestCode({ session_id: signInId, reach: { type: "tenant", tenant_id: ids.tenant }, contact: { type: "phone", number: "+38761222333", language: "bs" } });
+  assert.deepEqual(await client.requestCode({ session_id: signInId, reach: { type: "network" }, contact, turnstile_token: "XXXX.DUMMY.TOKEN.XXXX" }), pending);
+  await client.requestCode({ session_id: signInId, reach: { type: "tenant", tenant_id: ids.tenant }, contact: { type: "phone", number: "+38761222333", language: "bs" }, turnstile_token: null });
   assert.deepEqual(await client.verify({ session_id: signInId, code: "123456" }), token);
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(client.session, { id: signInId, reach: { type: "network" } });
@@ -86,18 +86,33 @@ test("a network user asks for a code without credentials, reaching the network o
   assert.deepEqual(JSON.parse(storage.getItem(storageKey)), { version: 1, token });
   assert.deepEqual(heard.at(-1), { id: signInId, reach: { type: "network" } });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `${base}/code`, { session_id: signInId, reach: { type: "network" }, contact }],
-    ["POST", `${base}/code`, { session_id: signInId, reach: { type: "tenant", tenant_id: ids.tenant }, contact: { type: "phone", number: "+38761222333", language: "bs" } }],
+    ["POST", `${base}/code`, { session_id: signInId, reach: { type: "network" }, contact, turnstile_token: "XXXX.DUMMY.TOKEN.XXXX" }],
+    ["POST", `${base}/code`, { session_id: signInId, reach: { type: "tenant", tenant_id: ids.tenant }, contact: { type: "phone", number: "+38761222333", language: "bs" }, turnstile_token: null }],
     ["POST", `${base}/verify`, { session_id: signInId, code: "123456" }],
   ]);
   for (const call of calls) assert.equal(call.headers.get("authorization"), null);
-  assert.throws(() => client.requestCode({ session_id: "sign-in", reach: { type: "network" }, contact }), TypeError);
-  assert.throws(() => client.requestCode({ session_id: signInId, reach: { type: "tenant", tenant_id: "tenant" }, contact }), TypeError);
-  assert.throws(() => client.requestCode({ session_id: signInId, reach: { type: "everywhere" }, contact }), {
+  assert.throws(() => client.requestCode({ session_id: "sign-in", reach: { type: "network" }, contact, turnstile_token: null }), TypeError);
+  assert.throws(() => client.requestCode({ session_id: signInId, reach: { type: "tenant", tenant_id: "tenant" }, contact, turnstile_token: null }), TypeError);
+  assert.throws(() => client.requestCode({ session_id: signInId, reach: { type: "everywhere" }, contact, turnstile_token: null }), {
     name: "TypeError",
     message: "A network user sign-in reaches the network or one tenant",
   });
   assert.equal(calls.length, 3);
+});
+
+test("a network's products in one of its product categories are read page by page without credentials, even beside a kept sign-in", async (context) => {
+  const categoryId = "7d2f9b41-3c86-4e05-a1b7-5e9c2a4d8f63";
+  const product = { id: ids.product, tenant_id: ids.tenant, key: "whitening-kit", slugs: { en: "whitening-kit" }, blocks: [], categories: [{ category_id: categoryId, fields: [] }] };
+  const calls = recordFetch(context, (call) => ({ items: [product], cursor: call.query.cursor ? null : "next" }));
+  const client = portal(signedInStorage());
+  const first = await client.product.find({ category_id: categoryId, limit: 20 });
+  assert.deepEqual(first, { items: [product], cursor: "next" });
+  assert.deepEqual(await client.product.find({ category_id: categoryId, cursor: first.cursor }), { items: [product], cursor: null });
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
+    ["GET", `/v1/storefront/networks/${networkId}/products`, { category_id: categoryId, limit: "20" }, null],
+    ["GET", `/v1/storefront/networks/${networkId}/products`, { category_id: categoryId, cursor: "next" }, null],
+  ]);
+  for (const call of calls) assert.equal(call.headers.get("authorization"), null);
 });
 
 test("a signed-in network user reads itself and changes its logins and linked tenants on its own bearer, and deleting the account forgets the sign-in", async (context) => {

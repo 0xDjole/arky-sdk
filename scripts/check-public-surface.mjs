@@ -76,6 +76,30 @@ const removedIdentifiers = [
   "EmailSender",
   "createEmailSenderApi",
   "StopNotificationParams",
+  "createOutgoingWebhookApi",
+  "createWebhookApi",
+  "createEmailTemplateApi",
+  "createNotificationApi",
+  "EmailTemplate",
+  "IncomingWebhook",
+  "createIncomingWebhookApi",
+  "PackageMemberRevision",
+  "PackageMemberRevisionSelf",
+  "package_member_revision_id",
+  "withdrawRevision",
+  "findRevisions",
+  "NetworkUserEmailTexts",
+  "NetworkUserSmsTexts",
+  "ReplaceNetworkEmailUserTextsParams",
+  "ReplaceNetworkSmsUserTextsParams",
+  "sign_in_subject",
+  "user_texts",
+  "networkSmsPost",
+  "FindNetworkSmsPostsParams",
+  "usersRole",
+  "UsersRole",
+  "TenantAgreement",
+  "default_location_id",
   "SupportChannel",
   "SupportAutoReply",
   "StorefrontClientRegistration",
@@ -357,8 +381,6 @@ const removedIdentifiers = [
   "BookingServiceScope",
   "PhoneNumberScope",
   "own_locations",
-  "NetworkPermission",
-  "CompanyPermission",
   "CompanyMembershipScope",
   "CompanyMembershipGrant",
   "CompanyAccessGrant",
@@ -500,12 +522,12 @@ function forbidPattern(path, pattern, message) {
 }
 
 requirePattern("api/notification.ts", /export const createOutgoingMessageApi\b/, "outgoing message history has its own surface");
-requirePattern("api/notification.ts", /export const createOutgoingWebhookApi\b/, "outgoing webhook history has its own surface");
+requirePattern("api/notification.ts", /export const createTenantMessageRuleApi\b/, "message rules replace notifications, email templates and webhooks");
 requirePattern("api/tenantProvider.ts", /export const createTenantProviderApi\b/, "a tenant's Resend login exposes live domain discovery");
 requirePattern("api/notification.ts", /export const createEmailAddressApi\b/, "email addresses replace email senders and support channels");
 requirePattern("api/broadcast.ts", /export const createBroadcastApi\b/, "broadcasts replace campaigns");
 requirePattern("api/support.ts", /"desks"/, "desks replace support flows and support assistants");
-requirePattern("api/payment.ts", /incoming-webhooks/, "incoming webhooks have a dedicated history");
+requirePattern("api/payment.ts", /"provider-events"/, "provider events have a dedicated history");
 requirePattern("api/platform.ts", /\/v1\/members\/me\/platform-admin/, "platform administrators read their account access");
 requirePattern("index.ts", /"X-Arky-Tenant-Id":\s*tenantId/, "storefront requests name their tenant");
 requirePattern("index.ts", /"X-Arky-Sales-Channel-Id":\s*salesChannelId/, "storefront requests name their sales channel");
@@ -600,10 +622,10 @@ requirePattern("types/packageMember.ts", /export interface SwitchPackageMemberPa
 for (const terms of ["PackageMemberAcceptedTerms", "PackageMemberSelfAcceptedTerms", "StorefrontChangePackageMemberTermsParams"]) {
   requirePattern("types/packageMember.ts", new RegExp(`export interface ${terms}(?: extends [A-Za-z]+)? \\{[^}]*\\bpurchase_order_number: string \\| null;`), "a member's terms carry the purchase order number its renewals use");
 }
-requirePattern("types/packageMember.ts", /export interface PackageMemberRevision \{[^}]*\bterms: PackageMemberAcceptedTerms;/, "a revision holds its accepted terms in full");
-requirePattern("types/packageMember.ts", /export interface PackageMemberRevisionSelf \{[^}]*\bterms: PackageMemberSelfAcceptedTerms;/, "a buyer's revision holds its accepted terms in full");
-requirePattern("types/packageMember.ts", /export type PackageMemberSelfRevisionOrigin =\s*\| \{ type: "initial" \}\s*\| \{ type: "own_terms"; previous_revision_id: string \}\s*\| \{ type: "package_change"; previous_revision_id: string \}\s*\| \{ type: "upgrade"; previous_revision_id: string \}\s*\| \{ type: "amend"; previous_revision_id: string \}\s*\| \{ type: "minimum"; previous_revision_id: string \};/, "a buyer's revision origin names what happened as its own type, without the team's reason");
-requirePattern("types/packageMember.ts", /export type PackageMemberRevisionOrigin =\s*\| \{ type: "initial" \}\s*\| \{ type: "own_terms"; previous_revision_id: string; reason: string \}\s*\| \{ type: "package_change"; previous_revision_id: string; reason: string \}\s*\| \{ type: "upgrade"; previous_revision_id: string; reason: string \}\s*\| \{ type: "amend"; previous_revision_id: string; reason: string \}\s*\| \{ type: "minimum"; previous_revision_id: string; reason: string \};/, "a staff revision's origin names what happened as its own type");
+requirePattern("types/packageMember.ts", /export interface PackageMemberTerms \{[^}]*\bterms: PackageMemberAcceptedTerms;/, "a member's terms hold its accepted terms in full");
+requirePattern("types/packageMember.ts", /export interface PackageMemberTermsSelf \{[^}]*\bterms: PackageMemberSelfAcceptedTerms;/, "a buyer's terms hold its accepted terms in full");
+requirePattern("types/packageMember.ts", /export type PackageMemberSelfTermsOrigin =\s*\| \{ type: "initial" \}\s*\| \{ type: "own_terms"; previous_terms_id: string \}\s*\| \{ type: "package_change"; previous_terms_id: string \}\s*\| \{ type: "upgrade"; previous_terms_id: string \}\s*\| \{ type: "amend"; previous_terms_id: string \}\s*\| \{ type: "minimum"; previous_terms_id: string \};/, "a buyer's terms origin names what happened as its own type, without the team's reason");
+requirePattern("types/packageMember.ts", /export type PackageMemberTermsOrigin =\s*\| \{ type: "initial" \}\s*\| \{ type: "own_terms"; previous_terms_id: string; reason: string \}\s*\| \{ type: "package_change"; previous_terms_id: string; reason: string \}\s*\| \{ type: "upgrade"; previous_terms_id: string; reason: string \}\s*\| \{ type: "amend"; previous_terms_id: string; reason: string \}\s*\| \{ type: "minimum"; previous_terms_id: string; reason: string \};/, "a staff terms origin names what happened as its own type");
 requirePattern("api/packageMember.ts", /\/switch-delivery-options\/\$\{segment\(delivery_id\)\}`/, "a storefront lists the rates a switch's new delivery can take");
 requirePattern("types/cart.ts", /\{ type: "package_change_refused"; line_item_id: string; code: string \}/, "a Switch or Amend line's quote names the change's own refusal");
 requirePattern("types/cart.ts", /\{ type: "payment_unavailable"; code: string \}/, "a quote names why no payment option can pay its cart");

@@ -923,7 +923,7 @@ export type TwilioCallEvent =
 
 export type ElevenLabsCallEvent = { type: "transcription"; conversation_id: string };
 
-export type PaymentIncomingWebhookType =
+export type PaymentProviderEventType =
   | {
       type: "stripe_payments";
       tenant_id: string;
@@ -937,17 +937,17 @@ export type PaymentIncomingWebhookType =
       transaction: MonriTransactionFact;
     };
 
-export type TenantResendIncomingWebhookType = { type: "tenant_resend"; tenant_id: string; login: ProviderLogin; event: ResendEvent };
+export type ResendProviderEventType = { type: "resend"; tenant_id: string; login: ProviderLogin; event: ResendEvent };
 
-export type NetworkResendIncomingWebhookType = {
+export type NetworkResendProviderEventType = {
   type: "network_resend";
   network_id: string;
   network_provider_id: string;
   event: ResendEvent;
 };
 
-export type StripeBillingPaymentSucceededIncomingWebhookType = {
-  type: "stripe_billing_payment_succeeded";
+export type NetworkStripeBillingPaymentSucceededProviderEventType = {
+  type: "network_stripe_billing_payment_succeeded";
   network_id: string;
   network_provider_id: string;
   tenant_plan_charge_id: string;
@@ -956,24 +956,34 @@ export type StripeBillingPaymentSucceededIncomingWebhookType = {
   currency: string;
 };
 
-export type StripeBillingPaymentCancelledIncomingWebhookType = {
-  type: "stripe_billing_payment_cancelled";
+export type NetworkStripeBillingPaymentCancelledProviderEventType = {
+  type: "network_stripe_billing_payment_cancelled";
   network_id: string;
   network_provider_id: string;
   tenant_plan_charge_id: string;
   stripe_payment_intent_id: string;
 };
 
-export type StripeBillingIncomingWebhookType =
-  | StripeBillingPaymentSucceededIncomingWebhookType
-  | StripeBillingPaymentCancelledIncomingWebhookType;
+export type NetworkStripeBillingProviderEventType =
+  | NetworkStripeBillingPaymentSucceededProviderEventType
+  | NetworkStripeBillingPaymentCancelledProviderEventType;
 
 export type TwilioSmsEvent =
   | { type: "sent"; message_sid: string }
   | { type: "delivered"; message_sid: string }
   | { type: "failed"; message_sid: string; code: string };
 
-export type TwilioSmsIncomingWebhookType = {
+export type ViberEvent =
+  | { type: "sent"; message_id: string }
+  | { type: "delivered"; message_id: string }
+  | { type: "failed"; message_id: string; code: string };
+
+export type WhatsAppEvent =
+  | { type: "sent"; message_id: string }
+  | { type: "delivered"; message_id: string }
+  | { type: "failed"; message_id: string; code: string };
+
+export type TwilioSmsProviderEventType = {
   type: "twilio_sms";
   tenant_id: string;
   login: ProviderLogin;
@@ -981,7 +991,23 @@ export type TwilioSmsIncomingWebhookType = {
   event: TwilioSmsEvent;
 };
 
-export type NetworkTwilioSmsIncomingWebhookType = {
+export type ViberProviderEventType = {
+  type: "viber";
+  tenant_id: string;
+  network_provider_id: string;
+  outgoing_message_id: string;
+  event: ViberEvent;
+};
+
+export type WhatsAppProviderEventType = {
+  type: "whats_app";
+  tenant_id: string;
+  network_provider_id: string;
+  outgoing_message_id: string;
+  event: WhatsAppEvent;
+};
+
+export type NetworkTwilioSmsProviderEventType = {
   type: "network_twilio_sms";
   network_id: string;
   network_provider_id: string;
@@ -989,7 +1015,23 @@ export type NetworkTwilioSmsIncomingWebhookType = {
   event: TwilioSmsEvent;
 };
 
-export type TwilioCallIncomingWebhookType = {
+export type NetworkViberProviderEventType = {
+  type: "network_viber";
+  network_id: string;
+  network_provider_id: string;
+  outgoing_message_id: string;
+  event: ViberEvent;
+};
+
+export type NetworkWhatsAppProviderEventType = {
+  type: "network_whats_app";
+  network_id: string;
+  network_provider_id: string;
+  outgoing_message_id: string;
+  event: WhatsAppEvent;
+};
+
+export type TwilioCallProviderEventType = {
   type: "twilio_call";
   tenant_id: string;
   login: ProviderLogin;
@@ -997,7 +1039,7 @@ export type TwilioCallIncomingWebhookType = {
   event: TwilioCallEvent;
 };
 
-export type ElevenLabsCallIncomingWebhookType = {
+export type ElevenLabsCallProviderEventType = {
   type: "eleven_labs_call";
   tenant_id: string;
   login: ProviderLogin;
@@ -1005,18 +1047,22 @@ export type ElevenLabsCallIncomingWebhookType = {
   event: ElevenLabsCallEvent;
 };
 
-export type IncomingWebhookType =
-  | NetworkResendIncomingWebhookType
-  | TenantResendIncomingWebhookType
-  | PaymentIncomingWebhookType
-  | StripeBillingPaymentSucceededIncomingWebhookType
-  | StripeBillingPaymentCancelledIncomingWebhookType
-  | TwilioSmsIncomingWebhookType
-  | NetworkTwilioSmsIncomingWebhookType
-  | TwilioCallIncomingWebhookType
-  | ElevenLabsCallIncomingWebhookType;
+export type ProviderEventType =
+  | ResendProviderEventType
+  | TwilioSmsProviderEventType
+  | ViberProviderEventType
+  | WhatsAppProviderEventType
+  | TwilioCallProviderEventType
+  | ElevenLabsCallProviderEventType
+  | PaymentProviderEventType
+  | NetworkResendProviderEventType
+  | NetworkTwilioSmsProviderEventType
+  | NetworkViberProviderEventType
+  | NetworkWhatsAppProviderEventType
+  | NetworkStripeBillingPaymentSucceededProviderEventType
+  | NetworkStripeBillingPaymentCancelledProviderEventType;
 
-export type IncomingWebhookTarget =
+export type ProviderEventTarget =
   | { type: "conversation_message"; conversation_message_id: string }
   | { type: "outgoing_message"; outgoing_message_id: string }
   | { type: "suppression"; suppression_id: string }
@@ -1024,52 +1070,56 @@ export type IncomingWebhookTarget =
   | { type: "payment_method"; payment_method_id: string }
   | { type: "tenant_plan_charge"; tenant_plan_charge_id: string };
 
-export type IncomingWebhookWaitReason =
+export type ProviderEventWaitReason =
   | { type: "received" }
   | { type: "unmatched"; reason: string }
   | { type: "retry"; reason: string };
 
-export type IncomingWebhookStatus =
+export type ProviderEventStatus =
   | {
       type: "waiting";
       attempt: number;
       next_at: EpochMilliseconds;
-      reason: IncomingWebhookWaitReason;
+      reason: ProviderEventWaitReason;
     }
   | { type: "processing"; attempt: number; until: EpochMilliseconds }
-  | { type: "applied"; to: IncomingWebhookTarget; at: EpochMilliseconds }
+  | { type: "applied"; to: ProviderEventTarget; at: EpochMilliseconds }
   | { type: "ignored"; reason: string; at: EpochMilliseconds }
-  | { type: "review"; reason: string; to: IncomingWebhookTarget | null };
+  | { type: "review"; reason: string; to: ProviderEventTarget | null };
 
-export type IncomingWebhookStatusName =
+export type ProviderEventStatusName =
   "waiting" | "unmatched" | "processing" | "applied" | "ignored" | "review";
 
-export interface IncomingWebhookOf<Type extends IncomingWebhookType> {
+export interface ProviderEventOf<Type extends ProviderEventType> {
   id: string;
   provider_event_id: string;
   type: Type;
-  status: IncomingWebhookStatus;
+  status: ProviderEventStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export type IncomingWebhook = IncomingWebhookOf<IncomingWebhookType>;
+export type ProviderEvent = ProviderEventOf<ProviderEventType>;
 
-export type PaymentIncomingWebhook = IncomingWebhookOf<PaymentIncomingWebhookType>;
+export type PaymentProviderEvent = ProviderEventOf<PaymentProviderEventType>;
 
-export type TenantResendIncomingWebhook = IncomingWebhookOf<TenantResendIncomingWebhookType>;
+export type ResendProviderEvent = ProviderEventOf<ResendProviderEventType>;
 
-export type NetworkResendIncomingWebhook = IncomingWebhookOf<NetworkResendIncomingWebhookType>;
+export type NetworkResendProviderEvent = ProviderEventOf<NetworkResendProviderEventType>;
 
-export type StripeBillingIncomingWebhook = IncomingWebhookOf<StripeBillingIncomingWebhookType>;
+export type NetworkStripeBillingProviderEvent = ProviderEventOf<NetworkStripeBillingProviderEventType>;
 
-export type NetworkTwilioSmsIncomingWebhook = IncomingWebhookOf<NetworkTwilioSmsIncomingWebhookType>;
+export type TwilioCallProviderEvent = ProviderEventOf<TwilioCallProviderEventType>;
 
-export type TwilioCallIncomingWebhook = IncomingWebhookOf<TwilioCallIncomingWebhookType>;
+export type TwilioSmsProviderEvent = ProviderEventOf<TwilioSmsProviderEventType>;
 
-export type ElevenLabsCallIncomingWebhook = IncomingWebhookOf<ElevenLabsCallIncomingWebhookType>;
+export type ElevenLabsCallProviderEvent = ProviderEventOf<ElevenLabsCallProviderEventType>;
 
-export type IncomingWebhookResolution = "apply" | "ignore";
+export type ViberProviderEvent = ProviderEventOf<ViberProviderEventType>;
+
+export type WhatsAppProviderEvent = ProviderEventOf<WhatsAppProviderEventType>;
+
+export type ProviderEventResolution = "apply" | "ignore";
 
 export interface FindPaymentOptionsParams {
   tenant_id: string;
@@ -1225,6 +1275,7 @@ export interface RecordPaymentsParams {
   order_id: string;
   fiscal_device_id: string | null;
   payments: RecordPaymentPart[];
+  cashier_name?: string | null;
 }
 
 export interface RecordedPayments {
@@ -1245,6 +1296,7 @@ export interface AllocatePaymentRefundParams {
   refund_id: string;
   expected_updated_at: EpochMilliseconds;
   application: RefundApplication;
+  cashier_name?: string | null;
 }
 
 export interface CreatePaymentRefundParams {
@@ -1255,6 +1307,7 @@ export interface CreatePaymentRefundParams {
   reason: RefundReason;
   application: RefundApplication;
   notify_user: boolean;
+  cashier_name?: string | null;
 }
 
 export interface RecordMadeRefundParams {
@@ -1266,6 +1319,7 @@ export interface RecordMadeRefundParams {
   application: RefundApplication;
   notify_user: boolean;
   transaction_id: string;
+  cashier_name?: string | null;
 }
 
 export type RefundReceiptInput =
@@ -1318,30 +1372,30 @@ export interface ResolvePaymentHoldParams {
   note: string;
 }
 
-export interface FindIncomingWebhooksParams {
+export interface FindPaymentProviderEventsParams {
   tenant_id: string;
   payment_option_id: string;
-  status: IncomingWebhookStatusName;
+  status: ProviderEventStatusName;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface GetIncomingWebhookParams {
+export interface GetPaymentProviderEventParams {
   tenant_id: string;
   id: string;
 }
 
-export interface ResolveIncomingWebhookParams {
+export interface ResolvePaymentProviderEventParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  resolution: IncomingWebhookResolution;
+  resolution: ProviderEventResolution;
 }
 
 export interface FindStripeBillingEventsParams {
   network_id: string;
   network_provider_id: string;
-  status: IncomingWebhookStatusName;
+  status: ProviderEventStatusName;
   limit?: number;
   cursor?: string | null;
 }
@@ -1351,13 +1405,13 @@ export interface ResolveStripeBillingEventParams {
   network_provider_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  resolution: IncomingWebhookResolution;
+  resolution: ProviderEventResolution;
 }
 
 export interface FindResendEventsParams {
   network_id: string;
   network_provider_id: string;
-  status: IncomingWebhookStatusName;
+  status: ProviderEventStatusName;
   limit?: number;
   cursor?: string | null;
 }
@@ -1367,23 +1421,23 @@ export interface ResolveResendEventParams {
   network_provider_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  resolution: IncomingWebhookResolution;
+  resolution: ProviderEventResolution;
   reason?: string | null;
 }
 
-export interface FindNetworkSmsPostsParams {
+export interface FindNetworkProviderEventsParams {
   network_id: string;
   network_provider_id: string;
-  status: IncomingWebhookStatusName;
+  status: ProviderEventStatusName;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface ResolveNetworkSmsPostParams {
+export interface ResolveNetworkProviderEventParams {
   network_id: string;
   network_provider_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  resolution: IncomingWebhookResolution;
+  resolution: ProviderEventResolution;
   reason?: string | null;
 }

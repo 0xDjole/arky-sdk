@@ -6,11 +6,11 @@ import type {
   CancelPaymentRefundParams,
   CreatePaymentRefundParams,
   FindPaymentsParams,
-  FindIncomingWebhooksParams,
+  FindPaymentProviderEventsParams,
   GetPaymentParams,
-  GetIncomingWebhookParams,
+  GetPaymentProviderEventParams,
   Payment,
-  PaymentIncomingWebhook,
+  PaymentProviderEvent,
   RecordMadeRefundParams,
   RecordedPayments,
   RecordPaymentsParams,
@@ -19,7 +19,7 @@ import type {
   ResolvePaymentChargeParams,
   ResolvePaymentHoldParams,
   ResolvePaymentRefundParams,
-  ResolveIncomingWebhookParams,
+  ResolvePaymentProviderEventParams,
   VoidPaymentParams,
 } from "../types/payment";
 import { requireId } from "../utils/ids";
@@ -77,6 +77,7 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
             method: payment.method,
             reference: payment.reference,
           })),
+          ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
         },
         options,
       );
@@ -98,6 +99,7 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
         reason: params.reason,
         application: params.application,
         notify_user: params.notify_user,
+        ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
       }, options);
     },
 
@@ -110,6 +112,7 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
         application: params.application,
         notify_user: params.notify_user,
         transaction_id: params.transaction_id,
+        ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
       }, options);
     },
 
@@ -143,7 +146,7 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
     allocateRefund(params: AllocatePaymentRefundParams, options?: RequestOptions): Promise<Payment> {
       return apiConfig.httpClient.post<Payment>(
         `${refundPath(params.tenant_id, params.payment_id, params.refund_id)}/allocations`,
-        { expected_updated_at: params.expected_updated_at, application: params.application },
+        { expected_updated_at: params.expected_updated_at, application: params.application, ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}) },
         options,
       );
     },
@@ -166,9 +169,9 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
   };
 };
 
-export const createIncomingWebhookApi = (apiConfig: ApiConfig) => ({
-  find(params: FindIncomingWebhooksParams, options?: RequestOptions): Promise<PaginatedResponse<PaymentIncomingWebhook>> {
-    return apiConfig.httpClient.get<PaginatedResponse<PaymentIncomingWebhook>>(tenantPath(params.tenant_id, "incoming-webhooks"), {
+export const createPaymentProviderEventApi = (apiConfig: ApiConfig) => ({
+  find(params: FindPaymentProviderEventsParams, options?: RequestOptions): Promise<PaginatedResponse<PaymentProviderEvent>> {
+    return apiConfig.httpClient.get<PaginatedResponse<PaymentProviderEvent>>(tenantPath(params.tenant_id, "provider-events"), {
       ...options,
       params: {
         payment_option_id: params.payment_option_id,
@@ -179,13 +182,13 @@ export const createIncomingWebhookApi = (apiConfig: ApiConfig) => ({
     });
   },
 
-  get(params: GetIncomingWebhookParams, options?: RequestOptions): Promise<PaymentIncomingWebhook> {
-    return apiConfig.httpClient.get<PaymentIncomingWebhook>(tenantRecordPath(params.tenant_id, "incoming-webhooks", params.id), options);
+  get(params: GetPaymentProviderEventParams, options?: RequestOptions): Promise<PaymentProviderEvent> {
+    return apiConfig.httpClient.get<PaymentProviderEvent>(tenantRecordPath(params.tenant_id, "provider-events", params.id), options);
   },
 
-  resolve(params: ResolveIncomingWebhookParams, options?: RequestOptions): Promise<PaymentIncomingWebhook> {
-    return apiConfig.httpClient.post<PaymentIncomingWebhook>(
-      `${tenantRecordPath(params.tenant_id, "incoming-webhooks", params.id)}/resolve`,
+  resolve(params: ResolvePaymentProviderEventParams, options?: RequestOptions): Promise<PaymentProviderEvent> {
+    return apiConfig.httpClient.post<PaymentProviderEvent>(
+      `${tenantRecordPath(params.tenant_id, "provider-events", params.id)}/resolve`,
       { expected_updated_at: params.expected_updated_at, resolution: params.resolution },
       options,
     );

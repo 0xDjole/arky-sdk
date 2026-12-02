@@ -1,6 +1,5 @@
 import { createAdmin, epochMilliseconds, initialize } from "arky-sdk";
 import type {
-  AlertRecipient,
   AuditAction,
   UserAuthenticationSnapshot,
   EmailContact,
@@ -9,22 +8,20 @@ import type {
   CreateFormParams,
   CreateFormSubmissionParams,
   DeleteFormSubmissionParams,
-  Email,
   FindFormSubmissionsParams,
   FindFormsParams,
   Form,
   FormAnswer,
   FormAnswerInput,
-  FormEmails,
-  FormEmailSetting,
+  FormAudit,
   FormOptionSnapshot,
   FormQuestion,
   FormStage,
   FormStatus,
-  FormSubmissionAlert,
+  MessageRuleType,
   PermissionAction,
   PermissionFormFilter,
-  TenantPermissionType,
+  TenantPermission,
   FormSubmission,
   FormSubmissionSnapshot,
   FormSubmissionSource,
@@ -58,7 +55,7 @@ const form_id = "0f6a3c84-2d19-4e75-b8a1-5c9e7d3b2f60";
 const id = "4b9e2d71-8a36-4c05-9f1e-6d3a7b0c5e92";
 const api = createAdmin({ apiUrl: "https://forms.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).forms;
 
-const stages: FormStage[] = [{ id: "new", key: "new", changed_email: { type: "off" } }, { id: "won", key: "won", changed_email: { type: "off" } }];
+const stages: FormStage[] = [{ id: "new", key: "new" }, { id: "won", key: "won" }];
 const questions: FormQuestion[] = [
   { id: "q-answer", key: "answer", type: "text", required: true, label: { type: "shown", text: { en: "Answer" } }, min_length: null, max_length: 200, pattern: null },
   { id: "q-files", key: "files", type: "file", required: false, label: { type: "hidden" }, max_files: 3 },
@@ -98,11 +95,7 @@ const stageChange: ChangeFormSubmissionStageParams = {
   to_stage_id: "won",
   note: { id: "9d1f3b5c-7e8a-4c2e-b4d6-8f0a2c4e6b7d", body: "Out of the delivery area" },
 };
-const alert: Email = { email_template_id: id, email_address_id: form_id, from_name: "Shop", reply_to_address_id: form_id };
-const emails: FormEmails = { received: { type: "off" }, submission_alert: { type: "on", email: alert, recipients: [{ type: "email", email: "sales@example.test", language: "en" }] } };
-const wonStage: FormStage = { id: "won", key: "won", changed_email: { type: "send", email: alert } };
-const silentAlert: FormSubmissionAlert = { type: "off" };
-const withEmails: CreateFormParams = { ...create, emails };
+const audited: CreateFormParams = { ...create, audit: { type: "reads_and_writes" } };
 const remove: DeleteFormSubmissionParams = { tenant_id, form_id, id, expected_updated_at: epochMilliseconds(3) };
 
 const page: Promise<PaginatedResponse<Form>> = api.find(filter);
@@ -145,15 +138,15 @@ export type FormContracts = [
   Assert<Missing<FormsApi, "findByIds" | "getSubmissions" | "getPresentation" | "permanentlyDelete" | "updateSubmission" | "processSubmission">>,
   Assert<Missing<FormsApi, "createSubmissionNote" | "findSubmissionNotes" | "updateSubmissionNote" | "deleteSubmissionNote">>,
   Assert<Missing<FormsApi, "assignSubmission" | "setSubmissionCompany">>,
-  Assert<Equal<keyof FormEmails, "received" | "submission_alert">>,
-  Assert<Equal<FormEmails["received"], FormEmailSetting>>,
-  Assert<Equal<FormEmails["submission_alert"], FormSubmissionAlert>>,
-  Assert<Equal<FormEmailSetting, { type: "off" } | { type: "send"; email: Email }>>,
-  Assert<Equal<FormSubmissionAlert, { type: "off" } | { type: "on"; email: Email; recipients: AlertRecipient[] }>>,
-  Assert<Equal<keyof FormStage, "id" | "key" | "changed_email">>,
-  Assert<Equal<FormStage["changed_email"], FormEmailSetting>>,
-  Assert<RequiredField<FormStage, "changed_email">>,
-  Assert<Equal<Form["emails"], FormEmails>>,
+  Assert<Equal<keyof FormStage, "id" | "key">>,
+  Assert<Missing<Form, "emails">>,
+  Assert<Missing<CreateFormParams, "emails">>,
+  Assert<Equal<Form["audit"], FormAudit>>,
+  Assert<Equal<FormAudit, { type: "none" } | { type: "reads" } | { type: "writes" } | { type: "reads_and_writes" }>>,
+  Assert<Equal<CreateFormParams["audit"], FormAudit | undefined>>,
+  Assert<Equal<UpdateFormParams["audit"], FormAudit | undefined>>,
+  Assert<Equal<Extract<MessageRuleType, { type: "form_submission_stage_changed_email" }>["form_id"], string>>,
+  Assert<Equal<Extract<MessageRuleType["type"], `form_${string}`>, "form_submission_created_email" | "form_submission_created_alert_email" | "form_submission_stage_changed_email">>,
   Assert<Equal<FormSubmission["email_contact"], EmailContact | null>>,
   Assert<Missing<FormSubmission, "company_id" | "assignee_identity_id">>,
   Assert<Missing<FindFormSubmissionsParams, "company_id" | "assignee_identity_id">>,
@@ -221,13 +214,14 @@ export type FormContracts = [
   Assert<Equal<Form["access"], PermissionAction>>,
   Assert<Missing<CreateFormParams, "type">>,
   Assert<Missing<UpdateFormParams, "type">>,
-  Assert<Equal<Extract<TenantPermissionType, { type: "tenant_forms" }>, { type: "tenant_forms"; tenant_id: string; action: PermissionAction; filters: PermissionFormFilter[] }>>,
+  Assert<Equal<Extract<TenantPermission, { type: "forms" }>, { type: "forms"; action: PermissionAction; filters: PermissionFormFilter[] }>>,
   Assert<Equal<PermissionFormFilter["type"], "ids" | "users" | "booked_on_resources" | "booked_on_services" | "booked_at_locations" | "in_packages" | "in_companies" | "in_categories">>,
   Assert<Equal<Extract<AuditAction, { action: "form_submission_file_read" }>, { action: "form_submission_file_read"; form_submission_id: string; identity_id: string; sha256: string }>>,
-  Assert<Equal<Extract<AuditAction, { action: "form_submission_read" | "form_submission_list_read" }>, never>>,
+  Assert<Equal<Extract<AuditAction, { action: "form_submission_read" }>, { action: "form_submission_read"; form_id: string; form_submission_id: string; identity_ids: string[] }>>,
+  Assert<Equal<Extract<AuditAction, { action: "form_submission_list_read" }>, never>>,
   Assert<Equal<UserAuthenticationSnapshot, { type: "tenant_anonymous_user" } | { type: "tenant_user"; authenticated_at: EpochMilliseconds }>>,
   Assert<Equal<Extract<FormSubmissionSource, { type: "storefront" }>["authentication"], UserAuthenticationSnapshot>>,
 ];
 
-void [page, read, readById, created, edited, submissions, staffCreated, staged, deleted, noted, notes, noteEdit, withEmails,
+void [page, read, readById, created, edited, submissions, staffCreated, staged, deleted, noted, notes, noteEdit, audited,
   answered, rawAnswered, loaded, loadedById, source, sessionId, stageId, changedAt, formKey, noteTarget, submissionNoteTarget, stageChangeNoteTarget];

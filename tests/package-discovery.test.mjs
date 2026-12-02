@@ -13,14 +13,15 @@ const storefrontMemberCalls = [
   "cancel",
   "changeTerms",
   "find",
+  "findHistory",
   "findOrders",
   "get",
   "getCalendar",
   "getCurrent",
   "getDeliveryOptions",
   "getProductChoices",
-  "getRevision",
   "getSwitchDeliveryOptions",
+  "getTerms",
   "pause",
   "resume",
   "reviewSwitch",
@@ -28,7 +29,7 @@ const storefrontMemberCalls = [
   "selectPaymentMethod",
   "skipNext",
   "switch",
-  "withdrawRevision",
+  "withdrawTerms",
 ];
 
 test("the storefront reads packages, offerings and the shopper's own members under eshop, with no assign or email consent calls", () => {

@@ -248,15 +248,11 @@ test("account deletion returns the accepted deleting account", async (context) =
   installWindow(context);
   const member = {
     id: loginSessionId,
-    type: {
-      type: "network_member",
-      network_id: loginNetworkId,
-      status: { type: "deleting" },
-      logins: [{ type: "email", email: "operator@example.test", language: "en", since: 1 }],
-      name: null,
-      phone: null,
-      second_factor: { type: "off" },
-    },
+    type: { type: "network_member", network_id: loginNetworkId, second_factor: { type: "off" } },
+    status: { type: "deleting" },
+    channels: [{ type: "email", email: "operator@example.test", language: "en", since: 1 }],
+    contacts: [],
+    blocks: [],
     created_at: 1,
     updated_at: 2,
   };
@@ -270,18 +266,14 @@ test("account deletion returns the accepted deleting account", async (context) =
 test("a member adds a login email by code and removes a login by its address", async (context) => {
   const me = {
     id: loginSessionId,
-    type: {
-      type: "network_member",
-      network_id: loginNetworkId,
-      status: { type: "active" },
-      logins: [
-        { type: "email", email: "operator@example.test", language: "en", since: 1 },
-        { type: "email", email: "second@example.test", language: "bs", since: 3 },
-      ],
-      name: { first_name: "Ana", last_name: "Kovač" },
-      phone: null,
-      second_factor: { type: "off" },
-    },
+    type: { type: "network_member", network_id: loginNetworkId, second_factor: { type: "off" } },
+    status: { type: "active" },
+    channels: [
+      { type: "email", email: "operator@example.test", language: "en", since: 1 },
+      { type: "email", email: "second@example.test", language: "bs", since: 3 },
+    ],
+    contacts: [],
+    blocks: [],
     session_email: "operator@example.test",
     created_at: 1,
     updated_at: 3,

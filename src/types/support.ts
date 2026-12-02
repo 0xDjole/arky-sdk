@@ -11,10 +11,10 @@ import type {
   SortDirection,
   TimeRange,
 } from "./common";
-import type { Email, ReminderResult } from "./notification";
+import type { ReminderResult } from "./notification";
 import type { BookingAnswer, BookingResponder, OrderPlaceOfSale } from "./order";
 import type { BookingHours } from "./product";
-import type { IncomingWebhookResolution, IncomingWebhookStatusName } from "./payment";
+import type { ProviderEventResolution, ProviderEventStatusName } from "./payment";
 
 export type ChatInputType = "text" | "email" | "phone";
 
@@ -84,7 +84,7 @@ export type DeskRefusalCode =
   | "DESK.PROMPT_NOT_AUDIO"
   | "DESK.NOT_FOR_CHAT"
   | "DESK.LANGUAGE_MISSING"
-  | "DESK.EMAIL_TEMPLATE_UNSUITABLE"
+  | "DESK.EMAIL_RULE_UNSUITABLE"
   | "DESK.NOT_A_MEMBER";
 
 export type DeskAssistantRefusalCode =
@@ -128,16 +128,24 @@ export type CallPostLogin =
 
 export type FindCallPostsParams = CallPostLogin & {
   tenant_id: string;
-  status: IncomingWebhookStatusName;
+  status: ProviderEventStatusName;
   limit?: number;
   cursor?: string | null;
 };
+
+export interface FindPhonePostsParams {
+  tenant_id: string;
+  network_provider_id: string;
+  status: ProviderEventStatusName;
+  limit?: number;
+  cursor?: string | null;
+}
 
 export interface ResolveCallPostParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  resolution: IncomingWebhookResolution;
+  resolution: ProviderEventResolution;
   reason?: string | null;
 }
 
@@ -180,10 +188,10 @@ export type DeskStep =
       type: "collect_email_contact";
       text: LocalizedText;
       subject: LocalizedText;
-      reply: Email;
+      message_rule_id: string;
       next_step_key: string;
     }
-  | { type: "send_email"; email: Email; next_step_key: string }
+  | { type: "send_email"; message_rule_id: string; next_step_key: string }
   | { type: "chat_assistant"; assistant_id: string; hand_over_step_key: string }
   | { type: "phone_say"; prompt: PhonePrompt; next_step_key: string }
   | { type: "phone_menu"; prompt: PhonePrompt; options: PhoneMenuOption[]; no_answer_step_key: string }
@@ -209,7 +217,7 @@ export type DeskStart =
       type: "incoming_email";
       email_address_id: string;
       reply_language: string;
-      reply: Email;
+      message_rule_id: string;
       start_step_key: string;
     }
   | { type: "phone"; phone_number_id: string; language: string; start_step_key: string };
@@ -231,9 +239,9 @@ export type ConversationFlowFailureReason =
   | "loops_without_user"
   | "text_language_missing"
   | "no_email_contact"
-  | "email_selection_gone"
-  | "email_selection_unusable"
-  | "email_template_unsuitable"
+  | "email_rule_gone"
+  | "email_rule_unusable"
+  | "email_rule_unsuitable"
   | "email_render_failed"
   | "email_language_missing"
   | "phone_step_outside_call"
@@ -271,7 +279,7 @@ export type ConversationContactName = "chat" | "email" | "phone";
 
 export interface ConversationEmail {
   contact: EmailContact;
-  reply: Email;
+  message_rule_id: string;
 }
 
 export type ConversationType =
@@ -392,8 +400,27 @@ export type AssistantOrderDestination =
   | { type: "delivery"; address: PostalAddress; shipping_method_id: string }
   | { type: "pickup"; shipping_method_id: string };
 
+export interface AssistantContactName {
+  first_name: string;
+  last_name: string;
+}
+
 export type AssistantCommand =
-  | { type: "book"; booking_offering_id: string; tenant_location_id: string; interval: TimeRange }
+  | {
+      type: "book";
+      booking_offering_id: string;
+      tenant_location_id: string;
+      interval: TimeRange;
+      contact_name: AssistantContactName | null;
+    }
+  | {
+      type: "book_by_phone_link";
+      booking_offering_id: string;
+      tenant_location_id: string;
+      interval: TimeRange;
+      contact_name: AssistantContactName | null;
+      number: string;
+    }
   | { type: "move"; order_id: string; order_booking_line_item_id: string; interval: TimeRange }
   | { type: "cancel"; order_id: string; order_booking_line_item_id: string }
   | { type: "confirm_attendance"; order_id: string; order_booking_line_item_id: string }
@@ -406,6 +433,7 @@ export type AssistantCommand =
 
 export type AssistantConfirmation =
   | { type: "tapped"; user_session_id: string }
+  | { type: "guardian_tapped"; guardian_identity_id: string; user_session_id: string }
   | { type: "spoken"; caller_text: string };
 
 export type AssistantRefusal =
@@ -418,7 +446,10 @@ export type AssistantRefusal =
   | "not_sold"
   | "login_required"
   | "booking_overlap"
-  | "order_changed";
+  | "order_changed"
+  | "contact_proof_required"
+  | "link_unavailable"
+  | "too_many_links";
 
 export type AssistantProposalClosure = "declined" | "expired" | "replaced" | "tenant_took_over" | "call_ended";
 
@@ -431,6 +462,7 @@ export type AssistantProposalState =
       order_booking_line_item_id: string;
       at: EpochMilliseconds;
     }
+  | { type: "link_sent"; confirmation: AssistantConfirmation; at: EpochMilliseconds }
   | { type: "ordered"; confirmation: AssistantConfirmation; order_id: string; at: EpochMilliseconds }
   | { type: "applied"; confirmation: AssistantConfirmation; at: EpochMilliseconds }
   | { type: "refused"; confirmation: AssistantConfirmation; reason: AssistantRefusal; at: EpochMilliseconds }
@@ -454,9 +486,9 @@ export type CallFlowFailureReason =
   | "loops_without_user"
   | "text_language_missing"
   | "no_email_contact"
-  | "email_selection_gone"
-  | "email_selection_unusable"
-  | "email_template_unsuitable"
+  | "email_rule_gone"
+  | "email_rule_unusable"
+  | "email_rule_unsuitable"
   | "email_render_failed"
   | "email_language_missing"
   | "phone_step_outside_call"
@@ -575,7 +607,7 @@ export type ConversationMessageType =
       order_id: string;
       order_booking_line_item_id: string;
       starts_at: EpochMilliseconds;
-      notification_id: string;
+      message_rule_id: string;
       result: ReminderResult;
     }
   | {
@@ -586,6 +618,15 @@ export type ConversationMessageType =
       answer: BookingAnswer;
       by: BookingResponder;
     }
+  | { type: "booking_confirmed"; order_id: string; order_booking_line_item_id: string; starts_at: EpochMilliseconds }
+  | {
+      type: "booking_moved";
+      order_id: string;
+      order_booking_line_item_id: string;
+      previous_starts_at: EpochMilliseconds;
+      starts_at: EpochMilliseconds;
+    }
+  | { type: "booking_cancelled"; order_id: string; order_booking_line_item_id: string; starts_at: EpochMilliseconds }
   | { type: "call"; call: Call }
   | {
       type: "wiped_call";
@@ -634,7 +675,6 @@ export type CallListOutcome = CallOutcome | "missed";
 export interface CallListItem {
   call: ConversationMessage;
   identity_id: string;
-  user_name: string | null;
   waiting_callback: boolean;
   access: PermissionAction | null;
 }
@@ -697,6 +737,15 @@ export type StorefrontConversationMessageType =
       starts_at: EpochMilliseconds;
       answer: BookingAnswer;
     }
+  | { type: "booking_confirmed"; order_id: string; order_booking_line_item_id: string; starts_at: EpochMilliseconds }
+  | {
+      type: "booking_moved";
+      order_id: string;
+      order_booking_line_item_id: string;
+      previous_starts_at: EpochMilliseconds;
+      starts_at: EpochMilliseconds;
+    }
+  | { type: "booking_cancelled"; order_id: string; order_booking_line_item_id: string; starts_at: EpochMilliseconds }
   | { type: "call"; direction: StorefrontCallDirection; outcome: StorefrontCallOutcome };
 
 export interface StorefrontConversationMessage {
@@ -778,7 +827,7 @@ export interface StartEmailConversationParams {
   identity_id: string;
   contact: EmailContact;
   subject: string;
-  reply: Email;
+  message_rule_id: string;
   text: string;
 }
 
@@ -927,8 +976,8 @@ export interface ChangeConversationChatVisibilityParams {
 export interface SelectConversationReplyEmailParams {
   tenant_id: string;
   conversation_id: string;
-  expected_reply: Email;
-  reply: Email;
+  expected_message_rule_id: string;
+  message_rule_id: string;
 }
 
 export interface ResolveConversationParams {

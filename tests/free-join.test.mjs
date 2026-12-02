@@ -253,7 +253,7 @@ test("newsletter.requestCode skips the code for a phone sign-in's own confirmed 
   });
   const signedIn = sessionResult(ids.user, phoneSession());
   signedIn.user.contacts = [...signedIn.user.contacts, confirmedEmail("reader@example.test", "bs")];
-  const api = client(new SessionStorage(JSON.stringify({ version: 6, guardian_key: null, ...signedIn })));
+  const api = client(new SessionStorage(JSON.stringify({ version: 7, guardian_key: null, ...signedIn })));
   assert.deepEqual(await api.newsletter.requestCode({ contact: { email: " Reader@Example.test ", language: "en" } }), { type: "verified" });
   assert.equal(calls.length, 0);
   assert.deepEqual(api.session.signed_in_with, { type: "phone", number: "+38761222333" });
@@ -290,7 +290,7 @@ test("newsletter.join verifies the code, checks the address and joins in the cal
 function signedInWithLanguage(language) {
   const signedIn = sessionResult(ids.user, emailSession());
   signedIn.user.contacts = [confirmedEmail(verifiedEmail, language)];
-  return new SessionStorage(JSON.stringify({ version: 6, guardian_key: null, ...signedIn }));
+  return new SessionStorage(JSON.stringify({ version: 7, guardian_key: null, ...signedIn }));
 }
 
 test("a free sign-up names the Order contact in the caller's language, not the language the verified contact saved", async (context) => {
@@ -308,7 +308,7 @@ test("a free join needs a sign-in by an email the user confirmed, so a phone sig
   const byPhone = new SessionStorage(storedSession(ids.user, phoneSession()));
   const unconfirmed = sessionResult(ids.user, emailSession());
   unconfirmed.user.contacts = [{ type: "unconfirmed_email", email: verifiedEmail, language: "en" }];
-  const notConfirmed = new SessionStorage(JSON.stringify({ version: 6, guardian_key: null, ...unconfirmed }));
+  const notConfirmed = new SessionStorage(JSON.stringify({ version: 7, guardian_key: null, ...unconfirmed }));
   for (const storage of [byPhone, notConfirmed]) {
     await assert.rejects(client(storage).eshop.package.joinFree({ key: "newsletter", package_id: ids.package, language: "en" }), (error) => {
       assert.ok(error instanceof PackageJoinError);

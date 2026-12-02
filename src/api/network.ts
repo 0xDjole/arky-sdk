@@ -1,6 +1,6 @@
 import type { ApiConfig } from "../services/clientTypes";
 import type { RequestOptions } from "../types/api";
-import type { PaginatedResponse } from "../types/common";
+import type { PaginatedResponse, RemovedResponse } from "../types/common";
 import type {
   Network, NetworkPlan, NetworkProvider, FindNetworksParams, GetNetworkParams, CreateNetworkParams,
   UpdateNetworkParams, DeleteNetworkParams, FindNetworkPlansParams, CreateNetworkPlanParams,
@@ -9,16 +9,29 @@ import type {
   ReplaceNetworkResendKeyParams, UpdateNetworkResendParams, ConnectNetworkStripeParams,
   ReplaceNetworkStripeKeysParams, ConnectNetworkTwilioParams, ReplaceNetworkTwilioAuthTokenParams,
   ConnectNetworkElevenLabsParams, SetUpNetworkElevenLabsAgainParams, ConnectNetworkAnthropicParams, ReplaceNetworkAnthropicKeyParams, FindNetworkTenantsParams, SearchNetworkTenantsParams,
-  ReplaceNetworkEmailUserTextsParams, ReplaceNetworkSmsUserTextsParams,
-  NetworkRole, ListedNetworkMembership, NetworkMembership, OwnNetworkMembership, TenantAgreement,
+  NetworkRole, ListedNetworkMembership, NetworkMembership, OwnNetworkMembership,
   FindNetworkRolesParams, GetNetworkRoleParams, CreateNetworkRoleParams, UpdateNetworkRoleParams,
   DeleteNetworkRoleParams, FindNetworkMembersParams, InviteNetworkMemberParams,
   UpdateNetworkMemberRolesParams, ChangeNetworkMemberStatusParams, DeleteNetworkMemberParams,
-  GetOwnNetworkMembershipParams, AcceptNetworkInviteParams, GetNetworkTenantAgreementParams, FindNetworkTenantSubscriptionsParams,
+  GetOwnNetworkMembershipParams, AcceptNetworkInviteParams, FindNetworkTenantSubscriptionsParams,
   ResetNetworkMemberSecondFactorParams, NetworkTenant, GetNetworkTenantParams, NameNetworkTenantOwnerParams,
+  ReplaceNetworkPhoneOrderParams, ReplaceNetworkMessageBudgetParams, ReplaceNetworkSubdomainsParams, SetNetworkUserGuardiansParams,
+  GetNetworkUsageParams, NetworkUsage, SetNetworkTenantSubdomainParams,
+  NetworkAuditEntry, FindNetworkAuditLogsParams, BlockNetworkIdentityParams, UnblockNetworkIdentityParams,
+  ConnectNetworkWhatsAppParams, ReplaceNetworkWhatsAppKeysParams, ConnectNetworkViberParams,
+  ReplaceNetworkViberKeysParams, ConnectNetworkTurnstileParams, ReplaceNetworkTurnstileKeyParams,
+  FindNetworkTenantRolesParams, GetNetworkTenantRoleParams, CreateNetworkTenantRoleParams,
+  UpdateNetworkTenantRoleParams, DeleteNetworkTenantRoleParams,
+  StartIdentityRecoveryParams, IdentityRecoveryStarted, GetVerificationActivityParams, VerificationActivity,
 } from "../types/network";
+import type {
+  FindNetworkGuardiansParams, GrantNetworkGuardianParams, NetworkGuardian, RevokeNetworkGuardianParams,
+} from "../types/guardian";
+import type { ReplaceNetworkCheckoutParams } from "../types/checkoutPolicy";
+import type { NetworkTenantRole } from "../types/tenantRole";
 import type { Tenant, TenantSubscription } from "../types/tenant";
 import type { ListedMember } from "../types/member";
+import type { IdentityStatusReview } from "../types/user";
 import { requireId } from "../utils/ids";
 import { segment } from "./paths";
 
@@ -30,6 +43,14 @@ function providerPath(networkId: string, id: string): string {
 
 function rolePath(networkId: string, id: string): string {
   return `${networkPath(networkId)}/roles/${segment(requireId(id, "network role"))}`;
+}
+
+function networkUserPath(networkId: string, identityId: string): string {
+  return `${networkPath(networkId)}/users/${segment(requireId(identityId, "user"))}`;
+}
+
+function tenantRolePath(networkId: string, id: string): string {
+  return `${networkPath(networkId)}/tenant-roles/${segment(requireId(id, "network tenant role"))}`;
 }
 
 function memberPath(networkId: string, id: string): string {
@@ -45,16 +66,60 @@ export const createNetworkApi = (apiConfig: ApiConfig) => ({
   },
   create(params: CreateNetworkParams, options?: RequestOptions): Promise<Network> {
     requireId(params.id, "network");
-    return apiConfig.httpClient.post<Network>("/v1/networks", { id: params.id, name: params.name, type: params.type }, options);
+    return apiConfig.httpClient.post<Network>("/v1/networks", {
+      id: params.id,
+      name: params.name,
+      identity: params.identity,
+      ...(params.phone_order !== undefined ? { phone_order: params.phone_order } : {}),
+      ...(params.checkout !== undefined ? { checkout: params.checkout } : {}),
+      ...(params.subdomains !== undefined ? { subdomains: params.subdomains } : {}),
+    }, options);
   },
   update(params: UpdateNetworkParams, options?: RequestOptions): Promise<Network> {
     return apiConfig.httpClient.patch<Network>(
       networkPath(params.id),
-      {
-        expected_updated_at: params.expected_updated_at,
-        name: params.name,
-        ...(params.type !== undefined ? { type: params.type } : {}),
-      },
+      { expected_updated_at: params.expected_updated_at, name: params.name },
+      options,
+    );
+  },
+  replacePhoneOrder(params: ReplaceNetworkPhoneOrderParams, options?: RequestOptions): Promise<Network> {
+    return apiConfig.httpClient.put<Network>(
+      `${networkPath(params.id)}/phone-order`,
+      { expected_updated_at: params.expected_updated_at, phone_order: params.phone_order },
+      options,
+    );
+  },
+  replaceMessageBudget(params: ReplaceNetworkMessageBudgetParams, options?: RequestOptions): Promise<Network> {
+    return apiConfig.httpClient.put<Network>(
+      `${networkPath(params.id)}/message-budget`,
+      { expected_updated_at: params.expected_updated_at, message_budget: params.message_budget },
+      options,
+    );
+  },
+  getUsage(params: GetNetworkUsageParams, options?: RequestOptions): Promise<NetworkUsage> {
+    return apiConfig.httpClient.get<NetworkUsage>(`${networkPath(params.network_id)}/usage`, {
+      ...options,
+      params: { month: params.month, ids: params.ids },
+    });
+  },
+  replaceSubdomains(params: ReplaceNetworkSubdomainsParams, options?: RequestOptions): Promise<Network> {
+    return apiConfig.httpClient.put<Network>(
+      `${networkPath(params.id)}/subdomains`,
+      { expected_updated_at: params.expected_updated_at, subdomains: params.subdomains },
+      options,
+    );
+  },
+  setUserGuardians(params: SetNetworkUserGuardiansParams, options?: RequestOptions): Promise<Network> {
+    return apiConfig.httpClient.put<Network>(
+      `${networkPath(params.id)}/user-guardians`,
+      { expected_updated_at: params.expected_updated_at, guardians: params.guardians },
+      options,
+    );
+  },
+  replaceCheckout(params: ReplaceNetworkCheckoutParams, options?: RequestOptions): Promise<Network> {
+    return apiConfig.httpClient.put<Network>(
+      `${networkPath(params.network_id)}/checkout`,
+      { expected_updated_at: params.expected_updated_at, checkout: params.checkout },
       options,
     );
   },
@@ -91,27 +156,8 @@ export const createNetworkApi = (apiConfig: ApiConfig) => ({
         api_key: params.api_key,
         from_name: params.from_name,
         from_address: params.from_address,
-        sign_in_subject: params.sign_in_subject,
-        sign_in_body: params.sign_in_body,
-        member_login_changed_subject: params.member_login_changed_subject,
-        member_login_changed_body: params.member_login_changed_body,
         tenant_addresses: params.tenant_addresses,
-        user_texts: params.user_texts,
       }, options);
-    },
-    replaceEmailUserTexts(params: ReplaceNetworkEmailUserTextsParams, options?: RequestOptions): Promise<NetworkProvider> {
-      return apiConfig.httpClient.put<NetworkProvider>(
-        `${providerPath(params.network_id, params.id)}/email-user-texts`,
-        { expected_updated_at: params.expected_updated_at, user_texts: params.user_texts },
-        options,
-      );
-    },
-    replaceSmsUserTexts(params: ReplaceNetworkSmsUserTextsParams, options?: RequestOptions): Promise<NetworkProvider> {
-      return apiConfig.httpClient.put<NetworkProvider>(
-        `${providerPath(params.network_id, params.id)}/sms-user-texts`,
-        { expected_updated_at: params.expected_updated_at, user_texts: params.user_texts },
-        options,
-      );
     },
     replaceResendKey(params: ReplaceNetworkResendKeyParams, options?: RequestOptions): Promise<NetworkProvider> {
       return apiConfig.httpClient.put<NetworkProvider>(
@@ -125,8 +171,6 @@ export const createNetworkApi = (apiConfig: ApiConfig) => ({
         expected_updated_at: params.expected_updated_at,
         from_name: params.from_name,
         from_address: params.from_address,
-        sign_in_subject: params.sign_in_subject,
-        sign_in_body: params.sign_in_body,
         tenant_addresses: params.tenant_addresses,
       }, options);
     },
@@ -153,7 +197,6 @@ export const createNetworkApi = (apiConfig: ApiConfig) => ({
         id: params.id,
         account_sid: params.account_sid,
         auth_token: params.auth_token,
-        user_texts: params.user_texts,
       }, options);
     },
     replaceTwilioAuthToken(params: ReplaceNetworkTwilioAuthTokenParams, options?: RequestOptions): Promise<NetworkProvider> {
@@ -189,6 +232,53 @@ export const createNetworkApi = (apiConfig: ApiConfig) => ({
       return apiConfig.httpClient.put<NetworkProvider>(
         `${providerPath(params.network_id, params.id)}/anthropic-key`,
         { expected_updated_at: params.expected_updated_at, api_key: params.api_key },
+        options,
+      );
+    },
+    connectWhatsApp(params: ConnectNetworkWhatsAppParams, options?: RequestOptions): Promise<NetworkProvider> {
+      requireId(params.id, "network provider");
+      return apiConfig.httpClient.post<NetworkProvider>(`${networkPath(params.network_id)}/providers/whatsapp`, {
+        id: params.id,
+        phone_number_id: params.phone_number_id,
+        access_token: params.access_token,
+        webhook_secret: params.webhook_secret,
+      }, options);
+    },
+    replaceWhatsAppKeys(params: ReplaceNetworkWhatsAppKeysParams, options?: RequestOptions): Promise<NetworkProvider> {
+      return apiConfig.httpClient.put<NetworkProvider>(`${providerPath(params.network_id, params.id)}/whatsapp-keys`, {
+        expected_updated_at: params.expected_updated_at,
+        access_token: params.access_token,
+        webhook_secret: params.webhook_secret,
+      }, options);
+    },
+    connectViber(params: ConnectNetworkViberParams, options?: RequestOptions): Promise<NetworkProvider> {
+      requireId(params.id, "network provider");
+      return apiConfig.httpClient.post<NetworkProvider>(`${networkPath(params.network_id)}/providers/viber`, {
+        id: params.id,
+        sender: params.sender,
+        api_key: params.api_key,
+        webhook_secret: params.webhook_secret,
+      }, options);
+    },
+    replaceViberKeys(params: ReplaceNetworkViberKeysParams, options?: RequestOptions): Promise<NetworkProvider> {
+      return apiConfig.httpClient.put<NetworkProvider>(`${providerPath(params.network_id, params.id)}/viber-keys`, {
+        expected_updated_at: params.expected_updated_at,
+        api_key: params.api_key,
+        webhook_secret: params.webhook_secret,
+      }, options);
+    },
+    connectTurnstile(params: ConnectNetworkTurnstileParams, options?: RequestOptions): Promise<NetworkProvider> {
+      requireId(params.id, "network provider");
+      return apiConfig.httpClient.post<NetworkProvider>(`${networkPath(params.network_id)}/providers/turnstile`, {
+        id: params.id,
+        site_key: params.site_key,
+        secret_key: params.secret_key,
+      }, options);
+    },
+    replaceTurnstileKey(params: ReplaceNetworkTurnstileKeyParams, options?: RequestOptions): Promise<NetworkProvider> {
+      return apiConfig.httpClient.put<NetworkProvider>(
+        `${providerPath(params.network_id, params.id)}/turnstile-key`,
+        { expected_updated_at: params.expected_updated_at, secret_key: params.secret_key },
         options,
       );
     },
@@ -237,16 +327,17 @@ export const createNetworkApi = (apiConfig: ApiConfig) => ({
         params: { ids: params.ids },
       });
     },
-    getAgreement(params: GetNetworkTenantAgreementParams, options?: RequestOptions): Promise<TenantAgreement> {
-      return apiConfig.httpClient.get<TenantAgreement>(
-        `${networkPath(params.network_id)}/tenants/${segment(requireId(params.tenant_id, "tenant"))}/agreement`,
-        options,
-      );
-    },
     nameOwner(params: NameNetworkTenantOwnerParams, options?: RequestOptions): Promise<Tenant> {
       return apiConfig.httpClient.put<Tenant>(
         `${networkPath(params.network_id)}/tenants/${segment(requireId(params.tenant_id, "tenant"))}/owner`,
         { email: params.email, language: params.language, expected_updated_at: params.expected_updated_at },
+        options,
+      );
+    },
+    setSubdomain(params: SetNetworkTenantSubdomainParams, options?: RequestOptions): Promise<Tenant> {
+      return apiConfig.httpClient.put<Tenant>(
+        `${networkPath(params.network_id)}/tenants/${segment(requireId(params.tenant_id, "tenant"))}/subdomain`,
+        { expected_updated_at: params.expected_updated_at, subdomain: params.subdomain },
         options,
       );
     },
@@ -277,6 +368,101 @@ export const createNetworkApi = (apiConfig: ApiConfig) => ({
     },
     delete(params: DeleteNetworkRoleParams, options?: RequestOptions): Promise<NetworkRole> {
       return apiConfig.httpClient.delete<NetworkRole>(rolePath(params.network_id, params.id), {
+        ...options, params: { expected_updated_at: params.expected_updated_at },
+      });
+    },
+  },
+  user: {
+    startRecovery(params: StartIdentityRecoveryParams, options?: RequestOptions): Promise<IdentityRecoveryStarted> {
+      return apiConfig.httpClient.post<IdentityRecoveryStarted>(
+        `${networkUserPath(params.network_id, params.identity_id)}/recovery`,
+        { id: requireId(params.id, "identity recovery"), lost: params.lost },
+        options,
+      );
+    },
+    findGuardians(params: FindNetworkGuardiansParams, options?: RequestOptions): Promise<NetworkGuardian[]> {
+      return apiConfig.httpClient.get<NetworkGuardian[]>(`${networkUserPath(params.network_id, params.identity_id)}/guardians`, options);
+    },
+    grantGuardian(params: GrantNetworkGuardianParams, options?: RequestOptions): Promise<NetworkGuardian[]> {
+      return apiConfig.httpClient.post<NetworkGuardian[]>(
+        `${networkUserPath(params.network_id, params.identity_id)}/guardians`,
+        {
+          guardian_identity_id: requireId(params.guardian_identity_id, "guardian"),
+          approval_reference: params.approval_reference,
+          verified_by_identity_id: requireId(params.verified_by_identity_id, "verifier"),
+        },
+        options,
+      );
+    },
+    revokeGuardian(params: RevokeNetworkGuardianParams, options?: RequestOptions): Promise<RemovedResponse> {
+      return apiConfig.httpClient.delete<RemovedResponse>(
+        `${networkUserPath(params.network_id, params.identity_id)}/guardians/${segment(requireId(params.grant_id, "guardian grant"))}`,
+        options,
+      );
+    },
+  },
+  auditLog: {
+    find(params: FindNetworkAuditLogsParams, options?: RequestOptions): Promise<PaginatedResponse<NetworkAuditEntry>> {
+      const { network_id, ...query } = params;
+      return apiConfig.httpClient.get<PaginatedResponse<NetworkAuditEntry>>(`${networkPath(network_id)}/audit-logs`, {
+        ...options,
+        params: query,
+      });
+    },
+  },
+  identity: {
+    block(params: BlockNetworkIdentityParams, options?: RequestOptions): Promise<IdentityStatusReview> {
+      return apiConfig.httpClient.post<IdentityStatusReview>(
+        `${networkPath(params.network_id)}/identities/${segment(requireId(params.identity_id, "identity"))}/block`,
+        { reason: params.reason },
+        options,
+      );
+    },
+    unblock(params: UnblockNetworkIdentityParams, options?: RequestOptions): Promise<IdentityStatusReview> {
+      return apiConfig.httpClient.post<IdentityStatusReview>(
+        `${networkPath(params.network_id)}/identities/${segment(requireId(params.identity_id, "identity"))}/unblock`,
+        undefined,
+        options,
+      );
+    },
+  },
+  getVerificationActivity(params: GetVerificationActivityParams, options?: RequestOptions): Promise<VerificationActivity> {
+    const query = "request_id" in params
+      ? { request_id: requireId(params.request_id, "request") }
+      : { outgoing_message_id: requireId(params.outgoing_message_id, "outgoing message") };
+    return apiConfig.httpClient.get<VerificationActivity>(`${networkPath(params.network_id)}/verification-activity`, {
+      ...options,
+      params: query,
+    });
+  },
+  tenantRole: {
+    find(params: FindNetworkTenantRolesParams, options?: RequestOptions): Promise<PaginatedResponse<NetworkTenantRole>> {
+      return apiConfig.httpClient.get<PaginatedResponse<NetworkTenantRole>>(`${networkPath(params.network_id)}/tenant-roles`, {
+        ...options, params: { limit: params.limit, cursor: params.cursor },
+      });
+    },
+    get(params: GetNetworkTenantRoleParams, options?: RequestOptions): Promise<NetworkTenantRole> {
+      return apiConfig.httpClient.get<NetworkTenantRole>(tenantRolePath(params.network_id, params.id), options);
+    },
+    create(params: CreateNetworkTenantRoleParams, options?: RequestOptions): Promise<NetworkTenantRole> {
+      requireId(params.id, "network tenant role");
+      return apiConfig.httpClient.post<NetworkTenantRole>(`${networkPath(params.network_id)}/tenant-roles`, {
+        id: params.id,
+        key: params.key,
+        permissions: params.permissions,
+        second_factor: params.second_factor,
+      }, options);
+    },
+    update(params: UpdateNetworkTenantRoleParams, options?: RequestOptions): Promise<NetworkTenantRole> {
+      return apiConfig.httpClient.put<NetworkTenantRole>(tenantRolePath(params.network_id, params.id), {
+        expected_updated_at: params.expected_updated_at,
+        key: params.key,
+        permissions: params.permissions,
+        second_factor: params.second_factor,
+      }, options);
+    },
+    delete(params: DeleteNetworkTenantRoleParams, options?: RequestOptions): Promise<NetworkTenantRole> {
+      return apiConfig.httpClient.delete<NetworkTenantRole>(tenantRolePath(params.network_id, params.id), {
         ...options, params: { expected_updated_at: params.expected_updated_at },
       });
     },

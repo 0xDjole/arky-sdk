@@ -47,7 +47,7 @@ export type TenantCountSegmentedDayType =
   | "booked_minutes_by_resource_day"
   | "booking_lines_by_status_day"
   | "bookings_by_sales_channel_day"
-  | "messages_sent_by_notification_day"
+  | "messages_sent_by_rule_day"
   | "booking_lines_by_resource_day"
   | "booking_lines_by_start_hour_day"
   | "invoices_issued_by_location_day"

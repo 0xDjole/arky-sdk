@@ -114,6 +114,7 @@ export interface CreateOrderCreditParams {
   targets: OrderCreditRequestTarget[];
   reason: string;
   fiscal_device_id: string | null;
+  cashier_name?: string | null;
 }
 
 export interface GetOrderCreditParams {

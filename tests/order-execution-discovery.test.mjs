@@ -67,7 +67,7 @@ function rentalLine(overrides = {}) {
     id: "rental-line",
     fulfilled_quantity: 0,
     inventory_requirements: [],
-    source: { type: "rental_issue", rental_id: "rental", package_member_revision_id: "revision", quantity: 2 },
+    source: { type: "rental_issue", rental_id: "rental", package_member_terms_id: "terms", quantity: 2 },
     moved_units: [],
     cancelled_units: [],
     ...overrides,

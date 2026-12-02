@@ -9,6 +9,7 @@ export type PhoneNumberSetup =
 export interface PhoneNumber {
   id: string;
   tenant_id: string;
+  tenant_provider_id: string;
   login: ProviderLogin;
   number: string;
   setup: PhoneNumberSetup;

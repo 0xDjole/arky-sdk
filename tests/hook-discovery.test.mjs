@@ -7,51 +7,55 @@ const TENANT_ID = "e7b39c05-4a18-4d62-9f3e-8c1a5b2d7f90";
 const hookId = "1c7e3a95-6b28-4d40-8f13-9a2e5c0d7b64";
 const testId = "5d9b1f37-2a84-4c60-b3e7-8f1a6c4d0e29";
 
-function tenant() {
-  return createAdmin({ apiUrl: "https://hooks.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).tenant;
+function admin() {
+  return createAdmin({ apiUrl: "https://hooks.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
-test("webhook discovery carries its native filters and keeps the empty-page continuation", async (context) => {
+test("webhook rules are found among the tenant's message rules by type and keep the empty-page continuation", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: "opaque:+/=" }));
-  const api = tenant();
-  assert.equal("buildHook" in api, false);
-  const params = { tenant_id: TENANT_ID, query: "lookup", status: "disabled", sort_field: "updated_at", sort_direction: "asc", limit: 1 };
-  const page = await api.webhook.find(params);
+  const client = admin();
+  assert.equal("buildHook" in client.tenant, false);
+  assert.equal("webhook" in client.tenant, false);
+  const api = client.notification.messageRule;
+  const params = { tenant_id: TENANT_ID, type: "webhook", limit: 1 };
+  const page = await api.find(params);
   assert.deepEqual(page, { items: [], cursor: "opaque:+/=" });
-  assert.deepEqual(await api.webhook.find({ ...params, cursor: page.cursor }), page);
+  assert.deepEqual(await api.find({ ...params, cursor: page.cursor }), page);
   assert.equal(calls.length, 2);
   for (const [index, call] of calls.entries()) {
     assert.equal(call.method, "GET");
     assert.equal(call.body, null);
-    assert.equal(call.path, `/v1/tenants/${TENANT_ID}/webhooks`);
-    assert.deepEqual(call.query, { query: "lookup", status: "disabled", sort_field: "updated_at", sort_direction: "asc", limit: "1", ...(index === 1 ? { cursor: "opaque:+/=" } : {}) });
+    assert.equal(call.path, `/v1/tenants/${TENANT_ID}/message-rules`);
+    assert.deepEqual(call.query, { type: "webhook", limit: "1", ...(index === 1 ? { cursor: "opaque:+/=" } : {}) });
   }
 });
 
-test("webhook writes keep tagged statuses and scoped event types, carry the app-picked id and the version", async (context) => {
-  const calls = recordFetch(context, (call) => call.method === "DELETE" ? { deleted: true } : { id: hookId, ...(call.body ?? {}) });
-  const api = tenant().webhook;
+test("webhook rules keep scoped event types, carry the app-picked id and the version, and a test posts under the rule", async (context) => {
+  const calls = recordFetch(context, (call) => call.method === "DELETE" ? true : { id: hookId, ...(call.body ?? {}) });
+  const api = admin().notification.messageRule;
   const events = [
     { type: "entry.updated", collections: { type: "all" }, entries: { type: "keys", keys: ["guide"] } },
     { type: "form_submission.created", forms: { form_ids: ["form-one", "form-two"] } },
     { type: "order.created" },
     { type: "package_member.renewed" },
   ];
-  const created = await api.create({ tenant_id: TENANT_ID, id: hookId, url: "https://receiver.test", events, headers: {}, secret: "secret", status: { type: "active" } });
-  assert.deepEqual(created.events, events);
-  await api.update({ tenant_id: TENANT_ID, id: hookId, expected_updated_at: 2, status: { type: "disabled" } });
+  const type = { type: "webhook", tenant_id: TENANT_ID, events, url: "https://receiver.test", headers: {}, secret: "secret" };
+  const created = await api.create({ tenant_id: TENANT_ID, id: hookId, name: "Receiver", type, status: "active" });
+  assert.deepEqual(created.type.events, events);
+  await api.update({ tenant_id: TENANT_ID, id: hookId, expected_updated_at: 2, name: "Receiver", type, status: "paused" });
   await api.delete({ tenant_id: TENANT_ID, id: hookId, expected_updated_at: 3 });
-  await api.test({ tenant_id: TENANT_ID, id: testId, webhook_id: hookId });
+  await api.test({ tenant_id: TENANT_ID, message_rule_id: hookId, id: testId, language: "en", wording: "main" });
+  const base = `/v1/tenants/${TENANT_ID}/message-rules`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `/v1/tenants/${TENANT_ID}/webhooks`, {}, { id: hookId, url: "https://receiver.test", events, headers: {}, secret: "secret", status: { type: "active" } }],
-    ["PUT", `/v1/tenants/${TENANT_ID}/webhooks/${hookId}`, {}, { expected_updated_at: 2, status: { type: "disabled" } }],
-    ["DELETE", `/v1/tenants/${TENANT_ID}/webhooks/${hookId}`, { expected_updated_at: "3" }, null],
-    ["POST", `/v1/tenants/${TENANT_ID}/outgoing-webhooks/test`, {}, { id: testId, webhook_id: hookId }],
+    ["POST", base, {}, { id: hookId, name: "Receiver", type, status: "active" }],
+    ["PUT", `${base}/${hookId}`, {}, { expected_updated_at: 2, name: "Receiver", type, status: "paused" }],
+    ["DELETE", `${base}/${hookId}`, { expected_updated_at: "3" }, null],
+    ["POST", `${base}/${hookId}/test`, {}, { id: testId, language: "en", wording: "main" }],
   ]);
-  await assert.rejects(async () => api.create({ tenant_id: TENANT_ID, id: "hook", url: "https://receiver.test", events, headers: {}, secret: "s", status: { type: "active" } }), TypeError);
-  await assert.rejects(async () => api.test({ tenant_id: TENANT_ID, id: "test", webhook_id: hookId }), {
+  await assert.rejects(async () => api.create({ tenant_id: TENANT_ID, id: "hook", name: "Receiver", type, status: "active" }), TypeError);
+  await assert.rejects(async () => api.test({ tenant_id: TENANT_ID, message_rule_id: hookId, id: "test", language: "en", wording: "main" }), {
     name: "TypeError",
-    message: "The test post id must be a canonical UUID v4 picked by the app",
+    message: "The test message id must be a canonical UUID v4 picked by the app",
   });
   assert.equal(calls.length, 4);
 });

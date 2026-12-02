@@ -52,7 +52,7 @@ test('A user list row names each contact with its state and phone SMS choice, an
     { status: 'confirmed', address: { type: 'email', email: 'ana@example.test' } },
   ];
   const response = {
-    items: [{ user: { id: 'patient', type: { type: 'tenant_user', logins: [{ type: 'email', email: 'ana@example.test', since: 1 }] } }, contacts, has_cart: false, has_user_action: false, has_order: false, latest_order_contact: null }],
+    items: [{ user: { id: 'patient', type: { type: 'tenant_user', links: [] }, channels: [{ type: 'email', email: 'ana@example.test', language: 'en', since: 1 }] }, contacts, has_cart: false, has_user_action: false, has_order: false, latest_order_contact: null }],
     cursor: null,
   };
   context.mock.method(globalThis, 'fetch', async () =>

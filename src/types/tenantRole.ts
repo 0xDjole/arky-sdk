@@ -1,37 +1,42 @@
 import type { EpochMilliseconds } from "./time";
 import type { EmailContact, SortDirection } from "./common";
 import type { ListedMembershipUser, MemberSortField } from "./member";
-import type { IdentityName } from "./user";
+import type { Block } from "./block";
 import type { TenantType } from "./tenant";
-import type { CreateTenantAgreementInput } from "./network";
-import type {
-  UserPermissionType,
-  UserRolePermission,
-  TenantPermissionType,
-  TenantRolePermission,
-} from "./permission";
+import type { DefaultPermission, RoleSecondFactor, TenantPermission } from "./permission";
 
 export interface TenantRole {
   id: string;
   tenant_id: string;
   key: string;
-  permissions: TenantRolePermission[];
+  permissions: TenantPermission[];
+  second_factor: RoleSecondFactor;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface UserRole {
+export interface NetworkTenantRole {
+  id: string;
+  network_id: string;
+  key: string;
+  permissions: TenantPermission[];
+  second_factor: RoleSecondFactor;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
+}
+
+export interface DefaultRole {
   id: string;
   tenant_id: string;
   key: string;
-  permissions: UserRolePermission[];
+  permissions: DefaultPermission[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
 export interface TenantRoleAccess {
   role_id: string;
-  permissions: TenantPermissionType[];
+  permissions: TenantPermission[];
 }
 
 export interface TenantAccess {
@@ -75,8 +80,7 @@ export interface TenantMembershipWithTenantName extends TenantMembership {
 
 export interface TenantMemberProfile {
   identity_id: string;
-  name: IdentityName | null;
-  phone: string | null;
+  blocks: Block[];
 }
 
 export interface FindTenantMemberDirectoryParams {
@@ -107,7 +111,8 @@ export interface CreateTenantRoleParams {
   tenant_id: string;
   id: string;
   key: string;
-  permissions: TenantPermissionType[];
+  permissions: TenantPermission[];
+  second_factor: RoleSecondFactor;
 }
 
 export interface GetTenantRoleParams {
@@ -120,7 +125,8 @@ export interface UpdateTenantRoleParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
-  permissions: TenantPermissionType[];
+  permissions: TenantPermission[];
+  second_factor: RoleSecondFactor;
 }
 
 export interface DeleteTenantRoleParams {
@@ -135,25 +141,31 @@ export interface FindTenantRolesParams {
   cursor?: string | null;
 }
 
-export interface GetUserRoleParams {
+export interface FindNetworkTenantRolesOfTenantParams {
+  tenant_id: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface GetDefaultRoleParams {
   tenant_id: string;
 }
 
-export interface CreateUserRoleParams {
+export interface CreateDefaultRoleParams {
   tenant_id: string;
   id: string;
   key: string;
-  permissions: UserPermissionType[];
+  permissions: DefaultPermission[];
 }
 
-export interface UpdateUserRoleParams {
+export interface UpdateDefaultRoleParams {
   tenant_id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
-  permissions: UserPermissionType[];
+  permissions: DefaultPermission[];
 }
 
-export interface DeleteUserRoleParams {
+export interface DeleteDefaultRoleParams {
   tenant_id: string;
   expected_updated_at: EpochMilliseconds;
 }
@@ -226,7 +238,6 @@ export interface ChangeTenantMemberStatusParams {
 export interface AcceptTenantInviteParams {
   tenant_id: string;
   expected_updated_at: EpochMilliseconds;
-  agreement?: CreateTenantAgreementInput;
 }
 
 export type TenantMemberSearchStatus = "active" | "disabled" | "invited";

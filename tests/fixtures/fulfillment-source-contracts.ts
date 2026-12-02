@@ -27,7 +27,7 @@ type Cancel = Extract<FulfillmentCommand, { type: "cancel" }>;
 
 export type FulfillmentSourceContract = [
   Assert<Equal<FulfillmentJobLineSource["type"], "order_product" | "rental_issue">>,
-  Assert<Equal<keyof RentalIssue, "type" | "rental_id" | "package_member_revision_id" | "quantity">>,
+  Assert<Equal<keyof RentalIssue, "type" | "rental_id" | "package_member_terms_id" | "quantity">>,
   Assert<Equal<RentalIssue["quantity"], number>>,
   Assert<Equal<keyof OrderProduct, "type" | "order_product_line_item_id" | "order_unit_spans">>,
   Assert<Missing<RentalIssue, "replacement" | "terms_revision_id" | "order_id" | "revision_id">>,
@@ -35,7 +35,7 @@ export type FulfillmentSourceContract = [
   Assert<Equal<keyof RentalIssueReplacement, "predecessor_inventory_unit_id" | "predecessor_fulfillment_job_line_id" | "predecessor_fulfillment_unit_index" | "overlap_authorized">>,
   Assert<Equal<RentalIssueReplacement, PublicReplacement>>,
   Assert<Equal<FulfillmentCommand["type"], "ready" | "fulfill" | "cancel">>,
-  Assert<Equal<keyof ActOnFulfillmentParams, "tenant_id" | "fulfillment_id" | "expected_updated_at" | "command" | "fiscal_device_id">>,
+  Assert<Equal<keyof ActOnFulfillmentParams, "tenant_id" | "fulfillment_id" | "expected_updated_at" | "command" | "fiscal_device_id" | "cashier_name">>,
   Assert<RequiredField<ActOnFulfillmentParams, "fiscal_device_id">>,
   Assert<Equal<ActOnFulfillmentParams["command"], FulfillmentCommand>>,
   Assert<RequiredField<ActOnFulfillmentParams, "command">>,

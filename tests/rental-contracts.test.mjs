@@ -101,7 +101,7 @@ test("rental physical work uses fulfillment and job routes with exact unit selec
 });
 
 test("a rental that waits for its terms or never started reads as stored, and staff list rentals by those statuses", async (context) => {
-  const waiting = { id: rentalId, tenant_id: TENANT_ID, package_member_id: ids.packageMember, package_member_revision_id: jobId, package_item_id: jobLineId, status: { type: "waiting" }, created_at: 1_700_000_000_000, updated_at: 1_700_000_000_000 };
+  const waiting = { id: rentalId, tenant_id: TENANT_ID, package_member_id: ids.packageMember, package_member_terms_id: jobId, package_item_id: jobLineId, status: { type: "waiting" }, created_at: 1_700_000_000_000, updated_at: 1_700_000_000_000 };
   const withdrawn = { ...waiting, id: fulfillmentId, status: { type: "withdrawn", withdrawn_at: 1_700_000_100_000 }, updated_at: 1_700_000_100_000 };
   const terms = { product_id: ids.product, variant_id: ids.variant, quantity: 1, inventory_item_id: "unit-item", product_key: "milkpal", variant_sku: null };
   const machine = { id: rentalId, package_member_id: ids.packageMember, product_key: "milkpal", product: null, variant_sku: null, quantity: 1, units: [], created_at: 1_700_000_000_000 };
@@ -211,7 +211,7 @@ test("a package change's quote line states which rental continues with the units
 });
 
 test("the tenant team reads who ended a rental, an account with its reason or Arky with its cause, and finds both with status ending while the buyer reads one ending", async (context) => {
-  const base = { id: rentalId, tenant_id: TENANT_ID, package_member_id: ids.packageMember, package_member_revision_id: jobId, package_item_id: jobLineId, created_at: 1_700_000_000_000, updated_at: 1_700_000_100_000 };
+  const base = { id: rentalId, tenant_id: TENANT_ID, package_member_id: ids.packageMember, package_member_terms_id: jobId, package_item_id: jobLineId, created_at: 1_700_000_000_000, updated_at: 1_700_000_100_000 };
   const actor = { identity_id: ids.member, snapshot: { email: "desk@example.test", credential_type: { type: "session" } } };
   const byMember = { ...base, status: { type: "ending_by_member", requested_at: 1_700_000_100_000, actor, reason: "User ended the agreement", return_due_at: 1_700_600_000_000 } };
   const bySystem = { ...base, id: fulfillmentId, status: { type: "ending_by_system", requested_at: 1_700_000_100_000, cause: { type: "member_ended" } } };
@@ -231,7 +231,7 @@ test("the tenant team reads who ended a rental, an account with its reason or Ar
 });
 
 test("staff read rentals by ids with each rental's product, quantity and units, and a closed rental keeps the ending it closed", async (context) => {
-  const base = { id: rentalId, tenant_id: TENANT_ID, package_member_id: ids.packageMember, package_member_revision_id: jobId, package_item_id: jobLineId, product: null, quantity: 1, units: [], created_at: 1_700_000_000_000, updated_at: 1_700_000_200_000 };
+  const base = { id: rentalId, tenant_id: TENANT_ID, package_member_id: ids.packageMember, package_member_terms_id: jobId, package_item_id: jobLineId, product: null, quantity: 1, units: [], created_at: 1_700_000_000_000, updated_at: 1_700_000_200_000 };
   const actor = { identity_id: ids.member, snapshot: { email: "desk@example.test", credential_type: { type: "session" } } };
   const afterMember = { ...base, status: { type: "closed_after_member_ending", requested_at: 1_700_000_100_000, actor, reason: "User ended the agreement", return_due_at: null, closed_at: 1_700_000_200_000 } };
   const afterSystem = { ...base, id: fulfillmentId, quantity: 3, status: { type: "closed_after_system_ending", requested_at: 1_700_000_100_000, cause: { type: "package_changed" }, closed_at: 1_700_000_200_000 } };

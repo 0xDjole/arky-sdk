@@ -1,6 +1,7 @@
 export type ArkyMethodType = "read" | "write";
 
 export const ARKY_METHOD_TYPES = {
+  "broadcast.fields": "read",
   "broadcast.preview": "read",
   "companies.location.reviewTaxRegistration": "write",
   "companies.reviewTaxRegistration": "write",
@@ -8,14 +9,20 @@ export const ARKY_METHOD_TYPES = {
   "content.loadEntries": "read",
   "content.entry.fileLink": "read",
   "member.auth.findChoices": "write",
+  "member.alertPhone.choose": "write",
+  "network.messageRule.preview": "read",
   "network.tenant.search": "read",
   "users.export": "read",
   "users.previewImport": "read",
   "eshop.cart.offer.quote": "read",
   "eshop.cart.pendingCheckout": "read",
+  "eshop.cart.precheck": "write",
+  "eshop.cart.previewLink": "read",
+  "eshop.cart.proveCode": "write",
   "eshop.cart.quote": "read",
   "eshop.cart.quoteFutureDeliveries": "read",
   "eshop.cart.quotePurchase": "read",
+  "eshop.cart.review": "write",
   "eshop.library.download": "read",
   "eshop.order.downloadAsset": "read",
   "eshop.order.fromLink": "read",
@@ -26,9 +33,10 @@ export const ARKY_METHOD_TYPES = {
   "forms.pendingSubmission": "read",
   "media.speak": "write",
   "support.conversation.handBackToAssistant": "write",
-  "notification.template.preview": "read",
+  "notification.messageRule.preview": "read",
   "tenant.provider.checkResendSetup": "read",
   "tenant.provider.checkStripeSetup": "read",
+  "tenant.search": "read",
   "tenant.subscription.pendingPayment": "read",
 } as const satisfies Readonly<Record<string, ArkyMethodType>>;
 

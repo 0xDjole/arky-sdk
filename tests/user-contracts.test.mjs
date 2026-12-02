@@ -26,7 +26,7 @@ const tenantId = ids.tenant;
 const identityId = ids.user;
 
 const identity = { identity_id: identityId, session_id: ids.session };
-const profile = [{ id: ids.line, key: "name", type: "text", value: "Ana" }];
+const blocks = [{ id: ids.line, key: "name", type: "text", value: "Ana" }];
 
 function client(storage = new SessionStorage()) {
   return createStorefront(storefrontIdentity, { ...idFactories, apiUrl: baseUrl, locale: "bs", visitorIdentity: identity, sessionStorage: storage });
@@ -78,27 +78,27 @@ test("the Admin user list sorts by name, filters on the users' blocks and on dat
   ]);
 });
 
-test("Admin User commands send profile blocks, address changes and explicit staff merge versions", async (context) => {
+test("Admin User commands send the user's blocks and private blocks, address changes and explicit staff merge versions", async (context) => {
   const calls = recordFetch(context, (call) => call.method === "GET" && call.path.endsWith("/users") ? { items: [], cursor: null } : userRecord());
   const admin = createAdmin({ apiUrl: baseUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
-  await admin.users.create({ tenant_id: tenantId, id: identityId, profile, blocks: [] });
+  await admin.users.create({ tenant_id: tenantId, id: identityId, blocks, private_blocks: [] });
   await admin.users.find({ tenant_id: tenantId, type: "tenant_user", has_cart: true });
-  await admin.users.update({ tenant_id: tenantId, id: identityId, expected_updated_at: 2, profile, blocks: [], addresses: [{ id: ids.line, country: "BA", city: "Sarajevo" }], default_shipping_address_id: ids.line });
+  await admin.users.update({ tenant_id: tenantId, id: identityId, expected_updated_at: 2, blocks, private_blocks: [], addresses: [{ id: ids.line, country: "BA", city: "Sarajevo" }], default_shipping_address_id: ids.line });
   await admin.users.erase({ tenant_id: tenantId, id: identityId, expected_updated_at: 3 });
   await admin.users.merge({ tenant_id: tenantId, id: identityId, target_identity_id: ids.otherUser, expected_updated_at: 4 });
-  const rows = [{ identity_id: identityId, profile, blocks: [] }];
+  const rows = [{ identity_id: identityId, blocks, private_blocks: [] }];
   await admin.users.previewImport({ tenant_id: tenantId, rows });
   await admin.users.import({ tenant_id: tenantId, rows });
   await admin.users.findSessions({ tenant_id: tenantId, identity_id: identityId });
   await admin.users.revokeSession({ tenant_id: tenantId, identity_id: identityId, session_id: ids.session });
   await admin.users.revokeAllSessions({ tenant_id: tenantId, identity_id: identityId });
-  assert.deepEqual(calls[0].body, { id: identityId, profile, blocks: [] });
+  assert.deepEqual(calls[0].body, { id: identityId, blocks, private_blocks: [] });
   assert.equal(calls[1].url.search, "?type=tenant_user&has_cart=true");
   assert.deepEqual(calls[4].body, { target_identity_id: ids.otherUser, expected_updated_at: 4 });
   assert.deepEqual(calls[5].body, { rows });
   assert.equal(calls[6].path, `/v1/tenants/${tenantId}/users/import`);
   for (const retired of ["archive", "resolveOrReserveEmail", "sendSignInCode"]) assert.equal(retired in admin.users, false);
-  await assert.rejects(async () => admin.users.create({ tenant_id: tenantId, id: "user", profile, blocks: [] }), TypeError);
+  await assert.rejects(async () => admin.users.create({ tenant_id: tenantId, id: "user", blocks, private_blocks: [] }), TypeError);
 });
 
 test("a user's categories go in on create and update as entries, and the list finds the users in any named category", async (context) => {
@@ -107,11 +107,11 @@ test("a user's categories go in on create and update as entries, and the list fi
   const categories = [{ category_id: diabetes, fields: [{ type: "select_one", field_id: ids.line, option_key: "type_2" }] }];
   const calls = recordFetch(context, (call) => call.method === "GET" ? { items: [], cursor: null } : userRecord());
   const admin = createAdmin({ apiUrl: baseUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
-  await admin.users.create({ tenant_id: tenantId, id: identityId, profile, blocks: [], categories });
+  await admin.users.create({ tenant_id: tenantId, id: identityId, blocks, private_blocks: [], categories });
   await admin.users.update({ tenant_id: tenantId, id: identityId, expected_updated_at: 2, categories: [] });
   await admin.users.find({ tenant_id: tenantId, category_ids: [diabetes, vip], query: "Ana", limit: 20 });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `/v1/tenants/${tenantId}/users`, {}, { id: identityId, profile, blocks: [], categories }],
+    ["POST", `/v1/tenants/${tenantId}/users`, {}, { id: identityId, blocks, private_blocks: [], categories }],
     ["PATCH", `/v1/tenants/${tenantId}/users/${identityId}`, {}, { expected_updated_at: 2, categories: [] }],
     ["GET", `/v1/tenants/${tenantId}/users`, { category_ids: JSON.stringify([diabetes, vip]), query: "Ana", limit: "20" }, null],
   ]);
@@ -122,6 +122,7 @@ test("Admin contact commands add, change with PUT and remove a contact by its ad
   const invite = {
     id: ids.form,
     identity_id: identityId,
+    flow: { type: "tenant" },
     sent_to: address,
     language: "bs",
     code: { failed_attempts: 0, outgoing_message_id: ids.submission, issued_at: 1, expires_at: 2 },
@@ -234,7 +235,7 @@ test("an unconfigured contact notice surfaces the server refusal and retains the
 test("a confirmed new email keeps current credentials and persists the returned user", async (context) => {
   const address = { type: "email", email: "added@example.test" };
   const user = signedInUser(identityId, signedInEmail, {
-    name: { first_name: "Ana", last_name: "Kovač" },
+    blocks,
     contacts: [confirmedEmail(), confirmedEmail("added@example.test")],
     updated_at: 1_700_000_000_002,
   });
@@ -245,7 +246,7 @@ test("a confirmed new email keeps current credentials and persists the returned 
   const retainedCredentials = JSON.parse(storage.initial).session;
   const calls = recordFetch(context, () => ({
     user,
-    session: { id: before.id, identity_id: before.user.id, tenant_id: tenantId },
+    session: { id: before.id, identity_id: before.user.id, tenant_id: tenantId, status: { type: "active" } },
   }));
   const result = await storefront.user.verifyContact({ address, code: "123456" });
   assert.deepEqual(result.user, user);
@@ -263,13 +264,45 @@ test("a confirmed new email keeps current credentials and persists the returned 
   assert.equal(reloaded.session.id, before.id);
 });
 
+test("a confirmed contact that replaces the login this session stands on ends this browser's session", async (context) => {
+  const address = { type: "email", email: "added@example.test" };
+  const user = signedInUser(identityId, "added@example.test", { updated_at: 1_700_000_000_002 });
+  const storage = signedInStorage();
+  const storefront = client(storage);
+  const before = structuredClone(storefront.session);
+  const heard = [];
+  storefront.onAuthStateChanged((session) => heard.push(session));
+  const answer = {
+    user,
+    session: {
+      id: before.id,
+      identity_id: before.user.id,
+      tenant_id: tenantId,
+      status: { type: "revoked", revoked_at: 1_700_000_000_002 },
+    },
+  };
+  const calls = recordFetch(context, () => answer);
+  const result = await storefront.user.verifyContact({ address, code: "123456" });
+  await Promise.resolve();
+  assert.deepEqual(result, answer);
+  assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
+    ["POST", "/v1/storefront/user/me/contacts/verify", { address, code: "123456" }],
+  ]);
+  assert.equal(storefront.session, null, "the answer says this session ended, so the browser drops it");
+  assert.equal(storefront.isAuthenticated, false);
+  assert.equal(storage.initial, null);
+  assert.equal(storage.values.size, 0);
+  assert.equal(client(storage).session, null);
+  assert.equal(heard.at(-1), null);
+});
+
 test("a contact answer for another session cannot replace the current user session", async (context) => {
   const storage = signedInStorage();
   const storefront = client(storage);
   const before = structuredClone(storefront.session);
   const retained = storage.initial;
   recordFetch(context, () => ({
-    user: userRecord(identityId, { name: { first_name: "Ana", last_name: "Kovač" } }),
+    user: userRecord(identityId, { blocks }),
     session: { id: ids.otherSession, identity_id: identityId, tenant_id: tenantId },
   }));
   await assert.rejects(
@@ -282,24 +315,24 @@ test("a contact answer for another session cannot replace the current user sessi
 });
 
 for (const method of ["getMe", "updateMe"]) {
-  test(`${method} retains credentials and reloads the current returned profile`, async (context) => {
+  test(`${method} retains credentials and reloads the current returned blocks`, async (context) => {
     const storage = signedInStorage();
     const storefront = client(storage);
     const before = structuredClone(storefront.session);
     const credentials = JSON.parse(storage.initial).session;
-    const user = signedInUser(identityId, signedInEmail, { profile });
+    const user = signedInUser(identityId, signedInEmail, { blocks });
     const response = { user, session: { id: before.id, identity_id: identityId, tenant_id: tenantId } };
     const calls = recordFetch(context, () => response);
     const result = method === "getMe"
       ? await storefront.user.getMe()
-      : await storefront.user.updateMe({ profile, expected_updated_at: 2 });
+      : await storefront.user.updateMe({ blocks, expected_updated_at: 2 });
     assert.deepEqual(result, response);
     assert.equal(calls[0].method, method === "getMe" ? "GET" : "PATCH");
-    assert.deepEqual(storefront.session.user.profile, profile);
+    assert.deepEqual(storefront.session.user.blocks, blocks);
     assert.deepEqual(JSON.parse([...storage.values.values()][0]).session, credentials);
     const reloaded = client(storage);
     assert.equal(reloaded.session.id, before.id);
-    assert.deepEqual(reloaded.session.user.profile, profile);
+    assert.deepEqual(reloaded.session.user.blocks, blocks);
   });
 
   test(`${method} returns a late response without replacing current cached identity`, async (context) => {
@@ -307,11 +340,11 @@ for (const method of ["getMe", "updateMe"]) {
     const storefront = client(storage);
     const before = structuredClone(storefront.session);
     recordFetch(context, () => ({
-      user: userRecord(identityId, { profile }),
+      user: userRecord(identityId, { blocks }),
       session: { id: ids.otherSession, identity_id: identityId, tenant_id: tenantId },
     }));
-    const result = await (method === "getMe" ? storefront.user.getMe() : storefront.user.updateMe({ profile, expected_updated_at: 2 }));
-    assert.deepEqual(result.user.profile, profile);
+    const result = await (method === "getMe" ? storefront.user.getMe() : storefront.user.updateMe({ blocks, expected_updated_at: 2 }));
+    assert.deepEqual(result.user.blocks, blocks);
     assert.equal(result.session.id, ids.otherSession);
     assert.deepEqual(storefront.session, before);
     assert.equal(storage.values.size, 0);
@@ -332,8 +365,8 @@ test("a signed-in user changes the language of a contact by its address with the
   ]);
   assert.equal(calls[0].headers.get("authorization"), `Bearer ${accessToken}`);
   assert.deepEqual(storefront.session.user.contacts, [confirmedEmail(signedInEmail, "bs")]);
-  await storefront.user.updateMe({ expected_updated_at: 3, profile });
-  assert.equal("language" in calls[1].body, false, "a language lives on its contact, not on the profile");
+  await storefront.user.updateMe({ expected_updated_at: 3, blocks });
+  assert.equal("language" in calls[1].body, false, "a language lives on its contact, not on the user's blocks");
 });
 
 test("a signed-in user adds and removes contacts of their own, and removing the login the session stands on ends this browser's session", async (context) => {
@@ -363,16 +396,16 @@ test("a signed-in user adds and removes contacts of their own, and removing the 
 });
 
 test("a person who keeps another login stays signed in after removing one the session does not stand on", async (context) => {
-  const phone = { type: "phone", number: "+38761222333", since: 1_700_000_000_000 };
+  const phone = { type: "phone", number: "+38761222333", language: "en", since: 1_700_000_000_000 };
   const signedIn = sessionResult(identityId, emailSession(identityId));
-  const [email] = signedIn.user.type.logins;
-  signedIn.user.type.logins.push(phone);
-  const storefront = client(new SessionStorage(JSON.stringify({ version: 6, ...signedIn, guardian_key: null })));
+  const [email] = signedIn.user.channels;
+  signedIn.user.channels.push(phone);
+  const storefront = client(new SessionStorage(JSON.stringify({ version: 7, ...signedIn, guardian_key: null })));
   recordFetch(context, () => ({ removed: true }));
 
   assert.deepEqual(await storefront.user.removeLogin({ login: { type: "phone", number: phone.number } }), { removed: true });
   assert.equal(storefront.session.type, "tenant_user_signed_in_by_email");
-  assert.deepEqual(storefront.session.user.type.logins, [email]);
+  assert.deepEqual(storefront.session.user.channels, [email]);
 });
 
 test("a visitor has no login to remove, so removeLogin refuses before any request", async (context) => {

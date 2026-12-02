@@ -5,8 +5,9 @@ import type { LoginAddress } from "../types/member";
 import type {
   NetworkUserTenantKeyStatus,
   StorefrontUser,
+  IdentityChannel,
   TenantUserGuardianKeyStatus,
-  TenantUserLogin,
+  TenantUserLink,
   TenantUserLoginRef,
   TenantUserSignedInByEmailStatus,
   TenantUserSignedInByPhoneStatus,
@@ -35,7 +36,7 @@ export interface StorefrontSessions {
 export const guardianKeyTokenPrefix = "user_guardian_key_";
 
 export function storefrontSessionStorageKey(apiUrl: string, tenantId: string, salesChannelId: string): string {
-  return `arky_user_session:v6:${encodeURIComponent(apiUrl)}:${tenantId}:${salesChannelId}`;
+  return `arky_user_session:v7:${encodeURIComponent(apiUrl)}:${tenantId}:${salesChannelId}`;
 }
 
 export function sameEmail(left: string, right: string): boolean {
@@ -123,10 +124,6 @@ export function sessionTokens(session: UserSessionIssued): TokenSet | null {
   }
 }
 
-function isStoredName(value: unknown): boolean {
-  return value === null || (isRecord(value) && typeof value.first_name === "string" && typeof value.last_name === "string");
-}
-
 function isStoredOptionalId(value: unknown): boolean {
   return value === null || typeof value === "string";
 }
@@ -137,7 +134,7 @@ function isStoredUserType(value: unknown): boolean {
     case "tenant_anonymous_user":
       return true;
     case "tenant_user":
-      return Array.isArray(value.logins);
+      return Array.isArray(value.links);
     default:
       return false;
   }
@@ -149,12 +146,12 @@ export function isStoredUser(value: unknown): value is StorefrontUser {
     typeof value.id === "string" &&
     typeof value.tenant_id === "string" &&
     isStoredUserType(value.type) &&
-    isStoredName(value.name) &&
+    Array.isArray(value.channels) &&
     Array.isArray(value.contacts) &&
     Array.isArray(value.addresses) &&
     isStoredOptionalId(value.default_shipping_address_id) &&
     isStoredOptionalId(value.default_billing_address_id) &&
-    Array.isArray(value.profile) &&
+    Array.isArray(value.blocks) &&
     isEpochMilliseconds(value.created_at) &&
     isEpochMilliseconds(value.updated_at)
   );
@@ -178,7 +175,7 @@ export function parseStoredSessions(value: string | null): StorefrontSessions | 
   if (!value) return null;
   try {
     const parsed: unknown = JSON.parse(value);
-    if (!isRecord(parsed) || parsed.version !== 6) return null;
+    if (!isRecord(parsed) || parsed.version !== 7) return null;
     const own = ownSessionOf(parsed.user, parsed.session);
     if (!own) return null;
     if (parsed.guardian_key === null) return { own, guardian_key: null };
@@ -192,7 +189,7 @@ export function parseStoredSessions(value: string | null): StorefrontSessions | 
 
 export function storedSessionsText(sessions: StorefrontSessions): string {
   return JSON.stringify({
-    version: 6,
+    version: 7,
     user: sessions.own.user,
     session: sessions.own.session,
     guardian_key: sessions.guardian_key
@@ -235,16 +232,27 @@ export function publicSession({ user, session }: UserSessionResult): StorefrontU
   }
 }
 
-function namesLogin(login: TenantUserLogin, ref: TenantUserLoginRef): boolean {
+function namesChannel(channel: IdentityChannel, ref: TenantUserLoginRef): boolean {
   switch (ref.type) {
     case "email":
-      return login.type === "email" && sameEmail(login.email, ref.email);
+      return channel.type === "email" && sameEmail(channel.email, ref.email);
     case "phone":
-      return login.type === "phone" && login.number === ref.number;
+      return channel.type === "phone" && channel.number === ref.number;
     case "network":
-      return login.type === "network";
     case "guardian":
-      return login.type === "guardian" && login.identity_id === ref.identity_id;
+      return false;
+  }
+}
+
+function namesLink(link: TenantUserLink, ref: TenantUserLoginRef): boolean {
+  switch (ref.type) {
+    case "network":
+      return link.type === "network";
+    case "guardian":
+      return link.type === "guardian" && link.identity_id === ref.identity_id;
+    case "email":
+    case "phone":
+      return false;
   }
 }
 
@@ -264,7 +272,8 @@ function standsOnLogin(session: UserSessionIssued, ref: TenantUserLoginRef): boo
 
 export function afterLoginRemoved(current: UserSessionResult, ref: TenantUserLoginRef): UserSessionResult | null {
   if (current.user.type.type !== "tenant_user") return current;
-  const logins = current.user.type.logins.filter((login) => !namesLogin(login, ref));
-  if (logins.length === 0 || standsOnLogin(current.session, ref)) return null;
-  return { user: { ...current.user, type: { type: "tenant_user", logins } }, session: current.session };
+  const channels = current.user.channels.filter((channel) => !namesChannel(channel, ref));
+  const links = current.user.type.links.filter((link) => !namesLink(link, ref));
+  if (channels.length + links.length === 0 || standsOnLogin(current.session, ref)) return null;
+  return { user: { ...current.user, channels, type: { type: "tenant_user", links } }, session: current.session };
 }

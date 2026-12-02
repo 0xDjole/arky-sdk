@@ -224,7 +224,7 @@ test("fulfillment routing reads and replaces the tenant's one routing record", a
     status: { type: "active" },
   };
   const otherwise = { location_ids: [], assign: { type: "manual" } };
-  const routing = { id: "routing", tenant_id: tenantId, rules: [rule], otherwise, created_at: revision, updated_at: revision + 1 };
+  const routing = { tenant_id: tenantId, rules: [rule], otherwise, updated_at: revision + 1 };
   const calls = recordFetch(context, () => routing);
   assert.deepEqual(await eshop().fulfillmentRouting.get({ tenant_id: tenantId }), routing);
   assert.deepEqual(await eshop().fulfillmentRouting.update({ tenant_id: tenantId, expected_updated_at: revision, rules: [rule], otherwise }), routing);

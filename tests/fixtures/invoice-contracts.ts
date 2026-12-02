@@ -224,7 +224,9 @@ export type InvoiceContract = [
   Assert<Equal<TenantSellerBankAccount, { type: "none" } | { type: "account"; bank: string; account: string; reference: TenantSellerPaymentReference }>>,
   Assert<Equal<TenantSellerPaymentReference, { type: "plain" } | { type: "model97" } | { type: "creditor" }>>,
   Assert<Equal<TenantSellerInvoiceFooter, { type: "none" } | { type: "text"; text: string }>>,
-  Assert<Equal<keyof TenantSeller, "id" | "tenant_id" | "name" | "address" | "tax" | "bank_account" | "invoice_footer" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof TenantSeller, "tenant_id" | "name" | "address" | "tax" | "bank_account" | "invoice_footer" | "updated_at">>,
+  Assert<Equal<keyof CreateTenantSellerParams, "tenant_id" | "expected_updated_at" | "name" | "address" | "tax" | "bank_account" | "invoice_footer">>,
+  Assert<Equal<keyof CreateTenantSellerParams, keyof UpdateTenantSellerParams>>,
   Assert<Equal<TenantSeller["invoice_footer"], TenantSellerInvoiceFooter>>,
   Assert<Equal<CreateTenantSellerParams["address"], PostalAddressInput>>,
   Assert<Equal<CreateTenantSellerParams["invoice_footer"], TenantSellerInvoiceFooter>>,
@@ -232,7 +234,7 @@ export type InvoiceContract = [
   Assert<Equal<UpdateTenantSellerParams["invoice_footer"], TenantSellerInvoiceFooter>>,
   Assert<Equal<keyof OrderApi["fiscalReceipt"], "find" | "get" | "copy" | "correct" | "settle" | "deliver" | "issue">>,
   Assert<Equal<Parameters<OrderApi["fiscalReceipt"]["issue"]>[0], IssueFiscalReceiptsParams>>,
-  Assert<Equal<IssueFiscalReceiptsParams, { tenant_id: string; order_id: string; fiscal_device_id: string }>>,
+  Assert<Equal<IssueFiscalReceiptsParams, { tenant_id: string; order_id: string; fiscal_device_id: string; cashier_name: string }>>,
   Assert<Equal<Awaited<ReturnType<OrderApi["fiscalReceipt"]["issue"]>>, FiscalReceiptDetail[]>>,
 ];
 

@@ -25,6 +25,7 @@ test("staff invite a user's contact by its address with the invite id they pick"
   const answer = {
     id: inviteId,
     identity_id: ids.user,
+    flow: { type: "tenant" },
     sent_to: address,
     language: "bs",
     code: { failed_attempts: 0, outgoing_message_id: inviteMessage, issued_at: 1_700_000_000_000, expires_at: 1_700_604_800_000 },
@@ -63,6 +64,7 @@ test("staff list a user's invites, each naming where it went and whether it stil
     {
       id: inviteId,
       identity_id: ids.user,
+      flow: { type: "network" },
       sent_to: { type: "phone", number: "+38761222333" },
       language: "bs",
       code: { failed_attempts: 1, outgoing_message_id: inviteMessage, issued_at: 1, expires_at: 2 },

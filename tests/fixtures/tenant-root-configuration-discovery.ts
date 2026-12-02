@@ -84,12 +84,12 @@ export type ConfigurationPages = [
 
 export type PublicSetup = [
   Assert<Equal<Awaited<ReturnType<Front["getSetup"]>>, StorefrontSetup>>,
-  Assert<Equal<keyof StorefrontSetup, "name" | "timezone" | "languages" | "payment_options" | "user_sign_in" | "seller">>,
+  Assert<Equal<keyof StorefrontSetup, "name" | "timezone" | "languages" | "payment_options" | "user_sign_in" | "seller" | "bot_check">>,
   Assert<Equal<StorefrontSetup["user_sign_in"], StorefrontUserSignIn>>,
   Assert<Equal<StorefrontSetup["seller"], StorefrontSeller>>,
   Assert<Equal<StorefrontSeller, { type: "none" } | { type: "seller"; name: string; address: PostalAddress }>>,
   Assert<Equal<Extract<StorefrontSeller, { type: "seller" }>["address"]["country"], string>>,
-  Assert<Equal<StorefrontUserSignIn, { type: "tenant" } | { type: "network"; network_id: string }>>,
+  Assert<Equal<StorefrontUserSignIn, { type: "tenant" } | { type: "network"; network_id: string } | { type: "tenant_and_network"; network_id: string }>>,
   Assert<Equal<StorefrontSetup["languages"], string[]>>,
   Assert<Equal<StorefrontSetup["payment_options"], StorefrontPaymentOption[]>>,
   Assert<Missing<StorefrontPaymentOption, "configuration" | "status" | "tenant_id">>,

@@ -132,6 +132,28 @@ export interface BookingResourceHours {
   date_overrides: Record<CalendarDate, BookingResourceWindow[]>;
 }
 
+export type BookingResourceType =
+  | { type: "tenant"; tenant_id: string; hours: BookingResourceHours }
+  | { type: "tenant_identity"; tenant_id: string; identity_id: string; hours: BookingResourceHours }
+  | { type: "network"; network_id: string; hours_by_location: Record<string, BookingHours> }
+  | { type: "network_identity"; network_id: string; identity_id: string; hours_by_location: Record<string, BookingHours> };
+
+export type TenantBookingResourceType =
+  | { type: "tenant"; hours: BookingResourceHours }
+  | { type: "tenant_identity"; identity_id: string; hours: BookingResourceHours }
+  | { type: "network_identity"; identity_id: string; hours_by_location: Record<string, BookingHours> };
+
+export type NetworkBookingResourceType =
+  | { type: "network"; hours_by_location: Record<string, BookingHours> }
+  | { type: "network_identity"; identity_id: string; hours_by_location: Record<string, BookingHours> };
+
+export type BookingResourceRefusalCode =
+  | "BOOKING_RESOURCE.NOT_RECEIVING_BOOKINGS"
+  | "BOOKING_RESOURCE.TIME_UNAVAILABLE"
+  | "BOOKING_RESOURCE.TIME_IN_USE"
+  | "BOOKING_RESOURCE.ENROLLED_BY_NETWORK"
+  | "BOOKING_RESOURCE.NO_NETWORK";
+
 export interface BookingResourceDailyLimit {
   booking_service_id: string;
   bookings: number;
@@ -206,18 +228,17 @@ export type BookingResourceEditableStatus = Exclude<BookingResourceStatus, { typ
 
 export interface BookingResource {
   id: string;
-  tenant_id: string;
+  type: BookingResourceType;
   key: string;
   slugs: Record<string, string>;
+  status: BookingResourceStatus;
   blocks: Block[];
   categories: CategoryEntry[];
   timezone: string;
   capacity: number;
-  status: BookingResourceStatus;
+  daily_limits: BookingResourceDailyLimit[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
-  hours: BookingResourceHours;
-  daily_limits: BookingResourceDailyLimit[];
   access: PermissionAction;
 }
 
@@ -279,17 +300,16 @@ export type StorefrontBookingOffering = BookingOffering & { package_item_id: str
 
 export interface StorefrontBookingResource {
   id: string;
-  tenant_id: string;
   key: string;
   slugs: Record<string, string>;
+  status: BookingResourceStatus;
   blocks: Block[];
   categories: CategoryEntry[];
   timezone: string;
   capacity: number;
-  status: BookingResourceStatus;
+  hours: BookingResourceHours;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
-  hours: BookingResourceHours;
 }
 
 export interface AvailabilitySlot {
@@ -548,6 +568,7 @@ export interface GetBookingResourceByKeyParams {
 export interface CreateBookingResourceParams {
   tenant_id: string;
   id: string;
+  type: TenantBookingResourceType;
   key: string;
   slugs: Record<string, string>;
   blocks: Block[];
@@ -555,7 +576,6 @@ export interface CreateBookingResourceParams {
   timezone: string;
   capacity: number;
   status?: BookingResourceEditableStatus;
-  hours: BookingResourceHours;
   daily_limits?: BookingResourceDailyLimit[];
 }
 
@@ -578,6 +598,59 @@ export interface DeleteBookingResourceParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
+}
+
+export interface UpdateBookingResourceLocationHoursParams {
+  tenant_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  hours_by_location: Record<string, BookingHours>;
+}
+
+export interface FindNetworkBookingResourcesOfTenantParams {
+  tenant_id: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface FindNetworkBookingResourcesParams {
+  network_id: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface GetNetworkBookingResourceParams {
+  network_id: string;
+  id: string;
+}
+
+export interface CreateNetworkBookingResourceParams {
+  network_id: string;
+  id: string;
+  type: NetworkBookingResourceType;
+  key: string;
+  slugs: Record<string, string>;
+  blocks: Block[];
+  categories: CategoryEntry[];
+  timezone: string;
+  capacity: number;
+  status?: BookingResourceEditableStatus;
+  daily_limits?: BookingResourceDailyLimit[];
+}
+
+export interface UpdateNetworkBookingResourceParams {
+  network_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  key?: string;
+  slugs?: Record<string, string>;
+  blocks?: Block[];
+  categories?: CategoryEntry[];
+  timezone?: string;
+  capacity?: number;
+  status?: BookingResourceEditableStatus;
+  hours_by_location?: Record<string, BookingHours>;
+  daily_limits?: BookingResourceDailyLimit[];
 }
 
 export interface CreateBookingOfferingParams {

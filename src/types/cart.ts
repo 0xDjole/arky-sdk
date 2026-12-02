@@ -1,4 +1,5 @@
 import type { OrderContactName } from "./order";
+import type { CartConfirmationProof } from "./checkoutPolicy";
 import type { EpochMilliseconds } from "./time";
 import type {
   MemberActor,
@@ -723,6 +724,8 @@ export interface CheckoutCartInput {
   contact_email: EmailContact | null;
   contact_name?: OrderContactName | null;
   payment: CheckoutPaymentChoice;
+  cashier_name?: string | null;
+  confirmation?: CartConfirmationProof | null;
 }
 
 export interface StorefrontCheckoutCartInput {
@@ -734,6 +737,7 @@ export interface StorefrontCheckoutCartInput {
   contact_email: EmailContact | null;
   contact_name?: OrderContactName | null;
   payment: CheckoutPaymentChoice;
+  confirmation?: CartConfirmationProof | null;
 }
 
 export interface CheckoutCartOnAccountInput {
@@ -748,6 +752,8 @@ export interface CheckoutCartOnAccountInput {
   payment_option_id: string;
   terms: PaymentTerms;
   reason: string;
+  cashier_name?: string | null;
+  confirmation?: CartConfirmationProof | null;
 }
 
 export type CheckoutAcceptance =

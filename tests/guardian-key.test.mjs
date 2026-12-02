@@ -24,19 +24,19 @@ const guardianId = ids.user;
 const personId = ids.otherUser;
 const keyId = ids.picked;
 const keyToken = `user_guardian_key_${"g".repeat(64)}`;
-const storageKey = `arky_user_session:v6:${encodeURIComponent(apiUrl)}:${ids.tenant}:${ids.channel}`;
+const storageKey = `arky_user_session:v7:${encodeURIComponent(apiUrl)}:${ids.tenant}:${ids.channel}`;
 
 function personRecord(id = personId, overrides = {}) {
   return {
     id,
     tenant_id: ids.tenant,
-    type: { type: "tenant_user", logins: [{ type: "guardian", identity_id: guardianId, since: 1_700_000_000_000 }] },
-    name: { first_name: "Emin", last_name: "Hodžić" },
+    type: { type: "tenant_user", links: [{ type: "guardian", identity_id: guardianId, since: 1_700_000_000_000 }] },
+    channels: [],
     contacts: [],
     addresses: [],
     default_shipping_address_id: null,
     default_billing_address_id: null,
-    profile: [],
+    blocks: [],
     created_at: 1_700_000_000_000,
     updated_at: 1_700_000_000_000,
     ...overrides,
@@ -60,7 +60,7 @@ function keyAnswer() {
 }
 
 function guardianStorage(key = null) {
-  return new SessionStorage(JSON.stringify({ version: 6, ...sessionResult(guardianId, emailSession(guardianId)), guardian_key: key }));
+  return new SessionStorage(JSON.stringify({ version: 7, ...sessionResult(guardianId, emailSession(guardianId)), guardian_key: key }));
 }
 
 function client(storage) {
@@ -91,7 +91,7 @@ test("a guardian opens a person's key with its own session, and the site's calls
       status: { type: "active" },
     },
   };
-  const page = { items: [{ id: personId, name: { first_name: "Emin", last_name: "Hodžić" }, since: 1_700_000_000_000 }], cursor: null };
+  const page = { items: [{ id: personId, blocks: [{ id: "name", key: "name", type: "text", value: "Emin Hodžić" }], since: 1_700_000_000_000 }], cursor: null };
   const calls = recordFetch(context, (call) => {
     if (call.path.endsWith("/keys")) return keyAnswer();
     if (call.path === "/v1/storefront/user/me/guarded") return page;
@@ -121,7 +121,7 @@ test("a guardian opens a person's key with its own session, and the site's calls
   ]);
   assert.deepEqual(storefront.session.user, read.user);
   const value = stored(storage);
-  assert.equal(value.version, 6);
+  assert.equal(value.version, 7);
   assert.equal(value.session.identity_id, guardianId);
   assert.deepEqual(value.guardian_key, { user: read.user, session: keySession() });
   const reopened = client(storage);
@@ -292,7 +292,7 @@ test("a tenant key of another person drops the guardian's key", () => {
   const storage = guardianStorage(keyAnswer());
   const storefront = client(storage);
   const tenantKey = {
-    user: personRecord(ids.member, { type: { type: "tenant_user", logins: [{ type: "network", since: 1_700_000_000_000 }] } }),
+    user: personRecord(ids.member, { type: { type: "tenant_user", links: [{ type: "network", since: 1_700_000_000_000 }] } }),
     session: {
       type: "network_user_tenant_key",
       id: ids.otherSession,
@@ -325,7 +325,7 @@ test("a call the key may not make keeps the Server's refusal and the key", async
 test("a kept key that no longer names the kept guardian is not read back", () => {
   const storage = new SessionStorage(
     JSON.stringify({
-      version: 6,
+      version: 7,
       ...sessionResult(guardianId, emailSession(guardianId)),
       guardian_key: { user: personRecord(), session: keySession({ guardian_identity_id: ids.member }) },
     }),

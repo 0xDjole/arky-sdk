@@ -43,7 +43,7 @@ export const createFiscalReceiptApi = (apiConfig: ApiConfig) => {
       requireId(params.id, "fiscal receipt");
       return apiConfig.httpClient.post<FiscalReceiptDetail>(
         `${receiptPath(params.tenant_id, params.fiscal_receipt_id)}/copy`,
-        { id: params.id },
+        { id: params.id, cashier_name: params.cashier_name },
         options,
       );
     },
@@ -52,7 +52,7 @@ export const createFiscalReceiptApi = (apiConfig: ApiConfig) => {
       requireId(params.id, "fiscal receipt");
       return apiConfig.httpClient.post<FiscalReceiptDetail[]>(
         `${receiptPath(params.tenant_id, params.fiscal_receipt_id)}/correction`,
-        { id: params.id, reason: params.reason, then: params.then },
+        { id: params.id, reason: params.reason, then: params.then, cashier_name: params.cashier_name },
         options,
       );
     },
@@ -76,7 +76,7 @@ export const createFiscalReceiptApi = (apiConfig: ApiConfig) => {
     issue(params: IssueFiscalReceiptsParams, options?: RequestOptions): Promise<FiscalReceiptDetail[]> {
       return apiConfig.httpClient.post<FiscalReceiptDetail[]>(
         `${tenantRecordPath(params.tenant_id, "orders", params.order_id)}/${collection}/issue`,
-        { fiscal_device_id: params.fiscal_device_id },
+        { fiscal_device_id: params.fiscal_device_id, cashier_name: params.cashier_name },
         options,
       );
     },

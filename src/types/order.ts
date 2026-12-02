@@ -371,7 +371,7 @@ export interface OrderLinePackage {
 export interface OrderPackageLineItem {
   id: string;
   package_member_id: string;
-  package_member_revision_id: string;
+  package_member_terms_id: string;
   occurrence: PackageOccurrence;
   revocation: OrderAccessRevocation | null;
   status: OrderLineItemStatus;
@@ -651,7 +651,7 @@ export interface StorefrontOrderBookingLineItem {
 export interface StorefrontOrderPackageLineItem {
   id: string;
   package_member_id: string;
-  package_member_revision_id: string;
+  package_member_terms_id: string;
   package: OrderLinePackage;
   occurrence: PackageOccurrence;
   revocation: StorefrontAccessRevocation | null;
@@ -814,7 +814,7 @@ export interface OrderBookingItemTakenRow {
 export type OrderBookingItemRow = OrderBookingItemFullRow | OrderBookingItemTakenRow;
 
 export interface OrderBookingLineReminder {
-  notification_id: string;
+  message_rule_id: string;
   result: ReminderResult | null;
   sent_at: EpochMilliseconds | null;
 }
@@ -962,6 +962,7 @@ export interface CancelOrderBookingItemParams {
   credit_id: string;
   expected_updated_at: EpochMilliseconds;
   notify_user: boolean;
+  cashier_name?: string | null;
 }
 
 export interface RescheduleOrderBookingItemParams {
@@ -1010,6 +1011,7 @@ export interface TakeOffOrderBookingAddOnParams {
   booked_add_on_id: string;
   credit_id: string;
   expected_updated_at: EpochMilliseconds;
+  cashier_name?: string | null;
 }
 
 export interface CancelOrderProductItemParams {
@@ -1020,6 +1022,7 @@ export interface CancelOrderProductItemParams {
   expected_updated_at: EpochMilliseconds;
   notify_user: boolean;
   units: UnitSpan[];
+  cashier_name?: string | null;
 }
 
 export interface CancelOrderParams {
@@ -1027,6 +1030,7 @@ export interface CancelOrderParams {
   order_id: string;
   expected_updated_at: EpochMilliseconds;
   notify_user: boolean;
+  cashier_name?: string | null;
 }
 
 export interface MarkOrderBookingItemParams {
@@ -1038,6 +1042,7 @@ export interface MarkOrderBookingItemParams {
 
 export interface SupplyOrderBookingItemParams extends MarkOrderBookingItemParams {
   fiscal_device_id: string | null;
+  cashier_name?: string | null;
 }
 
 export type StepOrderBookingItemParams =

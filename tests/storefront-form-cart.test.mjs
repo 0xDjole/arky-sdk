@@ -37,7 +37,7 @@ const contactForm = {
 };
 
 function storedSessionOf(storage) {
-  const [key] = storage.keys("arky_user_session:v6:");
+  const [key] = storage.keys("arky_user_session:v7:");
   return key ? JSON.parse(storage.getItem(key)) : null;
 }
 
@@ -120,7 +120,7 @@ test("a fresh visitor's first cart load sends nothing, and a create identifies o
     assert.equal(call.headers.has("x-arky-sales-channel"), false);
   }
   const stored = storedSessionOf(storage);
-  assert.equal(stored.version, 6);
+  assert.equal(stored.version, 7);
   assert.equal(stored.session.token, visitorToken);
 });
 
@@ -193,7 +193,7 @@ test("forms.submit with the loaded form reads it anonymously, identifies lazily 
   });
   assert.deepEqual([...calls[2].body.keys()], ["submission"]);
   assert.equal(calls.some((call) => call.href.includes("tenant_id")), false);
-  assert.equal(storedSessionOf(storage).version, 6);
+  assert.equal(storedSessionOf(storage).version, 7);
 });
 
 test("forms.submit checks the values against the shown form before identifying or submitting, and a whitespace-only required answer is missing", async (context) => {

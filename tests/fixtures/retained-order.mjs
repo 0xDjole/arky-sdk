@@ -101,7 +101,7 @@ export const retainedOrder = {
       type: "package",
       id: "6ef796c1-e503-4679-b0d7-79966c193ca2",
       package_member_id: "d397ff50-690b-4da7-9fb9-17740e535d69",
-      package_member_revision_id: "revision",
+      package_member_terms_id: "terms",
       occurrence: { type: "start", starts_at: placedAt },
       revocation: null,
       status: { type: "confirmed" },

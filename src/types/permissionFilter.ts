@@ -23,7 +23,8 @@ export type PermissionBookingFilter =
 
 export type PermissionBookingResourceFilter =
   | { type: "ids"; booking_resource_ids: string[] }
-  | { type: "at_locations"; tenant_location_ids: string[] };
+  | { type: "at_locations"; tenant_location_ids: string[] }
+  | { type: "own" };
 
 export type PermissionBookingServiceFilter = { type: "ids"; booking_service_ids: string[] };
 

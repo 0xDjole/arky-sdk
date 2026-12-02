@@ -88,6 +88,7 @@ export const createFulfillmentJobApi = (apiConfig: ApiConfig) => {
           fiscal_device_id: params.fiscal_device_id,
           money: params.money,
           reference: params.reference,
+          ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
         },
         options,
       );
@@ -123,6 +124,7 @@ export const createFulfillmentApi = (apiConfig: ApiConfig) => {
           expected_updated_at: params.expected_updated_at,
           command: params.command,
           fiscal_device_id: params.fiscal_device_id,
+          ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
         },
         options,
       );

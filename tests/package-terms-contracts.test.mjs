@@ -149,9 +149,9 @@ test("buyer own-terms sends only editable accepted fields and preserves the exac
 test("buyer current terms reads the canonical member response with authentication and no package fallback", async (context) => {
   const result = {
     package_member: { id: memberId },
-    revision: null,
+    member_terms: null,
     terms: null,
-    head_revision_id: null,
+    head_terms_id: null,
   };
   const calls = recordFetch(context, () => result);
   const api = createStorefront(storefrontIdentity, {
@@ -177,9 +177,9 @@ test("buyer current terms reads the canonical member response with authenticatio
   assert.equal(calls[0].url.search, "");
 });
 
-test("sale and accepted Product choices keep exact package and current member revision fences and answer blocks, not names", async (context) => {
+test("sale and accepted Product choices keep exact package and current member terms fences and answer blocks, not names", async (context) => {
   const item = choices[0].package_item_id;
-  const revision = "c5de228a-691f-45b1-aaeb-8e30bf0249a0";
+  const termsId = "c5de228a-691f-45b1-aaeb-8e30bf0249a0";
   const result = {
     package_item_id: item,
     alternatives: [
@@ -223,7 +223,7 @@ test("sale and accepted Product choices keep exact package and current member re
     id: memberId,
     package_item_id: item,
     expected_updated_at: version,
-    revision_id: revision,
+    terms_id: termsId,
   };
   const before = structuredClone({ sale, member });
   assert.deepEqual(await api.eshop.package.getProductChoices(sale), result);
@@ -245,14 +245,14 @@ test("sale and accepted Product choices keep exact package and current member re
   );
   assert.deepEqual(calls[1].query, {
     expected_updated_at: String(version),
-    revision_id: revision,
+    terms_id: termsId,
   });
   assert.equal(calls[1].headers.get("authorization"), `Bearer ${visitorToken}`);
   assert.deepEqual({ sale, member }, before);
 });
 
-test("member delivery options preserve proposed terms and exact authenticated version, revision and language", async (context) => {
-  const revision_id = "c5de228a-691f-45b1-aaeb-8e30bf0249a0";
+test("member delivery options preserve proposed terms and exact authenticated version, terms and language", async (context) => {
+  const terms_id = "c5de228a-691f-45b1-aaeb-8e30bf0249a0";
   const delivery_id = "b3b57589-1cc6-4fa9-8333-ad818d9d8eaf";
   const address = {
     name: "User",
@@ -276,7 +276,7 @@ test("member delivery options preserve proposed terms and exact authenticated ve
   };
   const result = {
     package_member: { id: memberId, updated_at: version },
-    revision_id,
+    terms_id,
     delivery_id,
     language: "sr-Latn-BA",
     currency: "bam",
@@ -300,7 +300,7 @@ test("member delivery options preserve proposed terms and exact authenticated ve
   const input = {
     id: memberId,
     expected_updated_at: version,
-    revision_id,
+    terms_id,
     delivery_id,
     language: result.language,
     quantity: 3,
@@ -327,8 +327,8 @@ test("member delivery options preserve proposed terms and exact authenticated ve
   assert.deepEqual(input, before);
 });
 
-test("a switch's new delivery lists its rates through the switch delivery options with the move, the current revision and the language", async (context) => {
-  const revision_id = "c5de228a-691f-45b1-aaeb-8e30bf0249a0";
+test("a switch's new delivery lists its rates through the switch delivery options with the move, the current terms and the language", async (context) => {
+  const terms_id = "c5de228a-691f-45b1-aaeb-8e30bf0249a0";
   const delivery_id = "6e2b9d14-7a35-4c80-9f1e-3d5a8c2b7e41";
   const printPackageId = "9d4f2b71-3c86-4e05-a8b1-6f0e3c9d5a27";
   const address = {
@@ -353,7 +353,7 @@ test("a switch's new delivery lists its rates through the switch delivery option
   };
   const result = {
     package_member: { id: memberId, updated_at: version },
-    revision_id,
+    terms_id,
     delivery_id,
     language: "en",
     currency: "eur",
@@ -387,7 +387,7 @@ test("a switch's new delivery lists its rates through the switch delivery option
     id: memberId,
     delivery_id,
     expected_updated_at: version,
-    revision_id,
+    terms_id,
     language: "en",
     to_package_id: printPackageId,
     choices,
@@ -404,12 +404,12 @@ test("a switch's new delivery lists its rates through the switch delivery option
   assert.equal(calls[0].method, "POST");
   assert.equal(calls[0].headers.get("authorization"), `Bearer ${visitorToken}`);
   assert.deepEqual(calls[0].body, body);
-  assert.deepEqual(Object.keys(calls[0].body).sort(), ["choices", "deliveries", "expected_updated_at", "language", "price", "revision_id", "to_package_id"]);
+  assert.deepEqual(Object.keys(calls[0].body).sort(), ["choices", "deliveries", "expected_updated_at", "language", "price", "terms_id", "to_package_id"]);
   assert.equal(calls[0].url.search, "");
   assert.deepEqual(input, before);
   const [offer] = result.offers;
   const chosen = { ...asked, shipping_method_id: offer.shipping_method_id, base_fee: offer.base_fee };
-  const { revision_id: _revision, language: _language, delivery_id: _asked, ...move } = input;
+  const { terms_id: _terms, language: _language, delivery_id: _asked, ...move } = input;
   await api.reviewSwitch({ ...move, deliveries: [chosen], reason: "Add the print edition" });
   assert.equal(calls[1].path, `/v1/storefront/package-members/${memberId}/review-switch`);
   assert.deepEqual(calls[1].body, {
