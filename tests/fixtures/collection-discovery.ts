@@ -1,5 +1,5 @@
 import { createAdmin, epochMilliseconds, type Collection, type CollectionCleanup, type CollectionCleanupReference, type CollectionStatus, type CreateCollectionParams,
-  type FindCollectionsParams, type GetCollectionCleanupParams, type UpdateCollectionParams, type Entry, type EntryStatus, type UpdateEntryParams } from "../../dist/index.js";
+  type FindCollectionsParams, type GetCollectionCleanupParams, type UpdateCollectionParams, type Entry, type EntryStatus, type UpdateEntryParams } from "arky-sdk";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;

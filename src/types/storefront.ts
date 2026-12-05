@@ -2,19 +2,12 @@ import type { Currency, PostalAddress, SortDirection, TaxMode } from "./common";
 import type { StorefrontPaymentOption } from "./payment";
 import type { Block } from "./block";
 import type { CategoryEntry } from "./content";
+import type { Pin, Signup } from "./permission";
 
-export type StorefrontUserSignIn =
-  | { type: "tenant" }
-  | { type: "network"; network_id: string }
-  | { type: "tenant_and_network"; network_id: string };
-
-export interface StorefrontResolved {
-  tenant_id: string;
-}
-
-export interface ResolveStorefrontParams {
+export interface GetStorefrontTenantByKeyParams {
   apiUrl?: string;
-  hostname: string;
+  network_id: string;
+  key: string;
 }
 
 export interface StorefrontNetworkTenantLocation {
@@ -26,8 +19,7 @@ export interface StorefrontNetworkTenantLocation {
 
 export interface StorefrontNetworkTenant {
   tenant_id: string;
-  name: string;
-  booking_url: string | null;
+  key: string;
   locations: StorefrontNetworkTenantLocation[];
 }
 
@@ -56,16 +48,18 @@ export interface FindStorefrontNetworkProductsParams {
 
 export type StorefrontSeller = { type: "none" } | { type: "seller"; name: string; address: PostalAddress };
 
-export type StorefrontBotCheck = { type: "none" } | { type: "turnstile"; site_key: string };
+export type StorefrontSignIn =
+  | { type: "phone"; signup: Signup; pin: Pin }
+  | { type: "email"; signup: Signup; pin: Pin };
 
 export interface StorefrontSetup {
-  name: string;
+  key: string;
+  network_id: string;
   timezone: string;
   languages: string[];
   payment_options: StorefrontPaymentOption[];
-  user_sign_in: StorefrontUserSignIn;
+  sign_in: StorefrontSignIn[];
   seller: StorefrontSeller;
-  bot_check: StorefrontBotCheck;
 }
 
 export interface StorefrontMarket {

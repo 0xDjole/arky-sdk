@@ -47,7 +47,7 @@ const companyTax = { type: "standard", registrations: [{ country: "BA", region: 
 const rate = { numerator: 17, denominator: 100 };
 
 function admin() {
-  return createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 function unissued(id = invoiceId) {
@@ -122,7 +122,7 @@ test("invoices are listed for an order or the whole tenant and read with their f
     ["GET", base, { limit: "50", cursor }, null],
     ["GET", `${base}/${invoiceId}`, {}, null],
   ]);
-  for (const call of calls) assert.equal(call.headers.get("authorization"), "Bearer arky_mt_ttttttttttttttttttttttttttttttttttttttttttA");
+  for (const call of calls) assert.equal(call.headers.get("authorization"), "Bearer arky_api_ttttttttttttttttttttttttttttttttttttttttttA");
 });
 
 test("an Order is issued to the order's buyer or a buyer staff name, with a memo or none", async (context) => {
@@ -315,26 +315,26 @@ test("a tenant's invoicing is set with the version it read and answers the tenan
   ]);
 });
 
-test("invoice counters are listed and a counter held after a restore is confirmed with the next number", async (context) => {
-  const counter = {
+test("invoice numbers are listed and numbers held after a restore are confirmed with the next number", async (context) => {
+  const numbers = {
     id: counterId,
     tenant_id: tenantId,
     series: { type: "tenant" },
     year: 2026,
     last_number: 41,
     status: "held_after_restore",
-    created_at: 1,
-    updated_at: 2,
+    created_at: 1_700_000_000_000,
+    updated_at: 1_700_000_000_000,
   };
-  const calls = recordFetch(context, (call) => (call.method === "GET" ? { items: [counter], cursor: "counters" } : { ...counter, status: "open", updated_at: 3 }));
-  const api = admin().tenant.invoiceCounter;
-  assert.deepEqual(await api.find({ tenant_id: tenantId, limit: 20 }), { items: [counter], cursor: "counters" });
+  const calls = recordFetch(context, (call) => (call.method === "GET" ? { items: [numbers], cursor: "counters" } : { ...numbers, last_number: 41, status: "open", updated_at: 1_700_000_000_001 }));
+  const api = admin().tenant.invoiceNumbers;
+  assert.deepEqual(await api.find({ tenant_id: tenantId, limit: 20 }), { items: [numbers], cursor: "counters" });
   await api.find({ tenant_id: tenantId, cursor: "counters" });
-  assert.equal((await api.confirm({ tenant_id: tenantId, invoice_counter_id: counterId, expected_updated_at: 2, next_number: 42 })).status, "open");
+  assert.equal((await api.confirm({ tenant_id: tenantId, count_id: counterId, expected_updated_at: numbers.updated_at, next_number: 42 })).status, "open");
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", `/v1/tenants/${tenantId}/invoice-counters`, { limit: "20" }, null],
     ["GET", `/v1/tenants/${tenantId}/invoice-counters`, { cursor: "counters" }, null],
-    ["POST", `/v1/tenants/${tenantId}/invoice-counters/${counterId}/confirm`, {}, { expected_updated_at: 2, next_number: 42 }],
+    ["POST", `/v1/tenants/${tenantId}/invoice-counters/${counterId}/confirm`, {}, { expected_updated_at: numbers.updated_at, next_number: 42 }],
   ]);
 });
 

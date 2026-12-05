@@ -158,14 +158,13 @@ export interface OrderPaymentFailed {
 }
 
 export type TenantField =
-  | "name"
+  | "network_id"
+  | "key"
   | "timezone"
   | "languages"
   | "type"
   | "status"
-  | "email_sending"
-  | "subdomain"
-  | "checkout"
+  | "roles"
   | "seller"
   | "invoicing"
   | "fulfillment"

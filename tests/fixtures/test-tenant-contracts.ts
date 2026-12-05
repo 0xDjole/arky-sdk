@@ -10,7 +10,7 @@ import {
   simulatePayment as storefrontSimulatePayment,
 } from "arky-sdk/storefront";
 import type {
-  Member,
+  Identity,
   CheckoutPaymentAction,
   ConnectAnthropicTenantProviderParams,
   ConnectArkyAnthropicTenantProviderParams,
@@ -68,12 +68,10 @@ import type {
   SimulatorProvider,
   SimulatorResendOperation,
   SimulatorStripeOperation,
-  SmsSender,
   TenantProviderEmailAddress,
-  TenantProviderPhoneNumber,
   StartSimulatedCallParams,
   Tenant,
-  TenantMembershipWithTenantName,
+  TenantIdentityRolesWithTenant,
   TenantProvider,
   TenantNetworkLogin,
   TenantNetworkLoginType,
@@ -102,12 +100,12 @@ type PlanAction = Extract<TenantSubscriptionPayment, { type: "stripe" }>;
 type SimulatorMount = Extract<EmbeddedCheckoutMount, { type: "simulator" }>;
 
 export type TestTenantContracts = [
-  Assert<Equal<TenantType, { type: "live"; identity_id: string; network_id: string } | { type: "test"; live_tenant_id: string }>>,
+  Assert<Equal<TenantType, { type: "live"; identity_id: string } | { type: "test"; tenant_id: string }>>,
   Assert<Equal<Tenant["type"], TenantType>>,
   Assert<Equal<CreateTenantParams["type"], CreateTenantType>>,
   Assert<RequiredField<CreateTenantParams, "type">>,
-  Assert<Missing<Member, "test_tenants">>,
-  Assert<Equal<TenantMembershipWithTenantName["tenant_type"], TenantType>>,
+  Assert<Missing<Identity, "test_tenants">>,
+  Assert<Equal<TenantIdentityRolesWithTenant["tenant_type"], TenantType>>,
 
   Assert<Equal<PaymentRunsOn, { type: "provider" } | { type: "simulator"; api_url: string }>>,
   Assert<Equal<StripeAction["runs_on"], PaymentRunsOn>>,
@@ -162,7 +160,7 @@ export type TestTenantContracts = [
   Assert<Equal<ConnectArkyResendTenantProviderParams, { tenant_id: string; id: string; domains: string[] }>>,
   Assert<Equal<Awaited<ReturnType<Providers["connectArkyResend"]>>, TenantProvider>>,
 
-  Assert<Equal<Extract<TenantProvider["type"], { type: "arky_twilio" }>, { type: "arky_twilio"; account_sid: string; lines: TenantProviderPhoneNumber[]; sms_sender: SmsSender }>>,
+  Assert<Equal<Extract<TenantProvider["type"], { type: "arky_twilio" }>, { type: "arky_twilio"; account_sid: string }>>,
   Assert<Equal<Extract<TenantProvider["type"], { type: "eleven_labs" }>, { type: "eleven_labs"; region: ElevenLabsRegion; setup: ElevenLabsSetup }>>,
   Assert<Equal<Extract<TenantProvider["type"], { type: "arky_eleven_labs" }>, { type: "arky_eleven_labs"; setup: ArkyElevenLabsSetup }>>,
   Assert<Equal<ElevenLabsRegion, "global" | "us" | "eu" | "in" | "sg">>,
@@ -173,7 +171,7 @@ export type TestTenantContracts = [
   Assert<Equal<ElevenLabsTools, { confirm: string; transfer: string; request_callback: string; optional: Partial<Record<AssistantToolType, string>> }>>,
   Assert<Equal<ArkyElevenLabsTools, ElevenLabsTools>>,
   Assert<Equal<Parameters<Providers["connectArkyTwilio"]>[0], ConnectArkyTwilioTenantProviderParams>>,
-  Assert<Equal<ConnectArkyTwilioTenantProviderParams, { tenant_id: string; id: string; sms_sender: SmsSender }>>,
+  Assert<Equal<ConnectArkyTwilioTenantProviderParams, { tenant_id: string; id: string }>>,
   Assert<Equal<Parameters<Providers["connectElevenLabs"]>[0], ConnectElevenLabsTenantProviderParams>>,
   Assert<Equal<ConnectElevenLabsTenantProviderParams, { tenant_id: string; id: string; api_key: string; region: ElevenLabsRegion }>>,
   Assert<Equal<Parameters<Providers["connectArkyElevenLabs"]>[0], ConnectArkyElevenLabsTenantProviderParams>>,
@@ -222,7 +220,7 @@ export type TestTenantContracts = [
   Assert<Equal<keyof SimulateToolCallParams, "tenant_id" | "conversation_id" | "tool" | "parameters" | "said">>,
   Assert<Equal<SimulatedAssistantTool,
     | "find-items" | "find-slots" | "find-locations" | "find-entries" | "find-orders" | "read-user" | "save-user"
-    | "save-entry" | "book" | "move" | "cancel" | "confirm-attendance" | "order" | "record-sms-consent"
+    | "save-entry" | "book" | "move" | "cancel" | "confirm-attendance" | "order"
     | "confirm" | "request-callback" | "transfer">>,
   Assert<Equal<SimulateToolCallParams["said"], SimulatedSaidLine[]>>,
   Assert<Equal<SimulatedSaidLine, { role: string; message: string }>>,

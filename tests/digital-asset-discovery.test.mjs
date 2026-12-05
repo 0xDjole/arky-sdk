@@ -15,7 +15,7 @@ test("DigitalAsset keeps native status pagination and exact selection, and the p
     calls.push({ url: new URL(url), method: init.method ?? "GET" });
     return new Response(JSON.stringify(replies.shift()), { status: 200, headers: { "content-type": "application/json" } });
   });
-  const admin = createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const admin = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const params = { tenant_id: tenantId, status: "active", limit: 20 };
   const first = await admin.eshop.digitalAsset.find(params);
   assert.deepEqual(first, { items: [], cursor });

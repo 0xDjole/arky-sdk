@@ -70,6 +70,7 @@ export interface HttpClientConfig {
     response: { status: number; data: unknown };
   }) => boolean | Promise<boolean>;
   refreshCredentials?: (expected: TokenSet | null) => Promise<void>;
+  actAs?: () => string | null;
   onRefused?: (error: ArkyApiError) => void;
   redirect?: RequestRedirect;
 }

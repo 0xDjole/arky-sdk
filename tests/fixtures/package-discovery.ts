@@ -27,7 +27,7 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ?
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 
 const tenant_id = "56c82765-4f5a-47e9-bd6d-dba7c6354919";
-const admin = createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+const admin = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
 const packages: FindPackagesParams = { tenant_id, package_offering_id: "offering", status: { type: "active" }, query: "members", limit: 20, cursor: "opaque" };
 const offerings: FindPackageOfferingsParams = { tenant_id, key: "club", sort_field: "updated_at", limit: 20 };
 const members: FindPackageMembersParams = { tenant_id, package_id: "package", company_location_id: "location", status: "active", limit: 20 };

@@ -10,6 +10,7 @@ import type {
   CartProductLineItem, PackagePriceRef, StorefrontCreatedCart, StorefrontReorderedCart, StorefrontOrder,
   StorefrontCheckoutAcceptance, StorefrontCartQuote, StorefrontQuoteLine, StorefrontQuotePackageLine, StorefrontCartOffer,
   StorefrontCartOfferLine, StorefrontPackageStart, PackageSelfSnapshot, QuoteLine, CartPlaceOfSale,
+  CheckoutSignIn,
 } from "arky-sdk";
 import type { ArkyCartCheckoutParams, ArkyCartStore } from "arky-sdk/storefront";
 import type * as Public from "arky-sdk/types";
@@ -32,7 +33,7 @@ export type CartContracts = [
   Assert<Equal<Extract<CartStatus, { type: "converted" }>, { type: "converted" }>>,
   Assert<Equal<Extract<CartStatus, { type: "superseded" }>, { type: "superseded" }>>,
   Assert<Equal<Cart["origin"], CartOrigin>>,
-  Assert<Equal<CartOrigin["type"], "storefront" | "reorder" | "member" | "assistant">>,
+  Assert<Equal<CartOrigin["type"], "storefront" | "reorder" | "staff" | "assistant_call" | "assistant_chat">>,
   Assert<Equal<Cart["line_items"], CartLineItem[]>>,
   Assert<Equal<CartLineItem["type"], "product" | "booking" | "package">>,
   Assert<Equal<Cart["buyer"], CartBuyer>>,
@@ -152,6 +153,7 @@ export type CartContracts = [
   Assert<RequiredNullable<Extract<CheckoutAcceptance, { type: "placed" }>, "payment_method_id">>,
   Assert<RequiredNullable<Extract<CheckoutAcceptance, { type: "placed" }>, "payment_method_setup">>,
   Assert<Equal<Extract<CheckoutAcceptance, { type: "placed" }>["payment_method_setup"], PaymentMethodSetupStart | null>>,
+  Assert<Equal<Extract<CheckoutAcceptance, { type: "placed" }>["sign_in"], CheckoutSignIn>>,
   Assert<Equal<Extract<CheckoutAcceptance, { type: "already_member" }>, { type: "already_member"; package_member_id: string }>>,
   Assert<Missing<StorefrontUpdateCartParams, "identity_id">>,
   Assert<Missing<StorefrontUpdateCartParams, "tenant_id">>,

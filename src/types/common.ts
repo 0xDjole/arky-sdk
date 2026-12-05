@@ -108,24 +108,9 @@ export interface Money {
   currency: Currency;
 }
 
-export type MemberCredentialType =
-  | { type: "session" }
-  | { type: "member_token"; member_token_id: string };
-
-export interface MemberActorSnapshot {
-  email: string;
-  credential_type: MemberCredentialType;
-}
-
-export interface MemberActor {
-  identity_id: string;
-  snapshot: MemberActorSnapshot;
-}
-
 export type Actor =
-  | { type: "user"; identity_id: string; user_session_id: string }
-  | { type: "guardian"; identity_id: string; guardian_identity_id: string; user_session_id: string }
-  | ({ type: "member" } & MemberActor)
+  | { type: "session"; identity_id: string; session_id: string }
+  | { type: "api_token"; identity_id: string; api_token_id: string }
   | { type: "assistant"; conversation_message_id: string }
   | { type: "arky" };
 
@@ -146,10 +131,6 @@ export type CompanyPartyQuery =
 export type UserAuthenticationSnapshot =
   | { type: "tenant_anonymous_user" }
   | { type: "tenant_user"; authenticated_at: EpochMilliseconds };
-
-export type ProviderLogin =
-  | { type: "tenant"; tenant_provider_id: string }
-  | { type: "network"; network_provider_id: string };
 
 export interface ProviderOperationClaim {
   id: string;

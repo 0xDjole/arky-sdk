@@ -9,7 +9,7 @@ const id = "52718a47-c06b-49aa-b3a7-1ac29f9756a3";
 const codeId = "d31aa72d-5d0e-4b7f-b757-aab89c610d27";
 
 function eshop() {
-  return createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop;
+  return createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop;
 }
 
 test("promotion discovery keeps scoped filters, the opaque continuation and exact reads by key or code", async (context) => {
@@ -42,7 +42,7 @@ test("promotion discovery keeps scoped filters, the opaque continuation and exac
   assert.equal((await api.promotionCode.delete({ tenant_id: tenant, id: codeId, expected_updated_at: 456 })).status.type, "deleting");
   await assert.rejects(api.promotionCode.delete({ tenant_id: tenant, id: codeId, expected_updated_at: 456 }), (error) => error.statusCode === 404 && error.code === "GENERAL.NOT_FOUND");
   assert.equal(calls.length, 10);
-  assert.ok(calls.every((call) => call.path.startsWith(`/v1/tenants/${tenant}/`) && call.headers.get("authorization") === "Bearer arky_mt_ttttttttttttttttttttttttttttttttttttttttttA"));
+  assert.ok(calls.every((call) => call.path.startsWith(`/v1/tenants/${tenant}/`) && call.headers.get("authorization") === "Bearer arky_api_ttttttttttttttttttttttttttttttttttttttttttA"));
   assert.deepEqual(calls[1].query, { key: policy.key, status: "active", limit: "20", cursor });
   assert.deepEqual(calls[4].query, { promotion_id: id, code: code.code, status: "active", limit: "20", cursor });
   assert.equal(calls[2].path, `/v1/tenants/${tenant}/promotions/by-key/${policy.key}`);
@@ -150,7 +150,7 @@ test("fixed promotion transports currency alternatives, explicit item scope and 
 test("a storefront reads a promotion's key and blocks by id with one request and no conditions or counters", async (context) => {
   const shown = { id, key: "winter-sale", blocks: [{ id: "8e2c4a61-7b39-4d05-9f1a-3c6e8b0d2f47", key: "headline", type: "text", value: "Winter sale" }] };
   const calls = recordFetch(context, () => shown);
-  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "bs", sessionStorage: visitorStorage() });
+  const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "bs", sessionStorage: visitorStorage() });
   assert.deepEqual(await storefront.eshop.promotion.get({ id }), shown);
   await storefront.eshop.promotion.get({ id: "promotion/one" });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [

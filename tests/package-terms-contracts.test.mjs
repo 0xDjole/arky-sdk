@@ -35,7 +35,7 @@ test("staff own-terms review and acceptance retain quantity, each frozen product
     withdrawn: null,
   };
   const calls = recordFetch(context, () => result);
-  const api = createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop
+  const api = createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop
     .packageMember;
   const terms = {
     package: {
@@ -101,15 +101,7 @@ test("buyer own-terms sends only editable accepted fields and preserves the exac
   const api = createStorefront(storefrontIdentity, {
     apiUrl,
     sessionStorage: visitorStorage(),
-    visitorIdentity: {
-      identity_id: ids.user,
-      session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63",
-    },
     ...fixedIdFactories,
-    createVisitorIdentity: () => ({
-      identity_id: ids.user,
-      session_id: "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14",
-    }),
   }).eshop.packageMember;
   const input = {
     id: memberId,
@@ -157,15 +149,7 @@ test("buyer current terms reads the canonical member response with authenticatio
   const api = createStorefront(storefrontIdentity, {
     apiUrl,
     sessionStorage: visitorStorage(),
-    visitorIdentity: {
-      identity_id: ids.user,
-      session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63",
-    },
     ...fixedIdFactories,
-    createVisitorIdentity: () => ({
-      identity_id: ids.user,
-      session_id: "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14",
-    }),
   }).eshop.packageMember;
   assert.deepEqual(await api.getCurrent({ id: memberId }), result);
   assert.equal(
@@ -203,15 +187,7 @@ test("sale and accepted Product choices keep exact package and current member te
   const api = createStorefront(storefrontIdentity, {
     apiUrl,
     sessionStorage: visitorStorage(),
-    visitorIdentity: {
-      identity_id: ids.user,
-      session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63",
-    },
     ...fixedIdFactories,
-    createVisitorIdentity: () => ({
-      identity_id: ids.user,
-      session_id: "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14",
-    }),
   });
   const sale = {
     id: memberPackageId,
@@ -287,15 +263,7 @@ test("member delivery options preserve proposed terms and exact authenticated ve
   const api = createStorefront(storefrontIdentity, {
     apiUrl,
     sessionStorage: visitorStorage(),
-    visitorIdentity: {
-      identity_id: ids.user,
-      session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63",
-    },
     ...fixedIdFactories,
-    createVisitorIdentity: () => ({
-      identity_id: ids.user,
-      session_id: "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14",
-    }),
   }).eshop.packageMember;
   const input = {
     id: memberId,
@@ -373,15 +341,7 @@ test("a switch's new delivery lists its rates through the switch delivery option
   const api = createStorefront(storefrontIdentity, {
     apiUrl,
     sessionStorage: visitorStorage(),
-    visitorIdentity: {
-      identity_id: ids.user,
-      session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63",
-    },
     ...fixedIdFactories,
-    createVisitorIdentity: () => ({
-      identity_id: ids.user,
-      session_id: "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14",
-    }),
   }).eshop.packageMember;
   const input = {
     id: memberId,

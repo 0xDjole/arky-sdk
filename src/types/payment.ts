@@ -1,20 +1,18 @@
 import type { CalendarDate, EpochMilliseconds } from "./time";
 import type { Block } from "./block";
 import type {
-  MemberActor,
   Actor,
   CommerceParty,
   CommercePartyQuery,
   LocalizedMarkdown,
   Money,
   ProviderEffectError,
-  ProviderLogin,
   ProviderOperationClaim,
   SortDirection,
 } from "./common";
 import type { PackageMemberCard, PackageMemberSelfCard } from "./packageMember";
 import type { EmailFailure } from "./notification";
-import type { TenantProviderStatus } from "./tenantProvider";
+import type { ProviderStatus } from "./tenantProvider";
 import type { FiscalReceipt } from "./fiscalReceipt";
 import type { PermissionAction } from "./permission";
 
@@ -58,7 +56,7 @@ export interface StripeSetup {
 
 export interface StripeConnection {
   provider_id: string;
-  provider_status: TenantProviderStatus;
+  provider_status: ProviderStatus;
   provider_updated_at: EpochMilliseconds;
   account_id: string;
   livemode: boolean;
@@ -71,7 +69,7 @@ export interface StripeConnection {
 
 export interface MonriConnection {
   provider_id: string;
-  provider_status: TenantProviderStatus;
+  provider_status: ProviderStatus;
   provider_updated_at: EpochMilliseconds;
   environment: MonriEnvironment;
   saved_card_terms: LocalizedMarkdown;
@@ -303,7 +301,7 @@ export type RefundApplication =
   | { type: "excess_collection"; reason: string };
 
 export interface RefundRequest {
-  actor: MemberActor;
+  actor: Actor;
   reason: RefundReason;
   application: RefundApplication;
   notify_user: boolean;
@@ -346,7 +344,7 @@ export interface StripeRefund {
 
 export type StripeDashboardRefundSource =
   | { type: "unallocated"; reason: string | null }
-  | { type: "allocated"; reason: string | null; by: MemberActor; application: RefundApplication };
+  | { type: "allocated"; reason: string | null; by: Actor; application: RefundApplication };
 
 export type StripeDashboardRefundStatus =
   | {
@@ -395,8 +393,8 @@ export type MonriRefundStatus =
   | { type: "succeeded"; transaction: MonriTransaction }
   | { type: "declined"; transaction: MonriTransaction }
   | { type: "not_sent"; error: ProviderEffectError }
-  | { type: "confirmed_made"; transaction_id: string; by: MemberActor }
-  | { type: "confirmed_not_made"; by: MemberActor };
+  | { type: "confirmed_made"; transaction_id: string; by: Actor }
+  | { type: "confirmed_not_made"; by: Actor };
 
 export interface MonriRefund {
   type: "monri";
@@ -415,7 +413,7 @@ export type RecordedMethod =
 
 export type RecordedPaymentStatus =
   | { type: "active" }
-  | { type: "voided"; by: MemberActor; reason: string; at: EpochMilliseconds };
+  | { type: "voided"; by: Actor; reason: string; at: EpochMilliseconds };
 
 export type RecordedRefundMethod =
   | { type: "cash" }
@@ -431,14 +429,14 @@ export type StorefrontRecordedRefundMethod =
   | { type: "other" };
 
 export interface RecordedRefundSent {
-  recorded_by: MemberActor;
+  recorded_by: Actor;
   reference: string;
   recorded_at: EpochMilliseconds;
   method: RecordedRefundMethod;
 }
 
 export interface RecordedRefundReturned {
-  recorded_by: MemberActor;
+  recorded_by: Actor;
   reference: string;
   recorded_at: EpochMilliseconds;
 }
@@ -451,7 +449,7 @@ export type RecordedRefundStatus =
       sent: RecordedRefundSent;
       returned: RecordedRefundReturned;
     }
-  | { type: "cancelled"; by: MemberActor };
+  | { type: "cancelled"; by: Actor };
 
 export interface RecordedRefund {
   type: "recorded";
@@ -530,8 +528,8 @@ export type StripeCardPaymentStatus =
     }
   | { type: "cancelled"; payment_intent_id: string }
   | { type: "failed"; error: ProviderEffectError }
-  | { type: "confirmed_made"; payment_intent_id: string; by: MemberActor }
-  | { type: "confirmed_not_made"; by: MemberActor };
+  | { type: "confirmed_made"; payment_intent_id: string; by: Actor }
+  | { type: "confirmed_not_made"; by: Actor };
 
 export interface StripeCardPayment {
   payment_method: PackageMemberCard;
@@ -550,7 +548,7 @@ export type MonriCheckoutStatus =
   | { type: "paid"; transaction: MonriTransaction }
   | { type: "failed"; error: ProviderEffectError }
   | { type: "cancelled" }
-  | { type: "confirmed_made"; transaction_id: string; by: MemberActor };
+  | { type: "confirmed_made"; transaction_id: string; by: Actor };
 
 export interface MonriCheckoutPayment {
   status: MonriCheckoutStatus;
@@ -565,8 +563,8 @@ export type MonriCardPaymentStatus =
   | { type: "paid"; transaction: MonriTransaction }
   | { type: "declined"; transaction: MonriTransaction }
   | { type: "failed"; error: ProviderEffectError }
-  | { type: "confirmed_made"; transaction_id: string; by: MemberActor }
-  | { type: "confirmed_not_made"; by: MemberActor };
+  | { type: "confirmed_made"; transaction_id: string; by: Actor }
+  | { type: "confirmed_not_made"; by: Actor };
 
 export interface MonriCardPayment {
   payment_method: PackageMemberCard;
@@ -579,7 +577,7 @@ export interface MonriCardPayment {
 export interface RecordedPayment {
   method: RecordedMethod;
   reference: string | null;
-  recorded_by: MemberActor;
+  recorded_by: Actor;
   status: RecordedPaymentStatus;
   refunds: RecordedRefund[];
 }
@@ -617,7 +615,7 @@ export interface PaymentHold {
 
 export type PaymentHoldStatus =
   | { type: "open" }
-  | { type: "resolved"; by: MemberActor; note: string; at: EpochMilliseconds };
+  | { type: "resolved"; by: Actor; note: string; at: EpochMilliseconds };
 
 export type PaymentVoid =
   | { type: "available" }
@@ -937,19 +935,19 @@ export type PaymentProviderEventType =
       transaction: MonriTransactionFact;
     };
 
-export type ResendProviderEventType = { type: "resend"; tenant_id: string; login: ProviderLogin; event: ResendEvent };
+export type ResendProviderEventType = { type: "resend"; tenant_id: string; provider_id: string; event: ResendEvent };
 
 export type NetworkResendProviderEventType = {
   type: "network_resend";
   network_id: string;
-  network_provider_id: string;
+  provider_id: string;
   event: ResendEvent;
 };
 
 export type NetworkStripeBillingPaymentSucceededProviderEventType = {
   type: "network_stripe_billing_payment_succeeded";
   network_id: string;
-  network_provider_id: string;
+  provider_id: string;
   tenant_plan_charge_id: string;
   stripe_payment_intent_id: string;
   amount_received: number;
@@ -959,7 +957,7 @@ export type NetworkStripeBillingPaymentSucceededProviderEventType = {
 export type NetworkStripeBillingPaymentCancelledProviderEventType = {
   type: "network_stripe_billing_payment_cancelled";
   network_id: string;
-  network_provider_id: string;
+  provider_id: string;
   tenant_plan_charge_id: string;
   stripe_payment_intent_id: string;
 };
@@ -986,7 +984,7 @@ export type WhatsAppEvent =
 export type TwilioSmsProviderEventType = {
   type: "twilio_sms";
   tenant_id: string;
-  login: ProviderLogin;
+  provider_id: string;
   outgoing_message_id: string;
   event: TwilioSmsEvent;
 };
@@ -994,7 +992,7 @@ export type TwilioSmsProviderEventType = {
 export type ViberProviderEventType = {
   type: "viber";
   tenant_id: string;
-  network_provider_id: string;
+  provider_id: string;
   outgoing_message_id: string;
   event: ViberEvent;
 };
@@ -1002,7 +1000,7 @@ export type ViberProviderEventType = {
 export type WhatsAppProviderEventType = {
   type: "whats_app";
   tenant_id: string;
-  network_provider_id: string;
+  provider_id: string;
   outgoing_message_id: string;
   event: WhatsAppEvent;
 };
@@ -1010,7 +1008,7 @@ export type WhatsAppProviderEventType = {
 export type NetworkTwilioSmsProviderEventType = {
   type: "network_twilio_sms";
   network_id: string;
-  network_provider_id: string;
+  provider_id: string;
   outgoing_message_id: string;
   event: TwilioSmsEvent;
 };
@@ -1018,7 +1016,7 @@ export type NetworkTwilioSmsProviderEventType = {
 export type NetworkViberProviderEventType = {
   type: "network_viber";
   network_id: string;
-  network_provider_id: string;
+  provider_id: string;
   outgoing_message_id: string;
   event: ViberEvent;
 };
@@ -1026,7 +1024,7 @@ export type NetworkViberProviderEventType = {
 export type NetworkWhatsAppProviderEventType = {
   type: "network_whats_app";
   network_id: string;
-  network_provider_id: string;
+  provider_id: string;
   outgoing_message_id: string;
   event: WhatsAppEvent;
 };
@@ -1034,7 +1032,7 @@ export type NetworkWhatsAppProviderEventType = {
 export type TwilioCallProviderEventType = {
   type: "twilio_call";
   tenant_id: string;
-  login: ProviderLogin;
+  provider_id: string;
   phone_number_id: string;
   event: TwilioCallEvent;
 };
@@ -1042,7 +1040,7 @@ export type TwilioCallProviderEventType = {
 export type ElevenLabsCallProviderEventType = {
   type: "eleven_labs_call";
   tenant_id: string;
-  login: ProviderLogin;
+  provider_id: string;
   conversation_message_id: string;
   event: ElevenLabsCallEvent;
 };
@@ -1394,7 +1392,7 @@ export interface ResolvePaymentProviderEventParams {
 
 export interface FindStripeBillingEventsParams {
   network_id: string;
-  network_provider_id: string;
+  provider_id: string;
   status: ProviderEventStatusName;
   limit?: number;
   cursor?: string | null;
@@ -1402,7 +1400,7 @@ export interface FindStripeBillingEventsParams {
 
 export interface ResolveStripeBillingEventParams {
   network_id: string;
-  network_provider_id: string;
+  provider_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   resolution: ProviderEventResolution;
@@ -1410,7 +1408,7 @@ export interface ResolveStripeBillingEventParams {
 
 export interface FindResendEventsParams {
   network_id: string;
-  network_provider_id: string;
+  provider_id: string;
   status: ProviderEventStatusName;
   limit?: number;
   cursor?: string | null;
@@ -1418,7 +1416,7 @@ export interface FindResendEventsParams {
 
 export interface ResolveResendEventParams {
   network_id: string;
-  network_provider_id: string;
+  provider_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   resolution: ProviderEventResolution;
@@ -1427,7 +1425,7 @@ export interface ResolveResendEventParams {
 
 export interface FindNetworkProviderEventsParams {
   network_id: string;
-  network_provider_id: string;
+  provider_id: string;
   status: ProviderEventStatusName;
   limit?: number;
   cursor?: string | null;
@@ -1435,7 +1433,7 @@ export interface FindNetworkProviderEventsParams {
 
 export interface ResolveNetworkProviderEventParams {
   network_id: string;
-  network_provider_id: string;
+  provider_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   resolution: ProviderEventResolution;

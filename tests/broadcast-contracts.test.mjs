@@ -28,7 +28,7 @@ const phoneContent = { viber: { type: "none" }, whatsapp: { type: "none" }, sms:
 const phoneType = { type: "phone", content: { en: phoneContent }, audience: { type: "users", conditions: [] } };
 
 function broadcasts() {
-  return createAdmin({ apiUrl: "https://broadcasts.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).broadcast;
+  return createAdmin({ apiUrl: "https://broadcasts.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).broadcast;
 }
 
 test("the fields a broadcast's email and phone wording may print are read for the tenant", async (context) => {

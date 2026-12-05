@@ -20,7 +20,7 @@ test("the setup carries no market, and the selected market is one exact read by 
     if (call.path === "/v1/storefront/markets/by-key/trade") return market("trade", "usd");
     throw new Error(`Unexpected request: ${call.path}`);
   }, { answerMarkets: false });
-  const tenant = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "trade" });
+  const tenant = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "trade" });
   const loaded = await tenant.tenant.load();
   assert.deepEqual(loaded, setup());
   assert.equal("markets" in loaded, false);
@@ -41,15 +41,15 @@ test("the setup carries no market, and the selected market is one exact read by 
 
 test("without an explicit market the setup loads without inventing one, and a malformed market key is refused up front", async (context) => {
   const calls = recordFetch(context, () => setup());
-  const tenant = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl });
+  const tenant = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl });
   assert.deepEqual(await tenant.tenant.load(), setup());
   assert.equal(tenant.market.get(), null);
   assert.equal(tenant.currency.get(), null);
   assert.equal(tenant.getMarket(), "");
   assert.deepEqual(calls.map((call) => call.path), ["/v1/storefront"]);
   for (const selected of ["Retail", "retail market", "retail\tmarket"]) {
-    assert.throws(() => initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: selected }), /market must be a valid exact key/);
-    assert.throws(() => createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: selected }), /market must be a valid exact key/);
+    assert.throws(() => initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: selected }), /market must be a valid exact key/);
+    assert.throws(() => createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: selected }), /market must be a valid exact key/);
   }
 });
 
@@ -72,7 +72,7 @@ test("a late market read can't replace a newer market selection or its currency 
     if (call.path.endsWith("/new")) return market("new", "usd");
     throw new Error(`Unexpected request: ${call.path}`);
   }, { answerMarkets: false });
-  const tenant = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "old" });
+  const tenant = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "old" });
   const rejected = assert.rejects(tenant.tenant.load(), /market changed while the tenant setup was loading/);
   await requested;
   tenant.setContext({ market: "new" });
@@ -96,7 +96,7 @@ test("a failed or mismatched market read never falls back to another market", as
     }
     throw new Error(`Unexpected request: ${call.path}`);
   }, { answerMarkets: false });
-  const tenant = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "trade" });
+  const tenant = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "trade" });
   await assert.rejects(tenant.tenant.load(), (error) => error.statusCode === 503);
   assert.equal(tenant.market.get(), null);
   failure = false;
@@ -108,7 +108,7 @@ test("a failed or mismatched market read never falls back to another market", as
 
 test("a market read by key encodes the key and creates no session", async (context) => {
   const calls = recordFetch(context, () => market("retail"), { answerMarkets: false });
-  const client = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl });
+  const client = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl });
   await client.tenant.market.getByKey({ key: "a/b" });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].path, "/v1/storefront/markets/by-key/a%2Fb");
@@ -120,13 +120,13 @@ test("a market read by key encodes the key and creates no session", async (conte
 test("terms_changed_rereads_the_setup", async (context) => {
   let wording = "Save this card for renewals.";
   const setupWith = () => ({
-    name: "Tenant",
+    key: "tenant",
+    network_id: ids.network,
     timezone: "UTC",
     languages: ["en"],
     payment_options: [{ id: ids.paymentOption, key: "card", blocks: [], type: "stripe", saved_card_terms: { en: wording } }],
-    user_sign_in: { type: "network", network_id: ids.network },
+    sign_in: [],
     seller: { type: "none" },
-    bot_check: { type: "turnstile", site_key: "1x00000000000000000000AA" },
   });
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/storefront") return setupWith();

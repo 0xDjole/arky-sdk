@@ -2,17 +2,16 @@ import type { ApiConfig } from "../services/clientTypes";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
-  Member,
-  AddPlatformMemberParams,
-  BlockPlatformMemberParams,
-  DeletePlatformMemberParams,
-  FindPlatformMembersParams,
-  GetPlatformMemberStatusParams,
-  ListedMember,
-  ResetMemberSecondFactorParams,
-  UnblockPlatformMemberParams,
-} from "../types/member";
-import type { IdentityStatusReview } from "../types/user";
+  AcceptPlatformAdminInviteParams,
+  AddPlatformAdminParams,
+  BlockPlatformIdentityParams,
+  FindPlatformAdminsParams,
+  GetPlatformIdentityStatusParams,
+  InvitePlatformAdminParams,
+  PlatformAdminIdentityRoles,
+  UnblockPlatformIdentityParams,
+} from "../types/tenantRole";
+import type { Identity, IdentityStatusReview } from "../types/user";
 import type { WebhookEventMetadata } from "../types/webhook";
 import type {
   FindStripeBillingEventsParams,
@@ -38,49 +37,57 @@ export const createPlatformApi = (apiConfig: ApiConfig) => ({
     return apiConfig.httpClient.get<WebhookEventMetadata[]>("/v1/platform/events", options);
   },
 
-  member: {
-    find(params: FindPlatformMembersParams = {}, options?: RequestOptions): Promise<PaginatedResponse<ListedMember>> {
-      return apiConfig.httpClient.get<PaginatedResponse<ListedMember>>("/v1/members", {
-        ...options, params: { ...params, access: "platform" },
+  admin: {
+    find(params: FindPlatformAdminsParams = {}, options?: RequestOptions): Promise<PaginatedResponse<Identity>> {
+      return apiConfig.httpClient.get<PaginatedResponse<Identity>>("/v1/members", {
+        ...options,
+        params: { ...params, access: "platform" },
       });
     },
-    getMe(options?: RequestOptions): Promise<Member> {
-      return apiConfig.httpClient.get<Member>("/v1/members/me/platform-admin", options);
+    getOwn(options?: RequestOptions): Promise<Identity> {
+      return apiConfig.httpClient.get<Identity>("/v1/members/me/platform-admin", options);
     },
-    add(params: AddPlatformMemberParams, options?: RequestOptions): Promise<ListedMember> {
-      return apiConfig.httpClient.post<ListedMember>(
+    add(params: AddPlatformAdminParams, options?: RequestOptions): Promise<Identity> {
+      return apiConfig.httpClient.post<Identity>(
         "/v1/members",
-        { id: requireId(params.id, "member"), email: params.email, language: params.language },
+        { id: requireId(params.id, "platform admin"), email: params.email, language: params.language },
         options,
       );
     },
-    resetSecondFactor(params: ResetMemberSecondFactorParams, options?: RequestOptions): Promise<ListedMember> {
-      return apiConfig.httpClient.post<ListedMember>(
-        `/v1/members/${segment(requireId(params.identity_id, "member"))}/second-factor/reset`,
-        undefined,
+    invite(params: InvitePlatformAdminParams, options?: RequestOptions): Promise<PlatformAdminIdentityRoles> {
+      return apiConfig.httpClient.post<PlatformAdminIdentityRoles>(
+        "/v1/members/invites",
+        { id: requireId(params.id, "platform admin"), invite: params.invite },
         options,
       );
     },
-    delete(params: DeletePlatformMemberParams, options?: RequestOptions): Promise<ListedMember> {
-      return apiConfig.httpClient.delete<ListedMember>(`/v1/members/${segment(requireId(params.identity_id, "member"))}`, options);
+    acceptInvite(params: AcceptPlatformAdminInviteParams, options?: RequestOptions): Promise<PlatformAdminIdentityRoles> {
+      return apiConfig.httpClient.post<PlatformAdminIdentityRoles>(
+        `/v1/members/invites/${segment(requireId(params.id, "platform admin"))}/accept`,
+        { expected_updated_at: params.expected_updated_at },
+        options,
+      );
     },
-    block(params: BlockPlatformMemberParams, options?: RequestOptions): Promise<IdentityStatusReview> {
+  },
+
+  identity: {
+    block(params: BlockPlatformIdentityParams, options?: RequestOptions): Promise<IdentityStatusReview> {
       return apiConfig.httpClient.post<IdentityStatusReview>(
-        `/v1/members/${segment(requireId(params.identity_id, "member"))}/block`,
+        `/v1/members/${segment(requireId(params.identity_id, "identity"))}/block`,
         { reason: params.reason },
         options,
       );
     },
-    unblock(params: UnblockPlatformMemberParams, options?: RequestOptions): Promise<IdentityStatusReview> {
+    unblock(params: UnblockPlatformIdentityParams, options?: RequestOptions): Promise<IdentityStatusReview> {
       return apiConfig.httpClient.post<IdentityStatusReview>(
-        `/v1/members/${segment(requireId(params.identity_id, "member"))}/unblock`,
+        `/v1/members/${segment(requireId(params.identity_id, "identity"))}/unblock`,
         undefined,
         options,
       );
     },
-    getStatus(params: GetPlatformMemberStatusParams, options?: RequestOptions): Promise<IdentityStatusReview> {
+    getStatus(params: GetPlatformIdentityStatusParams, options?: RequestOptions): Promise<IdentityStatusReview> {
       return apiConfig.httpClient.get<IdentityStatusReview>(
-        `/v1/members/${segment(requireId(params.identity_id, "member"))}/status`,
+        `/v1/members/${segment(requireId(params.identity_id, "identity"))}/status`,
         options,
       );
     },
@@ -99,7 +106,7 @@ export const createPlatformApi = (apiConfig: ApiConfig) => ({
         `/v1/platform/provider-events/stripe-billing/${segment(params.id)}/resolve`,
         {
           network_id: params.network_id,
-          network_provider_id: params.network_provider_id,
+          provider_id: params.provider_id,
           expected_updated_at: params.expected_updated_at,
           resolution: params.resolution,
         },
@@ -127,7 +134,7 @@ export const createPlatformApi = (apiConfig: ApiConfig) => ({
     resolve(params: ResolveResendEventParams, options?: RequestOptions): Promise<NetworkResendProviderEvent> {
       return apiConfig.httpClient.post<NetworkResendProviderEvent>(`/v1/platform/provider-events/resend/${segment(params.id)}/resolve`, {
         network_id: params.network_id,
-        network_provider_id: params.network_provider_id,
+        provider_id: params.provider_id,
         expected_updated_at: params.expected_updated_at,
         resolution: params.resolution,
         reason: params.reason,
@@ -140,7 +147,7 @@ export const createPlatformApi = (apiConfig: ApiConfig) => ({
         ...options,
         params: {
           network_id: params.network_id,
-          network_provider_id: params.network_provider_id,
+          provider_id: params.provider_id,
           status: params.status,
           limit: params.limit,
           cursor: params.cursor,
@@ -150,7 +157,7 @@ export const createPlatformApi = (apiConfig: ApiConfig) => ({
     resolve(params: ResolveNetworkProviderEventParams, options?: RequestOptions): Promise<ProviderEvent> {
       return apiConfig.httpClient.post<ProviderEvent>(`/v1/platform/provider-events/network/${segment(params.id)}/resolve`, {
         network_id: params.network_id,
-        network_provider_id: params.network_provider_id,
+        provider_id: params.provider_id,
         expected_updated_at: params.expected_updated_at,
         resolution: params.resolution,
         reason: params.reason,

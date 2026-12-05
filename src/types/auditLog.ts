@@ -1,6 +1,6 @@
 import type { EpochMilliseconds } from "./time";
 import type { Actor } from "./common";
-import type { CheckoutRule } from "./checkoutPolicy";
+import type { CheckoutMode } from "./permission";
 
 export type AuditSubjectType =
   | "tenant"
@@ -67,7 +67,7 @@ export type AuditSubjectType =
   | "company_role"
   | "order_credit"
   | "invoice"
-  | "invoice_counter"
+  | "count"
   | "fiscal_device"
   | "fiscal_device_token"
   | "fiscal_receipt"
@@ -203,6 +203,8 @@ export type AuditAction =
   | { action: "user_deleted"; identity_id: string }
   | { action: "user_merged"; identity_id: string; target_identity_id: string }
   | { action: "user_exported"; identity_id: string }
+  | { action: "identity_delegate_granted"; identity_id: string; delegate_identity_id: string; identity_roles_id: string }
+  | { action: "identity_delegate_revoked"; identity_id: string; delegate_identity_id: string; identity_roles_id: string }
   | { action: "digital_asset_created"; digital_asset_id: string }
   | { action: "digital_asset_updated"; digital_asset_id: string }
   | { action: "cart_created"; cart_id: string }
@@ -214,7 +216,7 @@ export type AuditAction =
       cart_id: string;
       order_id: string;
       confirmation_id: string;
-      rule: CheckoutRule;
+      mode: CheckoutMode;
       proofs: AuditConfirmationProof[];
     }
   | { action: "order_created"; order_id: string }
@@ -293,9 +295,9 @@ export type AuditAction =
   | { action: "market_created"; market_id: string }
   | { action: "market_updated"; market_id: string }
   | { action: "market_deleted"; market_id: string }
-  | { action: "tenant_provider_created"; tenant_provider_id: string }
-  | { action: "tenant_provider_updated"; tenant_provider_id: string }
-  | { action: "tenant_provider_deleted"; tenant_provider_id: string }
+  | { action: "tenant_provider_created"; provider_id: string }
+  | { action: "tenant_provider_updated"; provider_id: string }
+  | { action: "tenant_provider_deleted"; provider_id: string }
   | { action: "fiscal_device_created"; fiscal_device_id: string }
   | { action: "fiscal_device_updated"; fiscal_device_id: string }
   | { action: "fiscal_device_archived"; fiscal_device_id: string }
@@ -356,7 +358,7 @@ export type AuditAction =
   | { action: "tenant_seller_created" }
   | { action: "tenant_seller_updated" }
   | { action: "tenant_seller_deleted" }
-  | { action: "invoice_counter_confirmed"; invoice_counter_id: string }
+  | { action: "invoice_numbers_confirmed"; count_id: string }
   | { action: "payment_method_created"; payment_method_id: string }
   | { action: "payment_method_updated"; payment_method_id: string }
   | { action: "payment_method_revoked"; payment_method_id: string }
@@ -366,15 +368,8 @@ export type AuditAction =
   | { action: "experiment_assignment_created"; experiment_id: string; experiment_assignment_id: string }
   | { action: "user_session_created"; identity_id: string; user_session_id: string }
   | { action: "user_session_updated"; identity_id: string; user_session_id: string }
-  | { action: "user_contact_added"; identity_id: string }
-  | { action: "user_contact_changed"; identity_id: string }
-  | { action: "user_contact_confirmed"; identity_id: string }
-  | { action: "user_contact_removed"; identity_id: string }
-  | { action: "user_invite_sent"; identity_id: string; user_invite_id: string }
   | { action: "user_login_added"; identity_id: string }
   | { action: "user_login_removed"; identity_id: string }
-  | { action: "user_guardian_added"; identity_id: string; guardian_identity_id: string }
-  | { action: "user_guardian_removed"; identity_id: string; guardian_identity_id: string }
   | { action: "provider_event_retried"; provider_event_id: string }
   | { action: "provider_event_ignored"; provider_event_id: string }
   | { action: "tenant_subscription_created"; tenant_subscription_id: string }

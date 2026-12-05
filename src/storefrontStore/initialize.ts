@@ -4,7 +4,7 @@ import { CartError } from "../types/cartSelection";
 import type { StorefrontMarket, StorefrontSetup } from "../types/storefront";
 import { isOrderToken } from "../utils/orderToken";
 import { requireId } from "../utils/ids";
-import { createStorefront, type StorefrontContext, type StorefrontUserSession } from "../index";
+import { createStorefront, type StorefrontContext, type StorefrontSession } from "../index";
 import { cartScopeKey } from "../services/cartSelection";
 import { createBookingCalendar, type BookingCalendar } from "./bookingCalendar";
 import { createCartStore, type CartScope, type CartStore, type CartStoreContext } from "./cart";
@@ -13,7 +13,7 @@ import type { ArkyCartScope, ArkyStoreConfig } from "./types";
 
 function initializeStoreCore(identity: StorefrontIdentity, config: ArkyStoreConfig) {
   const client = createStorefront(identity, config);
-  const session = atom<StorefrontUserSession | null>(client.session);
+  const session = atom<StorefrontSession | null>(client.session);
   const setup = atom<StorefrontSetup | null>(null);
   const locale = atom(client.getLocale());
   const market_key = atom(client.getMarket());
@@ -22,7 +22,7 @@ function initializeStoreCore(identity: StorefrontIdentity, config: ArkyStoreConf
   const currency = computed(market, (value) => value?.currency ?? null);
 
   let contextRevision = 0;
-  let sessionRequest: Promise<StorefrontUserSession | null> | null = null;
+  let sessionRequest: Promise<StorefrontSession | null> | null = null;
 
   const cartStores = new Map<string, CartStore>();
   const contextInvalidators = new Set<() => void>();
@@ -35,8 +35,8 @@ function initializeStoreCore(identity: StorefrontIdentity, config: ArkyStoreConf
     for (const invalidate of contextInvalidators) invalidate();
   }
 
-  function sameBuyer(left: StorefrontUserSession | null, right: StorefrontUserSession | null): boolean {
-    return left?.user.id === right?.user.id && left?.type === right?.type;
+  function sameBuyer(left: StorefrontSession | null, right: StorefrontSession | null): boolean {
+    return left?.identity_id === right?.identity_id && left?.type === right?.type;
   }
 
   function synchronizeSession(): void {
@@ -80,12 +80,12 @@ function initializeStoreCore(identity: StorefrontIdentity, config: ArkyStoreConf
     return result;
   }
 
-  async function ensureSession(): Promise<StorefrontUserSession | null> {
+  async function ensureSession(): Promise<StorefrontSession | null> {
     synchronizeSession();
     if (client.hasSession) return client.session;
     if (!sessionRequest) {
       sessionRequest = client.user
-        .ensureSession()
+        .ensureSession({ type: "checkout" })
         .then(() => client.session)
         .finally(() => {
           sessionRequest = null;
@@ -122,7 +122,7 @@ function initializeStoreCore(identity: StorefrontIdentity, config: ArkyStoreConf
     }
     const isCurrent = () => revision === contextRevision && sameBuyer(client.session, current);
     return {
-      identityId: current.user.id,
+      identityId: current.identity_id,
       isCurrent,
       assertCurrent() {
         if (!isCurrent()) throw new CartError("context_changed", "The buyer or the store context changed during the cart operation");
@@ -200,6 +200,10 @@ function initializeStoreCore(identity: StorefrontIdentity, config: ArkyStoreConf
     get isAuthenticated() {
       return client.isAuthenticated;
     },
+    get actAs() {
+      return client.actAs;
+    },
+    setActAs: client.setActAs,
     getSetup: client.getSetup,
     setContext,
     getMarket: () => market_key.get(),
@@ -222,6 +226,7 @@ function initializeStoreCore(identity: StorefrontIdentity, config: ArkyStoreConf
       bookingCalendar,
     },
     companies: client.companies,
+    delegates: client.delegates,
     actions: client.actions,
     experiments: client.experiments,
     pageViews: client.pageViews,

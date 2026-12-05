@@ -14,7 +14,7 @@ test("tenant webhook rules subscribe to package item price events by their Serve
   const calls = recordFetch(context, () => ({ id: webhookId }));
   const events = [{ type: "package_item_price.created" }, { type: "package_item_price.deleted" }];
   const type = { type: "webhook", tenant_id: tenantId, events, url: "https://hooks.example.test/arky", headers: {}, secret: "whsec_contract" };
-  await createAdmin({ apiUrl: "https://webhooks.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).notification.messageRule.create({
+  await createAdmin({ apiUrl: "https://webhooks.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).notification.messageRule.create({
     tenant_id: tenantId,
     id: webhookId,
     name: "Prices",
@@ -39,7 +39,7 @@ test("tenant webhook rules subscribe to fiscal receipt, invoice and credit note 
   ];
   for (const { type } of events) assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(type), type);
   const calls = recordFetch(context, () => ({ id: webhookId }));
-  await createAdmin({ apiUrl: "https://webhooks.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).notification.messageRule.create({
+  await createAdmin({ apiUrl: "https://webhooks.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).notification.messageRule.create({
     tenant_id: tenantId,
     id: webhookId,
     name: "Accounting",

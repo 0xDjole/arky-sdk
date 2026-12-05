@@ -10,7 +10,7 @@ import type {
   Payment,
   PaymentType,
   PaymentTypeName,
-  MemberActor,
+  Actor,
   RecordedRefund,
   RecordedRefundMethod,
   RecordedRefundReturned,
@@ -44,11 +44,9 @@ type Of<T extends PaymentTypeName> = Extract<PaymentType, { type: T }>;
 
 const at = epochMilliseconds(1_700_000_000_000);
 const actor = {
+  type: "session" as const,
   identity_id: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f",
-  snapshot: {
-    email: "owner@example.test",
-    credential_type: { type: "session" as const },
-  },
+  session_id: "5d2a8f63-9c14-4e70-b3a6-1f7d0c9e4b28",
 };
 const transaction: MonriTransaction = {
   transaction_id: "18446744073709551615",
@@ -233,8 +231,8 @@ export type PaymentRecordContracts = [
   >,
   Assert<Equal<StripeDashboardRefundSource["type"], "unallocated" | "allocated">>,
   Assert<Equal<StripeDashboardRefundStatus["type"], "unknown" | "pending" | "succeeded" | "returned" | "failed" | "cancelled">>,
-  Assert<Equal<Extract<StripeCardPaymentStatus, { type: "confirmed_made" }>, { type: "confirmed_made"; payment_intent_id: string; by: MemberActor }>>,
-  Assert<Equal<Extract<MonriCheckoutStatus, { type: "confirmed_made" }>, { type: "confirmed_made"; transaction_id: string; by: MemberActor }>>,
+  Assert<Equal<Extract<StripeCardPaymentStatus, { type: "confirmed_made" }>, { type: "confirmed_made"; payment_intent_id: string; by: Actor }>>,
+  Assert<Equal<Extract<MonriCheckoutStatus, { type: "confirmed_made" }>, { type: "confirmed_made"; transaction_id: string; by: Actor }>>,
   Assert<Equal<RecordedPaymentStatus["type"], "active" | "voided">>,
   Assert<Equal<RecordedRefund["status"], RecordedRefundStatus>>,
   Assert<Equal<RecordedMethod["type"], "cash" | "card" | "bank_transfer" | "other">>,
@@ -264,7 +262,7 @@ export type PaymentRecordContracts = [
   Assert<
     Equal<
       RecordedRefundReturned,
-      { recorded_by: MemberActor; reference: string; recorded_at: EpochMilliseconds }
+      { recorded_by: Actor; reference: string; recorded_at: EpochMilliseconds }
     >
   >,
   Assert<Missing<RecordedRefund, "receipts">>,

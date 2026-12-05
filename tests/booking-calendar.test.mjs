@@ -140,7 +140,7 @@ function calendarServer(context, { pages = [[stayEntry()]], choices = [offeringC
         booking_resources: pages[index].map((entry) => withinRange(entry, from, to)),
       };
     }
-    if (call.path === "/v1/storefront/user/logout") return undefined;
+    if (call.path === "/v1/auth/logout") return true;
     if (call.path === "/v1/storefront/carts") {
       cart = cartRecord({ id: call.body.id, package_id: call.body.package_id, line_items: lines });
       return { type: "created", cart, recovery_token: "token" };
@@ -378,5 +378,5 @@ test("signing out resets the calendar, and a language change writes its slot tex
   assert.deepEqual(reset.booking_choices, []);
   assert.deepEqual(reset.slots, []);
   assert.equal(reset.availability, null);
-  assert.ok(calls.some((call) => call.path === "/v1/storefront/user/logout"));
+  assert.ok(calls.some((call) => call.path === "/v1/auth/logout"));
 });

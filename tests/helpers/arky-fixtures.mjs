@@ -1,7 +1,7 @@
 export const apiUrl = "https://api.example.test";
-export const visitorToken = `user_visitor_${"v".repeat(64)}`;
-export const accessToken = `user_access_${"t".repeat(64)}`;
-export const refreshToken = `user_refresh_${"r".repeat(64)}`;
+export const visitorToken = `arky_access_${"v".repeat(43)}`;
+export const accessToken = `arky_access_${"t".repeat(43)}`;
+export const refreshToken = `arky_refresh_${"r".repeat(43)}`;
 
 export const ids = {
   tenant: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19",
@@ -63,14 +63,12 @@ export function idSequence(...values) {
 }
 
 export const idFactories = {
-  createVisitorIdentity: () => ({ identity_id: ids.user, session_id: ids.session }),
   createSessionId: () => ids.otherSession,
   createId: () => factoryId(++factoryIdCount),
   createOrderToken: () => factoryOrderToken,
 };
 
 export const fixedIdFactories = {
-  createVisitorIdentity: () => ({ identity_id: ids.otherUser, session_id: ids.otherSession }),
   createSessionId: () => ids.otherSession,
   createId: () => ids.picked,
   createOrderToken: () => factoryOrderToken,
@@ -124,13 +122,10 @@ export function recordFetch(context, respond, { answerMarkets = true } = {}) {
 export function userRecord(id = ids.user, overrides = {}) {
   return {
     id,
-    tenant_id: ids.tenant,
-    type: { type: "tenant_anonymous_user" },
+    key: { type: "none" },
+    type: { type: "tenant", tenant_id: ids.tenant, addresses: [], categories: [] },
     channels: [],
-    contacts: [],
-    addresses: [],
-    default_shipping_address_id: null,
-    default_billing_address_id: null,
+    pin: { type: "none" },
     blocks: [],
     created_at: 1_700_000_000_000,
     updated_at: 1_700_000_000_000,
@@ -140,87 +135,84 @@ export function userRecord(id = ids.user, overrides = {}) {
 
 export const signedInEmail = "user@example.test";
 
-export function confirmedEmail(email = signedInEmail, language = "en") {
-  return { type: "confirmed_email", email, language };
+export function emailChannel(email = signedInEmail, language = "en") {
+  return { type: "email", email, language, since: 1_700_000_000_000, last_used_at: 1_700_000_000_000 };
 }
 
 export function signedInUser(id = ids.user, email = signedInEmail, overrides = {}) {
-  return userRecord(id, {
-    type: { type: "tenant_user", links: [] },
-    channels: [{ type: "email", email, language: "en", since: 1_700_000_000_000 }],
-    contacts: [confirmedEmail(email)],
-    ...overrides,
-  });
+  return userRecord(id, { channels: [emailChannel(email)], ...overrides });
 }
 
 export function visitorSession(identityId = ids.user, sessionId = ids.session, token = visitorToken) {
-  return {
-    type: "visitor",
-    id: sessionId,
-    identity_id: identityId,
-    status: { type: "active" },
-    token,
-    expires_at: 1_900_000_000_000,
-  };
+  return { id: sessionId, identity_id: identityId, token, expires_at: 1_900_000_000_000 };
 }
 
-export function emailSession(identityId = ids.user, sessionId = ids.session, overrides = {}) {
+export function authToken(identityId = ids.user, sessionId = ids.session, overrides = {}) {
   return {
-    type: "tenant_user_signed_in_by_email",
     id: sessionId,
     identity_id: identityId,
-    status: { type: "active" },
-    email: signedInEmail,
     access_token: accessToken,
     refresh_token: refreshToken,
     access_expires_at: 1_900_000_000_000,
     refresh_expires_at: 1_900_000_600_000,
     authenticated_at: 1_700_000_000_000,
+    created_at: 1_700_000_000_000,
+    updated_at: 1_700_000_000_000,
     ...overrides,
   };
 }
 
-export function phoneSession(identityId = ids.user, sessionId = ids.session, number = "+38761222333", overrides = {}) {
+export function serverSession(identityId = ids.user, sessionId = ids.session, signedInWith = null) {
   return {
-    type: "tenant_user_signed_in_by_phone",
     id: sessionId,
-    identity_id: identityId,
+    scope: { type: "tenant", tenant_id: ids.tenant },
+    state: signedInWith
+      ? {
+          type: "signed_in",
+          identity_id: identityId,
+          signed_in_with: signedInWith,
+          pin: { type: "not_verified" },
+          access_expires_at: 1_900_000_000_000,
+          refresh_expires_at: 1_900_000_600_000,
+          authenticated_at: 1_700_000_000_000,
+          last_seen_at: 1_700_000_000_000,
+        }
+      : { type: "anonymous", identity_id: identityId, last_seen_at: 1_700_000_000_000 },
+    user_agent: null,
     status: { type: "active" },
-    number,
-    access_token: accessToken,
-    refresh_token: refreshToken,
-    access_expires_at: 1_900_000_000_000,
-    refresh_expires_at: 1_900_000_600_000,
-    authenticated_at: 1_700_000_000_000,
-    ...overrides,
+    created_at: 1_700_000_000_000,
+    updated_at: 1_700_000_000_000,
   };
 }
 
-export function sessionResult(identityId = ids.user, session = visitorSession(identityId)) {
-  switch (session.type) {
-    case "tenant_user_signed_in_by_email":
-      return { user: signedInUser(identityId, session.email), session };
-    case "tenant_user_signed_in_by_phone":
-      return {
-        user: userRecord(identityId, {
-          type: { type: "tenant_user", links: [] },
-          channels: [{ type: "phone", number: session.number, language: "en", since: 1_700_000_000_000 }],
-          contacts: [{ type: "confirmed_phone", number: session.number, language: "en", sms: { type: "off" } }],
-        }),
-        session,
-      };
-    case "network_user_tenant_key":
-      return {
-        user: userRecord(identityId, { type: { type: "tenant_user", links: [{ type: "network", since: 1_700_000_000_000 }] } }),
-        session,
-      };
-    default:
-      return { user: userRecord(identityId), session };
-  }
+export function anonymousMe(identityId = ids.user, sessionId = ids.session) {
+  return { user: userRecord(identityId), session: serverSession(identityId, sessionId) };
 }
 
-export function storedSession(identityId = ids.user, session = visitorSession(identityId)) {
-  return JSON.stringify({ version: 7, ...sessionResult(identityId, session), guardian_key: null });
+export function signedInMe(identityId = ids.user, sessionId = ids.session, email = signedInEmail) {
+  return {
+    user: signedInUser(identityId, email),
+    session: serverSession(identityId, sessionId, { type: "email", email }),
+  };
+}
+
+export function storedVisitor(identityId = ids.user, sessionId = ids.session) {
+  return JSON.stringify({
+    version: 8,
+    session: { type: "anonymous", session: visitorSession(identityId, sessionId), identity: userRecord(identityId) },
+  });
+}
+
+export function storedSignedIn(identityId = ids.user, sessionId = ids.session, email = signedInEmail) {
+  return JSON.stringify({
+    version: 8,
+    session: {
+      type: "signed_in",
+      token: authToken(identityId, sessionId),
+      signed_in_with: { type: "email", email },
+      identity: signedInUser(identityId, email),
+    },
+  });
 }
 
 export class SessionStorage {
@@ -231,16 +223,16 @@ export class SessionStorage {
 
   getItem(key) {
     if (this.values.has(key)) return this.values.get(key);
-    return key.startsWith("arky_user_session:") ? this.initial : null;
+    return key.startsWith("arky_identity_session:") ? this.initial : null;
   }
 
   setItem(key, value) {
-    if (key.startsWith("arky_user_session:")) this.initial = null;
+    if (key.startsWith("arky_identity_session:")) this.initial = null;
     this.values.set(key, String(value));
   }
 
   removeItem(key) {
-    if (key.startsWith("arky_user_session:")) this.initial = null;
+    if (key.startsWith("arky_identity_session:")) this.initial = null;
     this.values.delete(key);
   }
 
@@ -250,11 +242,11 @@ export class SessionStorage {
 }
 
 export function visitorStorage(identityId = ids.user, sessionId = ids.session) {
-  return new SessionStorage(storedSession(identityId, visitorSession(identityId, sessionId)));
+  return new SessionStorage(storedVisitor(identityId, sessionId));
 }
 
 export function signedInStorage(identityId = ids.user, sessionId = ids.session) {
-  return new SessionStorage(storedSession(identityId, emailSession(identityId, sessionId)));
+  return new SessionStorage(storedSignedIn(identityId, sessionId));
 }
 
 export function cartRecord(overrides = {}) {
@@ -267,7 +259,7 @@ export function cartRecord(overrides = {}) {
     package_id: ids.package,
     market_id: ids.market,
     status: { type: "active" },
-    origin: { type: "storefront", user_session_id: ids.session },
+    origin: { type: "storefront", session_id: ids.session },
     blocks: [],
     line_items: [],
     delivery_groups: [],
@@ -318,6 +310,7 @@ export function placedAcceptance(overrides = {}) {
     payment_method_id: null,
     payment_method_setup: null,
     payment_action: { type: "none" },
+    sign_in: { type: "none" },
     ...overrides,
   };
 }

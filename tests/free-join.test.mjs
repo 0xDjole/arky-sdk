@@ -6,11 +6,10 @@ import { ExclusiveLockManager, MemoryStorage } from "./helpers/durable-request-f
 import {
   apiUrl,
   cartRecord,
-  confirmedEmail,
+  authToken,
+  emailChannel,
   userRecord,
-  emailSession,
   factoryId,
-  phoneSession,
   ids,
   idFactories,
   idSequence,
@@ -20,11 +19,9 @@ import {
   storefrontIdentity,
   quoteRecord,
   recordFetch,
-  sessionResult,
+  signedInMe,
   SessionStorage,
   signedInStorage,
-  storedSession,
-  visitorSession,
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
 
@@ -217,19 +214,27 @@ test("a free sign-up follows the item's price pages to the package's own price a
   await assert.rejects(client(signedInStorage()).eshop.package.joinFree({ key: "newsletter", package_id: ids.package, language: "en" }), (error) => error.code === "answer_mismatch");
 });
 
+const authBase = `/v1/tenants/${ids.tenant}/auth`;
+const phone = { type: "phone", number: "+38761222333", language: "bs", since: 1_700_000_000_000, last_used_at: 1_700_000_000_000 };
+
+function signedInWith(signedIn, channels) {
+  return new SessionStorage(
+    JSON.stringify({
+      version: 8,
+      session: { type: "signed_in", token: authToken(ids.user, ids.session), signed_in_with: signedIn, identity: userRecord(ids.user, { channels }) },
+    }),
+  );
+}
+
 test("newsletter.requestCode skips a code for the signed-in address and signs out another one first", async (context) => {
   browser(context);
   const calls = recordFetch(context, (call) => {
-    if (call.path === "/v1/storefront/user/logout") return new Response(null, { status: 204 });
-    if (call.path === "/v1/storefront/user/identify") return sessionResult(ids.otherUser, visitorSession(ids.otherUser, ids.otherSession));
-    if (call.path === "/v1/storefront/user/request-code") {
-      return { user: userRecord(ids.otherUser), session: { id: ids.otherSession, tenant_id: ids.tenant, identity_id: ids.otherUser }, code: { issued_at: 1, expires_at: 2 } };
-    }
+    if (call.path === "/v1/auth/logout") return true;
+    if (call.path === `${authBase}/code`) return { session_id: call.body.session_id, code_expires_at: 2 };
     throw new Error(`Unexpected request ${call.path}`);
   });
   const api = createStorefront(storefrontIdentity, {
     ...idFactories,
-    createVisitorIdentity: () => ({ identity_id: ids.otherUser, session_id: ids.otherSession }),
     createId: idSequence(factoryId(4)),
     apiUrl,
     locale: "en",
@@ -238,33 +243,28 @@ test("newsletter.requestCode skips a code for the signed-in address and signs ou
   assert.deepEqual(await api.newsletter.requestCode({ contact: { email: " User@Example.test ", language: "en" } }), { type: "verified" });
   assert.equal(calls.length, 0);
   assert.deepEqual(await api.newsletter.requestCode({ contact: { email: "reader@example.test", language: "en" } }), { type: "code_sent" });
-  assert.deepEqual(calls.map((call) => call.path), [
-    "/v1/storefront/user/logout",
-    "/v1/storefront/user/identify",
-    "/v1/storefront/user/request-code",
-  ]);
-  assert.deepEqual(calls[2].body, { id: factoryId(4), contact: { type: "email", email: "reader@example.test", language: "en" } });
+  assert.deepEqual(calls.map((call) => call.path), ["/v1/auth/logout", `${authBase}/code`]);
+  assert.deepEqual(calls[1].body, { session_id: ids.otherSession, channel: { type: "email", email: "reader@example.test", language: "en" } });
 });
 
-test("newsletter.requestCode skips the code for a phone sign-in's own confirmed email and keeps that sign-in", async (context) => {
+test("newsletter.requestCode skips the code for a phone sign-in's own verified email and keeps that sign-in", async (context) => {
   browser(context);
   const calls = recordFetch(context, (call) => {
     throw new Error(`Unexpected request ${call.path}`);
   });
-  const signedIn = sessionResult(ids.user, phoneSession());
-  signedIn.user.contacts = [...signedIn.user.contacts, confirmedEmail("reader@example.test", "bs")];
-  const api = client(new SessionStorage(JSON.stringify({ version: 7, guardian_key: null, ...signedIn })));
+  const api = client(signedInWith({ type: "phone", number: phone.number }, [phone, emailChannel("reader@example.test", "bs")]));
   assert.deepEqual(await api.newsletter.requestCode({ contact: { email: " Reader@Example.test ", language: "en" } }), { type: "verified" });
   assert.equal(calls.length, 0);
-  assert.deepEqual(api.session.signed_in_with, { type: "phone", number: "+38761222333" });
+  assert.deepEqual(api.session.signed_in_with, { type: "phone", number: phone.number });
 });
 
-test("newsletter.join verifies the code, checks the address and joins in the caller's language, not the verified contact's", async (context) => {
+test("newsletter.join verifies the code, checks the address and joins in the caller's language, not the verified channel's", async (context) => {
   browser(context);
-  const signedIn = sessionResult(ids.user, emailSession(ids.user, ids.otherSession));
   let joined = false;
   const calls = recordFetch(context, (call) => {
-    if (call.path === "/v1/storefront/user/verify") return signedIn;
+    if (call.path === `${authBase}/code`) return { session_id: call.body.session_id, code_expires_at: 2 };
+    if (call.path === `${authBase}/verify`) return { type: "signed_in", token: authToken(ids.user, call.body.session_id) };
+    if (call.path === "/v1/storefront/user/me") return signedInMe(ids.user, ids.otherSession, verifiedEmail);
     if (call.path === "/v1/storefront/packages/newsletter") return freePackage();
     if (call.path === choicesPath) return { items: [packagePrice()], cursor: null };
     if (call.path === "/v1/storefront/carts") return { type: "created", cart: cartRecord({ id: call.body.id }), recovery_token: "token" };
@@ -276,24 +276,22 @@ test("newsletter.join verifies the code, checks the address and joins in the cal
     }
     throw new Error(`Unexpected request ${call.path}`);
   });
-  const api = client(new SessionStorage(storedSession(ids.user, visitorSession(ids.user, ids.session))));
+  const api = client(visitorStorage(ids.user, ids.session));
   await assert.rejects(api.newsletter.join({ email: verifiedEmail, key: "newsletter", package_id: ids.package, language: "en" }), (error) => error instanceof PackageJoinError && error.code === "sign_in_required");
+  await api.newsletter.requestCode({ contact: { email: verifiedEmail, language: "en" } });
   await assert.rejects(api.newsletter.join({ email: "other@example.test", code: "123456", key: "newsletter", package_id: ids.package, language: "en" }), (error) => error instanceof PackageJoinError && error.code === "email_mismatch");
   assert.equal(joined, false);
+  assert.deepEqual(await api.newsletter.join({ email: verifiedEmail, code: "123456", key: "newsletter", package_id: ids.package, language: "bs" }), { type: "joined", order_id: ids.order });
   assert.deepEqual(api.session.signed_in_with, { type: "email", email: verifiedEmail });
-  assert.deepEqual(api.session.user.contacts, [confirmedEmail(verifiedEmail, "en")]);
-  assert.deepEqual(await api.newsletter.join({ email: verifiedEmail, key: "newsletter", package_id: ids.package, language: "bs" }), { type: "joined", order_id: ids.order });
   const accept = calls.find((call) => call.path === "/v1/storefront/carts/accept");
   assert.deepEqual(accept.body.contact_email, { email: verifiedEmail, language: "bs" });
 });
 
 function signedInWithLanguage(language) {
-  const signedIn = sessionResult(ids.user, emailSession());
-  signedIn.user.contacts = [confirmedEmail(verifiedEmail, language)];
-  return new SessionStorage(JSON.stringify({ version: 7, guardian_key: null, ...signedIn }));
+  return signedInWith({ type: "email", email: verifiedEmail }, [emailChannel(verifiedEmail, language)]);
 }
 
-test("a free sign-up names the Order contact in the caller's language, not the language the verified contact saved", async (context) => {
+test("a free sign-up names the Order contact in the caller's language, not the language the verified channel saved", async (context) => {
   browser(context);
   const calls = joinServer(context);
   const result = await client(signedInWithLanguage("fr")).eshop.package.joinFree({ key: "newsletter", package_id: ids.package, language: "bs" });
@@ -302,14 +300,12 @@ test("a free sign-up names the Order contact in the caller's language, not the l
   assert.deepEqual(accept.body.contact_email, { email: verifiedEmail, language: "bs" });
 });
 
-test("a free join needs a sign-in by an email the user confirmed, so a phone sign-in or an unconfirmed email joins nothing", async (context) => {
+test("a free join needs a sign-in by a verified email, so a phone sign-in or an unverified email joins nothing", async (context) => {
   browser(context);
   const calls = joinServer(context);
-  const byPhone = new SessionStorage(storedSession(ids.user, phoneSession()));
-  const unconfirmed = sessionResult(ids.user, emailSession());
-  unconfirmed.user.contacts = [{ type: "unconfirmed_email", email: verifiedEmail, language: "en" }];
-  const notConfirmed = new SessionStorage(JSON.stringify({ version: 7, guardian_key: null, ...unconfirmed }));
-  for (const storage of [byPhone, notConfirmed]) {
+  const byPhone = signedInWith({ type: "phone", number: phone.number }, [phone]);
+  const unverified = signedInWith({ type: "email", email: verifiedEmail }, [{ type: "unverified_email", email: verifiedEmail, language: "en" }]);
+  for (const storage of [byPhone, unverified]) {
     await assert.rejects(client(storage).eshop.package.joinFree({ key: "newsletter", package_id: ids.package, language: "en" }), (error) => {
       assert.ok(error instanceof PackageJoinError);
       assert.equal(error.code, "sign_in_required");

@@ -1,6 +1,5 @@
 import type { EpochMilliseconds } from "./time";
 import type {
-  MemberActor,
   Actor,
   CompanyPartyQuery,
   Currency,
@@ -33,8 +32,26 @@ export interface RenewalRecovery {
   status: RenewalRecoveryStatus;
 }
 
+export type OrderIdentity =
+  | { type: "new_unconfirmed" }
+  | { type: "new_confirmed" }
+  | { type: "existing_unconfirmed" }
+  | { type: "existing_confirmed" };
+
+export type OrderCaller = { type: "number"; number: string } | { type: "withheld" };
+
 export type OrderSource =
-  | { type: "cart"; cart_id: string; placed_by: Actor }
+  | { type: "storefront"; cart_id: string; session_id: string; identity: OrderIdentity }
+  | { type: "reorder"; cart_id: string; session_id: string; order_id: string }
+  | { type: "staff"; cart_id: string; actor: Actor; identity: OrderIdentity }
+  | {
+      type: "assistant_call";
+      cart_id: string;
+      conversation_message_id: string;
+      caller: OrderCaller;
+      identity: OrderIdentity;
+    }
+  | { type: "assistant_chat"; cart_id: string; conversation_message_id: string; identity: OrderIdentity }
   | { type: "renewal"; recovery: RenewalRecovery | null };
 
 export interface OrderContact {
@@ -109,7 +126,7 @@ export type OrderLineItemOrigin =
   | { type: "package"; order_package_line_item_id: string; package_item_id: string };
 
 export interface OrderAccessRevocation {
-  actor: MemberActor;
+  actor: Actor;
   effective_at: EpochMilliseconds;
   reason: string;
 }
@@ -268,7 +285,7 @@ export type OrderBookingLineAddOnPrice = { type: "free" } | { type: "listed"; pr
 
 export type OrderBookingLineAddOnStatus =
   | { type: "held" }
-  | { type: "taken_off"; by: MemberActor; at: EpochMilliseconds };
+  | { type: "taken_off"; by: Actor; at: EpochMilliseconds };
 
 export interface OrderBookingLineAddOn {
   booked_add_on_id: string;
@@ -306,7 +323,7 @@ export interface OrderBookingChange {
 export type BookingResponder =
   | { type: "link" }
   | { type: "user"; user_session_id: string }
-  | { type: "member"; actor: MemberActor }
+  | { type: "member"; actor: Actor }
   | { type: "assistant"; conversation_message_id: string };
 
 export type BookingResponse =
@@ -317,7 +334,7 @@ export type BookingResponse =
 export type BookingAnswer = "coming" | "change_requested";
 
 export interface VisitMark {
-  by: MemberActor;
+  by: Actor;
   at: EpochMilliseconds;
 }
 
@@ -507,13 +524,12 @@ export interface OrderDetail extends Order {
 }
 
 export type StorefrontOrderSource =
-  | { type: "cart"; cart_id: string; placed_by: StorefrontOrderPlacer }
+  | { type: "storefront"; cart_id: string }
+  | { type: "reorder"; cart_id: string; order_id: string }
+  | { type: "staff"; cart_id: string }
+  | { type: "assistant_call"; cart_id: string }
+  | { type: "assistant_chat"; cart_id: string }
   | { type: "renewal"; recovery: RenewalRecovery | null };
-
-export type StorefrontOrderPlacer =
-  | { type: "user"; identity_id: string }
-  | { type: "guardian"; identity_id: string; guardian_identity_id: string }
-  | { type: "member" };
 
 export type StorefrontOnAccountApproval = { type: "buyer_terms" } | { type: "member" };
 
@@ -840,7 +856,7 @@ export interface StorefrontFindOrderProductsParams {
   ids: string[];
 }
 
-export type OrderSourceFilter = "cart" | "renewal";
+export type OrderSourceFilter = OrderSource["type"];
 
 export type OrderItemStatusFilter = "pending" | "confirmed" | "cancelled";
 

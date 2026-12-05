@@ -9,7 +9,7 @@ const address = "4b6d8f0a-2e3a-4b7d-9f1c-3e5a7b9d1f2a";
 const event = "d8b35cf1-6867-49b0-863d-fdc1a6a6e6dc";
 
 function admin() {
-  return createAdmin({ apiUrl: "https://email-connections.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: "https://email-connections.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 function notification() {
@@ -77,7 +77,7 @@ test("a Resend login's domains are a live read with their DNS records and capabi
 });
 
 test("an email address names its login, is deleted without a version and reports live readiness", async (context) => {
-  const record = { id: address, tenant_id: tenant, login: { type: "tenant", tenant_provider_id: provider }, email: "orders@example.test" };
+  const record = { id: address, tenant_id: tenant, provider_id: provider, email: "orders@example.test" };
   const readiness = { sending: { type: "ready" }, receiving: { type: "check_failed", reason: "no_answer" } };
   const networkDomain = { type: "domain", domain: "shops.example.test" };
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? true
@@ -86,7 +86,7 @@ test("an email address names its login, is deleted without a version and reports
     : call.path.endsWith("/email-addresses") && call.method === "GET" ? { items: [record], cursor: null } : record);
   const api = notification().emailAddress;
   assert.deepEqual(await api.find({ tenant_id: tenant, limit: 50 }), { items: [record], cursor: null });
-  assert.deepEqual(await api.create({ tenant_id: tenant, id: address, email: "orders@example.test", login: { type: "tenant", tenant_provider_id: provider } }), record);
+  assert.deepEqual(await api.create({ tenant_id: tenant, id: address, email: "orders@example.test", provider_id: provider }), record);
   await api.create({ tenant_id: tenant, id: address, email: "orders@shops.example.test", login: { type: "network" } });
   assert.deepEqual(await api.get({ tenant_id: tenant, id: address }), record);
   assert.deepEqual(await api.getReadiness({ tenant_id: tenant, id: address }), readiness);
@@ -95,7 +95,7 @@ test("an email address names its login, is deleted without a version and reports
   const base = `/v1/tenants/${tenant}/email-addresses`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", base, { limit: "50" }, null],
-    ["POST", base, {}, { id: address, email: "orders@example.test", login: { type: "tenant", tenant_provider_id: provider } }],
+    ["POST", base, {}, { id: address, email: "orders@example.test", provider_id: provider }],
     ["POST", base, {}, { id: address, email: "orders@shops.example.test", login: { type: "network" } }],
     ["GET", `${base}/${address}`, {}, null],
     ["GET", `${base}/${address}/readiness`, {}, null],
@@ -135,20 +135,20 @@ test("sent history lists summaries and reads one message with its rendered previ
 });
 
 test("Resend events a tenant login received are listed per login and status and resolved with their version", async (context) => {
-  const record = { id: event, provider_event_id: "evt_1", type: { type: "tenant_resend", tenant_id: tenant, login: { type: "tenant", tenant_provider_id: provider }, event: { event_type: "email.received", email_id: "re_1", occurred_at: 1, outgoing_message_id: null, message_id: null, from: "buyer@example.test", recipients: ["help@example.test"], failure: null } }, status: { type: "review", reason: "No entry", to: null }, created_at: 1, updated_at: 2 };
+  const record = { id: event, provider_event_id: "evt_1", type: { type: "tenant_resend", tenant_id: tenant, provider_id: provider, event: { event_type: "email.received", email_id: "re_1", occurred_at: 1, outgoing_message_id: null, message_id: null, from: "buyer@example.test", recipients: ["help@example.test"], failure: null } }, status: { type: "review", reason: "No entry", to: null }, created_at: 1, updated_at: 2 };
   const calls = recordFetch(context, (call) => call.method === "GET" ? { items: [record], cursor: null } : record);
   const api = notification().resendEvent;
-  assert.deepEqual(await api.find({ tenant_id: tenant, tenant_provider_id: provider, status: "review", limit: 20, cursor: "next" }), { items: [record], cursor: null });
-  await api.find({ tenant_id: tenant, network_provider_id: provider, status: "unmatched" });
+  assert.deepEqual(await api.find({ tenant_id: tenant, provider_id: provider, status: "review", limit: 20, cursor: "next" }), { items: [record], cursor: null });
+  await api.find({ tenant_id: tenant, provider_id: provider, status: "unmatched" });
   assert.deepEqual(await api.resolve({ tenant_id: tenant, id: event, expected_updated_at: 2, resolution: "apply" }), record);
   await api.resolve({ tenant_id: tenant, id: event, expected_updated_at: 3, resolution: "ignore", reason: "Spam" });
   const base = `/v1/tenants/${tenant}/provider-events/resend`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["GET", base, { tenant_provider_id: provider, status: "review", limit: "20", cursor: "next" }, null],
-    ["GET", base, { network_provider_id: provider, status: "unmatched" }, null],
+    ["GET", base, { provider_id: provider, status: "review", limit: "20", cursor: "next" }, null],
+    ["GET", base, { provider_id: provider, status: "unmatched" }, null],
     ["POST", `${base}/${event}/resolve`, {}, { expected_updated_at: 2, resolution: "apply" }],
     ["POST", `${base}/${event}/resolve`, {}, { expected_updated_at: 3, resolution: "ignore", reason: "Spam" }],
   ]);
-  await assert.rejects(async () => api.find({ tenant_id: "tenant", tenant_provider_id: provider, status: "review" }), TypeError);
+  await assert.rejects(async () => api.find({ tenant_id: "tenant", provider_id: provider, status: "review" }), TypeError);
   assert.equal(calls.length, 4);
 });

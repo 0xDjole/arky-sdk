@@ -31,7 +31,7 @@ const onAccount = {
 };
 
 function admin() {
-  return createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ccccccccccccccccccccccccccccccccccccccccccA" });
+  return createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ccccccccccccccccccccccccccccccccccccccccccA" });
 }
 
 test("Admin on-account checkout sends the reviewed cart, app-picked order id, language, terms and reason in one POST", async (context) => {
@@ -45,7 +45,7 @@ test("Admin on-account checkout sends the reviewed cart, app-picked order id, la
   assert.equal(calls[0].method, "POST");
   assert.equal(calls[0].path, `/v1/tenants/${ids.tenant}/carts/accept-on-account`);
   assert.deepEqual(calls[0].body, onAccount);
-  assert.equal(calls[0].headers.get("authorization"), "Bearer arky_mt_ccccccccccccccccccccccccccccccccccccccccccA");
+  assert.equal(calls[0].headers.get("authorization"), "Bearer arky_api_ccccccccccccccccccccccccccccccccccccccccccA");
   assert.equal(calls[0].headers.get("x-review"), "on-account");
   assert.equal(calls[0].signal, signal);
   assert.equal(storage.length, 0);
@@ -103,7 +103,7 @@ test("Admin keeps no browser retention for on-account or ordinary checkout", () 
 
 test("the storefront has no on-account acceptance; a company location buyer pays on account through the checkout payment choice", async (context) => {
   const calls = recordFetch(context, (call) => call.method === "GET" ? placedOrder() : placedAcceptance());
-  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", market: "bih", sessionStorage: visitorStorage() });
+  const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "en", market: "bih", sessionStorage: visitorStorage() });
   for (const removed of ["checkoutOnAccount", "retainOnAccountCheckout", "recoverOnAccountCheckout"]) {
     assert.equal(removed in storefront.eshop.cart, false, removed);
   }
@@ -133,7 +133,7 @@ test("company and location purchasing commands preserve the exact version and th
   assert.deepEqual(calls[0].body, { expected_updated_at: input.expected_updated_at, purchasing });
   assert.equal(calls[0].signal, signal);
   assert.equal(calls[0].headers.get("X-Review"), "native-cas");
-  assert.equal(calls[0].headers.get("Authorization"), "Bearer arky_mt_ccccccccccccccccccccccccccccccccccccccccccA");
+  assert.equal(calls[0].headers.get("Authorization"), "Bearer arky_api_ccccccccccccccccccccccccccccccccccccccccccA");
   const standardCheckout = { payment: { type: "standard_checkout", billing_address: null }, allowed_payment_option_ids: [], purchase_order_number_required: false };
   await admin().companies.location.setPurchasing({ ...input, purchasing: standardCheckout });
   assert.deepEqual(calls[1].body, { expected_updated_at: input.expected_updated_at, purchasing: standardCheckout });

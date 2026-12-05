@@ -4,31 +4,9 @@ import type { MonriEnvironment, StripeWebhook } from "./payment";
 import type { AssistantToolType } from "./support";
 import type { PhoneNumberSetup } from "./phoneNumber";
 
-export type TenantProviderStatus = "active" | "disabled";
+export type ProviderStatus = "active" | "disabled";
 
-export type SmsSender =
-  | { type: "none" }
-  | { type: "name"; name: string }
-  | { type: "number"; number: string };
-
-export type NetworkTwilioSmsSender =
-  | { type: "none" }
-  | { type: "name"; name: string }
-  | { type: "line"; phone_number_id: string };
-
-export type TenantSmsSender =
-  | { type: "none" }
-  | { type: "name"; name: string }
-  | { type: "number"; number: string }
-  | { type: "line"; phone_number_id: string };
-
-export interface TenantProviderPhoneNumber {
-  id: string;
-  number: string;
-  setup: PhoneNumberSetup;
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
-}
+export type ProviderLogin = { type: "tenant"; provider_id: string } | { type: "network"; provider_id: string };
 
 export interface TenantProviderEmailAddress {
   id: string;
@@ -79,20 +57,17 @@ export type CroatiaCertificate =
 
 export type TenantProviderType =
   | { type: "resend"; webhook_id: string; addresses: TenantProviderEmailAddress[] }
-  | { type: "network_resend"; network_provider_id: string; addresses: TenantProviderEmailAddress[] }
+  | { type: "network_resend"; provider_id: string; addresses: TenantProviderEmailAddress[] }
   | ({ type: "stripe" } & TenantStripeLogin)
   | { type: "monri"; environment: MonriEnvironment }
   | { type: "arky_resend"; addresses: TenantProviderEmailAddress[] }
   | ({ type: "arky_stripe" } & TenantStripeLogin)
   | { type: "arky_monri"; environment: MonriEnvironment }
-  | { type: "twilio"; account_sid: string; lines: TenantProviderPhoneNumber[]; sms_sender: SmsSender }
-  | { type: "arky_twilio"; account_sid: string; lines: TenantProviderPhoneNumber[]; sms_sender: SmsSender }
-  | {
-      type: "network_twilio";
-      network_provider_id: string;
-      lines: TenantProviderPhoneNumber[];
-      sms_sender: NetworkTwilioSmsSender;
-    }
+  | { type: "twilio"; account_sid: string }
+  | { type: "arky_twilio"; account_sid: string }
+  | { type: "phone_number"; provider_id: string; number: string; setup: PhoneNumberSetup }
+  | { type: "sms_number"; provider_id: string; number: string }
+  | { type: "sms_name"; provider_id: string; name: string }
   | { type: "eleven_labs"; region: ElevenLabsRegion; setup: ElevenLabsSetup }
   | { type: "arky_eleven_labs"; setup: ArkyElevenLabsSetup }
   | { type: "croatia_cis"; certificate: CroatiaCertificate }
@@ -106,7 +81,7 @@ export interface TenantProvider {
   id: string;
   tenant_id: string;
   type: TenantProviderType;
-  status: TenantProviderStatus;
+  status: ProviderStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -116,17 +91,15 @@ export type TenantProviderTypeName = TenantProviderType["type"];
 export interface TenantProviderLogin {
   id: string;
   type: TenantProviderTypeName;
-  status: TenantProviderStatus;
+  status: ProviderStatus;
 }
 
 export type TenantNetworkLoginType = "resend" | "twilio" | "whats_app" | "viber" | "eleven_labs" | "anthropic";
 
-export type TenantNetworkLoginStatus = "active" | "disabled";
-
 export interface TenantNetworkLogin {
   id: string;
   type: TenantNetworkLoginType;
-  status: TenantNetworkLoginStatus;
+  status: ProviderStatus;
 }
 
 export interface FindTenantProviderLoginsParams {
@@ -196,7 +169,7 @@ export interface SetTenantProviderStatusParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  status: TenantProviderStatus;
+  status: ProviderStatus;
 }
 
 export interface DeleteTenantProviderParams {
@@ -231,19 +204,25 @@ export interface ConnectTwilioTenantProviderParams {
   id: string;
   account_sid: string;
   auth_token: string;
-  sms_sender: SmsSender;
-}
-
-export interface ConnectNetworkTwilioTenantProviderParams {
-  tenant_id: string;
-  id: string;
-  sms_sender: NetworkTwilioSmsSender;
 }
 
 export interface ConnectArkyTwilioTenantProviderParams {
   tenant_id: string;
   id: string;
-  sms_sender: SmsSender;
+}
+
+export interface ConnectSmsNumberTenantProviderParams {
+  tenant_id: string;
+  id: string;
+  provider_id: string;
+  number: string;
+}
+
+export interface ConnectSmsNameTenantProviderParams {
+  tenant_id: string;
+  id: string;
+  provider_id: string;
+  name: string;
 }
 
 export interface ConnectElevenLabsTenantProviderParams {
@@ -269,13 +248,6 @@ export interface ReplaceTwilioAuthTokenParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   auth_token: string;
-}
-
-export interface SetTenantSmsSenderParams {
-  tenant_id: string;
-  id: string;
-  expected_updated_at: EpochMilliseconds;
-  sms_sender: TenantSmsSender;
 }
 
 export interface ConnectStripeTenantProviderParams {

@@ -34,7 +34,7 @@ function stripeOption(webhook = { type: "not_configured" }) {
 }
 
 function admin() {
-  return createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 function stripe() {

@@ -10,7 +10,7 @@ const ENTRY_ID = "3d5f7b9c-1e2a-4b4d-8f6c-8e0a2c4e6f7b";
 const storefrontIdentity = { tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" };
 
 function admin() {
-  return createAdmin({ apiUrl: "https://content-contract.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: "https://content-contract.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 test("Collection discovery retains native filters and empty-page continuation", async (context) => {
@@ -103,7 +103,7 @@ test("Entry discovery preserves Block predicates, native ordering and opaque con
   };
   for (const [client, target] of [
     [admin(), { tenant_id: TENANT_ID, status: "active" }],
-    [createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl: "https://entry.test", locale: "en", market: "market-contract", sessionStorage: new SessionStorage() }), {}],
+    [createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl: "https://entry.test", locale: "en", market: "market-contract", sessionStorage: new SessionStorage() }), {}],
   ]) {
     const page = await client.content.entry.find({ ...target, ...filters });
     assert.deepEqual(page, { items: [], cursor: "entry:+/=" });
@@ -135,7 +135,7 @@ test("an entry is read by its key or its slug within its collection, and the sit
     calls.push({ url: new URL(url), headers: new Headers(init.headers) });
     return new Response(JSON.stringify(entry), { headers: { "content-type": "application/json" } });
   });
-  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl: "https://entry.test", locale: "bs", sessionStorage: new SessionStorage() });
+  const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl: "https://entry.test", locale: "bs", sessionStorage: new SessionStorage() });
   assert.deepEqual(await storefront.content.entry.getBySlug({ collection_id: COLLECTION_ID, slug: "vodic" }), entry);
   assert.deepEqual(await storefront.content.entry.getByKey({ collection_id: COLLECTION_ID, key: "guide" }), entry);
   assert.deepEqual(await admin().content.entry.getByKey({ tenant_id: TENANT_ID, collection_id: COLLECTION_ID, key: "guide" }), entry);

@@ -2,24 +2,19 @@ import type { ApiConfig } from "../services/clientTypes";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
-  CreateDefaultRoleParams,
-  CreateTenantAssistantMembershipParams,
+  CreateAssistantIdentityRolesParams,
   CreateTenantRoleParams,
-  DefaultRole,
-  DeleteDefaultRoleParams,
-  DeleteTenantAssistantMembershipParams,
+  DeleteAssistantIdentityRolesParams,
   DeleteTenantRoleParams,
-  FindNetworkTenantRolesOfTenantParams,
-  FindTenantAssistantMembershipsParams,
+  FindAssistantIdentityRolesParams,
+  FindNetworkRolesOfTenantParams,
   FindTenantRolesParams,
-  GetDefaultRoleParams,
-  GetTenantAssistantMembershipParams,
+  GetAssistantIdentityRolesParams,
   GetTenantRoleParams,
-  NetworkTenantRole,
-  TenantAssistantMembership,
+  AssistantIdentityRoles,
+  NetworkRole,
   TenantRole,
-  UpdateDefaultRoleParams,
-  UpdateTenantAssistantMembershipParams,
+  UpdateAssistantIdentityRolesParams,
   UpdateTenantRoleParams,
 } from "../types/tenantRole";
 import { requireId } from "../utils/ids";
@@ -54,75 +49,44 @@ export const createTenantRoleApi = (apiConfig: ApiConfig) => ({
   },
 });
 
-export const createNetworkTenantRoleOfTenantApi = (apiConfig: ApiConfig) => ({
-  find(params: FindNetworkTenantRolesOfTenantParams, options?: RequestOptions): Promise<PaginatedResponse<NetworkTenantRole>> {
+export const createNetworkRoleOfTenantApi = (apiConfig: ApiConfig) => ({
+  find(params: FindNetworkRolesOfTenantParams, options?: RequestOptions): Promise<PaginatedResponse<NetworkRole>> {
     const { tenant_id, ...query } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<NetworkTenantRole>>(tenantPath(tenant_id, "network-tenant-roles"), {
+    return apiConfig.httpClient.get<PaginatedResponse<NetworkRole>>(tenantPath(tenant_id, "network-roles"), {
       ...options,
       params: query,
     });
   },
 });
 
-export const createDefaultRoleApi = (apiConfig: ApiConfig) => ({
-  get(params: GetDefaultRoleParams, options?: RequestOptions): Promise<DefaultRole> {
-    return apiConfig.httpClient.get<DefaultRole>(tenantPath(params.tenant_id, "default-role"), options);
-  },
-
-  create(params: CreateDefaultRoleParams, options?: RequestOptions): Promise<DefaultRole> {
-    requireId(params.id, "default role");
-    const { tenant_id, ...body } = params;
-    return apiConfig.httpClient.post<DefaultRole>(tenantPath(tenant_id, "default-role"), body, options);
-  },
-
-  update(params: UpdateDefaultRoleParams, options?: RequestOptions): Promise<DefaultRole> {
-    const { tenant_id, ...body } = params;
-    return apiConfig.httpClient.put<DefaultRole>(tenantPath(tenant_id, "default-role"), body, options);
-  },
-
-  delete(params: DeleteDefaultRoleParams, options?: RequestOptions): Promise<{ deleted: true }> {
-    return apiConfig.httpClient.delete<{ deleted: true }>(tenantPath(params.tenant_id, "default-role"), {
+export const createAssistantIdentityRolesApi = (apiConfig: ApiConfig) => ({
+  find(params: FindAssistantIdentityRolesParams, options?: RequestOptions): Promise<PaginatedResponse<AssistantIdentityRoles>> {
+    const { tenant_id, ...query } = params;
+    return apiConfig.httpClient.get<PaginatedResponse<AssistantIdentityRoles>>(tenantPath(tenant_id, "assistant-memberships"), {
       ...options,
-      params: { expected_updated_at: params.expected_updated_at },
+      params: query,
     });
   },
-});
 
-export const createTenantAssistantMembershipApi = (apiConfig: ApiConfig) => ({
-  find(
-    params: FindTenantAssistantMembershipsParams,
-    options?: RequestOptions,
-  ): Promise<PaginatedResponse<TenantAssistantMembership>> {
-    const { tenant_id, ...query } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<TenantAssistantMembership>>(
-      tenantPath(tenant_id, "assistant-memberships"),
-      { ...options, params: query },
-    );
-  },
-
-  get(params: GetTenantAssistantMembershipParams, options?: RequestOptions): Promise<TenantAssistantMembership> {
-    return apiConfig.httpClient.get<TenantAssistantMembership>(
+  get(params: GetAssistantIdentityRolesParams, options?: RequestOptions): Promise<AssistantIdentityRoles> {
+    return apiConfig.httpClient.get<AssistantIdentityRoles>(
       tenantRecordPath(params.tenant_id, "assistant-memberships", params.id),
       options,
     );
   },
 
-  create(params: CreateTenantAssistantMembershipParams, options?: RequestOptions): Promise<TenantAssistantMembership> {
-    requireId(params.id, "assistant membership");
+  create(params: CreateAssistantIdentityRolesParams, options?: RequestOptions): Promise<AssistantIdentityRoles> {
+    requireId(params.id, "assistant identity roles");
     const { tenant_id, ...body } = params;
-    return apiConfig.httpClient.post<TenantAssistantMembership>(tenantPath(tenant_id, "assistant-memberships"), body, options);
+    return apiConfig.httpClient.post<AssistantIdentityRoles>(tenantPath(tenant_id, "assistant-memberships"), body, options);
   },
 
-  update(params: UpdateTenantAssistantMembershipParams, options?: RequestOptions): Promise<TenantAssistantMembership> {
+  update(params: UpdateAssistantIdentityRolesParams, options?: RequestOptions): Promise<AssistantIdentityRoles> {
     const { tenant_id, id, ...body } = params;
-    return apiConfig.httpClient.put<TenantAssistantMembership>(
-      tenantRecordPath(tenant_id, "assistant-memberships", id),
-      body,
-      options,
-    );
+    return apiConfig.httpClient.put<AssistantIdentityRoles>(tenantRecordPath(tenant_id, "assistant-memberships", id), body, options);
   },
 
-  delete(params: DeleteTenantAssistantMembershipParams, options?: RequestOptions): Promise<{ deleted: true }> {
+  delete(params: DeleteAssistantIdentityRolesParams, options?: RequestOptions): Promise<{ deleted: true }> {
     return apiConfig.httpClient.delete<{ deleted: true }>(
       tenantRecordPath(params.tenant_id, "assistant-memberships", params.id),
       { ...options, params: { expected_updated_at: params.expected_updated_at } },

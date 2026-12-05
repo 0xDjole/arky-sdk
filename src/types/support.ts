@@ -1,12 +1,12 @@
 import type { Days, Duration, EpochMilliseconds } from "./time";
 import type { PermissionAction } from "./permission";
+import type { ProviderLogin } from "./tenantProvider";
 import type {
-  MemberActor,
+  Actor,
   EmailContact,
   LocalizedText,
   PostalAddress,
   ProviderEffectError,
-  ProviderLogin,
   ProviderOperationClaim,
   SortDirection,
   TimeRange,
@@ -42,8 +42,7 @@ export type AssistantTool =
       market_id: string;
       package_id: string;
       place_of_sale: OrderPlaceOfSale;
-    }
-  | { type: "record_sms_consent" };
+    };
 
 export type AssistantToolType = AssistantTool["type"];
 
@@ -92,7 +91,6 @@ export type DeskAssistantRefusalCode =
   | "DESK_ASSISTANT.ID_TAKEN"
   | "DESK_ASSISTANT.LOGIN_UNSUPPORTED"
   | "DESK_ASSISTANT.NOT_READY"
-  | "DESK_ASSISTANT.PHONE_ONLY_TOOL"
   | "DESK_ASSISTANT.CHANNEL_NOT_ACTIVE"
   | "DESK_ASSISTANT.MARKET_NOT_LISTED"
   | "DESK_ASSISTANT.ELEVENLABS_FAILED"
@@ -106,7 +104,6 @@ export type ConversationRefusalCode =
   | "CONVERSATION.NO_EMAIL"
   | "CONVERSATION.NO_CHAT"
   | "CONVERSATION.NO_PHONE"
-  | "CONVERSATION.NO_SMS_CONSENT"
   | "CONVERSATION.SMS_NOT_SET_UP"
   | "CONVERSATION.FILES_CHAT_ONLY"
   | "CONVERSATION.ASSIGNEE_NO_ACCESS"
@@ -122,20 +119,17 @@ export type ConversationRefusalCode =
   | "CONVERSATION.ENDED"
   | "CONVERSATION.STALE_PROMPT";
 
-export type CallPostLogin =
-  | { tenant_provider_id: string; network_provider_id?: never }
-  | { tenant_provider_id?: never; network_provider_id: string };
-
-export type FindCallPostsParams = CallPostLogin & {
+export interface FindCallPostsParams {
   tenant_id: string;
+  provider_id: string;
   status: ProviderEventStatusName;
   limit?: number;
   cursor?: string | null;
-};
+}
 
 export interface FindPhonePostsParams {
   tenant_id: string;
-  network_provider_id: string;
+  provider_id: string;
   status: ProviderEventStatusName;
   limit?: number;
   cursor?: string | null;
@@ -167,9 +161,12 @@ export interface ElevenLabsVoice {
   languages: string[];
 }
 
-export type FindVoicesParams =
-  | { tenant_id: string; tenant_provider_id: string; network_provider_id?: never; limit?: number; cursor?: string | null }
-  | { tenant_id: string; tenant_provider_id?: never; network_provider_id: string; limit?: number; cursor?: string | null };
+export interface FindVoicesParams {
+  tenant_id: string;
+  provider_id: string;
+  limit?: number;
+  cursor?: string | null;
+}
 
 export interface SpeakMediaParams {
   tenant_id: string;
@@ -380,7 +377,7 @@ export interface ReplyEmail {
 }
 
 export type ConversationReplyAuthor =
-  | { type: "member"; actor: MemberActor }
+  | { type: "member"; actor: Actor }
   | { type: "flow"; step_key: string };
 
 export type ConversationReplyDelivery =
@@ -433,7 +430,6 @@ export type AssistantCommand =
 
 export type AssistantConfirmation =
   | { type: "tapped"; user_session_id: string }
-  | { type: "guardian_tapped"; guardian_identity_id: string; user_session_id: string }
   | { type: "spoken"; caller_text: string };
 
 export type AssistantRefusal =
@@ -515,7 +511,6 @@ export interface CallFlow {
 export type Caller =
   | { type: "known"; number: string }
   | { type: "unknown"; number: string }
-  | { type: "shared"; number: string; identity_id: string | null }
   | { type: "withheld" };
 
 export type CallHandler = "tenant" | "assistant";
@@ -578,9 +573,7 @@ export interface Call {
   elevenlabs_conversation: ElevenLabsConversation;
 }
 
-export type ConversationUserChatAuthor =
-  | { type: "user"; user_session_id: string }
-  | { type: "guardian"; guardian_identity_id: string; user_session_id: string };
+export type ConversationUserChatAuthor = { type: "user"; identity_id: string; user_session_id: string };
 
 export type ConversationMessageType =
   | { type: "user_chat"; text: string; assistant: ChatAssistantRequest; author: ConversationUserChatAuthor }
@@ -601,7 +594,7 @@ export type ConversationMessageType =
       author: ConversationReplyAuthor;
       delivery: ConversationReplyDelivery;
     }
-  | { type: "sms"; author: MemberActor; text: string; outgoing_message_ids: string[] }
+  | { type: "sms"; author: Actor; text: string; outgoing_message_ids: string[] }
   | {
       type: "reminder";
       order_id: string;
@@ -893,6 +886,7 @@ export interface FindConversationsParams {
   tenant_id: string;
   statuses?: ConversationStateName[];
   contact?: ConversationContactName;
+  desk_id?: string;
   identity_id?: string;
   assigned_identity_id?: string;
   unassigned?: boolean;

@@ -13,7 +13,7 @@ test("Admin payment resume targets the placed Order without creating a new reque
     return new Response(JSON.stringify(action), { headers: { "content-type": "application/json" } });
   };
   try {
-    const api = createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop;
+    const api = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop;
     assert.deepEqual(await api.order.resumePayment({ tenant_id: TENANT_ID, order_id: "order/one" }), action);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].url.pathname, `/v1/tenants/${TENANT_ID}/orders/order%2Fone/payment-action`);
@@ -35,7 +35,7 @@ test("known commerce definitions use exact key/binding reads without discovery o
     return new Response(JSON.stringify({ id: "retained", key: "selected" }), { headers: { "content-type": "application/json" } });
   };
   try {
-    const api = createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop;
+    const api = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop;
     for (const owner of [api.product, api.bookingService, api.bookingResource, api.package]) {
       assert.equal((await owner.getByKey({ tenant_id: TENANT_ID, key: "demo-key" })).id, "retained");
     }
@@ -72,7 +72,7 @@ test("a known booking offering is read by its exact id for package price labels"
     return new Response(JSON.stringify(offering), { headers: { "content-type": "application/json" } });
   };
   try {
-    const api = createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop;
+    const api = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop;
     assert.deepEqual(await api.bookingOffering.get({ tenant_id: TENANT_ID, id: "offering/one" }), offering);
     assert.deepEqual(calls.map(({ url, method }) => [method, url.pathname, url.search]), [
       ["GET", `/v1/tenants/${TENANT_ID}/booking-offerings/offering%2Fone`, ""],

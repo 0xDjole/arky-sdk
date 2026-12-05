@@ -6,7 +6,10 @@ import { ExclusiveLockManager, MemoryStorage } from "./helpers/durable-request-f
 import {
   apiUrl,
   cartRecord,
-  emailSession,
+  accessToken,
+  authToken,
+  emailChannel,
+  signedInUser,
   errorResponse,
   factoryId,
   ids,
@@ -19,7 +22,6 @@ import {
   quoteRecord,
   recordFetch,
   SessionStorage,
-  sessionResult,
   signedInStorage,
   visitorSession,
   visitorStorage,
@@ -39,7 +41,7 @@ const offer = {
 };
 const line = { type: "product", id: ids.line, variant_id: ids.variant, quantity: 1, form_submission_id: null, price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price } };
 const ana = { email: "ana@example.test", language: "en" };
-const refreshedAccess = `user_access_${"n".repeat(64)}`;
+const refreshedAccess = `arky_access_${"n".repeat(43)}`;
 const quoteLine = { type: "product", line_item_id: ids.line, product_id: ids.product, product: { id: ids.product, key: "product", blocks: [] }, variant_id: ids.variant, shipping_profile_id: profile, quantity: 1, snapshot: { fulfillment: { type: "physical" } } };
 
 function browser(context) {
@@ -90,7 +92,7 @@ function payment(status) {
 }
 
 function refreshed() {
-  return sessionResult(ids.user, emailSession(ids.user, ids.otherSession, { access_token: refreshedAccess }));
+  return authToken(ids.user, ids.session, { access_token: refreshedAccess });
 }
 
 function server(context, accept, paymentStatus = "paid", readPayment = () => payment(paymentStatus), cart = cartRecord({ line_items: [line] }), refresh = refreshed) {
@@ -98,10 +100,8 @@ function server(context, accept, paymentStatus = "paid", readPayment = () => pay
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/storefront") return { name: "Shop", timezone: "Europe/Zagreb", languages: ["en"], payment_options: [] };
     if (call.path === "/v1/storefront/markets/by-key/hrv") return { id: ids.market, key: "hrv", currency: "eur", payment_option_ids: [ids.paymentOption] };
-    if (call.path === "/v1/storefront/user/refresh") return refresh();
-    if (call.path === "/v1/storefront/user/identify") {
-      return sessionResult(call.body.identity_id, visitorSession(call.body.identity_id, call.body.session_id, `user_visitor_${"w".repeat(64)}`));
-    }
+    if (call.path === "/v1/auth/refresh") return refresh();
+    if (call.path === `/v1/tenants/${ids.tenant}/auth/anonymous`) return visitorSession(ids.otherUser, ids.otherSession, `arky_access_${"w".repeat(43)}`);
     if (call.path === "/v1/storefront/carts") return { type: "created", cart: current, recovery_token: "token" };
     if (call.method === "GET" && call.path === `/v1/storefront/carts/${ids.cart}`) return current;
     if (call.method === "PUT" && call.path === `/v1/storefront/carts/${ids.cart}`) {
@@ -236,12 +236,12 @@ test("a signed-in shopper's token refresh while placing keeps the checkout and r
   assert.equal(state.step, "placed");
   assert.equal(state.error, null);
   assert.equal(state.placed.order_id, ids.order);
-  assert.equal(arky.client.session.id, ids.otherSession);
+  assert.equal(arky.client.session.id, ids.session);
   assert.equal("last_order" in checkout.cart, false);
   const accepts = calls.filter((call) => call.path === "/v1/storefront/carts/accept");
   assert.equal(accepts.length, 2);
   assert.deepEqual(accepts[0].body, accepts[1].body);
-  assert.equal(calls.filter((call) => call.path === "/v1/storefront/user/refresh").length, 1);
+  assert.equal(calls.filter((call) => call.path === "/v1/auth/refresh").length, 1);
 });
 
 test("a signed-in shopper's token refresh that fails for a moment while placing keeps the session and the kept checkout, and recover places it", async (context) => {
@@ -273,11 +273,11 @@ test("a signed-in shopper's token refresh that fails for a moment while placing 
   assert.equal(state.step, "placed");
   assert.equal(state.pending, null);
   assert.equal(state.placed.order_id, ids.order);
-  assert.equal(arky.client.session.id, ids.otherSession);
+  assert.equal(arky.client.session.id, ids.session);
   const accepts = calls.filter((call) => call.path === "/v1/storefront/carts/accept");
   assert.deepEqual(accepts.map((call) => call.headers.get("authorization")), [
-    `Bearer ${emailSession().access_token}`,
-    `Bearer ${emailSession().access_token}`,
+    `Bearer ${accessToken}`,
+    `Bearer ${accessToken}`,
     `Bearer ${refreshedAccess}`,
   ]);
   assert.deepEqual(accepts[0].body, accepts[2].body);
@@ -295,7 +295,7 @@ for (const change of ["shopper", "market"]) {
     assert.deepEqual(checkout.state.get().contact_name, { first_name: "Ana", last_name: "Horvat" });
     assert.equal(checkout.state.get().placed.order_id, ids.order);
     if (change === "shopper") {
-      await arky.user.identify({ identity_id: ids.otherUser, session_id: ids.otherSession });
+      await arky.user.openAnonymous({ type: "checkout" });
     } else {
       arky.setContext({ market: "other-market" });
     }
@@ -317,7 +317,7 @@ for (const change of ["shopper", "market"]) {
   });
 }
 
-test("opening the first checkout identifies its visitor once before loading the cart", async (context) => {
+test("opening the first checkout opens its anonymous session once before loading the cart", async (context) => {
   browser(context);
   const calls = server(context, () => placedAcceptance({ payment_id: ids.payment }));
   const arky = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "en", market: "hrv", sessionStorage: new SessionStorage() });
@@ -327,8 +327,8 @@ test("opening the first checkout identifies its visitor once before loading the 
   assert.equal(state.cart, null);
   assert.equal(state.contact_email, null);
   assert.equal(state.error, null);
-  assert.equal(arky.session.get().user.id, ids.user);
-  assert.equal(calls.filter((call) => call.path === "/v1/storefront/user/identify").length, 1);
+  assert.equal(arky.session.get().identity_id, ids.otherUser);
+  assert.equal(calls.filter((call) => call.path === `/v1/tenants/${ids.tenant}/auth/anonymous`).length, 1);
 });
 
 test("a payment read finishing after the shopper changes cannot restore the previous checkout", async (context) => {
@@ -350,7 +350,7 @@ test("a payment read finishing after the shopper changes cannot restore the prev
   delay = true;
   const reading = checkout.refreshPayment();
   await started;
-  await arky.user.identify({ identity_id: ids.otherUser, session_id: ids.otherSession });
+  await arky.user.openAnonymous({ type: "checkout" });
   release();
   await assert.rejects(reading, (error) => error instanceof CheckoutFlowError && error.code === "interrupted");
   const state = checkout.state.get();
@@ -516,9 +516,17 @@ test("the flow keeps its checkout in its own cart scope, so the client's shared 
 });
 
 function storageWithContact(contact) {
-  const signedIn = sessionResult(ids.user, emailSession(ids.user, ids.session, { email: contact.email }));
-  signedIn.user.contacts = [{ type: "confirmed_email", email: contact.email, language: contact.language }];
-  return new SessionStorage(JSON.stringify({ version: 7, guardian_key: null, ...signedIn }));
+  return new SessionStorage(
+    JSON.stringify({
+      version: 8,
+      session: {
+        type: "signed_in",
+        token: authToken(ids.user, ids.session),
+        signed_in_with: { type: "email", email: contact.email },
+        identity: signedInUser(ids.user, contact.email, { channels: [emailChannel(contact.email, contact.language)] }),
+      },
+    }),
+  );
 }
 
 function contactCheckout(sessionStorage, locale) {

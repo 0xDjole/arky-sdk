@@ -1,6 +1,6 @@
 import type { createAdmin } from "arky-sdk/admin";
 import type {
-  MemberActor,
+  Actor,
   CompanyNoteTarget,
   UserNoteTarget,
   FormSubmissionNoteTarget,
@@ -21,14 +21,14 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ?
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type Admin = ReturnType<typeof createAdmin>;
 type OrderNotes = Admin["eshop"]["order"]["notes"];
-type UserNotes = Admin["users"]["notes"];
+type UserNotes = Admin["identities"]["notes"];
 type CompanyNotes = Admin["companies"]["notes"];
 type SubmissionNotes = Admin["forms"]["notes"];
 type ConversationNotes = Admin["support"]["conversation"]["notes"];
 
 export type NoteContracts = [
   Assert<Equal<keyof Note, "id" | "tenant_id" | "target" | "body" | "actor" | "created_at" | "updated_at">>,
-  Assert<Equal<Note["actor"], MemberActor>>,
+  Assert<Equal<Note["actor"], Actor>>,
   Assert<Equal<NoteTargetType, "form_submission" | "form_submission_stage_change" | "user" | "company" | "order" | "conversation">>,
   Assert<Equal<Extract<NoteTarget, { type: "conversation" }>, { type: "conversation"; conversation_id: string }>>,
   Assert<Equal<ConversationNoteTarget, { tenant_id: string; conversation_id: string }>>,

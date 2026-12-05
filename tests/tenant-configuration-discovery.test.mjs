@@ -13,7 +13,7 @@ for (const [owner, path, scope] of [['zone','zones',{market_id:'market'}], ['tax
       return new Response(JSON.stringify({items:[],cursor:'next'}),{headers:{'content-type':'application/json'}});
     };
     try {
-      const api = createAdmin({apiUrl:'https://api.example.test',memberToken: 'arky_mt_ttttttttttttttttttttttttttttttttttttttttttA'}).tenant[owner];
+      const api = createAdmin({apiUrl:'https://api.example.test',apiToken: 'arky_api_ttttttttttttttttttttttttttttttttttttttttttA'}).tenant[owner];
       const filters = {tenant_id:TENANT_ID,key:'trade',...scope,sort_field:'updated_at',sort_direction:'asc',limit:50,cursor:'previous'};
       assert.deepEqual(await api.find(filters),{items:[],cursor:'next'});
       assert.equal(calls[0].url.pathname,`/v1/tenants/${TENANT_ID}/${path}`);

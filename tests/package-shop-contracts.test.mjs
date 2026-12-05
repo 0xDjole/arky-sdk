@@ -12,14 +12,14 @@ const TENANT_ID = "d7b1f4e9-2a63-4c58-8e0d-5b9c3a6f1e24";
 const OTHER_TENANT_ID = "0a6e3c9f-5d21-4b87-9f4a-8c2e1b7d5a03";
 
 function admin() {
-  return createAdmin({ memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA", apiUrl: apiUrl });
+  return createAdmin({ apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA", apiUrl: apiUrl });
 }
 
 test("storefront package and offering reads name their shop, answer the plan's item and offering, and never ask for a price", async (context) => {
   const calls = recordFetch(context, (call) => call.path.includes("/package-offerings/")
     ? { id: offeringId, key: "members-club", blocks: [], package_ids: [memberPackageId] }
     : { id: memberPackageId, package_item_id: ids.packageItem, package_offering_id: offeringId });
-  const client = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "us", locale: "en" });
+  const client = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "us", locale: "en" });
   const memberPackage = await client.eshop.package.getByKey({ key: "monthly/plan", package_id: ids.package, company_id: ids.company });
   assert.equal(memberPackage.package_item_id, ids.packageItem);
   assert.equal(memberPackage.package_offering_id, offeringId);
@@ -73,7 +73,7 @@ test("a storefront package names each machine it lends by the product the Server
     package_offering_id: null,
   };
   const calls = recordFetch(context, () => package_);
-  const client = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "us", locale: "en" });
+  const client = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "us", locale: "en" });
   for (const read of [
     await client.eshop.package.get({ id: memberPackageId, package_id: ids.package, company_location_id: ids.companyLocation }),
     await client.eshop.package.getByKey({ key: "milkpal-package", package_id: ids.package, company_location_id: ids.companyLocation }),
@@ -179,7 +179,7 @@ test("package offerings are read by id or by key on the named tenant, and never 
 test("a storefront reads every automatic item's product choices of one package in one request", async (context) => {
   const answer = { package_id: memberPackageId, package_updated_at: 7, items: [{ package_item_id: automaticItemId, alternatives: [] }] };
   const calls = recordFetch(context, () => answer);
-  const client = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl });
+  const client = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl });
   assert.deepEqual(await client.eshop.package.getItemsProductChoices({ id: memberPackageId, quantity: 1, package_id: ids.package, company_id: ids.company }), answer);
   await client.eshop.package.getItemsProductChoices({ key: "monthly", quantity: 3, package_id: ids.package });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query]), [

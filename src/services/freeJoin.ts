@@ -144,7 +144,7 @@ async function place(
   if (!cart || cart.id !== request.cart_id) throw new DurableRequestError("answer_mismatch", "The sign-up cart answer names another cart");
   if (cart.status.type === "converted") {
     const order = await deps.getOrder(request.order_id, request.order_token, options);
-    if (order.id !== request.order_id || order.source.type !== "cart" || order.source.cart_id !== request.cart_id) {
+    if (order.id !== request.order_id || !("cart_id" in order.source) || order.source.cart_id !== request.cart_id) {
       throw new PackageJoinError("sign_up_used", "The saved sign-up was used for another order; join again");
     }
     return { type: "joined", order_id: order.id };

@@ -4,7 +4,7 @@ import { createStorefront } from "../dist/storefront.js";
 import { apiUrl, fixedIdFactories, ids, storefrontIdentity, recordFetch } from "./helpers/arky-fixtures.mjs";
 
 function storefront() {
-  return createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl });
+  return createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl });
 }
 
 test("a product's prices page through its item and an exact variant read keeps the buyer context and encoded ids", async (context) => {

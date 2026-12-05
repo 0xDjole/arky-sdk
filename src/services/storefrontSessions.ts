@@ -1,279 +1,193 @@
 import { isRecord } from "../utils/record";
 import { isEpochMilliseconds } from "../utils/time";
+import { isCanonicalId } from "../utils/ids";
 import type { TokenSet } from "../types/httpClient";
-import type { LoginAddress } from "../types/member";
-import type {
-  NetworkUserTenantKeyStatus,
-  StorefrontUser,
-  IdentityChannel,
-  TenantUserGuardianKeyStatus,
-  TenantUserLink,
-  TenantUserLoginRef,
-  TenantUserSignedInByEmailStatus,
-  TenantUserSignedInByPhoneStatus,
-  UserSessionIssued,
-  UserSessionResult,
-  VisitorStatus,
-} from "../types/user";
+import type { OwnIdentity } from "../types/user";
+import type { AnonymousSession, AuthToken, ProvedChannel } from "../types/session";
 
-export type StorefrontUserSession = {
-  user: StorefrontUser;
-  id: string;
-  signed_in_with: LoginAddress | null;
-} & (
-  | { type: "visitor"; status: VisitorStatus }
-  | { type: "tenant_user_signed_in_by_email"; status: TenantUserSignedInByEmailStatus }
-  | { type: "tenant_user_signed_in_by_phone"; status: TenantUserSignedInByPhoneStatus }
-  | { type: "network_user_tenant_key"; status: NetworkUserTenantKeyStatus }
-  | { type: "tenant_user_guardian_key"; status: TenantUserGuardianKeyStatus; guardian_identity_id: string }
-);
+export type StoredSession =
+  | { type: "anonymous"; session: AnonymousSession; identity: OwnIdentity | null }
+  | { type: "signed_in"; token: AuthToken; signed_in_with: ProvedChannel; identity: OwnIdentity | null }
+  | { type: "network"; session_id: string; identity_id: string; identity: OwnIdentity | null };
 
-export interface StorefrontSessions {
-  own: UserSessionResult;
-  guardian_key: UserSessionResult | null;
-}
-
-export const guardianKeyTokenPrefix = "user_guardian_key_";
+export type StorefrontSession =
+  | { type: "anonymous"; id: string; identity_id: string; identity: OwnIdentity | null }
+  | { type: "signed_in"; id: string; identity_id: string; identity: OwnIdentity | null; signed_in_with: ProvedChannel }
+  | { type: "network"; id: string; identity_id: string; identity: OwnIdentity | null };
 
 export function storefrontSessionStorageKey(apiUrl: string, tenantId: string, salesChannelId: string): string {
-  return `arky_user_session:v7:${encodeURIComponent(apiUrl)}:${tenantId}:${salesChannelId}`;
+  return `arky_identity_session:v8:${encodeURIComponent(apiUrl)}:${tenantId}:${salesChannelId}`;
 }
 
 export function sameEmail(left: string, right: string): boolean {
   return left.trim().toLowerCase() === right.trim().toLowerCase();
 }
 
-function isSignedInByCode(value: Record<string, unknown>): boolean {
-  return (
-    typeof value.access_token === "string" &&
-    value.access_token.startsWith("user_access_") &&
-    typeof value.refresh_token === "string" &&
-    value.refresh_token.startsWith("user_refresh_") &&
-    isEpochMilliseconds(value.access_expires_at) &&
-    isEpochMilliseconds(value.refresh_expires_at) &&
-    isEpochMilliseconds(value.authenticated_at)
-  );
+export function sameChannel(left: ProvedChannel, right: ProvedChannel): boolean {
+  if (left.type === "email" && right.type === "email") return sameEmail(left.email, right.email);
+  if (left.type === "phone" && right.type === "phone") return left.number === right.number;
+  return false;
 }
 
-export function isIssuedUserSession(value: unknown): value is UserSessionIssued {
-  if (!isRecord(value)) return false;
-  if (
-    typeof value.id !== "string" ||
-    typeof value.identity_id !== "string" ||
-    !isRecord(value.status) ||
-    value.status.type !== "active" ||
-    Object.keys(value.status).length !== 1
-  ) {
-    return false;
-  }
-  switch (value.type) {
-    case "visitor":
-      return (
-        typeof value.token === "string" && value.token.startsWith("user_visitor_") && isEpochMilliseconds(value.expires_at)
-      );
-    case "tenant_user_signed_in_by_email":
-      return typeof value.email === "string" && isSignedInByCode(value);
-    case "tenant_user_signed_in_by_phone":
-      return typeof value.number === "string" && isSignedInByCode(value);
-    case "network_user_tenant_key":
-      return (
-        typeof value.access_token === "string" &&
-        value.access_token.startsWith("user_tenant_key_") &&
-        value.refresh_token === undefined
-      );
-    case "tenant_user_guardian_key":
-      return (
-        typeof value.guardian_identity_id === "string" &&
-        typeof value.access_token === "string" &&
-        value.access_token.startsWith(guardianKeyTokenPrefix) &&
-        value.refresh_token === undefined
-      );
-    default:
-      return false;
-  }
-}
-
-export function isSignedIn(session: UserSessionIssued): boolean {
-  if (session.status.type !== "active") return false;
-  switch (session.type) {
-    case "tenant_user_signed_in_by_email":
-    case "tenant_user_signed_in_by_phone":
-    case "network_user_tenant_key":
-      return true;
-    case "visitor":
-    case "tenant_user_guardian_key":
-      return false;
-  }
-}
-
-export function hasRefreshToken(session: UserSessionIssued): boolean {
-  return session.type === "tenant_user_signed_in_by_email" || session.type === "tenant_user_signed_in_by_phone";
-}
-
-export function sessionTokens(session: UserSessionIssued): TokenSet | null {
-  if (session.status.type !== "active") return null;
-  switch (session.type) {
-    case "visitor":
-      return { access_token: session.token };
-    case "tenant_user_signed_in_by_email":
-    case "tenant_user_signed_in_by_phone":
-      return { access_token: session.access_token, refresh_token: session.refresh_token };
-    case "network_user_tenant_key":
-    case "tenant_user_guardian_key":
-      return { access_token: session.access_token };
-  }
-}
-
-function isStoredOptionalId(value: unknown): boolean {
-  return value === null || typeof value === "string";
-}
-
-function isStoredUserType(value: unknown): boolean {
-  if (!isRecord(value)) return false;
-  switch (value.type) {
-    case "tenant_anonymous_user":
-      return true;
-    case "tenant_user":
-      return Array.isArray(value.links);
-    default:
-      return false;
-  }
-}
-
-export function isStoredUser(value: unknown): value is StorefrontUser {
+function isStoredIdentity(value: unknown): value is OwnIdentity {
   return (
     isRecord(value) &&
     typeof value.id === "string" &&
-    typeof value.tenant_id === "string" &&
-    isStoredUserType(value.type) &&
+    isRecord(value.key) &&
+    isRecord(value.type) &&
     Array.isArray(value.channels) &&
-    Array.isArray(value.contacts) &&
-    Array.isArray(value.addresses) &&
-    isStoredOptionalId(value.default_shipping_address_id) &&
-    isStoredOptionalId(value.default_billing_address_id) &&
+    isRecord(value.pin) &&
     Array.isArray(value.blocks) &&
     isEpochMilliseconds(value.created_at) &&
     isEpochMilliseconds(value.updated_at)
   );
 }
 
-export function ownSessionOf(user: unknown, session: unknown): UserSessionResult | null {
-  if (!isStoredUser(user) || !isIssuedUserSession(session)) return null;
-  if (session.type === "tenant_user_guardian_key" || session.identity_id !== user.id) return null;
-  return { user, session };
+function isProvedChannel(value: unknown): value is ProvedChannel {
+  if (!isRecord(value)) return false;
+  if (value.type === "email") return typeof value.email === "string";
+  if (value.type === "phone") return typeof value.number === "string";
+  return false;
 }
 
-export function guardianKeyOf(user: unknown, session: unknown, own: UserSessionResult): UserSessionResult | null {
-  if (!isSignedIn(own.session) || !isStoredUser(user) || !isIssuedUserSession(session)) return null;
-  if (session.type !== "tenant_user_guardian_key") return null;
-  if (session.identity_id !== user.id || session.guardian_identity_id !== own.user.id) return null;
-  if (user.tenant_id !== own.user.tenant_id || user.id === own.user.id) return null;
-  return { user, session };
+export function isAnonymousSession(value: unknown): value is AnonymousSession {
+  return (
+    isRecord(value) &&
+    isCanonicalId(value.id) &&
+    isCanonicalId(value.identity_id) &&
+    typeof value.token === "string" &&
+    value.token.length > 0 &&
+    isEpochMilliseconds(value.expires_at)
+  );
 }
 
-export function parseStoredSessions(value: string | null): StorefrontSessions | null {
+export function isAuthToken(value: unknown): value is AuthToken {
+  return (
+    isRecord(value) &&
+    isCanonicalId(value.id) &&
+    isCanonicalId(value.identity_id) &&
+    typeof value.access_token === "string" &&
+    value.access_token.length > 0 &&
+    typeof value.refresh_token === "string" &&
+    value.refresh_token.length > 0 &&
+    isEpochMilliseconds(value.access_expires_at) &&
+    isEpochMilliseconds(value.refresh_expires_at) &&
+    isEpochMilliseconds(value.authenticated_at)
+  );
+}
+
+function storedIdentity(value: unknown, identityId: string): OwnIdentity | null | undefined {
+  if (value === null) return null;
+  if (!isStoredIdentity(value) || value.id !== identityId) return undefined;
+  return value;
+}
+
+export function storedSessionOf(value: unknown): StoredSession | null {
+  if (!isRecord(value)) return null;
+  if (value.type === "anonymous" && isAnonymousSession(value.session)) {
+    const identity = storedIdentity(value.identity, value.session.identity_id);
+    if (identity === undefined) return null;
+    return { type: "anonymous", session: value.session, identity };
+  }
+  if (value.type === "signed_in" && isAuthToken(value.token) && isProvedChannel(value.signed_in_with)) {
+    const identity = storedIdentity(value.identity, value.token.identity_id);
+    if (identity === undefined) return null;
+    return { type: "signed_in", token: value.token, signed_in_with: value.signed_in_with, identity };
+  }
+  return null;
+}
+
+export function storedSessionId(current: StoredSession): string {
+  switch (current.type) {
+    case "anonymous":
+      return current.session.id;
+    case "signed_in":
+      return current.token.id;
+    case "network":
+      return current.session_id;
+  }
+}
+
+export function storedIdentityId(current: StoredSession): string {
+  switch (current.type) {
+    case "anonymous":
+      return current.session.identity_id;
+    case "signed_in":
+      return current.token.identity_id;
+    case "network":
+      return current.identity_id;
+  }
+}
+
+export function hasRefreshToken(current: StoredSession): boolean {
+  return current.type === "signed_in";
+}
+
+export function sessionTokens(current: StoredSession): TokenSet | null {
+  switch (current.type) {
+    case "anonymous":
+      return { id: current.session.id, access_token: current.session.token };
+    case "signed_in":
+      return { id: current.token.id, access_token: current.token.access_token, refresh_token: current.token.refresh_token };
+    case "network":
+      return null;
+  }
+}
+
+export function parseStoredSession(value: string | null): StoredSession | null {
   if (!value) return null;
   try {
     const parsed: unknown = JSON.parse(value);
-    if (!isRecord(parsed) || parsed.version !== 7) return null;
-    const own = ownSessionOf(parsed.user, parsed.session);
-    if (!own) return null;
-    if (parsed.guardian_key === null) return { own, guardian_key: null };
-    if (!isRecord(parsed.guardian_key)) return null;
-    const key = guardianKeyOf(parsed.guardian_key.user, parsed.guardian_key.session, own);
-    return key ? { own, guardian_key: key } : null;
+    if (!isRecord(parsed) || parsed.version !== 8) return null;
+    return storedSessionOf(parsed.session);
   } catch {
     return null;
   }
 }
 
-export function storedSessionsText(sessions: StorefrontSessions): string {
-  return JSON.stringify({
-    version: 7,
-    user: sessions.own.user,
-    session: sessions.own.session,
-    guardian_key: sessions.guardian_key
-      ? { user: sessions.guardian_key.user, session: sessions.guardian_key.session }
-      : null,
+export function storedSessionText(current: StoredSession): string {
+  return JSON.stringify({ version: 8, session: current });
+}
+
+export function publicSession(current: StoredSession): StorefrontSession {
+  switch (current.type) {
+    case "anonymous":
+      return {
+        type: "anonymous",
+        id: current.session.id,
+        identity_id: current.session.identity_id,
+        identity: current.identity,
+      };
+    case "signed_in":
+      return {
+        type: "signed_in",
+        id: current.token.id,
+        identity_id: current.token.identity_id,
+        identity: current.identity,
+        signed_in_with: current.signed_in_with,
+      };
+    case "network":
+      return {
+        type: "network",
+        id: current.session_id,
+        identity_id: current.identity_id,
+        identity: current.identity,
+      };
+  }
+}
+
+export function afterChannelRemoved(current: StoredSession, channel: ProvedChannel): StoredSession | null {
+  if (current.type === "signed_in" && sameChannel(current.signed_in_with, channel)) return null;
+  if (!current.identity) return current;
+  const channels = current.identity.channels.filter((held) => {
+    switch (held.type) {
+      case "email":
+      case "unverified_email":
+        return !sameChannel({ type: "email", email: held.email }, channel);
+      case "phone":
+      case "unverified_phone":
+        return !sameChannel({ type: "phone", number: held.number }, channel);
+    }
   });
-}
-
-export function publicSession({ user, session }: UserSessionResult): StorefrontUserSession {
-  switch (session.type) {
-    case "visitor":
-      return { user, id: session.id, type: session.type, status: session.status, signed_in_with: null };
-    case "tenant_user_signed_in_by_email":
-      return {
-        user,
-        id: session.id,
-        type: session.type,
-        status: session.status,
-        signed_in_with: { type: "email", email: session.email },
-      };
-    case "tenant_user_signed_in_by_phone":
-      return {
-        user,
-        id: session.id,
-        type: session.type,
-        status: session.status,
-        signed_in_with: { type: "phone", number: session.number },
-      };
-    case "network_user_tenant_key":
-      return { user, id: session.id, type: session.type, status: session.status, signed_in_with: null };
-    case "tenant_user_guardian_key":
-      return {
-        user,
-        id: session.id,
-        type: session.type,
-        status: session.status,
-        guardian_identity_id: session.guardian_identity_id,
-        signed_in_with: null,
-      };
-  }
-}
-
-function namesChannel(channel: IdentityChannel, ref: TenantUserLoginRef): boolean {
-  switch (ref.type) {
-    case "email":
-      return channel.type === "email" && sameEmail(channel.email, ref.email);
-    case "phone":
-      return channel.type === "phone" && channel.number === ref.number;
-    case "network":
-    case "guardian":
-      return false;
-  }
-}
-
-function namesLink(link: TenantUserLink, ref: TenantUserLoginRef): boolean {
-  switch (ref.type) {
-    case "network":
-      return link.type === "network";
-    case "guardian":
-      return link.type === "guardian" && link.identity_id === ref.identity_id;
-    case "email":
-    case "phone":
-      return false;
-  }
-}
-
-function standsOnLogin(session: UserSessionIssued, ref: TenantUserLoginRef): boolean {
-  switch (session.type) {
-    case "tenant_user_signed_in_by_email":
-      return ref.type === "email" && sameEmail(ref.email, session.email);
-    case "tenant_user_signed_in_by_phone":
-      return ref.type === "phone" && ref.number === session.number;
-    case "network_user_tenant_key":
-      return ref.type === "network";
-    case "visitor":
-    case "tenant_user_guardian_key":
-      return false;
-  }
-}
-
-export function afterLoginRemoved(current: UserSessionResult, ref: TenantUserLoginRef): UserSessionResult | null {
-  if (current.user.type.type !== "tenant_user") return current;
-  const channels = current.user.channels.filter((channel) => !namesChannel(channel, ref));
-  const links = current.user.type.links.filter((link) => !namesLink(link, ref));
-  if (channels.length + links.length === 0 || standsOnLogin(current.session, ref)) return null;
-  return { user: { ...current.user, channels, type: { type: "tenant_user", links } }, session: current.session };
+  return { ...current, identity: { ...current.identity, channels } };
 }

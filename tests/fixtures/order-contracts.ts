@@ -9,6 +9,7 @@ import type {
   OrderLineItem,
   OrderSource,
   RenewalRecovery,
+  StorefrontOrderSource,
   OrderStatus,
   OrderTotals,
   OrderDeliveryGroup,
@@ -20,7 +21,8 @@ import type {
   StorefrontCancelOrderBookingItemParams,
   ResendOrderReceiptParams,
   Actor,
-  MemberActor,
+  OrderIdentity,
+  OrderCaller,
   BookingResponse,
   OnAccountApproval,
   OrderPackageLineItem,
@@ -102,8 +104,10 @@ export type OrderContracts = [
   Assert<Equal<OrderSource, Public.OrderSource>>,
   Assert<Equal<OrderStatus, Public.OrderStatus>>,
   Assert<Equal<OrderStatus, "pending" | "confirmed" | "partially_cancelled" | "cancelled">>,
-  Assert<Equal<OrderSource["type"], "cart" | "renewal">>,
-  Assert<Equal<Extract<OrderSource, { type: "cart" }>, { type: "cart"; cart_id: string; placed_by: Actor }>>,
+  Assert<Equal<OrderSource["type"], "storefront" | "reorder" | "staff" | "assistant_call" | "assistant_chat" | "renewal">>,
+  Assert<Equal<Exclude<OrderSource, { type: "renewal" }>, { type: "storefront"; cart_id: string; session_id: string; identity: OrderIdentity } | { type: "reorder"; cart_id: string; session_id: string; order_id: string } | { type: "staff"; cart_id: string; actor: Actor; identity: OrderIdentity } | { type: "assistant_call"; cart_id: string; conversation_message_id: string; caller: OrderCaller; identity: OrderIdentity } | { type: "assistant_chat"; cart_id: string; conversation_message_id: string; identity: OrderIdentity }>>,
+  Assert<Equal<OrderIdentity, { type: "new_unconfirmed" } | { type: "new_confirmed" } | { type: "existing_unconfirmed" } | { type: "existing_confirmed" }>>,
+  Assert<Equal<OrderCaller, { type: "number"; number: string } | { type: "withheld" }>>,
   Assert<RequiredField<Order, "identity_id">>,
   Assert<RequiredField<Order, "contact">>,
   Assert<RequiredField<Order, "blocks">>,
@@ -137,10 +141,10 @@ export type OrderContracts = [
   Assert<Missing<OrderPromotion, "promotion_usage_id" | "code">>,
   Assert<Equal<Public.CartQuote["promotions"], OrderPromotion[]>>,
   Assert<Equal<OrderCreditSource["type"], "cancellation" | "return" | "member" | "add_on_taken_off" | "system">>,
-  Assert<Equal<Extract<OrderCreditSource, { type: "add_on_taken_off" }>, { type: "add_on_taken_off"; actor: MemberActor; booked_add_on_id: string }>>,
-  Assert<Equal<Extract<OrderCreditSource, { type: "return" }>, { type: "return"; return_id: string; actor: MemberActor }>>,
+  Assert<Equal<Extract<OrderCreditSource, { type: "add_on_taken_off" }>, { type: "add_on_taken_off"; actor: Actor; booked_add_on_id: string }>>,
+  Assert<Equal<Extract<OrderCreditSource, { type: "return" }>, { type: "return"; return_id: string; actor: Actor }>>,
   Assert<Equal<Extract<OrderCreditSource, { type: "system" }>, { type: "system" }>>,
-  Assert<Equal<Extract<OrderCreditSource, { type: "member" }>, { type: "member"; actor: MemberActor; reason: string }>>,
+  Assert<Equal<Extract<OrderCreditSource, { type: "member" }>, { type: "member"; actor: Actor; reason: string }>>,
   Assert<Equal<CreateOrderCreditParams["targets"], OrderCreditRequestTarget[]>>,
   Assert<Equal<OrderCreditRequestTarget, { target: CreditTarget; amount: OrderCreditAmount }>>,
   Assert<Equal<OrderCreditAmount, { type: "remaining" } | { type: "part"; subtotal_reduction: number }>>,
@@ -161,13 +165,14 @@ export type OrderContracts = [
   Assert<Equal<OrderBuyerTax["type"], "standard" | "reverse_charge" | "exempt">>,
   Assert<Equal<Extract<OrderBuyerTax, { type: "standard" }>, { type: "standard"; registrations: OrderTaxRegistration[] }>>,
   Assert<Equal<Extract<OrderBuyerTax, { type: "exempt" }>, { type: "exempt"; reason: string; registrations: OrderTaxRegistration[] }>>,
-  Assert<Equal<Actor, { type: "user"; identity_id: string; user_session_id: string } | { type: "guardian"; identity_id: string; guardian_identity_id: string; user_session_id: string } | ({ type: "member" } & MemberActor) | { type: "assistant"; conversation_message_id: string } | { type: "arky" }>>,
-  Assert<Equal<MemberActor["identity_id"], string>>,
+  Assert<Equal<Actor, { type: "session"; identity_id: string; session_id: string } | { type: "api_token"; identity_id: string; api_token_id: string } | { type: "assistant"; conversation_message_id: string } | { type: "arky" }>>,
+  Assert<Equal<Extract<Actor, { type: "session" | "api_token" }>["identity_id"], string>>,
   Assert<Equal<Order["collection"], OrderCollection>>,
   Assert<Equal<OrderCollection["type"], "free" | "payment_option" | "package_member" | "on_account">>,
   Assert<Equal<Extract<OrderCollection, { type: "on_account" }>["approval"], OnAccountApproval>>,
   Assert<Equal<OnAccountApproval, { type: "buyer_terms" } | { type: "member"; reason: string }>>,
   Assert<Equal<Extract<OrderSource, { type: "renewal" }>, { type: "renewal"; recovery: RenewalRecovery | null }>>,
+  Assert<Equal<Extract<StorefrontOrderSource, { type: "renewal" }>, { type: "renewal"; recovery: RenewalRecovery | null }>>,
   Assert<Missing<Extract<OrderSource, { type: "renewal" }>, "order_package_line_item_id">>,
   Assert<Equal<keyof OrderPackageLineItem, "id" | "package_member_id" | "package_member_terms_id" | "occurrence" | "revocation" | "status" | "created_at" | "updated_at" | "package">>,
   Assert<Equal<OrderPackageLineItem["occurrence"], PackageOccurrence>>,
@@ -214,15 +219,15 @@ export type OrderContracts = [
     Equal<
       OrderBookingAttendance,
       | { type: "upcoming"; response: BookingResponse }
-      | { type: "waiting"; arrived: { by: MemberActor; at: EpochMilliseconds } }
-      | { type: "in_progress"; arrived: { by: MemberActor; at: EpochMilliseconds }; started: { by: MemberActor; at: EpochMilliseconds } }
+      | { type: "waiting"; arrived: { by: Actor; at: EpochMilliseconds } }
+      | { type: "in_progress"; arrived: { by: Actor; at: EpochMilliseconds }; started: { by: Actor; at: EpochMilliseconds } }
       | {
           type: "attended";
-          arrived: { by: MemberActor; at: EpochMilliseconds } | null;
-          started: { by: MemberActor; at: EpochMilliseconds } | null;
-          finished: { by: MemberActor; at: EpochMilliseconds };
+          arrived: { by: Actor; at: EpochMilliseconds } | null;
+          started: { by: Actor; at: EpochMilliseconds } | null;
+          finished: { by: Actor; at: EpochMilliseconds };
         }
-      | { type: "no_show"; marked: { by: MemberActor; at: EpochMilliseconds } }
+      | { type: "no_show"; marked: { by: Actor; at: EpochMilliseconds } }
     >
   >,
   Assert<Equal<OrderBookingChange["by"], Actor>>,

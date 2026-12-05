@@ -35,7 +35,7 @@ export type TenantCountContracts = [
       "stripe_checkout" | "stripe_card" | "monri_checkout" | "monri_card" | "recorded"
     >
   >,
-  Assert<Equal<TenantStatusCountSegments["users_by_type"], "tenant_anonymous_user" | "tenant_user">>,
+  Assert<Equal<TenantStatusCountSegments["users_by_type"], "anonymous" | "verified">>,
   Assert<Equal<"users_by_link" extends TenantStatusCountType ? true : false, false>>,
   Assert<Equal<TenantStatusCountSegments["open_shipments_by_type"], "fulfillment_job" | "fulfillment">>,
   Assert<Equal<TenantStatusCountSegments["conversations_by_status"], "flow" | "waiting_for_tenant" | "resolved">>,

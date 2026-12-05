@@ -31,7 +31,7 @@ export const createPhoneNumberApi = (apiConfig: ApiConfig) => ({
     requireId(params.id, "phone line");
     return apiConfig.httpClient.post<PhoneNumber>(
       tenantPath(params.tenant_id, collection),
-      { id: params.id, login: params.login, number: params.number },
+      { id: params.id, provider_id: params.provider_id, number: params.number },
       options,
     );
   },

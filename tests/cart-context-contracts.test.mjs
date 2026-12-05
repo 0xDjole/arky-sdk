@@ -26,11 +26,11 @@ const companyBuyer = { type: "company_location", company_location_id: ids.compan
 const tenantLocationId = "3d7b9f15-2a64-4c80-9e1b-5f8a2c6d0e93";
 
 function admin() {
-  return createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 function storefront(options = {}) {
-  return createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "bs", market: "bih", sessionStorage: visitorStorage(), ...options });
+  return createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "bs", market: "bih", sessionStorage: visitorStorage(), ...options });
 }
 
 test("the exact source Cart Order read preserves the authoritative nullable response and sends no Cart capability", async (context) => {
@@ -133,7 +133,7 @@ test("a storefront location-choice cart is created for the company and then pick
 
 test("Admin quotes carry only the language the caller names; the client has no configured language", async (context) => {
   const calls = recordFetch(context, () => quoteRecord());
-  const client = createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA", locale: "bs" });
+  const client = createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA", locale: "bs" });
   assert.deepEqual(await client.eshop.cart.quote({ tenant_id: TENANT_ID, id: ids.cart, language: "en" }), quoteRecord());
   assert.deepEqual(calls[0].body, { language: "en" });
   assert.equal(calls[0].path, `/v1/tenants/${TENANT_ID}/carts/${ids.cart}/quote`);
@@ -302,7 +302,7 @@ test("initialize quotes and checks out a package-only cart through the reviewed 
     if (call.method === "GET") return placedOrder();
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
-  const store = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "bs", market: "bih", sessionStorage: visitorStorage() });
+  const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "bs", market: "bih", sessionStorage: visitorStorage() });
   const cart = store.eshop.cart({ buyer: { type: "user" }, package_id: ids.package });
   await cart.create({ id: ids.cart });
   assert.equal(cart.item_count.get(), 1);
@@ -368,7 +368,7 @@ test("initialize saves future deliveries into the loaded cart and drops its stal
     if (call.path.endsWith("/quote")) return quoteRecord();
     return updated;
   });
-  const store = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "bs", market: "bih", sessionStorage: visitorStorage() });
+  const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "bs", market: "bih", sessionStorage: visitorStorage() });
   const cart = store.eshop.cart({ buyer: { type: "user" }, package_id: ids.package });
   await cart.create({ id: ids.cart });
   await cart.quote();
@@ -390,7 +390,7 @@ test("initialize refuses a late quote after the language changed and a late deli
     started();
     return pending;
   });
-  const store = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "bs", market: "bih", sessionStorage: visitorStorage() });
+  const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "bs", market: "bih", sessionStorage: visitorStorage() });
   const cart = store.eshop.cart({ buyer: { type: "user" }, package_id: ids.package });
   await cart.create({ id: ids.cart });
   const quote = cart.quote();
@@ -426,7 +426,7 @@ test("Order capability is sent only with the named Order request and never eleva
   const client = storefront();
   await client.eshop.order.get({ id: ids.order }, { order_token: token });
   await client.eshop.order.find({}, { order_token: token });
-  await client.companies.membership.find({}, { order_token: token });
+  await client.companies.identityRoles.find({}, { order_token: token });
   assert.equal(calls[0].headers.get("x-arky-order-token"), token);
   assert.equal(calls[1].headers.has("x-arky-order-token"), false);
   assert.equal(calls[2].headers.has("x-arky-order-token"), false);

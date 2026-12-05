@@ -6,7 +6,7 @@ import {
   apiUrl,
   cartRecord,
   checkoutRequest,
-  emailSession,
+  authToken,
   errorResponse,
   factoryId,
   ids,
@@ -16,7 +16,6 @@ import {
   storefrontIdentity,
   quoteRecord,
   recordFetch,
-  sessionResult,
   signedInStorage,
   visitorSession,
   visitorStorage,
@@ -293,7 +292,7 @@ test("the market changes while a scoped cart has items, each market keeps its ow
       return { type: "created", cart: created, recovery_token: `token-${created.id}` };
     }
     if (call.method === "GET" && carts.has(call.path.split("/").at(-1))) return carts.get(call.path.split("/").at(-1));
-    if (call.path === "/v1/storefront/user/logout") return new Response(null, { status: 204 });
+    if (call.path === "/v1/auth/logout") return true;
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
   const arky = store(idSequence(factoryId(1), factoryId(2)));
@@ -322,7 +321,7 @@ test("the market changes while a scoped cart has items, each market keeps its ow
     ["POST", "/v1/storefront/carts", "hrv"],
     ["POST", "/v1/storefront/carts", "bih"],
     ["GET", `/v1/storefront/carts/${factoryId(1)}`, "hrv"],
-    ["POST", "/v1/storefront/user/logout", "hrv"],
+    ["POST", "/v1/auth/logout", "hrv"],
   ]);
 });
 
@@ -350,12 +349,10 @@ test("the cart store of a scope is the one its checkout flow and booking calenda
 });
 
 test("a signed-in shopper's token refresh during a cart write keeps the cart view and finishes the write", async (context) => {
-  const refreshedAccess = `user_access_${"n".repeat(64)}`;
+  const refreshedAccess = `arky_access_${"n".repeat(43)}`;
   let server = cartRecord();
   const calls = recordFetch(context, (call) => {
-    if (call.path === "/v1/storefront/user/refresh") {
-      return sessionResult(ids.user, emailSession(ids.user, ids.otherSession, { access_token: refreshedAccess }));
-    }
+    if (call.path === "/v1/auth/refresh") return authToken(ids.user, ids.session, { access_token: refreshedAccess });
     if (call.path === "/v1/storefront/carts") return { type: "created", cart: server, recovery_token: "token" };
     if (call.path === `/v1/storefront/carts/${ids.cart}/product-items`) {
       if (call.headers.get("authorization") !== `Bearer ${refreshedAccess}`) return errorResponse(401, "GENERAL.UNAUTHENTICATED", "The access token expired");
@@ -370,14 +367,14 @@ test("a signed-in shopper's token refresh during a cart write keeps the cart vie
   const written = await scoped.addProduct({ variant_id: ids.variant, quantity: 1, price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price } });
   assert.deepEqual(written.line_items.map((line) => line.id), [factoryId(1)]);
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(arky.client.session.id, ids.otherSession);
+  assert.equal(arky.client.session.id, ids.session);
   assert.equal(scoped.cart.get().id, ids.cart);
   assert.equal(scoped.item_count.get(), 1);
   assert.equal(scoped.status.get().error, null);
   assert.deepEqual(calls.map((call) => call.path), [
     "/v1/storefront/carts",
     `/v1/storefront/carts/${ids.cart}/product-items`,
-    "/v1/storefront/user/refresh",
+    "/v1/auth/refresh",
     `/v1/storefront/carts/${ids.cart}/product-items`,
   ]);
 });
@@ -387,13 +384,10 @@ test("after_logout_another_user_gets_a_new_cart", async (context) => {
   installGlobal(context, "window", globalThis);
   installGlobal(context, "localStorage", durable);
   installGlobal(context, "navigator", { locks: new ExclusiveLockManager() });
-  const nextShopper = { identity_id: ids.otherUser, session_id: ids.otherSession };
-  const nextToken = `user_visitor_${"b".repeat(64)}`;
+  const nextToken = `arky_access_${"b".repeat(43)}`;
   const calls = recordFetch(context, (call) => {
-    if (call.path === "/v1/storefront/user/logout") return new Response(null, { status: 204 });
-    if (call.path === "/v1/storefront/user/identify") {
-      return sessionResult(call.body.identity_id, visitorSession(call.body.identity_id, call.body.session_id, nextToken));
-    }
+    if (call.path === "/v1/auth/logout") return true;
+    if (call.path === `/v1/tenants/${ids.tenant}/auth/anonymous`) return visitorSession(ids.otherUser, ids.otherSession, nextToken);
     if (call.path === "/v1/storefront/carts/accept") throw new TypeError("Lost response");
     if (call.method === "POST" && call.path === "/v1/storefront/carts") {
       const owner = call.headers.get("authorization") === `Bearer ${nextToken}` ? ids.otherUser : ids.user;
@@ -403,7 +397,6 @@ test("after_logout_another_user_gets_a_new_cart", async (context) => {
   });
   const arky = initialize(storefrontIdentity, {
     ...idFactories,
-    createVisitorIdentity: () => nextShopper,
     createId: idSequence(ids.cart, ids.otherCart),
     apiUrl,
     locale: "en",
@@ -433,8 +426,8 @@ test("after_logout_another_user_gets_a_new_cart", async (context) => {
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [
     ["POST", "/v1/storefront/carts"],
     ["POST", "/v1/storefront/carts/accept"],
-    ["POST", "/v1/storefront/user/logout"],
-    ["POST", "/v1/storefront/user/identify"],
+    ["POST", "/v1/auth/logout"],
+    ["POST", `/v1/tenants/${ids.tenant}/auth/anonymous`],
     ["POST", "/v1/storefront/carts"],
   ]);
 });

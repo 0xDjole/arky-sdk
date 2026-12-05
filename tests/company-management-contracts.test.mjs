@@ -48,9 +48,9 @@ const definitions = [
     deletion: "deleting",
   },
   {
-    path: ["companies", "membership"],
+    path: ["companies", "identityRoles"],
     route: "company-memberships",
-    create: { company_id: selectedTenantId, contact: { email: "buyer@example.test", language: "en" }, role_ids: [otherId] },
+    create: { company_id: selectedTenantId, invite: { type: "key_by_phone", key: "buyer-7", number: "+38761222333", language: "en" }, role_ids: [otherId] },
     update: { role_ids: [selectedTenantId, otherId], status: { type: "disabled" } },
     query: { company_id: selectedTenantId, identity_id: otherId, role_id: otherId },
     deletion: "deleted",
@@ -122,21 +122,21 @@ const definitions = [
 ];
 
 const getApi = (client, path) => path.reduce((owner, key) => owner[key], client);
-const createClient = () => createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+const createClient = () => createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 const response = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 test("a company membership names the company's roles for an invited contact and survives exact reads", async (context) => {
   const role_ids = [otherId, id];
-  const contact = { email: "buyer@example.test", language: "bs" };
-  const record = { id, tenant_id: tenantId, company_id: selectedTenantId, role_ids, status: { type: "invited", contact }, created_at: now, updated_at: now };
+  const invite = { type: "email", email: "buyer@example.test", language: "bs" };
+  const record = { id, tenant_id: tenantId, company_id: selectedTenantId, role_ids, status: { type: "invited_email", email: invite.email, language: invite.language }, created_at: now, updated_at: now };
   const calls = [];
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ path: new URL(url).pathname, body: init.body ? JSON.parse(init.body) : null });
     return response(record);
   });
-  const api = createClient().companies.membership;
-  assert.deepEqual(await api.create({ tenant_id: tenantId, id, company_id: selectedTenantId, contact, role_ids }), record);
-  assert.deepEqual(calls[0].body, { id, company_id: selectedTenantId, contact, role_ids });
+  const api = createClient().companies.identityRoles;
+  assert.deepEqual(await api.create({ tenant_id: tenantId, id, company_id: selectedTenantId, invite, role_ids }), record);
+  assert.deepEqual(calls[0].body, { id, company_id: selectedTenantId, invite, role_ids });
   for (const removed of ["grants", "scope", "locations", "email", "language", "identity_id"]) assert.equal(removed in calls[0].body, false, removed);
   assert.equal(calls[0].path, `/v1/tenants/${tenantId}/company-memberships`);
   assert.deepEqual(await api.get({ tenant_id: tenantId, id }), record);
@@ -229,7 +229,7 @@ for (const definition of definitions) {
     for (const [key, value] of Object.entries(scope)) assert.equal(calls.at(-1).target.searchParams.get(key), value, key);
     for (const call of calls) {
       assert.ok(call.target.pathname.startsWith(`/v1/tenants/${selectedTenantId}/${definition.route}`));
-      assert.equal(call.headers.get("authorization"), "Bearer arky_mt_ttttttttttttttttttttttttttttttttttttttttttA");
+      assert.equal(call.headers.get("authorization"), "Bearer arky_api_ttttttttttttttttttttttttttttttttttttttttttA");
       assert.equal(call.body?.tenant_id, undefined);
       assert.equal(call.target.searchParams.has("tenant_id"), false);
     }
@@ -306,7 +306,7 @@ test("Market management sends explicit creation, a tax mode fixed at creation, p
   assert.equal(calls.at(-1).body, null);
   assert.deepEqual([...calls.at(-1).target.searchParams], [["expected_updated_at", String(now + 1)]]);
   for (const call of calls) {
-    assert.equal(call.headers.get("authorization"), "Bearer arky_mt_ttttttttttttttttttttttttttttttttttttttttttA");
+    assert.equal(call.headers.get("authorization"), "Bearer arky_api_ttttttttttttttttttttttttttttttttttttttttttA");
     assert.equal(call.body?.tenant_id, undefined);
     assert.equal(call.target.searchParams.has("tenant_id"), false);
   }
@@ -353,13 +353,13 @@ test("a buyer reads their company access as the permissions of their roles, thei
     if (target.pathname.endsWith("/company-memberships") || target.pathname.endsWith("/company-locations")) return response({ items: [], cursor: null });
     return response({ id: otherId });
   });
-  const shop = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).companies;
+  const shop = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).companies;
   assert.deepEqual(await shop.getAccess({ id: selectedTenantId }), access);
   const locationsOnly = { company: { type: "locations", id: selectedTenantId, name: "Buyer", status: { type: "active" } }, permissions: access.permissions.slice(1) };
   access.company = locationsOnly.company;
   access.permissions = locationsOnly.permissions;
   assert.deepEqual(await shop.getAccess({ id: selectedTenantId }), locationsOnly);
-  await shop.membership.find({ limit: 10 });
+  await shop.identityRoles.find({ limit: 10 });
   await shop.location.find({ company_id: selectedTenantId, limit: 5 });
   await shop.location.get({ id: otherId });
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
@@ -374,7 +374,7 @@ test("a buyer reads their company access as the permissions of their roles, thei
 });
 
 function storefrontCompanies() {
-  return createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).companies;
+  return createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).companies;
 }
 
 test("a company manager changes the company, its locations and its members through the storefront twins of the staff routes", async (context) => {
@@ -388,22 +388,22 @@ test("a company manager changes the company, its locations and its members throu
     return response({ id: otherId });
   });
   const shop = storefrontCompanies();
-  const contact = { email: "buyer@example.test", language: "bs" };
+  const invite = { type: "email", email: "buyer@example.test", language: "bs" };
   const role_ids = [id];
   const companyUpdate = { expected_updated_at: now, name: "Buyer 2", contact: null, billing_address: address };
   const locationCreate = { id: otherId, company_id: selectedTenantId, name: "Depot", shipping_address: address, billing_address: null, status: { type: "active" }, blocks: [] };
   const locationUpdate = { expected_updated_at: now + 1, name: "Depot 2", shipping_address: null, billing_address: address, status: { type: "archived" } };
-  const membershipCreate = { id, company_id: selectedTenantId, contact, role_ids };
+  const membershipCreate = { id, company_id: selectedTenantId, invite, role_ids };
   const membershipUpdate = { expected_updated_at: now + 3, role_ids, status: { type: "disabled" } };
   await shop.update({ id: selectedTenantId, ...companyUpdate });
   await shop.location.create(locationCreate);
   await shop.location.update({ id: otherId, ...locationUpdate });
   assert.deepEqual(await shop.location.delete({ id: otherId, expected_updated_at: now + 2 }), { deleted: true });
-  await shop.membership.find({ company_id: selectedTenantId, limit: 10 });
-  await shop.membership.create(membershipCreate);
-  await shop.membership.update({ id, ...membershipUpdate });
-  assert.deepEqual(await shop.membership.delete({ id, expected_updated_at: now + 4 }), { deleted: true });
-  await shop.membership.resendInvite({ id: "membership/one", expected_updated_at: now + 5 });
+  await shop.identityRoles.find({ company_id: selectedTenantId, limit: 10 });
+  await shop.identityRoles.create(membershipCreate);
+  await shop.identityRoles.update({ id, ...membershipUpdate });
+  assert.deepEqual(await shop.identityRoles.delete({ id, expected_updated_at: now + 4 }), { deleted: true });
+  await shop.identityRoles.resendInvite({ id: "membership/one", expected_updated_at: now + 5 });
   await shop.role.find({ company_id: selectedTenantId, key: "purchaser" });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["PUT", `/v1/storefront/companies/${selectedTenantId}`, {}, companyUpdate],
@@ -427,9 +427,9 @@ test("a company manager changes the company, its locations and its members throu
     assert.equal(call.body?.tenant_id, undefined);
   }
   for (const index of [0, 2, 6]) assert.equal("id" in calls[index].body, false);
-  assert.deepEqual(Object.keys(shop).sort(), ["getAccess", "location", "membership", "role", "update"]);
+  assert.deepEqual(Object.keys(shop).sort(), ["getAccess", "identityRoles", "location", "role", "update"]);
   assert.deepEqual(Object.keys(shop.location).sort(), ["create", "delete", "find", "get", "update"]);
-  assert.deepEqual(Object.keys(shop.membership).sort(), ["create", "delete", "find", "resendInvite", "update"]);
+  assert.deepEqual(Object.keys(shop.identityRoles).sort(), ["create", "delete", "find", "resendInvite", "update"]);
   assert.deepEqual(Object.keys(shop.role), ["find"]);
 });
 
@@ -445,16 +445,16 @@ test("a storefront company location or membership is created only under the app'
       name: "TypeError",
       message: "The company location id must be a canonical UUID v4 picked by the app",
     });
-    await assert.rejects(async () => shop.membership.create({ id: invented, company_id: selectedTenantId, contact: { email: "buyer@example.test", language: "bs" }, role_ids: [id] }), {
+    await assert.rejects(async () => shop.identityRoles.create({ id: invented, company_id: selectedTenantId, invite: { type: "email", email: "buyer@example.test", language: "bs" }, role_ids: [id] }), {
       name: "TypeError",
-      message: "The company membership id must be a canonical UUID v4 picked by the app",
+      message: "The company identity roles id must be a canonical UUID v4 picked by the app",
     });
   }
   assert.equal(calls.length, 0);
 });
 
 function tenantCompanies() {
-  return initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).companies;
+  return initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).companies;
 }
 
 test("the tenant's companies has the client's getAccess, update, location, membership and role, and each call reaches its /v1/storefront route", async (context) => {
@@ -468,14 +468,14 @@ test("the tenant's companies has the client's getAccess, update, location, membe
     return response({ id: otherId });
   });
   const shop = tenantCompanies();
-  assert.deepEqual(Object.keys(shop).sort(), ["getAccess", "location", "membership", "role", "update"]);
+  assert.deepEqual(Object.keys(shop).sort(), ["getAccess", "identityRoles", "location", "role", "update"]);
   assert.deepEqual(Object.keys(shop.location).sort(), ["create", "delete", "find", "get", "update"]);
-  assert.deepEqual(Object.keys(shop.membership).sort(), ["create", "delete", "find", "resendInvite", "update"]);
+  assert.deepEqual(Object.keys(shop.identityRoles).sort(), ["create", "delete", "find", "resendInvite", "update"]);
   assert.deepEqual(Object.keys(shop.role), ["find"]);
   const companyUpdate = { expected_updated_at: now, name: "Buyer 2", contact: null, billing_address: address };
   const locationCreate = { id: otherId, company_id: selectedTenantId, name: "Depot", shipping_address: address, billing_address: null, status: { type: "active" }, blocks: [] };
   const locationUpdate = { expected_updated_at: now + 1, name: "Depot 2", shipping_address: null, billing_address: address, status: { type: "archived" } };
-  const membershipCreate = { id, company_id: selectedTenantId, contact: { email: "buyer@example.test", language: "bs" }, role_ids: [otherId] };
+  const membershipCreate = { id, company_id: selectedTenantId, invite: { type: "email", email: "buyer@example.test", language: "bs" }, role_ids: [otherId] };
   const membershipUpdate = { expected_updated_at: now + 3, role_ids: [otherId], status: { type: "disabled" } };
   await shop.getAccess({ id: selectedTenantId });
   await shop.update({ id: selectedTenantId, ...companyUpdate });
@@ -484,11 +484,11 @@ test("the tenant's companies has the client's getAccess, update, location, membe
   await shop.location.create(locationCreate);
   await shop.location.update({ id: otherId, ...locationUpdate });
   assert.deepEqual(await shop.location.delete({ id: otherId, expected_updated_at: now + 2 }), { deleted: true });
-  await shop.membership.find({ company_id: selectedTenantId });
-  await shop.membership.create(membershipCreate);
-  await shop.membership.update({ id, ...membershipUpdate });
-  assert.deepEqual(await shop.membership.delete({ id, expected_updated_at: now + 4 }), { deleted: true });
-  await shop.membership.resendInvite({ id, expected_updated_at: now + 5 });
+  await shop.identityRoles.find({ company_id: selectedTenantId });
+  await shop.identityRoles.create(membershipCreate);
+  await shop.identityRoles.update({ id, ...membershipUpdate });
+  assert.deepEqual(await shop.identityRoles.delete({ id, expected_updated_at: now + 4 }), { deleted: true });
+  await shop.identityRoles.resendInvite({ id, expected_updated_at: now + 5 });
   await shop.role.find({ company_id: selectedTenantId });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", `/v1/storefront/companies/${selectedTenantId}/access`, {}, null],
@@ -514,11 +514,11 @@ test("the tenant's companies has the client's getAccess, update, location, membe
 
 test("staff read companies and company locations by ids, companies by one tax registration, and one company membership by email or user from Tito", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
-  const admin = createAdmin({ apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).companies;
+  const admin = createAdmin({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).companies;
   await admin.find({ tenant_id: ids.tenant, ids: [ids.company] });
   await admin.location.find({ tenant_id: ids.tenant, ids: [ids.companyLocation, ids.otherCompanyLocation] });
-  await admin.membership.find({ tenant_id: ids.tenant, company_id: ids.company, email: "buyer@example.test" });
-  await admin.membership.find({ tenant_id: ids.tenant, company_id: ids.company, identity_id: ids.user });
+  await admin.identityRoles.find({ tenant_id: ids.tenant, company_id: ids.company, email: "buyer@example.test" });
+  await admin.identityRoles.find({ tenant_id: ids.tenant, company_id: ids.company, identity_id: ids.user });
   await admin.find({ tenant_id: ids.tenant, tax_registration_country: "HR", tax_registration_identifier: "HR12345678901", limit: 2 });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query]), [
     ["GET", `/v1/tenants/${ids.tenant}/companies`, { ids: JSON.stringify([ids.company]) }],
@@ -543,5 +543,5 @@ test("the site's company, location and member answers say what the caller itself
 
   assert.equal((await shop.update({ id: selectedTenantId, expected_updated_at: now, name: "Buyer", contact: null, billing_address: null })).access, "write");
   assert.equal((await shop.location.get({ id: otherId })).access, "read");
-  assert.deepEqual((await shop.membership.find({ limit: 10 })).items.map((item) => item.access), ["read"]);
+  assert.deepEqual((await shop.identityRoles.find({ limit: 10 })).items.map((item) => item.access), ["read"]);
 });

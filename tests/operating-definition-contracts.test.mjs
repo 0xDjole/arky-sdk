@@ -16,7 +16,7 @@ for (const definition of [
 ]) {
   test(`${definition.route} keep the empty-page continuation and the exact tenant and filters`, async (context) => {
     const calls = recordFetch(context, (_call, count) => count === 1 ? { items: [], cursor } : { items: [{ id, tenant_id: selectedTenantId }], cursor: null });
-    const admin = createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+    const admin = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
     const api = definition.path.reduce((owner, key) => owner[key], admin);
     const query = { tenant_id: selectedTenantId, ...definition.filters, limit: 20 };
     const first = await api.find(query);
@@ -39,7 +39,7 @@ for (const definition of [
 
 
 test("the Admin client has no remembered tenant and no payment-terms definitions", () => {
-  const admin = createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const admin = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   assert.equal("setTenantId" in admin, false);
   assert.equal("tenantId" in admin, false);
   assert.equal("paymentTerms" in admin.tenant, false);

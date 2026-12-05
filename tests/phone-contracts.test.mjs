@@ -6,32 +6,31 @@ import { errorResponse, ids, recordFetch } from "./helpers/arky-fixtures.mjs";
 const tenantId = "3e7a1c95-4b28-4d60-9f13-8c2e5a7d0b46";
 const loginId = "5d9b3f71-2c46-4e08-a1b7-6f3d8e0c2a95";
 const lineId = "8c2e6a14-7d39-4b05-9e1f-3a5c7b9d1f28";
-const sender = { type: "name", name: "Clinic" };
 
 function admin() {
-  return createAdmin({ apiUrl: "https://phone.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: "https://phone.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
-test("a tenant's own and its network's Twilio logins carry the SMS sender, and later changes name the login's version", async (context) => {
-  const login = { id: loginId, tenant_id: tenantId, type: { type: "twilio", account_sid: `AC${"1".repeat(32)}`, sms_sender: sender }, status: "active", created_at: 1, updated_at: 2 };
+test("a tenant's Twilio login carries no sender, and its SMS number and SMS name are records of their own on that login", async (context) => {
+  const login = { id: loginId, tenant_id: tenantId, type: { type: "twilio", account_sid: `AC${"1".repeat(32)}` }, status: "active", created_at: 1, updated_at: 2 };
   const calls = recordFetch(context, () => login);
   const api = admin().tenant.provider;
-  await api.connectTwilio({ tenant_id: tenantId, id: loginId, account_sid: `AC${"1".repeat(32)}`, auth_token: "twilio-token", sms_sender: sender });
-  await api.connectNetworkTwilio({ tenant_id: tenantId, id: loginId, sms_sender: { type: "line", phone_number_id: lineId } });
+  await api.connectTwilio({ tenant_id: tenantId, id: loginId, account_sid: `AC${"1".repeat(32)}`, auth_token: "twilio-token" });
   await api.replaceTwilioAuthToken({ tenant_id: tenantId, id: loginId, expected_updated_at: 2, auth_token: "twilio-next" });
-  await api.setSmsSender({ tenant_id: tenantId, id: loginId, expected_updated_at: 3, sms_sender: sender });
+  await api.connectSmsNumber({ tenant_id: tenantId, id: lineId, provider_id: loginId, number: "+38761000111" });
+  await api.connectSmsName({ tenant_id: tenantId, id: ids.picked, provider_id: loginId, name: "Clinic" });
   await api.setStatus({ tenant_id: tenantId, id: loginId, expected_updated_at: 4, status: "disabled" });
   const base = `/v1/tenants/${tenantId}/tenant-providers`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `${base}/twilio`, { id: loginId, account_sid: `AC${"1".repeat(32)}`, auth_token: "twilio-token", sms_sender: sender }],
-    ["POST", `${base}/network-twilio`, { id: loginId, sms_sender: { type: "line", phone_number_id: lineId } }],
+    ["POST", `${base}/twilio`, { id: loginId, account_sid: `AC${"1".repeat(32)}`, auth_token: "twilio-token" }],
     ["POST", `${base}/twilio/${loginId}/replace-auth-token`, { expected_updated_at: 2, auth_token: "twilio-next" }],
-    ["PUT", `${base}/${loginId}/sms-sender`, { expected_updated_at: 3, sms_sender: sender }],
+    ["POST", `${base}/sms-number`, { id: lineId, provider_id: loginId, number: "+38761000111" }],
+    ["POST", `${base}/sms-name`, { id: ids.picked, provider_id: loginId, name: "Clinic" }],
     ["PUT", `${base}/${loginId}/status`, { expected_updated_at: 4, status: "disabled" }],
   ]);
-  assert.equal("network_provider_id" in calls[1].body, false);
-  await assert.rejects(async () => api.connectNetworkTwilio({ tenant_id: tenantId, id: "twilio", sms_sender: sender }), TypeError);
-  await assert.rejects(async () => api.connectTwilio({ tenant_id: tenantId, id: "twilio", account_sid: "AC", auth_token: "x", sms_sender: sender }), TypeError);
+  for (const removed of ["connectNetworkTwilio", "setSmsSender"]) assert.equal(removed in api, false, removed);
+  await assert.rejects(async () => api.connectSmsNumber({ tenant_id: tenantId, id: lineId, provider_id: "twilio", number: "+38761000111" }), TypeError);
+  await assert.rejects(async () => api.connectTwilio({ tenant_id: tenantId, id: "twilio", account_sid: "AC", auth_token: "x" }), TypeError);
   assert.equal(calls.length, 5);
 });
 
@@ -39,18 +38,18 @@ test("a test tenant connects its Twilio and ElevenLabs twins keylessly, a tenant
   const login = { id: loginId, tenant_id: tenantId, type: { type: "arky_eleven_labs", region: "global", setup: { type: "waiting" } }, status: "active", created_at: 1, updated_at: 2 };
   const calls = recordFetch(context, () => login);
   const api = admin().tenant.provider;
-  await api.connectArkyTwilio({ tenant_id: tenantId, id: loginId, sms_sender: sender });
+  await api.connectArkyTwilio({ tenant_id: tenantId, id: loginId });
   await api.connectElevenLabs({ tenant_id: tenantId, id: loginId, api_key: "sk_elevenlabs", region: "eu" });
   assert.deepEqual(await api.connectArkyElevenLabs({ tenant_id: tenantId, id: loginId }), login);
   await api.setUpElevenLabsAgain({ tenant_id: tenantId, id: loginId, expected_updated_at: 2 });
   const base = `/v1/tenants/${tenantId}/tenant-providers`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `${base}/arky-twilio`, { id: loginId, sms_sender: sender }],
+    ["POST", `${base}/arky-twilio`, { id: loginId }],
     ["POST", `${base}/elevenlabs`, { id: loginId, api_key: "sk_elevenlabs", region: "eu" }],
     ["POST", `${base}/arky-elevenlabs`, { id: loginId }],
     ["POST", `${base}/${loginId}/elevenlabs-setup`, { expected_updated_at: 2 }],
   ]);
-  await assert.rejects(async () => api.connectArkyTwilio({ tenant_id: tenantId, id: "twin", sms_sender: sender }), TypeError);
+  await assert.rejects(async () => api.connectArkyTwilio({ tenant_id: tenantId, id: "twin" }), TypeError);
   await assert.rejects(async () => api.connectElevenLabs({ tenant_id: tenantId, id: "own", api_key: "k", region: "eu" }), TypeError);
   await assert.rejects(async () => api.connectArkyElevenLabs({ tenant_id: tenantId, id: "twin" }), TypeError);
   assert.equal(calls.length, 4);
@@ -75,36 +74,26 @@ test("members who save support flows list the tenant's own logins and its networ
   ]);
 });
 
-test("a network Twilio login the network doesn't have is refused once with the Server's code", async (context) => {
-  const calls = recordFetch(context, () => errorResponse(409, "TENANT_PROVIDER.NETWORK_TWILIO_MISSING", "The network has no active Twilio login"));
-  await assert.rejects(admin().tenant.provider.connectNetworkTwilio({ tenant_id: tenantId, id: loginId, sms_sender: sender }), (error) => {
-    assert.equal(error.statusCode, 409);
-    assert.equal(error.code, "TENANT_PROVIDER.NETWORK_TWILIO_MISSING");
-    return true;
-  });
-  assert.equal(calls.length, 1);
-});
-
-test("a phone line is made on a login, set up again and deleted with its version", async (context) => {
-  const line = { id: lineId, tenant_id: tenantId, login: { type: "tenant", tenant_provider_id: loginId }, number: "+38733000000", setup: { type: "waiting" }, created_at: 1, updated_at: 2 };
+test("a phone line is made on a provider, set up again and deleted with its version", async (context) => {
+  const line = { id: lineId, tenant_id: tenantId, provider_id: loginId, number: "+38733000000", setup: { type: "waiting" }, status: "active", created_at: 1, updated_at: 2 };
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? { deleted: true } : call.method === "GET" && call.path.endsWith("/phone-numbers") ? { items: [line], cursor: null } : line);
   const api = admin().tenant.phoneNumber;
   assert.deepEqual(await api.find({ tenant_id: tenantId, limit: 10 }), { items: [line], cursor: null });
-  assert.deepEqual(await api.create({ tenant_id: tenantId, id: lineId, login: { type: "tenant", tenant_provider_id: loginId }, number: "+38733000000" }), line);
-  await api.create({ tenant_id: tenantId, id: lineId, login: { type: "network", network_provider_id: ids.picked }, number: "+38733000001" });
+  assert.deepEqual(await api.create({ tenant_id: tenantId, id: lineId, provider_id: loginId, number: "+38733000000" }), line);
+  await api.create({ tenant_id: tenantId, id: lineId, provider_id: ids.picked, number: "+38733000001" });
   assert.deepEqual(await api.get({ tenant_id: tenantId, id: lineId }), line);
   assert.deepEqual(await api.setUpAgain({ tenant_id: tenantId, id: lineId, expected_updated_at: 2 }), line);
   assert.deepEqual(await api.delete({ tenant_id: tenantId, id: lineId, expected_updated_at: 3 }), { deleted: true });
   const base = `/v1/tenants/${tenantId}/phone-numbers`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", base, { limit: "10" }, null],
-    ["POST", base, {}, { id: lineId, login: { type: "tenant", tenant_provider_id: loginId }, number: "+38733000000" }],
-    ["POST", base, {}, { id: lineId, login: { type: "network", network_provider_id: ids.picked }, number: "+38733000001" }],
+    ["POST", base, {}, { id: lineId, provider_id: loginId, number: "+38733000000" }],
+    ["POST", base, {}, { id: lineId, provider_id: ids.picked, number: "+38733000001" }],
     ["GET", `${base}/${lineId}`, {}, null],
     ["POST", `${base}/${lineId}/setup`, {}, { expected_updated_at: 2 }],
     ["DELETE", `${base}/${lineId}`, { expected_updated_at: "3" }, null],
   ]);
-  await assert.rejects(async () => api.create({ tenant_id: tenantId, id: "line", login: { type: "tenant", tenant_provider_id: loginId }, number: "+38733000000" }), TypeError);
+  await assert.rejects(async () => api.create({ tenant_id: tenantId, id: "line", provider_id: loginId, number: "+38733000000" }), TypeError);
   assert.equal(calls.length, 6);
 });
 
@@ -151,18 +140,16 @@ test("replacing the Anthropic key on a login of another type is refused with the
   assert.equal(calls.length, 1);
 });
 
-test("listening answers a short-lived address to stream to, and writing sends a JSON Schema and answers the JSON that fits it, each on a named login", async (context) => {
+test("listening answers a short-lived address to stream to, and writing sends a JSON Schema and answers the JSON that fits it, each on a named provider", async (context) => {
   const listen = { url: "wss://listen.example.test/v1/speech?token=one-time", expires_at: 1_800_000_000_000 };
   const written = { value: { complaint: "Bol u koljenu", findings: ["otok"] } };
   const calls = recordFetch(context, (call) => call.path.endsWith("/transcriptions") ? listen : written);
   const client = admin();
-  const network = { type: "network", network_provider_id: ids.picked };
-  const own = { type: "tenant", tenant_provider_id: loginId };
   const schema = { type: "object", properties: { complaint: { type: "string" }, findings: { type: "array", items: { type: "string" } } }, required: ["complaint", "findings"], additionalProperties: false };
-  assert.deepEqual(await client.transcription.create({ tenant_id: tenantId, language: "bs", keyterms: ["koljeno", "otok"], identity_ids: [ids.user], login: network }), listen);
-  assert.deepEqual(await client.writtenText.create({ tenant_id: tenantId, instruction: "Write the finding.", text: "Pacijent kaže da ga boli koljeno.", schema, identity_ids: [], login: own }), written);
+  assert.deepEqual(await client.transcription.create({ tenant_id: tenantId, language: "bs", keyterms: ["koljeno", "otok"], identity_ids: [ids.user], login: { type: "tenant", provider_id: ids.picked } }), listen);
+  assert.deepEqual(await client.writtenText.create({ tenant_id: tenantId, instruction: "Write the finding.", text: "Pacijent kaže da ga boli koljeno.", schema, identity_ids: [], login: { type: "network", provider_id: loginId } }), written);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/tenants/${tenantId}/transcriptions`, { language: "bs", keyterms: ["koljeno", "otok"], identity_ids: [ids.user], login: network }],
-    ["POST", `/v1/tenants/${tenantId}/written-texts`, { instruction: "Write the finding.", text: "Pacijent kaže da ga boli koljeno.", schema, identity_ids: [], login: own }],
+    ["POST", `/v1/tenants/${tenantId}/transcriptions`, { language: "bs", keyterms: ["koljeno", "otok"], identity_ids: [ids.user], login: { type: "tenant", provider_id: ids.picked } }],
+    ["POST", `/v1/tenants/${tenantId}/written-texts`, { instruction: "Write the finding.", text: "Pacijent kaže da ga boli koljeno.", schema, identity_ids: [], login: { type: "network", provider_id: loginId } }],
   ]);
 });

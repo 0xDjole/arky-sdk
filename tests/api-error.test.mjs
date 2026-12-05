@@ -75,8 +75,8 @@ test("network failures are ArkyNetworkErrors with a code, not ArkyApiErrors, and
 
 test("a 200 that isn't JSON fails as unreadable_answer", async (context) => {
   recordFetch(context, () => new Response("<html>", { status: 200, headers: { "content-type": "text/html" } }));
-  const admin = createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
-  const read = await admin.member.getMe().catch((caught) => caught);
+  const admin = createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const read = await admin.me.getMe().catch((caught) => caught);
   assert.ok(read instanceof ArkyNetworkError);
   assert.equal(read.code, "unreadable_answer");
   const reported = [];
@@ -91,8 +91,8 @@ test("a 200 that isn't JSON fails as unreadable_answer", async (context) => {
 
 test("Admin refusals are the same ArkyApiError class", async (context) => {
   recordFetch(context, () => errorResponse(401, "GENERAL.UNAUTHENTICATED", "Expired"));
-  const admin = createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
-  const error = await admin.member.getMe().catch((caught) => caught);
+  const admin = createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const error = await admin.me.getMe().catch((caught) => caught);
   assert.ok(error instanceof ArkyApiError);
   assert.ok(error instanceof AdminApiError);
   assert.equal(error.statusCode, 401);

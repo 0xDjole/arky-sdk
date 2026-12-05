@@ -1,8 +1,9 @@
+import type { CheckoutSignIn } from "./checkoutPolicy";
 import type { OrderContactName } from "./order";
 import type { CartConfirmationProof } from "./checkoutPolicy";
 import type { EpochMilliseconds } from "./time";
 import type {
-  MemberActor,
+  Actor,
   Currency,
   EmailContact,
   PostalAddress,
@@ -63,10 +64,11 @@ export type CartStatus =
   | { type: "expired" };
 
 export type CartOrigin =
-  | { type: "storefront"; user_session_id: string }
-  | { type: "reorder"; user_session_id: string; order_id: string }
-  | { type: "member"; actor: MemberActor }
-  | { type: "assistant"; conversation_message_id: string };
+  | { type: "storefront"; session_id: string }
+  | { type: "reorder"; session_id: string; order_id: string }
+  | { type: "staff"; actor: Actor }
+  | { type: "assistant_call"; conversation_message_id: string }
+  | { type: "assistant_chat"; conversation_message_id: string };
 
 export interface CartProductLineItem {
   id: string;
@@ -159,7 +161,7 @@ export type CartOfferStatus =
   | { type: "reviewed" }
   | {
       type: "sent";
-      by: MemberActor;
+      by: Actor;
       at: EpochMilliseconds;
       expires_at: EpochMilliseconds | null;
       note: string | null;
@@ -171,7 +173,7 @@ export type CartOfferLine =
 
 export interface CartOffer {
   contact: EmailContact;
-  reviewed_by: MemberActor;
+  reviewed_by: Actor;
   reviewed_at: EpochMilliseconds;
   lines: CartOfferLine[];
   supersedes_cart_id: string | null;
@@ -217,8 +219,9 @@ export interface ReorderedCart {
 export type StorefrontCartOrigin =
   | { type: "storefront" }
   | { type: "reorder"; order_id: string }
-  | { type: "member" }
-  | { type: "assistant" };
+  | { type: "staff" }
+  | { type: "assistant_call" }
+  | { type: "assistant_chat" };
 
 export type StorefrontPackageStart =
   | { type: "on_acceptance" }
@@ -765,6 +768,7 @@ export type CheckoutAcceptance =
       payment_action: CheckoutPaymentAction;
       payment_method_id: string | null;
       payment_method_setup: PaymentMethodSetupStart | null;
+      sign_in: CheckoutSignIn;
     }
   | { type: "already_member"; package_member_id: string };
 
@@ -777,6 +781,7 @@ export type StorefrontCheckoutAcceptance =
       payment_action: CheckoutPaymentAction;
       payment_method_id: string | null;
       payment_method_setup: StorefrontPaymentMethodSetupStart | null;
+      sign_in: CheckoutSignIn;
     }
   | { type: "already_member"; package_member_id: string };
 

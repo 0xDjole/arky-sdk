@@ -45,7 +45,7 @@ type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 const tenant_id = "56c82765-4f5a-47e9-bd6d-dba7c6354919";
 const admin = createAdmin({
   apiUrl: "https://api.example.test",
-  memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA",
+  apiToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA",
 });
 const members: FindPackageMembersParams = {
   tenant_id,

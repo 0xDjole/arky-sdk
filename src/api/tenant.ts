@@ -1,8 +1,8 @@
-import type { ApiConfig } from "../services/clientTypes";
+import type { AdminSessionUpdater, ApiConfig } from "../services/clientTypes";
+import type { HttpClient } from "../types/httpClient";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
-  AllowTenantEmailSendingParams,
   CreateTenantCardSetupParams,
   TenantCardSetup,
   TenantSubscriptionPayment,
@@ -17,13 +17,15 @@ import type {
   FindTestTenantsByLiveTenantsParams,
   WipeTenantParams,
   CreateTenantParams,
+  OpenTenantParams,
+  OpenedTenant,
   EndTenantGrantParams,
   GetTenantUsageParams,
   GetTenantPlanParams,
   FindTenantsParams,
   GetTenantParams,
   GetTenantSubscriptionParams,
-  PauseTenantEmailSendingParams,
+  ReplaceTenantRolesParams,
   RequestTenantDeletionParams,
   ResumeTenantParams,
   SuspendTenantParams,
@@ -33,31 +35,43 @@ import type {
   TenantSubscription,
   TenantUsageSummary,
   UpdateTenantParams,
-  SetTenantSubdomainParams,
 } from "../types/tenant";
-import type { GetTenantCheckoutParams, ReplaceTenantCheckoutParams, TenantCheckoutSettings } from "../types/checkoutPolicy";
 import type {
   AcceptTenantInviteParams,
-  ChangeTenantMemberStatusParams,
-  FindOwnTenantMembershipsParams,
-  FindTenantMemberDirectoryParams,
-  FindTenantMembersParams,
-  GetOwnTenantMembershipParams,
-  InviteTenantMemberParams,
-  ResendTenantInviteParams,
-  FindTenantMemberSessionsParams,
-  DeleteTenantMemberParams,
-  RevokeTenantMemberSessionParams,
-  ListedTenantMembership,
-  TenantMemberProfile,
-  TenantMembership,
-  TenantMembershipWithTenantName,
-  UpdateTenantMemberRolesParams,
+  ChangeTenantIdentityRolesStatusParams,
+  DeleteTenantIdentityRolesParams,
+  FindOwnTenantIdentityRolesParams,
+  FindTenantIdentityDirectoryParams,
+  FindTenantIdentityRolesParams,
+  FindTenantIdentitySessionsParams,
+  GetOwnTenantIdentityRolesParams,
+  IdentityProfile,
+  InviteTenantIdentityRolesParams,
+  ListedTenantIdentityRoles,
+  ResendTenantIdentityRolesInviteParams,
+  RevokeTenantIdentitySessionParams,
+  TenantIdentityRoles,
+  TenantIdentityRolesWithTenant,
+  UpdateTenantIdentityRolesParams,
 } from "../types/tenantRole";
-import type { MemberSession } from "../types/member";
+import type { Session } from "../types/session";
 import { requireTenantId } from "../utils/tenantTarget";
 import { requireId } from "../utils/ids";
 import { segment, tenantPath } from "./paths";
+
+export const createTenantOpenApi = (publicHttpClient: HttpClient, updateSession: AdminSessionUpdater) => ({
+  async open(params: OpenTenantParams, options?: RequestOptions): Promise<OpenedTenant> {
+    requireId(params.id, "tenant");
+    requireId(params.type.owner.session_id, "sign-in session");
+    const opened = await publicHttpClient.post<OpenedTenant>("/v1/tenants", params, options);
+    updateSession(() => ({
+      id: opened.session.id,
+      access_token: opened.session.access_token,
+      refresh_token: opened.session.refresh_token,
+    }));
+    return opened;
+  },
+});
 
 export const createTenantApi = (apiConfig: ApiConfig) => ({
   create(params: CreateTenantParams, options?: RequestOptions): Promise<Tenant> {
@@ -74,46 +88,16 @@ export const createTenantApi = (apiConfig: ApiConfig) => ({
     return apiConfig.httpClient.get<TenantRead>(`/v1/tenants/${requireTenantId(params.id)}`, options);
   },
 
-  setSubdomain(params: SetTenantSubdomainParams, options?: RequestOptions): Promise<Tenant> {
+  replaceRoles(params: ReplaceTenantRolesParams, options?: RequestOptions): Promise<Tenant> {
     return apiConfig.httpClient.put<Tenant>(
-      `/v1/tenants/${requireTenantId(params.id)}/subdomain`,
-      { expected_updated_at: params.expected_updated_at, subdomain: params.subdomain },
+      tenantPath(params.tenant_id, "roles"),
+      { expected_updated_at: params.expected_updated_at, roles: params.roles },
       options,
     );
-  },
-
-  checkout: {
-    get(params: GetTenantCheckoutParams, options?: RequestOptions): Promise<TenantCheckoutSettings> {
-      return apiConfig.httpClient.get<TenantCheckoutSettings>(tenantPath(params.tenant_id, "checkout"), options);
-    },
-
-    replace(params: ReplaceTenantCheckoutParams, options?: RequestOptions): Promise<TenantCheckoutSettings> {
-      return apiConfig.httpClient.put<TenantCheckoutSettings>(
-        tenantPath(params.tenant_id, "checkout"),
-        { expected_updated_at: params.expected_updated_at, checkout: params.checkout },
-        options,
-      );
-    },
   },
 
   find(params: FindTenantsParams = {}, options?: RequestOptions): Promise<PaginatedResponse<Tenant>> {
     return apiConfig.httpClient.get<PaginatedResponse<Tenant>>("/v1/tenants", { ...options, params });
-  },
-
-  pauseEmailSending(params: PauseTenantEmailSendingParams, options?: RequestOptions): Promise<Tenant> {
-    return apiConfig.httpClient.post<Tenant>(
-      tenantPath(params.tenant_id, "pause-email-sending"),
-      { expected_updated_at: params.expected_updated_at, reason: params.reason },
-      options,
-    );
-  },
-
-  allowEmailSending(params: AllowTenantEmailSendingParams, options?: RequestOptions): Promise<Tenant> {
-    return apiConfig.httpClient.post<Tenant>(
-      tenantPath(params.tenant_id, "allow-email-sending"),
-      { expected_updated_at: params.expected_updated_at },
-      options,
-    );
   },
 
   suspend(params: SuspendTenantParams, options?: RequestOptions): Promise<Tenant> {
@@ -217,64 +201,67 @@ export const createTenantApi = (apiConfig: ApiConfig) => ({
     },
   },
 
-  member: {
-    invite(params: InviteTenantMemberParams, options?: RequestOptions): Promise<TenantMembership> {
-      return apiConfig.httpClient.post<TenantMembership>(
+  identityRoles: {
+    invite(params: InviteTenantIdentityRolesParams, options?: RequestOptions): Promise<TenantIdentityRoles> {
+      return apiConfig.httpClient.post<TenantIdentityRoles>(
         tenantPath(params.tenant_id, "invitation"),
-        { id: requireId(params.id, "membership"), contact: params.contact, role_ids: params.role_ids },
+        { id: requireId(params.id, "identity roles"), invite: params.invite, role_ids: params.role_ids },
         options,
       );
     },
 
-    resendInvite(params: ResendTenantInviteParams, options?: RequestOptions): Promise<boolean> {
+    resendInvite(params: ResendTenantIdentityRolesInviteParams, options?: RequestOptions): Promise<boolean> {
       return apiConfig.httpClient.post<boolean>(
-        tenantPath(params.tenant_id, `members/${segment(requireId(params.id, "membership"))}/invitation`),
+        tenantPath(params.tenant_id, `members/${segment(requireId(params.id, "identity roles"))}/invitation`),
         { expected_updated_at: params.expected_updated_at },
         options,
       );
     },
 
-    find(params: FindTenantMembersParams, options?: RequestOptions): Promise<PaginatedResponse<ListedTenantMembership>> {
+    find(params: FindTenantIdentityRolesParams, options?: RequestOptions): Promise<PaginatedResponse<ListedTenantIdentityRoles>> {
       const { tenant_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<ListedTenantMembership>>(tenantPath(tenant_id, "members"), {
+      return apiConfig.httpClient.get<PaginatedResponse<ListedTenantIdentityRoles>>(tenantPath(tenant_id, "members"), {
         ...options,
         params: query,
       });
     },
 
     findDirectory(
-      params: FindTenantMemberDirectoryParams,
+      params: FindTenantIdentityDirectoryParams,
       options?: RequestOptions,
-    ): Promise<PaginatedResponse<TenantMemberProfile>> {
+    ): Promise<PaginatedResponse<IdentityProfile>> {
       const { tenant_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<TenantMemberProfile>>(tenantPath(tenant_id, "members/directory"), {
+      return apiConfig.httpClient.get<PaginatedResponse<IdentityProfile>>(tenantPath(tenant_id, "members/directory"), {
         ...options,
         params: query,
       });
     },
 
     findOwn(
-      params: FindOwnTenantMembershipsParams = {},
+      params: FindOwnTenantIdentityRolesParams = {},
       options?: RequestOptions,
-    ): Promise<PaginatedResponse<TenantMembershipWithTenantName>> {
-      return apiConfig.httpClient.get<PaginatedResponse<TenantMembershipWithTenantName>>("/v1/tenants/memberships", {
+    ): Promise<PaginatedResponse<TenantIdentityRolesWithTenant>> {
+      return apiConfig.httpClient.get<PaginatedResponse<TenantIdentityRolesWithTenant>>("/v1/tenants/memberships", {
         ...options,
         params,
       });
     },
 
-    getOwn(params: GetOwnTenantMembershipParams, options?: RequestOptions): Promise<TenantMembershipWithTenantName | null> {
-      return apiConfig.httpClient.get<TenantMembershipWithTenantName | null>(tenantPath(params.tenant_id, "membership"), options);
+    getOwn(params: GetOwnTenantIdentityRolesParams, options?: RequestOptions): Promise<TenantIdentityRolesWithTenant | null> {
+      return apiConfig.httpClient.get<TenantIdentityRolesWithTenant | null>(tenantPath(params.tenant_id, "membership"), options);
     },
 
-    acceptInvite(params: AcceptTenantInviteParams, options?: RequestOptions): Promise<TenantMembership> {
-      const { tenant_id, ...body } = params;
-      return apiConfig.httpClient.post<TenantMembership>(tenantPath(tenant_id, "membership/accept"), body, options);
+    acceptInvite(params: AcceptTenantInviteParams, options?: RequestOptions): Promise<TenantIdentityRoles> {
+      return apiConfig.httpClient.post<TenantIdentityRoles>(
+        tenantPath(params.tenant_id, `members/${segment(requireId(params.id, "identity roles"))}/accept`),
+        { expected_updated_at: params.expected_updated_at },
+        options,
+      );
     },
 
-    delete(params: DeleteTenantMemberParams, options?: RequestOptions): Promise<true> {
+    delete(params: DeleteTenantIdentityRolesParams, options?: RequestOptions): Promise<true> {
       return apiConfig.httpClient.delete<true>(
-        tenantPath(params.tenant_id, `members/${segment(requireId(params.id, "membership"))}`),
+        tenantPath(params.tenant_id, `members/${segment(requireId(params.id, "identity roles"))}`),
         {
           ...options,
           params: { expected_updated_at: params.expected_updated_at },
@@ -282,38 +269,38 @@ export const createTenantApi = (apiConfig: ApiConfig) => ({
       );
     },
 
-    updateRoles(params: UpdateTenantMemberRolesParams, options?: RequestOptions): Promise<TenantMembership> {
-      return apiConfig.httpClient.put<TenantMembership>(
-        tenantPath(params.tenant_id, `members/${segment(requireId(params.id, "membership"))}/roles`),
+    updateRoles(params: UpdateTenantIdentityRolesParams, options?: RequestOptions): Promise<TenantIdentityRoles> {
+      return apiConfig.httpClient.put<TenantIdentityRoles>(
+        tenantPath(params.tenant_id, `members/${segment(requireId(params.id, "identity roles"))}/roles`),
         { expected_updated_at: params.expected_updated_at, role_ids: params.role_ids },
         options,
       );
     },
 
-    changeStatus(params: ChangeTenantMemberStatusParams, options?: RequestOptions): Promise<TenantMembership> {
-      return apiConfig.httpClient.put<TenantMembership>(
-        tenantPath(params.tenant_id, `members/${segment(requireId(params.id, "membership"))}/status`),
+    changeStatus(params: ChangeTenantIdentityRolesStatusParams, options?: RequestOptions): Promise<TenantIdentityRoles> {
+      return apiConfig.httpClient.put<TenantIdentityRoles>(
+        tenantPath(params.tenant_id, `members/${segment(requireId(params.id, "identity roles"))}/status`),
         { expected_updated_at: params.expected_updated_at, status: params.status },
         options,
       );
     },
 
     findSessions(
-      params: FindTenantMemberSessionsParams,
+      params: FindTenantIdentitySessionsParams,
       options?: RequestOptions,
-    ): Promise<PaginatedResponse<MemberSession>> {
+    ): Promise<PaginatedResponse<Session>> {
       const { tenant_id, id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<MemberSession>>(
-        tenantPath(tenant_id, `members/${segment(requireId(id, "membership"))}/sessions`),
+      return apiConfig.httpClient.get<PaginatedResponse<Session>>(
+        tenantPath(tenant_id, `members/${segment(requireId(id, "identity roles"))}/sessions`),
         { ...options, params: query },
       );
     },
 
-    revokeSession(params: RevokeTenantMemberSessionParams, options?: RequestOptions): Promise<MemberSession> {
-      return apiConfig.httpClient.delete<MemberSession>(
+    revokeSession(params: RevokeTenantIdentitySessionParams, options?: RequestOptions): Promise<Session> {
+      return apiConfig.httpClient.delete<Session>(
         tenantPath(
           params.tenant_id,
-          `members/${segment(requireId(params.id, "membership"))}/sessions/${segment(requireId(params.session_id, "session"))}`,
+          `members/${segment(requireId(params.id, "identity roles"))}/sessions/${segment(requireId(params.session_id, "session"))}`,
         ),
         options,
       );

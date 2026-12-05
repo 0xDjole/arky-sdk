@@ -1,6 +1,6 @@
 import { epochMilliseconds } from 'arky-sdk';
 import type { createAdmin } from 'arky-sdk/admin';
-import type { ConnectMonriTenantProviderParams, CreateCardPaymentOptionParams, UpdatePaymentOptionParams, MonriEnvironment, PaymentOption, LocalizedMarkdown, ReplaceMonriMerchantKeyParams, EpochMilliseconds, TenantProvider, TenantProviderStatus } from 'arky-sdk';
+import type { ConnectMonriTenantProviderParams, CreateCardPaymentOptionParams, UpdatePaymentOptionParams, MonriEnvironment, PaymentOption, LocalizedMarkdown, ReplaceMonriMerchantKeyParams, EpochMilliseconds, TenantProvider, ProviderStatus } from 'arky-sdk';
 type Admin = ReturnType<typeof createAdmin>;
 type True<T extends true> = T;
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -24,7 +24,8 @@ export type MonriConfigurationContracts = [
   True<Missing<MonriOption, 'encrypted_merchant_key'>>,
   True<Missing<MonriOption, 'authenticity_token'>>,
   True<Same<MonriOption['provider_id'], string>>,
-  True<Same<MonriOption['provider_status'], TenantProviderStatus>>,
+  True<Same<MonriOption['provider_status'], ProviderStatus>>,
+  True<Same<ProviderStatus, 'active' | 'disabled'>>,
   True<Same<MonriOption['provider_updated_at'], EpochMilliseconds>>,
   True<RequiredField<CreateCardPaymentOptionParams, 'provider_id'>>,
   True<RequiredField<CreateCardPaymentOptionParams, 'id'>>,

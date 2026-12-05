@@ -14,7 +14,6 @@ import { ExclusiveLockManager, MemoryStorage } from "./helpers/durable-request-f
 import {
   apiUrl,
   checkoutRequest,
-  userRecord,
   errorResponse,
   factoryId,
   ids,
@@ -157,7 +156,7 @@ test("support start and send reuse their factory ids after a lost answer", async
     if (call.path === "/v1/storefront/conversations") return { conversation, messages: [] };
     return {
       conversation,
-      messages: [{ id: call.body.id, conversation_id: conversationId, sequence: 1, type: { type: "user_chat", text: "Hi", author: { type: "user", user_session_id: "1b7e3c95-4d28-4f60-b9a1-6c0e8f2d5a34" } }, created_at: 1, updated_at: 1 }],
+      messages: [{ id: call.body.id, conversation_id: conversationId, sequence: 1, type: { type: "user_chat", text: "Hi", author: { type: "user", identity_id: ids.user, user_session_id: "1b7e3c95-4d28-4f60-b9a1-6c0e8f2d5a34" } }, created_at: 1, updated_at: 1 }],
     };
   });
   const client = storefront(idSequence(conversationId, messageId));
@@ -178,7 +177,7 @@ test("support start and send reuse their factory ids after a lost answer", async
   assert.deepEqual(pendingKeys(storage), []);
 });
 
-test("requestCode keeps its factory id for the same email and takes a new one for another", async (context) => {
+test("requestCode keeps its sign-in session id for the same channel and takes a new one for another", async (context) => {
   browser(context);
   let lose = true;
   const calls = recordFetch(context, (call) => {
@@ -186,26 +185,30 @@ test("requestCode keeps its factory id for the same email and takes a new one fo
       lose = false;
       throw new TypeError("Lost response");
     }
-    return {
-      user: userRecord(),
-      session: { id: ids.session, tenant_id: ids.tenant, identity_id: ids.user },
-      code: { issued_at: 1, expires_at: 2 },
-    };
+    return { session_id: call.body.session_id, code_expires_at: 2 };
   });
-  const client = storefront(idSequence(factoryId(1), factoryId(2), factoryId(3)));
-  await assert.rejects(client.user.requestCode({ contact: { type: "email", email: "ana@example.test", language: "en" } }), /Lost response/);
-  await client.user.requestCode({ contact: { type: "email", email: "ana@example.test", language: "en" } });
-  await client.user.requestCode({ contact: { type: "email", email: "ivo@example.test", language: "en" } });
-  await client.user.requestCode({ contact: { type: "email", email: "ivo@example.test", language: "hr" } });
-  await client.user.requestCode({ id: ids.submission, contact: { type: "email", email: "ivo@example.test", language: "en" } });
-  assert.deepEqual(calls.map((call) => [call.body.id, call.body.contact]), [
-    [factoryId(1), { type: "email", email: "ana@example.test", language: "en" }],
-    [factoryId(1), { type: "email", email: "ana@example.test", language: "en" }],
-    [factoryId(2), { type: "email", email: "ivo@example.test", language: "en" }],
-    [factoryId(3), { type: "email", email: "ivo@example.test", language: "hr" }],
-    [ids.submission, { type: "email", email: "ivo@example.test", language: "en" }],
+  const client = createStorefront(storefrontIdentity, {
+    ...idFactories,
+    createSessionId: idSequence(factoryId(1), factoryId(2), factoryId(3)),
+    apiUrl,
+    locale: "en",
+    sessionStorage: visitorStorage(),
+  });
+  const ana = { type: "email", email: "ana@example.test", language: "en" };
+  const ivo = { type: "email", email: "ivo@example.test", language: "en" };
+  await assert.rejects(client.user.requestCode({ channel: ana }), /Lost response/);
+  await client.user.requestCode({ channel: ana });
+  await client.user.requestCode({ channel: ivo });
+  await client.user.requestCode({ channel: { ...ivo, language: "hr" } });
+  await client.user.requestCode({ session_id: ids.submission, channel: ivo });
+  assert.deepEqual(calls.map((call) => [call.path, call.body.session_id, call.body.channel]), [
+    [`/v1/tenants/${ids.tenant}/auth/code`, factoryId(1), ana],
+    [`/v1/tenants/${ids.tenant}/auth/code`, factoryId(1), ana],
+    [`/v1/tenants/${ids.tenant}/auth/code`, factoryId(2), ivo],
+    [`/v1/tenants/${ids.tenant}/auth/code`, factoryId(3), { ...ivo, language: "hr" }],
+    [`/v1/tenants/${ids.tenant}/auth/code`, ids.submission, ivo],
   ]);
-  assert.equal("bot_check_token" in calls[1].body, false);
+  assert.deepEqual(Object.keys(calls[1].body).sort(), ["channel", "session_id"]);
 });
 
 test("a checkout without ids takes them from the factories, keeps them, and blocks a different checkout", async (context) => {

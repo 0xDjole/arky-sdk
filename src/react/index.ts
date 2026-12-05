@@ -70,6 +70,7 @@ export interface ArkyKeyRequest {
   order_token?: string;
   locale?: string;
   market?: string;
+  act_as?: string;
 }
 
 export type ArkyGroupKey<Path extends readonly string[]> = readonly ["arky", ...Path];
@@ -189,6 +190,7 @@ interface MutationInput {
 interface ClientContext {
   locale(): string;
   market(): string;
+  actAs(): string;
 }
 
 function contextValue(client: object, name: "getLocale" | "getMarket"): () => string {
@@ -200,8 +202,19 @@ function contextValue(client: object, name: "getLocale" | "getMarket"): () => st
   };
 }
 
+function actingFor(client: object): () => string {
+  return () => {
+    const value: unknown = Reflect.get(client, "actAs");
+    return typeof value === "string" ? value : "";
+  };
+}
+
 function clientContext(client: object): ClientContext {
-  return { locale: contextValue(client, "getLocale"), market: contextValue(client, "getMarket") };
+  return {
+    locale: contextValue(client, "getLocale"),
+    market: contextValue(client, "getMarket"),
+    actAs: actingFor(client),
+  };
 }
 
 const declaredMethodTypes: Readonly<Partial<Record<string, ArkyMethodType>>> = ARKY_METHOD_TYPES;
@@ -224,6 +237,8 @@ function keyRequest(request: RequestOptions | undefined, context: ClientContext)
   if (locale) keyed.locale = locale;
   const market = request?.market ?? context.market();
   if (market) keyed.market = market;
+  const actAs = context.actAs();
+  if (actAs) keyed.act_as = actAs;
   return Object.keys(keyed).length > 0 ? keyed : null;
 }
 

@@ -1,5 +1,5 @@
 import type { AdminSessionInternal } from './clientTypes';
-import type { AuthToken } from '../types/api';
+import type { AuthToken } from '../types/session';
 import type { TokenSet } from '../types/httpClient';
 import { isCanonicalId } from '../utils/ids';
 import { isRecord } from '../utils/record';
@@ -12,22 +12,30 @@ export type AdminLogoutResult =
   | { type: 'revoked'; session_id: string }
   | { type: 'unconfirmed'; session_id: string }
   | { type: 'local_only' }
-  | { type: 'member_token' };
+  | { type: 'api_token' };
 
 const changedEvent = 'arky-admin-session-changed';
 
-const sessionFields = new Set(['id', 'access_token', 'refresh_token', 'email']);
+const sessionFields = new Set(['id', 'access_token', 'refresh_token', 'signed_in_with']);
+
+function validProvedChannel(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if (value.type === 'email') return typeof value.email === 'string' && Object.keys(value).length === 2;
+  if (value.type === 'phone') return typeof value.number === 'string' && Object.keys(value).length === 2;
+  return false;
+}
 
 function validSession(value: unknown): value is AdminSessionInternal {
   return isRecord(value) && Object.keys(value).every((key) => sessionFields.has(key))
     && isCanonicalId(value.id)
     && typeof value.access_token === 'string' && value.access_token.length > 0
     && typeof value.refresh_token === 'string' && value.refresh_token.length > 0
-    && (value.email === undefined || typeof value.email === 'string');
+    && (value.signed_in_with === undefined || validProvedChannel(value.signed_in_with));
 }
 
 function validRefreshAnswer(value: unknown, sessionId: string): value is AuthToken {
   return isRecord(value) && value.id === sessionId
+    && isCanonicalId(value.identity_id)
     && typeof value.access_token === 'string' && value.access_token.length > 0
     && typeof value.refresh_token === 'string' && value.refresh_token.length > 0
     && isEpochMilliseconds(value.access_expires_at)
@@ -62,7 +70,7 @@ function sameCredentials(left: AdminSessionInternal | null, right: AdminSessionI
 }
 
 function changedLogin(): ArkyError {
-  return Object.assign(new ArkyError('session_changed', 'The member session changed while this request was pending'), {
+  return Object.assign(new ArkyError('session_changed', 'The session changed while this request was pending'), {
     statusCode: 401,
   });
 }
@@ -93,7 +101,7 @@ export function createAdminSessionState(baseUrl: string, refreshPath?: string | 
   }
 
   function write(value: AdminSessionInternal | null): void {
-    if (value !== null && !validSession(value)) throw new ArkyError('answer_mismatch', 'The member session answer is invalid');
+    if (value !== null && !validSession(value)) throw new ArkyError('answer_mismatch', 'The session answer is invalid');
     memory = value;
     if (typeof window === 'undefined') return;
     if (!storageUnavailable) {
@@ -138,7 +146,7 @@ export function createAdminSessionState(baseUrl: string, refreshPath?: string | 
       if (!response.ok) return { ok: false, status: response.status, data: parsedBody(body) };
       const data = parsedBody(body);
       if (data === null) {
-        throw new ArkyNetworkError('unreadable_answer', 'Arky answered the member session call without a readable JSON body', { url: `${apiUrl}${path}`, statusCode: response.status });
+        throw new ArkyNetworkError('unreadable_answer', 'Arky answered the session call without a readable JSON body', { url: `${apiUrl}${path}`, statusCode: response.status });
       }
       return { ok: true, status: response.status, data };
     } finally {
@@ -155,11 +163,11 @@ export function createAdminSessionState(baseUrl: string, refreshPath?: string | 
     });
     if (!response.ok) {
       if (refusedByArky(response) && sameCredentials(read(), expected)) write(null);
-      throw Object.assign(new ArkyError('refresh_failed', 'Member session refresh failed'), { statusCode: response.status });
+      throw Object.assign(new ArkyError('refresh_failed', 'Session refresh failed'), { statusCode: response.status });
     }
     const result = response.data;
     if (!validRefreshAnswer(result, expected.id)) {
-      throw new ArkyError('answer_mismatch', 'Member session refresh returned invalid credentials');
+      throw new ArkyError('answer_mismatch', 'Session refresh returned invalid credentials');
     }
     return result;
   }
@@ -191,9 +199,9 @@ export function createAdminSessionState(baseUrl: string, refreshPath?: string | 
     });
   }
 
-  async function revoke(sessionId: string, accessToken: string) {
-    return send(`/v1/members/me/sessions/${sessionId}`, {
-      method: 'DELETE',
+  async function endSession(accessToken: string) {
+    return send('/v1/auth/logout', {
+      method: 'POST',
       headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}` },
     });
   }
@@ -206,10 +214,10 @@ export function createAdminSessionState(baseUrl: string, refreshPath?: string | 
         const current = read();
         const credential = current?.id === requested.id ? current : requested;
         if (read()?.id === requested.id) write(null);
-        let response = await revoke(requested.id, credential.access_token);
+        let response = await endSession(credential.access_token);
         if (!response.ok && refusedByArky(response)) {
           const renewed = rotated(credential, await rotate(credential));
-          response = await revoke(requested.id, renewed.access_token);
+          response = await endSession(renewed.access_token);
         }
         if (!response.ok || response.data !== true) return { type: 'unconfirmed', session_id: requested.id };
         return { type: 'revoked', session_id: requested.id };

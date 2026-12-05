@@ -34,13 +34,11 @@ import type {
   CartLinkAcceptance,
   CartLinkPreview,
   CartReview,
-  StorefrontAcceptCartContinuationParams,
   StorefrontAcceptCartLinkParams,
   StorefrontIssueCartChallengeParams,
   StorefrontPrecheckCartParams,
   StorefrontPreviewCartLinkParams,
   StorefrontProveCartCodeParams,
-  StorefrontRequestCartLinkCodeParams,
   StorefrontReviewCartParams,
 } from "../types/checkoutPolicy";
 import type { LoadContentEntriesParams, LoadContentParams, LoadedContent, LoadedContentFor } from "../types/contentView";
@@ -89,21 +87,23 @@ import type {
   PrivateFileLink,
 } from "../types/content";
 import type {
-  AddOwnContactParams,
-  OwnContactParams,
-  RemoveOwnContactParams,
-  RemoveOwnLoginParams,
-  StorefrontUser,
-  UserCodeResult,
-  UserMe,
-  UserSessionIssued,
-  UserSessionResult,
-  UpdateUserMeParams,
-  UpdateOwnContactParams,
-  VerifyOwnContactParams,
+  AddOwnChannelParams,
+  StorefrontMe,
+  OwnChannelParams,
+  RemoveOwnChannelParams,
+  UpdateIdentityMeParams,
+  VerifyOwnChannelParams,
 } from "../types/user";
-import type { LoginContact } from "../types/member";
-import type { NetworkUserTenantKey } from "../types/networkUser";
+import type {
+  AnonymousSession,
+  AuthToken,
+  ChallengeChannel,
+  ChannelCodeSent,
+  ProvedChannel,
+  Session,
+  SignInCodeSent,
+  SignInStep,
+} from "../types/session";
 import type { TrackUserActionParams } from "../types/userAction";
 import type { ExperimentUseResponse, UseExperimentParams } from "../types/experiment";
 import type {
@@ -223,42 +223,56 @@ import { createStorefrontCompanyApi } from "./company";
 import { createStorefrontFormsApi } from "./forms";
 import { createStorefrontPackageApi } from "./packageMember";
 import { createStorefrontPaymentMethodApi } from "./paymentMethod";
-import { afterLoginRemoved } from "../services/storefrontSessions";
+import {
+  afterChannelRemoved,
+  isAnonymousSession,
+  isAuthToken,
+  storedIdentityId,
+  storedSessionId,
+  type StoredSession,
+} from "../services/storefrontSessions";
 import { segment, storefrontBase } from "./paths";
 import { createCountryApi } from "./location";
 
-export type UserSessionUpdater = (
-  updater: (previous: UserSessionResult | null) => UserSessionResult | null,
+export type IdentitySessionUpdater = (
+  updater: (previous: StoredSession | null) => StoredSession | null,
 ) => void;
 
 export interface StorefrontSessionUpdaters {
-  acting: UserSessionUpdater;
-  own: UserSessionUpdater;
-  ownIdentityId(): string | null;
+  update: IdentitySessionUpdater;
+  identityId(): string | null;
+  actAs(): string | null;
 }
 
+export type AnonymousAction = { type: "checkout" } | { type: "start_conversation" } | { type: "submit_form" };
+
 export interface StorefrontLifecycle {
-  ensureVisitorSession(): Promise<void>;
+  ensureVisitorSession(action: AnonymousAction): Promise<void>;
   hasSession(): boolean;
   getSetup(options?: RequestOptions): Promise<StorefrontSetup>;
 }
 
-export interface IdentifyUserParams {
-  identity_id: string;
+export interface RequestSignInCodeRequest {
   session_id: string;
+  channel: ChallengeChannel;
 }
 
-export interface RequestUserCodeRequest {
-  id: string;
-  contact: LoginContact;
+export interface SignInRequest {
+  session_id: string;
+  signed_in_with: ProvedChannel;
 }
 
-export type RequestUserCodeParams = Omit<RequestUserCodeRequest, "id"> & { id?: string };
+export interface RequestStorefrontSignInCodeParams {
+  session_id?: string;
+  channel: ChallengeChannel;
+}
 
-export interface VerifyUserCodeParams {
+export interface VerifyStorefrontSignInCodeParams {
   code: string;
-  email?: string;
-  number?: string;
+}
+
+export interface EnterStorefrontSignInPinParams {
+  pin: string;
 }
 
 export type StorefrontCheckoutCartRequest = Omit<StorefrontCheckoutCartParams, "order_id" | "order_token"> & {
@@ -276,8 +290,6 @@ export interface OrderFromLink {
   url: string;
   order_token: string | null;
 }
-
-export interface RefreshUserSessionParams { session_id: string }
 
 export const COMMON_USER_ACTION_KEYS = [
   "product.view",
@@ -297,7 +309,7 @@ export type CommonUserActionKey = (typeof COMMON_USER_ACTION_KEYS)[number];
 const mediaIdsPerRead = 100;
 
 function sessionChanged(): ArkyError {
-  return Object.assign(new ArkyError("session_changed", "The user session changed while this request was pending"), {
+  return Object.assign(new ArkyError("session_changed", "The session changed while this request was pending"), {
     statusCode: 401,
   });
 }
@@ -344,6 +356,7 @@ export const createStorefrontApi = (
   flows: StorefrontFlowContext,
 ) => {
   const { httpClient, ownHttpClient } = apiConfig;
+  const authBase = `/v1/tenants/${segment(apiConfig.tenantId)}/auth`;
   const checkoutScope = `storefront:${apiConfig.apiUrl}:${apiConfig.tenantId}:${apiConfig.salesChannelId}`;
   const cartPath = (id: string) => `${storefrontBase}/carts/${segment(id)}`;
   const keptCheckoutScopes = (): readonly string[] => {
@@ -393,7 +406,7 @@ export const createStorefrontApi = (
   };
   const checkoutTransport: CartCheckoutTransport<CartCheckoutRequest> = {
     async post(request, options) {
-      await lifecycle.ensureVisitorSession();
+      await lifecycle.ensureVisitorSession({ type: "checkout" });
       return httpClient.post<StorefrontCheckoutAcceptance>(
         `${storefrontBase}/carts/accept`,
         request,
@@ -401,13 +414,13 @@ export const createStorefrontApi = (
       );
     },
     async getOrder(id, options) {
-      await lifecycle.ensureVisitorSession();
+      await lifecycle.ensureVisitorSession({ type: "checkout" });
       return httpClient.get<StorefrontOrder>(`${storefrontBase}/orders/${segment(id)}`, orderTokenOptions(options));
     },
   };
   const paymentMethods = createStorefrontPaymentMethodApi(httpClient);
   const forms = createStorefrontFormsApi(httpClient);
-  const packages = createStorefrontPackageApi(httpClient, lifecycle.ensureVisitorSession);
+  const packages = createStorefrontPackageApi(httpClient, () => lifecycle.ensureVisitorSession({ type: "checkout" }));
   const orderPath = (id: string) => `${storefrontBase}/orders/${segment(id)}`;
 
   const media = {
@@ -542,10 +555,10 @@ export const createStorefrontApi = (
     });
     if (params.id !== undefined) {
       requireId(params.id, "form submission");
-      await lifecycle.ensureVisitorSession();
+      await lifecycle.ensureVisitorSession({ type: "submit_form" });
       return forms.submit(request(params.id), options);
     }
-    await lifecycle.ensureVisitorSession();
+    await lifecycle.ensureVisitorSession({ type: "submit_form" });
     return runDurableCreate({
       key: flows.pendingKey("form-submission", draft.form_id),
       label: "form submission",
@@ -561,7 +574,7 @@ export const createStorefrontApi = (
   async function retainSubmission(params: RetainFormSubmissionParams): Promise<KeptFormSubmission> {
     if (params.id !== undefined) requireId(params.id, "form submission");
     const draft = submissionDraft(params);
-    await lifecycle.ensureVisitorSession();
+    await lifecycle.ensureVisitorSession({ type: "submit_form" });
     return retainFormSubmission(
       keptFormKey(draft.form_id),
       { ...draft, ...(params.id !== undefined ? { id: params.id } : {}) },
@@ -570,7 +583,7 @@ export const createStorefrontApi = (
   }
 
   async function pendingSubmission(params: PendingFormSubmissionParams): Promise<KeptFormSubmission | null> {
-    await lifecycle.ensureVisitorSession();
+    await lifecycle.ensureVisitorSession({ type: "submit_form" });
     return pendingFormSubmission(keptFormKey(params.form_id));
   }
 
@@ -578,7 +591,7 @@ export const createStorefrontApi = (
     params: RecoverFormSubmissionParams,
     options?: RequestOptions,
   ): Promise<StorefrontFormSubmission | null> {
-    await lifecycle.ensureVisitorSession();
+    await lifecycle.ensureVisitorSession({ type: "submit_form" });
     return recoverFormSubmission(
       keptFormKey(params.form_id),
       (kept, sendOptions) =>
@@ -598,7 +611,7 @@ export const createStorefrontApi = (
     const link = new URL(params.url);
     const fragment = new URLSearchParams(link.hash.slice(1));
     const tokens = fragment.getAll("order_token");
-    await lifecycle.ensureVisitorSession();
+    await lifecycle.ensureVisitorSession({ type: "submit_form" });
     if (tokens.length > 0) {
       const [token] = tokens;
       if (tokens.length !== 1 || !isOrderToken(token)) throw new ArkyError("invalid_link", "The order link carries an invalid order token");
@@ -619,192 +632,161 @@ export const createStorefrontApi = (
     return { order, url: link.toString(), order_token: retained };
   }
 
-  function persistIssuedSession<T extends UserSessionResult>(result: T): T {
-    sessions.own(() => ({ user: result.user, session: result.session }));
-    return result;
-  }
-
-  function persistUserRead(result: UserMe): UserMe {
-    if (result.session.identity_id !== result.user.id ||
-        result.session.tenant_id !== result.user.tenant_id) {
-      throw new ArkyError("answer_mismatch", "The user answer does not match its user session");
+  function persistIdentityRead(result: StorefrontMe): StorefrontMe {
+    const actingFor = sessions.actAs();
+    if (actingFor !== null) {
+      if (result.user.id !== actingFor) {
+        throw new ArkyError("answer_mismatch", "The identity answer is not the identity acted for");
+      }
+      return result;
     }
-    sessions.acting((previous) => {
-      if (!previous || previous.session.id !== result.session.id ||
-          previous.session.identity_id !== result.session.identity_id ||
-          previous.user.id !== result.user.id ||
-          previous.user.tenant_id !== result.user.tenant_id) {
+    const state = result.session.state;
+    if (!("identity_id" in state) || state.identity_id !== result.user.id) {
+      throw new ArkyError("answer_mismatch", "The identity answer does not match its session");
+    }
+    sessions.update((previous) => {
+      if (!previous || storedSessionId(previous) !== result.session.id || storedIdentityId(previous) !== result.user.id) {
         return previous;
       }
-      return { ...previous, user: result.user };
+      if (result.session.status.type !== "active") return null;
+      return { ...previous, identity: result.user };
     });
     return result;
   }
 
+  function signedInToken(token: AuthToken, sessionId: string): AuthToken {
+    if (!isAuthToken(token) || token.id !== sessionId) {
+      throw new ArkyError("answer_mismatch", "The sign-in answer names another session");
+    }
+    return token;
+  }
+
   return {
     user: {
-      async identify(params: IdentifyUserParams, options?: RequestOptions): Promise<UserSessionResult> {
-        requireId(params.identity_id, "user");
-        requireId(params.session_id, "user session");
+      async openAnonymous(action: AnonymousAction, options?: RequestOptions): Promise<AnonymousSession> {
         const sentWith = apiConfig.authStorage.getTokens()?.access_token ?? null;
-        const result = await ownHttpClient.post<UserSessionResult>(
-          `${storefrontBase}/user/identify`,
-          { identity_id: params.identity_id, session_id: params.session_id },
+        const result = await ownHttpClient.post<AnonymousSession>(
+          `${authBase}/anonymous`,
+          { action },
           options,
         );
         const current = apiConfig.authStorage.getTokens()?.access_token ?? null;
         if (current !== null && current !== sentWith) throw sessionChanged();
-        return persistIssuedSession(result);
-      },
-
-      async requestCode(params: RequestUserCodeRequest, options?: RequestOptions): Promise<UserCodeResult> {
-        requireId(params.id, "sign-in email");
-        const result = await ownHttpClient.post<UserCodeResult>(
-          `${storefrontBase}/user/request-code`,
-          { id: params.id, contact: params.contact },
-          options,
-        );
-        sessions.own((previous) => {
-          if (
-            !previous ||
-            previous.session.id !== result.session.id ||
-            previous.session.identity_id !== result.session.identity_id
-          ) {
-            throw new ArkyError("answer_mismatch", "The code answer does not match the active user session");
-          }
-          return { ...previous, user: result.user };
-        });
-        return result;
-      },
-
-      async verifyContact(params: VerifyOwnContactParams, options?: RequestOptions): Promise<UserMe> {
-        const result = await httpClient.post<UserMe>(
-          `${storefrontBase}/user/me/contacts/verify`,
-          { address: params.address, code: params.code },
-          options,
-        );
-        sessions.acting((previous) => {
-          if (!previous || previous.session.id !== result.session.id ||
-              previous.session.identity_id !== result.session.identity_id ||
-              previous.user.id !== result.user.id ||
-              previous.user.tenant_id !== result.user.tenant_id ||
-              result.session.tenant_id !== result.user.tenant_id) {
-            throw new ArkyError("answer_mismatch", "The contact answer does not match the active user session");
-          }
-          if (result.session.status.type !== "active") return null;
-          return { ...previous, user: result.user };
-        });
-        return result;
-      },
-
-      async addContact(params: AddOwnContactParams, options?: RequestOptions): Promise<UserMe> {
-        return persistUserRead(
-          await httpClient.post<UserMe>(
-            `${storefrontBase}/user/me/contacts`,
-            { expected_updated_at: params.expected_updated_at, contact: params.contact, sms: params.sms ?? null },
-            options,
-          ),
-        );
-      },
-
-      async updateContact(params: UpdateOwnContactParams, options?: RequestOptions): Promise<UserMe> {
-        return persistUserRead(await httpClient.patch<UserMe>(`${storefrontBase}/user/me/contacts`, params, options));
-      },
-
-      async removeContact(params: RemoveOwnContactParams, options?: RequestOptions): Promise<UserMe> {
-        return persistUserRead(
-          await httpClient.post<UserMe>(
-            `${storefrontBase}/user/me/contacts/remove`,
-            { expected_updated_at: params.expected_updated_at, address: params.address },
-            options,
-          ),
-        );
-      },
-
-      async removeLogin(params: RemoveOwnLoginParams, options?: RequestOptions): Promise<RemovedResponse> {
-        const result = await httpClient.delete<RemovedResponse>(`${storefrontBase}/user/me/logins`, options, {
-          login: params.login,
-        });
-        if (result.removed) sessions.acting((previous) => (previous ? afterLoginRemoved(previous, params.login) : previous));
-        return result;
-      },
-
-      async verify(params: VerifyUserCodeParams & { session_id: string }, options?: RequestOptions): Promise<UserSessionResult> {
-        if (params.email !== undefined && params.number !== undefined) {
-          throw new TypeError("A code check names an email or a number, not both");
+        if (!isAnonymousSession(result)) {
+          throw new ArkyError("answer_mismatch", "The anonymous session answer is invalid");
         }
-        const signedInFrom = sessions.ownIdentityId();
-        const sessionId = requireId(params.session_id, "user session");
-        const result = await ownHttpClient.post<UserSessionResult>(
-          `${storefrontBase}/user/verify`,
-          params.email !== undefined
-            ? { session_id: sessionId, code: params.code, email: params.email }
-            : params.number !== undefined
-              ? { session_id: sessionId, code: params.code, number: params.number }
-              : { session_id: sessionId, code: params.code },
-          options,
-        );
-        persistIssuedSession(result);
-        cartSelection.signedIn(signedInFrom, result.user.id);
+        sessions.update(() => ({ type: "anonymous", session: result, identity: null }));
         return result;
       },
 
-      useTenantKey(key: NetworkUserTenantKey): UserSessionResult {
-        if (key.session.type !== "network_user_tenant_key") {
-          throw new TypeError("A tenant key comes from the network user sign-in's openKey or acceptInvite");
-        }
-        if (key.user.tenant_id !== apiConfig.tenantId || key.session.identity_id !== key.user.id) {
-          throw new ArkyError("answer_mismatch", "The tenant key names another tenant or another user");
-        }
-        const signedInFrom = sessions.ownIdentityId();
-        persistIssuedSession(key);
-        cartSelection.signedIn(signedInFrom, key.user.id);
-        return { user: key.user, session: key.session };
-      },
-
-      async refresh(params: RefreshUserSessionParams, options?: RequestOptions): Promise<UserSessionResult> {
-        const refreshToken = apiConfig.authStorage.getTokens()?.refresh_token;
-        if (!refreshToken) throw new ArkyError("no_session", "Only a tenant sign-in by email or phone has a refresh token");
-        const result = await apiConfig.publicHttpClient.post<UserSessionResult>(
-          `${storefrontBase}/user/refresh`,
-          { session_id: requireId(params.session_id, "user session"), refresh_token: refreshToken },
+      requestCode(params: RequestSignInCodeRequest, options?: RequestOptions): Promise<SignInCodeSent> {
+        return ownHttpClient.post<SignInCodeSent>(
+          `${authBase}/code`,
+          { session_id: requireId(params.session_id, "sign-in session"), channel: params.channel },
           options,
         );
+      },
+
+      async verify(params: SignInRequest & { code: string }, options?: RequestOptions): Promise<SignInStep> {
+        const signedInFrom = sessions.identityId();
+        const sessionId = requireId(params.session_id, "sign-in session");
+        const result = await ownHttpClient.post<SignInStep>(
+          `${authBase}/verify`,
+          { session_id: sessionId, code: params.code },
+          options,
+        );
+        if (result.type === "pin_needed") {
+          if (result.session_id !== sessionId) throw new ArkyError("answer_mismatch", "The sign-in answer names another session");
+          return result;
+        }
+        const token = signedInToken(result.token, sessionId);
+        sessions.update(() => ({ type: "signed_in", token, signed_in_with: params.signed_in_with, identity: null }));
+        cartSelection.signedIn(signedInFrom, token.identity_id);
+        return result;
+      },
+
+      async enterPin(params: SignInRequest & { pin: string }, options?: RequestOptions): Promise<AuthToken> {
+        const signedInFrom = sessions.identityId();
+        const sessionId = requireId(params.session_id, "sign-in session");
+        const answer = await ownHttpClient.post<AuthToken>(
+          `${authBase}/pin`,
+          { session_id: sessionId, pin: params.pin },
+          options,
+        );
+        const token = signedInToken(answer, sessionId);
+        sessions.update(() => ({ type: "signed_in", token, signed_in_with: params.signed_in_with, identity: null }));
+        cartSelection.signedIn(signedInFrom, token.identity_id);
+        return token;
+      },
+
+      requestChannelCode(params: AddOwnChannelParams, options?: RequestOptions): Promise<ChannelCodeSent> {
+        return httpClient.post<ChannelCodeSent>("/v1/auth/channels/code", { channel: params.channel }, options);
+      },
+
+      async verifyChannel(params: VerifyOwnChannelParams, options?: RequestOptions): Promise<StorefrontMe> {
+        await httpClient.post<Session>("/v1/auth/channels/verify", { channel: params.channel, code: params.code }, options);
+        return persistIdentityRead(await httpClient.get<StorefrontMe>(`${storefrontBase}/user/me`, options));
+      },
+
+      async removeChannel(params: RemoveOwnChannelParams, options?: RequestOptions): Promise<StorefrontMe | null> {
+        await httpClient.post<Session>("/v1/auth/channels/remove", { channel: params.channel }, options);
+        let ended = false;
+        sessions.update((previous) => {
+          if (!previous) return previous;
+          const next = afterChannelRemoved(previous, params.channel);
+          ended = next === null;
+          return next;
+        });
+        if (ended) return null;
+        return persistIdentityRead(await httpClient.get<StorefrontMe>(`${storefrontBase}/user/me`, options));
+      },
+
+      async refresh(options?: RequestOptions): Promise<AuthToken> {
+        const tokens = apiConfig.authStorage.getTokens();
+        const refreshToken = tokens?.refresh_token;
+        if (!refreshToken || !tokens?.id) throw new ArkyError("no_session", "Only a signed-in session has a refresh token");
+        const result = await apiConfig.publicHttpClient.post<AuthToken>("/v1/auth/refresh", { refresh_token: refreshToken }, options);
         if (apiConfig.authStorage.getTokens()?.refresh_token !== refreshToken) throw sessionChanged();
-        return persistIssuedSession(result);
+        if (!isAuthToken(result) || result.id !== tokens.id) {
+          throw new ArkyError("answer_mismatch", "The refresh answer names another session");
+        }
+        sessions.update((previous) =>
+          previous && previous.type === "signed_in" && previous.token.id === result.id ? { ...previous, token: result } : previous,
+        );
+        return result;
       },
 
       async logout(options?: RequestOptions): Promise<void> {
         try {
-          await ownHttpClient.post<void>(`${storefrontBase}/user/logout`, undefined, options);
+          await ownHttpClient.post<unknown>("/v1/auth/logout", undefined, options);
         } finally {
-          sessions.own(() => null);
+          sessions.update(() => null);
         }
       },
 
-      async getMe(options?: RequestOptions): Promise<UserMe> {
-        return persistUserRead(await httpClient.get<UserMe>(`${storefrontBase}/user/me`, options));
+      async getMe(options?: RequestOptions): Promise<StorefrontMe> {
+        return persistIdentityRead(await httpClient.get<StorefrontMe>(`${storefrontBase}/user/me`, options));
       },
 
-      async updateMe(params: UpdateUserMeParams, options?: RequestOptions): Promise<UserMe> {
-        return persistUserRead(await httpClient.patch<UserMe>(`${storefrontBase}/user/me`, params, options));
+      async updateMe(params: UpdateIdentityMeParams, options?: RequestOptions): Promise<StorefrontMe> {
+        return persistIdentityRead(await httpClient.patch<StorefrontMe>(`${storefrontBase}/user/me`, params, options));
       },
 
-      async resubscribe(params: OwnContactParams, options?: RequestOptions): Promise<UserMe> {
-        return persistUserRead(
-          await httpClient.post<UserMe>(
+      async resubscribe(params: OwnChannelParams, options?: RequestOptions): Promise<StorefrontMe> {
+        return persistIdentityRead(
+          await httpClient.post<StorefrontMe>(
             `${storefrontBase}/user/me/contacts/resubscribe`,
-            { address: params.address },
+            { address: params.channel },
             options,
           ),
         );
       },
 
-      async unsubscribe(params: OwnContactParams, options?: RequestOptions): Promise<UserMe> {
-        return persistUserRead(
-          await httpClient.post<UserMe>(
+      async unsubscribe(params: OwnChannelParams, options?: RequestOptions): Promise<StorefrontMe> {
+        return persistIdentityRead(
+          await httpClient.post<StorefrontMe>(
             `${storefrontBase}/user/me/contacts/unsubscribe`,
-            { address: params.address },
+            { address: params.channel },
             options,
           ),
         );
@@ -880,7 +862,7 @@ export const createStorefrontApi = (
         params: FindStorefrontFormSubmissionsParams = {},
         options?: RequestOptions,
       ): Promise<PaginatedResponse<StorefrontFormSubmissionListItem>> {
-        await lifecycle.ensureVisitorSession();
+        await lifecycle.ensureVisitorSession({ type: "submit_form" });
         return httpClient.get<PaginatedResponse<StorefrontFormSubmissionListItem>>(`${storefrontBase}/form-submissions`, {
           ...options,
           params,
@@ -1006,7 +988,7 @@ export const createStorefrontApi = (
 
       cart: {
         async create(params: StorefrontCreateCartParams, options?: RequestOptions): Promise<StorefrontCreatedCart> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return cartSelection.create(params, options);
         },
 
@@ -1021,39 +1003,39 @@ export const createStorefrontApi = (
         },
 
         async get(params: StorefrontGetCartParams, options?: RequestOptions): Promise<StorefrontCart> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.get<StorefrontCart>(cartPath(params.id), cartTokenOptions(options, cartToken(params)));
         },
 
         async getOrder(params: StorefrontGetCartOrderParams, options?: RequestOptions): Promise<StorefrontOrder | null> {
           requireId(params.id, "cart");
           if ("token" in params) throw new TypeError("A Cart-to-Order read uses current buyer authorization");
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.get<StorefrontOrder | null>(`${cartPath(params.id)}/order`, cartTokenOptions(options, null));
         },
 
         async findOffers(params: FindStorefrontCartOffersParams, options?: RequestOptions): Promise<PaginatedResponse<StorefrontCart>> {
           const query = cartOffersQuery(params);
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.get<PaginatedResponse<StorefrontCart>>(`${storefrontBase}/carts/offers`, { ...cartTokenOptions(options, null), params: query });
         },
 
         async reorder(params: StorefrontReorderParams, options?: RequestOptions): Promise<StorefrontReorderedCart> {
           requireId(params.id, "cart");
           requireId(params.package_id, "package");
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return cartSelection.reorder(params, options);
         },
 
         async update(params: StorefrontUpdateCartParams, options?: RequestOptions): Promise<StorefrontCart> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return withCartMutation(keptCheckoutScopes(), { type: "cart", cart_id: params.id }, () =>
             httpClient.put<StorefrontCart>(cartPath(params.id), storefrontCartUpdateBody(params), cartTokenOptions(options, cartToken(params))),
           );
         },
 
         async addProduct(params: StorefrontAddCartProductParams, options?: RequestOptions): Promise<StorefrontCart> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return cartMutation<StorefrontCart>(
             params,
             "product-items",
@@ -1063,7 +1045,7 @@ export const createStorefrontApi = (
         },
 
         async addBooking(params: StorefrontAddCartBookingParams, options?: RequestOptions): Promise<StorefrontCart> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return cartMutation<StorefrontCart>(
             params,
             "booking-items",
@@ -1073,7 +1055,7 @@ export const createStorefrontApi = (
         },
 
         async addPackage(params: StorefrontAddCartPackageParams, options?: RequestOptions): Promise<StorefrontCart> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return cartMutation<StorefrontCart>(
             params,
             "package-items",
@@ -1086,7 +1068,7 @@ export const createStorefrontApi = (
         },
 
         async removeItem(params: StorefrontRemoveCartItemParams, options?: RequestOptions): Promise<StorefrontCart> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return cartMutation<StorefrontCart>(
             params,
             "items/remove",
@@ -1096,12 +1078,12 @@ export const createStorefrontApi = (
         },
 
         async clear(params: StorefrontClearCartParams, options?: RequestOptions): Promise<StorefrontCart> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return cartMutation<StorefrontCart>(params, "clear", () => ({ expected_updated_at: params.expected_updated_at }), options);
         },
 
         async selectShippingMethod(params: StorefrontSelectCartShippingMethodParams, options?: RequestOptions): Promise<StorefrontCart> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return cartMutation<StorefrontCart>(
             params,
             "shipping-method",
@@ -1111,7 +1093,7 @@ export const createStorefrontApi = (
         },
 
         async setFutureDeliveries(params: StorefrontSetCartFutureDeliveriesParams, options?: RequestOptions): Promise<StorefrontCart> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return withCartMutation(keptCheckoutScopes(), { type: "cart", cart_id: params.id }, () =>
             httpClient.put<StorefrontCart>(
               `${cartPath(params.id)}/future-deliveries`,
@@ -1125,7 +1107,7 @@ export const createStorefrontApi = (
           params: StorefrontQuoteCartFutureDeliveriesParams,
           options?: RequestOptions,
         ): Promise<PackageDeliveryOffers[]> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.post<PackageDeliveryOffers[]>(
             `${cartPath(params.id)}/future-delivery-quote`,
             { packages: params.packages },
@@ -1134,7 +1116,7 @@ export const createStorefrontApi = (
         },
 
         async quote(params: StorefrontQuoteCartParams, options?: RequestOptions): Promise<StorefrontCartQuote> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.post<StorefrontCartQuote>(`${cartPath(params.id)}/quote`, params.contact_email !== undefined ? { contact_email: params.contact_email } : {}, cartTokenOptions(options, cartToken(params)));
         },
 
@@ -1147,14 +1129,14 @@ export const createStorefrontApi = (
             throw new TypeError("A checkout names both its order_id and order_token, or neither so the app's factories pick them");
           }
           const slot = keptSlot(scope);
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return checkoutCartWithAppIds(keptCheckoutScopes(), checkoutScope, slot, draft, flows, checkoutTransport, options);
         },
 
         async retainCheckout(params: StorefrontCheckoutCartParams): Promise<CartCheckoutRequest> {
           const { token: _token, scope, ...request } = params;
           const slot = keptSlot(scope);
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return retainCartCheckout(keptCheckoutScopes(), checkoutScope, slot, request);
         },
 
@@ -1171,7 +1153,7 @@ export const createStorefrontApi = (
         },
 
         async precheck(params: StorefrontPrecheckCartParams, options?: RequestOptions): Promise<CartConfirmation> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.post<CartConfirmation>(
             `${cartPath(params.id)}/confirmation/precheck`,
             { phone: params.phone, email: params.email },
@@ -1180,7 +1162,7 @@ export const createStorefrontApi = (
         },
 
         async review(params: StorefrontReviewCartParams, options?: RequestOptions): Promise<CartReview> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.post<CartReview>(
             `${cartPath(params.id)}/confirmation/review`,
             {
@@ -1196,14 +1178,13 @@ export const createStorefrontApi = (
 
         async issueChallenge(params: StorefrontIssueCartChallengeParams, options?: RequestOptions): Promise<CartConfirmation> {
           requireId(params.confirmation_id, "cart confirmation");
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.post<CartConfirmation>(
             `${cartPath(params.id)}/confirmation/challenges`,
             {
               confirmation_id: params.confirmation_id,
               method: params.method,
               language: params.language,
-              turnstile_token: params.turnstile_token,
             },
             cartTokenOptions(options, cartToken(params)),
           );
@@ -1211,7 +1192,7 @@ export const createStorefrontApi = (
 
         async proveCode(params: StorefrontProveCartCodeParams, options?: RequestOptions): Promise<CartConfirmation> {
           requireId(params.confirmation_id, "cart confirmation");
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.post<CartConfirmation>(
             `${cartPath(params.id)}/confirmation/code`,
             { confirmation_id: params.confirmation_id, code: params.code, continuation: params.continuation },
@@ -1219,10 +1200,9 @@ export const createStorefrontApi = (
           );
         },
 
-        async previewLink(params: StorefrontPreviewCartLinkParams, options?: RequestOptions): Promise<CartLinkPreview> {
-          await lifecycle.ensureVisitorSession();
-          return httpClient.get<CartLinkPreview>(`${storefrontBase}/carts/links/${segment(params.token)}`, {
-            ...cartTokenOptions(options, null),
+        previewLink(params: StorefrontPreviewCartLinkParams, options?: RequestOptions): Promise<CartLinkPreview> {
+          return apiConfig.publicHttpClient.get<CartLinkPreview>(`${storefrontBase}/carts/links/${segment(params.token)}`, {
+            ...options,
             params: { language: params.language },
           });
         },
@@ -1230,7 +1210,7 @@ export const createStorefrontApi = (
         async acceptLink(params: StorefrontAcceptCartLinkParams, options?: RequestOptions): Promise<CartLinkAcceptance> {
           requireId(params.order_id, "order");
           if (!isOrderToken(params.order_token)) throw new TypeError("A canonical order token is required");
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           const { token, ...body } = params;
           try {
             return await httpClient.post<CartLinkAcceptance>(
@@ -1243,35 +1223,16 @@ export const createStorefrontApi = (
           }
         },
 
-        async requestLinkCode(params: StorefrontRequestCartLinkCodeParams, options?: RequestOptions): Promise<CartConfirmation> {
-          await lifecycle.ensureVisitorSession();
-          return httpClient.post<CartConfirmation>(
-            `${storefrontBase}/carts/links/code`,
-            { continuation: params.continuation, language: params.language, turnstile_token: params.turnstile_token },
-            cartTokenOptions(options, null),
-          );
-        },
-
-        async acceptContinuation(params: StorefrontAcceptCartContinuationParams, options?: RequestOptions): Promise<CartLinkAcceptance> {
-          requireId(params.order_id, "order");
-          if (!isOrderToken(params.order_token)) throw new TypeError("A canonical order token is required");
-          await lifecycle.ensureVisitorSession();
-          try {
-            return await httpClient.post<CartLinkAcceptance>(`${storefrontBase}/carts/links/confirm`, params, cartTokenOptions(options, null));
-          } catch (error) {
-            throw cartCheckoutPresentationChanged(error);
-          }
-        },
       },
 
       order: {
         async find(params: StorefrontFindOrdersParams = {}, options?: RequestOptions): Promise<PaginatedResponse<StorefrontOrder>> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.get<PaginatedResponse<StorefrontOrder>>(`${storefrontBase}/orders`, { ...options, params });
         },
 
         async get(params: StorefrontGetOrderParams, options?: RequestOptions): Promise<StorefrontOrder> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.get<StorefrontOrder>(`${storefrontBase}/orders/${segment(params.id)}`, orderTokenOptions(options));
         },
 
@@ -1286,7 +1247,7 @@ export const createStorefrontApi = (
           params: FindUserOrderFulfillmentsParams,
           options?: RequestOptions,
         ): Promise<PaginatedResponse<UserOrderFulfillment>> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.get<PaginatedResponse<UserOrderFulfillment>>(
             `${storefrontBase}/orders/${segment(params.order_id)}/fulfillments`,
             { ...orderTokenOptions(options), params: { limit: params.limit, cursor: params.cursor } },
@@ -1294,12 +1255,12 @@ export const createStorefrontApi = (
         },
 
         async findPayments(params: StorefrontFindOrderPaymentsParams, options?: RequestOptions): Promise<StorefrontPayment[]> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.get<StorefrontPayment[]>(`${storefrontBase}/orders/${segment(params.order_id)}/payments`, orderTokenOptions(options));
         },
 
         async findOrdersPayments(params: StorefrontFindOrdersPaymentsParams, options?: RequestOptions): Promise<StorefrontOrderPayments[]> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.get<StorefrontOrderPayments[]>(`${storefrontBase}/order-payments`, {
             ...options,
             params: { order_ids: params.order_ids },
@@ -1307,7 +1268,7 @@ export const createStorefrontApi = (
         },
 
         async findProducts(params: StorefrontFindOrderProductsParams, options?: RequestOptions): Promise<OrderProduct[]> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.get<OrderProduct[]>(`${storefrontBase}/orders/${segment(params.order_id)}/products`, {
             ...orderTokenOptions(options),
             params: { ids: params.ids },
@@ -1315,7 +1276,7 @@ export const createStorefrontApi = (
         },
 
         async getPayment(params: StorefrontOrderPaymentParams, options?: RequestOptions): Promise<StorefrontPayment> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.get<StorefrontPayment>(
             `${storefrontBase}/orders/${segment(params.order_id)}/payments/${segment(params.payment_id)}`,
             orderTokenOptions(options),
@@ -1323,7 +1284,7 @@ export const createStorefrontApi = (
         },
 
         async getInvoice(params: StorefrontOrderInvoiceParams, options?: RequestOptions): Promise<Invoice> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.get<Invoice>(
             `${storefrontBase}/orders/${segment(params.order_id)}/invoices/${segment(params.invoice_id)}`,
             orderTokenOptions(options),
@@ -1331,7 +1292,7 @@ export const createStorefrontApi = (
         },
 
         async resumePayment(params: StorefrontResumeOrderPaymentParams, options?: RequestOptions): Promise<CheckoutPaymentAction> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.post<CheckoutPaymentAction>(
             `${storefrontBase}/orders/${segment(params.order_id)}/payment-action`,
             undefined,
@@ -1340,7 +1301,7 @@ export const createStorefrontApi = (
         },
 
         async downloadAsset(params: StorefrontDownloadOrderAssetParams, options?: RequestOptions): Promise<DigitalDownload> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.get<DigitalDownload>(
             `${storefrontBase}/orders/${segment(params.order_id)}/digital-lines/${segment(params.line_item_id)}/assets/${segment(params.asset_id)}/download`,
             orderTokenOptions(options),
@@ -1349,7 +1310,7 @@ export const createStorefrontApi = (
 
         async cancelBookingItem(params: StorefrontCancelOrderBookingItemParams, options?: RequestOptions): Promise<StorefrontOrder> {
           requireId(params.credit_id, "credit");
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.post<StorefrontOrder>(
             `${storefrontBase}/orders/${segment(params.order_id)}/booking-items/${segment(params.order_booking_item_id)}/cancel`,
             { credit_id: params.credit_id, expected_updated_at: params.expected_updated_at },
@@ -1358,7 +1319,7 @@ export const createStorefrontApi = (
         },
 
         async rescheduleBookingItem(params: StorefrontRescheduleOrderBookingItemParams, options?: RequestOptions): Promise<StorefrontOrder> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.post<StorefrontOrder>(
             `${storefrontBase}/orders/${segment(params.order_id)}/booking-items/${segment(params.order_booking_item_id)}/reschedule`,
             { expected_updated_at: params.expected_updated_at, starts_at: params.starts_at },
@@ -1367,7 +1328,7 @@ export const createStorefrontApi = (
         },
 
         async answerBookingItem(params: StorefrontAnswerOrderBookingItemParams, options?: RequestOptions): Promise<StorefrontOrder> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.post<StorefrontOrder>(
             `${storefrontBase}/orders/${segment(params.order_id)}/booking-items/${segment(params.order_booking_item_id)}/response`,
             { starts_at: params.starts_at, answer: params.answer },
@@ -1386,12 +1347,12 @@ export const createStorefrontApi = (
 
       library: {
         async find(params: FindLibraryParams = {}, options?: RequestOptions): Promise<PaginatedResponse<LibraryItem>> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.get<PaginatedResponse<LibraryItem>>(`${storefrontBase}/digital-products/library`, { ...options, params });
         },
 
         async getProduct(params: GetLibraryProductParams, options?: RequestOptions): Promise<LibraryProduct> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           const { product_id, ...query } = params;
           return httpClient.get<LibraryProduct>(`${storefrontBase}/digital-products/library/${segment(product_id)}`, {
             ...options,
@@ -1400,7 +1361,7 @@ export const createStorefrontApi = (
         },
 
         async findAssets(params: FindLibraryAssetsParams, options?: RequestOptions): Promise<PaginatedResponse<LibraryAsset>> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           const { product_id, ...query } = params;
           return httpClient.get<PaginatedResponse<LibraryAsset>>(`${storefrontBase}/digital-products/library/${segment(product_id)}/assets`, {
             ...options,
@@ -1409,7 +1370,7 @@ export const createStorefrontApi = (
         },
 
         async download(params: DownloadLibraryAssetParams, options?: RequestOptions): Promise<DigitalDownload> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           const { product_id, asset_id, ...query } = params;
           return httpClient.get<DigitalDownload>(
             `${storefrontBase}/digital-products/${segment(product_id)}/assets/${segment(asset_id)}/download`,
@@ -1420,31 +1381,31 @@ export const createStorefrontApi = (
 
       paymentMethod: {
         async find(params: StorefrontFindPaymentMethodsParams = {}, options?: RequestOptions): Promise<PaginatedResponse<StorefrontPaymentMethod>> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return paymentMethods.find(params, options);
         },
         async get(params: StorefrontGetPaymentMethodParams, options?: RequestOptions): Promise<StorefrontPaymentMethod> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return paymentMethods.get(params, options);
         },
         async requestSetup(params: StorefrontRequestPaymentMethodSetupParams, options?: RequestOptions): Promise<StorefrontPaymentMethod> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return paymentMethods.requestSetup(params, options);
         },
         async startSetup(params: StorefrontGetPaymentMethodParams, options?: RequestOptions): Promise<StorefrontPaymentMethodSetupStart> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return paymentMethods.startSetup(params, options);
         },
         async completeSetup(params: StorefrontGetPaymentMethodParams, options?: RequestOptions): Promise<StorefrontPaymentMethod> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return paymentMethods.completeSetup(params, options);
         },
         async cancelSetup(params: StorefrontCancelPaymentMethodSetupParams, options?: RequestOptions): Promise<StorefrontPaymentMethod> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return paymentMethods.cancelSetup(params, options);
         },
         async revoke(params: StorefrontRevokePaymentMethodParams, options?: RequestOptions): Promise<StorefrontPaymentMethod> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return paymentMethods.revoke(params, options);
         },
       },
@@ -1454,19 +1415,19 @@ export const createStorefrontApi = (
 
       minimumProgress: {
         async get(params: StorefrontGetMinimumProgressParams, options?: RequestOptions): Promise<MinimumProgress> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.get<MinimumProgress>(`${storefrontBase}/minimum-progress`, { ...options, params });
         },
       },
 
       rental: {
         async find(params: FindUserRentalsParams, options?: RequestOptions): Promise<PaginatedResponse<UserRental>> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.get<PaginatedResponse<UserRental>>(`${storefrontBase}/rentals`, { ...options, params });
         },
 
         async get(params: GetUserRentalParams, options?: RequestOptions): Promise<UserRental> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.get<UserRental>(`${storefrontBase}/rentals/${segment(params.id)}`, options);
         },
       },
@@ -1474,22 +1435,22 @@ export const createStorefrontApi = (
       return: {
         async create(params: StorefrontCreateReturnParams, options?: RequestOptions): Promise<StorefrontReturn> {
           requireId(params.id, "return");
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.post<StorefrontReturn>(`${storefrontBase}/returns`, params, params.type.type === "order" ? orderTokenOptions(options) : options);
         },
 
         async get(params: StorefrontGetReturnParams, options?: RequestOptions): Promise<StorefrontReturnDetail> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.get<StorefrontReturnDetail>(`${storefrontBase}/returns/${segment(params.id)}`, orderTokenOptions(options));
         },
 
         async find(params: StorefrontFindReturnsParams = {}, options?: RequestOptions): Promise<PaginatedResponse<StorefrontReturn>> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.get<PaginatedResponse<StorefrontReturn>>(`${storefrontBase}/returns`, { ...(params.order_id ? orderTokenOptions(options) : options), params });
         },
 
         async getOrderOptions(params: StorefrontGetOrderReturnOptionsParams, options?: RequestOptions): Promise<OrderReturnOptions> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           return httpClient.get<OrderReturnOptions>(`${storefrontBase}/returns/orders/${segment(params.order_id)}/options`, orderTokenOptions(options));
         },
 
@@ -1497,7 +1458,7 @@ export const createStorefrontApi = (
           params: FindRentalReturnOptionsParams,
           options?: RequestOptions,
         ): Promise<PaginatedResponse<RentalReturnUnitOption>> {
-          await lifecycle.ensureVisitorSession();
+          await lifecycle.ensureVisitorSession({ type: "checkout" });
           const { rental_id, ...query } = params;
           return httpClient.get<PaginatedResponse<RentalReturnUnitOption>>(
             `${storefrontBase}/returns/rentals/${segment(rental_id)}/options`,
@@ -1507,7 +1468,7 @@ export const createStorefrontApi = (
       },
     },
 
-    companies: createStorefrontCompanyApi(httpClient, lifecycle.ensureVisitorSession),
+    companies: createStorefrontCompanyApi(httpClient, () => lifecycle.ensureVisitorSession({ type: "checkout" })),
 
     actions: {
       async track(params: TrackUserActionParams, options?: RequestOptions): Promise<void> {
@@ -1517,13 +1478,12 @@ export const createStorefrontApi = (
             params.data !== undefined ? { id, key: params.key, data: params.data } : { id, key: params.key },
             options,
           );
+        if (!lifecycle.hasSession()) throw new ArkyError("no_session", "A user action needs the visitor's session first");
         if (params.id !== undefined) {
           requireId(params.id, "user action");
-          await lifecycle.ensureVisitorSession();
           await post(params.id);
           return;
         }
-        await lifecycle.ensureVisitorSession();
         await runDurableCreate({
           key: flows.pendingKey("user-action", params.key),
           label: "user action",
@@ -1537,7 +1497,6 @@ export const createStorefrontApi = (
 
     experiments: {
       async use(params: UseExperimentParams, options?: RequestOptions): Promise<ExperimentUseResponse> {
-        await lifecycle.ensureVisitorSession();
         return httpClient.post<ExperimentUseResponse>(`${storefrontBase}/experiments/${segment(params.key)}/use`, undefined, options);
       },
     },

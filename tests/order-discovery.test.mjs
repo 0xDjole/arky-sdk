@@ -30,8 +30,8 @@ for (const scope of ["admin", "storefront"]) {
   test(`${scope} order discovery keeps combined filters, the chosen ordering and the opaque continuation`, async (context) => {
     const calls = recordFetch(context, (_call, count) => ({ items: [], cursor: count === 1 ? "order:+/=" : null }));
     const api = scope === "admin"
-      ? createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.order
-      : createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).eshop.order;
+      ? createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.order
+      : createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).eshop.order;
     const filters = scope === "admin" ? { tenant_id: TENANT_ID, identity_id: ids.user, company_id: ids.company, package_member_ids: [ids.packageMember], delivery_steps: ["ready", "sent"], ...shared } : shared;
     const first = await api.find(filters);
     assert.deepEqual(first, { items: [], cursor: "order:+/=" });
@@ -58,7 +58,7 @@ for (const scope of ["admin", "storefront"]) {
         assert.equal(call.query.identity_id, ids.user);
         assert.deepEqual(JSON.parse(call.query.package_member_ids), [ids.packageMember]);
         assert.equal("package_member_id" in call.query, false);
-        assert.equal(call.headers.get("authorization"), "Bearer arky_mt_ttttttttttttttttttttttttttttttttttttttttttA");
+        assert.equal(call.headers.get("authorization"), "Bearer arky_api_ttttttttttttttttttttttttttttttttttttttttttA");
       }
     }
   });
@@ -66,7 +66,7 @@ for (const scope of ["admin", "storefront"]) {
 
 test("storefront order reads go through the buyer's own routes and need the buyer's session", async (context) => {
   const calls = recordFetch(context, (call) => call.path.endsWith("/fulfillments") ? { items: [], cursor: null } : { id: ids.order });
-  const orders = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).eshop.order;
+  const orders = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).eshop.order;
   await orders.get({ id: ids.order });
   assert.deepEqual(await orders.findFulfillments({ order_id: ids.order }), { items: [], cursor: null });
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
@@ -78,7 +78,7 @@ test("storefront order reads go through the buyer's own routes and need the buye
 
 test("staff read Orders by ids alone, a branch's finished booking items not yet invoiced, and invoices of several Orders, by number or by document time", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
-  const admin = createAdmin({ apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.order;
+  const admin = createAdmin({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.order;
   const otherOrder = "4b6d8f0a-2c3e-4f5a-9b7c-1d3e5f7a9b2c";
   const branch = "5c7e9a1b-3d4f-4a6b-8c9d-2e4f6a8b0c3d";
   await admin.find({ tenant_id: TENANT_ID, ids: [ids.order, otherOrder] });
@@ -98,10 +98,10 @@ test("staff read Orders by ids alone, a branch's finished booking items not yet 
 test("staff read a booking line's reminder outcomes and the products an Order's lines name, and a buyer reads the same products under the Order token", async (context) => {
   const products = [{ type: "found", id: ids.product, key: "milkpal", blocks: [] }, { type: "gone", id: ids.variant }];
   const calls = recordFetch(context, (call) => call.path.endsWith("/reminders") ? [{ message_rule_id: ids.line, result: null, sent_at: null }] : products);
-  const admin = createAdmin({ apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.order;
+  const admin = createAdmin({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.order;
   await admin.findBookingReminders({ tenant_id: TENANT_ID, order_id: ids.order, order_booking_item_id: ids.line });
   assert.deepEqual(await admin.findProducts({ tenant_id: TENANT_ID, order_id: ids.order, ids: [ids.product, ids.variant] }), products);
-  const shop = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  const shop = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
   const token = factoryOrderToken;
   assert.deepEqual(await shop.eshop.order.findProducts({ order_id: ids.order, ids: [ids.product] }, { order_token: token }), products);
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [

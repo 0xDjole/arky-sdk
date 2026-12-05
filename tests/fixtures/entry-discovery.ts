@@ -1,7 +1,7 @@
 import { createAdmin, createStorefront, type Collection, type Entry, type StorefrontCollection, type StorefrontEntry, type EpochMilliseconds, type FindCollectionEntriesParams,
   type FindCollectionEntryPageParams, type FindEntriesByIdsParams, type FindEntriesParams, type UpdateEntryParams, type CreateEntryParams, type StorefrontFindCollectionEntriesParams,
   type StorefrontFindEntriesByIdsParams, type StorefrontFindEntriesParams, type StorefrontFindEntryBySlugParams, type StorefrontGetEntryByKeyParams, type StorefrontEntryFileLinkParams,
-  type PrintEntryParams, type EntryFileLinkParams, type PrivateFileLink, type PermissionAction, type MediaImageSize, type EntryStatus, type AuditAction, type Actor, type EntryEditableStatus, type EntryCreateStatus } from "../../dist/index.js";
+  type PrintEntryParams, type EntryFileLinkParams, type PrivateFileLink, type PermissionAction, type MediaImageSize, type EntryStatus, type AuditAction, type Actor, type EntryEditableStatus, type EntryCreateStatus } from "arky-sdk";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -20,7 +20,7 @@ const adminByIds: Promise<{ items: Entry[]; cursor: string | null }> = api.conte
 const adminByKey: Promise<Entry> = api.content.entry.getByKey({ tenant_id, collection_id: "collection", key: "guide" });
 const onePerson: Promise<{ items: Entry[]; cursor: string | null }> = api.content.collection.findEntries({ tenant_id, id: "collection", identity_id: "user", limit: 10 });
 const drafts: Promise<{ items: Entry[]; cursor: string | null }> = api.content.collection.findEntries({ tenant_id, id: "collection", status: "draft" });
-const storefront = createStorefront({ tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" }, { apiUrl: "https://entry.test", market: "market-contract", createVisitorIdentity: () => ({ identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }), createSessionId: () => "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14", createId: () => "5c0e7a92-3b14-4d68-9f2a-1e7c4b9d0a36", createOrderToken: () => `arky_ot_${"F".repeat(42)}A` });
+const storefront = createStorefront({ tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" }, { apiUrl: "https://entry.test", market: "market-contract", createSessionId: () => "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14", createId: () => "5c0e7a92-3b14-4d68-9f2a-1e7c4b9d0a36", createOrderToken: () => `arky_ot_${"F".repeat(42)}A` });
 const cursor: Promise<string | null> = storefront.content.entry.find(discovery).then((result) => result.cursor);
 const bySlug: Promise<StorefrontEntry> = storefront.content.entry.getBySlug({ collection_id: "collection", slug: "guide" });
 const byKey: Promise<StorefrontEntry> = storefront.content.entry.getByKey({ collection_id: "collection", key: "guide" });
@@ -92,7 +92,5 @@ export type EntryDiscoveryContracts = [
   Assert<Equal<Extract<AuditAction, { action: "entry_list_read" }>, never>>,
   Assert<Equal<Extract<AuditAction, { owner: unknown }>["action"], "note_created" | "note_updated" | "note_deleted" | "note_list_read">>,
   Assert<Equal<Extract<AuditAction, { action: "user_login_added" | "user_login_removed" }>, { action: "user_login_added"; identity_id: string } | { action: "user_login_removed"; identity_id: string }>>,
-  Assert<Equal<Extract<AuditAction, { action: "user_guardian_added" }>, { action: "user_guardian_added"; identity_id: string; guardian_identity_id: string }>>,
-  Assert<Equal<Extract<AuditAction, { action: "user_guardian_removed" }>, { action: "user_guardian_removed"; identity_id: string; guardian_identity_id: string }>>,
   Assert<Equal<Extract<AuditAction, { action: "user_link_added" | "user_link_removed" }>, never>>,
 ];

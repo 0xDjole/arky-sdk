@@ -29,9 +29,11 @@ import type {
   RepublikaSrpskaOnlineFiscalDevice,
   SetTenantLocationFiscalParams,
   TenantLocationFiscal,
-  StorefrontUserSignIn,
+  StorefrontSignIn,
   StorefrontSeller,
   PostalAddress,
+  Signup,
+  Pin,
 } from "arky-sdk";
 
 type Admin = ReturnType<typeof createAdmin>;
@@ -84,12 +86,14 @@ export type ConfigurationPages = [
 
 export type PublicSetup = [
   Assert<Equal<Awaited<ReturnType<Front["getSetup"]>>, StorefrontSetup>>,
-  Assert<Equal<keyof StorefrontSetup, "name" | "timezone" | "languages" | "payment_options" | "user_sign_in" | "seller" | "bot_check">>,
-  Assert<Equal<StorefrontSetup["user_sign_in"], StorefrontUserSignIn>>,
+  Assert<Equal<keyof StorefrontSetup, "key" | "network_id" | "timezone" | "languages" | "payment_options" | "sign_in" | "seller">>,
+  Assert<Equal<StorefrontSetup["sign_in"], StorefrontSignIn[]>>,
   Assert<Equal<StorefrontSetup["seller"], StorefrontSeller>>,
   Assert<Equal<StorefrontSeller, { type: "none" } | { type: "seller"; name: string; address: PostalAddress }>>,
   Assert<Equal<Extract<StorefrontSeller, { type: "seller" }>["address"]["country"], string>>,
-  Assert<Equal<StorefrontUserSignIn, { type: "tenant" } | { type: "network"; network_id: string } | { type: "tenant_and_network"; network_id: string }>>,
+  Assert<Equal<StorefrontSignIn, { type: "phone"; signup: Signup; pin: Pin } | { type: "email"; signup: Signup; pin: Pin }>>,
+  Assert<Equal<Signup, { type: "open" } | { type: "invited" }>>,
+  Assert<Equal<Pin, { type: "none" } | { type: "required" }>>,
   Assert<Equal<StorefrontSetup["languages"], string[]>>,
   Assert<Equal<StorefrontSetup["payment_options"], StorefrontPaymentOption[]>>,
   Assert<Missing<StorefrontPaymentOption, "configuration" | "status" | "tenant_id">>,

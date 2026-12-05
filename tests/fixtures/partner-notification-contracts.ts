@@ -5,7 +5,6 @@ import type {
   CartOffer,
   CartOfferStatus,
   CreateCartOfferParams,
-  User,
   EmailContact,
   EmailDeliveryReport,
   EpochMilliseconds,
@@ -51,16 +50,16 @@ export type PartnerNotificationContracts = [
   Assert<Equal<keyof OutgoingMessageSummary, keyof OutgoingMessage>>,
   Assert<Equal<OutgoingMessageType["type"], OutgoingMessageTypeName>>,
   Assert<Equal<OutgoingMessageTypeName,
-    | "user_sign_in_email" | "user_sign_in_phone" | "user_invite_email" | "user_invite_phone"
-    | "member_sign_in_email" | "member_invite_email" | "member_contact_code_phone" | "event_email" | "event_phone"
+    | "user_sign_in_email" | "user_sign_in_phone" | "user_invite_email" | "user_invite_phone" | "user_pin_locked_phone"
+    | "member_invite_email" | "event_email" | "event_phone"
     | "order_booking_item_reminder_email" | "order_booking_item_reminder_phone"
     | "order_booking_item_recall_email" | "order_booking_item_recall_phone"
     | "order_booking_item_after_visit_email" | "order_booking_item_after_visit_phone"
     | "order_created_resend_email" | "conversation_message_email" | "conversation_message_phone"
     | "broadcast_email" | "broadcast_phone" | "broadcast_test_email" | "message_rule_test_email" | "webhook"
-    | "network_member_sign_in_email" | "network_member_login_changed_email" | "network_member_contact_code_phone"
     | "network_user_code_email" | "network_user_code_phone" | "network_user_invite_email" | "network_user_invite_phone"
-    | "network_user_login_changed_email" | "network_user_login_changed_phone">>,
+    | "network_user_login_changed_email" | "network_user_login_changed_phone" | "network_user_pin_locked_phone"
+    | "network_identity_delegate_invite_email" | "network_identity_delegate_invite_phone" | "network_identity_delegate_changed_email" | "network_identity_delegate_changed_phone">>,
   Assert<Equal<Extract<OutgoingMessageType, { type: "member_invite_email" }>["email_address_id"], string>>,
   Assert<Equal<Extract<OutgoingMessageType, { type: "conversation_message_email" }>["email_address_id"], string>>,
   Assert<Equal<Extract<OutgoingMessageType, { type: "broadcast_test_email" }>, { type: "broadcast_test_email"; broadcast_id: string; email_address_id: string }>>,

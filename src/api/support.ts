@@ -562,7 +562,7 @@ export function createAdminSupportApi(apiConfig: ApiConfig) {
 
 function phonePostsQuery(params: FindPhonePostsParams) {
   return {
-    network_provider_id: requireId(params.network_provider_id, "network provider"),
+    provider_id: requireId(params.provider_id, "provider"),
     status: params.status,
     limit: params.limit,
     cursor: params.cursor,
@@ -570,14 +570,12 @@ function phonePostsQuery(params: FindPhonePostsParams) {
 }
 
 function callPostsQuery(params: FindCallPostsParams) {
-  const login =
-    params.tenant_provider_id !== undefined && params.network_provider_id === undefined
-      ? { tenant_provider_id: requireId(params.tenant_provider_id, "tenant provider") }
-      : params.network_provider_id !== undefined && params.tenant_provider_id === undefined
-        ? { network_provider_id: requireId(params.network_provider_id, "network provider") }
-        : null;
-  if (!login) throw new TypeError("Call posts are read for exactly one login: tenant_provider_id or network_provider_id");
-  return { ...login, status: params.status, limit: params.limit, cursor: params.cursor };
+  return {
+    provider_id: requireId(params.provider_id, "provider"),
+    status: params.status,
+    limit: params.limit,
+    cursor: params.cursor,
+  };
 }
 
 function callPostResolution(params: ResolveCallPostParams) {

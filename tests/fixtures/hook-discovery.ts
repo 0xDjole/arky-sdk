@@ -1,5 +1,5 @@
-import { createAdmin } from '../../dist/index.js';
-import type { MessageRule, TenantMessageRuleType, WebhookEvent } from '../../dist/index.js';
+import { createAdmin } from 'arky-sdk';
+import type { MessageRule, TenantMessageRuleType, WebhookEvent } from 'arky-sdk';
 
 type True<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;

@@ -8,7 +8,7 @@ const cardPayment = "8b3e6f21-4c97-4d0a-b5e2-1f7c9a3d6e84";
 const actor = { identity_id: ids.member, snapshot: { email: "desk@example.test", credential_type: { type: "session" } } };
 
 function admin() {
-  return createAdmin({ apiUrl: "https://desk.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: "https://desk.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 function saleReceipt() {

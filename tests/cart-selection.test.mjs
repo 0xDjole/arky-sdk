@@ -4,17 +4,18 @@ import { CartError, createStorefront } from "../dist/storefront.js";
 import {
   apiUrl,
   cartRecord,
-  emailSession,
+  authToken,
   fixedIdFactories,
   ids,
   otherStorefrontIdentity,
   storefrontIdentity,
   recordFetch,
-  sessionResult,
+  signedInMe,
   visitorSession,
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
 
+const authBase = `/v1/tenants/${ids.tenant}/auth`;
 const userBuyer = { type: "user" };
 const locationA = { type: "company_location", company_location_id: ids.companyLocation, purchase_order_number: null };
 const locationB = { ...locationA, company_location_id: ids.otherCompanyLocation };
@@ -25,7 +26,7 @@ const selectionPrefix = "arky:selected-cart:v3:";
 const tokenPrefix = "arky:cart-token:v1:";
 
 function client(storage, options = {}) {
-  return createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "bih", sessionStorage: storage, ...options });
+  return createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "bih", sessionStorage: storage, ...options });
 }
 
 function created(cart, token = `recovery-${cart.id}`) {
@@ -142,7 +143,7 @@ test("the selection belongs to the market and the tenant and sales channel it wa
   const calls = recordFetch(context, (call) => store.respond(call));
   await client(storage).eshop.cart.create({ id: ids.cart, buyer: userBuyer, package_id: ids.package });
   assert.equal(await client(storage, { market: "ita" }).eshop.cart.getCurrent({ buyer: userBuyer, package_id: ids.package }), null);
-  const otherStorefront = createStorefront(otherStorefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "bih", sessionStorage: storage });
+  const otherStorefront = createStorefront(otherStorefrontIdentity, { ...fixedIdFactories, apiUrl, market: "bih", sessionStorage: storage });
   assert.equal(await otherStorefront.eshop.cart.getCurrent({ buyer: userBuyer, package_id: ids.package }), null);
   assert.equal(calls.length, 1);
   assert.equal((await client(storage).eshop.cart.getCurrent({ buyer: userBuyer, package_id: ids.package })).id, ids.cart);
@@ -374,26 +375,22 @@ test("a visitor who signs in as an existing user lands on the cart the server me
       store.records.set(ids.cart, cart);
       return cart;
     }
-    if (call.path === "/v1/storefront/user/request-code") {
-      return { user: sessionResult().user, session: { id: ids.session, identity_id: ids.user }, code: { issued_at: 1, expires_at: 2 } };
-    }
-    if (call.path === "/v1/storefront/user/verify") {
+    if (call.path === `${authBase}/code`) return { session_id: call.body.session_id, code_expires_at: 2 };
+    if (call.path === `${authBase}/verify`) {
       store.records.set(ids.cart, { ...store.records.get(ids.cart), status: { type: "merged", target_cart_id: ids.otherCart } });
       store.records.set(ids.otherCart, target);
-      return sessionResult(ids.otherUser, emailSession(ids.otherUser, ids.otherSession));
+      return { type: "signed_in", token: authToken(ids.otherUser, call.body.session_id) };
     }
-    if (call.path === "/v1/storefront/user/logout") return new Response(null, { status: 204 });
-    if (call.path === "/v1/storefront/user/identify") {
-      return sessionResult(ids.thirdCart, visitorSession(ids.thirdCart, ids.credit));
-    }
+    if (call.path === "/v1/storefront/user/me") return signedInMe(ids.otherUser, ids.otherSession);
+    if (call.path === "/v1/auth/logout") return true;
     return store.respond(call);
   });
   const storefront = client(storage);
   await storefront.eshop.cart.create({ id: ids.cart, buyer: userBuyer, package_id: ids.package });
   await storefront.eshop.cart.addProduct({ id: ids.cart, expected_updated_at: 1, product: { id: ids.line, variant_id: ids.variant, quantity: 1, price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price } } });
-  await storefront.user.requestCode({ id: ids.form, contact: { type: "email", email: "buyer@example.test", language: "en" } });
+  await storefront.user.requestCode({ channel: { type: "email", email: "buyer@example.test", language: "en" } });
   await storefront.user.verify({ code: "123456" });
-  assert.equal(storefront.session.user.id, ids.otherUser);
+  assert.equal(storefront.session.identity_id, ids.otherUser);
   const signInLinks = storage.keys("arky:cart-sign-in:v1:");
   assert.equal(signInLinks.length, 1);
   assert.ok(signInLinks[0].endsWith(`:${ids.otherUser}`));
@@ -427,11 +424,13 @@ test("an explicit new cart after sign-in is kept instead of being replaced by a 
   const storage = visitorStorage(ids.user, ids.session);
   const store = carts();
   const calls = recordFetch(context, (call) => {
-    if (call.path === "/v1/storefront/user/verify") {
+    if (call.path === `${authBase}/code`) return { session_id: call.body.session_id, code_expires_at: 2 };
+    if (call.path === `${authBase}/verify`) {
       store.records.set(ids.cart, { ...store.records.get(ids.cart), status: { type: "merged", target_cart_id: ids.otherCart } });
       store.records.set(ids.otherCart, cartRecord({ id: ids.otherCart, identity_id: ids.otherUser }));
-      return sessionResult(ids.otherUser, emailSession(ids.otherUser, ids.otherSession));
+      return { type: "signed_in", token: authToken(ids.otherUser, call.body.session_id) };
     }
+    if (call.path === "/v1/storefront/user/me") return signedInMe(ids.otherUser, ids.otherSession);
     if (call.method === "POST" && call.path === "/v1/storefront/carts") {
       const cart = cartRecord({ id: call.body.id, identity_id: call.body.id === ids.cart ? ids.user : ids.otherUser });
       store.records.set(cart.id, cart);
@@ -441,6 +440,7 @@ test("an explicit new cart after sign-in is kept instead of being replaced by a 
   });
   const storefront = client(storage);
   await storefront.eshop.cart.create({ id: ids.cart, buyer: userBuyer, package_id: ids.package });
+  await storefront.user.requestCode({ channel: { type: "email", email: "buyer@example.test", language: "en" } });
   await storefront.user.verify({ code: "123456" });
   await storefront.eshop.cart.create({ id: ids.thirdCart, buyer: userBuyer, package_id: ids.package });
   const before = calls.length;
@@ -453,15 +453,18 @@ test("a merged guest cart is never followed into a cart the signed-in user does 
   const storage = visitorStorage(ids.user, ids.session);
   const store = carts();
   recordFetch(context, (call) => {
-    if (call.path === "/v1/storefront/user/verify") {
+    if (call.path === `${authBase}/code`) return { session_id: call.body.session_id, code_expires_at: 2 };
+    if (call.path === `${authBase}/verify`) {
       store.records.set(ids.cart, { ...store.records.get(ids.cart), status: { type: "merged", target_cart_id: ids.otherCart } });
       store.records.set(ids.otherCart, cartRecord({ id: ids.otherCart, identity_id: ids.thirdCart }));
-      return sessionResult(ids.otherUser, emailSession(ids.otherUser, ids.otherSession));
+      return { type: "signed_in", token: authToken(ids.otherUser, call.body.session_id) };
     }
+    if (call.path === "/v1/storefront/user/me") return signedInMe(ids.otherUser, ids.otherSession);
     return store.respond(call);
   });
   const storefront = client(storage);
   await storefront.eshop.cart.create({ id: ids.cart, buyer: userBuyer, package_id: ids.package });
+  await storefront.user.requestCode({ channel: { type: "email", email: "buyer@example.test", language: "en" } });
   await storefront.user.verify({ code: "123456" });
   assert.equal(await storefront.eshop.cart.getCurrent({ buyer: userBuyer, package_id: ids.package }), null);
   assert.deepEqual(storage.keys(selectionPrefix), []);
@@ -470,7 +473,7 @@ test("a merged guest cart is never followed into a cart the signed-in user does 
 
 test("a reordered cart is built in the package the reorder names, becomes its selection and survives a reload", async (context) => {
   const storage = visitorStorage();
-  const reordered = cartRecord({ id: ids.otherCart, package_id: ids.otherPackage, origin: { type: "reorder", user_session_id: ids.session, order_id: ids.order } });
+  const reordered = cartRecord({ id: ids.otherCart, package_id: ids.otherPackage, origin: { type: "reorder", session_id: ids.session, order_id: ids.order } });
   const leftOut = [{ order_line_item_id: ids.line, variant_id: ids.variant, quantity: 1 }];
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/storefront/carts/reorder") return { cart: created(reordered, "reorder-token"), left_out: leftOut };
@@ -504,7 +507,7 @@ test("a reorder that answers another cart, another user's cart or a cart in anot
 
 test("selection needs request-local storage: a server-side client cannot create or reorder, and with no session reads no selection", async (context) => {
   const calls = recordFetch(context, () => { throw new Error("no request expected"); });
-  const serverSide = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, market: "bih" });
+  const serverSide = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "bih" });
   await assert.rejects(serverSide.eshop.cart.create({ id: ids.cart, buyer: userBuyer, package_id: ids.package }), /request-local sessionStorage/);
   await assert.rejects(serverSide.eshop.cart.reorder({ id: ids.cart, order_id: ids.order, buyer: userBuyer, package_id: ids.package }), /request-local sessionStorage/);
   assert.equal(await serverSide.eshop.cart.getCurrent({ package_id: ids.package }), null);

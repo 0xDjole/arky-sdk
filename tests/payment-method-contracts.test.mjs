@@ -15,7 +15,7 @@ const owners = [
 ];
 
 function surfaceApi(surface) {
-  if (surface === "admin") return createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.paymentMethod;
+  if (surface === "admin") return createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.paymentMethod;
   const make = surface === "initialized" ? initialize : createStorefront;
   return make(storefrontIdentity, { ...idFactories, apiUrl, sessionStorage: visitorStorage() }).eshop.paymentMethod;
 }

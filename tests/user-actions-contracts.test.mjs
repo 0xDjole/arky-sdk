@@ -57,9 +57,9 @@ test("Admin reads the typed User Action timeline with only the user filter and i
   const calls = recordFetch(context, (call) => call.path.endsWith("/actions")
     ? { items: actions, cursor: null }
     : { items: [], cursor: null });
-  const admin = createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const admin = createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const found = await admin.actions.find({ tenant_id: ids.tenant, identity_id: ids.user, limit: 20 });
-  await admin.users.find({ tenant_id: ids.tenant, has_user_action: true });
+  await admin.identities.find({ tenant_id: ids.tenant, has_user_action: true });
   assert.deepEqual(found, { items: actions, cursor: null });
   assert.deepEqual(found.items.map((action) => action.type.type), ["custom", "order_placed", "package_member_switched"]);
   assert.deepEqual(calls.map((call) => [call.method, call.href]), [
@@ -105,7 +105,7 @@ test("the server records commerce, support and package actions itself, so the st
 test("initialized storefront tracks an action with the visitor session and only its id, key and data, and page views are no action", async (context) => {
   browser();
   const calls = recordFetch(context, () => new Response(null, { status: 204 }));
-  const store = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, locale: "en", sessionStorage: visitorStorage() });
+  const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "en", sessionStorage: visitorStorage() });
   assert.equal(store.actions.pageView, undefined);
   await store.actions.track({ key: "product.view", data: { path: "/products/example" } });
   await store.actions.track({ key: "search" });
@@ -123,7 +123,7 @@ test("initialized storefront tracks an action with the visitor session and only 
 test("the storefront action client forwards no tenant, user or session field from the caller", async (context) => {
   browser();
   const calls = recordFetch(context, () => new Response(null, { status: 204 }));
-  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
   await storefront.actions.track({ key: "share", data: { channel: "email" }, tenant_id: ids.otherTenant, identity_id: ids.otherUser });
   assert.deepEqual(calls[0].body, { id: actionId, key: "share", data: { channel: "email" } });
 });
@@ -140,7 +140,7 @@ test("a tracked action names its id and a retry sends the same id", async (conte
     }
     return new Response(null, { status: 204 });
   });
-  const store = initialize(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, createVisitorIdentity: () => ({ identity_id: "3a7d9c15-6e24-4b80-9f1c-8d5e2a6b0c47", session_id: "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14" }), createSessionId: () => "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14", createId: () => picks[picked++], createOrderToken: () => `arky_ot_${"F".repeat(42)}A`, apiUrl, locale: "en", sessionStorage: visitorStorage() });
+  const store = initialize(storefrontIdentity, { createSessionId: () => "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14", createId: () => picks[picked++], createOrderToken: () => `arky_ot_${"F".repeat(42)}A`, apiUrl, locale: "en", sessionStorage: visitorStorage() });
   await assert.rejects(store.actions.track({ key: "share", data: { channel: "email" } }));
   assert.equal(storage.length, 1);
   await store.actions.track({ key: "share", data: { channel: "email" } });

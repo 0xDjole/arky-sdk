@@ -18,7 +18,8 @@ import type {
   ConnectCroatiaCisTenantProviderParams,
   ConnectElevenLabsTenantProviderParams,
   ConnectMonriTenantProviderParams,
-  ConnectNetworkTwilioTenantProviderParams,
+  ConnectSmsNameTenantProviderParams,
+  ConnectSmsNumberTenantProviderParams,
   ConnectOfsCloudTenantProviderParams,
   ConnectResendTenantProviderParams,
   ConnectStripeTenantProviderParams,
@@ -39,7 +40,6 @@ import type {
   ResendSetup,
   SaveStripeWebhookSecretParams,
   SetTenantProviderStatusParams,
-  SetTenantSmsSenderParams,
   SetUpTenantElevenLabsAgainParams,
   TenantNetworkLogin,
   TenantProvider,
@@ -135,16 +135,7 @@ export const createTenantProviderApi = (apiConfig: ApiConfig) => {
       requireId(params.id, "tenant provider");
       return apiConfig.httpClient.post<TenantProvider>(
         tenantPath(params.tenant_id, `${collection}/twilio`),
-        { id: params.id, account_sid: params.account_sid, auth_token: params.auth_token, sms_sender: params.sms_sender },
-        options,
-      );
-    },
-
-    connectNetworkTwilio(params: ConnectNetworkTwilioTenantProviderParams, options?: RequestOptions): Promise<TenantProvider> {
-      requireId(params.id, "tenant provider");
-      return apiConfig.httpClient.post<TenantProvider>(
-        tenantPath(params.tenant_id, `${collection}/network-twilio`),
-        { id: params.id, sms_sender: params.sms_sender },
+        { id: params.id, account_sid: params.account_sid, auth_token: params.auth_token },
         options,
       );
     },
@@ -153,7 +144,25 @@ export const createTenantProviderApi = (apiConfig: ApiConfig) => {
       requireId(params.id, "tenant provider");
       return apiConfig.httpClient.post<TenantProvider>(
         tenantPath(params.tenant_id, `${collection}/arky-twilio`),
-        { id: params.id, sms_sender: params.sms_sender },
+        { id: params.id },
+        options,
+      );
+    },
+
+    connectSmsNumber(params: ConnectSmsNumberTenantProviderParams, options?: RequestOptions): Promise<TenantProvider> {
+      requireId(params.id, "tenant provider");
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/sms-number`),
+        { id: params.id, provider_id: requireId(params.provider_id, "Twilio login"), number: params.number },
+        options,
+      );
+    },
+
+    connectSmsName(params: ConnectSmsNameTenantProviderParams, options?: RequestOptions): Promise<TenantProvider> {
+      requireId(params.id, "tenant provider");
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/sms-name`),
+        { id: params.id, provider_id: requireId(params.provider_id, "Twilio login"), name: params.name },
         options,
       );
     },
@@ -192,13 +201,6 @@ export const createTenantProviderApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    setSmsSender(params: SetTenantSmsSenderParams, options?: RequestOptions): Promise<TenantProvider> {
-      return apiConfig.httpClient.put<TenantProvider>(
-        `${tenantRecordPath(params.tenant_id, collection, params.id)}/sms-sender`,
-        { expected_updated_at: params.expected_updated_at, sms_sender: params.sms_sender },
-        options,
-      );
-    },
 
     connectStripe(params: ConnectStripeTenantProviderParams, options?: RequestOptions): Promise<TenantProvider> {
       requireId(params.id, "tenant provider");

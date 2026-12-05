@@ -1,7 +1,8 @@
 import type { createStorefront } from "arky-sdk/storefront";
 import type {
-  MemberActor,
+  Actor,
   Cart,
+  CheckoutSignIn,
   ChargeResolution,
   CheckoutAcceptance,
   EpochMilliseconds,
@@ -19,7 +20,7 @@ import type {
   StorefrontOrderCredit,
   StorefrontOrderCreditSource,
   StorefrontOrderCreditStatus,
-  StorefrontOrderPlacer,
+  StorefrontOrderSource,
   StorefrontOrderReceipt,
   StorefrontOrderReceiptDocument,
   StorefrontOrderReceiptType,
@@ -42,6 +43,7 @@ import type {
   RecordedRefundMethod,
   RecordedRefundSent,
   StripeCardPaymentStatus,
+  RenewalRecovery,
 } from "arky-sdk";
 
 type Assert<T extends true> = T;
@@ -84,11 +86,13 @@ export type StorefrontCopyContracts = [
   Assert<Equal<StorefrontOrderCreditStatus, { type: "active" } | { type: "voided"; voided_at: EpochMilliseconds }>>,
   Assert<Equal<Payment["payment_option_key"], string>>,
   Assert<Equal<StorefrontPayment["payment_option_key"], string>>,
-  Assert<Equal<StorefrontOrderPlacer, { type: "user"; identity_id: string } | { type: "guardian"; identity_id: string; guardian_identity_id: string } | { type: "member" }>>,
+  Assert<Equal<StorefrontOrderSource, { type: "storefront"; cart_id: string } | { type: "reorder"; cart_id: string; order_id: string } | { type: "staff"; cart_id: string } | { type: "assistant_call"; cart_id: string } | { type: "assistant_chat"; cart_id: string } | { type: "renewal"; recovery: RenewalRecovery | null }>>,
   Assert<Assignable<Cart, StorefrontCart>>,
   Assert<Assignable<Return, StorefrontReturn>>,
   Assert<Assignable<PaymentMethod, StorefrontPaymentMethod>>,
-  Assert<Assignable<CheckoutAcceptance, StorefrontCheckoutAcceptance>>,
+  Assert<Assignable<CheckoutAcceptance, Exclude<StorefrontCheckoutAcceptance, { type: "placed" }> | Omit<Extract<StorefrontCheckoutAcceptance, { type: "placed" }>, "sign_in">>>,
+  Assert<Equal<Extract<StorefrontCheckoutAcceptance, { type: "placed" }>["sign_in"], CheckoutSignIn>>,
+  Assert<Equal<Extract<CheckoutAcceptance, { type: "placed" }>["sign_in"], CheckoutSignIn>>,
   Assert<Equal<keyof StorefrontPayment, "id" | "tenant_id" | "order_id" | "payment_option_id" | "payment_option_key" | "money" | "type" | "holds" | "status" | "created_at" | "updated_at">>,
   Assert<Equal<keyof StorefrontPaymentHold, "id" | "opened_at" | "status">>,
   Assert<Missing<StorefrontRecordedPayment, "recorded_by" | "reference">>,
@@ -109,6 +113,6 @@ export type StorefrontCopyContracts = [
   Assert<Missing<StorefrontOrder, "placed_by">>,
   Assert<Missing<StorefrontReturn, "reviewed_by" | "actor">>,
   Assert<Equal<ResolvePaymentChargeParams["outcome"], ChargeResolution>>,
-  Assert<Equal<Extract<StripeCardPaymentStatus, { type: "confirmed_not_made" }>, { type: "confirmed_not_made"; by: MemberActor }>>,
+  Assert<Equal<Extract<StripeCardPaymentStatus, { type: "confirmed_not_made" }>, { type: "confirmed_not_made"; by: Actor }>>,
   Assert<Equal<Awaited<ReturnType<Storefront["eshop"]["order"]["get"]>>, StorefrontOrder>>,
 ];

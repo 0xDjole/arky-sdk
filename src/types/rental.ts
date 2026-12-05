@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { MemberActor, PostalAddress, SortDirection } from "./common";
+import type { Actor, PostalAddress, SortDirection } from "./common";
 import type { RentalIssueReplacement } from "./fulfillment";
 import type { ProductReference } from "./product";
 import type { ReturnStatus } from "./return";
@@ -15,7 +15,7 @@ export type RentalStatus =
   | {
       type: "ending_by_member";
       requested_at: EpochMilliseconds;
-      actor: MemberActor;
+      actor: Actor;
       reason: string;
       return_due_at: EpochMilliseconds | null;
     }
@@ -23,7 +23,7 @@ export type RentalStatus =
   | {
       type: "closed_after_member_ending";
       requested_at: EpochMilliseconds;
-      actor: MemberActor;
+      actor: Actor;
       reason: string;
       return_due_at: EpochMilliseconds | null;
       closed_at: EpochMilliseconds;

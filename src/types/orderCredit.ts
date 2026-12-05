@@ -1,11 +1,11 @@
 import type { EpochMilliseconds } from "./time";
-import type { MemberActor, Actor, Currency, SortDirection, UnitSpan } from "./common";
+import type { Actor, Currency, SortDirection, UnitSpan } from "./common";
 
 export type OrderCreditSource =
   | { type: "cancellation"; by: Actor }
-  | { type: "return"; return_id: string; actor: MemberActor }
-  | { type: "member"; actor: MemberActor; reason: string }
-  | { type: "add_on_taken_off"; actor: MemberActor; booked_add_on_id: string }
+  | { type: "return"; return_id: string; actor: Actor }
+  | { type: "member"; actor: Actor; reason: string }
+  | { type: "add_on_taken_off"; actor: Actor; booked_add_on_id: string }
   | { type: "system" };
 
 export type CreditTarget =
@@ -69,7 +69,7 @@ export interface OrderCreditAllocation {
 
 export type OrderCreditStatus =
   | { type: "active" }
-  | { type: "voided"; voided_at: EpochMilliseconds; actor: MemberActor; reason: string };
+  | { type: "voided"; voided_at: EpochMilliseconds; actor: Actor; reason: string };
 
 export interface OrderCredit {
   id: string;

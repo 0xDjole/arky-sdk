@@ -16,16 +16,16 @@ const tenantId = retained.tenant_id;
 const otherTenantId = "7d3b9f15-c2a6-4e80-9b4d-1a6e8c2f5d73";
 
 function client() {
-  return createAdmin({ apiUrl: baseUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
-test("an order read keeps its cart source, the placed snapshot and every line family as sent", async (context) => {
+test("an order read keeps its storefront source, the placed snapshot and every line family as sent", async (context) => {
   const calls = recordFetch(context, () => retained);
   const order = await client().eshop.order.get({ tenant_id: tenantId, id: retained.id });
   assert.deepEqual(order, retained);
-  assert.deepEqual(order.source, { type: "cart", cart_id: retained.source.cart_id, placed_by: retained.source.placed_by });
+  assert.deepEqual(order.source, { type: "storefront", cart_id: retained.source.cart_id, session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63", identity: { type: "existing_confirmed" } });
   assert.deepEqual(order.line_items.map((line) => line.type), ["product", "booking", "package"]);
-  assert.deepEqual(order.source.placed_by, { type: "user", identity_id: retained.identity_id, user_session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" });
+  assert.equal("placed_by" in order.source, false);
   assert.deepEqual(order.buyer, { type: "user" });
   const [product] = orderProductItems(order);
   const [booking] = orderBookingItems(order);
@@ -60,7 +60,12 @@ test("a company location order keeps its buyer, purchase order number, tax regis
     purchase_order_number: "PO-2026-7",
     tax_registrations: [{ country: "BA", region: null, identifier: "4200000000000" }],
   });
-  assert.deepEqual(order.source.placed_by, { type: "member", identity_id: ids.member, snapshot: { email: "staff@example.test", credential_type: "session" } });
+  assert.deepEqual(order.source, {
+    type: "staff",
+    cart_id: companyLocationOrder.source.cart_id,
+    actor: { type: "session", identity_id: ids.member, session_id: "3b5d7f91-2c4e-4a68-8b0d-6f1e3a5c7d92" },
+    identity: { type: "existing_unconfirmed" },
+  });
   assert.deepEqual(order.collection.approval, { type: "member", reason: "One-time Net30 for the location" });
   assert.equal("actor" in order.collection.approval, false);
   assert.equal("company_id" in order.buyer, false);

@@ -39,7 +39,7 @@ test("payment reads keep the Server's status, its invoice and a recorded payment
   const calls = recordFetch(context, () => returned.shift());
   const api = createAdmin({
     apiUrl: "https://financial.example.test",
-    memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA",
+    apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA",
   }).eshop.payment;
   const before = await api.get({ tenant_id: TENANT_ID, id: ids.payment });
   const after = await api.get({ tenant_id: TENANT_ID, id: ids.payment });
@@ -70,7 +70,7 @@ test("payment discovery keeps combined scope, status, ordering and opaque contin
   });
   const client = createAdmin({
     apiUrl: "https://financial.example.test",
-    memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA",
+    apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA",
   });
   const filter = {
     order_ids: [ids.order],
@@ -154,7 +154,7 @@ test("a list reads its Orders' financial summaries in one GET that names the Ord
   const calls = recordFetch(context, () => answer);
   const api = createAdmin({
     apiUrl: "https://financial.example.test",
-    memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA",
+    apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA",
   }).eshop.order;
   const request = { tenant_id: TENANT_ID, order_ids: orderIds };
   const original = structuredClone(request);
@@ -188,10 +188,6 @@ test("a buyer reads an order's payments on the storefront by the order and payme
     return Response.json([]);
   });
   const storefront = createStorefront({ tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" }, {
-    visitorIdentity: {
-      identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
-      session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63",
-    },
     ...fixedIdFactories,
     apiUrl: "https://financial.example.test",
     sessionStorage: visitorStorage(),
@@ -252,7 +248,6 @@ test("a buyer's copy of a recorded refund keeps how the money went back, on a se
     return Response.json(path.endsWith("/payments") ? [payment] : payment);
   });
   const storefront = createStorefront({ tenantId: ids.tenant, salesChannelId: ids.channel }, {
-    visitorIdentity: { identity_id: ids.user, session_id: ids.session },
     ...fixedIdFactories,
     apiUrl: "https://financial.example.test",
     sessionStorage: visitorStorage(),
@@ -279,7 +274,7 @@ test("financial list failures are errors, not empty pages or replacement money c
   });
   const client = createAdmin({
     apiUrl: "https://financial.example.test",
-    memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA",
+    apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA",
   });
   await assert.rejects(
     client.eshop.payment.find({ tenant_id: TENANT_ID }),
@@ -306,7 +301,7 @@ test("payment voids and whole-refund receipts carry only their existing identiti
   const calls = recordFetch(context, () => ({ id: ids.payment }));
   const api = createAdmin({
     apiUrl: "https://financial.example.test",
-    memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA",
+    apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA",
   }).eshop.payment;
   const refundId = "6e2a9d47-1b85-4c30-9f7e-2d4c8a1b5e93";
   const application = {
@@ -467,7 +462,7 @@ test("hold resolution names the retained hold and leaves recorded history intact
   const calls = recordFetch(context, () => payment);
   const api = createAdmin({
     apiUrl: "https://financial.example.test",
-    memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA",
+    apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA",
   }).eshop.payment;
   const request = {
     tenant_id: TENANT_ID,
@@ -509,7 +504,7 @@ test("hold resolution names the retained hold and leaves recorded history intact
 test("a buyer reads the payments of several of her Orders in one request, with no Order token", async (context) => {
   const answer = [{ order_id: ids.order, payments: [] }];
   const calls = recordFetch(context, () => answer);
-  const store = createStorefront({ tenantId: TENANT_ID, salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" }, { visitorIdentity: { identity_id: ids.user, session_id: ids.session }, ...fixedIdFactories, apiUrl: "https://financial.example.test", sessionStorage: visitorStorage() });
+  const store = createStorefront({ tenantId: TENANT_ID, salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" }, { ...fixedIdFactories, apiUrl: "https://financial.example.test", sessionStorage: visitorStorage() });
   assert.deepEqual(await store.eshop.order.findOrdersPayments({ order_ids: [ids.order, ids.otherOrder] }), answer);
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", "/v1/storefront/order-payments", { order_ids: JSON.stringify([ids.order, ids.otherOrder]) }],

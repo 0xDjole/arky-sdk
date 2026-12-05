@@ -13,7 +13,7 @@ const terms = { en: "Save this card for the tenant's agreed renewals." };
 const body = { id: optionId, key: "card", blocks: [], status: "active", saved_card_terms: terms };
 
 function admin() {
-  return createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 function requests(calls) {
@@ -109,7 +109,7 @@ test("pay, decline and expire each post to the tenant's own control with no body
     ["POST", `${base}/${ids.payment}/expire`, {}, null],
     ["POST", `${base}/payment%2Fone/pay`, {}, null],
   ]);
-  for (const call of calls) assert.equal(call.headers.get("authorization"), "Bearer arky_mt_ttttttttttttttttttttttttttttttttttttttttttA");
+  for (const call of calls) assert.equal(call.headers.get("authorization"), "Bearer arky_api_ttttttttttttttttttttttttttttttttttttttttttA");
   await assert.rejects(async () => payments.pay({ tenant_id: "shop", payment_id: ids.payment }), TypeError);
   assert.equal(calls.length, 4);
 });

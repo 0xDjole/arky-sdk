@@ -105,6 +105,8 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
 
     if (tokens?.access_token) {
       headers["Authorization"] = `Bearer ${tokens.access_token}`;
+      const actingFor = cfg.actAs?.() ?? null;
+      if (actingFor) headers["X-Arky-Act-As"] = actingFor;
     }
 
     const requestParams = cfg.storefrontMode

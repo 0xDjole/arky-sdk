@@ -27,19 +27,19 @@ test("a_token_client_reports_no_session_changes", async (context) => {
   const browser = Object.assign(new EventTarget(), { localStorage: storage });
   installGlobal(context, "window", browser);
   const calls = recordFetch(context, () => ({ id: ids.member }));
-  const memberToken = `arky_mt_${"a".repeat(42)}A`;
-  const client = createAdmin({ apiUrl, memberToken });
+  const apiToken = `arky_api_${"a".repeat(42)}A`;
+  const client = createAdmin({ apiUrl, apiToken });
   const sessions = [];
   const unsubscribe = client.onAuthStateChanged((session) => sessions.push(session));
   await Promise.resolve();
   storage.removeItem(storageKey);
   browser.dispatchEvent(Object.assign(new Event("storage"), { storageArea: storage, key: storageKey }));
   browser.dispatchEvent(Object.assign(new Event("arky-admin-session-changed"), { detail: storageKey }));
-  await client.member.getMe();
+  await client.me.getMe();
   assert.equal(client.session, null);
   assert.equal(client.isAuthenticated, true);
   assert.deepEqual(sessions, []);
-  assert.equal(calls[0].headers.get("authorization"), `Bearer ${memberToken}`);
+  assert.equal(calls[0].headers.get("authorization"), `Bearer ${apiToken}`);
   unsubscribe();
 });
 
@@ -77,8 +77,8 @@ test("per-call context is checked, refused on cart calls and refused by Admin", 
   assert.equal(calls.length, 1);
   assert.equal(calls[0].headers.get("x-arky-locale"), "it");
   assert.equal(calls[0].headers.get("authorization"), `Bearer ${visitorToken}`);
-  const admin = createAdmin({ apiUrl: apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
-  await assert.rejects(admin.member.getMe({ locale: "it" }), /storefront request option/);
+  const admin = createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  await assert.rejects(admin.me.getMe({ locale: "it" }), /storefront request option/);
   assert.equal(calls.length, 1);
 });
 
@@ -111,9 +111,9 @@ test("a_failed_storefront_logout_reports_unconfirmed", async (context) => {
     assert.deepEqual(await refused.user.logout(), { type: "unconfirmed", session_id: ids.session }, String(status));
     assert.equal(refused.session, null, String(status));
   }
-  answer = () => new Response(null, { status: 204 });
+  answer = () => true;
   const confirmed = storefront();
   assert.deepEqual(await confirmed.user.logout(), { type: "revoked", session_id: ids.session });
   assert.deepEqual(await confirmed.user.logout(), { type: "local_only" });
-  assert.deepEqual(calls.map((call) => call.path), Array(4).fill("/v1/storefront/user/logout"));
+  assert.deepEqual(calls.map((call) => call.path), Array(4).fill("/v1/auth/logout"));
 });

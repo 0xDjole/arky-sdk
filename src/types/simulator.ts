@@ -214,7 +214,6 @@ export type SimulatedAssistantTool =
   | "cancel"
   | "confirm-attendance"
   | "order"
-  | "record-sms-consent"
   | "confirm"
   | "request-callback"
   | "transfer";

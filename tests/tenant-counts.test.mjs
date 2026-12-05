@@ -7,7 +7,7 @@ const tenantId = "6d2b8f41-3a75-4c09-9e1d-7b5c2a8f0e36";
 const marketId = "1c8e4a97-5d23-4f60-b9a1-3e7d5c0b2f84";
 
 function admin() {
-  return createAdmin({ apiUrl: "https://counts.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: "https://counts.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 test("status counts read the named counts by status in one call", async (context) => {
@@ -22,7 +22,7 @@ test("status counts read the named counts by status in one call", async (context
           { segment: "cancelled", value: 0 },
         ],
       },
-      { type: "users_by_type", segments: [{ segment: "tenant_anonymous_user", value: 4 }, { segment: "tenant_user", value: 1 }] },
+      { type: "users_by_type", segments: [{ segment: "anonymous", value: 4 }, { segment: "verified", value: 1 }] },
     ],
   };
   const calls = recordFetch(context, () => answer);

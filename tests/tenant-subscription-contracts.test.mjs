@@ -13,7 +13,7 @@ const subscription = {
     plan_id: ids.plan,
     paid_until: 1_900_000_000_000,
     anchor: 1_897_000_000_000,
-    card: { type: "stripe", network_provider_id: ids.picked, stripe_customer_id: "cus_tenant", stripe_payment_method_id: "pm_tenant", brand: "visa", last4: "4242", exp_month: 12, exp_year: 2035 },
+    card: { type: "stripe", provider_id: ids.picked, stripe_customer_id: "cus_tenant", stripe_payment_method_id: "pm_tenant", brand: "visa", last4: "4242", exp_month: 12, exp_year: 2035 },
   },
   trial_used: false,
   created_at: 1,
@@ -37,7 +37,7 @@ class RecordingStorage {
 }
 
 function admin() {
-  return createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 test("changing a tenant plan sends its version and optional confirmed card setup, without keeping billing secrets in browser storage", async (context) => {
@@ -47,7 +47,7 @@ test("changing a tenant plan sends its version and optional confirmed card setup
   const calls = recordFetch(context, () => subscription);
   const api = admin().tenant.subscription;
   for (const removed of ["retainSelection", "recoverSelection", "pendingSelection", "select", "createPortalSession", "reactivate"]) assert.equal(removed in api, false, removed);
-  const card = { network_provider_id: ids.picked, setup_intent_id: "seti_confirmed" };
+  const card = { provider_id: ids.picked, setup_intent_id: "seti_confirmed" };
   const request = { tenant_id: tenantId, plan_id: ids.plan, expected_updated_at: 1, card };
   assert.deepEqual(await api.changePlan(request), subscription);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
@@ -92,12 +92,12 @@ test("subscription reads, a pending confirmation and ending a grant use the name
   const api = admin().tenant.subscription;
   assert.deepEqual(await api.get({ tenant_id: tenantId }), subscription);
   assert.deepEqual(await api.pendingPayment({ tenant_id: tenantId }), payment);
-  await api.endGrant({ tenant_id: tenantId, plan_id: ids.plan, card: { network_provider_id: ids.picked, setup_intent_id: "seti_confirmed" }, expected_updated_at: 2 });
+  await api.endGrant({ tenant_id: tenantId, plan_id: ids.plan, card: { provider_id: ids.picked, setup_intent_id: "seti_confirmed" }, expected_updated_at: 2 });
   await admin().tenant.usage.get({ tenant_id: tenantId });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["GET", `/v1/tenants/${tenantId}/subscription`, null],
     ["GET", `/v1/tenants/${tenantId}/subscription/payment`, null],
-    ["POST", `/v1/tenants/${tenantId}/subscription/end-grant`, { plan_id: ids.plan, card: { network_provider_id: ids.picked, setup_intent_id: "seti_confirmed" }, expected_updated_at: 2 }],
+    ["POST", `/v1/tenants/${tenantId}/subscription/end-grant`, { plan_id: ids.plan, card: { provider_id: ids.picked, setup_intent_id: "seti_confirmed" }, expected_updated_at: 2 }],
     ["GET", `/v1/tenants/${tenantId}/usage`, null],
   ]);
   for (const tenant_id of [undefined, "", "tenant-subscription", tenantId.toUpperCase()]) {
@@ -152,7 +152,7 @@ test("the tenant owner reports a plan payment the bank checked and lists the pla
     tenant_id: tenantId,
     purpose: { type: "renewal", plan_id: networkId, starts_at: 1, anchor: 1, months: 1 },
     money: { amount: 2900, currency: "eur" },
-    type: { type: "stripe", network_provider_id: providerId, stripe_customer_id: "cus_1", stripe_payment_method_id: "pm_1", status: { type: "action_reported", stripe_payment_intent_id: "pi_1", attempts: 1 } },
+    type: { type: "stripe", provider_id: providerId, stripe_customer_id: "cus_1", stripe_payment_method_id: "pm_1", status: { type: "action_reported", stripe_payment_intent_id: "pi_1", attempts: 1 } },
     waits_for_owner: true,
     created_at: 1,
     updated_at: 2,
@@ -164,15 +164,15 @@ test("the tenant owner reports a plan payment the bank checked and lists the pla
     const body = parsed.pathname.endsWith("/report") || parsed.pathname.endsWith("/settle") ? charge : { items: [charge], cursor: null };
     return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
   });
-  const admin = createAdmin({ apiUrl: "https://api.subscription.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const admin = createAdmin({ apiUrl: "https://api.subscription.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   assert.deepEqual(await admin.tenant.subscription.reportPayment({ tenant_id: tenantId, payment_intent_id: "pi_1" }), charge);
   await admin.tenant.subscription.findCharges({ tenant_id: tenantId, limit: 10 });
-  await admin.platform.tenantPlanCharge.find({ network_id: networkId, network_provider_id: providerId, limit: 20 });
+  await admin.platform.tenantPlanCharge.find({ network_id: networkId, provider_id: providerId, limit: 20 });
   await admin.platform.tenantPlanCharge.settle({ id: chargeId, tenant_id: tenantId, expected_updated_at: 2, outcome: { type: "refunded", stripe_refund_id: "re_1" } });
   assert.deepEqual(calls, [
     ["POST", `/v1/tenants/${tenantId}/subscription/payment/report`, {}, { payment_intent_id: "pi_1" }],
     ["GET", `/v1/tenants/${tenantId}/subscription/charges`, { limit: "10" }, null],
-    ["GET", "/v1/platform/tenant-plan-charges", { network_id: networkId, network_provider_id: providerId, limit: "20" }, null],
+    ["GET", "/v1/platform/tenant-plan-charges", { network_id: networkId, provider_id: providerId, limit: "20" }, null],
     ["POST", `/v1/platform/tenant-plan-charges/${chargeId}/settle`, {}, { tenant_id: tenantId, expected_updated_at: 2, outcome: { type: "refunded", stripe_refund_id: "re_1" } }],
   ]);
 });

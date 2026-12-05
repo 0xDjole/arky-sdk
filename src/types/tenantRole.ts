@@ -1,42 +1,36 @@
 import type { EpochMilliseconds } from "./time";
-import type { EmailContact, SortDirection } from "./common";
-import type { ListedMembershipUser, MemberSortField } from "./member";
+import type { SortDirection } from "./common";
 import type { Block } from "./block";
 import type { TenantType } from "./tenant";
-import type { DefaultPermission, RoleSecondFactor, TenantPermission } from "./permission";
+import type { RolePermission } from "./permission";
 
 export interface TenantRole {
   id: string;
   tenant_id: string;
   key: string;
-  permissions: TenantPermission[];
-  second_factor: RoleSecondFactor;
+  permissions: RolePermission[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface NetworkTenantRole {
+export interface NetworkRole {
   id: string;
   network_id: string;
   key: string;
-  permissions: TenantPermission[];
-  second_factor: RoleSecondFactor;
+  permissions: RolePermission[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface DefaultRole {
-  id: string;
-  tenant_id: string;
-  key: string;
-  permissions: DefaultPermission[];
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
-}
+export type RoleScope = { type: "network"; network_id: string } | { type: "tenant"; tenant_id: string };
+
+export type RoleSource = { type: "network_grant" } | { type: "tenant_grant" } | { type: "identity_roles" };
 
 export interface TenantRoleAccess {
   role_id: string;
-  permissions: TenantPermission[];
+  scope: RoleScope;
+  source: RoleSource;
+  permissions: RolePermission[];
 }
 
 export interface TenantAccess {
@@ -46,24 +40,42 @@ export interface TenantAccess {
 
 export type TenantAccessLocations = { type: "all" } | { type: "at_locations"; tenant_location_ids: string[] };
 
-export type TenantMembershipStatus =
-  | { type: "invited"; contact: EmailContact }
-  | { type: "owner_invited"; contact: EmailContact }
+export type IdentityRolesStatus =
+  | { type: "invited_identity"; identity_id: string }
+  | { type: "invited_email"; email: string; language: string }
+  | { type: "invited_phone"; number: string; language: string }
+  | { type: "invited_key_by_email"; key: string; email: string; language: string }
+  | { type: "invited_key_by_phone"; key: string; number: string; language: string }
   | { type: "active"; identity_id: string }
   | { type: "disabled"; identity_id: string };
 
-export type TenantMembershipEditableStatus = { type: "active" } | { type: "disabled" };
+export type IdentityRolesStatusTypeName = IdentityRolesStatus["type"];
 
-export interface TenantMembership {
+export type IdentityRolesInvite =
+  | { type: "identity"; identity_id: string }
+  | { type: "email"; email: string; language: string }
+  | { type: "phone"; number: string; language: string }
+  | { type: "key_by_email"; key: string; email: string; language: string }
+  | { type: "key_by_phone"; key: string; number: string; language: string };
+
+export type IdentityRolesEditableStatus = { type: "active" } | { type: "disabled" };
+
+export interface TenantIdentityRoles {
   id: string;
   tenant_id: string;
   role_ids: string[];
-  status: TenantMembershipStatus;
+  status: IdentityRolesStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface TenantAssistantMembership {
+export interface TenantIdentityRolesWithTenant extends TenantIdentityRoles {
+  tenant_key: string;
+  tenant_type: TenantType;
+  access: TenantAccess;
+}
+
+export interface AssistantIdentityRoles {
   id: string;
   tenant_id: string;
   assistant_id: string;
@@ -72,47 +84,55 @@ export interface TenantAssistantMembership {
   updated_at: EpochMilliseconds;
 }
 
-export interface TenantMembershipWithTenantName extends TenantMembership {
-  tenant_name: string;
-  tenant_type: TenantType;
-  access: TenantAccess;
+export interface PlatformAdminIdentityRoles {
+  id: string;
+  role_ids: string[];
+  status: IdentityRolesStatus;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
 }
 
-export interface TenantMemberProfile {
+export interface ListedIdentity {
+  id: string;
+  email: string | null;
+  number: string | null;
+  blocks: Block[];
+}
+
+export interface ListedTenantIdentityRoles {
+  user: ListedIdentity | null;
+  membership: TenantIdentityRoles;
+}
+
+export interface IdentityProfile {
   identity_id: string;
   blocks: Block[];
 }
 
-export interface FindTenantMemberDirectoryParams {
+export interface FindTenantIdentityDirectoryParams {
   tenant_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface FindTenantMemberSessionsParams {
+export interface FindTenantIdentitySessionsParams {
   tenant_id: string;
   id: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface RevokeTenantMemberSessionParams {
+export interface RevokeTenantIdentitySessionParams {
   tenant_id: string;
   id: string;
   session_id: string;
-}
-
-export interface ListedTenantMembership {
-  user: ListedMembershipUser | null;
-  membership: TenantMembership;
 }
 
 export interface CreateTenantRoleParams {
   tenant_id: string;
   id: string;
   key: string;
-  permissions: TenantPermission[];
-  second_factor: RoleSecondFactor;
+  permissions: RolePermission[];
 }
 
 export interface GetTenantRoleParams {
@@ -125,8 +145,7 @@ export interface UpdateTenantRoleParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
-  permissions: TenantPermission[];
-  second_factor: RoleSecondFactor;
+  permissions: RolePermission[];
 }
 
 export interface DeleteTenantRoleParams {
@@ -141,124 +160,138 @@ export interface FindTenantRolesParams {
   cursor?: string | null;
 }
 
-export interface FindNetworkTenantRolesOfTenantParams {
+export interface FindNetworkRolesOfTenantParams {
   tenant_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface GetDefaultRoleParams {
-  tenant_id: string;
-}
-
-export interface CreateDefaultRoleParams {
-  tenant_id: string;
-  id: string;
-  key: string;
-  permissions: DefaultPermission[];
-}
-
-export interface UpdateDefaultRoleParams {
-  tenant_id: string;
-  expected_updated_at: EpochMilliseconds;
-  key: string;
-  permissions: DefaultPermission[];
-}
-
-export interface DeleteDefaultRoleParams {
-  tenant_id: string;
-  expected_updated_at: EpochMilliseconds;
-}
-
-export interface FindTenantAssistantMembershipsParams {
+export interface FindAssistantIdentityRolesParams {
   tenant_id: string;
   assistant_id?: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface GetTenantAssistantMembershipParams {
+export interface GetAssistantIdentityRolesParams {
   tenant_id: string;
   id: string;
 }
 
-export interface CreateTenantAssistantMembershipParams {
+export interface CreateAssistantIdentityRolesParams {
   tenant_id: string;
   id: string;
   assistant_id: string;
   role_ids: string[];
 }
 
-export interface UpdateTenantAssistantMembershipParams {
+export interface UpdateAssistantIdentityRolesParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   role_ids: string[];
 }
 
-export interface DeleteTenantAssistantMembershipParams {
+export interface DeleteAssistantIdentityRolesParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface InviteTenantMemberParams {
+export interface InviteTenantIdentityRolesParams {
   tenant_id: string;
   id: string;
-  contact: EmailContact;
+  invite: IdentityRolesInvite;
   role_ids: string[];
 }
 
-export interface ResendTenantInviteParams {
+export interface ResendTenantIdentityRolesInviteParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface DeleteTenantMemberParams {
+export interface DeleteTenantIdentityRolesParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface UpdateTenantMemberRolesParams {
+export interface UpdateTenantIdentityRolesParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   role_ids: string[];
 }
 
-export interface ChangeTenantMemberStatusParams {
+export interface ChangeTenantIdentityRolesStatusParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  status: TenantMembershipEditableStatus;
+  status: IdentityRolesEditableStatus;
 }
 
 export interface AcceptTenantInviteParams {
   tenant_id: string;
+  id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export type TenantMemberSearchStatus = "active" | "disabled" | "invited";
+export type IdentityRolesSearchStatus = "active" | "disabled" | "invited";
 
-export interface FindTenantMembersParams {
+export type IdentityRolesSortField = "email";
+
+export interface FindTenantIdentityRolesParams {
   tenant_id: string;
   query?: string;
   role_id?: string;
-  status?: TenantMemberSearchStatus;
+  status?: IdentityRolesSearchStatus;
   identity_id?: string;
-  sort_field?: MemberSortField;
+  sort_field?: IdentityRolesSortField;
   sort_direction?: SortDirection;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface FindOwnTenantMembershipsParams {
+export interface FindOwnTenantIdentityRolesParams {
   limit?: number;
   cursor?: string | null;
 }
 
-export interface GetOwnTenantMembershipParams {
+export interface GetOwnTenantIdentityRolesParams {
   tenant_id: string;
+}
+
+export interface FindPlatformAdminsParams {
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface AddPlatformAdminParams {
+  id: string;
+  email: string;
+  language: string;
+}
+
+export interface InvitePlatformAdminParams {
+  id: string;
+  invite: IdentityRolesInvite;
+}
+
+export interface AcceptPlatformAdminInviteParams {
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+}
+
+export interface BlockPlatformIdentityParams {
+  identity_id: string;
+  reason: string;
+}
+
+export interface UnblockPlatformIdentityParams {
+  identity_id: string;
+}
+
+export interface GetPlatformIdentityStatusParams {
+  identity_id: string;
 }

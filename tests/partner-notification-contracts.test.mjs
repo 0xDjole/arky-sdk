@@ -9,7 +9,7 @@ const notificationId = "d65211c1-743f-45fb-ab24-07221b1e3a7c";
 const ruleId = "41d550d0-387b-4f24-b17a-87992ebcb3f9";
 
 function admin() {
-  return createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 test("a staff offer is made from the reviewed quote for the buyer's contact, sent with its expiry and note and withdrawn by version", async (context) => {
@@ -26,7 +26,7 @@ test("a staff offer is made from the reviewed quote for the buyer's contact, sen
     ["POST", `${base}/offer/withdraw`, { expected_updated_at: 125 }],
   ]);
   for (const removed of ["reviewFirstOrderTerms", "sealFirstOrderTerms", "withdrawFirstOrderTerms"]) assert.equal(removed in admin().eshop.cart, false, removed);
-  assert.equal("repeat" in createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl }).eshop.cart, false);
+  assert.equal("repeat" in createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl }).eshop.cart, false);
 });
 
 test("staff see an offer's codes-only quote before making it, with the cart version and the offer language", async (context) => {
@@ -46,8 +46,8 @@ test("staff see an offer's codes-only quote before making it, with the cart vers
 });
 
 test("staff email matching is explicit merge and never reserve", () => {
-  assert.equal("resolveOrReserveEmail" in admin().users, false);
-  assert.equal(typeof admin().users.merge, "function");
+  assert.equal("resolveOrReserveEmail" in admin().identities, false);
+  assert.equal(typeof admin().identities.merge, "function");
 });
 
 test("message history and a message rule preview send only their own fields, and a queued message has no stop", async (context) => {
@@ -83,7 +83,7 @@ test("minimum progress is read for exactly one user, company or company location
   assert.equal(read.state.current.month, "2026-11");
   assert.deepEqual(read.state.history.map((entry) => entry.month), ["2026-10"]);
   assert.equal("year" in read.state.current, false);
-  const shop = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  const shop = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
   assert.deepEqual(await shop.eshop.minimumProgress.get({ company_id: ids.company }), companyProgress);
   assert.deepEqual(await shop.eshop.minimumProgress.get({ company_location_id: ids.companyLocation }), locationProgress);
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [

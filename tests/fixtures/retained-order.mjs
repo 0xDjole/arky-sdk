@@ -1,4 +1,4 @@
-import { epochMilliseconds } from "../../dist/index.js";
+import { epochMilliseconds } from "arky-sdk";
 
 const placedAt = epochMilliseconds(1788870000000);
 const bookingFrom = epochMilliseconds(1788900000000);
@@ -34,9 +34,10 @@ export const retainedOrder = {
   number: "1001",
   tenant_id: "e4c8a2f6-1b73-4d95-a0e7-5f2c9b6d3a18",
   source: {
-    type: "cart",
+    type: "storefront",
     cart_id: "9f1b6e23-e2ea-4ab9-a1b7-eaaf550ddf41",
-    placed_by: { type: "user", identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", user_session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" },
+    session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63",
+    identity: { type: "existing_confirmed" },
   },
   identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
   contact: { email: { email: "ana@example.test", language: "en" }, first_name: "Ana", last_name: "Buyer", phone: null },
@@ -136,9 +137,10 @@ export const companyLocationOrder = {
   id: "c7d4b584-c4c3-4bfd-9c16-9d2c359e10d9",
   number: "1002",
   source: {
-    type: "cart",
+    type: "staff",
     cart_id: "9f1b6e23-e2ea-4ab9-a1b7-eaaf550ddf41",
-    placed_by: { type: "member", identity_id: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f", snapshot: { email: "staff@example.test", credential_type: "session" } },
+    actor: { type: "session", identity_id: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f", session_id: "3b5d7f91-2c4e-4a68-8b0d-6f1e3a5c7d92" },
+    identity: { type: "existing_unconfirmed" },
   },
   buyer: {
     type: "company_location",

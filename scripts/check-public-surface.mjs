@@ -532,10 +532,10 @@ requirePattern("api/platform.ts", /\/v1\/members\/me\/platform-admin/, "platform
 requirePattern("index.ts", /"X-Arky-Tenant-Id":\s*tenantId/, "storefront requests name their tenant");
 requirePattern("index.ts", /"X-Arky-Sales-Channel-Id":\s*salesChannelId/, "storefront requests name their sales channel");
 requirePattern("index.ts", /"X-Arky-Locale"/, "storefront requests name their language");
-requirePattern("api/storefront.ts", /export interface RequestUserCodeRequest\s*\{\s*id:\s*string;\s*contact:\s*LoginContact;\s*\}/,
-  "a sign-in code request requires id and the email or phone contact");
-requirePattern("api/storefront.ts", /\/user\/request-code`,\s*\{\s*id:\s*params\.id,\s*contact:\s*params\.contact\s*\}/,
-  "a sign-in code request posts the caller's id and its email or phone contact with its explicit language");
+requirePattern("api/storefront.ts", /export interface RequestSignInCodeRequest\s*\{\s*session_id:\s*string;\s*channel:\s*ChallengeChannel;\s*\}/,
+  "a sign-in code request names the app's session id and the email or phone channel");
+requirePattern("api/storefront.ts", /`\$\{authBase\}\/code`,\s*\{\s*session_id:\s*requireId\(params\.session_id, "sign-in session"\),\s*channel:\s*params\.channel\s*\}/,
+  "a sign-in code request posts the app's session id and the channel with its explicit language to the tenant's auth route");
 forbidPattern("api/storefront.ts", /\bbot_check_token\b/, "user sign-in uses the server's request admission without a bot-check field");
 forbidPattern("types/market.ts", /export interface CreateStorefrontKeyParams\s*\{[^}]*publishable_key/,
   "Arky generates the publishable key; the create carries none");
@@ -545,9 +545,9 @@ requirePattern("api/tenant.ts", /tenantPath\(params\.tenant_id, "usage"\)/, "the
 requirePattern("api/tenant.ts", /"subscription\/end-grant"/, "platform administrators end a granted plan");
 requirePattern("api/order.ts", /attended: "attend"/, "staff mark a booking attended through its attend route");
 requirePattern("api/fulfillment.ts", /\/cash-collections`/, "a pickup clerk records collected cash on the fulfillment job");
-requirePattern("api/storefront.ts", /\/user\/me\/contacts\/unsubscribe`,\s*\{\s*address:\s*params\.address\s*\}/, "a user unsubscribes one of their own contacts on the storefront by its address");
-requirePattern("networkUser.ts", /\/v1\/networks\/\$\{segment\(networkId\)\}\/user`/, "the network user sign-in lives under its network's user routes");
-requirePattern("services/storefrontSessions.ts", /value\.access_token\.startsWith\("user_tenant_key_"\)/, "a stored tenant key carries its user_tenant_key_ token");
+requirePattern("api/storefront.ts", /\/user\/me\/contacts\/unsubscribe`,\s*\{\s*address:\s*params\.channel\s*\}/, "a user unsubscribes one of their own channels on the storefront by its address");
+requirePattern("networkIdentity.ts", /const authBase = `\/v1\/networks\/\$\{segment\(networkId\)\}\/auth`/, "the network sign-in lives under its network's auth routes");
+requirePattern("services/storefrontSessions.ts", /\{ type: "network"; session_id: string; identity_id: string; identity: OwnIdentity \| null \}/, "a storefront carrying the network sign-in keeps the session's identity, never its tokens");
 requirePattern("api/storefront.ts", /\/promotions\/\$\{segment\(params\.id\)\}`/, "a storefront reads a promotion's key and blocks by id");
 requirePattern("api/tenantProvider.ts", /replaceResendKey\(/, "a tenant replaces its Resend key on the same provider");
 requirePattern("api/support.ts", /\/chat-visibility`/, "staff show or hide a received email in the chat");

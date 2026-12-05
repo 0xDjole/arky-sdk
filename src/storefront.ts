@@ -1,6 +1,6 @@
 export {
   createStorefront,
-  resolveStorefront,
+  getStorefrontTenantByKey,
   initialize,
   CheckoutFlowError,
   COMMON_USER_ACTION_KEYS,
@@ -54,17 +54,17 @@ export {
 export type {
   StorefrontClient,
   StorefrontContext,
-  StorefrontUserSession,
+  StorefrontSession,
   StorefrontLogoutResult,
   StorefrontOptions,
   StorefrontIdentity,
   StorefrontSessionStorage,
   AuthStateListener,
   CommonUserActionKey,
-  IdentifyUserParams,
+  AnonymousAction,
+  EnterStorefrontSignInPinParams,
   OrderFromLink,
   OrderFromLinkParams,
-  RefreshUserSessionParams,
   DurableRequestErrorCode,
   PageRead,
   PaginateOptions,
@@ -72,11 +72,11 @@ export type {
   PaymentOutcome,
   PaymentRefundView,
   PaymentSimulation,
-  RequestUserCodeParams,
+  RequestStorefrontSignInCodeParams,
   SimulatePaymentOptions,
   SimulatePaymentParams,
   StorefrontCheckoutCartRequest,
-  VerifyUserCodeParams,
+  VerifyStorefrontSignInCodeParams,
   BlockReferences,
 } from "./index";
 export type * from "./types";
@@ -101,7 +101,7 @@ export {
   MonriCheckoutError,
 } from "./types";
 export type * from "./storefrontStore";
-export { createNetworkUser } from "./networkUser";
-export type { NetworkUserClient } from "./networkUser";
+export { createNetworkIdentity } from "./networkIdentity";
+export type { NetworkIdentityClient } from "./networkIdentity";
 export { toE164 } from "./utils/phone";
 export type { E164Conversion, E164Refusal } from "./utils/phone";

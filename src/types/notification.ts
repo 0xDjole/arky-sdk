@@ -1,5 +1,4 @@
 import type { Days, Duration, EpochMilliseconds } from "./time";
-import type { ProviderLogin } from "./common";
 import type { ProviderEventResolution, ProviderEventStatusName } from "./payment";
 import type { WebhookEvent } from "./webhook";
 
@@ -16,6 +15,15 @@ export type OutgoingMessageType =
     }
   | { type: "user_invite_email"; message_rule_id: string; email_address_id: string }
   | {
+      type: "user_pin_locked_phone";
+      message_rule_id: string;
+      tenant_id: string;
+      identity_id: string;
+      language: string;
+      tried: OutgoingPhoneTried[];
+      next: OutgoingPhoneLogin[];
+    }
+  | {
       type: "user_invite_phone";
       message_rule_id: string;
       tenant_id: string;
@@ -24,17 +32,7 @@ export type OutgoingMessageType =
       tried: OutgoingPhoneTried[];
       next: OutgoingPhoneLogin[];
     }
-  | { type: "member_sign_in_email"; message_rule_id: string; email_address_id: string }
   | { type: "member_invite_email"; message_rule_id: string; email_address_id: string }
-  | {
-      type: "member_contact_code_phone";
-      message_rule_id: string;
-      tenant_id: string;
-      identity_id: string;
-      language: string;
-      tried: OutgoingPhoneTried[];
-      next: OutgoingPhoneLogin[];
-    }
   | { type: "event_email"; message_rule_id: string; email_address_id: string; event_id: string }
   | {
       type: "event_phone";
@@ -125,22 +123,7 @@ export type OutgoingMessageType =
   | { type: "broadcast_test_email"; broadcast_id: string; email_address_id: string }
   | { type: "message_rule_test_email"; message_rule_id: string; email_address_id: string }
   | { type: "webhook"; tenant_id: string; message_rule_id: string; event_id: string; event_type: string }
-  | { type: "network_member_sign_in_email"; network_id: string; message_rule_id: string; network_provider_id: string }
-  | {
-      type: "network_member_login_changed_email";
-      network_id: string;
-      message_rule_id: string;
-      network_provider_id: string;
-    }
-  | {
-      type: "network_member_contact_code_phone";
-      network_id: string;
-      message_rule_id: string;
-      language: string;
-      tried: OutgoingPhoneTried[];
-      next: OutgoingPhoneLogin[];
-    }
-  | { type: "network_user_code_email"; network_id: string; message_rule_id: string; network_provider_id: string }
+  | { type: "network_user_code_email"; network_id: string; message_rule_id: string; provider_id: string }
   | {
       type: "network_user_code_phone";
       network_id: string;
@@ -149,7 +132,7 @@ export type OutgoingMessageType =
       tried: OutgoingPhoneTried[];
       next: OutgoingPhoneLogin[];
     }
-  | { type: "network_user_invite_email"; network_id: string; message_rule_id: string; network_provider_id: string }
+  | { type: "network_user_invite_email"; network_id: string; message_rule_id: string; provider_id: string }
   | {
       type: "network_user_invite_phone";
       network_id: string;
@@ -162,10 +145,36 @@ export type OutgoingMessageType =
       type: "network_user_login_changed_email";
       network_id: string;
       message_rule_id: string;
-      network_provider_id: string;
+      provider_id: string;
     }
   | {
       type: "network_user_login_changed_phone";
+      network_id: string;
+      message_rule_id: string;
+      language: string;
+      tried: OutgoingPhoneTried[];
+      next: OutgoingPhoneLogin[];
+    }
+  | {
+      type: "network_user_pin_locked_phone";
+      network_id: string;
+      message_rule_id: string;
+      language: string;
+      tried: OutgoingPhoneTried[];
+      next: OutgoingPhoneLogin[];
+    }
+  | { type: "network_identity_delegate_invite_email"; network_id: string; message_rule_id: string; provider_id: string }
+  | {
+      type: "network_identity_delegate_invite_phone";
+      network_id: string;
+      message_rule_id: string;
+      language: string;
+      tried: OutgoingPhoneTried[];
+      next: OutgoingPhoneLogin[];
+    }
+  | { type: "network_identity_delegate_changed_email"; network_id: string; message_rule_id: string; provider_id: string }
+  | {
+      type: "network_identity_delegate_changed_phone";
       network_id: string;
       message_rule_id: string;
       language: string;
@@ -181,10 +190,10 @@ export interface OutgoingEmailRecovery {
 }
 
 export type OutgoingPhoneLogin =
-  | { type: "viber"; network_provider_id: string }
-  | { type: "whats_app"; network_provider_id: string }
-  | { type: "tenant_sms"; tenant_provider_id: string }
-  | { type: "network_sms"; network_provider_id: string };
+  | { type: "viber"; provider_id: string }
+  | { type: "whats_app"; provider_id: string }
+  | { type: "tenant_sms"; provider_id: string }
+  | { type: "network_sms"; provider_id: string };
 
 export interface OutgoingPhoneTried {
   login: OutgoingPhoneLogin;
@@ -198,7 +207,6 @@ export type PhoneDelivery =
   | { type: "failed"; code: string; at: EpochMilliseconds };
 
 export type PhoneNotSentReason =
-  | { type: "no_consent" }
   | { type: "suppressed" }
   | { type: "no_text" }
   | { type: "render_failed" }
@@ -358,9 +366,12 @@ export type MessageRuleType =
   | { type: "user_verification_email"; tenant_id: string; email: MessageRuleEmail }
   | { type: "user_login_changed_email"; tenant_id: string; email: MessageRuleEmail }
   | { type: "user_login_changed_phone"; tenant_id: string; content: Record<string, PhoneContent> }
-  | { type: "member_sign_in_email"; tenant_id: string; email: MessageRuleEmail }
+  | { type: "user_pin_locked_phone"; tenant_id: string; content: Record<string, PhoneContent> }
+  | { type: "identity_delegate_invite_email"; tenant_id: string; email: MessageRuleEmail }
+  | { type: "identity_delegate_invite_phone"; tenant_id: string; content: Record<string, PhoneContent> }
+  | { type: "identity_delegate_changed_email"; tenant_id: string; email: MessageRuleEmail }
+  | { type: "identity_delegate_changed_phone"; tenant_id: string; content: Record<string, PhoneContent> }
   | { type: "member_invite_email"; tenant_id: string; email: MessageRuleEmail }
-  | { type: "member_contact_code_phone"; tenant_id: string; content: Record<string, PhoneContent> }
   | { type: "company_membership_invite_email"; tenant_id: string; email: MessageRuleEmail }
   | { type: "company_membership_access_notice_email"; tenant_id: string; email: MessageRuleEmail }
   | { type: "offer_sent_email"; tenant_id: string; email: MessageRuleEmail }
@@ -590,15 +601,17 @@ export type MessageRuleType =
       headers: Record<string, string>;
       secret: string;
     }
-  | { type: "network_member_sign_in_email"; network_id: string; email: MessageRuleNetworkEmail }
-  | { type: "network_member_login_changed_email"; network_id: string; email: MessageRuleNetworkEmail }
-  | { type: "network_member_contact_code_phone"; network_id: string; content: Record<string, PhoneContent> }
   | { type: "network_user_code_email"; network_id: string; email: MessageRuleNetworkEmail }
   | { type: "network_user_code_phone"; network_id: string; content: Record<string, PhoneContent> }
   | { type: "network_user_invite_email"; network_id: string; email: MessageRuleNetworkEmail }
   | { type: "network_user_invite_phone"; network_id: string; content: Record<string, PhoneContent> }
   | { type: "network_user_login_changed_email"; network_id: string; email: MessageRuleNetworkEmail }
-  | { type: "network_user_login_changed_phone"; network_id: string; content: Record<string, PhoneContent> };
+  | { type: "network_user_login_changed_phone"; network_id: string; content: Record<string, PhoneContent> }
+  | { type: "network_user_pin_locked_phone"; network_id: string; content: Record<string, PhoneContent> }
+  | { type: "network_identity_delegate_invite_email"; network_id: string; email: MessageRuleNetworkEmail }
+  | { type: "network_identity_delegate_invite_phone"; network_id: string; content: Record<string, PhoneContent> }
+  | { type: "network_identity_delegate_changed_email"; network_id: string; email: MessageRuleNetworkEmail }
+  | { type: "network_identity_delegate_changed_phone"; network_id: string; content: Record<string, PhoneContent> };
 
 export type MessageRuleTypeName = MessageRuleType["type"];
 
@@ -667,7 +680,7 @@ export type MessageRuleRefusalCode =
   | "MESSAGE_RULE.WRONG_SUPPORT_OPERATION"
   | "MESSAGE_RULE.WRONG_TYPE";
 
-export type ReminderSkipReason = "no_contact" | "no_consent" | "suppressed" | "not_set_up" | "expired";
+export type ReminderSkipReason = "no_contact" | "suppressed" | "not_set_up" | "expired";
 
 export type ReminderResult =
   | { type: "sent"; outgoing_message_ids: string[] }
@@ -705,12 +718,9 @@ export interface EmailLayoutSummary {
 export interface EmailAddress {
   id: string;
   tenant_id: string;
-  tenant_provider_id: string;
-  login: ProviderLogin;
+  provider_id: string;
   email: string;
 }
-
-export type ProviderLoginInput = { type: "tenant"; tenant_provider_id: string } | { type: "network" };
 
 export type NetworkTenantAddresses = { type: "off" } | { type: "domain"; domain: string };
 
@@ -912,7 +922,7 @@ export interface CreateEmailAddressParams {
   tenant_id: string;
   id: string;
   email: string;
-  login: ProviderLoginInput;
+  provider_id: string;
 }
 
 export interface DeleteEmailAddressParams {
@@ -936,9 +946,7 @@ interface FindTenantResendEventsFilters {
   cursor?: string | null;
 }
 
-export type FindTenantResendEventsParams =
-  | (FindTenantResendEventsFilters & { tenant_provider_id: string; network_provider_id?: never })
-  | (FindTenantResendEventsFilters & { network_provider_id: string; tenant_provider_id?: never });
+export type FindTenantResendEventsParams = FindTenantResendEventsFilters & { provider_id: string };
 
 export interface ResolveTenantResendEventParams {
   tenant_id: string;

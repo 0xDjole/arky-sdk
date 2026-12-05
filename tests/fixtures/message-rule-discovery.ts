@@ -1,13 +1,14 @@
-import { createAdmin } from '../../dist/index.js';
-import type { AlertEmailRecipient, AlertPhoneRecipient, CheckResendSetupParams, ConnectResendTenantProviderParams, CreateEmailAddressParams, CreateEmailLayoutParams, CreateNetworkMessageRuleParams, CreateTenantMessageRuleParams, Days, Duration, EmailAddress, EmailAddressReadiness, EmailCapabilityReadiness, EmailContent, EmailLayout, EmailLayoutContent, EmailLayoutSummary, EmailPreview, EmailPreviewSummary, EmailReadinessReason, EpochMilliseconds, FindOutgoingMessagesParams, MessageRule, MessageRuleEmail, MessageRuleNetworkEmail, MessageRulePreview, MessageRuleRefusalCode, MessageRuleStarter, MessageRuleStatus, MessageRuleSwitch, MessageRuleType, MessageRuleTypeName, MessageRuleWording, MessageServices, NetworkMessageRuleType, OutgoingMessage, OutgoingMessageSummary, OutgoingMessageType, OutgoingPhoneLogin, OutgoingPhoneTried, PaginatedResponse, PhoneContent, PhoneNotSentReason, ProviderLogin, ProviderLoginInput, ReplaceResendKeyParams, ResendDnsRecord, ResendDomain, ResendDomainStatus, ResendProviderEvent, ResendSetup, ResendSetupProblem, SmsContent, TenantMessageRuleType, TenantProvider, UpdateEmailLayoutParams, UpdateTenantMessageRuleParams, ViberContent, WhatsAppContent } from '../../dist/index.js';
+import { createAdmin } from 'arky-sdk';
+import type { AlertEmailRecipient, AlertPhoneRecipient, CheckResendSetupParams, ConnectResendTenantProviderParams, CreateEmailAddressParams, CreateEmailLayoutParams, CreateNetworkMessageRuleParams, CreateTenantMessageRuleParams, Days, Duration, EmailAddress, EmailAddressReadiness, EmailCapabilityReadiness, EmailContent, EmailLayout, EmailLayoutContent, EmailLayoutSummary, EmailPreview, EmailPreviewSummary, EmailReadinessReason, EpochMilliseconds, FindOutgoingMessagesParams, MessageRule, MessageRuleEmail, MessageRuleNetworkEmail, MessageRulePreview, MessageRuleRefusalCode, MessageRuleStarter, MessageRuleStatus, MessageRuleSwitch, MessageRuleType, MessageRuleTypeName, MessageRuleWording, MessageServices, NetworkMessageRuleType, OutgoingMessage, OutgoingMessageSummary, OutgoingMessageType, OutgoingPhoneLogin, OutgoingPhoneTried, PaginatedResponse, PhoneContent, PhoneNotSentReason, ReplaceResendKeyParams, ResendDnsRecord, ResendDomain, ResendDomainStatus, ResendProviderEvent, ResendSetup, ResendSetupProblem, SmsContent, TenantMessageRuleType, TenantProvider, UpdateEmailLayoutParams, UpdateTenantMessageRuleParams, ViberContent, WhatsAppContent } from 'arky-sdk';
 type Assert<T extends true> = T;
 type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 type OptionalField<T, K extends keyof T> = {} extends Pick<T, K> ? true : false;
 type NetworkRuleName =
-  | 'network_member_sign_in_email' | 'network_member_login_changed_email' | 'network_member_contact_code_phone' | 'network_user_code_email' | 'network_user_code_phone'
-  | 'network_user_invite_email' | 'network_user_invite_phone' | 'network_user_login_changed_email' | 'network_user_login_changed_phone';
+  | 'network_user_code_email' | 'network_user_code_phone'
+  | 'network_user_invite_email' | 'network_user_invite_phone' | 'network_user_login_changed_email' | 'network_user_login_changed_phone' | 'network_user_pin_locked_phone'
+  | 'network_identity_delegate_invite_email' | 'network_identity_delegate_invite_phone' | 'network_identity_delegate_changed_email' | 'network_identity_delegate_changed_phone';
 const tenant_id = '5f0e7d93-2b46-4c18-9a7d-e1c3b5f82a06';
 const network_id = '2d4f6a8c-0e1b-4c3d-8f5a-7b9c1d3e5f60';
 const layout_id = '7c9e1b3d-5f2a-4c8e-a0b2-4d6f8a0c2e4b';
@@ -31,11 +32,11 @@ const layout: CreateEmailLayoutParams = { tenant_id, id: layout_id, key: 'plain'
 const connection: ConnectResendTenantProviderParams = { tenant_id, id: '6d8f0a2c-4e5b-4d9f-b1e3-5a7c9e1b3d4f', api_key: 're_key', webhook_secret: 'whsec_secret' };
 const setup: Promise<ResendSetup> = client.tenant.provider.checkResendSetup({ tenant_id, id: connection.id });
 const receiptResends: Promise<PaginatedResponse<OutgoingMessageSummary>> = client.notification.outgoingMessage.find({ tenant_id, type: 'order_created_resend_email', order_id: '4a2c7c0d-4389-4aae-b3d7-02ff834a024d' });
-const address: CreateEmailAddressParams = { tenant_id, id: address_id, email: 'orders@example.test', login: { type: 'tenant', tenant_provider_id: connection.id } };
-const networkAddress: CreateEmailAddressParams = { tenant_id, id: '0b2d4f6a-8c1e-4a3b-9d5f-7a9c1e3b5d7f', email: 'orders@shops.example.test', login: { type: 'network' } };
-const sent: Promise<PaginatedResponse<OutgoingMessageSummary>> = client.notification.outgoingMessage.find({ tenant_id, type: 'member_sign_in_email' });
+const address: CreateEmailAddressParams = { tenant_id, id: address_id, email: 'orders@example.test', provider_id: connection.id };
+const networkAddress: CreateEmailAddressParams = { tenant_id, id: '0b2d4f6a-8c1e-4a3b-9d5f-7a9c1e3b5d7f', email: 'orders@shops.example.test', provider_id: '8d0f2b4c-6e7a-4c1d-9b3e-5f7a9c1d3e50' };
+const sent: Promise<PaginatedResponse<OutgoingMessageSummary>> = client.notification.outgoingMessage.find({ tenant_id, type: 'user_sign_in_email' });
 const ready: Promise<EmailAddressReadiness> = client.notification.emailAddress.getReadiness({ tenant_id, id: address.id });
-const inbox: Promise<PaginatedResponse<ResendProviderEvent>> = client.notification.resendEvent.find({ tenant_id, tenant_provider_id: connection.id, status: 'review' });
+const inbox: Promise<PaginatedResponse<ResendProviderEvent>> = client.notification.resendEvent.find({ tenant_id, provider_id: connection.id, status: 'review' });
 const layouts: Promise<PaginatedResponse<EmailLayoutSummary>> = client.notification.layout.find({ tenant_id, limit: 20 });
 void [signIn, reminder, recipients, alert, networkCode, tested, previewed, starters, rules, networkRules, layout, connection, setup, receiptResends, address, networkAddress, sent, ready, inbox, layouts];
 export type MessageRuleContracts = [
@@ -58,7 +59,7 @@ export type MessageRuleContracts = [
   Assert<Equal<keyof MessageRuleEmail, 'email_address_id' | 'from_name' | 'reply_to_address_id' | 'email_layout_id' | 'default_language' | 'content'>>,
   Assert<Equal<MessageRuleEmail['content'], Record<string, EmailContent>>>,
   Assert<Equal<MessageRuleNetworkEmail, { default_language: string; content: Record<string, EmailContent> }>>,
-  Assert<Equal<Extract<MessageRuleType, { type: 'network_member_sign_in_email' }>, { type: 'network_member_sign_in_email'; network_id: string; email: MessageRuleNetworkEmail }>>,
+  Assert<Equal<Extract<MessageRuleType, { type: 'network_user_code_email' }>, { type: 'network_user_code_email'; network_id: string; email: MessageRuleNetworkEmail }>>,
   Assert<Equal<PhoneContent, { viber: ViberContent; whatsapp: WhatsAppContent; sms: SmsContent }>>,
   Assert<Equal<SmsContent, { type: 'none' } | { type: 'text'; text: string }>>,
   Assert<Equal<ViberContent, { type: 'none' } | { type: 'approved'; name: string; values: Record<string, string> }>>,
@@ -84,7 +85,7 @@ export type MessageRuleContracts = [
   Assert<Missing<typeof client.tenant, 'webhook'>>,
   Assert<Equal<Extract<OutgoingMessageType, { type: 'user_sign_in_phone' }>, { type: 'user_sign_in_phone'; message_rule_id: string; tenant_id: string; identity_id: string; language: string; tried: OutgoingPhoneTried[]; next: OutgoingPhoneLogin[] }>>,
   Assert<Equal<Extract<OutgoingMessageType, { type: 'user_sign_in_email' }>, { type: 'user_sign_in_email'; message_rule_id: string; email_address_id: string }>>,
-  Assert<Equal<OutgoingPhoneLogin, { type: 'viber'; network_provider_id: string } | { type: 'whats_app'; network_provider_id: string } | { type: 'tenant_sms'; tenant_provider_id: string } | { type: 'network_sms'; network_provider_id: string }>>,
+  Assert<Equal<OutgoingPhoneLogin, { type: 'viber'; provider_id: string } | { type: 'whats_app'; provider_id: string } | { type: 'tenant_sms'; provider_id: string } | { type: 'network_sms'; provider_id: string }>>,
   Assert<Equal<keyof OutgoingPhoneTried, 'login' | 'code' | 'at'>>,
   Assert<Equal<keyof EmailLayout, 'id' | 'tenant_id' | 'key' | 'name' | 'logo_media_id' | 'content' | 'created_at' | 'updated_at'>>,
   Assert<Equal<EmailLayout['content'], Record<string, EmailLayoutContent>>>,
@@ -109,10 +110,9 @@ export type MessageRuleContracts = [
   Assert<{ tenant_id: string; type: 'order_created_resend_email'; order_id: string } extends FindOutgoingMessagesParams ? true : false>,
   Assert<{ tenant_id: string; type: 'event_email' } extends FindOutgoingMessagesParams ? true : false>,
   Assert<Equal<Awaited<ReturnType<typeof client.tenant.provider.find>>, PaginatedResponse<TenantProvider>>>,
-  Assert<Equal<keyof EmailAddress, 'id' | 'tenant_id' | 'tenant_provider_id' | 'login' | 'email'>>,
-  Assert<Equal<EmailAddress['login'], ProviderLogin>>,
-  Assert<Equal<CreateEmailAddressParams['login'], ProviderLoginInput>>,
-  Assert<Equal<ProviderLoginInput, { type: 'tenant'; tenant_provider_id: string } | { type: 'network' }>>,
+  Assert<Equal<keyof EmailAddress, 'id' | 'tenant_id' | 'provider_id' | 'email'>>,
+  Assert<Equal<EmailAddress['provider_id'], string>>,
+  Assert<Equal<CreateEmailAddressParams['provider_id'], string>>,
   Assert<Equal<EmailCapabilityReadiness, { type: 'ready' } | { type: 'unavailable'; reason: EmailReadinessReason } | { type: 'check_failed'; reason: EmailReadinessReason }>>,
   Assert<Equal<Awaited<ReturnType<typeof client.notification.outgoingMessage.get>>, OutgoingMessage>>,
   Assert<Equal<OutgoingMessage['preview'], EmailPreview | null>>,

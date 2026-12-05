@@ -1,57 +1,32 @@
-import type { Currency, EmailContact, ProviderEffectError, SortDirection } from "./common";
+import type { Currency, ProviderEffectError, SortDirection } from "./common";
 import type { CalendarDate, CalendarMonth, Days, EpochMilliseconds } from "./time";
-import type { FeatureType, MonthFeatureType, Tenant, TenantSearchStatus, TenantSubdomain } from "./tenant";
+import type { DayFeatureType, FeatureType, MonthFeatureType, Tenant, TenantSearchStatus } from "./tenant";
 import type { NetworkTenantAddresses } from "./notification";
-import type { StripeSecretKeyType } from "./tenantProvider";
-import type { ListedMembershipUser, LoginAddress } from "./member";
-import type { NetworkPermission, RoleSecondFactor, TenantPermission } from "./permission";
-import type { NetworkCheckout } from "./checkoutPolicy";
+import type { ProviderStatus, StripeSecretKeyType } from "./tenantProvider";
+import type { NetworkAdminPermission, RoleGrant, RolePermission } from "./permission";
 import type { AssistantToolType } from "./support";
-
-export type NetworkMemberRegistration =
-  | { type: "network_invite" }
-  | { type: "network_or_tenant_invite" }
-  | { type: "open" };
-
-export type NetworkMembers = { type: "connected"; registration: NetworkMemberRegistration } | { type: "isolated" };
-
-export type NetworkGuardians = { type: "tenant_only" } | { type: "network_and_tenant" };
-
-export type NetworkUsers =
-  | { type: "connected"; guardians: NetworkGuardians }
-  | { type: "isolated" }
-  | { type: "tenant_and_network"; guardians: NetworkGuardians };
-
-export interface NetworkIdentity {
-  members: NetworkMembers;
-  users: NetworkUsers;
-}
+import type {
+  IdentityRolesEditableStatus,
+  IdentityRolesInvite,
+  IdentityRolesSearchStatus,
+  IdentityRolesStatus,
+  ListedIdentity,
+} from "./tenantRole";
+import type { ChallengeChannel, RecoveryAction } from "./session";
 
 export type PhoneChannel = { type: "viber" } | { type: "whats_app" } | { type: "sms" };
 
-export type NetworkSubdomains = { type: "none" } | { type: "domain"; domain: string; reserved_keys: string[] };
-
 export type NetworkStatus = { type: "active" } | { type: "deleting" };
-
-export interface NetworkMessageBudget {
-  network_day: PlanLimit;
-  tenant_day: PlanLimit;
-}
 
 export interface Network {
   id: string;
-  name: string;
+  key: string;
+  roles: RoleGrant[];
   status: NetworkStatus;
-  identity: NetworkIdentity;
   phone_order: PhoneChannel[];
-  message_budget: NetworkMessageBudget;
-  checkout: NetworkCheckout;
-  subdomains: NetworkSubdomains;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
-
-export type NetworkProviderStatus = "active" | "disabled";
 
 export type NetworkElevenLabsRegion = "global" | "us" | "eu" | "in" | "sg";
 
@@ -77,23 +52,26 @@ export type NetworkProviderType =
     }
   | { type: "stripe"; account_id: string; publishable_key: string; secret_key: StripeSecretKeyType }
   | { type: "twilio"; account_sid: string }
+  | { type: "sms_number"; provider_id: string; number: string }
+  | { type: "sms_name"; provider_id: string; name: string }
   | { type: "whats_app"; phone_number_id: string; callback_url: string; verify_token: string }
   | { type: "viber"; sender: string }
   | { type: "eleven_labs"; region: NetworkElevenLabsRegion; setup: NetworkElevenLabsSetup }
-  | { type: "anthropic" }
-  | { type: "turnstile"; site_key: string };
+  | { type: "anthropic" };
+
+export type NetworkProviderTypeName = NetworkProviderType["type"];
 
 export interface NetworkProvider {
   id: string;
   network_id: string;
   type: NetworkProviderType;
-  status: NetworkProviderStatus;
+  status: ProviderStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
 export type PlanLimit = { type: "unlimited" } | { type: "max"; count: number };
-export type PlanFeatures = Record<FeatureType | MonthFeatureType, PlanLimit>;
+export type PlanFeatures = Record<FeatureType | MonthFeatureType | DayFeatureType, PlanLimit>;
 export type PlanTrial = { type: "none" } | { type: "days"; period: Days };
 export type NetworkPlanPublicPrice =
   | { type: "free" }
@@ -125,26 +103,23 @@ export interface FindNetworksParams { limit?: number; cursor?: string | null }
 export interface GetNetworkParams { id: string }
 export interface CreateNetworkParams {
   id: string;
-  name: string;
-  identity: NetworkIdentity;
+  key: string;
   phone_order?: PhoneChannel[];
-  checkout?: NetworkCheckout;
-  subdomains?: NetworkSubdomains;
 }
 export interface UpdateNetworkParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
-  name?: string;
+  key?: string;
 }
 export interface ReplaceNetworkPhoneOrderParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   phone_order: PhoneChannel[];
 }
-export interface ReplaceNetworkMessageBudgetParams {
+export interface ReplaceNetworkRolesParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
-  message_budget: NetworkMessageBudget;
+  roles: RoleGrant[];
 }
 export interface GetNetworkUsageParams {
   network_id: string;
@@ -162,26 +137,13 @@ export interface NetworkUsageTenant {
   whats_app_messages: number;
   emails_by_login: UsageByLogin;
   call_seconds_by_login: UsageByLogin;
-  budget_day: CalendarDate;
-  budget_day_messages: number;
+  day: CalendarDate;
+  phone_messages_day: number;
 }
 export interface NetworkUsage {
   network_id: string;
   month: CalendarMonth;
-  message_budget: NetworkMessageBudget;
-  budget_day: CalendarDate;
-  budget_day_messages: number;
   tenants: NetworkUsageTenant[];
-}
-export interface ReplaceNetworkSubdomainsParams {
-  id: string;
-  expected_updated_at: EpochMilliseconds;
-  subdomains: NetworkSubdomains;
-}
-export interface SetNetworkUserGuardiansParams {
-  id: string;
-  expected_updated_at: EpochMilliseconds;
-  guardians: NetworkGuardians;
 }
 export interface DeleteNetworkParams { id: string; expected_updated_at: EpochMilliseconds }
 export interface FindNetworkPlansParams extends FindNetworksParams { network_id: string }
@@ -229,21 +191,6 @@ export type SearchNetworkTenantsParams =
 
 export interface GetNetworkTenantParams { network_id: string; tenant_id: string }
 
-export interface NameNetworkTenantOwnerParams {
-  network_id: string;
-  tenant_id: string;
-  email: string;
-  language: string;
-  expected_updated_at: EpochMilliseconds;
-}
-
-export interface SetNetworkTenantSubdomainParams {
-  network_id: string;
-  tenant_id: string;
-  expected_updated_at: EpochMilliseconds;
-  subdomain: TenantSubdomain;
-}
-
 export interface NetworkTenantCounts {
   members: number;
   users: number;
@@ -273,7 +220,7 @@ export interface SetNetworkProviderStatusParams {
   network_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  status: NetworkProviderStatus;
+  status: ProviderStatus;
 }
 export interface DeleteNetworkProviderParams {
   network_id: string;
@@ -385,57 +332,76 @@ export interface ReplaceNetworkViberKeysParams {
   webhook_secret: string;
 }
 
-export interface ConnectNetworkTurnstileParams {
+export interface ConnectNetworkSmsNumberParams {
   network_id: string;
   id: string;
-  site_key: string;
-  secret_key: string;
+  provider_id: string;
+  number: string;
 }
 
-export interface ReplaceNetworkTurnstileKeyParams {
+export interface ConnectNetworkSmsNameParams {
   network_id: string;
   id: string;
-  expected_updated_at: EpochMilliseconds;
-  secret_key: string;
+  provider_id: string;
+  name: string;
 }
 
-export interface NetworkRole {
+export interface NetworkAdminRole {
   id: string;
   network_id: string;
   key: string;
-  permissions: NetworkPermission[];
+  permissions: NetworkAdminPermission[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
 export interface NetworkAccess {
-  permissions: NetworkPermission[];
+  permissions: NetworkAdminPermission[];
 }
 
-export type NetworkMembershipStatus =
-  | { type: "invited"; contact: EmailContact }
-  | { type: "active"; identity_id: string }
-  | { type: "disabled"; identity_id: string };
-
-export type NetworkMembershipEditableStatus = { type: "active" } | { type: "disabled" };
-
-export interface NetworkMembership {
+export interface NetworkAdminIdentityRoles {
   id: string;
   network_id: string;
   role_ids: string[];
-  status: NetworkMembershipStatus;
+  status: IdentityRolesStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface OwnNetworkMembership extends NetworkMembership {
+export interface OwnNetworkAdminIdentityRoles extends NetworkAdminIdentityRoles {
   access: NetworkAccess;
 }
 
-export interface ListedNetworkMembership {
-  user: ListedMembershipUser | null;
-  membership: NetworkMembership;
+export interface ListedNetworkAdminIdentityRoles {
+  user: ListedIdentity | null;
+  membership: NetworkAdminIdentityRoles;
 }
+
+export interface NetworkIdentityRoles {
+  id: string;
+  network_id: string;
+  role_ids: string[];
+  status: IdentityRolesStatus;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
+}
+
+export interface FindNetworkAdminRolesParams { network_id: string; limit?: number; cursor?: string | null }
+export interface GetNetworkAdminRoleParams { network_id: string; id: string }
+export interface CreateNetworkAdminRoleParams {
+  network_id: string;
+  id: string;
+  key: string;
+  permissions: NetworkAdminPermission[];
+}
+export interface UpdateNetworkAdminRoleParams {
+  network_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  key: string;
+  permissions: NetworkAdminPermission[];
+}
+export interface DeleteNetworkAdminRoleParams { network_id: string; id: string; expected_updated_at: EpochMilliseconds }
 
 export interface FindNetworkRolesParams { network_id: string; limit?: number; cursor?: string | null }
 export interface GetNetworkRoleParams { network_id: string; id: string }
@@ -443,72 +409,66 @@ export interface CreateNetworkRoleParams {
   network_id: string;
   id: string;
   key: string;
-  permissions: NetworkPermission[];
+  permissions: RolePermission[];
 }
 export interface UpdateNetworkRoleParams {
   network_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
-  permissions: NetworkPermission[];
+  permissions: RolePermission[];
 }
 export interface DeleteNetworkRoleParams { network_id: string; id: string; expected_updated_at: EpochMilliseconds }
 
-export interface FindNetworkTenantRolesParams { network_id: string; limit?: number; cursor?: string | null }
-export interface GetNetworkTenantRoleParams { network_id: string; id: string }
-export interface CreateNetworkTenantRoleParams {
+export interface FindNetworkIdentityRolesParams {
   network_id: string;
-  id: string;
-  key: string;
-  permissions: TenantPermission[];
-  second_factor: RoleSecondFactor;
+  query?: string;
+  role_id?: string;
+  status?: IdentityRolesSearchStatus;
+  identity_id?: string;
+  limit?: number;
+  cursor?: string | null;
 }
-export interface UpdateNetworkTenantRoleParams {
+export interface InviteNetworkIdentityRolesParams {
   network_id: string;
   id: string;
-  expected_updated_at: EpochMilliseconds;
-  key: string;
-  permissions: TenantPermission[];
-  second_factor: RoleSecondFactor;
-}
-export interface DeleteNetworkTenantRoleParams { network_id: string; id: string; expected_updated_at: EpochMilliseconds }
-
-export interface FindNetworkMembersParams { network_id: string; limit?: number; cursor?: string | null }
-export interface InviteNetworkMemberParams {
-  network_id: string;
-  id: string;
-  contact: EmailContact;
+  invite: IdentityRolesInvite;
   role_ids: string[];
 }
-export interface UpdateNetworkMemberRolesParams {
+export interface UpdateNetworkIdentityRolesParams {
   network_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   role_ids: string[];
 }
-export interface ChangeNetworkMemberStatusParams {
+export interface ChangeNetworkIdentityRolesStatusParams {
   network_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  status: NetworkMembershipEditableStatus;
+  status: IdentityRolesEditableStatus;
 }
-export interface DeleteNetworkMemberParams { network_id: string; id: string; expected_updated_at: EpochMilliseconds }
-export interface GetOwnNetworkMembershipParams { network_id: string }
-export interface ResetNetworkMemberSecondFactorParams { network_id: string; id: string }
-export interface AcceptNetworkInviteParams { network_id: string; expected_updated_at: EpochMilliseconds }
+export interface DeleteNetworkIdentityRolesParams { network_id: string; id: string; expected_updated_at: EpochMilliseconds }
+export interface GetOwnNetworkIdentityRolesParams { network_id: string }
+export interface AcceptNetworkInviteParams { network_id: string; id: string; expected_updated_at: EpochMilliseconds }
 export interface FindNetworkTenantSubscriptionsParams { network_id: string; ids: string[] }
 
 export interface StartIdentityRecoveryParams {
   network_id: string;
   identity_id: string;
   id: string;
-  lost: LoginAddress;
+  action: RecoveryAction;
+  channel: ChallengeChannel;
 }
 
 export interface IdentityRecoveryStarted {
   recovery_id: string;
-  sent_to: string;
+  session_id: string;
   code_expires_at: EpochMilliseconds;
+}
+
+export interface IdentityRecoveryCompleted {
+  recovery_id: string;
+  identity_id: string;
 }
 
 export type GetVerificationActivityParams =
@@ -529,35 +489,25 @@ export interface VerificationActivity {
 }
 
 export type NetworkAuditActor =
-  | { type: "member"; identity_id: string }
-  | { type: "network_user"; identity_id: string }
+  | { type: "session"; identity_id: string; session_id: string }
+  | { type: "api_token"; identity_id: string; api_token_id: string }
   | { type: "arky" };
 
-export type MessageBudgetScope = { type: "network" } | { type: "tenant"; tenant_id: string };
-
 export type NetworkAuditAction =
-  | {
-      type: "network_guardian_granted";
-      dependent_identity_id: string;
-      guardian_identity_id: string;
-      grant_id: string;
-      approval_reference: string;
-      verified_by_identity_id: string;
-    }
-  | { type: "network_guardian_revoked"; dependent_identity_id: string; guardian_identity_id: string; grant_id: string }
   | { type: "identity_recovery_started"; identity_id: string; recovery_id: string }
   | { type: "identity_recovery_refused"; identity_id: string; recovery_id: string }
   | { type: "identity_recovery_completed"; identity_id: string; recovery_id: string }
   | { type: "identity_blocked"; identity_id: string; reason: string }
   | { type: "identity_unblocked"; identity_id: string }
-  | { type: "network_checkout_replaced" }
-  | { type: "message_budget_reached"; scope: MessageBudgetScope; day: CalendarDate };
+  | { type: "identity_delegate_granted"; identity_id: string; delegate_identity_id: string; identity_roles_id: string }
+  | { type: "identity_delegate_revoked"; identity_id: string; delegate_identity_id: string; identity_roles_id: string };
 
 export interface NetworkAuditEntry {
   id: string;
   network_id: string;
   actor: NetworkAuditActor;
   action: NetworkAuditAction;
+  ip: string | null;
   at: EpochMilliseconds;
 }
 

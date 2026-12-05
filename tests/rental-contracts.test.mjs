@@ -13,7 +13,7 @@ const fulfillmentId = "9a1c5e37-6b28-4d40-b3f9-1e7d2c8a4b65";
 const otherMemberId = "4e6a8c0d-2f1b-4d3e-9a5c-7b9d1f3e5a6c";
 
 function eshop() {
-  return createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop;
+  return createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop;
 }
 
 test("rental discovery forwards its filters, keeps the empty continuation and reads the rented terms", async (context) => {
@@ -117,7 +117,7 @@ test("a rental that waits for its terms or never started reads as stored, and st
   assert.deepEqual(await api.find({ tenant_id: TENANT_ID, status: "waiting" }), { items: [waiting], cursor: null });
   assert.deepEqual(await api.find({ tenant_id: TENANT_ID, status: "withdrawn" }), { items: [withdrawn], cursor: null });
   assert.deepEqual(await api.get({ tenant_id: TENANT_ID, id: rentalId }), { rental: waiting, terms, product: null, units: [] });
-  const store = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  const store = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
   const listed = await store.eshop.rental.find({ package_member_ids: [ids.packageMember], limit: 10 });
   assert.deepEqual(listed.items.map((item) => item.status), [{ type: "waiting" }, { type: "withdrawn", withdrawn_at: 1_700_000_100_000 }]);
   assert.deepEqual(await store.eshop.rental.get({ id: fulfillmentId }), buyerWithdrawn);
@@ -132,7 +132,7 @@ test("a rental that waits for its terms or never started reads as stored, and st
 
 test("a buyer reads their own rentals of one package member through storefront routes", async (context) => {
   const calls = recordFetch(context, (call) => call.path === "/v1/storefront/rentals" ? { items: [], cursor: null } : { id: rentalId });
-  const rentals = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).eshop.rental;
+  const rentals = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).eshop.rental;
   await rentals.find({ package_member_ids: [ids.packageMember], limit: 10 });
   await rentals.get({ id: rentalId });
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
@@ -149,7 +149,7 @@ test("a buyer's rentals and a quote's rental line answer the rented machine's cu
   const rentalLine = { type: "rent_product", package_item_id: jobLineId, product_id: ids.product, product: machine, variant_id: ids.variant, quantity: 1, snapshot: { product_key: "milkpal", variant_sku: "GS-EQP-MILKPAL", variant_blocks: [], price: { type: "package_allocation" }, fulfillment: { type: "none" } }, money: { type: "awaiting_tax", unit_price: 0, discounts: [], waiting_for: "no_delivery" } };
   const quote = { cart_id: ids.cart, lines: [{ type: "package", line_item_id: ids.line, items: [rentalLine] }] };
   const calls = recordFetch(context, (call) => call.path === "/v1/storefront/rentals" ? { items: [rental, gone], cursor: null } : call.path.endsWith("/quote") ? quote : rental);
-  const store = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  const store = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
   const listed = await store.eshop.rental.find({ package_member_ids: [ids.packageMember], limit: 10 });
   assert.deepEqual(listed.items.map((item) => item.product), [machine, null]);
   const read = await store.eshop.rental.get({ id: rentalId });
@@ -195,7 +195,7 @@ test("a package change's quote line states which rental continues with the units
   };
   const sent = structuredClone(quote);
   const calls = recordFetch(context, () => quote);
-  const store = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  const store = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
   const quoted = await store.eshop.cart.quote({ id: ids.cart });
   assert.deepEqual(quoted, sent);
   const [change, join] = quoted.lines;
@@ -222,7 +222,7 @@ test("the tenant team reads who ended a rental, an account with its reason or Ar
   assert.deepEqual(page.items[1].status.cause, { type: "member_ended" });
   assert.equal("return_due_at" in page.items[1].status, false);
   assert.equal("revision_id" in page.items[0], false);
-  const store = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  const store = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
   assert.deepEqual((await store.eshop.rental.get({ id: fulfillmentId })).status, { type: "ending", requested_at: 1_700_000_100_000, return_due_at: null });
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", `/v1/tenants/${TENANT_ID}/rentals`, { status: "ending" }],
@@ -247,7 +247,7 @@ test("staff read rentals by ids with each rental's product, quantity and units, 
 test("staff and buyers list a company's or a branch's rentals by its id", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
   await eshop().rental.find({ tenant_id: TENANT_ID, company_location_id: ids.companyLocation, status: "active" });
-  const store = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  const store = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
   await store.eshop.rental.find({ company_id: ids.company, limit: 10 });
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", `/v1/tenants/${TENANT_ID}/rentals`, { company_location_id: ids.companyLocation, status: "active" }],

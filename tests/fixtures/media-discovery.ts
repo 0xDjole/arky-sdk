@@ -1,5 +1,5 @@
-import { createAdmin, createStorefront } from '../../dist/index.js';
-import type { FindMediaParams, Media, MediaContent, MediaContentType } from '../../dist/index.js';
+import { createAdmin, createStorefront } from 'arky-sdk';
+import type { FindMediaParams, Media, MediaContent, MediaContentType } from 'arky-sdk';
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;

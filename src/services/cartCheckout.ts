@@ -235,7 +235,7 @@ async function submit(
     throw new DurableRequestError("answer_mismatch", "Cart checkout did not return the order it was asked to place");
   }
   const order = await transport.getOrder(result.order_id, { signal: options?.signal, order_token: request.order_token });
-  if (!isRecord(order) || order.id !== request.order_id || order.source.type !== "cart" || order.source.cart_id !== request.cart_id) {
+  if (!isRecord(order) || order.id !== request.order_id || !("cart_id" in order.source) || order.source.cart_id !== request.cart_id) {
     throw new DurableRequestError("answer_mismatch", "Cart checkout did not confirm the order placed from this cart");
   }
   return { result, success };

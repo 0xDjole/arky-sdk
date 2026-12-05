@@ -2,6 +2,7 @@ import type { Days, EpochMilliseconds } from "./time";
 import type { Block } from "./block";
 import type { EmailContact, PostalAddress, PostalAddressInput, SortDirection } from "./common";
 import type { CompanyPermission, PermissionAction } from "./permission";
+import type { IdentityRolesStatus } from "./tenantRole";
 
 export type CompanyStatus =
   | { type: "active" }
@@ -141,28 +142,23 @@ export interface CompanyRole {
   updated_at: EpochMilliseconds;
 }
 
-export type CompanyMembershipStatus =
-  | { type: "invited"; contact: EmailContact }
-  | { type: "active"; identity_id: string }
-  | { type: "disabled"; identity_id: string };
-
-export interface CompanyMembership {
+export interface CompanyIdentityRoles {
   id: string;
   tenant_id: string;
   company_id: string;
   role_ids: string[];
-  status: CompanyMembershipStatus;
+  status: IdentityRolesStatus;
   access: PermissionAction;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface StorefrontCompanyMembership {
+export interface StorefrontCompanyIdentityRoles {
   id: string;
   tenant_id: string;
   company_id: string;
   role_ids: string[];
-  status: CompanyMembershipStatus;
+  status: IdentityRolesStatus;
   access: PermissionAction;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -424,20 +420,26 @@ export interface FindCompanyRolesParams {
   cursor?: string | null;
 }
 
-export interface CreateCompanyMembershipParams {
+export type CompanyIdentityRolesInvite =
+  | { type: "email"; email: string; language: string }
+  | { type: "phone"; number: string; language: string }
+  | { type: "key_by_email"; key: string; email: string; language: string }
+  | { type: "key_by_phone"; key: string; number: string; language: string };
+
+export interface CreateCompanyIdentityRolesParams {
   tenant_id: string;
   id: string;
   company_id: string;
-  contact: EmailContact;
+  invite: CompanyIdentityRolesInvite;
   role_ids: string[];
 }
 
-export interface GetCompanyMembershipParams {
+export interface GetCompanyIdentityRolesParams {
   tenant_id: string;
   id: string;
 }
 
-export interface UpdateCompanyMembershipParams {
+export interface UpdateCompanyIdentityRolesParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
@@ -445,13 +447,13 @@ export interface UpdateCompanyMembershipParams {
   status?: { type: "active" } | { type: "disabled" };
 }
 
-export interface DeleteCompanyMembershipParams {
+export interface DeleteCompanyIdentityRolesParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export type FindCompanyMembershipsBySearchParams = {
+export type FindCompanyIdentityRolesBySearchParams = {
   tenant_id: string;
   email?: never;
   role_id?: string;
@@ -459,7 +461,7 @@ export type FindCompanyMembershipsBySearchParams = {
   cursor?: string | null;
 } & ({ company_id?: string; identity_id?: never } | { company_id?: never; identity_id?: string });
 
-export interface FindCompanyMembershipByUserParams {
+export interface FindCompanyIdentityRolesByIdentityParams {
   tenant_id: string;
   company_id: string;
   identity_id: string;
@@ -469,7 +471,7 @@ export interface FindCompanyMembershipByUserParams {
   cursor?: never;
 }
 
-export interface FindCompanyMembershipByEmailParams {
+export interface FindCompanyIdentityRolesByEmailParams {
   tenant_id: string;
   company_id: string;
   email: string;
@@ -479,32 +481,32 @@ export interface FindCompanyMembershipByEmailParams {
   cursor?: never;
 }
 
-export type FindCompanyMembershipsParams =
-  | FindCompanyMembershipsBySearchParams
-  | FindCompanyMembershipByUserParams
-  | FindCompanyMembershipByEmailParams;
+export type FindCompanyIdentityRolesParams =
+  | FindCompanyIdentityRolesBySearchParams
+  | FindCompanyIdentityRolesByIdentityParams
+  | FindCompanyIdentityRolesByEmailParams;
 
-export interface StorefrontFindCompanyMembershipsParams {
+export interface StorefrontFindCompanyIdentityRolesParams {
   company_id?: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface StorefrontCreateCompanyMembershipParams {
+export interface StorefrontCreateCompanyIdentityRolesParams {
   id: string;
   company_id: string;
-  contact: EmailContact;
+  invite: CompanyIdentityRolesInvite;
   role_ids: string[];
 }
 
-export interface StorefrontUpdateCompanyMembershipParams {
+export interface StorefrontUpdateCompanyIdentityRolesParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   role_ids: string[];
   status?: { type: "active" } | { type: "disabled" };
 }
 
-export interface StorefrontDeleteCompanyMembershipParams {
+export interface StorefrontDeleteCompanyIdentityRolesParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
 }

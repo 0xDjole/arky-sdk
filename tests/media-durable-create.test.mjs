@@ -22,7 +22,7 @@ function installBrowserState(context) {
 }
 
 function admin() {
-  return createAdmin({ apiUrl: baseUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 function media(id = mediaId, visibility = "public") {

@@ -1,12 +1,14 @@
 import type { EpochMilliseconds } from "./time";
-import type { MemberActor, Currency, Money, PostalAddressInput, ProviderEffectError, ProviderOperationClaim, SortDirection, TaxMode } from "./common";
+import type { AuthToken } from "./session";
+import type { Actor, Currency, Money, PostalAddressInput, ProviderEffectError, ProviderOperationClaim, SortDirection, TaxMode } from "./common";
 import type { PaymentRunsOn } from "./payment";
 import type { NetworkPlan } from "./network";
 import type { TenantInvoicing } from "./invoice";
+import type { RoleGrant } from "./permission";
 
 export type TenantType =
-  | { type: "live"; identity_id: string; network_id: string }
-  | { type: "test"; live_tenant_id: string };
+  | { type: "live"; identity_id: string }
+  | { type: "test"; tenant_id: string };
 
 export type TenantStatus =
   | { type: "active" }
@@ -15,19 +17,15 @@ export type TenantStatus =
   | { type: "wiping_suspended"; reason: string; at: EpochMilliseconds }
   | { type: "deleting" };
 
-export type TenantEmailSending = { type: "allowed" } | { type: "paused"; reason: string };
-
-export type TenantSubdomain = { type: "none" } | { type: "subdomain"; key: string };
-
 export interface Tenant {
   id: string;
-  name: string;
+  network_id: string;
+  key: string;
   timezone: string;
   languages: string[];
   type: TenantType;
   status: TenantStatus;
-  email_sending: TenantEmailSending;
-  subdomain: TenantSubdomain;
+  roles: RoleGrant[];
   invoicing: TenantInvoicing;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -43,7 +41,7 @@ export type TenantCancellationAccess =
 
 export type TenantPlanCard = {
   type: "stripe";
-  network_provider_id: string;
+  provider_id: string;
   stripe_customer_id: string;
   stripe_payment_method_id: string;
   brand: string;
@@ -139,13 +137,13 @@ export type TenantPlanStripeChargeStatus =
       stripe_refund_id: string;
       error: ProviderEffectError;
     }
-  | { type: "confirmed_paid"; stripe_payment_intent_id: string; by: MemberActor }
-  | { type: "confirmed_refunded"; stripe_payment_intent_id: string; stripe_refund_id: string; by: MemberActor }
-  | { type: "confirmed_not_paid"; stripe_payment_intent_id: string; by: MemberActor };
+  | { type: "confirmed_paid"; stripe_payment_intent_id: string; by: Actor }
+  | { type: "confirmed_refunded"; stripe_payment_intent_id: string; stripe_refund_id: string; by: Actor }
+  | { type: "confirmed_not_paid"; stripe_payment_intent_id: string; by: Actor };
 
 export type TenantPlanChargeType = {
   type: "stripe";
-  network_provider_id: string;
+  provider_id: string;
   stripe_customer_id: string;
   stripe_payment_method_id: string;
   status: TenantPlanStripeChargeStatus;
@@ -175,7 +173,7 @@ export interface FindTenantPlanChargesParams {
 
 export interface FindWaitingTenantPlanChargesParams {
   network_id: string;
-  network_provider_id: string;
+  provider_id: string;
   limit?: number;
   cursor?: string | null;
 }
@@ -193,7 +191,7 @@ export interface SettleTenantPlanChargeParams {
 }
 
 export interface TenantCardSetup {
-  network_provider_id: string;
+  provider_id: string;
   setup_intent_id: string;
   publishable_key: string;
   client_secret: string;
@@ -224,14 +222,18 @@ export type MonthFeatureType =
   | "transcriptions_month"
   | "call_seconds_month"
   | "sms_month"
+  | "viber_messages_month"
+  | "whatsapp_messages_month"
   | "emails_month";
+
+export type DayFeatureType = "phone_messages_day";
 
 export type TenantUsageAllowance =
   | { type: "limited"; limit: number }
   | { type: "unlimited" };
 
 export interface TenantUsageItem {
-  feature: FeatureType | MonthFeatureType;
+  feature: FeatureType | MonthFeatureType | DayFeatureType;
   count: number;
   allowance: TenantUsageAllowance;
 }
@@ -258,23 +260,26 @@ export interface TenantPlanSummary {
 }
 
 export interface TenantCardSetupReference {
-  network_provider_id: string;
+  provider_id: string;
   setup_intent_id: string;
 }
 
 export type CreateTenantPlan =
   | { type: "free"; plan_id: string }
-  | { type: "card"; plan_id: string; network_provider_id: string; setup_intent_id: string }
+  | { type: "card"; plan_id: string; provider_id: string; setup_intent_id: string }
   | { type: "grant"; plan_id: string };
 
-export type CreateTenantOwner =
-  | { type: "caller" }
-  | { type: "email"; email: string; language: string }
-  | { type: "code"; session_id: string; code: string };
+export type CreateTenantOwner = { type: "caller" } | { type: "email"; email: string; language: string };
+
+export interface OpenTenantOwner {
+  type: "code";
+  session_id: string;
+  code: string;
+}
 
 export type CreateTenantType =
   | { type: "live"; network_id: string; plan: CreateTenantPlan; owner: CreateTenantOwner }
-  | { type: "test"; live_tenant_id: string };
+  | { type: "test"; tenant_id: string };
 
 export interface CreateTenantMarketInput {
   id: string;
@@ -291,7 +296,7 @@ export interface CreateTenantSalesChannelInput {
 export interface CreateTenantParams {
   id: string;
   type: CreateTenantType;
-  name: string;
+  key: string;
   timezone: string;
   languages: string[];
   location_id: string;
@@ -300,19 +305,44 @@ export interface CreateTenantParams {
   sales_channel: CreateTenantSalesChannelInput;
 }
 
+export interface OpenTenantType {
+  type: "live";
+  network_id: string;
+  plan: CreateTenantPlan;
+  owner: OpenTenantOwner;
+}
+
+export interface OpenTenantParams {
+  id: string;
+  type: OpenTenantType;
+  key: string;
+  timezone: string;
+  languages: string[];
+  location_id: string;
+  location_address: PostalAddressInput;
+  market: CreateTenantMarketInput;
+  sales_channel: CreateTenantSalesChannelInput;
+}
+
+export interface OpenedTenant {
+  tenant: Tenant;
+  session: AuthToken;
+}
+
 export interface UpdateTenantParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
-  name?: string;
+  key?: string;
   timezone?: string;
   languages?: string[];
 }
 
-export interface SetTenantSubdomainParams {
-  id: string;
+export interface ReplaceTenantRolesParams {
+  tenant_id: string;
   expected_updated_at: EpochMilliseconds;
-  subdomain: TenantSubdomain;
+  roles: RoleGrant[];
 }
+
 
 export interface GetTenantParams {
   id: string;
@@ -326,21 +356,10 @@ export interface FindTenantsParams {
   query?: string;
   type?: TenantSearchType;
   status?: TenantSearchStatus;
-  sort_field?: "name";
+  sort_field?: "key";
   sort_direction?: SortDirection;
   limit?: number;
   cursor?: string | null;
-}
-
-export interface PauseTenantEmailSendingParams {
-  tenant_id: string;
-  expected_updated_at: EpochMilliseconds;
-  reason: string;
-}
-
-export interface AllowTenantEmailSendingParams {
-  tenant_id: string;
-  expected_updated_at: EpochMilliseconds;
 }
 
 export interface SuspendTenantParams {
@@ -379,7 +398,7 @@ export interface GrantTenantPlanParams {
 }
 export interface SetTenantSubscriptionCardParams {
   tenant_id: string;
-  network_provider_id: string;
+  provider_id: string;
   setup_intent_id: string;
   expected_updated_at: EpochMilliseconds;
 }

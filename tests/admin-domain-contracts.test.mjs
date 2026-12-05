@@ -11,7 +11,7 @@ const NETWORK_ID = '6a2d9f41-3c87-4b15-8e60-2f9b4d7c1a53';
 
 function issued(now, issuedCount, id = SESSION_ID) {
   return {
-    id, access_token: `access-${issuedCount}`, refresh_token: `refresh-${issuedCount}`,
+    id, identity_id: '0f4c7a29-5e13-4d86-b2a7-6c9e1f3d5b80', access_token: `access-${issuedCount}`, refresh_token: `refresh-${issuedCount}`,
     access_expires_at: now + 60000, refresh_expires_at: now + 120000, authenticated_at: now,
     created_at: now, updated_at: now,
   };
@@ -25,23 +25,23 @@ test('removed Tenant feature APIs are absent and Tenant code login names its Ten
   globalThis.fetch = async (url, init) => {
     const path = new URL(url).pathname;
     calls.push({ path, method: init.method, body: JSON.parse(init.body) });
-    if (path.endsWith('/code')) return Response.json({ session_id: SESSION_ID, verification_expires_at: now + 60000 });
-    return Response.json(issued(now, 1));
+    if (path.endsWith('/code')) return Response.json({ session_id: SESSION_ID, code_expires_at: now + 60000 });
+    return Response.json({ type: 'signed_in', token: issued(now, 1) });
   };
   const admin = createAdmin({ apiUrl: 'https://api.example.test' });
   for (const removed of ['adminDomain', 'branding', 'commerce', 'userWorkspace', 'marketZone', 'marketPaymentOption', 'paymentTerms']) {
     assert.equal(removed in admin.tenant, false, removed);
   }
-  const pending = await admin.member.auth.requestCode({ session_id: SESSION_ID, email: 'invited@example.test', tenant_id: TENANT_ID, language: 'en' });
-  const session = await admin.member.auth.verify({ session_id: pending.session_id, code: '123456', tenant_id: TENANT_ID });
-  assert.equal('scope' in session, false);
-  assert.deepEqual(admin.session, { id: SESSION_ID, email: 'invited@example.test' });
+  const pending = await admin.auth.requestCode({ scope: { type: 'tenant', tenant_id: TENANT_ID }, session_id: SESSION_ID, channel: { type: 'email', email: 'invited@example.test', language: 'en' } });
+  const session = await admin.auth.verify({ scope: { type: 'tenant', tenant_id: TENANT_ID }, session_id: pending.session_id, code: '123456' });
+  assert.equal(session.type, 'signed_in');
+  assert.deepEqual(admin.session, { id: SESSION_ID, signed_in_with: { type: 'email', email: 'invited@example.test' } });
   assert.deepEqual(calls, [
-    { path: `/v1/tenants/${TENANT_ID}/auth/code`, method: 'POST', body: { session_id: SESSION_ID, email: 'invited@example.test', language: 'en' } },
+    { path: `/v1/tenants/${TENANT_ID}/auth/code`, method: 'POST', body: { session_id: SESSION_ID, channel: { type: 'email', email: 'invited@example.test', language: 'en' } } },
     { path: `/v1/tenants/${TENANT_ID}/auth/verify`, method: 'POST', body: { session_id: SESSION_ID, code: '123456' } },
   ]);
   for (const tenantId of ['', 'tenant/one', TENANT_ID.toUpperCase()]) {
-    await assert.rejects(() => admin.member.auth.requestCode({ session_id: SESSION_ID, email: 'invited@example.test', tenant_id: tenantId, language: 'en' }), TypeError);
+    await assert.rejects(() => admin.auth.requestCode({ scope: { type: 'tenant', tenant_id: tenantId }, session_id: SESSION_ID, channel: { type: 'email', email: 'invited@example.test', language: 'en' } }), TypeError);
   }
   assert.equal(calls.length, 2);
 });
@@ -63,16 +63,17 @@ test('retained Sessions keep their exact credentials through refresh and a malfo
   globalThis.fetch = async (url, init) => {
     requests.push({ url: new URL(url), body: JSON.parse(init.body) });
     issuedCount += 1;
-    return Response.json(issued(now, issuedCount, sessionId));
+    const token = issued(now, issuedCount, sessionId);
+    return Response.json(new URL(url).pathname.endsWith('/verify') ? { type: 'signed_in', token } : token);
   };
   const storageKey = 'arky_admin_session:https://api.example.test';
   const admin = createAdmin({ apiUrl: 'https://api.example.test' });
-  await admin.member.auth.verify({ session_id: 'pending', code: '123456', tenant_id: TENANT_ID });
-  assert.deepEqual(admin.session, { id: SESSION_ID, email: undefined });
+  await admin.auth.verify({ scope: { type: 'tenant', tenant_id: TENANT_ID }, session_id: SESSION_ID, code: '123456' });
+  assert.deepEqual(admin.session, { id: SESSION_ID, signed_in_with: undefined });
   assert.deepEqual(JSON.parse(storage.getItem(storageKey)), {
     id: SESSION_ID, access_token: 'access-1', refresh_token: 'refresh-1',
   });
-  const rotated = await admin.member.auth.refresh({ refresh_token: 'refresh-1' });
+  const rotated = await admin.auth.refresh({ refresh_token: 'refresh-1' });
   assert.equal(rotated.access_token, 'access-2');
   assert.deepEqual(requests.map(({ url }) => url.pathname), [`/v1/tenants/${TENANT_ID}/auth/verify`, '/v1/auth/refresh']);
   assert.deepEqual(requests[1].body, { refresh_token: 'refresh-1' });
@@ -81,9 +82,9 @@ test('retained Sessions keep their exact credentials through refresh and a malfo
   assert.equal(stored.access_token, 'access-2');
   assert.equal(stored.refresh_token, 'refresh-2');
   sessionId = OTHER_SESSION_ID;
-  await assert.rejects(admin.member.auth.refresh({ refresh_token: 'refresh-2' }), { name: 'ArkyError', code: 'answer_mismatch' });
+  await assert.rejects(admin.auth.refresh({ refresh_token: 'refresh-2' }), { name: 'ArkyError', code: 'answer_mismatch' });
   assert.equal(JSON.parse(storage.getItem(storageKey)).access_token, 'access-2');
-  await assert.rejects(admin.member.auth.refresh({ refresh_token: 'refresh-unknown' }), /member session changed/);
+  await assert.rejects(admin.auth.refresh({ refresh_token: 'refresh-unknown' }), /session changed/);
   delete stored.refresh_token;
   storage.setItem(storageKey, JSON.stringify(stored));
   assert.equal(admin.isAuthenticated, false);
@@ -101,7 +102,7 @@ test('rejected member refresh clears retained credentials and notifies consumers
   t.after(() => navigatorDescriptor ? Object.defineProperty(globalThis, 'navigator', navigatorDescriptor) : delete globalThis.navigator);
   const storageKey = 'arky_admin_session:https://api.example.test';
   const retained = JSON.stringify({
-    id: SESSION_ID, access_token: 'expired-access', refresh_token: 'rejected-refresh', email: 'operator@example.test',
+    id: SESSION_ID, access_token: 'expired-access', refresh_token: 'rejected-refresh', signed_in_with: { type: 'email', email: 'operator@example.test' },
   });
   const calls = [];
   let status;
@@ -145,7 +146,7 @@ test('a 401 or 403 that Arky did not send keeps the retained member session for 
   t.after(() => navigatorDescriptor ? Object.defineProperty(globalThis, 'navigator', navigatorDescriptor) : delete globalThis.navigator);
   const storageKey = 'arky_admin_session:https://api.example.test';
   const retained = JSON.stringify({
-    id: SESSION_ID, access_token: 'expired-access', refresh_token: 'kept-refresh', email: 'operator@example.test',
+    id: SESSION_ID, access_token: 'expired-access', refresh_token: 'kept-refresh', signed_in_with: { type: 'email', email: 'operator@example.test' },
   });
   const answers = [
     () => new Response('Forbidden', { status: 403, headers: { 'content-type': 'text/plain' } }),
@@ -192,13 +193,13 @@ test('a rejected refresh cannot clear a different member login completed while i
       return requested;
     }
     verifies += 1;
-    return Response.json(issued(now, verifies, verifies === 1 ? SESSION_ID : OTHER_SESSION_ID));
+    return Response.json({ type: 'signed_in', token: issued(now, verifies, verifies === 1 ? SESSION_ID : OTHER_SESSION_ID) });
   });
   const admin = createAdmin({ apiUrl: 'https://api.refresh-race.test' });
-  await admin.member.auth.verify({ session_id: SESSION_ID, network_id: NETWORK_ID, code: '123456' });
-  const refresh = assert.rejects(admin.member.auth.refresh({ refresh_token: 'refresh-1' }));
+  await admin.auth.verify({ scope: { type: 'network', network_id: NETWORK_ID }, session_id: SESSION_ID, code: '123456' });
+  const refresh = assert.rejects(admin.auth.refresh({ refresh_token: 'refresh-1' }));
   await started;
-  await admin.member.auth.verify({ session_id: OTHER_SESSION_ID, network_id: NETWORK_ID, code: '654321' });
+  await admin.auth.verify({ scope: { type: 'network', network_id: NETWORK_ID }, session_id: OTHER_SESSION_ID, code: '654321' });
   refuseRefresh(Response.json({ message: 'Unauthorized', error: 'GENERAL.UNAUTHORIZED', status_code: 403 }, { status: 403 }));
   await refresh;
   assert.equal(admin.session.id, OTHER_SESSION_ID);
@@ -224,8 +225,8 @@ test('a refused member token keeps the native snake_case failure without refresh
     });
     return Response.json(response, { status: 401, headers: { 'x-request-id': 'native-auth-rejection' } });
   };
-  const token = `arky_mt_${'r'.repeat(42)}A`;
-  const admin = createAdmin({ apiUrl: 'https://api.example.test', memberToken: token });
+  const token = `arky_api_${'r'.repeat(42)}A`;
+  const admin = createAdmin({ apiUrl: 'https://api.example.test', apiToken: token });
   const payload = {
     id: TENANT_ID,
     type: { type: 'live', network_id: ids.network, plan: { type: 'free', plan_id: ids.plan }, owner: { type: 'caller' } },
@@ -236,7 +237,7 @@ test('a refused member token keeps the native snake_case failure without refresh
     sales_channel: { key: 'web' },
   };
   for (const operation of [
-    () => admin.member.getMe({}),
+    () => admin.me.getMe({}),
     () => admin.tenant.create(payload),
   ]) {
     await assert.rejects(operation, (error) => {
@@ -277,7 +278,7 @@ test('a restored member bearer reaches protected requests and follows caller-own
     forcedHeaders: () => ({ Authorization: `Bearer ${credentials.access_token}` }),
     onUnauthorized: (context) => { rejected.push(context); return false; },
   });
-  await assert.rejects(admin.member.getMe(), { statusCode: 401 });
+  await assert.rejects(admin.me.getMe(), { statusCode: 401 });
   assert.deepEqual(rejected, [{
     hadAuthorization: true,
     authorizationToken: 'access-1',
@@ -285,7 +286,7 @@ test('a restored member bearer reaches protected requests and follows caller-own
     response: { status: 401, data: expired },
   }]);
   credentials = issued(now, 2);
-  await admin.member.getMe({ headers: { authorization: 'Bearer caller-override' } });
+  await admin.me.getMe({ headers: { authorization: 'Bearer caller-override' } });
   assert.deepEqual(calls, [
     { path: '/v1/members/me', authorization: 'Bearer access-1' },
     { path: '/v1/members/me', authorization: 'Bearer access-2' },
@@ -313,7 +314,7 @@ function storedAdminBrowser(t, value) {
 test('a device clock far ahead sends each Admin call once, without refreshing first', async (t) => {
   const realNow = Date.now();
   t.mock.method(Date, 'now', () => realNow + 31_536_000_000);
-  const calls = storedAdminBrowser(t, { id: SESSION_ID, access_token: 'held-access', refresh_token: 'held-refresh', email: 'operator@example.test' });
+  const calls = storedAdminBrowser(t, { id: SESSION_ID, access_token: 'held-access', refresh_token: 'held-refresh', signed_in_with: { type: 'email', email: 'operator@example.test' } });
   const admin = createAdmin({ apiUrl: 'https://api.example.test' });
   assert.equal(admin.isAuthenticated, true);
   await admin.tenant.find({ limit: 10 });
@@ -325,7 +326,7 @@ test('a device clock far ahead sends each Admin call once, without refreshing fi
 
 test('a stored Admin session with any other field is no session', async (t) => {
   const calls = storedAdminBrowser(t, {
-    id: SESSION_ID, access_token: 'held-access', refresh_token: 'held-refresh', email: 'operator@example.test',
+    id: SESSION_ID, access_token: 'held-access', refresh_token: 'held-refresh', signed_in_with: { type: 'email', email: 'operator@example.test' },
     access_expires_at: Date.now() + 60_000,
   });
   const admin = createAdmin({ apiUrl: 'https://api.example.test' });
@@ -347,7 +348,7 @@ function adminBrowser(t, storage) {
   t.after(() => navigatorDescriptor ? Object.defineProperty(globalThis, 'navigator', navigatorDescriptor) : delete globalThis.navigator);
 }
 
-const retainedAdminSession = JSON.stringify({ id: SESSION_ID, access_token: 'expired-access', refresh_token: 'kept-refresh', email: 'operator@example.test' });
+const retainedAdminSession = JSON.stringify({ id: SESSION_ID, access_token: 'expired-access', refresh_token: 'kept-refresh', signed_in_with: { type: 'email', email: 'operator@example.test' } });
 
 test('a 401 that Arky did not send on a request never rotates the member session', async (t) => {
   const storage = new MemoryStorage();
@@ -384,7 +385,7 @@ test('an Admin API address with trailing slashes sends each call to its exact pa
     calls.push(String(url));
     return Response.json({ items: [], cursor: null });
   });
-  const admin = createAdmin({ apiUrl: 'https://api.example.test//', memberToken: 'arky_mt_ttttttttttttttttttttttttttttttttttttttttttA' });
+  const admin = createAdmin({ apiUrl: 'https://api.example.test//', apiToken: 'arky_api_ttttttttttttttttttttttttttttttttttttttttttA' });
   await admin.tenant.find({ limit: 10 });
   assert.deepEqual(calls, ['https://api.example.test/v1/tenants?limit=10']);
 });
@@ -415,14 +416,14 @@ test('getAccessToken answers the member token, the signed-in session access toke
   const now = Date.now();
   globalThis.fetch = async (url) => {
     const path = new URL(url).pathname;
-    if (path.endsWith('/code')) return Response.json({ session_id: SESSION_ID, verification_expires_at: now + 60000 });
-    return Response.json(issued(now, 1));
+    if (path.endsWith('/code')) return Response.json({ session_id: SESSION_ID, code_expires_at: now + 60000 });
+    return Response.json({ type: 'signed_in', token: issued(now, 1) });
   };
-  const token = 'arky_mt_ttttttttttttttttttttttttttttttttttttttttttA';
-  assert.equal(createAdmin({ apiUrl: 'https://api.example.test', memberToken: token }).getAccessToken(), token);
+  const token = 'arky_api_ttttttttttttttttttttttttttttttttttttttttttA';
+  assert.equal(createAdmin({ apiUrl: 'https://api.example.test', apiToken: token }).getAccessToken(), token);
   const admin = createAdmin({ apiUrl: 'https://api.example.test' });
   assert.equal(admin.getAccessToken(), null);
-  const pending = await admin.member.auth.requestCode({ session_id: SESSION_ID, email: 'invited@example.test', tenant_id: TENANT_ID, language: 'en' });
-  await admin.member.auth.verify({ session_id: pending.session_id, code: '123456', tenant_id: TENANT_ID });
+  const pending = await admin.auth.requestCode({ scope: { type: 'tenant', tenant_id: TENANT_ID }, session_id: SESSION_ID, channel: { type: 'email', email: 'invited@example.test', language: 'en' } });
+  await admin.auth.verify({ scope: { type: 'tenant', tenant_id: TENANT_ID }, session_id: pending.session_id, code: '123456' });
   assert.equal(admin.getAccessToken(), 'access-1');
 });

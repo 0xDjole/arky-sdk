@@ -13,8 +13,8 @@ test("Category discovery keeps native filters and paged children across both cli
     calls.push({ url: new URL(url), method: init.method, body: init.body });
     return new Response(JSON.stringify({ items: [], cursor: "category:+/=" }), { headers: { "content-type": "application/json" } });
   });
-  const admin = createAdmin({ apiUrl: "https://category.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
-  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories,
+  const admin = createAdmin({ apiUrl: "https://category.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories,
     apiUrl: "https://category.test", market: "market-contract", sessionStorage: new SessionStorage(),
   });
   const filters = { parent_id: "parent", ids: ["first", "second"], key: "topics", status: "active", query: "topics", limit: 1, sort_field: "key", sort_direction: "asc", created_at_from: 0, created_at_to: 2 };
@@ -51,7 +51,7 @@ test("Category writes carry the app-picked id, tagged statuses and the version, 
     if (init.method === "DELETE") return new Response(JSON.stringify({ ...root, status: { type: "deleting" } }), { headers: { "content-type": "application/json" } });
     return new Response(JSON.stringify({ ...root, ...body, type: root.type }), { headers: { "content-type": "application/json" } });
   });
-  const api = createAdmin({ apiUrl: "https://category.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).category;
+  const api = createAdmin({ apiUrl: "https://category.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).category;
   const create = { id: CATEGORY_ID, type: "tenant_product", key: "topics", parent_id: null, slugs: { en: "topics" }, blocks: [], schema: [] };
   assert.deepEqual(await api.create({ tenant_id: TENANT_ID, ...create }), root);
   assert.equal(calls[0].url.pathname, `/v1/tenants/${TENANT_ID}/categories`);
@@ -76,7 +76,7 @@ test("storefront category reads go by id or by slug and kind on the plain route 
     calls.push({ url: new URL(url), headers: new Headers(init.headers) });
     return new Response(JSON.stringify({ id: CATEGORY_ID }), { headers: { "content-type": "application/json" } });
   });
-  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl: "https://category.test", locale: "bs" });
+  const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl: "https://category.test", locale: "bs" });
   await storefront.category.get({ id: CATEGORY_ID });
   await storefront.category.get({ slug: "teme/sve", type: "tenant_product" });
   await storefront.category.getByKey({ type: "tenant_product", key: "topics" });
@@ -98,7 +98,7 @@ test("a missing category on the plain route is a 404 and the SDK does not retry 
     calls.push(new URL(url).pathname);
     return new Response(JSON.stringify({ message: "Category not found", error: "CATEGORY.NOT_FOUND", status_code: 404 }), { status: 404, headers: { "content-type": "application/json" } });
   });
-  const storefront = createStorefront(storefrontIdentity, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl: "https://category.test", locale: "bs" });
+  const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl: "https://category.test", locale: "bs" });
   await assert.rejects(storefront.category.get({ slug: "topics", type: "tenant_product" }), (error) => error.statusCode === 404 && error.code === "CATEGORY.NOT_FOUND");
   assert.deepEqual(calls, ["/v1/storefront/categories/topics"]);
 });
@@ -109,7 +109,7 @@ test("category answers on a record name each schema field by its id, never by it
     calls.push({ url: new URL(url), method: init.method, body: init.body ? JSON.parse(init.body) : undefined });
     return new Response(JSON.stringify({ id: CATEGORY_ID }), { headers: { "content-type": "application/json" } });
   });
-  const admin = createAdmin({ apiUrl: "https://category.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const admin = createAdmin({ apiUrl: "https://category.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const productId = "6a8c0e2f-4b5d-4f7a-9c1e-3d5f7b9a1c2e";
   const categories = [{
     category_id: CATEGORY_ID,
@@ -122,7 +122,7 @@ test("category answers on a record name each schema field by its id, never by it
     ],
   }];
   await admin.eshop.product.update({ tenant_id: TENANT_ID, id: productId, expected_updated_at: 1, categories });
-  await admin.users.update({ tenant_id: TENANT_ID, id: productId, expected_updated_at: 2, categories });
+  await admin.identities.update({ tenant_id: TENANT_ID, id: productId, expected_updated_at: 2, categories });
   assert.deepEqual(calls.map(({ method, url, body }) => [method, url.pathname, body]), [
     ["PUT", `/v1/tenants/${TENANT_ID}/products/${productId}`, { expected_updated_at: 1, categories }],
     ["PATCH", `/v1/tenants/${TENANT_ID}/users/${productId}`, { expected_updated_at: 2, categories }],

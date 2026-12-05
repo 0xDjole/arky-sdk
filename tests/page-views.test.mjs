@@ -90,7 +90,6 @@ test("an empty referrer travels as none, and a page view never creates or stores
   const storefront = createStorefront(storefrontIdentity, {
     apiUrl,
     sessionStorage: storage,
-    createVisitorIdentity: () => ({ identity_id: ids.user, session_id: ids.session }),
     createSessionId: () => ids.otherSession,
     createId: () => ids.submission,
     createOrderToken: () => factoryOrderToken,

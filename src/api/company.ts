@@ -6,24 +6,24 @@ import type {
   Company,
   CompanyUserAccess,
   CompanyLocation,
-  CompanyMembership,
-  StorefrontCompanyMembership,
+  CompanyIdentityRoles,
+  StorefrontCompanyIdentityRoles,
   CompanyRole,
   CreateCompanyLocationParams,
-  CreateCompanyMembershipParams,
+  CreateCompanyIdentityRolesParams,
   ResendCompanyInviteParams,
   CreateCompanyParams,
   CreateCompanyRoleParams,
   DeleteCompanyLocationParams,
-  DeleteCompanyMembershipParams,
+  DeleteCompanyIdentityRolesParams,
   DeleteCompanyParams,
   DeleteCompanyRoleParams,
   FindCompaniesParams,
   FindCompanyLocationsParams,
-  FindCompanyMembershipsParams,
+  FindCompanyIdentityRolesParams,
   FindCompanyRolesParams,
   GetCompanyLocationParams,
-  GetCompanyMembershipParams,
+  GetCompanyIdentityRolesParams,
   GetCompanyParams,
   GetCompanyRoleParams,
   ReviewCompanyTaxRegistrationParams,
@@ -33,21 +33,21 @@ import type {
   StorefrontCompany,
   StorefrontCompanyLocation,
   StorefrontCreateCompanyLocationParams,
-  StorefrontCreateCompanyMembershipParams,
+  StorefrontCreateCompanyIdentityRolesParams,
   StorefrontDeleteCompanyLocationParams,
-  StorefrontDeleteCompanyMembershipParams,
+  StorefrontDeleteCompanyIdentityRolesParams,
   StorefrontFindCompanyLocationsParams,
-  StorefrontFindCompanyMembershipsParams,
+  StorefrontFindCompanyIdentityRolesParams,
   StorefrontFindCompanyRolesParams,
   StorefrontGetCompanyAccessParams,
   StorefrontGetCompanyLocationParams,
   StorefrontResendCompanyInviteParams,
   StorefrontUpdateCompanyLocationParams,
-  StorefrontUpdateCompanyMembershipParams,
+  StorefrontUpdateCompanyIdentityRolesParams,
   StorefrontUpdateCompanyParams,
   SubmitCompanyTaxRegistrationParams,
   UpdateCompanyLocationParams,
-  UpdateCompanyMembershipParams,
+  UpdateCompanyIdentityRolesParams,
   UpdateCompanyParams,
   UpdateCompanyRoleParams,
 } from "../types/company";
@@ -189,39 +189,39 @@ export const createCompanyRoleApi = (apiConfig: ApiConfig) => ({
   },
 });
 
-export const createCompanyMembershipApi = (apiConfig: ApiConfig) => ({
-  find(params: FindCompanyMembershipsParams, options?: RequestOptions): Promise<PaginatedResponse<CompanyMembership>> {
+export const createCompanyIdentityRolesApi = (apiConfig: ApiConfig) => ({
+  find(params: FindCompanyIdentityRolesParams, options?: RequestOptions): Promise<PaginatedResponse<CompanyIdentityRoles>> {
     const { tenant_id, ...query } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<CompanyMembership>>(tenantPath(tenant_id, "company-memberships"), {
+    return apiConfig.httpClient.get<PaginatedResponse<CompanyIdentityRoles>>(tenantPath(tenant_id, "company-memberships"), {
       ...options,
       params: query,
     });
   },
 
-  get(params: GetCompanyMembershipParams, options?: RequestOptions): Promise<CompanyMembership> {
-    return apiConfig.httpClient.get<CompanyMembership>(
+  get(params: GetCompanyIdentityRolesParams, options?: RequestOptions): Promise<CompanyIdentityRoles> {
+    return apiConfig.httpClient.get<CompanyIdentityRoles>(
       tenantRecordPath(params.tenant_id, "company-memberships", params.id),
       options,
     );
   },
 
-  create(params: CreateCompanyMembershipParams, options?: RequestOptions): Promise<CompanyMembership> {
-    requireId(params.id, "company membership");
+  create(params: CreateCompanyIdentityRolesParams, options?: RequestOptions): Promise<CompanyIdentityRoles> {
+    requireId(params.id, "company identity roles");
     const { tenant_id, ...body } = params;
-    return apiConfig.httpClient.post<CompanyMembership>(tenantPath(tenant_id, "company-memberships"), body, options);
+    return apiConfig.httpClient.post<CompanyIdentityRoles>(tenantPath(tenant_id, "company-memberships"), body, options);
   },
 
-  resendInvite(params: ResendCompanyInviteParams, options?: RequestOptions): Promise<CompanyMembership> {
+  resendInvite(params: ResendCompanyInviteParams, options?: RequestOptions): Promise<CompanyIdentityRoles> {
     const { tenant_id, id, ...body } = params;
-    return apiConfig.httpClient.post<CompanyMembership>(`${tenantRecordPath(tenant_id, "company-memberships", id)}/resend-invite`, body, options);
+    return apiConfig.httpClient.post<CompanyIdentityRoles>(`${tenantRecordPath(tenant_id, "company-memberships", id)}/resend-invite`, body, options);
   },
 
-  update(params: UpdateCompanyMembershipParams, options?: RequestOptions): Promise<CompanyMembership> {
+  update(params: UpdateCompanyIdentityRolesParams, options?: RequestOptions): Promise<CompanyIdentityRoles> {
     const { tenant_id, id, ...body } = params;
-    return apiConfig.httpClient.put<CompanyMembership>(tenantRecordPath(tenant_id, "company-memberships", id), body, options);
+    return apiConfig.httpClient.put<CompanyIdentityRoles>(tenantRecordPath(tenant_id, "company-memberships", id), body, options);
   },
 
-  delete(params: DeleteCompanyMembershipParams, options?: RequestOptions): Promise<DeletedResponse> {
+  delete(params: DeleteCompanyIdentityRolesParams, options?: RequestOptions): Promise<DeletedResponse> {
     return apiConfig.httpClient.delete<DeletedResponse>(
       tenantRecordPath(params.tenant_id, "company-memberships", params.id),
       { ...options, params: { expected_updated_at: params.expected_updated_at } },
@@ -280,28 +280,28 @@ export function createStorefrontCompanyApi(httpClient: HttpClient, ensureVisitor
       },
     },
 
-    membership: {
+    identityRoles: {
       async find(
-        params: StorefrontFindCompanyMembershipsParams = {},
+        params: StorefrontFindCompanyIdentityRolesParams = {},
         options?: RequestOptions,
-      ): Promise<PaginatedResponse<StorefrontCompanyMembership>> {
+      ): Promise<PaginatedResponse<StorefrontCompanyIdentityRoles>> {
         await ensureVisitorSession();
-        return httpClient.get<PaginatedResponse<StorefrontCompanyMembership>>(`${storefrontBase}/company-memberships`, { ...options, params });
+        return httpClient.get<PaginatedResponse<StorefrontCompanyIdentityRoles>>(`${storefrontBase}/company-memberships`, { ...options, params });
       },
 
-      async create(params: StorefrontCreateCompanyMembershipParams, options?: RequestOptions): Promise<StorefrontCompanyMembership> {
-        requireId(params.id, "company membership");
+      async create(params: StorefrontCreateCompanyIdentityRolesParams, options?: RequestOptions): Promise<StorefrontCompanyIdentityRoles> {
+        requireId(params.id, "company identity roles");
         await ensureVisitorSession();
-        return httpClient.post<StorefrontCompanyMembership>(`${storefrontBase}/company-memberships`, params, options);
+        return httpClient.post<StorefrontCompanyIdentityRoles>(`${storefrontBase}/company-memberships`, params, options);
       },
 
-      async update(params: StorefrontUpdateCompanyMembershipParams, options?: RequestOptions): Promise<StorefrontCompanyMembership> {
+      async update(params: StorefrontUpdateCompanyIdentityRolesParams, options?: RequestOptions): Promise<StorefrontCompanyIdentityRoles> {
         await ensureVisitorSession();
         const { id, ...body } = params;
-        return httpClient.put<StorefrontCompanyMembership>(membershipPath(id), body, options);
+        return httpClient.put<StorefrontCompanyIdentityRoles>(membershipPath(id), body, options);
       },
 
-      async delete(params: StorefrontDeleteCompanyMembershipParams, options?: RequestOptions): Promise<DeletedResponse> {
+      async delete(params: StorefrontDeleteCompanyIdentityRolesParams, options?: RequestOptions): Promise<DeletedResponse> {
         await ensureVisitorSession();
         return httpClient.delete<DeletedResponse>(membershipPath(params.id), {
           ...options,
@@ -309,9 +309,9 @@ export function createStorefrontCompanyApi(httpClient: HttpClient, ensureVisitor
         });
       },
 
-      async resendInvite(params: StorefrontResendCompanyInviteParams, options?: RequestOptions): Promise<StorefrontCompanyMembership> {
+      async resendInvite(params: StorefrontResendCompanyInviteParams, options?: RequestOptions): Promise<StorefrontCompanyIdentityRoles> {
         await ensureVisitorSession();
-        return httpClient.post<StorefrontCompanyMembership>(
+        return httpClient.post<StorefrontCompanyIdentityRoles>(
           `${membershipPath(params.id)}/resend-invite`,
           { expected_updated_at: params.expected_updated_at },
           options,

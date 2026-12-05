@@ -1,4 +1,5 @@
 import type { EmailContact } from "../types/common";
+import type { ProvedChannel } from "../types/session";
 import type { AuthStorage, HttpClient } from "./createHttpClient";
 
 export interface ApiConfig {
@@ -30,7 +31,7 @@ export interface AdminSessionInternal {
   id: string;
   access_token: string;
   refresh_token: string;
-  email?: string;
+  signed_in_with?: ProvedChannel;
 }
 
 export type AdminSessionUpdater = (

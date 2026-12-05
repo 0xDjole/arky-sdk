@@ -4,20 +4,20 @@ import type { DeletedResponse, PaginatedResponse } from "../types/common";
 import type { Tenant } from "../types/tenant";
 import type {
   AttachOutsideInvoiceParams,
-  ConfirmInvoiceCounterParams,
+  ConfirmInvoiceNumbersParams,
   CreateOutsideCreditNoteParams,
   CreateTenantSellerParams,
   DeleteOutsideCreditNoteParams,
   DeleteTenantSellerParams,
   DetachOutsideInvoiceParams,
-  FindInvoiceCountersParams,
+  FindInvoiceNumbersParams,
   FindInvoicesParams,
   FindUnissuedInvoicesParams,
   UnissuedInvoice,
   GetInvoiceParams,
   GetTenantSellerParams,
   Invoice,
-  InvoiceCounter,
+  InvoiceNumbers,
   IssueInvoiceParams,
   ReissuedInvoice,
   ReissueInvoiceParams,
@@ -167,18 +167,18 @@ export const createTenantInvoicingApi = (apiConfig: ApiConfig) => ({
   },
 });
 
-export const createInvoiceCounterApi = (apiConfig: ApiConfig) => ({
-  find(params: FindInvoiceCountersParams, options?: RequestOptions): Promise<PaginatedResponse<InvoiceCounter>> {
+export const createInvoiceNumbersApi = (apiConfig: ApiConfig) => ({
+  find(params: FindInvoiceNumbersParams, options?: RequestOptions): Promise<PaginatedResponse<InvoiceNumbers>> {
     const { tenant_id, ...query } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<InvoiceCounter>>(tenantPath(tenant_id, "invoice-counters"), {
+    return apiConfig.httpClient.get<PaginatedResponse<InvoiceNumbers>>(tenantPath(tenant_id, "invoice-counters"), {
       ...options,
       params: query,
     });
   },
 
-  confirm(params: ConfirmInvoiceCounterParams, options?: RequestOptions): Promise<InvoiceCounter> {
-    return apiConfig.httpClient.post<InvoiceCounter>(
-      `${tenantRecordPath(params.tenant_id, "invoice-counters", params.invoice_counter_id)}/confirm`,
+  confirm(params: ConfirmInvoiceNumbersParams, options?: RequestOptions): Promise<InvoiceNumbers> {
+    return apiConfig.httpClient.post<InvoiceNumbers>(
+      `${tenantRecordPath(params.tenant_id, "invoice-counters", params.count_id)}/confirm`,
       { expected_updated_at: params.expected_updated_at, next_number: params.next_number },
       options,
     );

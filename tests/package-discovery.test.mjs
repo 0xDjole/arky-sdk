@@ -34,19 +34,11 @@ const storefrontMemberCalls = [
 
 test("the storefront reads packages, offerings and the shopper's own members under eshop, with no assign or email consent calls", () => {
   const client = createStorefront(storefrontIdentity, {
-    visitorIdentity: {
-      identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
-      session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63",
-    },
     ...fixedIdFactories,
     apiUrl,
     sessionStorage: new SessionStorage(),
   });
   const store = initialize(storefrontIdentity, {
-    visitorIdentity: {
-      identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
-      session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63",
-    },
     ...fixedIdFactories,
     apiUrl,
     sessionStorage: new SessionStorage(),
@@ -154,7 +146,7 @@ test("package and member transport keeps combined predicates, empty continuation
   });
   const admin = createAdmin({
     apiUrl: "https://api.example.test",
-    memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA",
+    apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA",
   });
   const filter = {
     tenant_id: tenant,
@@ -235,7 +227,7 @@ test("package and member transport keeps combined predicates, empty continuation
     calls.every(
       (call) =>
         call.url.pathname.startsWith(`/v1/tenants/${tenant}/`) &&
-        call.headers.get("authorization") === "Bearer arky_mt_ttttttttttttttttttttttttttttttttttttttttttA",
+        call.headers.get("authorization") === "Bearer arky_api_ttttttttttttttttttttttttttttttttttttttttttA",
     ),
   );
   assert.deepEqual(Object.fromEntries(calls[1].url.searchParams), {

@@ -1,18 +1,37 @@
 import type { EpochMilliseconds } from "./time";
-import type { MemberActor, EmailContact, PostalAddress, PostalAddressInput, SortDirection } from "./common";
-import type { LoginAddress, LoginContact } from "./member";
+import type { Actor, EmailContact, PostalAddress, PostalAddressInput, SortDirection } from "./common";
 import type { Block, BlockQuery } from "./block";
 import type { ApiErrorResponse } from "./apiError";
 import type { CategoryEntry, Entry, PrivateFileLink } from "./content";
-import type { CompanyMembershipStatus } from "./company";
-import type { GuardedUser } from "./guardian";
 import type { FormSubmission, FormSubmissionFileLink } from "./forms";
 import type { OrderBookingItem } from "./order";
 import type { CallRecordingLink, Conversation, ConversationAttachmentLink, ConversationMessage } from "./support";
 import type { PermissionAction } from "./permission";
+import type { ChallengeChannel, ProvedChannel, Session } from "./session";
+import type { IdentityRolesStatus } from "./tenantRole";
 
-export interface UserAddress extends PostalAddress { id: string }
-export type UserAddressInput = PostalAddressInput & { id: string };
+export type IdentityAddressType = "saved" | "default_shipping" | "default_billing" | "default_shipping_and_billing";
+
+export interface IdentityAddress {
+  id: string;
+  type: IdentityAddressType;
+  address: PostalAddress;
+}
+
+export interface IdentityAddressInput {
+  id: string;
+  type: IdentityAddressType;
+  address: PostalAddressInput;
+}
+
+export type IdentityKey = { type: "none" } | { type: "key"; key: string };
+
+export type IdentityType =
+  | { type: "platform" }
+  | { type: "network"; network_id: string; addresses: IdentityAddress[]; categories: CategoryEntry[] }
+  | { type: "tenant"; tenant_id: string; addresses: IdentityAddress[]; categories: CategoryEntry[] };
+
+export type IdentityTypeName = IdentityType["type"];
 
 export type IdentityStatus =
   | { type: "active" }
@@ -22,7 +41,7 @@ export type IdentityStatus =
 
 export type IdentityStatusDetail =
   | { type: "active" }
-  | { type: "suspended"; by: MemberActor; at: EpochMilliseconds; reason: string }
+  | { type: "suspended"; by: Actor; at: EpochMilliseconds; reason: string }
   | { type: "deleting" }
   | { type: "erased"; at: EpochMilliseconds };
 
@@ -33,283 +52,64 @@ export interface IdentityStatusReview {
 }
 
 export type IdentityChannel =
-  | { type: "email"; email: string; language: string; since: EpochMilliseconds }
-  | { type: "phone"; number: string; language: string; since: EpochMilliseconds };
+  | { type: "email"; email: string; language: string; since: EpochMilliseconds; last_used_at: EpochMilliseconds }
+  | { type: "phone"; number: string; language: string; since: EpochMilliseconds; last_used_at: EpochMilliseconds }
+  | { type: "unverified_email"; email: string; language: string }
+  | { type: "unverified_phone"; number: string; language: string };
 
-export type TenantUserLink =
-  | { type: "network"; since: EpochMilliseconds }
-  | { type: "guardian"; identity_id: string; since: EpochMilliseconds };
+export type IdentityChannelTypeName = IdentityChannel["type"];
 
-export type ConsentGiver =
-  | { type: "user"; user_session_id: string }
-  | { type: "member"; actor: MemberActor }
-  | { type: "assistant"; conversation_message_id: string };
+export type IdentityPin =
+  | { type: "none" }
+  | { type: "set"; since: EpochMilliseconds }
+  | { type: "locked"; locked_until: EpochMilliseconds; since: EpochMilliseconds };
 
-export type SmsConsent = { type: "off"; at: EpochMilliseconds } | { type: "on"; at: EpochMilliseconds; by: ConsentGiver };
-
-export type SmsConsentChoice = "off" | "on";
-
-export type StorefrontSmsConsent = { type: "off" } | { type: "on"; at: EpochMilliseconds };
-
-export interface UserCode {
-  failed_attempts: number;
-  outgoing_message_id: string;
-  issued_at: EpochMilliseconds;
-  expires_at: EpochMilliseconds;
-}
-
-export type IdentityContact =
-  | { type: "unconfirmed_email"; email: string; language: string }
-  | { type: "confirmed_email"; email: string; language: string }
-  | { type: "unconfirmed_phone"; number: string; language: string; sms: SmsConsent }
-  | { type: "confirmed_phone"; number: string; language: string; sms: SmsConsent };
-
-export type StorefrontUserContact =
-  | { type: "unconfirmed_email"; email: string; language: string }
-  | { type: "confirmed_email"; email: string; language: string }
-  | { type: "unconfirmed_phone"; number: string; language: string; sms: StorefrontSmsConsent }
-  | { type: "confirmed_phone"; number: string; language: string; sms: StorefrontSmsConsent };
-
-export type TenantUserLoginRef =
-  | { type: "email"; email: string }
-  | { type: "phone"; number: string }
-  | { type: "network" }
-  | { type: "guardian"; identity_id: string };
-
-export type StorefrontUserType =
-  | { type: "tenant_anonymous_user" }
-  | { type: "tenant_user"; links: TenantUserLink[] };
-
-export type UserType =
-  | { type: "tenant_anonymous_user" }
-  | { type: "tenant_user"; links: TenantUserLink[] };
-
-export type UserTypeName = UserType["type"];
-
-export type UserInviteStatus =
-  | { type: "active" }
-  | { type: "superseded" };
-
-export type UserInviteFlow =
-  | { type: "tenant" }
-  | { type: "network" };
-
-export interface UserInvite {
+export interface Identity {
   id: string;
-  identity_id: string;
-  flow: UserInviteFlow;
-  sent_to: LoginAddress;
-  language: string;
-  code: UserCode;
-  status: UserInviteStatus;
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
-}
-
-export type UserContactStatus = "unconfirmed" | "confirmed";
-
-export type UserContactSummaryAddress =
-  | { type: "email"; email: string }
-  | { type: "phone"; number: string; sms: SmsConsentChoice };
-
-export interface UserContactSummary {
-  status: UserContactStatus;
-  address: UserContactSummaryAddress;
-}
-
-export interface StorefrontUser {
-  id: string;
-  tenant_id: string;
-  type: StorefrontUserType;
-  channels: IdentityChannel[];
-  contacts: StorefrontUserContact[];
-  addresses: UserAddress[];
-  default_shipping_address_id: string | null;
-  default_billing_address_id: string | null;
-  blocks: Block[];
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
-}
-
-export interface User {
-  id: string;
-  tenant_id: string;
-  type: UserType;
+  key: IdentityKey;
+  type: IdentityType;
   status: IdentityStatus;
   channels: IdentityChannel[];
-  contacts: IdentityContact[];
-  addresses: UserAddress[];
-  default_shipping_address_id: string | null;
-  default_billing_address_id: string | null;
+  pin: IdentityPin;
   blocks: Block[];
-  private_blocks: Block[];
-  categories: CategoryEntry[];
-  access: PermissionAction;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface UserSearchSnapshot {
-  user: User;
-  contacts: UserContactSummary[];
-  has_cart: boolean;
-  has_user_action: boolean;
-  has_order: boolean;
-  latest_order_contact: UserOrderContact | null;
+export interface IdentityRead extends Identity {
+  access: PermissionAction;
 }
 
-export interface UserOrderContact {
+export interface IdentityOrderContact {
   email: EmailContact | null;
   first_name: string | null;
   last_name: string | null;
   phone: string | null;
 }
 
-export type UserSessionCode =
-  | { type: "email"; email: string; language: string; code: UserCode }
-  | { type: "phone"; number: string; language: string; code: UserCode };
+export type IdentityContactStatus = "unverified" | "verified";
 
-export type UserSessionType =
-  | {
-      type: "visitor";
-      expires_at: EpochMilliseconds;
-      sign_in_codes: UserSessionCode[];
-    }
-  | {
-      type: "tenant_user_signed_in_by_email";
-      email: string;
-      access_expires_at: EpochMilliseconds;
-      refresh_expires_at: EpochMilliseconds;
-      authenticated_at: EpochMilliseconds;
-      new_login_codes: UserSessionCode[];
-    }
-  | {
-      type: "tenant_user_signed_in_by_phone";
-      number: string;
-      access_expires_at: EpochMilliseconds;
-      refresh_expires_at: EpochMilliseconds;
-      authenticated_at: EpochMilliseconds;
-      new_login_codes: UserSessionCode[];
-    }
-  | { type: "network_user_tenant_key" }
-  | { type: "tenant_user_guardian_key"; guardian_identity_id: string };
+export type IdentityContactAddress = { type: "email"; email: string } | { type: "phone"; number: string };
 
-export type VisitorStatus =
-  | { type: "active" }
-  | { type: "superseded" }
-  | { type: "revoked"; revoked_at: EpochMilliseconds };
-
-export type TenantUserSignedInByEmailStatus =
-  | { type: "active" }
-  | { type: "revoked"; revoked_at: EpochMilliseconds };
-
-export type TenantUserSignedInByPhoneStatus =
-  | { type: "active" }
-  | { type: "revoked"; revoked_at: EpochMilliseconds };
-
-export type NetworkUserTenantKeyStatus =
-  | { type: "active" }
-  | { type: "revoked"; revoked_at: EpochMilliseconds };
-
-export type TenantUserGuardianKeyStatus =
-  | { type: "active" }
-  | { type: "revoked"; revoked_at: EpochMilliseconds };
-
-export type UserSessionStatus =
-  | { type: "active" }
-  | { type: "superseded" }
-  | { type: "revoked"; revoked_at: EpochMilliseconds };
-
-export type UserSession = {
-  id: string;
-  tenant_id: string;
-  identity_id: string;
-  last_seen_at: EpochMilliseconds;
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
-} & (
-  | { type: Extract<UserSessionType, { type: "visitor" }>; status: VisitorStatus }
-  | {
-      type: Extract<UserSessionType, { type: "tenant_user_signed_in_by_email" }>;
-      status: TenantUserSignedInByEmailStatus;
-    }
-  | {
-      type: Extract<UserSessionType, { type: "tenant_user_signed_in_by_phone" }>;
-      status: TenantUserSignedInByPhoneStatus;
-    }
-  | { type: Extract<UserSessionType, { type: "network_user_tenant_key" }>; status: NetworkUserTenantKeyStatus }
-  | {
-      type: Extract<UserSessionType, { type: "tenant_user_guardian_key" }>;
-      status: TenantUserGuardianKeyStatus;
-    }
-);
-
-export type UserSessionIssued =
-  | {
-      type: "visitor";
-      id: string;
-      identity_id: string;
-      status: VisitorStatus;
-      token: string;
-      expires_at: EpochMilliseconds;
-    }
-  | {
-      type: "tenant_user_signed_in_by_email";
-      id: string;
-      identity_id: string;
-      status: TenantUserSignedInByEmailStatus;
-      email: string;
-      access_token: string;
-      refresh_token: string;
-      access_expires_at: EpochMilliseconds;
-      refresh_expires_at: EpochMilliseconds;
-      authenticated_at: EpochMilliseconds;
-    }
-  | {
-      type: "tenant_user_signed_in_by_phone";
-      id: string;
-      identity_id: string;
-      status: TenantUserSignedInByPhoneStatus;
-      number: string;
-      access_token: string;
-      refresh_token: string;
-      access_expires_at: EpochMilliseconds;
-      refresh_expires_at: EpochMilliseconds;
-      authenticated_at: EpochMilliseconds;
-    }
-  | {
-      type: "network_user_tenant_key";
-      id: string;
-      identity_id: string;
-      status: NetworkUserTenantKeyStatus;
-      access_token: string;
-    }
-  | {
-      type: "tenant_user_guardian_key";
-      id: string;
-      identity_id: string;
-      guardian_identity_id: string;
-      status: TenantUserGuardianKeyStatus;
-      access_token: string;
-    };
-
-export interface UserSessionResult {
-  user: StorefrontUser;
-  session: UserSessionIssued;
+export interface IdentityContactSummary {
+  status: IdentityContactStatus;
+  address: IdentityContactAddress;
 }
 
-export interface UserCodeResult {
-  user: StorefrontUser;
-  session: UserSession;
-  code: {
-    issued_at: EpochMilliseconds;
-    expires_at: EpochMilliseconds;
-  };
+export interface IdentitySearchSnapshot {
+  user: IdentityRead;
+  contacts: IdentityContactSummary[];
+  has_cart: boolean;
+  has_user_action: boolean;
+  has_order: boolean;
+  latest_order_contact: IdentityOrderContact | null;
 }
 
-export interface UserMe {
-  user: StorefrontUser;
-  session: UserSession;
+export type OwnIdentity = Omit<Identity, "status">;
+
+export interface StorefrontMe {
+  user: OwnIdentity;
+  session: Session;
 }
 
 export type SuppressionTypeName =
@@ -323,23 +123,23 @@ export type SuppressionTypeName =
 export type UnsubscribeCause =
   | { type: "storefront"; user_session_id: string }
   | { type: "unsubscribe_link"; broadcast_id: string }
-  | { type: "member"; actor: MemberActor; note: string };
+  | { type: "member"; actor: Actor; note: string };
 
 export type UnsubscribeRelease =
   | { type: "storefront"; user_session_id: string }
-  | { type: "member"; actor: MemberActor; note: string };
+  | { type: "member"; actor: Actor; note: string };
 
 export type UnsubscribeStatus =
   | { type: "active"; cause: UnsubscribeCause }
   | { type: "released"; by: UnsubscribeRelease };
 
 export type StaffSuppressionStatus =
-  | { type: "active"; actor: MemberActor; note: string }
-  | { type: "released"; actor: MemberActor; note: string };
+  | { type: "active"; actor: Actor; note: string }
+  | { type: "released"; actor: Actor; note: string };
 
 export type ReportedSuppressionStatus =
   | { type: "active" }
-  | { type: "released"; actor: MemberActor; note: string };
+  | { type: "released"; actor: Actor; note: string };
 
 export type SuppressionType =
   | { type: "email_unsubscribe"; email: string; status: UnsubscribeStatus }
@@ -359,48 +159,54 @@ export interface Suppression {
   updated_at: EpochMilliseconds;
 }
 
-export interface CreateUserParams {
+export interface CreateIdentityParams {
   tenant_id: string;
   id: string;
   blocks: Block[];
-  private_blocks: Block[];
   categories?: CategoryEntry[];
+  channels?: ChallengeChannel[];
 }
 
-export interface UpdateUserParams {
+export interface UpdateIdentityParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   blocks?: Block[];
-  private_blocks?: Block[];
   categories?: CategoryEntry[];
-  addresses?: UserAddressInput[];
-  default_shipping_address_id?: string | null;
-  default_billing_address_id?: string | null;
+  addresses?: IdentityAddressInput[];
 }
 
-export interface GetUserParams {
+export interface GetIdentityParams {
   tenant_id: string;
   id: string;
 }
 
-export interface EraseUserParams { tenant_id: string; id: string; expected_updated_at: EpochMilliseconds }
+export interface EraseIdentityParams { tenant_id: string; id: string; expected_updated_at: EpochMilliseconds }
 
-export type UserBlockAbsence = { type: "absent"; key: string };
-
-export type UserBlockFilter = UserBlockAbsence | BlockQuery;
-
-export interface FindUsersBySearchParams {
+export interface MergeIdentityParams {
   tenant_id: string;
-  ids?: string[];
+  id: string;
+  target_identity_id: string;
+  expected_updated_at: EpochMilliseconds;
+}
+
+export type IdentityBlockAbsence = { type: "absent"; key: string };
+
+export type IdentityBlockFilter = IdentityBlockAbsence | BlockQuery;
+
+export type IdentitySearchType = "anonymous" | "verified";
+
+export interface FindIdentitiesBySearchParams {
+  tenant_id: string;
+  type?: IdentitySearchType;
+  ids?: never;
   query?: string;
-  filters?: UserBlockFilter[];
-  profile_filters?: (UserBlockAbsence | Extract<BlockQuery, { type: "date" }>)[];
-  type?: UserTypeName;
+  filters?: IdentityBlockFilter[];
+  profile_filters?: (IdentityBlockAbsence | Extract<BlockQuery, { type: "date" }>)[];
   has_user_action?: boolean;
   has_cart?: boolean;
   category_ids?: string[];
-  sort_field?: "id" | "email" | "name" | "created_at" | "updated_at";
+  sort_field?: "id" | "email" | "created_at" | "updated_at";
   sort_direction?: SortDirection;
   contact_email?: never;
   contact_number?: never;
@@ -408,15 +214,33 @@ export interface FindUsersBySearchParams {
   cursor?: string | null;
 }
 
-export interface FindUsersByContactEmailParams {
+export interface FindIdentitiesByIdsParams {
   tenant_id: string;
+  ids: string[];
+  type?: IdentitySearchType;
+  contact_email?: never;
+  contact_number?: never;
+  query?: never;
+  filters?: never;
+  profile_filters?: never;
+  has_user_action?: never;
+  has_cart?: never;
+  category_ids?: never;
+  sort_field?: never;
+  sort_direction?: never;
+  limit?: never;
+  cursor?: never;
+}
+
+export interface FindIdentitiesByChannelEmailParams {
+  tenant_id: string;
+  type?: never;
   contact_email: string;
   contact_number?: never;
   ids?: never;
   query?: never;
   filters?: never;
   profile_filters?: never;
-  type?: never;
   has_user_action?: never;
   has_cart?: never;
   category_ids?: never;
@@ -426,15 +250,15 @@ export interface FindUsersByContactEmailParams {
   cursor?: string | null;
 }
 
-export interface FindUsersByContactNumberParams {
+export interface FindIdentitiesByChannelNumberParams {
   tenant_id: string;
+  type?: never;
   contact_number: string;
   contact_email?: never;
   ids?: never;
   query?: never;
   filters?: never;
   profile_filters?: never;
-  type?: never;
   has_user_action?: never;
   has_cart?: never;
   category_ids?: never;
@@ -444,70 +268,71 @@ export interface FindUsersByContactNumberParams {
   cursor?: string | null;
 }
 
-export type FindUsersParams =
-  | FindUsersBySearchParams
-  | FindUsersByContactEmailParams
-  | FindUsersByContactNumberParams;
+export type FindIdentitiesParams =
+  | FindIdentitiesBySearchParams
+  | FindIdentitiesByIdsParams
+  | FindIdentitiesByChannelEmailParams
+  | FindIdentitiesByChannelNumberParams;
 
-export interface ImportUserRow { identity_id: string; blocks: Block[]; private_blocks: Block[] }
+export interface ImportIdentityRow { identity_id: string; blocks: Block[] }
 
-export interface ImportUsersParams {
+export interface ImportIdentitiesParams {
   tenant_id: string;
-  rows: ImportUserRow[];
+  rows: ImportIdentityRow[];
 }
 
-export type ImportUserPreviewOutcome =
+export type ImportIdentityPreviewOutcome =
   | { type: "create" }
   | { type: "existing" }
   | { type: "failed"; error: ApiErrorResponse };
 
-export interface ImportUserPreviewRow {
+export interface ImportIdentityPreviewRow {
   row: number;
   identity_id: string;
-  outcome: ImportUserPreviewOutcome;
+  outcome: ImportIdentityPreviewOutcome;
 }
 
-export interface ImportUsersPreviewResult {
+export interface ImportIdentitiesPreviewResult {
   rows_total: number;
   rows_to_create: number;
   rows_existing: number;
   rows_failed: number;
-  rows: ImportUserPreviewRow[];
+  rows: ImportIdentityPreviewRow[];
 }
 
-export type ImportUserRowOutcome =
+export type ImportIdentityRowOutcome =
   | { type: "created" }
   | { type: "existing" }
   | { type: "failed"; error: ApiErrorResponse };
 
-export interface ImportUserRowResult {
+export interface ImportIdentityRowResult {
   row: number;
   identity_id: string;
-  outcome: ImportUserRowOutcome;
+  outcome: ImportIdentityRowOutcome;
 }
 
-export interface ImportUsersResult {
+export interface ImportIdentitiesResult {
   rows_total: number;
   users_created: number;
   rows_existing: number;
   rows_failed: number;
-  rows: ImportUserRowResult[];
+  rows: ImportIdentityRowResult[];
 }
 
-export interface FindUserSessionsParams {
+export interface FindIdentitySessionsParams {
   tenant_id: string;
   identity_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface RevokeUserSessionParams {
+export interface RevokeIdentitySessionParams {
   tenant_id: string;
   identity_id: string;
   session_id: string;
 }
 
-export interface RevokeAllUserSessionsParams {
+export interface RevokeAllIdentitySessionsParams {
   tenant_id: string;
   identity_id: string;
 }
@@ -549,159 +374,131 @@ export interface ReleaseSuppressionParams {
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface UpdateUserMeParams {
+export interface UpdateIdentityMeParams {
   expected_updated_at: EpochMilliseconds;
   blocks?: Block[];
-  addresses?: UserAddressInput[];
-  default_shipping_address_id?: string | null;
-  default_billing_address_id?: string | null;
+  addresses?: IdentityAddressInput[];
 }
 
-export interface AddOwnContactParams {
+export interface UpdateIdentityProfileParams {
+  blocks?: Block[];
   expected_updated_at: EpochMilliseconds;
-  contact: LoginContact;
-  sms?: SmsConsentChoice | null;
 }
 
-export interface UpdateOwnContactParams {
-  expected_updated_at: EpochMilliseconds;
-  address: LoginAddress;
-  language?: string;
-  sms?: SmsConsentChoice;
+export interface AddOwnChannelParams {
+  channel: ChallengeChannel;
 }
 
-export interface RemoveOwnContactParams {
-  expected_updated_at: EpochMilliseconds;
-  address: LoginAddress;
-}
-
-export interface VerifyOwnContactParams {
-  address: LoginAddress;
+export interface VerifyOwnChannelParams {
+  channel: ProvedChannel;
   code: string;
 }
 
-export interface OwnContactParams {
-  address: LoginAddress;
+export interface RemoveOwnChannelParams {
+  channel: ProvedChannel;
 }
 
-export interface RemoveOwnLoginParams {
-  login: TenantUserLoginRef;
+export interface EnterOwnPinParams {
+  pin: string;
 }
 
-export interface MergeUserParams { tenant_id: string; id: string; target_identity_id: string; expected_updated_at: EpochMilliseconds }
+export interface ChangeOwnPinParams {
+  pin: string;
+  new_pin: string;
+}
 
-export interface AddUserContactParams {
+export interface OwnChannelParams {
+  channel: ProvedChannel;
+}
+
+export interface AddIdentityChannelParams {
   tenant_id: string;
   identity_id: string;
   expected_updated_at: EpochMilliseconds;
-  contact: LoginContact;
-  sms?: SmsConsentChoice | null;
+  channel: ChallengeChannel;
 }
 
-export interface UpdateUserContactParams {
+export interface RemoveIdentityChannelParams {
   tenant_id: string;
   identity_id: string;
   expected_updated_at: EpochMilliseconds;
-  address: LoginAddress;
-  language?: string;
-  sms?: SmsConsentChoice;
+  channel: ProvedChannel;
 }
 
-export interface RemoveUserContactParams {
-  tenant_id: string;
-  identity_id: string;
-  expected_updated_at: EpochMilliseconds;
-  address: LoginAddress;
-}
-
-export interface RemoveUserLoginParams {
-  tenant_id: string;
-  identity_id: string;
-  login: TenantUserLoginRef;
-  expected_updated_at: EpochMilliseconds;
-}
-
-export interface FindUserInvitesParams {
-  tenant_id: string;
-  identity_id: string;
-}
-
-export interface InviteUserContactParams {
-  tenant_id: string;
-  identity_id: string;
-  id: string;
-  address: LoginAddress;
-}
-
-export interface ExportUserParams {
+export interface ExportIdentityParams {
   tenant_id: string;
   id: string;
 }
 
-export type UserExportPart = "booking_lines" | "entries" | "form_submissions" | "conversations" | "calls";
+export type IdentityExportPart =
+  | "company_memberships"
+  | "booking_lines"
+  | "entries"
+  | "form_submissions"
+  | "conversations"
+  | "calls";
 
-export type UserExportCutReason = "grant" | "size";
+export type IdentityExportCutReason = "grant" | "size";
 
-export interface UserExportCut {
-  part: UserExportPart;
-  reason: UserExportCutReason;
+export interface IdentityExportCut {
+  part: IdentityExportPart;
+  reason: IdentityExportCutReason;
 }
 
-export interface UserExportEntryFile {
+export interface IdentityExportEntryFile {
   media_id: string;
   link: PrivateFileLink;
 }
 
-export interface UserExportEntry {
+export interface IdentityExportEntry {
   entry: Omit<Entry, "validation_errors" | "access">;
-  files: UserExportEntryFile[];
+  files: IdentityExportEntryFile[];
 }
 
-export interface UserExportFormFile {
+export interface IdentityExportFormFile {
   sha256: string;
   link: FormSubmissionFileLink;
 }
 
-export interface UserExportFormSubmission {
+export interface IdentityExportFormSubmission {
   submission: Omit<FormSubmission, "access">;
-  files: UserExportFormFile[];
+  files: IdentityExportFormFile[];
 }
 
-export interface UserExportAttachment {
+export interface IdentityExportAttachment {
   conversation_message_id: string;
   sha256: string;
   link: ConversationAttachmentLink;
 }
 
-export interface UserExportRecording {
+export interface IdentityExportRecording {
   conversation_message_id: string;
   link: CallRecordingLink;
 }
 
-export interface UserExportConversation {
+export interface IdentityExportConversation {
   conversation: Conversation;
   messages: ConversationMessage[];
-  attachments: UserExportAttachment[];
-  recordings: UserExportRecording[];
+  attachments: IdentityExportAttachment[];
+  recordings: IdentityExportRecording[];
 }
 
-export interface UserExportCompanyMembership {
+export interface IdentityExportCompanyIdentityRoles {
   company_id: string;
   company_name: string;
-  status: CompanyMembershipStatus;
+  status: IdentityRolesStatus;
   role_ids: string[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface UserExport {
-  user: Omit<User, "access">;
-  company_memberships: UserExportCompanyMembership[];
-  guarded: GuardedUser[];
+export interface IdentityExport {
+  user: Identity;
+  company_memberships: IdentityExportCompanyIdentityRoles[];
   booking_lines: OrderBookingItem[];
-  entries: UserExportEntry[];
-  form_submissions: UserExportFormSubmission[];
-  conversations: UserExportConversation[];
-  cut: UserExportCut[];
+  entries: IdentityExportEntry[];
+  form_submissions: IdentityExportFormSubmission[];
+  conversations: IdentityExportConversation[];
+  cut: IdentityExportCut[];
   exported_at: EpochMilliseconds;
 }

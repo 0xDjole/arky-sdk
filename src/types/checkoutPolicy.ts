@@ -2,93 +2,7 @@ import type { EpochMilliseconds } from "./time";
 import type { Currency, TimeRange } from "./common";
 import type { CheckoutPaymentAction } from "./payment";
 import type { CheckoutPaymentChoice } from "./cart";
-
-export type CheckoutProof =
-  | { type: "verified" }
-  | { type: "fresh" }
-  | { type: "code" }
-  | { type: "link" }
-  | { type: "link_then_code" };
-
-export type CheckoutRequirement =
-  | { type: "deny" }
-  | { type: "allow" }
-  | { type: "phone"; proof: CheckoutProof }
-  | { type: "email"; proof: CheckoutProof }
-  | { type: "either"; phone: CheckoutProof; email: CheckoutProof }
-  | { type: "both"; phone: CheckoutProof; email: CheckoutProof }
-  | { type: "both_verified_and_either"; phone: CheckoutProof; email: CheckoutProof };
-
-export type CheckoutRule =
-  | { type: "guest_neither"; requirement: CheckoutRequirement }
-  | { type: "guest_email"; requirement: CheckoutRequirement }
-  | { type: "guest_phone"; requirement: CheckoutRequirement }
-  | { type: "guest_both"; requirement: CheckoutRequirement }
-  | { type: "tenant_user_email"; requirement: CheckoutRequirement }
-  | { type: "tenant_user_phone"; requirement: CheckoutRequirement }
-  | { type: "tenant_user_both"; requirement: CheckoutRequirement }
-  | { type: "network_user_email"; requirement: CheckoutRequirement }
-  | { type: "network_user_phone"; requirement: CheckoutRequirement }
-  | { type: "network_user_both"; requirement: CheckoutRequirement };
-
-export type CheckoutRuleTypeName = CheckoutRule["type"];
-
-export type CheckoutGuestOwner = { type: "guest" } | { type: "network_phone" };
-
-export type NetworkCheckout =
-  | { type: "locked"; rules: CheckoutRule[]; guest_order_owner: CheckoutGuestOwner }
-  | { type: "default"; rules: CheckoutRule[]; guest_order_owner: CheckoutGuestOwner };
-
-export type TenantCheckout =
-  | { type: "inherit_network" }
-  | { type: "custom"; rules: CheckoutRule[]; guest_order_owner: CheckoutGuestOwner };
-
-export type CheckoutPolicyOwner =
-  | { type: "network_locked"; network_id: string }
-  | { type: "network_default"; network_id: string }
-  | { type: "tenant"; tenant_id: string };
-
-export type TenantCheckoutOverride = { type: "none" } | { type: "active" } | { type: "dormant" };
-
-export interface TenantCheckoutSettings {
-  tenant_id: string;
-  owner: CheckoutPolicyOwner;
-  rules: CheckoutRule[];
-  guest_order_owner: CheckoutGuestOwner;
-  checkout: TenantCheckout;
-  tenant_override: TenantCheckoutOverride;
-  updated_at: EpochMilliseconds;
-}
-
-export interface GetTenantCheckoutParams {
-  tenant_id: string;
-}
-
-export interface ReplaceTenantCheckoutParams {
-  tenant_id: string;
-  expected_updated_at: EpochMilliseconds;
-  checkout: TenantCheckout;
-}
-
-export interface ReplaceNetworkCheckoutParams {
-  network_id: string;
-  expected_updated_at: EpochMilliseconds;
-  checkout: NetworkCheckout;
-}
-
-export type CheckoutBuyerCase =
-  | { type: "guest_neither" }
-  | { type: "guest_email" }
-  | { type: "guest_phone" }
-  | { type: "guest_both" }
-  | { type: "tenant_user_email" }
-  | { type: "tenant_user_phone" }
-  | { type: "tenant_user_both" }
-  | { type: "network_user_email" }
-  | { type: "network_user_phone" }
-  | { type: "network_user_both" };
-
-export type CheckoutRequirementStatus = { type: "closed" } | { type: "pending" } | { type: "met" };
+import type { CheckoutMode } from "./permission";
 
 export type CheckoutChallengeMethod =
   | { type: "phone_code" }
@@ -118,17 +32,16 @@ export interface CheckoutChallenge {
 }
 
 export type CartConfirmationStatus =
-  | { type: "guest_precheck" }
-  | { type: "reviewing"; buyer_case: CheckoutBuyerCase; requirement: CheckoutRequirement }
-  | { type: "consumed"; order_id: string; at: EpochMilliseconds }
+  | { type: "pending" }
+  | { type: "reviewing"; mode: CheckoutMode }
+  | { type: "consumed"; mode: CheckoutMode; order_id: string; at: EpochMilliseconds }
   | { type: "superseded"; at: EpochMilliseconds };
 
 export interface CartConfirmation {
   id: string;
   cart_id: string;
   status: CartConfirmationStatus;
-  requirement_status: CheckoutRequirementStatus;
-  guest_order_owner: CheckoutGuestOwner | null;
+  confirmed: boolean;
   phone: string | null;
   email: string | null;
   failed_attempts: number;
@@ -138,29 +51,34 @@ export interface CartConfirmation {
   continuation: string | null;
 }
 
-export type CartReview = { type: "direct"; rule: CheckoutRule } | ({ type: "reviewing" } & CartConfirmation);
+export type CartReview = { type: "direct"; mode: CheckoutMode } | ({ type: "reviewing" } & CartConfirmation);
+
+export type CheckoutSignIn = { type: "none" } | { type: "pending_pin"; session_id: string };
 
 export interface CartLinkPreviewLine {
   service_key: string;
   interval: TimeRange;
 }
 
-export type CartLinkNextStep = { type: "confirm" } | { type: "request_code" };
-
 export interface CartLinkPreview {
-  clinic: string;
+  tenant_key: string;
   lines: CartLinkPreviewLine[];
   total: number;
   currency: Currency;
+  mode: CheckoutMode;
   expires_at: EpochMilliseconds;
-  guest_order_owner: CheckoutGuestOwner | null;
   expected_updated_at: EpochMilliseconds;
   presentation_digest: string;
-  next_step: CartLinkNextStep;
 }
 
 export type CartLinkAcceptance =
-  | { type: "placed"; order_id: string; number: string; payment_action: CheckoutPaymentAction }
+  | {
+      type: "placed";
+      order_id: string;
+      number: string;
+      payment_action: CheckoutPaymentAction;
+      sign_in: CheckoutSignIn;
+    }
   | ({ type: "continue" } & CartConfirmation);
 
 export interface CartConfirmationProof {
@@ -185,6 +103,12 @@ export type CartConfirmationRefusalCode =
   | "CART.CONFIRMATION_SIGN_IN_AGAIN"
   | "CART.CONFIRMATION_LINK_UNAVAILABLE";
 
+export type CheckoutRefusalCode =
+  | "CHECKOUT.NOT_ALLOWED"
+  | "CHECKOUT.HOLDER_PUBLIC_ONLY"
+  | "CHECKOUT.HOLDER_INACTIVE"
+  | "CART.CONFIRMATION_DESTINATION_NOT_OWN";
+
 export interface ReviewCartParams {
   tenant_id: string;
   id: string;
@@ -201,7 +125,6 @@ export interface IssueCartChallengeParams {
   confirmation_id: string;
   method: CheckoutChallengeMethod;
   language: string;
-  turnstile_token: string | null;
 }
 
 export interface StorefrontPrecheckCartParams {
@@ -227,7 +150,6 @@ export interface StorefrontIssueCartChallengeParams {
   confirmation_id: string;
   method: CheckoutChallengeMethod;
   language: string;
-  turnstile_token: string | null;
 }
 
 export interface StorefrontProveCartCodeParams {
@@ -246,7 +168,6 @@ export interface StorefrontPreviewCartLinkParams {
 export interface StorefrontAcceptCartLinkParams {
   token: string;
   continuation: string | null;
-  turnstile_token: string | null;
   order_id: string;
   order_token: string;
   expected_updated_at: EpochMilliseconds;
@@ -255,19 +176,3 @@ export interface StorefrontAcceptCartLinkParams {
   payment: CheckoutPaymentChoice;
 }
 
-export interface StorefrontRequestCartLinkCodeParams {
-  continuation: string;
-  language: string;
-  turnstile_token: string | null;
-}
-
-export interface StorefrontAcceptCartContinuationParams {
-  continuation: string;
-  code: string | null;
-  order_id: string;
-  order_token: string;
-  expected_updated_at: EpochMilliseconds;
-  presentation_digest: string;
-  language: string;
-  payment: CheckoutPaymentChoice;
-}

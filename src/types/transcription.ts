@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { ProviderLogin } from "./common";
+import type { ProviderLogin } from "./tenantProvider";
 
 export interface CreateTranscriptionParams {
   tenant_id: string;

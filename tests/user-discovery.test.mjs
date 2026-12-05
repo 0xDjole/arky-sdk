@@ -3,18 +3,23 @@ import test from 'node:test';
 import { createAdmin } from '../dist/admin.js';
 
 const TENANT_ID = '9c2e5b74-1f38-4a6d-8b05-3e7f0a9d6c12';
+const CATEGORY_ID = '2b6d8f10-4c3e-4a57-9d21-7e5f3a1c8b64';
+const FIRST_ID = '5a7c9e1b-3d2f-4b68-8a0c-6e4d2f8b1a37';
+const SECOND_ID = '8e0a2c4f-6b1d-4e93-b7f5-1d3c5e7a9b20';
 
-test('User discovery retains combined predicates, native ordering and empty-page continuation', async context => {
+test('Identity discovery retains combined predicates, native ordering and empty-page continuation', async context => {
   const calls = [];
   context.mock.method(globalThis, 'fetch', async (url, init = {}) => {
     calls.push({ url: new URL(url), method: init.method, body: init.body });
     return new Response(JSON.stringify({ items: [], cursor: calls.length === 1 ? 'user:+/=' : null }),
       { headers: { 'content-type': 'application/json' } });
   });
-  const api = createAdmin({ apiUrl: 'https://users.test', memberToken: 'arky_mt_ttttttttttttttttttttttttttttttttttttttttttA' }).users;
-  const filters = { query: 'buyer', status: 'active', has_cart: false, has_user_action: true,
-    email_type: 'verified', limit: 1, sort_field: 'updated_at', sort_direction: 'asc',
-    category_query: [{ category_id: 'category', query: [{ type: 'select', key: 'size', option_keys: ['large'] }] }] };
+  const api = createAdmin({ apiUrl: 'https://users.test', apiToken: 'arky_api_ttttttttttttttttttttttttttttttttttttttttttA' }).identities;
+  const filters = { query: 'buyer', type: 'verified', has_cart: false, has_user_action: true,
+    limit: 1, sort_field: 'updated_at', sort_direction: 'asc',
+    filters: [{ type: 'text', key: 'size', values: ['large'] }, { type: 'absent', key: 'allergies' }],
+    profile_filters: [{ type: 'date', key: 'birthday', operation: 'greater_than_or_equal', value: '1990-01-01' }],
+    category_ids: [CATEGORY_ID] };
   const first = await api.find({ tenant_id: TENANT_ID, ...filters });
   assert.deepEqual(first, { items: [], cursor: 'user:+/=' });
   assert.deepEqual(await api.find({ tenant_id: TENANT_ID, ...filters, cursor: first.cursor }), { items: [], cursor: null });
@@ -31,37 +36,74 @@ test('User discovery retains combined predicates, native ordering and empty-page
   }
 });
 
-test('User exact-ID batches preserve request order without adding discovery controls', async context => {
+test('Identity exact-ID batches preserve request order without adding discovery controls', async context => {
   let request;
-  const response = { items: [{ user: { id: 'second' }, has_cart: false, has_user_action: false }, { user: { id: 'first' }, has_cart: true, has_user_action: false }], cursor: null };
+  const user = id => ({
+    id,
+    key: { type: 'none' },
+    type: { type: 'tenant', tenant_id: TENANT_ID, addresses: [], categories: [] },
+    status: { type: 'active' },
+    channels: [],
+    pin: { type: 'none' },
+    blocks: [],
+    created_at: 1_700_000_000_000,
+    updated_at: 1_700_000_000_000,
+    access: 'read',
+  });
+  const row = (id, has_cart) => ({ user: user(id), contacts: [], has_cart, has_user_action: false, has_order: false, latest_order_contact: null });
+  const response = { items: [row(SECOND_ID, false), row(FIRST_ID, true)], cursor: null };
   context.mock.method(globalThis, 'fetch', async url => {
     request = new URL(url);
     return new Response(JSON.stringify(response), { headers: { 'content-type': 'application/json' } });
   });
-  const api = createAdmin({ apiUrl: 'https://users.test', memberToken: 'arky_mt_ttttttttttttttttttttttttttttttttttttttttttA' }).users;
-  assert.deepEqual(await api.find({ tenant_id: TENANT_ID, ids: ['second', 'first'] }), response);
+  const api = createAdmin({ apiUrl: 'https://users.test', apiToken: 'arky_api_ttttttttttttttttttttttttttttttttttttttttttA' }).identities;
+  assert.deepEqual(await api.find({ tenant_id: TENANT_ID, ids: [SECOND_ID, FIRST_ID] }), response);
   assert.equal(request.pathname, `/v1/tenants/${TENANT_ID}/users`);
-  assert.deepEqual(JSON.parse(request.searchParams.get('ids')), ['second', 'first']);
+  assert.deepEqual(JSON.parse(request.searchParams.get('ids')), [SECOND_ID, FIRST_ID]);
   for (const field of ['tenant_id', 'query', 'sort_field', 'limit', 'cursor']) assert.equal(request.searchParams.has(field), false);
 });
 
-test('A user list row names each contact with its state and phone SMS choice, and its user says which kind it is', async context => {
+test('A list row names each of its identity channels as a verified or unverified contact, and its identity says which kind it is', async context => {
+  const channels = [
+    { type: 'unverified_phone', number: '+38761111111', language: 'bs' },
+    { type: 'phone', number: '+38761222222', language: 'bs', since: 1, last_used_at: 2 },
+    { type: 'email', email: 'ana@example.test', language: 'en', since: 1, last_used_at: 3 },
+  ];
   const contacts = [
-    { status: 'unconfirmed', address: { type: 'phone', number: '+38761111111', sms: 'on' } },
-    { status: 'confirmed', address: { type: 'phone', number: '+38761222222', sms: 'off' } },
-    { status: 'confirmed', address: { type: 'email', email: 'ana@example.test' } },
+    { status: 'unverified', address: { type: 'phone', number: '+38761111111' } },
+    { status: 'verified', address: { type: 'phone', number: '+38761222222' } },
+    { status: 'verified', address: { type: 'email', email: 'ana@example.test' } },
   ];
   const response = {
-    items: [{ user: { id: 'patient', type: { type: 'tenant_user', links: [] }, channels: [{ type: 'email', email: 'ana@example.test', language: 'en', since: 1 }] }, contacts, has_cart: false, has_user_action: false, has_order: false, latest_order_contact: null }],
+    items: [{
+      user: {
+        id: FIRST_ID,
+        key: { type: 'none' },
+        type: { type: 'tenant', tenant_id: TENANT_ID, addresses: [], categories: [] },
+        status: { type: 'suspended', at: 4 },
+        channels,
+        pin: { type: 'set', since: 1 },
+        blocks: [],
+        created_at: 1,
+        updated_at: 4,
+        access: 'read',
+      },
+      contacts,
+      has_cart: false,
+      has_user_action: false,
+      has_order: false,
+      latest_order_contact: null,
+    }],
     cursor: null,
   };
   context.mock.method(globalThis, 'fetch', async () =>
     new Response(JSON.stringify(response), { headers: { 'content-type': 'application/json' } }));
-  const api = createAdmin({ apiUrl: 'https://users.test', memberToken: 'arky_mt_ttttttttttttttttttttttttttttttttttttttttttA' }).users;
+  const api = createAdmin({ apiUrl: 'https://users.test', apiToken: 'arky_api_ttttttttttttttttttttttttttttttttttttttttttA' }).identities;
   const page = await api.find({ tenant_id: TENANT_ID });
   assert.deepEqual(page.items[0].contacts, contacts);
-  assert.equal(page.items[0].user.type.type, 'tenant_user');
-  assert.equal('linked' in page.items[0], false);
+  assert.deepEqual(page.items[0].user.channels, channels);
+  assert.equal(page.items[0].user.type.type, 'tenant');
+  assert.equal('identity' in page.items[0], false);
   assert.equal('logins' in page.items[0], false);
-  assert.deepEqual(page.items[0].contacts.map((contact) => contact.address.type === 'phone' ? contact.address.sms : null), ['on', 'off', null]);
+  assert.deepEqual(page.items[0].contacts.map((contact) => contact.address.type), ['phone', 'phone', 'email']);
 });

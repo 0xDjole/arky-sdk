@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { MemberActor } from "./common";
+import type { Actor } from "./common";
 
 export type NoteTarget =
   | { type: "form_submission"; form_submission_id: string }
@@ -20,7 +20,7 @@ export interface Note {
   tenant_id: string;
   target: NoteTarget;
   body: string;
-  actor: MemberActor;
+  actor: Actor;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }

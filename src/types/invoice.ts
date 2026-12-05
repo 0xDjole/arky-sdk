@@ -356,32 +356,32 @@ export interface DeleteOutsideCreditNoteParams {
   expected_updated_at: EpochMilliseconds;
 }
 
-export type InvoiceCounterSeries =
+export type InvoiceNumbersSeries =
   | { type: "tenant" }
   | { type: "croatia_device"; fiscal_device_id: string };
 
-export type InvoiceCounterStatus = "open" | "held_after_restore";
+export type NumberingStatus = "open" | "held_after_restore";
 
-export interface InvoiceCounter {
+export interface InvoiceNumbers {
   id: string;
   tenant_id: string;
-  series: InvoiceCounterSeries;
+  series: InvoiceNumbersSeries;
   year: number;
   last_number: number;
-  status: InvoiceCounterStatus;
+  status: NumberingStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface FindInvoiceCountersParams {
+export interface FindInvoiceNumbersParams {
   tenant_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface ConfirmInvoiceCounterParams {
+export interface ConfirmInvoiceNumbersParams {
   tenant_id: string;
-  invoice_counter_id: string;
+  count_id: string;
   expected_updated_at: EpochMilliseconds;
   next_number: number;
 }

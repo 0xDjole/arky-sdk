@@ -11,7 +11,6 @@ import {
   storefrontIdentity,
   recordFetch,
   SessionStorage,
-  sessionResult,
   visitorSession,
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
@@ -177,7 +176,7 @@ test("the tenant makes its cart in the current market through the same read", as
   ]);
 });
 
-test("a_market_change_during_identify_reuses_it", async (context) => {
+test("a_market_change_while_the_anonymous_session_opens_reuses_it", async (context) => {
   let release;
   const held = new Promise((resolve) => {
     release = resolve;
@@ -187,21 +186,21 @@ test("a_market_change_during_identify_reuses_it", async (context) => {
     markStarted = resolve;
   });
   const calls = recordFetch(context, async (call) => {
-    if (call.path !== "/v1/storefront/user/identify") throw new Error(`Unexpected request ${call.path}`);
+    if (call.path !== `/v1/tenants/${ids.tenant}/auth/anonymous`) throw new Error(`Unexpected request ${call.path}`);
     markStarted();
     await held;
-    return sessionResult(ids.user, visitorSession(ids.user, ids.session));
+    return visitorSession(ids.user, ids.session);
   });
   const api = storefront(new SessionStorage());
-  const first = api.user.identify();
+  const first = api.user.openAnonymous({ type: "checkout" });
   await started;
   api.setContext({ market: "at" });
-  const second = api.user.identify();
+  const second = api.user.openAnonymous({ type: "checkout" });
   release();
   const [answered, reused] = await Promise.all([first, second]);
-  assert.equal(reused.session.id, answered.session.id);
+  assert.equal(reused.id, answered.id);
   assert.equal(api.getMarket(), "at");
-  assert.deepEqual(calls.map((call) => [call.path, call.headers.get("authorization")]), [["/v1/storefront/user/identify", null]]);
+  assert.deepEqual(calls.map((call) => [call.path, call.headers.get("authorization")]), [[`/v1/tenants/${ids.tenant}/auth/anonymous`, null]]);
 });
 
 test("a storefront cart names its place of sale only when the page names one, on create, reorder and update", async (context) => {

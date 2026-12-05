@@ -2,7 +2,7 @@ import { ArkyError } from "./apiError";
 import type { CalendarDate, EpochMilliseconds } from "./time";
 import type { PermissionAction } from "./permission";
 import type {
-  MemberActor,
+  Actor,
   Coordinates,
   UserAuthenticationSnapshot,
   EmailContact,
@@ -78,13 +78,7 @@ export type FormSubmissionSource =
       user_session_id: string;
       authentication: UserAuthenticationSnapshot;
     }
-  | {
-      type: "guardian";
-      guardian_identity_id: string;
-      user_session_id: string;
-      authenticated_at: EpochMilliseconds;
-    }
-  | { type: "member"; actor: MemberActor };
+  | { type: "member"; actor: Actor };
 
 export interface FormQuestionSnapshot {
   question_id: string;
@@ -147,7 +141,7 @@ export type FormSubmissionStage =
 export interface FormSubmissionStageChange {
   from_stage_id: string;
   to_stage_id: string;
-  actor: MemberActor;
+  actor: Actor;
   changed_at: EpochMilliseconds;
 }
 

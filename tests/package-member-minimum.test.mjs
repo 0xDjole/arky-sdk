@@ -14,7 +14,7 @@ const minimum = {
 };
 
 function members() {
-  return createAdmin({ apiUrl: "https://api.example.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.packageMember;
+  return createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.packageMember;
 }
 
 test("the effective minimum is read at the caller's instant or at the Server's now, with the caller's request options", async (context) => {

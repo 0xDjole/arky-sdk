@@ -1,23 +1,34 @@
-import type { TenantPermission, TenantPermissionTypeName } from "../types/permission";
+import type { RolePermission, RolePermissionTypeName } from "../types/permission";
 import type { PermissionTenantLocationFilter } from "../types/permissionFilter";
 import type { TenantAccess, TenantAccessLocations } from "../types/tenantRole";
 
-const notHeldByAdmin: readonly TenantPermissionTypeName[] = ["calls", "users_deny", "receive_bookings"];
+const notHeldByAdmin: readonly RolePermissionTypeName[] = [
+  "calls",
+  "identities_deny",
+  "receive_bookings",
+  "create_tenant",
+  "sign_in_phone",
+  "sign_in_email",
+  "checkout",
+  "network_identities",
+  "network_identity_roles",
+  "identity_recovery",
+];
 
-function heldPermissions(access: TenantAccess): TenantPermission[] {
+function heldPermissions(access: TenantAccess): RolePermission[] {
   return access.roles.flatMap((role) => role.permissions);
 }
 
-function isAreaWide(permission: TenantPermission): boolean {
-  if (permission.type === "users_deny") return false;
+function isAreaWide(permission: RolePermission): boolean {
+  if (permission.type === "identities_deny") return false;
   return !("filters" in permission) || permission.filters.length === 0;
 }
 
-function writes(permission: TenantPermission): boolean {
+function writes(permission: RolePermission): boolean {
   return !("action" in permission) || permission.action === "write";
 }
 
-function heldByAdmin(access: TenantAccess, type: TenantPermissionTypeName): boolean {
+function heldByAdmin(access: TenantAccess, type: RolePermissionTypeName): boolean {
   return !notHeldByAdmin.includes(type) && tenantAccessIsAdmin(access);
 }
 
@@ -47,14 +58,14 @@ export function tenantAccessIsAdmin(access: TenantAccess | null | undefined): bo
   return access.owner || heldPermissions(access).some((permission) => permission.type === "admin");
 }
 
-export function tenantAccessHolds(access: TenantAccess | null | undefined, type: TenantPermissionTypeName): boolean {
+export function tenantAccessHolds(access: TenantAccess | null | undefined, type: RolePermissionTypeName): boolean {
   if (!access) return false;
   return heldByAdmin(access, type) || heldPermissions(access).some((permission) => permission.type === type);
 }
 
 export function tenantAccessReads(
   access: TenantAccess | null | undefined,
-  type: Exclude<TenantPermissionTypeName, "users_deny">,
+  type: Exclude<RolePermissionTypeName, "identities_deny">,
 ): boolean {
   if (!access) return false;
   return (
@@ -65,7 +76,7 @@ export function tenantAccessReads(
 
 export function tenantAccessPermits(
   access: TenantAccess | null | undefined,
-  type: Exclude<TenantPermissionTypeName, "users_deny">,
+  type: Exclude<RolePermissionTypeName, "identities_deny">,
 ): boolean {
   if (!access) return false;
   return (

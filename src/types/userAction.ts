@@ -1,9 +1,9 @@
 import type { EpochMilliseconds } from "./time";
-import type { MemberActor } from "./common";
+import type { Actor } from "./common";
 
 export type UserActionOrigin =
   | { type: "storefront"; user_session_id: string }
-  | { type: "member"; actor: MemberActor }
+  | { type: "member"; actor: Actor }
   | { type: "system" };
 
 export type UserActionType =

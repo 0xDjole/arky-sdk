@@ -1,6 +1,6 @@
 import type { CalendarMonth, EpochMilliseconds } from "./time";
 import type { Block } from "./block";
-import type { MemberActor, CommerceParty, EmailContact, Money, PostalAddress, SortDirection, UnitSpan } from "./common";
+import type { Actor, CommerceParty, EmailContact, Money, PostalAddress, SortDirection, UnitSpan } from "./common";
 import type { FiscalJurisdiction } from "./market";
 import type { InventoryRequirement } from "./product";
 import type { OrderDeliveryTiming, OrderPlaceOfSale } from "./order";
@@ -81,7 +81,7 @@ export type FulfillmentAssignmentSource =
   | { type: "served_from" }
   | { type: "routing_rule"; rule_id: string }
   | { type: "otherwise" }
-  | { type: "member"; actor: MemberActor };
+  | { type: "member"; actor: Actor };
 
 export type FulfillmentJobMethod =
   | {
@@ -96,8 +96,8 @@ export type FulfillmentHoldReason =
   | { type: "awaiting_payment" }
   | { type: "awaiting_location_choice" }
   | { type: "out_of_stock" }
-  | { type: "manual"; actor: MemberActor; note: string }
-  | { type: "handed_back"; actor: MemberActor; note: string };
+  | { type: "manual"; actor: Actor; note: string }
+  | { type: "handed_back"; actor: Actor; note: string };
 
 export interface FulfillmentHold {
   id: string;
@@ -156,7 +156,7 @@ export type FulfillmentExecutionTiming =
 
 export interface FulfillmentExecution {
   executed_at: EpochMilliseconds;
-  actor: MemberActor;
+  actor: Actor;
   timing: FulfillmentExecutionTiming;
 }
 
@@ -197,7 +197,7 @@ export interface Fulfillment {
   tenant_id: string;
   fulfillment_job_id: string;
   source: FulfillmentSource;
-  created_by: MemberActor;
+  created_by: Actor;
   lines: FulfillmentLine[];
   type: FulfillmentType;
   created_at: EpochMilliseconds;

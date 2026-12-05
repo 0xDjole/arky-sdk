@@ -1,5 +1,6 @@
 import type { EpochMilliseconds } from "./time";
-import type { ProviderEffectError, ProviderLogin } from "./common";
+import type { ProviderEffectError } from "./common";
+import type { ProviderStatus } from "./tenantProvider";
 
 export type PhoneNumberSetup =
   | { type: "waiting" }
@@ -9,10 +10,10 @@ export type PhoneNumberSetup =
 export interface PhoneNumber {
   id: string;
   tenant_id: string;
-  tenant_provider_id: string;
-  login: ProviderLogin;
+  provider_id: string;
   number: string;
   setup: PhoneNumberSetup;
+  status: ProviderStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -31,7 +32,7 @@ export interface GetPhoneNumberParams {
 export interface CreatePhoneNumberParams {
   tenant_id: string;
   id: string;
-  login: ProviderLogin;
+  provider_id: string;
   number: string;
 }
 

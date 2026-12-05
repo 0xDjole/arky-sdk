@@ -25,13 +25,13 @@ function note(target) {
 
 for (const [label, owner, key, segment, target] of [
   ["order", (admin) => admin.eshop.order.notes, "order_id", "orders", { type: "order", order_id: recordId }],
-  ["user", (admin) => admin.users.notes, "identity_id", "users", { type: "user", identity_id: recordId }],
+  ["user", (admin) => admin.identities.notes, "identity_id", "users", { type: "user", identity_id: recordId }],
   ["company", (admin) => admin.companies.notes, "company_id", "companies", { type: "company", company_id: recordId }],
 ]) {
   test(`${label} notes list, write, edit and delete through the record's notes route`, async (context) => {
     const saved = note(target);
     const calls = capture(context, saved);
-    const api = owner(createAdmin({ apiUrl: baseUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }));
+    const api = owner(createAdmin({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }));
     const scope = { tenant_id: tenantId, [key]: recordId };
     await api.find({ ...scope, limit: 20, cursor: "next" });
     assert.deepEqual(await api.create({ ...scope, id: noteId, body: "Called back" }), saved);
@@ -53,7 +53,7 @@ test("submission and conversation notes are Note records, and a stage change car
   const formId = "a4c7e1b9-2d58-4f36-8b0e-5c9a3d7f1e62";
   const conversationId = "7c2e9a41-5b3d-4f86-a1e0-3d4c2b9f6e18";
   const calls = capture(context, note({ type: "form_submission", form_submission_id: recordId }));
-  const admin = createAdmin({ apiUrl: baseUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const admin = createAdmin({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const forms = admin.forms;
   const scope = { tenant_id: tenantId, form_id: formId, form_submission_id: recordId };
   for (const removed of ["createSubmissionNote", "findSubmissionNotes", "updateSubmissionNote", "deleteSubmissionNote"]) assert.equal(removed in forms, false, removed);
@@ -82,7 +82,7 @@ test("submission and conversation notes are Note records, and a stage change car
 });
 
 test("notes are staff-only and absent from the storefront client", () => {
-  const storefront = createStorefront({ tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" }, { visitorIdentity: { identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58", session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63" }, ...fixedIdFactories, apiUrl: baseUrl });
+  const storefront = createStorefront({ tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" }, { ...fixedIdFactories, apiUrl: baseUrl });
   assert.equal("notes" in storefront.eshop.order, false);
   assert.equal("notes" in storefront.companies, false);
 });

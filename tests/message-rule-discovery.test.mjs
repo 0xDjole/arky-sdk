@@ -23,7 +23,7 @@ function setup(context, respond = () => ({})) {
     calls.push(call);
     return new Response(JSON.stringify(respond(call)), { headers: { "content-type": "application/json" } });
   });
-  return { client: createAdmin({ apiUrl: "https://rules.test", memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" }), calls };
+  return { client: createAdmin({ apiUrl: "https://rules.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }), calls };
 }
 
 test("message rule discovery filters by type and the starters carry their wording and the fields they may print", async (context) => {

@@ -16,7 +16,7 @@ const deviceToken = `arky_fd_${"d".repeat(43)}`;
 const apiUrl = "https://api.example.test";
 
 function admin() {
-  return createAdmin({ apiUrl, memberToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createAdmin({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 function device(type = { type: "ofs_box", uid: "AB12CD34", environment: "production" }) {
@@ -241,7 +241,7 @@ test("the desk agent never refreshes its key: a refused key ends the call once w
 });
 
 test("the desk agent takes only a device key and an exact tenant", () => {
-  for (const token of ["", "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA", ` ${deviceToken}`, `${deviceToken}\n`, undefined]) {
+  for (const token of ["", "arky_api_ttttttttttttttttttttttttttttttttttttttttttA", ` ${deviceToken}`, `${deviceToken}\n`, undefined]) {
     assert.throws(() => createFiscalDeviceAgent({ apiUrl, tenantId, token }), {
       name: "TypeError",
       message: "A fiscal device agent needs the device token the owner created for this PC",

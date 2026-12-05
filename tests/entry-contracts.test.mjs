@@ -18,11 +18,11 @@ import {
 const collectionId = "65b1c04a-e82f-42d6-9173-54fd2e29a860";
 const entryId = "c247b1d6-90a4-42b8-8651-a39d4d5eabf0";
 const mediaId = "7c814c0e-f20d-4479-a5e8-681fbab490c5";
-const memberToken = `arky_mt_${"a".repeat(42)}A`;
+const apiToken = `arky_api_${"a".repeat(42)}A`;
 const entriesPath = `/v1/tenants/${ids.tenant}/entries`;
 
 function admin() {
-  return createAdmin({ apiUrl, memberToken });
+  return createAdmin({ apiUrl, apiToken });
 }
 
 function chart(overrides = {}) {
@@ -55,7 +55,7 @@ test("an entry that names a person is written and read through the one entry fam
     ["PUT", `${entriesPath}/${entryId}`, {}, { expected_updated_at: 6, blocks, status: { type: "active" } }],
     ["DELETE", `${entriesPath}/${entryId}`, { expected_updated_at: "7" }, null],
   ]);
-  assert.ok(calls.every((call) => call.headers.get("authorization") === `Bearer ${memberToken}`));
+  assert.ok(calls.every((call) => call.headers.get("authorization") === `Bearer ${apiToken}`));
 });
 
 test("an entry is finished on create or update, withdrawn and finished again, and its status names who finished or withdrew it and when", async (context) => {
