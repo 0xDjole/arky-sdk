@@ -1068,6 +1068,8 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
     } catch (error) {
       if (isArkyApiError(error) && error.code === "SIGN_IN.CODE_INVALID") {
         if (pendingSignIn) pendingSignIn = { ...pendingSignIn, code_refused: true };
+      } else if (isArkyApiError(error) && error.code === "SIGN_IN.BIRTH_DATE_REQUIRED") {
+        throw error;
       } else if (isDefiniteRefusal(error)) {
         pendingSignIn = null;
       }

@@ -90,6 +90,35 @@ test("a code request picks its sign-in session id from createSessionId, a wrong 
   assert.equal(client.isAuthenticated, true);
 });
 
+test("a birth date refusal keeps the pending sign-in so the code can be verified with the birth date", async (context) => {
+  const calls = recordFetch(context, (call) => {
+    if (call.path === `${authBase}/code`) return { session_id: call.body.session_id, code_expires_at: 900 };
+    if (call.path === `${authBase}/verify`) {
+      if (!call.body.birth_date) return errorResponse(400, "SIGN_IN.BIRTH_DATE_REQUIRED", "Signing in here needs your birth date");
+      return { type: "pin_needed", session_id: call.body.session_id, pin: { type: "choose" } };
+    }
+    throw new Error(`Unexpected request: ${call.path}`);
+  });
+  const client = createStorefront(storefrontIdentity, {
+    apiUrl,
+    sessionStorage: visitorStorage(),
+    ...idFactories,
+    createSessionId: () => firstSignInId,
+  });
+
+  await client.user.requestCode({ channel });
+  await assert.rejects(client.user.verify({ code: "111111" }), (error) => error.code === "SIGN_IN.BIRTH_DATE_REQUIRED");
+  const step = await client.user.verify({ code: "111111", birth_date: "1990-03-14" });
+  assert.deepEqual(step, { type: "pin_needed", session_id: firstSignInId, pin: { type: "choose" } });
+  assert.deepEqual(
+    calls.filter((call) => call.path === `${authBase}/verify`).map((call) => call.body),
+    [
+      { session_id: firstSignInId, code: "111111" },
+      { session_id: firstSignInId, code: "111111", birth_date: "1990-03-14" },
+    ],
+  );
+});
+
 test("too many wrong codes end the sign-in, so checking another code needs a new code first", async (context) => {
   const calls = recordFetch(context, (call) => {
     if (call.path === `${authBase}/code`) return { session_id: call.body.session_id, code_expires_at: 900 };
