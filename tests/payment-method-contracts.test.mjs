@@ -8,8 +8,8 @@ const TENANT_ID = "9e4c7a21-3b58-4f06-8d1a-6c2e0b9f5a37";
 const methodId = "3c7e1a95-4d28-4b60-9f13-8e2a5d0c7b46";
 const language = "bs";
 const terms = "Pristajem da trgovina čuva karticu.\n\nDozvoljavam naplatu prihvaćenih obnova.";
-const owners = [
-  { type: "user", identity_id: ids.user },
+const parties = [
+  { type: "identity", identity_id: ids.user },
   { type: "company", company_id: ids.company },
   { type: "company_location", company_location_id: ids.companyLocation },
 ];
@@ -29,20 +29,20 @@ function target(surface) {
 }
 
 for (const surface of ["admin", "storefront", "initialized"]) {
-  test(`${surface} saved-method setup keeps the owner, the app-picked id and the explicit consent`, async (context) => {
+  test(`${surface} saved-method setup keeps the party, the app-picked id and the explicit consent`, async (context) => {
     const calls = recordFetch(context, () => ({ id: methodId }));
     const api = surfaceApi(surface);
-    for (const owner of owners) {
-      const request = { ...target(surface), id: methodId, owner, payment_option_id: ids.paymentOption, language, terms, accept_storage_and_off_session_use: true };
+    for (const party of parties) {
+      const request = { ...target(surface), id: methodId, party, payment_option_id: ids.paymentOption, language, terms, accept_storage_and_off_session_use: true };
       const before = structuredClone(request);
       await api.requestSetup(request);
       assert.deepEqual(request, before);
     }
-    assert.equal(calls.length, owners.length);
+    assert.equal(calls.length, parties.length);
     calls.forEach((call, index) => {
       assert.equal(call.method, "POST");
       assert.equal(call.path, `${base(surface)}/setup`);
-      assert.deepEqual(call.body, { id: methodId, owner: owners[index], payment_option_id: ids.paymentOption, language, terms, accept_storage_and_off_session_use: true });
+      assert.deepEqual(call.body, { id: methodId, party: parties[index], payment_option_id: ids.paymentOption, language, terms, accept_storage_and_off_session_use: true });
       if (surface !== "admin") {
         assert.equal(call.headers.get("authorization"), `Bearer ${visitorToken}`);
         assert.equal(call.headers.get("x-arky-tenant-id"), storefrontIdentity.tenantId);
@@ -50,12 +50,12 @@ for (const surface of ["admin", "storefront", "initialized"]) {
       }
     });
     for (const id of [undefined, "card", methodId.toUpperCase()]) {
-      await assert.rejects(async () => api.requestSetup({ ...target(surface), id, owner: owners[0], payment_option_id: ids.paymentOption, language, terms, accept_storage_and_off_session_use: true }), {
+      await assert.rejects(async () => api.requestSetup({ ...target(surface), id, party: parties[0], payment_option_id: ids.paymentOption, language, terms, accept_storage_and_off_session_use: true }), {
         name: "TypeError",
         message: "The payment method id must be a canonical UUID v4 picked by the app",
       });
     }
-    assert.equal(calls.length, owners.length);
+    assert.equal(calls.length, parties.length);
   });
 
   test(`${surface} method discovery and setup steps name the method and carry its version`, async (context) => {
@@ -84,11 +84,11 @@ for (const surface of ["admin", "storefront", "initialized"]) {
   test(`${surface} replays the same saved-method identity and exact wording without a registry lookup`, async (context) => {
     const method = {
       id: methodId,
-      consent: { given_by: { type: "user", identity_id: ids.user, user_session_id: ids.session }, accepted_at: 7, language, terms },
+      consent: { actor: { type: "session", identity_id: ids.user, session_id: ids.session }, accepted_at: 7, language, terms },
     };
     const calls = recordFetch(context, () => method);
     const api = surfaceApi(surface);
-    const request = { ...target(surface), id: methodId, owner: owners[0], payment_option_id: ids.paymentOption, language, terms, accept_storage_and_off_session_use: true };
+    const request = { ...target(surface), id: methodId, party: parties[0], payment_option_id: ids.paymentOption, language, terms, accept_storage_and_off_session_use: true };
     const before = structuredClone(request);
     assert.deepEqual(await api.requestSetup(request), method);
     assert.deepEqual(await api.requestSetup(request), method);
@@ -104,7 +104,7 @@ for (const surface of ["admin", "storefront", "initialized"]) {
     let error = "PAYMENT_METHOD.TERMS_UNAVAILABLE";
     const calls = recordFetch(context, () => errorResponse(409, error, "Read the payment option's current wording"));
     const api = surfaceApi(surface);
-    const request = { ...target(surface), id: methodId, owner: owners[0], payment_option_id: ids.paymentOption, language, terms, accept_storage_and_off_session_use: true };
+    const request = { ...target(surface), id: methodId, party: parties[0], payment_option_id: ids.paymentOption, language, terms, accept_storage_and_off_session_use: true };
     for (const code of ["PAYMENT_METHOD.TERMS_UNAVAILABLE", "PAYMENT_METHOD.TERMS_CHANGED"]) {
       error = code;
       await assert.rejects(api.requestSetup(request), (failure) => failure.statusCode === 409 && failure.code === code);

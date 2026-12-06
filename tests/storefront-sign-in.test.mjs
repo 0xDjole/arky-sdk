@@ -47,7 +47,7 @@ test("a sign-in sends the code under the session id the app picks, then the PIN,
       return { type: "pin_needed", session_id: call.body.session_id, pin: { type: "choose" }, expires_at: 1_900_000_000_000 };
     }
     if (call.path === `${authBase}/pin`) return authToken(ids.user, call.body.session_id);
-    if (call.path === "/v1/storefront/user/me") return signedInMe(ids.user, ids.otherSession);
+    if (call.path === "/v1/storefront/identities/me") return signedInMe(ids.user, ids.otherSession);
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
   const client = storefront();
@@ -61,7 +61,7 @@ test("a sign-in sends the code under the session id the app picks, then the PIN,
     ["POST", `${authBase}/code`, { session_id: ids.otherSession, channel }],
     ["POST", `${authBase}/verify`, { session_id: ids.otherSession, code: "123456" }],
     ["POST", `${authBase}/pin`, { session_id: ids.otherSession, pin: "4821" }],
-    ["GET", "/v1/storefront/user/me", null],
+    ["GET", "/v1/storefront/identities/me", null],
   ]);
   assert.equal(calls.at(-1).headers.get("authorization"), `Bearer ${accessToken}`);
   assert.equal(client.isAuthenticated, true);
@@ -69,11 +69,28 @@ test("a sign-in sends the code under the session id the app picks, then the PIN,
   assert.equal(client.session.identity.id, ids.user);
 });
 
+test("asking again for the same phone resends under the pending sign-in id, and a code asked by SMS only goes under a fresh id with sms_only", async (context) => {
+  const phone = { type: "phone", number: "+38761222333", language: "bs" };
+  const calls = recordFetch(context, (call) =>
+    call.path === `${authBase}/code` ? { session_id: call.body.session_id, code_expires_at: 900 } : errorResponse(404, "GENERAL.NOT_FOUND", "Not found"),
+  );
+  const sessionIds = [ids.otherSession, ids.session];
+  const client = createStorefront(storefrontIdentity, { apiUrl, sessionStorage: new SessionStorage(), ...idFactories, createSessionId: () => sessionIds.shift() });
+  await client.user.requestCode({ channel: phone });
+  await client.user.requestCode({ channel: phone });
+  assert.deepEqual(await client.user.requestCode({ channel: phone, sms_only: true }), { session_id: ids.session, code_expires_at: 900 });
+  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
+    ["POST", `${authBase}/code`, { session_id: ids.otherSession, channel: phone }],
+    ["POST", `${authBase}/code`, { session_id: ids.otherSession, channel: phone }],
+    ["POST", `${authBase}/code`, { session_id: ids.session, channel: phone, sms_only: true }],
+  ]);
+});
+
 test("a code that signs in without a PIN keeps the session at once", async (context) => {
   recordFetch(context, (call) => {
     if (call.path === `${authBase}/code`) return { session_id: call.body.session_id, code_expires_at: 900 };
     if (call.path === `${authBase}/verify`) return { type: "signed_in", token: authToken(ids.user, call.body.session_id) };
-    if (call.path === "/v1/storefront/user/me") return signedInMe(ids.user, ids.otherSession);
+    if (call.path === "/v1/storefront/identities/me") return signedInMe(ids.user, ids.otherSession);
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
   const client = storefront();

@@ -44,7 +44,7 @@ test("a_token_client_reports_no_session_changes", async (context) => {
 });
 
 test("a per-call locale and market change one request's headers on the same session", async (context) => {
-  const calls = recordFetch(context, (call) => (call.path === "/v1/storefront/user/me" ? { user: {}, session: {} } : { items: [], cursor: null }));
+  const calls = recordFetch(context, (call) => (call.path === "/v1/storefront/identities/me" ? { user: {}, session: {} } : { items: [], cursor: null }));
   const client = storefront();
   await client.eshop.packageItem.find({ package_id: ids.package, limit: 1 }, { locale: "it" });
   await client.eshop.packageItem.find({ package_id: ids.package, limit: 1 }, { locale: "it", market: "ita" });
@@ -69,7 +69,7 @@ test("per-call context is checked, refused on cart calls and refused by Admin", 
   await assert.rejects(client.eshop.packageItem.find({ package_id: ids.package }, { market: "Not A Key" }), /market/);
   await assert.rejects(client.eshop.cart.get({ id: ids.cart }, { market: "ita" }), /storefront's market/);
   await assert.rejects(
-    client.eshop.cart.create({ id: ids.cart, buyer: { type: "user" }, package_id: ids.package }, { market: "ita" }),
+    client.eshop.cart.create({ id: ids.cart, buyer: { type: "identity" }, package_id: ids.package }, { market: "ita" }),
     /storefront's market/,
   );
   const cart = await client.eshop.cart.get({ id: ids.cart }, { locale: "it" });
@@ -90,7 +90,7 @@ test("the tenant has no withContext: content in another language is a per-call l
   await store.content.entry.find({ collection_id: ids.form, limit: 1 }, { locale: "en" });
   assert.equal(calls[0].headers.get("x-arky-locale"), "en");
   assert.equal(store.getLocale(), "it");
-  const cart = store.eshop.cart({ buyer: { type: "user" }, package_id: ids.package });
+  const cart = store.eshop.cart({ buyer: { type: "identity" }, package_id: ids.package });
   cart.cart.set(cartRecord());
   await assert.rejects(cart.quote({}, { locale: "en" }), /store's locale and market/);
   await assert.rejects(cart.quote({ locale: "en" }), /request options come second/);

@@ -69,6 +69,7 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
     body?: unknown,
     options?: TransportOptions<T>,
     retried = false,
+    answer: "json" | "html" = "json",
   ): Promise<T> {
     if (!cfg.storefrontMode && (options?.locale !== undefined || options?.market !== undefined)) {
       throw new TypeError("A per-call locale or market is a storefront request option");
@@ -95,7 +96,7 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
 
     const multipart = typeof FormData !== "undefined" && body instanceof FormData;
     const headers: Record<string, string> = {
-      Accept: "application/json",
+      Accept: answer === "html" ? "text/html" : "application/json",
       ...(multipart ? {} : { "Content-Type": "application/json" }),
       ...callerHeaders,
       ...forcedHeaders,
@@ -156,9 +157,10 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
 
     const contentLength = res.headers.get("content-length");
     const contentType = res.headers.get("content-type");
-    const readable = contentLength !== "0" && Boolean(contentType?.includes("application/json"));
+    const page = res.ok && answer === "html";
+    const readable = contentLength !== "0" && Boolean(contentType?.includes(page ? "text/html" : "application/json"));
     if (res.ok && res.status !== 204 && !readable) {
-      const err = new ArkyNetworkError("unreadable_answer", "Arky answered without a readable JSON body", {
+      const err = new ArkyNetworkError("unreadable_answer", page ? "Arky answered without a readable page" : "Arky answered without a readable JSON body", {
         method,
         url: fullUrl,
         statusCode: res.status,
@@ -182,7 +184,7 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
       } else if (!readable) {
         data = {};
       } else {
-        data = await res.json();
+        data = page ? await res.text() : await res.json();
       }
     } catch (error) {
       const err = new ArkyNetworkError("unreadable_answer", "Failed to parse response", {
@@ -213,11 +215,11 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
           response: { status: res.status, data },
         });
         if (recovered) {
-          return request<T>(method, path, body, options, true);
+          return request<T>(method, path, body, options, true, answer);
         }
       } else if (cfg.refreshCredentials && tokens && refusedByArky({ status: res.status, data })) {
         await refreshedTokens(tokens);
-        return request<T>(method, path, body, options, true);
+        return request<T>(method, path, body, options, true, answer);
       }
     }
 
@@ -283,6 +285,8 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
   return {
     get: <T>(path: string, opts?: TransportOptions<T>) =>
       request<T>("GET", path, undefined, opts),
+    getHtml: (path: string, opts?: TransportOptions<string>) =>
+      request<string>("GET", path, undefined, opts, false, "html"),
     post: <T>(path: string, body: unknown, opts?: TransportOptions<T>) =>
       request<T>("POST", path, body, opts),
     put: <T>(path: string, body: unknown, opts?: TransportOptions<T>) =>

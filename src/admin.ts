@@ -1,5 +1,6 @@
 export { createAdmin, SDK_VERSION, ScheduledResultTimeoutError } from "./index";
 export type { AdminClient, AdminSession, AuthStateListener, CreateAdminConfig } from "./index";
+export type { AdminSessionStorage, CarriedSignIn, ParentSession, SessionCarrier } from "./services/clientTypes";
 export type * from "./types";
 export {
   CURRENCY_MINOR_UNITS,
@@ -13,7 +14,7 @@ export {
   RESEND_WEBHOOK_PATH,
   STRIPE_WEBHOOK_EVENTS,
   STRIPE_WEBHOOK_PATH,
-  TYPED_USER_ACTION_KEYS,
+  TYPED_ACTION_KEYS,
   cartProductItems,
   cartBookingItems,
   cartPackageItems,

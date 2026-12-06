@@ -19,7 +19,7 @@ export type BroadcastAudience =
       exclude: BroadcastMembers[];
       conditions: BroadcastCondition[];
     }
-  | { type: "users"; conditions: BroadcastCondition[] };
+  | { type: "identities"; conditions: BroadcastCondition[] };
 
 export interface BroadcastEmail {
   email_address_id: string;

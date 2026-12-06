@@ -15,6 +15,11 @@ import type {
   ConnectAnthropicTenantProviderParams,
   ConnectArkyAnthropicTenantProviderParams,
   ReplaceAnthropicKeyParams,
+  ConnectViberTenantProviderParams,
+  ConnectArkyViberTenantProviderParams,
+  ConnectTurnstileTenantProviderParams,
+  ConnectArkyTurnstileTenantProviderParams,
+  ReplaceTurnstileKeyParams,
   ConnectArkyElevenLabsTenantProviderParams,
   ConnectArkyMonriTenantProviderParams,
   ConnectArkyResendTenantProviderParams,
@@ -73,17 +78,16 @@ import type {
   Tenant,
   TenantIdentityRolesWithTenant,
   TenantProvider,
-  TenantNetworkLogin,
-  TenantNetworkLoginType,
+  TenantParentLogin,
+  TenantParentLoginType,
   TenantType,
-  TenantCardSetup,
   CreateTenantType,
-  TenantSubscriptionPayment,
   StorefrontPaymentMethodSetupStart,
   StorefrontPaymentOption,
   StorefrontPaymentOptionType,
   StripeConnection,
   StripeEmbeddedCheckoutAction,
+  StripeCardConfirmationAction,
 } from "arky-sdk";
 import type { PaymentSimulation, SimulatePaymentParams } from "arky-sdk/storefront";
 
@@ -96,11 +100,11 @@ type PaymentOptions = Admin["tenant"]["paymentOption"];
 type Providers = Admin["tenant"]["provider"];
 type Simulator = Admin["tenant"]["simulator"];
 type StripeAction = Extract<CheckoutPaymentAction, { type: "stripe_embedded_checkout" }>;
-type PlanAction = Extract<TenantSubscriptionPayment, { type: "stripe" }>;
 type SimulatorMount = Extract<EmbeddedCheckoutMount, { type: "simulator" }>;
 
 export type TestTenantContracts = [
-  Assert<Equal<TenantType, { type: "live"; identity_id: string } | { type: "test"; tenant_id: string }>>,
+  Assert<Equal<TenantType["type"], "network" | "standard" | "test">>,
+  Assert<Equal<Extract<TenantType, { type: "test" }>, { type: "test"; tenant_id: string }>>,
   Assert<Equal<Tenant["type"], TenantType>>,
   Assert<Equal<CreateTenantParams["type"], CreateTenantType>>,
   Assert<RequiredField<CreateTenantParams, "type">>,
@@ -109,10 +113,10 @@ export type TestTenantContracts = [
 
   Assert<Equal<PaymentRunsOn, { type: "provider" } | { type: "simulator"; api_url: string }>>,
   Assert<Equal<StripeAction["runs_on"], PaymentRunsOn>>,
-  Assert<Equal<PlanAction["runs_on"], PaymentRunsOn>>,
+  Assert<Equal<StripeCardConfirmationAction["runs_on"], PaymentRunsOn>>,
   Assert<Equal<MonriComponentsAction["runs_on"], PaymentRunsOn>>,
   Assert<Equal<PaymentMethodSetupStart["runs_on"], PaymentRunsOn>>,
-  Assert<Equal<Parameters<typeof isSimulatedPayment>[0], CheckoutPaymentAction | TenantSubscriptionPayment | StorefrontPaymentMethodSetupStart | TenantCardSetup>>,
+  Assert<Equal<Parameters<typeof isSimulatedPayment>[0], CheckoutPaymentAction | StorefrontPaymentMethodSetupStart>>,
   Assert<Equal<ReturnType<typeof isSimulatedPayment>, boolean>>,
   Assert<Equal<typeof isSimulatedPayment, typeof storefrontIsSimulatedPayment>>,
   Assert<Equal<typeof simulatePayment, typeof storefrontSimulatePayment>>,
@@ -120,11 +124,11 @@ export type TestTenantContracts = [
   Assert<Equal<PaymentSimulation["type"], "stripe_checkout" | "stripe_payment_intent" | "monri" | "card_setup">>,
   Assert<Equal<Extract<PaymentSimulation, { type: "stripe_checkout" }>["action"], StripeEmbeddedCheckoutAction>>,
   Assert<Equal<Extract<PaymentSimulation, { type: "stripe_checkout" }>["outcome"], "complete" | "decline" | "expire">>,
-  Assert<Equal<Extract<PaymentSimulation, { type: "stripe_payment_intent" }>["action"], PlanAction>>,
+  Assert<Equal<Extract<PaymentSimulation, { type: "stripe_payment_intent" }>["action"], StripeCardConfirmationAction>>,
   Assert<Equal<Extract<PaymentSimulation, { type: "stripe_payment_intent" }>["outcome"], "complete" | "decline">>,
   Assert<Equal<Extract<PaymentSimulation, { type: "monri" }>["action"], MonriComponentsAction>>,
   Assert<Equal<Extract<PaymentSimulation, { type: "monri" }>["outcome"], "complete" | "decline">>,
-  Assert<Equal<Extract<PaymentSimulation, { type: "card_setup" }>["setup"], StorefrontPaymentMethodSetupStart | TenantCardSetup>>,
+  Assert<Equal<Extract<PaymentSimulation, { type: "card_setup" }>["setup"], StorefrontPaymentMethodSetupStart>>,
   Assert<Equal<Extract<PaymentSimulation, { type: "card_setup" }>["outcome"], "complete" | "cancel" | "decline">>,
   Assert<Missing<Extract<PaymentSimulation, { type: "monri" }>, "payment_id" | "attempt_id">>,
   Assert<Equal<keyof SimulatePaymentParams, "simulation">>,
@@ -187,9 +191,28 @@ export type TestTenantContracts = [
   Assert<Equal<ReplaceAnthropicKeyParams, { tenant_id: string; id: string; expected_updated_at: EpochMilliseconds; api_key: string }>>,
   Assert<Equal<Awaited<ReturnType<Providers["replaceAnthropicKey"]>>, TenantProvider>>,
   Assert<Equal<Awaited<ReturnType<Providers["connectArkyTwilio"]>>, TenantProvider>>,
-  Assert<Equal<TenantNetworkLoginType, "resend" | "twilio" | "whats_app" | "viber" | "eleven_labs" | "anthropic">>,
-  Assert<Equal<TenantNetworkLogin["type"], TenantNetworkLoginType>>,
-  Assert<Equal<Awaited<ReturnType<Providers["findNetworkLogins"]>>["items"][number], TenantNetworkLogin>>,
+  Assert<Equal<TenantParentLoginType, "resend" | "twilio" | "whats_app" | "viber" | "eleven_labs" | "anthropic" | "turnstile" | "push">>,
+  Assert<Equal<Extract<TenantProvider["type"], { type: "viber" | "arky_viber" }>, { type: "viber"; sender: string } | { type: "arky_viber" }>>,
+  Assert<Equal<Extract<TenantProvider["type"], { type: "whats_app" }>, { type: "whats_app"; phone_number_id: string; callback_url: string; verify_token: string }>>,
+  Assert<Equal<Parameters<Providers["connectViber"]>[0], ConnectViberTenantProviderParams>>,
+  Assert<Equal<ConnectViberTenantProviderParams, { tenant_id: string; id: string; sender: string; api_key: string; webhook_secret: string }>>,
+  Assert<Equal<Parameters<Providers["connectArkyViber"]>[0], ConnectArkyViberTenantProviderParams>>,
+  Assert<Equal<ConnectArkyViberTenantProviderParams, { tenant_id: string; id: string }>>,
+  Assert<Equal<Awaited<ReturnType<Providers["connectViber"]>>, TenantProvider>>,
+  Assert<Equal<Awaited<ReturnType<Providers["connectArkyViber"]>>, TenantProvider>>,
+  Assert<Equal<Extract<TenantProvider["type"], { type: "turnstile" | "arky_turnstile" }>, { type: "turnstile"; site_key: string } | { type: "arky_turnstile"; site_key: string }>>,
+  Assert<Equal<Parameters<Providers["connectTurnstile"]>[0], ConnectTurnstileTenantProviderParams>>,
+  Assert<Equal<ConnectTurnstileTenantProviderParams, { tenant_id: string; id: string; site_key: string; secret_key: string }>>,
+  Assert<Equal<Parameters<Providers["connectArkyTurnstile"]>[0], ConnectArkyTurnstileTenantProviderParams>>,
+  Assert<Equal<ConnectArkyTurnstileTenantProviderParams, { tenant_id: string; id: string }>>,
+  Assert<Equal<Parameters<Providers["replaceTurnstileKey"]>[0], ReplaceTurnstileKeyParams>>,
+  Assert<Equal<ReplaceTurnstileKeyParams, { tenant_id: string; id: string; expected_updated_at: EpochMilliseconds; secret_key: string }>>,
+  Assert<Equal<Awaited<ReturnType<Providers["connectTurnstile"]>>, TenantProvider>>,
+  Assert<Equal<Awaited<ReturnType<Providers["connectArkyTurnstile"]>>, TenantProvider>>,
+  Assert<Equal<Awaited<ReturnType<Providers["replaceTurnstileKey"]>>, TenantProvider>>,
+  Assert<Equal<TenantParentLogin["type"], TenantParentLoginType>>,
+  Assert<Equal<Awaited<ReturnType<Providers["findParentLogins"]>>["items"][number], TenantParentLogin>>,
+  Assert<Missing<Providers, "findNetworkLogins">>,
   Assert<Equal<Awaited<ReturnType<Providers["connectElevenLabs"]>>, TenantProvider>>,
   Assert<Equal<Awaited<ReturnType<Providers["connectArkyElevenLabs"]>>, TenantProvider>>,
   Assert<Equal<Awaited<ReturnType<Providers["setUpElevenLabsAgain"]>>, TenantProvider>>,
@@ -267,7 +290,7 @@ export type TestTenantContracts = [
   Assert<Equal<Parameters<Simulator["plannedOutcomes"]["remove"]>[0], RemoveSimulatorPlannedOutcomeParams>>,
   Assert<Equal<Awaited<ReturnType<Simulator["plannedOutcomes"]["remove"]>>, { deleted: boolean }>>,
 
-  Assert<Equal<EmbeddedCheckoutMount["type"], "stripe_embedded_checkout" | "monri_components" | "simulator">>,
+  Assert<Equal<EmbeddedCheckoutMount["type"], "stripe_embedded_checkout" | "monri_components" | "stripe_card_confirmation" | "simulator">>,
   Assert<Equal<keyof SimulatorMount, "type" | "unmount" | "destroy">>,
   Assert<Missing<SimulatorMount, "checkout" | "confirm">>,
 ];
@@ -281,7 +304,7 @@ export const stripeSimulation: PaymentSimulation = {
 export const tenantPaymentSimulation: SimulatePaymentParams = {
   simulation: {
     type: "stripe_payment_intent",
-    action: { type: "stripe", payment_intent_id: "pi_tenant", publishable_key: "pk_test_network", client_secret: "pi_tenant_secret_exact", payment_method_id: "pm_tenant_card", runs_on: { type: "simulator", api_url: "https://api.arky.io" } },
+    action: { type: "stripe_card_confirmation", publishable_key: "pk_test_arky", client_secret: "pi_tenant_secret_exact", stripe_payment_method_id: "pm_tenant_card", runs_on: { type: "simulator", api_url: "https://api.arky.io" } },
     outcome: "complete",
   },
 };

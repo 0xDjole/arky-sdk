@@ -5,7 +5,7 @@ import { FulfillmentSelectionError, selectFulfillmentMoveUnits, selectFulfillmen
 import { recordFetch } from "./helpers/arky-fixtures.mjs";
 
 const TENANT_ID = "4e6a0c8d-2f19-4b37-a5e8-1d7c9b3f0a62";
-const actor = { identity_id: "0e7d3b59-8a14-4c62-b9f0-3d6a2c8e1f47", snapshot: { email: "picker@example.test", credential_type: "session" } };
+const actor = { type: "session", identity_id: "0e7d3b59-8a14-4c62-b9f0-3d6a2c8e1f47", session_id: "3f8a2c61-7d94-4b05-9e1a-6c2d8b4f0e73" };
 const address = { name: null, company: null, street1: "1 Main Street", street2: null, city: "Sarajevo", state: null, postal_code: "71000", country: "BA", phone: null, email: null };
 const replacement = { predecessor_inventory_unit_id: "old-unit", predecessor_fulfillment_job_line_id: "delivered-line", predecessor_fulfillment_unit_index: 0, overlap_authorized: false };
 
@@ -83,7 +83,7 @@ function job(method = "delivery") {
       ? { type: "pickup", tenant_location_id: "location" }
       : { type: "delivery", destination: address, tenant_location_id: "location", source: { type: "otherwise" } },
     holds: [],
-    contact: { email: null, name: null, phone: null, buyer: { type: "user", identity_id: "user" } },
+    contact: { email: null, name: null, phone: null, buyer: { type: "identity", identity_id: "user" } },
     status: "open",
     created_at: 1,
     updated_at: 1,
@@ -104,7 +104,7 @@ function handedOver(method = "delivery", lines = [selection(0, 2)]) {
     id: "fulfillment",
     tenant_id: "tenant",
     fulfillment_job_id: "work",
-    created_by: actor,
+    actor,
     lines,
     type: method === "pickup" ? { type: "pickup", status: { type: "collected", execution } } : { type: "delivery", trackings: [], status: { type: "dispatched", execution } },
     created_at: 1,

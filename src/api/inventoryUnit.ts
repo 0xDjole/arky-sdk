@@ -7,6 +7,7 @@ import type {
   GetInventoryUnitParams,
   InventoryUnit,
   ChangeInventoryUnitSetAsideParams,
+  CorrectInventoryUnitSerialParams,
   MoveInventoryUnitParams,
   ReceiveInventoryUnitParams,
   UnassignInventoryUnitParams,
@@ -71,5 +72,13 @@ export const createInventoryUnitApi = (apiConfig: ApiConfig) => ({
     requireId(params.action_id, "action");
     const { tenant_id, id, ...body } = params;
     return apiConfig.httpClient.post<InventoryUnit>(`${tenantRecordPath(tenant_id, collection, id)}/write-off`, body, options);
+  },
+
+  correctSerial(params: CorrectInventoryUnitSerialParams, options?: RequestOptions): Promise<InventoryUnit> {
+    return apiConfig.httpClient.post<InventoryUnit>(
+      `${tenantRecordPath(params.tenant_id, collection, params.id)}/correct-serial`,
+      { manufacturer_serial: params.manufacturer_serial, expected_updated_at: params.expected_updated_at },
+      options,
+    );
   },
 });

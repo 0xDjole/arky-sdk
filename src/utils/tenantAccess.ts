@@ -10,8 +10,8 @@ const notHeldByAdmin: readonly RolePermissionTypeName[] = [
   "sign_in_phone",
   "sign_in_email",
   "checkout",
-  "network_identities",
-  "network_identity_roles",
+  "parent_identities",
+  "parent_identity_roles",
   "identity_recovery",
 ];
 

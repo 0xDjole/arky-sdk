@@ -7,7 +7,7 @@ import type {
 } from "./types/embeddedCheckout";
 import { ArkyError } from "./types/apiError";
 import { mountMonriCheckoutAction } from "./services/monriCheckout";
-import { mountSimulatedCardSetup, mountSimulatedStripeCheckout } from "./services/simulatorPanel";
+import { mountSimulatedCardConfirmation, mountSimulatedCardSetup, mountSimulatedStripeCheckout } from "./services/simulatorPanel";
 import { isSimulatedPayment } from "./paymentSimulator";
 export type {
   ConfirmPaymentMethodSetupParams,
@@ -16,13 +16,13 @@ export type {
   MountCheckoutActionParams,
   MountPaymentMethodSetupParams,
   PaymentMethodSetupMount,
+  StripeCardConfirmationAction,
   StripeEmbeddedCheckoutAction,
 } from "./types/embeddedCheckout";
 
 function setupIntentId(start: MountPaymentMethodSetupParams["setup"]): string {
-  if ("setup_intent_id" in start) return start.setup_intent_id;
   const status = start.method.type.type === "stripe" ? start.method.type.status : null;
-  if (status && status.type === "requires_action") return status.setup_intent_id;
+  if (status && status.type === "requires_action") return status.stripe_setup_intent_id;
   const secret = start.client_secret;
   if (!secret) throw new TypeError("Card setup requires its exact confirmation secret");
   const marker = secret.indexOf("_secret_");
@@ -73,6 +73,22 @@ export async function mountCheckoutAction(params: MountCheckoutActionParams): Pr
   if (action.type === "monri_components") {
     if (!params.payment_id) throw new TypeError("Monri card entry needs the payment_id of the payment it pays");
     return mountMonriCheckoutAction(action, params.payment_id, params.element, params);
+  }
+  if (action.type === "stripe_card_confirmation") {
+    if (isSimulatedPayment(action)) {
+      return mountSimulatedCardConfirmation(action, params.element, params.onComplete, params.simulator_texts);
+    }
+    const stripe = await stripeFor(action.publishable_key);
+    return {
+      type: "stripe_card_confirmation",
+      async confirm() {
+        const result = await stripe.confirmCardPayment(action.client_secret, { payment_method: action.stripe_payment_method_id });
+        if (result.error) throw new ArkyError("declined", result.error.message ?? "The card payment could not be confirmed");
+        await params.onComplete?.();
+      },
+      unmount() {},
+      destroy() {},
+    };
   }
   if (isSimulatedPayment(action)) return mountSimulatedStripeCheckout(action, params.element, params.onComplete, params.simulator_texts);
   const stripe = await stripeFor(action.publishable_key);

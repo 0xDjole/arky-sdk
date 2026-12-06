@@ -23,9 +23,11 @@ const choices = [
 ];
 const agreedRenewal = {
   type: "every",
-  cadence: { interval: "month", interval_count: 1 },
-  on_exhaustion: { type: "pause" },
-  unpaid_order: { type: "retain_debt" },
+  terms: {
+    cadence: { interval: "month", interval_count: 1 },
+    on_exhaustion: { type: "pause" },
+    unpaid_order: { type: "retain_debt" },
+  },
 };
 
 test("staff own-terms review and acceptance retain quantity, each frozen product's one variant, delivery and accepted package price", async (context) => {
@@ -44,7 +46,7 @@ test("staff own-terms review and acceptance retain quantity, each frozen product
       stay: { type: "any_time" },
       minimum: { type: "none" },
       unit_price: 1200,
-      price: { type: "offer", package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price },
+      price: { type: "offer", price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price } },
       items: [
         {
           type: "get_product",
@@ -59,7 +61,7 @@ test("staff own-terms review and acceptance retain quantity, each frozen product
     quantity: 3,
     deliveries: [],
     billing_address: null,
-    purchase_order_number: "PO-77",
+    purchase_order: { type: "number", number: "PO-77" },
   };
   const input = {
     tenant_id: ids.tenant,
@@ -84,8 +86,8 @@ test("staff own-terms review and acceptance retain quantity, each frozen product
       reason: input.reason,
     });
     assert.equal(calls.at(-1).method, "POST");
-    assert.deepEqual(Object.keys(calls.at(-1).body.terms).sort(), ["billing_address", "deliveries", "package", "purchase_order_number", "quantity"]);
-    assert.equal(calls.at(-1).body.terms.purchase_order_number, "PO-77");
+    assert.deepEqual(Object.keys(calls.at(-1).body.terms).sort(), ["billing_address", "deliveries", "package", "purchase_order", "quantity"]);
+    assert.deepEqual(calls.at(-1).body.terms.purchase_order, { type: "number", number: "PO-77" });
   }
   assert.deepEqual(input, before);
   assert.equal(calls.length, 2);
@@ -110,7 +112,7 @@ test("buyer own-terms sends only editable accepted fields and preserves the exac
     choices,
     deliveries: [],
     billing_address: null,
-    purchase_order_number: null,
+    purchase_order: { type: "none" },
     reason: "Change the chosen product",
   };
   const before = structuredClone(input);
@@ -132,7 +134,7 @@ test("buyer own-terms sends only editable accepted fields and preserves the exac
     assert.equal("package" in calls.at(-1).body, false);
     assert.equal("terms" in calls.at(-1).body, false);
     assert.equal("tenant_id" in calls.at(-1).body, false);
-    assert.equal(calls.at(-1).body.purchase_order_number, null);
+    assert.deepEqual(calls.at(-1).body.purchase_order, { type: "none" });
   }
   assert.deepEqual(input, before);
   assert.equal(calls.length, 2);
@@ -275,7 +277,7 @@ test("member delivery options preserve proposed terms and exact authenticated ve
     choices,
     deliveries: [delivery],
     billing_address: null,
-    purchase_order_number: "PO-77",
+    purchase_order: { type: "number", number: "PO-77" },
   };
   const before = structuredClone(input);
   assert.deepEqual(await api.getDeliveryOptions(input), result);
@@ -291,7 +293,7 @@ test("member delivery options preserve proposed terms and exact authenticated ve
   assert.equal("package_id" in calls[0].body, false);
   assert.equal("package" in calls[0].body, false);
   assert.equal("reason" in calls[0].body, false);
-  assert.equal(calls[0].body.purchase_order_number, "PO-77");
+  assert.deepEqual(calls[0].body.purchase_order, { type: "number", number: "PO-77" });
   assert.deepEqual(input, before);
 });
 

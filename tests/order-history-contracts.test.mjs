@@ -26,7 +26,7 @@ test("an order read keeps its storefront source, the placed snapshot and every l
   assert.deepEqual(order.source, { type: "storefront", cart_id: retained.source.cart_id, session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63", identity: { type: "existing_confirmed" } });
   assert.deepEqual(order.line_items.map((line) => line.type), ["product", "booking", "package"]);
   assert.equal("placed_by" in order.source, false);
-  assert.deepEqual(order.buyer, { type: "user" });
+  assert.deepEqual(order.buyer, { type: "identity" });
   const [product] = orderProductItems(order);
   const [booking] = orderBookingItems(order);
   const [packageLine] = orderPackageItems(order);
@@ -57,16 +57,16 @@ test("a company location order keeps its buyer, purchase order number, tax regis
   assert.deepEqual(order.buyer, {
     type: "company_location",
     company_location_id: ids.companyLocation,
-    purchase_order_number: "PO-2026-7",
+    purchase_order: { type: "number", number: "PO-2026-7" },
     tax_registrations: [{ country: "BA", region: null, identifier: "4200000000000" }],
   });
   assert.deepEqual(order.source, {
-    type: "staff",
+    type: "manual",
     cart_id: companyLocationOrder.source.cart_id,
     actor: { type: "session", identity_id: ids.member, session_id: "3b5d7f91-2c4e-4a68-8b0d-6f1e3a5c7d92" },
     identity: { type: "existing_unconfirmed" },
   });
-  assert.deepEqual(order.collection.approval, { type: "member", reason: "One-time Net30 for the location" });
+  assert.deepEqual(order.collection.approval, { type: "manual", reason: "One-time Net30 for the location" });
   assert.equal("actor" in order.collection.approval, false);
   assert.equal("company_id" in order.buyer, false);
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [["GET", `/v1/tenants/${tenantId}/orders/${companyLocationOrder.id}`]]);
@@ -123,7 +123,7 @@ test("a refused order change is propagated once, without a retry or a replacemen
 test("contact, blocks, delivery address and sold booking changes carry the exact current Order version", async (context) => {
   const calls = recordFetch(context, () => retained);
   const api = client().eshop.order;
-  const contact = { name: { first_name: "New", last_name: "Contact" }, email: { email: "updated@example.test", language: "bs" }, phone: null };
+  const contact = { name: { type: "name", first_name: "New", last_name: "Contact" }, email: { type: "email", email: "updated@example.test", language: "bs" }, phone: null };
   const blocks = [{ key: "note", type: "text", value: "Accepted gift note" }];
   const delivery = ids.otherLine;
   const booking = ids.line;
@@ -150,7 +150,7 @@ test("order history retains the actual newly shipped rental quantity", async (co
     shipping_profile_id: "ba6c50d7-ed46-4fd1-bf80-76c7aac3de4d",
     pricing: { type: "rate", rate_id: "aa785c79-bd77-423a-b405-03c98a81d379" },
     timing: { type: "asap" },
-    delivery_estimate: null,
+    delivery_estimate: { type: "none" },
     rentals: [rental],
     money: retained.line_items[0].money_runs[0].money,
   }] };
@@ -161,7 +161,7 @@ test("order history retains the actual newly shipped rental quantity", async (co
 });
 
 test("a booking is answered by staff with the Order version, by the buyer with the visit's start, and by a reminder link with its token alone", async (context) => {
-  const answered = { order_id: retained.id, order_booking_item_id: ids.line, starts_at: 1_800_000_000_000, response: { type: "coming", by: { type: "link" }, at: 2 } };
+  const answered = { order_id: retained.id, order_booking_item_id: ids.line, starts_at: 1_800_000_000_000, response: { type: "coming", at: 2 } };
   const calls = recordFetch(context, (call) => call.path.endsWith("/booking-response") ? answered : retained);
   await client().eshop.order.answerBookingItem({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: ids.line, expected_updated_at: 14, answer: "change_requested" });
   const shop = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl: storefrontApiUrl, sessionStorage: signedInStorage() });
@@ -214,7 +214,7 @@ test("visit steps, a new length and this-one-and-after changes each name the lin
 });
 
 test("an order read keeps each booking line's branch, add-ons, changes and the visit's marks as sent", async (context) => {
-  const mark = { by: { identity_id: ids.member, snapshot: { email: "staff@example.test", credential_type: { type: "session" } } }, at: 1_800_000_100_000 };
+  const mark = { actor: { type: "session", identity_id: ids.member, session_id: ids.session }, at: 1_800_000_100_000 };
   const addOn = {
     add_on_id: "4a6c8e0b-2d4f-4b6a-8c0e-2a4c6e8a0b2d",
     booking_offering_id: ids.otherLine,
@@ -227,14 +227,14 @@ test("an order read keeps each booking line's branch, add-ons, changes and the v
     price: { type: "free" },
     form_submission_id: null,
     add_ons: [],
-    status: { type: "taken_off", by: mark.by, at: 1_800_000_300_000 },
+    status: { type: "taken_off", actor: mark.actor, at: 1_800_000_300_000 },
   };
-  const change = { type: { type: "add_on_added", add_on_id: addOn.add_on_id }, by: { type: "member", ...mark.by }, at: 1_800_000_050_000 };
+  const change = { type: { type: "add_on_added", add_on_id: addOn.add_on_id }, actor: mark.actor, at: 1_800_000_050_000 };
   const visit = {
     ...orderBookingItems(retained)[0],
     add_ons: [addOn],
     changes: [change],
-    status: { type: "confirmed", attendance: { type: "attended", arrived: mark, started: null, finished: { ...mark, at: 1_800_000_200_000 } } },
+    status: { type: "confirmed", attendance: { type: "attended", arrived: { type: "marked", ...mark }, started: { type: "none" }, finished: { ...mark, at: 1_800_000_200_000 } } },
   };
   const response = { ...retained, line_items: [...retained.line_items.filter((line) => line.type !== "booking"), visit] };
   recordFetch(context, () => response);
@@ -245,5 +245,5 @@ test("an order read keeps each booking line's branch, add-ons, changes and the v
   assert.deepEqual(first.total_interval, visit.total_interval);
   assert.deepEqual(first.add_ons, [addOn]);
   assert.deepEqual(first.changes, [change]);
-  assert.deepEqual(first.status.attendance, { type: "attended", arrived: mark, started: null, finished: { ...mark, at: 1_800_000_200_000 } });
+  assert.deepEqual(first.status.attendance, { type: "attended", arrived: { type: "marked", ...mark }, started: { type: "none" }, finished: { ...mark, at: 1_800_000_200_000 } });
 });

@@ -6,16 +6,20 @@ import type {
   CommercePartyQuery,
   CompanyPartyQuery,
   Currency,
+  OptionalAddress,
   PostalAddress,
+  PurchaseOrder,
   SortDirection,
   TimeRange,
   When,
 } from "./common";
 import type { OrderDeliveryDestination } from "./order";
 import type { PackageDeliveryRateOffer } from "./cart";
+import type { PlanFeatures } from "./tenant";
 import type {
   PackageContext,
   PackageDelivery,
+  PackageFeeTax,
   PackageMinimum,
   PackagePriceRef,
   PackageProductAlternative,
@@ -25,11 +29,11 @@ import type {
 
 export type PackageAcceptedRenewal =
   | { type: "never" }
-  | ({ type: "every" } & PackageRenewalTerms);
+  | { type: "every"; terms: PackageRenewalTerms };
 
-export type PackagePrice =
-  | ({ type: "listed" } & PackagePriceRef)
-  | ({ type: "offer" } & PackagePriceRef);
+export type AcceptedPrice =
+  | { type: "listed"; price: PackagePriceRef }
+  | { type: "offer"; price: PackagePriceRef };
 
 export type PackageSnapshotItem =
   | {
@@ -55,13 +59,18 @@ export type PackageSnapshotItem =
       sessions: number;
     };
 
+export type PackageMemberPackageType =
+  | { type: "commerce"; minimum: PackageMinimum }
+  | { type: "tenant_plan"; features: PlanFeatures };
+
 export interface PackageSnapshot {
   package_id: string;
   renewal: PackageAcceptedRenewal;
   stay: PackageStay;
-  minimum: PackageMinimum;
+  type: PackageMemberPackageType;
+  fee_tax: PackageFeeTax;
   unit_price: number;
-  price: PackagePrice;
+  price: AcceptedPrice;
   items: PackageSnapshotItem[];
 }
 
@@ -99,21 +108,20 @@ export interface StorefrontPackageOffering {
 
 export interface PackageMemberCard {
   payment_method_id: string;
-  by: Actor;
+  actor: Actor;
   accepted_at: EpochMilliseconds;
 }
 
-export type PackageMemberPaymentMethod =
-  | { type: "none" }
-  | ({ type: "card" } & PackageMemberCard);
+export type PackageMemberPaymentMethod = { type: "none" } | { type: "card"; binding: PackageMemberCard };
 
 export type PackageMemberRenewal =
-  | { type: "never"; access_end: When }
+  | { type: "never"; access_end: When; sessions_used: PackageMemberSessions[] }
   | {
       type: "every";
       next_occurrence_index: number;
       payment_method: PackageMemberPaymentMethod;
       renewal_end: When;
+      sessions_used: PackageMemberPeriodSessions[];
     };
 
 export type PackageMemberBlockCause =
@@ -126,6 +134,7 @@ export type PackageMemberBlockCause =
   | { type: "item_unavailable"; package_item_id: string }
   | { type: "no_tax_rule"; tax_category_id: string }
   | { type: "document_item_missing"; package_item_id: string }
+  | { type: "fee_document_item_missing" }
   | { type: "delivery_document_item_missing"; shipping_method_id: string }
   | { type: "no_fiscal_label"; tax_category_id: string }
   | { type: "place_of_sale_required" }
@@ -135,7 +144,7 @@ export type PackageMemberPauseCause =
   | {
       type: "requested";
       resumes: When;
-      by: Actor;
+      actor: Actor;
       reason: string;
     }
   | { type: "renewal_unpaid"; order_id: string };
@@ -162,16 +171,35 @@ export interface PackageMemberSessions {
   used: number;
 }
 
+export interface PackageMemberPeriodSessions {
+  order_package_line_item_id: string;
+  package_item_id: string;
+  used: number;
+}
+
+export type PackageMemberTermsState =
+  | { type: "assigned" }
+  | { type: "awaiting_first"; pending: PackageMemberTerms }
+  | { type: "active"; current: PackageMemberTerms }
+  | { type: "changing"; current: PackageMemberTerms; pending: PackageMemberTerms };
+
+export type PackageMemberTermsStateSelf =
+  | { type: "assigned" }
+  | { type: "awaiting_first"; pending: PackageMemberTermsSelf }
+  | { type: "active"; current: PackageMemberTermsSelf }
+  | { type: "changing"; current: PackageMemberTermsSelf; pending: PackageMemberTermsSelf };
+
+export type PackageMemberTarget = { type: "commerce" } | { type: "tenant_plan"; target_tenant_id: string };
+
 export interface PackageMember {
   id: string;
   tenant_id: string;
   package_id: string;
   subject: CommerceParty;
+  target: PackageMemberTarget;
   renewal: PackageMemberRenewal;
   status: PackageMemberStatus;
-  sessions_used: PackageMemberSessions[];
-  current_terms: PackageMemberTerms | null;
-  pending_terms: PackageMemberTerms | null;
+  terms: PackageMemberTermsState;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -181,17 +209,16 @@ export interface PackageMemberSelfCard {
   accepted_at: EpochMilliseconds;
 }
 
-export type PackageMemberSelfPaymentMethod =
-  | { type: "none" }
-  | ({ type: "card" } & PackageMemberSelfCard);
+export type PackageMemberSelfPaymentMethod = { type: "none" } | { type: "card"; binding: PackageMemberSelfCard };
 
 export type PackageMemberSelfRenewal =
-  | { type: "never"; access_end: When }
+  | { type: "never"; access_end: When; sessions_used: PackageMemberSessions[] }
   | {
       type: "every";
       next_occurrence_index: number;
       payment_method: PackageMemberSelfPaymentMethod;
       renewal_end: When;
+      sessions_used: PackageMemberPeriodSessions[];
     };
 
 export type PackageMemberSelfPauseCause =
@@ -218,11 +245,10 @@ export interface PackageMemberSelf {
   tenant_id: string;
   package_id: string;
   subject: CommerceParty;
+  target: PackageMemberTarget;
   renewal: PackageMemberSelfRenewal;
   status: PackageMemberSelfStatus;
-  sessions_used: PackageMemberSessions[];
-  current_terms: PackageMemberTermsSelf | null;
-  pending_terms: PackageMemberTermsSelf | null;
+  terms: PackageMemberTermsStateSelf;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -251,6 +277,7 @@ export type PackageMemberPackageItem =
       variant_id: string;
       quantity: number;
       allocation_weight: number;
+      tax_category_id: string;
     }
   | {
       type: "booking_sessions";
@@ -263,9 +290,10 @@ export interface PackageMemberPackage {
   package_id: string;
   renewal: PackageAcceptedRenewal;
   stay: PackageStay;
-  minimum: PackageMinimum;
+  type: PackageMemberPackageType;
+  fee_tax: PackageFeeTax;
   unit_price: number;
-  price: PackagePrice;
+  price: AcceptedPrice;
   items: PackageMemberPackageItem[];
 }
 
@@ -273,8 +301,16 @@ export interface PackageMemberAcceptedTerms {
   package: PackageMemberPackage;
   quantity: number;
   deliveries: PackageDeliveryTerms[];
+  billing_address: OptionalAddress;
+  purchase_order: PurchaseOrder;
+}
+
+export interface PackageMemberAcceptedTermsBody {
+  package: PackageMemberPackage;
+  quantity: number;
+  deliveries: PackageDeliveryTerms[];
   billing_address: PostalAddress | null;
-  purchase_order_number: string | null;
+  purchase_order: PurchaseOrder;
 }
 
 export interface PackageProductChoice {
@@ -312,14 +348,15 @@ export interface PackageMemberTerms {
   origin: PackageMemberTermsOrigin;
   terms: PackageMemberAcceptedTerms;
   schedule: PackageMemberSchedule;
-  accepted_by: Actor;
+  actor: Actor;
   accepted_at: EpochMilliseconds;
 }
 
 export type PackageMemberHistoryType =
   | { type: "renewed"; completed_occurrence_index: number }
   | { type: "replaced"; next_terms_id: string }
-  | { type: "withdrawn"; by: Actor; reason: string };
+  | { type: "withdrawn"; actor: Actor; reason: string }
+  | { type: "expired"; reason: string };
 
 export interface PackageMemberHistory {
   id: string;
@@ -372,7 +409,7 @@ export interface PackageSelfSnapshot {
   package_id: string;
   renewal: PackageAcceptedRenewal;
   stay: PackageStay;
-  minimum: PackageMinimum;
+  type: PackageMemberPackageType;
   unit_price: number;
   price: PackageSelfPrice;
   items: PackageSelfSnapshotItem[];
@@ -403,7 +440,7 @@ export interface PackageMemberSelfPackage {
   package_id: string;
   renewal: PackageAcceptedRenewal;
   stay: PackageStay;
-  minimum: PackageMinimum;
+  type: PackageMemberPackageType;
   unit_price: number;
   price: PackageSelfPrice;
   items: PackageMemberSelfPackageItem[];
@@ -413,8 +450,8 @@ export interface PackageMemberSelfAcceptedTerms {
   package: PackageMemberSelfPackage;
   quantity: number;
   deliveries: PackageDeliveryTerms[];
-  billing_address: PostalAddress | null;
-  purchase_order_number: string | null;
+  billing_address: OptionalAddress;
+  purchase_order: PurchaseOrder;
 }
 
 export interface PackageMemberSelfPricedTerms extends PackageMemberSelfAcceptedTerms {
@@ -447,7 +484,8 @@ export interface PackageMemberTermsSelf {
 export type PackageMemberSelfHistoryType =
   | { type: "renewed"; completed_occurrence_index: number }
   | { type: "replaced"; next_terms_id: string }
-  | { type: "withdrawn" };
+  | { type: "withdrawn" }
+  | { type: "expired" };
 
 export interface PackageMemberHistorySelf {
   id: string;
@@ -572,6 +610,7 @@ export type FindPackageMembersBySearchParams = CommercePartyQuery & {
   ids?: never;
   package_id?: string;
   package_offering_id?: string;
+  target_tenant_id?: string;
   status?: PackageMemberStatusName;
   renewal_type?: PackageMemberRenewalType;
   limit?: number;
@@ -621,6 +660,7 @@ export interface AssignPackageMemberParams {
   id: string;
   package_id: string;
   subject: CommerceParty;
+  target: PackageMemberTarget;
   access_end: When;
 }
 
@@ -684,7 +724,7 @@ export interface SwitchPackageMemberParams extends PackageMemberActionParams {
 }
 
 export interface ChangePackageMemberTermsParams extends PackageMemberActionParams {
-  terms: PackageMemberAcceptedTerms;
+  terms: PackageMemberAcceptedTermsBody;
   reason: string;
 }
 
@@ -693,7 +733,7 @@ export interface StorefrontChangePackageMemberTermsParams extends StorefrontPack
   choices: PackageProductChoice[];
   deliveries: PackageDeliveryTerms[];
   billing_address: PostalAddress | null;
-  purchase_order_number: string | null;
+  purchase_order: PurchaseOrder;
   reason: string;
 }
 

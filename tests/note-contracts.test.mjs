@@ -20,12 +20,12 @@ function capture(context, body) {
 }
 
 function note(target) {
-  return { id: noteId, tenant_id: tenantId, target, body: "Called back", actor: { identity_id: "member", snapshot: { email: "staff@example.test", credential_type: "session" } }, created_at: 1, updated_at: 2 };
+  return { id: noteId, tenant_id: tenantId, target, body: "Called back", actor: { type: "session", identity_id: "4d8b2e61-9a37-4c05-b1f8-6e3a0c7d2b95", session_id: "a1c7e3f9-5b24-4d68-9e0a-3f6b8d2c4e17" }, created_at: 1, updated_at: 2 };
 }
 
 for (const [label, owner, key, segment, target] of [
   ["order", (admin) => admin.eshop.order.notes, "order_id", "orders", { type: "order", order_id: recordId }],
-  ["user", (admin) => admin.identities.notes, "identity_id", "users", { type: "user", identity_id: recordId }],
+  ["identity", (admin) => admin.identities.notes, "identity_id", "identities", { type: "identity", identity_id: recordId }],
   ["company", (admin) => admin.companies.notes, "company_id", "companies", { type: "company", company_id: recordId }],
 ]) {
   test(`${label} notes list, write, edit and delete through the record's notes route`, async (context) => {

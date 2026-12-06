@@ -2,9 +2,10 @@ import { ArkyError } from "./apiError";
 import type { CalendarDate, EpochMilliseconds } from "./time";
 import type { PermissionAction } from "./permission";
 import type {
+  Acting,
   Actor,
   Coordinates,
-  UserAuthenticationSnapshot,
+  SessionAuthentication,
   EmailContact,
   LocalizedText,
   SelectOption,
@@ -30,6 +31,7 @@ export type FormQuestion =
       pattern: string | null;
     })
   | (FormQuestionBase & { type: "email" })
+  | (FormQuestionBase & { type: "phone" })
   | (FormQuestionBase & { type: "number"; min: number | null; max: number | null })
   | (FormQuestionBase & { type: "boolean" })
   | (FormQuestionBase & { type: "date" })
@@ -64,21 +66,25 @@ export interface Form {
   access: PermissionAction;
 }
 
+export type StorefrontChallenge = { type: "none" } | { type: "turnstile"; site_key: string };
+
 export interface StorefrontForm {
   id: string;
   key: string;
   questions: FormQuestion[];
   questions_updated_at: EpochMilliseconds;
   status: FormStatus;
+  challenge: StorefrontChallenge;
 }
 
 export type FormSubmissionSource =
   | {
       type: "storefront";
-      user_session_id: string;
-      authentication: UserAuthenticationSnapshot;
+      session_id: string;
+      authentication: SessionAuthentication;
+      acting: Acting;
     }
-  | { type: "member"; actor: Actor };
+  | { type: "manual"; actor: Actor };
 
 export interface FormQuestionSnapshot {
   question_id: string;
@@ -117,6 +123,7 @@ export interface FormFile {
 export type FormAnswer =
   | { type: "text"; question_id: string; key: string; value: string }
   | { type: "email"; question_id: string; key: string; value: string }
+  | { type: "phone"; question_id: string; key: string; value: string }
   | { type: "number"; question_id: string; key: string; value: number }
   | { type: "boolean"; question_id: string; key: string; value: boolean }
   | { type: "date"; question_id: string; key: string; value: CalendarDate }
@@ -314,6 +321,7 @@ export interface SubmitFormRequest {
   id: string;
   language: string;
   answers: FormAnswerInput[];
+  challenge_token?: string;
 }
 
 export interface FormAnswersInput {
@@ -330,6 +338,7 @@ export interface FormValuesInput {
 export type SubmitFormParams = (FormAnswersInput | FormValuesInput) & {
   id?: string;
   language: string;
+  challenge_token?: string;
 };
 
 export type KeptFormAnswer = Exclude<FormAnswer, { type: "file" }>;
@@ -359,7 +368,10 @@ export interface PendingFormSubmissionParams {
 
 export interface RecoverFormSubmissionParams {
   form_id: string;
+  challenge_token?: string;
 }
+
+export type FormChallengeRefusalCode = "FORM_SUBMISSION.CHALLENGE_REQUIRED" | "FORM_SUBMISSION.CHALLENGE_REFUSED";
 
 export type FormAnswerErrorCode =
   | "unknown_question"

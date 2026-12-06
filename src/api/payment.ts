@@ -98,7 +98,7 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
         money: params.money,
         reason: params.reason,
         application: params.application,
-        notify_user: params.notify_user,
+        notify_buyer: params.notify_buyer,
         ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
       }, options);
     },
@@ -110,7 +110,7 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
         money: params.money,
         reason: params.reason,
         application: params.application,
-        notify_user: params.notify_user,
+        notify_buyer: params.notify_buyer,
         transaction_id: params.transaction_id,
         ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
       }, options);

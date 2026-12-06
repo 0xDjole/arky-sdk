@@ -54,6 +54,8 @@ export type UserSessionContracts = [
   Assert<Missing<StorefrontClient['user'], 'changeEmail' | 'verifyNewLogin' | 'addLogin' | 'updateLogin' | 'deleteLogin'>>,
   Assert<Missing<UpdateIdentityMeParams, 'email'>>,
   Assert<Missing<UpdateIdentityMeParams, 'language'>>,
+  Assert<Equal<keyof UpdateIdentityMeParams, 'expected_updated_at' | 'blocks' | 'addresses' | 'birth_date'>>,
+  Assert<Equal<UpdateIdentityMeParams['birth_date'], string | undefined>>,
   Assert<Equal<Parameters<StorefrontClient['user']['updateMe']>[0], UpdateIdentityMeParams>>,
 ];
 
@@ -61,7 +63,7 @@ const refreshedAway: Session = {
   id: 'session', scope: { type: 'tenant', tenant_id: 'tenant' },
   state: {
     type: 'signed_in', identity_id: 'user', signed_in_with: { type: 'email', email: 'ana@example.test' }, pin: { type: 'not_verified' },
-    access_expires_at: epochMilliseconds(10), refresh_expires_at: epochMilliseconds(20), authenticated_at: epochMilliseconds(1), last_seen_at: epochMilliseconds(5),
+    access_expires_at: epochMilliseconds(10), refresh_expires_at: epochMilliseconds(20), authenticated_at: epochMilliseconds(1), last_seen_at: epochMilliseconds(5), push: { type: 'none' },
   },
   user_agent: null, status: { type: 'revoked', at: epochMilliseconds(6) },
   created_at: epochMilliseconds(1), updated_at: epochMilliseconds(6),
@@ -85,7 +87,7 @@ export type UserSessionLifecycleContracts = [
   Assert<Missing<AnonymousSession, 'status'>>,
   Assert<Missing<AuthToken, 'status'>>,
   Assert<Missing<StorefrontSession, 'status'>>,
-  Assert<Equal<StorefrontSession['type'], 'anonymous' | 'signed_in' | 'network'>>,
+  Assert<Equal<StorefrontSession['type'], 'anonymous' | 'signed_in' | 'parent'>>,
   Assert<Equal<Extract<StorefrontSession, { type: 'anonymous' }>, { type: 'anonymous'; id: string; identity_id: string; identity: OwnIdentity | null }>>,
 ];
 

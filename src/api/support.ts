@@ -57,8 +57,10 @@ import type {
   ElevenLabsCallProviderEvent,
   TwilioCallProviderEvent,
   TwilioSmsProviderEvent,
+  TwilioSmsReceivedProviderEvent,
   ViberProviderEvent,
   WhatsAppProviderEvent,
+  WhatsAppReceivedProviderEvent,
 } from "../types/payment";
 import { requireId } from "../utils/ids";
 import { segment, tenantPath, tenantRecordPath } from "./paths";
@@ -388,7 +390,7 @@ export function createAdminSupportApi(apiConfig: ApiConfig) {
       sendUserSms(params: SendUserSmsParams, options?: RequestOptions): Promise<ConversationReply> {
         requireId(params.id, "conversation message");
         return apiConfig.httpClient.post<ConversationReply>(
-          `${tenantRecordPath(params.tenant_id, "users", params.identity_id)}/sms`,
+          `${tenantRecordPath(params.tenant_id, "identities", params.identity_id)}/sms`,
           { id: params.id, desk_id: params.desk_id, text: params.text, resolve: params.resolve ?? false },
           options,
         );
@@ -491,8 +493,8 @@ export function createAdminSupportApi(apiConfig: ApiConfig) {
       find(
         params: FindCallPostsParams,
         options?: RequestOptions,
-      ): Promise<PaginatedResponse<TwilioCallProviderEvent | TwilioSmsProviderEvent>> {
-        return apiConfig.httpClient.get<PaginatedResponse<TwilioCallProviderEvent | TwilioSmsProviderEvent>>(
+      ): Promise<PaginatedResponse<TwilioCallProviderEvent | TwilioSmsProviderEvent | TwilioSmsReceivedProviderEvent>> {
+        return apiConfig.httpClient.get<PaginatedResponse<TwilioCallProviderEvent | TwilioSmsProviderEvent | TwilioSmsReceivedProviderEvent>>(
           tenantPath(params.tenant_id, "provider-events/twilio"),
           { ...options, params: callPostsQuery(params) },
         );
@@ -542,8 +544,8 @@ export function createAdminSupportApi(apiConfig: ApiConfig) {
     },
 
     whatsAppPost: {
-      find(params: FindPhonePostsParams, options?: RequestOptions): Promise<PaginatedResponse<WhatsAppProviderEvent>> {
-        return apiConfig.httpClient.get<PaginatedResponse<WhatsAppProviderEvent>>(
+      find(params: FindPhonePostsParams, options?: RequestOptions): Promise<PaginatedResponse<WhatsAppProviderEvent | WhatsAppReceivedProviderEvent>> {
+        return apiConfig.httpClient.get<PaginatedResponse<WhatsAppProviderEvent | WhatsAppReceivedProviderEvent>>(
           tenantPath(params.tenant_id, "provider-events/whatsapp"),
           { ...options, params: phonePostsQuery(params) },
         );

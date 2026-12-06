@@ -25,7 +25,7 @@ import { ArkyApiError, ArkyNetworkError, errorInfo } from "../types/apiError";
 import type { CompanyPartyQuery } from "../types/common";
 import type { StorefrontCheckoutCartRequest, StorefrontClient } from "../index";
 import { cartBuyerKey } from "../services/cartSelection";
-import { copyBookingLineResource } from "../utils/cartInputs";
+import { copyBookingLineResource, copyBookingLineSession } from "../utils/cartInputs";
 import { DurableRequestError, isDefiniteRefusal } from "../utils/durableRequest";
 import { fingerprint } from "../utils/fingerprint";
 import type {
@@ -82,11 +82,15 @@ function storeContextOnly(options?: RequestOptions): RequestOptions | undefined 
   return options;
 }
 
-function quoteBody(id: string, params: ArkyCartQuoteParams): { id: string; contact_email?: string } {
-  if (Object.keys(params).some((key) => key !== "contact_email")) {
-    throw new TypeError("A store cart quote takes { contact_email }; request options come second");
+function quoteBody(id: string, params: ArkyCartQuoteParams): { id: string; contact_email?: string; contact_phone?: string } {
+  if (Object.keys(params).some((key) => key !== "contact_email" && key !== "contact_phone")) {
+    throw new TypeError("A store cart quote takes { contact_email, contact_phone }; request options come second");
   }
-  return params.contact_email !== undefined ? { id, contact_email: params.contact_email } : { id };
+  return {
+    id,
+    ...(params.contact_email !== undefined ? { contact_email: params.contact_email } : {}),
+    ...(params.contact_phone !== undefined ? { contact_phone: params.contact_phone } : {}),
+  };
 }
 
 function packageStartInput(start: StorefrontPackageStart): PackageStart {
@@ -106,7 +110,7 @@ function addOnInputs(addOns: readonly CartBookingLineAddOn[]): CartBookingLineAd
 }
 
 function buyerFitsScope(buyer: CartBuyer, scope: CartBuyer | undefined): boolean {
-  if (!scope || scope.type === "user") return buyer.type === "user";
+  if (!scope || scope.type === "identity") return buyer.type === "identity";
   if (scope.type === "company_location_selection") {
     return buyer.type === "company_location" || cartBuyerKey(buyer) === cartBuyerKey(scope);
   }
@@ -136,20 +140,14 @@ function cartLineInput(line: StorefrontCartLineItem): CartLineItemInput {
         capacity_units: line.capacity_units,
         form_submission_id: line.form_submission_id,
         price: line.price,
-        ...(line.session
-          ? {
-              session: {
-                package_member_id: line.session.package_member_id,
-                package_item_id: line.session.package_item_id,
-              },
-            }
-          : {}),
+        session: copyBookingLineSession(line.session),
       };
     case "package":
       return {
         type: "package",
         id: line.id,
         package_id: line.package_id,
+        target: line.target,
         quantity: line.quantity,
         choices: line.choices.map(({ package_item_id, variant_id }) => ({ package_item_id, variant_id })),
         start: packageStartInput(line.start),
@@ -168,7 +166,7 @@ function cartMayHaveChanged(error: unknown): boolean {
 export function buyerParty(buyer: CartBuyer | undefined): CompanyPartyQuery {
   if (!buyer) return {};
   switch (buyer.type) {
-    case "user":
+    case "identity":
       return {};
     case "company":
     case "company_location_selection":
@@ -210,7 +208,7 @@ export function deliveryGroupsFor(
       id: previous?.id ?? appId(),
       items: profileLines.map((line) => ({ line_item: { type: "product", line_item_id: line.id }, quantity: line.quantity })),
       destination,
-      shipping: sameDestination ? previous.shipping : null,
+      shipping: sameDestination ? previous.shipping : { type: "unselected" },
       timing: previous?.timing ?? { type: "asap" },
     });
   }
@@ -333,7 +331,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     try {
       const created = await client.eshop.cart.create({
         id,
-        buyer: scope.buyer ?? { type: "user" },
+        buyer: scope.buyer ?? { type: "identity" },
         package_id: scope.package_id,
         ...(params.place_of_sale !== undefined ? { place_of_sale: params.place_of_sale } : {}),
       });
@@ -537,6 +535,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
       expected_updated_at: current.updated_at,
       presentation_digest: reviewed.presentation_digest,
       contact_email: params.contact_email,
+      ...(params.contact_phone !== undefined ? { contact_phone: params.contact_phone } : {}),
       ...(params.contact_name !== undefined ? { contact_name: params.contact_name } : {}),
       payment: params.payment,
       scope,

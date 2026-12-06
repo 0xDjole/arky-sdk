@@ -3,7 +3,7 @@ import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
   ActivateEmailSuppressionParams,
-  ActivateSmsSuppressionParams,
+  ActivatePhoneSuppressionParams,
   FindSuppressionsParams,
   GetSuppressionParams,
   ReleaseSuppressionParams,
@@ -17,7 +17,7 @@ const collection = "suppressions";
 export const createSuppressionApi = (apiConfig: ApiConfig) => {
   const activate = (
     verb: string,
-    params: ActivateEmailSuppressionParams | ActivateSmsSuppressionParams,
+    params: ActivateEmailSuppressionParams | ActivatePhoneSuppressionParams,
     options?: RequestOptions,
   ) => {
     requireId(params.id, "suppression");
@@ -53,8 +53,8 @@ export const createSuppressionApi = (apiConfig: ApiConfig) => {
       return activate("record-unsubscribe", params, options);
     },
 
-    blockSms(params: ActivateSmsSuppressionParams, options?: RequestOptions): Promise<Suppression> {
-      return activate("block-sms", params, options);
+    blockPhone(params: ActivatePhoneSuppressionParams, options?: RequestOptions): Promise<Suppression> {
+      return activate("block-phone", params, options);
     },
 
     unblockEmail(params: ReleaseSuppressionParams, options?: RequestOptions): Promise<Suppression> {
@@ -65,8 +65,8 @@ export const createSuppressionApi = (apiConfig: ApiConfig) => {
       return release("record-resubscribe", params, options);
     },
 
-    releaseSms(params: ReleaseSuppressionParams, options?: RequestOptions): Promise<Suppression> {
-      return release("release-sms", params, options);
+    releasePhone(params: ReleaseSuppressionParams, options?: RequestOptions): Promise<Suppression> {
+      return release("release-phone", params, options);
     },
   };
 };

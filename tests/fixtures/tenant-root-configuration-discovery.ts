@@ -34,6 +34,7 @@ import type {
   PostalAddress,
   Signup,
   Pin,
+  SignInBirthDate,
 } from "arky-sdk";
 
 type Admin = ReturnType<typeof createAdmin>;
@@ -86,12 +87,12 @@ export type ConfigurationPages = [
 
 export type PublicSetup = [
   Assert<Equal<Awaited<ReturnType<Front["getSetup"]>>, StorefrontSetup>>,
-  Assert<Equal<keyof StorefrontSetup, "key" | "network_id" | "timezone" | "languages" | "payment_options" | "sign_in" | "seller">>,
+  Assert<Equal<keyof StorefrontSetup, "key" | "timezone" | "languages" | "payment_options" | "sign_in" | "seller">>,
   Assert<Equal<StorefrontSetup["sign_in"], StorefrontSignIn[]>>,
   Assert<Equal<StorefrontSetup["seller"], StorefrontSeller>>,
   Assert<Equal<StorefrontSeller, { type: "none" } | { type: "seller"; name: string; address: PostalAddress }>>,
   Assert<Equal<Extract<StorefrontSeller, { type: "seller" }>["address"]["country"], string>>,
-  Assert<Equal<StorefrontSignIn, { type: "phone"; signup: Signup; pin: Pin } | { type: "email"; signup: Signup; pin: Pin }>>,
+  Assert<Equal<StorefrontSignIn, { type: "phone"; signup: Signup; pin: Pin; birth_date: SignInBirthDate } | { type: "email"; signup: Signup; pin: Pin; birth_date: SignInBirthDate }>>,
   Assert<Equal<Signup, { type: "open" } | { type: "invited" }>>,
   Assert<Equal<Pin, { type: "none" } | { type: "required" }>>,
   Assert<Equal<StorefrontSetup["languages"], string[]>>,

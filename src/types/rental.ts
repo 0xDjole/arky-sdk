@@ -7,28 +7,28 @@ import type { ReturnStatus } from "./return";
 export type RentalEndCause =
   | { type: "package_changed" }
   | { type: "purchase_cancelled" }
-  | { type: "member_ended" };
+  | { type: "package_member_ended" };
 
 export type RentalStatus =
   | { type: "waiting" }
   | { type: "active" }
   | {
-      type: "ending_by_member";
+      type: "ending_manual";
       requested_at: EpochMilliseconds;
       actor: Actor;
       reason: string;
       return_due_at: EpochMilliseconds | null;
     }
-  | { type: "ending_by_system"; requested_at: EpochMilliseconds; cause: RentalEndCause }
+  | { type: "ending_arky"; requested_at: EpochMilliseconds; cause: RentalEndCause }
   | {
-      type: "closed_after_member_ending";
+      type: "closed_manual";
       requested_at: EpochMilliseconds;
       actor: Actor;
       reason: string;
       return_due_at: EpochMilliseconds | null;
       closed_at: EpochMilliseconds;
     }
-  | { type: "closed_after_system_ending"; requested_at: EpochMilliseconds; cause: RentalEndCause; closed_at: EpochMilliseconds }
+  | { type: "closed_arky"; requested_at: EpochMilliseconds; cause: RentalEndCause; closed_at: EpochMilliseconds }
   | { type: "withdrawn"; withdrawn_at: EpochMilliseconds };
 
 export interface Rental {

@@ -16,11 +16,11 @@ import {
 } from "./helpers/arky-fixtures.mjs";
 
 const authBase = `/v1/tenants/${ids.tenant}/auth`;
-const userBuyer = { type: "user" };
-const locationA = { type: "company_location", company_location_id: ids.companyLocation, purchase_order_number: null };
+const userBuyer = { type: "identity" };
+const locationA = { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } };
 const locationB = { ...locationA, company_location_id: ids.otherCompanyLocation };
-const companyBuyer = { type: "company", company_id: ids.company, purchase_order_number: null };
-const locationChoice = { type: "company_location_selection", company_id: ids.company, purchase_order_number: null };
+const companyBuyer = { type: "company", company_id: ids.company, purchase_order: { type: "none" } };
+const locationChoice = { type: "company_location_selection", company_id: ids.company, purchase_order: { type: "none" } };
 const otherCompanyId = "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6";
 const selectionPrefix = "arky:selected-cart:v3:";
 const tokenPrefix = "arky:cart-token:v1:";
@@ -60,7 +60,7 @@ test("creation selects the app's cart and a reload reads the same cart with its 
   assert.equal(result.type, "created");
   assert.deepEqual(calls[0].body, { id: ids.cart, buyer: userBuyer, package_id: ids.package, market_id: ids.market });
   const [selectionKey] = storage.keys(selectionPrefix);
-  assert.ok(selectionKey.endsWith(`:${ids.user}:bih:user:${ids.package}`));
+  assert.ok(selectionKey.endsWith(`:${ids.user}:bih:identity:${ids.package}`));
   assert.equal(selectionKey.includes("[object Object]"), false);
   assert.deepEqual(JSON.parse(storage.getItem(selectionKey)), { version: 3, id: ids.cart });
   assert.deepEqual(storage.keys(tokenPrefix).map((key) => storage.getItem(key)), [`recovery-${ids.cart}`]);
@@ -172,7 +172,7 @@ test("a selected cart whose buyer or package changed is refused once and its sel
   const calls = recordFetch(context, (call) => store.respond(call));
   for (const [changed, refusal] of [
     [{ buyer: locationB }, CartError],
-    [{ buyer: { type: "company", company_id: ids.company, purchase_order_number: null } }, CartError],
+    [{ buyer: { type: "company", company_id: ids.company, purchase_order: { type: "none" } } }, CartError],
     [{ package_id: ids.package }, /different package/],
   ]) {
     await client(storage).eshop.cart.create({ id: ids.cart, buyer: locationA, package_id: ids.otherPackage });
@@ -381,7 +381,7 @@ test("a visitor who signs in as an existing user lands on the cart the server me
       store.records.set(ids.otherCart, target);
       return { type: "signed_in", token: authToken(ids.otherUser, call.body.session_id) };
     }
-    if (call.path === "/v1/storefront/user/me") return signedInMe(ids.otherUser, ids.otherSession);
+    if (call.path === "/v1/storefront/identities/me") return signedInMe(ids.otherUser, ids.otherSession);
     if (call.path === "/v1/auth/logout") return true;
     return store.respond(call);
   });
@@ -430,7 +430,7 @@ test("an explicit new cart after sign-in is kept instead of being replaced by a 
       store.records.set(ids.otherCart, cartRecord({ id: ids.otherCart, identity_id: ids.otherUser }));
       return { type: "signed_in", token: authToken(ids.otherUser, call.body.session_id) };
     }
-    if (call.path === "/v1/storefront/user/me") return signedInMe(ids.otherUser, ids.otherSession);
+    if (call.path === "/v1/storefront/identities/me") return signedInMe(ids.otherUser, ids.otherSession);
     if (call.method === "POST" && call.path === "/v1/storefront/carts") {
       const cart = cartRecord({ id: call.body.id, identity_id: call.body.id === ids.cart ? ids.user : ids.otherUser });
       store.records.set(cart.id, cart);
@@ -459,7 +459,7 @@ test("a merged guest cart is never followed into a cart the signed-in user does 
       store.records.set(ids.otherCart, cartRecord({ id: ids.otherCart, identity_id: ids.thirdCart }));
       return { type: "signed_in", token: authToken(ids.otherUser, call.body.session_id) };
     }
-    if (call.path === "/v1/storefront/user/me") return signedInMe(ids.otherUser, ids.otherSession);
+    if (call.path === "/v1/storefront/identities/me") return signedInMe(ids.otherUser, ids.otherSession);
     return store.respond(call);
   });
   const storefront = client(storage);
@@ -483,7 +483,7 @@ test("a reordered cart is built in the package the reorder names, becomes its se
   assert.deepEqual(answer, { cart: created(reordered, "reorder-token"), left_out: leftOut });
   assert.deepEqual(calls[0].body, { id: ids.otherCart, order_id: ids.order, buyer: userBuyer, package_id: ids.otherPackage, market_id: ids.market });
   const [key] = storage.keys(selectionPrefix);
-  assert.ok(key.endsWith(`:user:${ids.otherPackage}`));
+  assert.ok(key.endsWith(`:identity:${ids.otherPackage}`));
   const reloaded = await client(storage).eshop.cart.getCurrent({ buyer: userBuyer, package_id: ids.otherPackage });
   assert.equal(reloaded.id, ids.otherCart);
   assert.equal(calls[1].headers.get("x-arky-cart-token"), "reorder-token");

@@ -77,7 +77,8 @@ export function formatBlockValue(block: Block | null | undefined, locale: string
   if (!block || block.value === null) return "";
   if (block.type === "date_time") return new Date(block.value).toLocaleString(locale);
   if (block.type === "date") return new Date(`${block.value}T00:00:00Z`).toLocaleDateString(locale, { timeZone: "UTC" });
-  if (block.type === "geo_location") return `${block.value.lat}, ${block.value.lon}`;
+  if (block.type === "geo_location")
+    return block.value.type === "coordinates" ? `${block.value.latitude}, ${block.value.longitude}` : "";
   if (block.type === "array" || block.type === "object") return "";
   return getBlockTextValue(block, locale);
 }
@@ -113,8 +114,8 @@ export function collectBlockReferences(blocks: readonly Block[]): BlockReference
 }
 
 export function getImageUrl(media: Media | null | undefined, size: MediaImageSize = "original"): string | null {
-  if (!media || media.visibility === "private") return null;
-  const content = media.content;
+  if (!media || media.type.type !== "public") return null;
+  const content = media.type.content;
   if (content.type === "image") return content[size].url;
   return content.original.url;
 }

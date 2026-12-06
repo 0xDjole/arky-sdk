@@ -150,13 +150,18 @@ export const createStorefrontFormsApi = (httpClient: HttpClient) => ({
   },
 
   getByKey(params: GetStorefrontFormByKeyParams, options?: RequestOptions): Promise<StorefrontForm> {
-    return httpClient.get<StorefrontForm>(`/v1/storefront/forms/${segment(params.key)}`, options);
+    return httpClient.get<StorefrontForm>(`/v1/storefront/forms/by-key/${segment(params.key)}`, options);
   },
 
   submit(params: SubmitFormRequest, options?: RequestOptions): Promise<StorefrontFormSubmission> {
     requireId(params.id, "form submission");
     const body = formSubmissionBody(
-      { id: params.id, questions_updated_at: params.questions_updated_at, language: params.language },
+      {
+        id: params.id,
+        questions_updated_at: params.questions_updated_at,
+        language: params.language,
+        challenge_token: params.challenge_token,
+      },
       params.answers,
     );
     return httpClient.post<StorefrontFormSubmission>(`/v1/storefront/forms/${segment(params.form_id)}/submissions`, body, options);

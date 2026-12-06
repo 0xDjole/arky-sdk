@@ -27,7 +27,7 @@ type Segment<Type extends TenantStatusCountType> = Extract<TenantStatusCount, { 
 export type TenantCountContracts = [
   Assert<Equal<TenantCountBreakdown["other_value"], TenantCountOtherValue>>,
   Assert<Equal<TenantCountOtherValue, { type: "count"; value: number } | { type: "money"; currencies: { currency: Currency; value: number }[] }>>,
-  Assert<Equal<TenantStatusCountSegments["open_recurring_members_by_status"], "awaiting_activation" | "active" | "blocked" | "paused">>,
+  Assert<Equal<TenantStatusCountSegments["open_recurring_package_members_by_status"], "awaiting_activation" | "active" | "blocked" | "paused">>,
   Assert<Equal<TenantStatusCountSegments["open_rentals_by_status"], "waiting" | "active" | "ending">>,
   Assert<
     Equal<
@@ -35,12 +35,12 @@ export type TenantCountContracts = [
       "stripe_checkout" | "stripe_card" | "monri_checkout" | "monri_card" | "recorded"
     >
   >,
-  Assert<Equal<TenantStatusCountSegments["users_by_type"], "anonymous" | "verified">>,
+  Assert<Equal<TenantStatusCountSegments["identities_by_verification"], "anonymous" | "verified">>,
   Assert<Equal<"users_by_link" extends TenantStatusCountType ? true : false, false>>,
   Assert<Equal<TenantStatusCountSegments["open_shipments_by_type"], "fulfillment_job" | "fulfillment">>,
   Assert<Equal<TenantStatusCountSegments["conversations_by_status"], "flow" | "waiting_for_tenant" | "resolved">>,
   Assert<Equal<Segment<"conversations_by_status">, TenantStatusCountSegments["conversations_by_status"]>>,
-  Assert<Equal<Segment<"open_recurring_members_by_status">, TenantStatusCountSegments["open_recurring_members_by_status"]>>,
+  Assert<Equal<Segment<"open_recurring_package_members_by_status">, TenantStatusCountSegments["open_recurring_package_members_by_status"]>>,
   Assert<Equal<Segment<"open_rentals_by_status">, TenantStatusCountSegments["open_rentals_by_status"]>>,
   Assert<Equal<Segment<"open_payments_by_type">, TenantStatusCountSegments["open_payments_by_type"]>>,
   Assert<Equal<Segment<"open_shipments_by_type">, TenantStatusCountSegments["open_shipments_by_type"]>>,
@@ -73,7 +73,7 @@ export type TenantCountContracts = [
   Assert<Equal<Accepts<TenantCountBreakdownRead, { type: "booking_lines_by_status_day"; tenant_location_id: string }>, false>>,
   Assert<Equal<TenantCountTotal["tenant_location_id"], string | null>>,
   Assert<Equal<TenantCountBreakdown["tenant_location_id"], string | null>>,
-  Assert<Equal<Accepts<TenantStatusCountSegments["users_by_type"], "linked">, false>>,
+  Assert<Equal<Accepts<TenantStatusCountSegments["identities_by_verification"], "linked">, false>>,
   Assert<Equal<TenantCountTotal["market_id"], string | null>>,
   Assert<Equal<TenantCountBreakdown["market_id"], string | null>>,
   Assert<Equal<Parameters<Admin["counts"]["getStatuses"]>[0], GetTenantStatusCountsParams>>,
@@ -102,7 +102,7 @@ export type TenantCountContracts = [
 export const openWork: GetTenantStatusCountsParams = {
   tenant_id: "6d2b8f41-3a75-4c09-9e1d-7b5c2a8f0e36",
   types: [
-    "open_recurring_members_by_status",
+    "open_recurring_package_members_by_status",
     "open_rentals_by_status",
     "open_payments_by_type",
     "open_shipments_by_type",

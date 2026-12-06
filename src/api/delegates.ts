@@ -13,7 +13,6 @@ import type {
   IdentityDelegate,
   InviteDelegateParams,
   ListedIdentityDelegate,
-  NetworkDelegateParams,
   DeleteDelegateParams,
   ResendDelegateInviteParams,
   SetDelegateStatusParams,
@@ -25,7 +24,11 @@ function delegatesAt(httpClient: HttpClient, base: string) {
     createIdentity(params: CreateDelegateIdentityParams, options?: RequestOptions): Promise<DelegateIdentityCreated> {
       return httpClient.post<DelegateIdentityCreated>(
         `${base}/identities`,
-        { id: requireId(params.id, "identity"), blocks: params.blocks },
+        {
+          id: requireId(params.id, "identity"),
+          blocks: params.blocks,
+          ...(params.birth_date !== undefined ? { birth_date: params.birth_date } : {}),
+        },
         options,
       );
     },
@@ -102,70 +105,8 @@ export function createDelegatesApi(httpClient: HttpClient, base: string) {
   return delegatesAt(httpClient, base);
 }
 
-function networkDelegates(httpClient: HttpClient, networkId: string) {
-  return delegatesAt(httpClient, `/v1/networks/${segment(requireId(networkId, "network"))}/delegates`);
-}
-
 function tenantDelegates(httpClient: HttpClient, tenantId: string) {
   return delegatesAt(httpClient, `/v1/tenants/${segment(requireId(tenantId, "tenant"))}/delegates`);
-}
-
-export function createNetworkDelegatesApi(httpClient: HttpClient) {
-  return {
-    createIdentity(
-      params: NetworkDelegateParams<CreateDelegateIdentityParams>,
-      options?: RequestOptions,
-    ): Promise<DelegateIdentityCreated> {
-      return networkDelegates(httpClient, params.network_id).createIdentity(params, options);
-    },
-
-    find(
-      params: NetworkDelegateParams<FindDelegatesParams>,
-      options?: RequestOptions,
-    ): Promise<PaginatedResponse<ListedIdentityDelegate>> {
-      return networkDelegates(httpClient, params.network_id).find(params, options);
-    },
-
-    get(
-      params: NetworkDelegateParams<GetIdentityDelegatesParams>,
-      options?: RequestOptions,
-    ): Promise<PaginatedResponse<ListedIdentityDelegate>> {
-      return networkDelegates(httpClient, params.network_id).get(params, options);
-    },
-
-    invite(params: NetworkDelegateParams<InviteDelegateParams>, options?: RequestOptions): Promise<IdentityDelegate> {
-      return networkDelegates(httpClient, params.network_id).invite(params, options);
-    },
-
-    findInvites(
-      params: NetworkDelegateParams<FindDelegateInvitesParams>,
-      options?: RequestOptions,
-    ): Promise<PaginatedResponse<ListedIdentityDelegate>> {
-      return networkDelegates(httpClient, params.network_id).findInvites(params, options);
-    },
-
-    acceptInvite(
-      params: NetworkDelegateParams<AcceptDelegateInviteParams>,
-      options?: RequestOptions,
-    ): Promise<IdentityDelegate> {
-      return networkDelegates(httpClient, params.network_id).acceptInvite(params, options);
-    },
-
-    resendInvite(
-      params: NetworkDelegateParams<ResendDelegateInviteParams>,
-      options?: RequestOptions,
-    ): Promise<IdentityDelegate> {
-      return networkDelegates(httpClient, params.network_id).resendInvite(params, options);
-    },
-
-    setStatus(params: NetworkDelegateParams<SetDelegateStatusParams>, options?: RequestOptions): Promise<IdentityDelegate> {
-      return networkDelegates(httpClient, params.network_id).setStatus(params, options);
-    },
-
-    delete(params: NetworkDelegateParams<DeleteDelegateParams>, options?: RequestOptions): Promise<DeletedResponse> {
-      return networkDelegates(httpClient, params.network_id).delete(params, options);
-    },
-  };
 }
 
 export function createTenantDelegatesApi(httpClient: HttpClient) {

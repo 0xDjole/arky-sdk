@@ -15,7 +15,7 @@ export type InvoiceSellerTax =
   | { type: "vat_registered"; tax_id: string; vat_id: string }
   | { type: "not_vat_registered"; tax_id: string };
 
-export type InvoiceFooter =
+export type OptionalText =
   | { type: "none" }
   | { type: "text"; text: string };
 
@@ -23,7 +23,7 @@ export interface InvoiceSeller {
   name: string;
   address: PostalAddress;
   tax: InvoiceSellerTax;
-  footer: InvoiceFooter;
+  footer: OptionalText;
 }
 
 export interface InvoiceTaxRegistration {
@@ -66,6 +66,7 @@ export type InvoicePricing = "tax_included" | "tax_excluded";
 export type InvoiceTarget =
   | { type: "product"; line_item_id: string; span: UnitSpan }
   | { type: "booking"; line_item_id: string }
+  | { type: "package"; line_item_id: string }
   | { type: "delivery"; delivery_group_id: string };
 
 export type InvoiceItem =
@@ -150,17 +151,13 @@ export type InvoicePaymentDetails =
       reference: InvoicePaymentReference;
     };
 
-export type InvoiceMemo =
-  | { type: "none" }
-  | { type: "text"; text: string };
-
 export interface CorrectedInvoice {
   invoice_id: string;
   number: string;
   issued_on: CalendarDate;
 }
 
-export type CreditNoteSource = "cancellation" | "return" | "member" | "add_on_taken_off" | "system";
+export type CreditNoteSource = "cancellation" | "return" | "manual" | "add_on_taken_off" | "arky";
 
 export type OutsideInvoiceDocument =
   | { type: "link"; url: string }
@@ -190,14 +187,14 @@ export type InvoiceType =
       document: InvoiceDocument;
       payment_details: InvoicePaymentDetails;
       fiscal_receipt_ids: string[];
-      memo: InvoiceMemo;
+      memo: OptionalText;
     }
   | {
       type: "reversed_invoice";
       document: InvoiceDocument;
       payment_details: InvoicePaymentDetails;
       fiscal_receipt_ids: string[];
-      memo: InvoiceMemo;
+      memo: OptionalText;
     }
   | {
       type: "credit_note";
@@ -307,7 +304,7 @@ export interface IssueInvoiceParams {
   tenant_id: string;
   order_id: string;
   buyer: InvoiceBuyerInput;
-  memo: InvoiceMemo;
+  memo: OptionalText;
 }
 
 export interface ReissueInvoiceParams {
@@ -318,7 +315,7 @@ export interface ReissueInvoiceParams {
   new_invoice_id: string;
   reason: string;
   buyer: InvoiceBuyerInput;
-  memo: InvoiceMemo;
+  memo: OptionalText;
   void_credit_ids: string[];
 }
 
@@ -410,17 +407,13 @@ export type TenantSellerBankAccount =
   | { type: "none" }
   | { type: "account"; bank: string; account: string; reference: TenantSellerPaymentReference };
 
-export type TenantSellerInvoiceFooter =
-  | { type: "none" }
-  | { type: "text"; text: string };
-
 export interface TenantSeller {
   tenant_id: string;
   name: string;
   address: PostalAddress;
   tax: TenantSellerTax;
   bank_account: TenantSellerBankAccount;
-  invoice_footer: TenantSellerInvoiceFooter;
+  invoice_footer: OptionalText;
   updated_at: EpochMilliseconds;
 }
 
@@ -435,7 +428,7 @@ export interface CreateTenantSellerParams {
   address: PostalAddressInput;
   tax: TenantSellerTax;
   bank_account: TenantSellerBankAccount;
-  invoice_footer: TenantSellerInvoiceFooter;
+  invoice_footer: OptionalText;
 }
 
 export interface UpdateTenantSellerParams {
@@ -445,7 +438,7 @@ export interface UpdateTenantSellerParams {
   address: PostalAddressInput;
   tax: TenantSellerTax;
   bank_account: TenantSellerBankAccount;
-  invoice_footer: TenantSellerInvoiceFooter;
+  invoice_footer: OptionalText;
 }
 
 export interface DeleteTenantSellerParams {

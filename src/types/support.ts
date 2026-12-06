@@ -1,10 +1,12 @@
 import type { Days, Duration, EpochMilliseconds } from "./time";
 import type { PermissionAction } from "./permission";
-import type { ProviderLogin } from "./tenantProvider";
 import type {
+  Acting,
   Actor,
+  ContactName,
   EmailContact,
   LocalizedText,
+  PlaceOfSale,
   PostalAddress,
   ProviderEffectError,
   ProviderOperationClaim,
@@ -12,7 +14,7 @@ import type {
   TimeRange,
 } from "./common";
 import type { ReminderResult } from "./notification";
-import type { BookingAnswer, BookingResponder, OrderPlaceOfSale } from "./order";
+import type { BookingAnswer, BookingResponder } from "./order";
 import type { BookingHours } from "./product";
 import type { ProviderEventResolution, ProviderEventStatusName } from "./payment";
 
@@ -29,8 +31,8 @@ export type AssistantTool =
   | { type: "find_locations" }
   | { type: "find_entries" }
   | { type: "find_orders" }
-  | { type: "read_user" }
-  | { type: "save_user" }
+  | { type: "read_identity" }
+  | { type: "save_identity" }
   | { type: "save_entry" }
   | { type: "book"; sales_channel_id: string; market_id: string; package_id: string }
   | { type: "move" }
@@ -41,7 +43,7 @@ export type AssistantTool =
       sales_channel_id: string;
       market_id: string;
       package_id: string;
-      place_of_sale: OrderPlaceOfSale;
+      place_of_sale: PlaceOfSale;
     };
 
 export type AssistantToolType = AssistantTool["type"];
@@ -50,7 +52,7 @@ export type AssistantStatus = { type: "active" } | { type: "paused" };
 
 export interface AssistantSettings {
   status: AssistantStatus;
-  login: ProviderLogin;
+  provider_id: string;
   languages: string[];
   instructions: string;
   tools: Record<string, AssistantTool>;
@@ -59,7 +61,7 @@ export interface AssistantSettings {
 export interface DeskAssistant {
   key: string;
   status: AssistantStatus;
-  login: ProviderLogin;
+  provider_id: string;
   languages: string[];
   instructions: string;
   tools: Record<string, AssistantTool>;
@@ -173,7 +175,7 @@ export interface SpeakMediaParams {
   media_id: string;
   text: string;
   language: string;
-  login: ProviderLogin;
+  provider_id: string;
   voice: CallVoice;
 }
 
@@ -203,7 +205,7 @@ export type DeskStep =
     }
   | { type: "open_hours"; hours: BookingHours; open_step_key: string; closed_step_key: string }
   | { type: "hand_to_tenant" }
-  | { type: "hand_to_members"; identity_ids: string[] }
+  | { type: "hand_to_operators"; identity_ids: string[] }
   | { type: "resolve" };
 
 export type DeskStepType = DeskStep["type"];
@@ -233,7 +235,7 @@ export interface Desk {
 export type ConversationFlowFailureReason =
   | "step_missing"
   | "chat_step_in_email"
-  | "loops_without_user"
+  | "loops_without_waiting"
   | "text_language_missing"
   | "no_email_contact"
   | "email_rule_gone"
@@ -288,8 +290,8 @@ export type ConversationType =
 export type ReadPosition = { type: "unread" } | { type: "through"; sequence: number };
 
 export type ConversationParticipant =
-  | { type: "user"; read: ReadPosition }
-  | { type: "member"; read: ReadPosition }
+  | { type: "identity"; read: ReadPosition }
+  | { type: "operator"; read: ReadPosition }
   | { type: "assistant"; has_turn: boolean };
 
 export interface Conversation {
@@ -376,8 +378,8 @@ export interface ReplyEmail {
   send_status: ConversationEmailSendStatus;
 }
 
-export type ConversationReplyAuthor =
-  | { type: "member"; actor: Actor }
+export type ConversationReplySender =
+  | { type: "operator"; actor: Actor }
   | { type: "flow"; step_key: string };
 
 export type ConversationReplyDelivery =
@@ -397,10 +399,7 @@ export type AssistantOrderDestination =
   | { type: "delivery"; address: PostalAddress; shipping_method_id: string }
   | { type: "pickup"; shipping_method_id: string };
 
-export interface AssistantContactName {
-  first_name: string;
-  last_name: string;
-}
+export type AssistantBookingTarget = { type: "caller" } | { type: "delegate_for"; identity_id: string };
 
 export type AssistantCommand =
   | {
@@ -408,28 +407,39 @@ export type AssistantCommand =
       booking_offering_id: string;
       tenant_location_id: string;
       interval: TimeRange;
-      contact_name: AssistantContactName | null;
+      contact_name: ContactName;
+      target: AssistantBookingTarget;
     }
   | {
       type: "book_by_phone_link";
       booking_offering_id: string;
       tenant_location_id: string;
       interval: TimeRange;
-      contact_name: AssistantContactName | null;
+      contact_name: ContactName;
       number: string;
+      target: AssistantBookingTarget;
     }
-  | { type: "move"; order_id: string; order_booking_line_item_id: string; interval: TimeRange }
-  | { type: "cancel"; order_id: string; order_booking_line_item_id: string }
-  | { type: "confirm_attendance"; order_id: string; order_booking_line_item_id: string }
+  | {
+      type: "move";
+      order_id: string;
+      order_booking_line_item_id: string;
+      interval: TimeRange;
+      target: AssistantBookingTarget;
+    }
+  | { type: "cancel"; order_id: string; order_booking_line_item_id: string; target: AssistantBookingTarget }
+  | { type: "confirm_attendance"; order_id: string; order_booking_line_item_id: string; target: AssistantBookingTarget }
   | {
       type: "order";
       line_items: AssistantOrderLine[];
       destination: AssistantOrderDestination;
       presentation_digest: string;
+      target: AssistantBookingTarget;
     };
 
+export type AssistantReplyProposal = { type: "none" } | { type: "proposal"; proposal: AssistantProposal };
+
 export type AssistantConfirmation =
-  | { type: "tapped"; user_session_id: string }
+  | { type: "tapped"; session_id: string; acting: Acting }
   | { type: "spoken"; caller_text: string };
 
 export type AssistantRefusal =
@@ -473,13 +483,13 @@ export interface AssistantProposal {
 
 export type ElevenLabsConversation =
   | { type: "none" }
-  | { type: "kept"; login: ProviderLogin; conversation_id: string }
+  | { type: "kept"; provider_id: string; conversation_id: string }
   | { type: "deleted"; at: EpochMilliseconds };
 
 export type CallFlowFailureReason =
   | "step_missing"
   | "chat_step_in_email"
-  | "loops_without_user"
+  | "loops_without_waiting"
   | "text_language_missing"
   | "no_email_contact"
   | "email_rule_gone"
@@ -509,9 +519,9 @@ export interface CallFlow {
 }
 
 export type Caller =
-  | { type: "known"; number: string }
-  | { type: "unknown"; number: string }
-  | { type: "withheld" };
+  | { type: "known"; identity_id: string; number: string }
+  | { type: "unknown"; identity_id: string; number: string }
+  | { type: "withheld"; identity_id: string };
 
 export type CallHandler = "tenant" | "assistant";
 
@@ -561,6 +571,8 @@ export type CallRecording =
 export interface Call {
   phone_number_id: string;
   caller: Caller;
+  birth_date_failures: number;
+  verified_identity_ids: string[];
   call_sid: string;
   flow: CallFlow;
   assistant_session: CallAssistantSession;
@@ -573,10 +585,15 @@ export interface Call {
   elevenlabs_conversation: ElevenLabsConversation;
 }
 
-export type ConversationUserChatAuthor = { type: "user"; identity_id: string; user_session_id: string };
-
 export type ConversationMessageType =
-  | { type: "user_chat"; text: string; assistant: ChatAssistantRequest; author: ConversationUserChatAuthor }
+  | {
+      type: "chat";
+      identity_id: string;
+      acting: Acting;
+      session_id: string;
+      assistant: ChatAssistantRequest;
+      text: string;
+    }
   | {
       type: "received_email";
       text: string;
@@ -588,13 +605,24 @@ export type ConversationMessageType =
   | { type: "flow_message"; step_key: string; text: string }
   | { type: "flow_choice"; step_key: string; text: string; buttons: string[] }
   | { type: "flow_question"; step_key: string; text: string; input_type: ChatInputType }
+  | { type: "reply"; text: string; sender: ConversationReplySender; delivery: ConversationReplyDelivery }
+  | { type: "phone_message"; actor: Actor; text: string; outgoing_message_ids: string[] }
   | {
-      type: "reply";
+      type: "received_sms";
       text: string;
-      author: ConversationReplyAuthor;
-      delivery: ConversationReplyDelivery;
+      from: string;
+      provider_id: string;
+      provider_message_id: string;
+      received_at: EpochMilliseconds;
     }
-  | { type: "sms"; author: Actor; text: string; outgoing_message_ids: string[] }
+  | {
+      type: "received_whats_app";
+      text: string;
+      from: string;
+      provider_id: string;
+      provider_message_id: string;
+      received_at: EpochMilliseconds;
+    }
   | {
       type: "reminder";
       order_id: string;
@@ -609,7 +637,7 @@ export type ConversationMessageType =
       order_booking_line_item_id: string;
       starts_at: EpochMilliseconds;
       answer: BookingAnswer;
-      by: BookingResponder;
+      responder: BookingResponder;
     }
   | { type: "booking_confirmed"; order_id: string; order_booking_line_item_id: string; starts_at: EpochMilliseconds }
   | {
@@ -625,10 +653,10 @@ export type ConversationMessageType =
       type: "wiped_call";
       call_sid: string;
       phone_number_id: string;
-      elevenlabs_login: ProviderLogin;
+      elevenlabs_provider_id: string;
       delete_at: EpochMilliseconds;
     }
-  | { type: "assistant_reply"; request_message_id: string; text: string; proposal: AssistantProposal | null };
+  | { type: "assistant_reply"; request_message_id: string; text: string; proposal: AssistantReplyProposal };
 
 export type CallTranscriptState =
   | { type: "not_expected" }
@@ -713,15 +741,17 @@ export type StorefrontCallOutcome =
   | "answered";
 
 export type StorefrontConversationMessageType =
-  | { type: "user_chat"; text: string; author: ConversationUserChatAuthor }
+  | { type: "chat"; text: string; identity_id: string; acting: Acting; session_id: string }
   | { type: "received_email"; text: string }
   | { type: "flow_message"; text: string }
   | { type: "flow_choice"; text: string; buttons: string[] }
   | { type: "flow_question"; text: string; input_type: ChatInputType }
   | { type: "flow_email_contact"; text: string }
-  | { type: "reply"; text: string; attachments: EmailAttachment[] }
-  | { type: "assistant_reply"; text: string; proposal: AssistantProposal | null }
-  | { type: "sms"; text: string }
+  | { type: "reply"; text: string; attachments: EmailAttachment[]; booking_resource_id: string | null }
+  | { type: "assistant_reply"; text: string; proposal: AssistantReplyProposal }
+  | { type: "phone_message"; text: string }
+  | { type: "received_sms"; text: string }
+  | { type: "received_whats_app"; text: string }
   | { type: "reminder"; order_id: string; order_booking_line_item_id: string; starts_at: EpochMilliseconds }
   | {
       type: "booking_response";
@@ -889,6 +919,7 @@ export interface FindConversationsParams {
   desk_id?: string;
   identity_id?: string;
   assigned_identity_id?: string;
+  participant_identity_id?: string;
   unassigned?: boolean;
   unread?: boolean;
   query?: string;
@@ -987,7 +1018,7 @@ export interface ReopenConversationParams {
 }
 
 export type ConversationParticipantInput =
-  | { type: "member"; identity_id: string }
+  | { type: "operator"; identity_id: string }
   | { type: "assistant"; assistant_id: string };
 
 export interface AddConversationParticipantParams {

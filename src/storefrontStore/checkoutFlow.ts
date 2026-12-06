@@ -1,5 +1,5 @@
-import { isCheckoutContactName } from "../services/cartCheckout";
-import type { OrderContactName } from "../types/order";
+import { isCheckoutContactName, isCheckoutContactPhone } from "../services/cartCheckout";
+import type { ContactName } from "../types/common";
 import { atom, computed } from "nanostores";
 import type {
   StorefrontCart,
@@ -66,7 +66,8 @@ export interface CheckoutFlowContext {
 interface CheckoutLocal {
   busy: boolean;
   contact_email: EmailContact | null;
-  contact_name: OrderContactName | null;
+  contact_phone: string | null;
+  contact_name: ContactName;
   payment_option_id: string | null;
   pending: ArkyCheckoutState["pending"];
   placed: ArkyPlacedCheckout | null;
@@ -90,6 +91,7 @@ const blockerSteps: Record<QuoteBlocker["type"], BlockerStep> = {
   package_minimum_conflict: "cart",
   package_change_scheduled: "cart",
   package_change_refused: "cart",
+  age_rule_refused: "cart",
   payment_unavailable: "cart",
   purchase_order_number_required: "details",
   shipping_rate_unavailable: "shipping",
@@ -103,6 +105,7 @@ const blockerSteps: Record<QuoteBlocker["type"], BlockerStep> = {
   delivery_document_unavailable: "details",
   documents_unavailable: "cart",
   fiscal_buyer_tax_id_required: "details",
+  insufficient_stock: "cart",
 };
 
 function blockerStep(blocker: QuoteBlocker): BlockerStep {
@@ -114,7 +117,8 @@ const placedOutcomes = ["paid", "unconfirmed"];
 const initialLocal: CheckoutLocal = {
   busy: false,
   contact_email: null,
-  contact_name: null,
+  contact_phone: null,
+  contact_name: { type: "none" },
   payment_option_id: null,
   pending: null,
   placed: null,
@@ -128,7 +132,7 @@ function stepOf(cart: StorefrontCart | null, quote: StorefrontCartQuote | null, 
   if (!cart || cart.line_items.length === 0) return "cart";
   const reviewed = quote !== null && quote.cart_id === cart.id ? quote : null;
   if (reviewed?.blockers.some((blocker) => blockerStep(blocker) === "cart")) return "cart";
-  if (!reviewed || local.contact_email === null) return "details";
+  if (!reviewed || (local.contact_email === null && local.contact_phone === null)) return "details";
   if (reviewed.blockers.some((blocker) => blockerStep(blocker) === "details")) return "details";
   if (!reviewed.ready) return "shipping";
   return "payment";
@@ -182,9 +186,10 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
     cart: currentCart,
     quote: currentQuote,
     contact_email: current.contact_email,
+    contact_phone: current.contact_phone,
     contact_name: current.contact_name,
     destination: currentCart ? destinationOf(currentCart) : null,
-    billing_address: currentCart?.billing_address ?? null,
+    billing_address: currentCart?.billing_address.type === "address" ? currentCart.billing_address.address : null,
     payment_option_id: current.payment_option_id,
     pending: current.pending,
     placed: current.placed,
@@ -240,11 +245,14 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
   }
 
   function contact(): ArkyCartQuoteParams {
-    const current = local.get().contact_email;
-    return current === null ? {} : { contact_email: current.email };
+    const current = local.get();
+    return {
+      ...(current.contact_email !== null ? { contact_email: current.contact_email.email } : {}),
+      ...(current.contact_phone !== null ? { contact_phone: current.contact_phone } : {}),
+    };
   }
 
-  function contactNames(): { contact_name: OrderContactName | null } {
+  function contactNames(): { contact_name: ContactName } {
     return { contact_name: local.get().contact_name };
   }
 
@@ -375,19 +383,28 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
     reset(): ArkyCheckoutState {
       const current = local.get();
       if (current.busy) throw new CheckoutFlowError("busy", "A checkout step is still running");
-      local.set({ ...initialLocal, contact_email: current.contact_email, contact_name: current.contact_name });
+      local.set({
+        ...initialLocal,
+        contact_email: current.contact_email,
+        contact_phone: current.contact_phone,
+        contact_name: current.contact_name,
+      });
       return state.get();
     },
 
     setContact(params: ArkySetContactParams): void {
-      const email = params.contact_email.email.trim();
-      const language = params.contact_email.language.trim();
-      if (!email) throw new CheckoutFlowError("not_ready", "The contact email is empty");
-      if (!language) throw new CheckoutFlowError("not_ready", "The contact language is empty");
-      if (!isCheckoutContactName(params.contact_name)) throw new CheckoutFlowError("not_ready", "A contact name needs both first and last name");
+      const email = params.contact_email === null ? null : params.contact_email.email.trim();
+      const language = params.contact_email === null ? null : params.contact_email.language.trim();
+      const phone = params.contact_phone === undefined || params.contact_phone === null ? null : params.contact_phone.trim();
+      if (email === "") throw new CheckoutFlowError("not_ready", "The contact email is empty");
+      if (language === "") throw new CheckoutFlowError("not_ready", "The contact language is empty");
+      if (!isCheckoutContactPhone(phone)) throw new CheckoutFlowError("not_ready", "The contact phone is not a full international number");
+      if (email === null && phone === null) throw new CheckoutFlowError("not_ready", "Add a contact email or phone");
+      if (!isCheckoutContactName(params.contact_name)) throw new CheckoutFlowError("not_ready", "A contact name is none or needs both first and last name");
       patch({
-        contact_email: { email, language },
-        contact_name: params.contact_name ? { ...params.contact_name } : null,
+        contact_email: email === null || language === null ? null : { email, language },
+        contact_phone: phone,
+        contact_name: params.contact_name === undefined ? { type: "none" } : { ...params.contact_name },
         error: null,
       });
     },
@@ -434,7 +451,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
         await cart.setDeliveryGroups({
           delivery_groups: current.delivery_groups.map((group) =>
             group.id === params.delivery_group_id
-              ? { ...group, shipping: { shipping_method_id: params.shipping_method_id, rate_id: params.rate_id } }
+              ? { ...group, shipping: { type: "selected", shipping_method_id: params.shipping_method_id, rate_id: params.rate_id } }
               : group,
           ),
         });
@@ -477,13 +494,15 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
           throw new CheckoutFlowError("not_ready", "The quote isn't ready to order");
         }
         const contactEmail = local.get().contact_email;
-        if (contactEmail === null) throw new CheckoutFlowError("not_ready", "Add the contact email first");
+        const contactPhone = local.get().contact_phone;
+        if (contactEmail === null && contactPhone === null) throw new CheckoutFlowError("not_ready", "Add a contact email or phone first");
         const chosen = paymentChoice(reviewed, params);
         const orderId = context.appId("order");
         await cart.retainCheckout({
           order_id: orderId,
           order_token: context.appOrderToken(),
           contact_email: contactEmail,
+          ...(contactPhone !== null ? { contact_phone: contactPhone } : {}),
           ...contactNames(),
           payment: withReturnUrl(chosen, orderId, params),
         });

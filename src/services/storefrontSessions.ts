@@ -8,12 +8,12 @@ import type { AnonymousSession, AuthToken, ProvedChannel } from "../types/sessio
 export type StoredSession =
   | { type: "anonymous"; session: AnonymousSession; identity: OwnIdentity | null }
   | { type: "signed_in"; token: AuthToken; signed_in_with: ProvedChannel; identity: OwnIdentity | null }
-  | { type: "network"; session_id: string; identity_id: string; identity: OwnIdentity | null };
+  | { type: "parent"; session_id: string; identity_id: string; identity: OwnIdentity | null };
 
 export type StorefrontSession =
   | { type: "anonymous"; id: string; identity_id: string; identity: OwnIdentity | null }
   | { type: "signed_in"; id: string; identity_id: string; identity: OwnIdentity | null; signed_in_with: ProvedChannel }
-  | { type: "network"; id: string; identity_id: string; identity: OwnIdentity | null };
+  | { type: "parent"; id: string; identity_id: string; identity: OwnIdentity | null };
 
 export function storefrontSessionStorageKey(apiUrl: string, tenantId: string, salesChannelId: string): string {
   return `arky_identity_session:v8:${encodeURIComponent(apiUrl)}:${tenantId}:${salesChannelId}`;
@@ -103,7 +103,7 @@ export function storedSessionId(current: StoredSession): string {
       return current.session.id;
     case "signed_in":
       return current.token.id;
-    case "network":
+    case "parent":
       return current.session_id;
   }
 }
@@ -114,7 +114,7 @@ export function storedIdentityId(current: StoredSession): string {
       return current.session.identity_id;
     case "signed_in":
       return current.token.identity_id;
-    case "network":
+    case "parent":
       return current.identity_id;
   }
 }
@@ -129,7 +129,7 @@ export function sessionTokens(current: StoredSession): TokenSet | null {
       return { id: current.session.id, access_token: current.session.token };
     case "signed_in":
       return { id: current.token.id, access_token: current.token.access_token, refresh_token: current.token.refresh_token };
-    case "network":
+    case "parent":
       return null;
   }
 }
@@ -166,9 +166,9 @@ export function publicSession(current: StoredSession): StorefrontSession {
         identity: current.identity,
         signed_in_with: current.signed_in_with,
       };
-    case "network":
+    case "parent":
       return {
-        type: "network",
+        type: "parent",
         id: current.session_id,
         identity_id: current.identity_id,
         identity: current.identity,

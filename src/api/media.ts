@@ -1,4 +1,5 @@
 import type { ApiConfig } from "../services/clientTypes";
+import { oneContext } from "../services/sessionLock";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
@@ -7,7 +8,7 @@ import type {
   FindMediaParams,
   GetMediaParams,
   Media,
-  MediaVisibility,
+  MediaTypeName,
   ReplaceMediaContentParams,
   UpdateMediaParams,
 } from "../types/content";
@@ -23,10 +24,6 @@ import { requireId } from "../utils/ids";
 import { requireTenantId } from "../utils/tenantTarget";
 import { tenantPath, tenantRecordPath } from "./paths";
 
-function browserHasDurableStorage(): boolean {
-  return typeof globalThis.window !== "undefined";
-}
-
 function responseStatusCode(value: unknown): number | null {
   if (typeof value !== "object" || value === null || !("statusCode" in value)) return null;
   return typeof value.statusCode === "number" ? value.statusCode : null;
@@ -37,13 +34,19 @@ function isAmbiguousMediaResult(error: unknown): boolean {
   return status === null || status >= 500;
 }
 
-function matchingMedia(media: Media, tenantId: string, mediaId: string, visibility: MediaVisibility): boolean {
-  return typeof media === "object" && media !== null && media.id === mediaId && media.tenant_id === tenantId && media.visibility === visibility;
+function matchingMedia(media: Media, tenantId: string, mediaId: string, type: MediaTypeName): boolean {
+  return (
+    typeof media === "object" &&
+    media !== null &&
+    media.id === mediaId &&
+    media.tenant_id === tenantId &&
+    media.type.type === type
+  );
 }
 
-function requireVisibility(value: unknown): MediaVisibility {
+function requireMediaType(value: unknown): MediaTypeName {
   if (value !== "public" && value !== "private") {
-    throw new TypeError('Media visibility must be an explicit "public" or "private"');
+    throw new TypeError('A media file needs an explicit type, "public" or "private"');
   }
   return value;
 }
@@ -53,8 +56,9 @@ export const createMediaApi = (apiConfig: ApiConfig) => {
     const formData = new FormData();
     if (exact.file) formData.append("file", exact.file);
     else formData.append("source_url", exact.source_url);
-    if (exact.alt) formData.append("alt", JSON.stringify(exact.alt));
-    formData.append("visibility", requireVisibility(exact.visibility));
+    const type = requireMediaType(exact.type);
+    if (exact.alt && type === "public") formData.append("alt", JSON.stringify(exact.alt));
+    formData.append("type", type);
     return apiConfig.httpClient.put<Media>(tenantRecordPath(exact.tenant_id, "media", exact.id), formData, options);
   };
 
@@ -62,8 +66,8 @@ export const createMediaApi = (apiConfig: ApiConfig) => {
     async create(params: CreateMediaParams, options?: RequestOptions): Promise<Media> {
       const tenantId = requireTenantId(params.tenant_id);
       requireId(params.id, "media");
-      requireVisibility(params.visibility);
-      if (!browserHasDurableStorage()) return send(params, options);
+      requireMediaType(params.type);
+      if (oneContext()) return send(params, options);
       const storageKey = mediaCreateStorageKey(tenantId);
       return withDurableRequestLock(storageKey, mediaCreateLabel, async () => {
         const pending = await getOrCreatePendingMediaCreate(tenantId, params);
@@ -80,7 +84,7 @@ export const createMediaApi = (apiConfig: ApiConfig) => {
               const reconciled = await apiConfig.httpClient.get<Media>(
                 tenantRecordPath(tenantId, "media", pending.params.id),
               );
-              if (matchingMedia(reconciled, tenantId, pending.params.id, pending.params.visibility)) {
+              if (matchingMedia(reconciled, tenantId, pending.params.id, pending.params.type)) {
                 await clearPendingMediaCreate(pending.durable);
                 return reconciled;
               }
@@ -88,7 +92,7 @@ export const createMediaApi = (apiConfig: ApiConfig) => {
           }
           throw error;
         }
-        if (!matchingMedia(result, tenantId, pending.params.id, pending.params.visibility)) {
+        if (!matchingMedia(result, tenantId, pending.params.id, pending.params.type)) {
           throw new DurableRequestError(
             "answer_mismatch",
             `${mediaCreateLabel} was answered with another media; the request is kept for a retry`,

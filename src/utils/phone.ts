@@ -93,6 +93,10 @@ const DIALED = /^\+?[0-9]+$/;
 const E164 = /^\+[1-9][0-9]{6,14}$/;
 const NANP_NUMBER = /^[2-9][0-9]{2}[2-9][0-9]{6}$/;
 
+export function isE164Number(value: unknown): value is string {
+  return typeof value === "string" && E164.test(value);
+}
+
 function checked(candidate: string): E164Conversion {
   return E164.test(candidate) ? { type: "number", number: candidate } : { type: "invalid_number" };
 }

@@ -6,15 +6,13 @@ export type InventoryTracking =
   | { type: "individual" }
   | { type: "untracked" };
 
-export interface Dimensions {
-  length_mm: number;
-  width_mm: number;
-  height_mm: number;
-}
+export type Dimensions =
+  | { type: "none" }
+  | { type: "millimeters"; length_mm: number; width_mm: number; height_mm: number };
 
 export interface InventoryPhysical {
   weight_grams: number | null;
-  dimensions: Dimensions | null;
+  dimensions: Dimensions;
 }
 
 export interface InventoryCustoms {
@@ -49,6 +47,7 @@ export interface InventoryLevel {
   on_hand: number;
   reserved: number;
   unavailable: number;
+  in_inspection: number;
   available: number;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -70,7 +69,7 @@ export type InventoryMovementReason =
   | { type: "adjustment"; actor: Actor; quantity: InventoryQuantity; note: string }
   | { type: "damage"; actor: Actor; quantity: InventoryQuantity; reference: string | null }
   | { type: "dispatched" }
-  | { type: "return_restock"; return_id: string }
+  | { type: "return_restock"; return_id: string; actor: Actor }
   | { type: "set_aside"; actor: Actor; note: string }
   | { type: "made_available"; actor: Actor; note: string }
   | { type: "moved_out"; actor: Actor; to_tenant_location_id: string }
@@ -159,6 +158,7 @@ export interface UpdateInventoryItemParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
+  key: string;
   sku: string | null;
   barcode: string | null;
   tracking: InventoryTracking;
@@ -364,4 +364,9 @@ export interface WriteOffInventoryUnitParams extends GetInventoryUnitParams {
   expected_updated_at: EpochMilliseconds;
   action_id: string;
   reason: string;
+}
+
+export interface CorrectInventoryUnitSerialParams extends GetInventoryUnitParams {
+  expected_updated_at: EpochMilliseconds;
+  manufacturer_serial: string | null;
 }

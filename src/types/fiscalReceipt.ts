@@ -4,6 +4,7 @@ import type { Actor, PostalAddress, ProviderEffectError, ProviderOperationClaim,
 export type FiscalTarget =
   | { type: "product"; line_item_id: string; span: UnitSpan }
   | { type: "booking"; line_item_id: string }
+  | { type: "package"; line_item_id: string }
   | { type: "delivery"; delivery_group_id: string };
 
 export type FiscalAdvanceChain = { type: "goods" } | { type: "target"; target: FiscalTarget };
@@ -19,10 +20,10 @@ export type FiscalReceiptType =
   | { type: "next_advance"; previous_advance_receipt_id: string; payments: FiscalPaymentPart[] }
   | { type: "advance_settle"; advance_receipt_id: string }
   | { type: "advance_return"; advance_receipt_id: string; payment_id: string; refund_id: string }
-  | { type: "advance_correction"; advance_receipt_id: string; by: Actor; reason: string }
+  | { type: "advance_correction"; advance_receipt_id: string; actor: Actor; reason: string }
   | { type: "final"; targets: FiscalTarget[]; settle_receipt_id: string; payments: FiscalPaymentPart[] }
   | { type: "refund"; original_receipt_id: string; payment_id: string; refund_id: string }
-  | { type: "correction"; original_receipt_id: string; by: Actor; reason: string }
+  | { type: "correction"; original_receipt_id: string; actor: Actor; reason: string }
   | { type: "copy"; original_receipt_id: string };
 
 export interface TaxCoreLine {
@@ -51,10 +52,10 @@ export type TaxCoreReceiptState =
   | { type: "requested" }
   | { type: "sending"; claim: ProviderOperationClaim }
   | { type: "done"; invoice_number: string; verification_url: string; signed_at: EpochMilliseconds; sdc_date_time: string }
-  | { type: "done_on_other_device"; invoice_number: string; issued_at: EpochMilliseconds; by: Actor }
+  | { type: "done_on_other_device"; invoice_number: string; issued_at: EpochMilliseconds; actor: Actor }
   | { type: "refused"; error: ProviderEffectError }
   | { type: "unknown"; error: ProviderEffectError }
-  | { type: "confirmed_not_issued"; by: Actor };
+  | { type: "confirmed_not_issued"; actor: Actor };
 
 export interface TaxCoreItemsDocument {
   lines: TaxCoreLine[];
@@ -85,19 +86,19 @@ export type FbihPrinterReceiptState =
   | { type: "requested" }
   | { type: "sending"; claim: ProviderOperationClaim }
   | { type: "done"; receipt_number: number; printed_at: EpochMilliseconds }
-  | { type: "written_by_hand"; hand_number: string; written_at: EpochMilliseconds; by: Actor }
+  | { type: "written_by_hand"; hand_number: string; written_at: EpochMilliseconds; actor: Actor }
   | {
       type: "printing_after_hand";
       hand_number: string;
       written_at: EpochMilliseconds;
-      by: Actor;
+      actor: Actor;
       claim: ProviderOperationClaim;
     }
   | {
       type: "done_after_hand";
       hand_number: string;
       written_at: EpochMilliseconds;
-      by: Actor;
+      actor: Actor;
       receipt_number: number;
       printed_at: EpochMilliseconds;
     }
@@ -105,13 +106,13 @@ export type FbihPrinterReceiptState =
       type: "print_failed_after_hand";
       hand_number: string;
       written_at: EpochMilliseconds;
-      by: Actor;
+      actor: Actor;
       error: ProviderEffectError;
     }
-  | { type: "done_on_other_device"; receipt_number: string; issued_at: EpochMilliseconds; by: Actor }
+  | { type: "done_on_other_device"; receipt_number: string; issued_at: EpochMilliseconds; actor: Actor }
   | { type: "refused"; error: ProviderEffectError }
   | { type: "unknown"; error: ProviderEffectError }
-  | { type: "confirmed_not_issued"; by: Actor };
+  | { type: "confirmed_not_issued"; actor: Actor };
 
 export interface FbihPrinterItemsDocument {
   lines: FbihPrinterLine[];
@@ -144,10 +145,13 @@ export type CroatiaReceiptState =
 
 export type CroatiaBuyer = { type: "consumer" } | { type: "business"; oib: string };
 
+export type CroatiaSellerVat = "in_vat_system" | "not_in_vat_system";
+
 export interface CroatiaSeller {
   name: string;
   address: PostalAddress;
   oib: string;
+  vat: CroatiaSellerVat;
 }
 
 export type CroatiaPaymentMethod = "cash" | "card" | "transaction_account" | "other";
@@ -157,6 +161,7 @@ export interface CroatiaItemsDocument {
   zki: string;
   seller: CroatiaSeller;
   cashier: string;
+  operator_tax_id: string;
   payment_method: CroatiaPaymentMethod;
   lines: CroatiaLine[];
   buyer: CroatiaBuyer;

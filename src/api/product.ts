@@ -10,12 +10,19 @@ import type {
   FindProductVariantsParams,
   GetProductByKeyParams,
   GetProductParams,
+  GetProductVariantByBarcodeParams,
   GetProductVariantParams,
+  ImportProductsParams,
+  ImportProductsResult,
   Product,
   ProductVariant,
   UpdateProductParams,
   UpdateProductVariantParams,
+  FindProductVariantFilesParams,
+  GetProductVariantFileParams,
+  ProductVariantFile,
 } from "../types/product";
+import type { PrivateFileLink } from "../types/content";
 import { requireId } from "../utils/ids";
 import { segment, tenantPath, tenantRecordPath } from "./paths";
 
@@ -42,6 +49,11 @@ export const createProductApi = (apiConfig: ApiConfig) => ({
     return apiConfig.httpClient.post<Product>(tenantPath(tenant_id, "products"), body, options);
   },
 
+  import(params: ImportProductsParams, options?: RequestOptions): Promise<ImportProductsResult> {
+    for (const row of params.rows) requireId(row.id, "product");
+    return apiConfig.httpClient.post<ImportProductsResult>(tenantPath(params.tenant_id, "products/import"), { rows: params.rows }, options);
+  },
+
   update(params: UpdateProductParams, options?: RequestOptions): Promise<Product> {
     const { tenant_id, id, ...body } = params;
     return apiConfig.httpClient.put<Product>(tenantRecordPath(tenant_id, "products", id), body, options);
@@ -56,6 +68,20 @@ export const createProductApi = (apiConfig: ApiConfig) => ({
 });
 
 export const createProductVariantApi = (apiConfig: ApiConfig) => ({
+  findFiles(params: FindProductVariantFilesParams, options?: RequestOptions): Promise<{ items: ProductVariantFile[] }> {
+    return apiConfig.httpClient.get<{ items: ProductVariantFile[] }>(
+      `${tenantRecordPath(params.tenant_id, "product-variants", params.id)}/files`,
+      options,
+    );
+  },
+
+  getFile(params: GetProductVariantFileParams, options?: RequestOptions): Promise<PrivateFileLink> {
+    return apiConfig.httpClient.get<PrivateFileLink>(
+      `${tenantRecordPath(params.tenant_id, "product-variants", params.id)}/files/${segment(requireId(params.media_id, "media"))}`,
+      options,
+    );
+  },
+
   find(params: FindProductVariantsParams, options?: RequestOptions): Promise<PaginatedResponse<ProductVariant>> {
     const { tenant_id, ...query } = params;
     return apiConfig.httpClient.get<PaginatedResponse<ProductVariant>>(tenantPath(tenant_id, "product-variants"), {
@@ -67,6 +93,13 @@ export const createProductVariantApi = (apiConfig: ApiConfig) => ({
   get(params: GetProductVariantParams, options?: RequestOptions): Promise<ProductVariant> {
     return apiConfig.httpClient.get<ProductVariant>(
       tenantRecordPath(params.tenant_id, "product-variants", params.id),
+      options,
+    );
+  },
+
+  getByBarcode(params: GetProductVariantByBarcodeParams, options?: RequestOptions): Promise<ProductVariant> {
+    return apiConfig.httpClient.get<ProductVariant>(
+      tenantPath(params.tenant_id, `product-variants/by-barcode/${segment(params.barcode)}`),
       options,
     );
   },

@@ -25,7 +25,7 @@ const closedStatuses = ["converted", "merged", "superseded", "expired"];
 const maxMergedHops = 4;
 
 export function cartBuyerKey(buyer: CartBuyer | undefined): string {
-  if (!buyer || buyer.type === "user") return "user";
+  if (!buyer || buyer.type === "identity") return "identity";
   if (buyer.type === "company_location") return `company_location:${buyer.company_location_id}`;
   return `${buyer.type}:${buyer.company_id}`;
 }

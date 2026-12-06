@@ -58,13 +58,13 @@ test("Admin on-account checkout sends the reviewed cart, app-picked order id, la
 
 test("Admin checkouts carry the contact names staff typed, and leave them out when staff typed none", async (context) => {
   const calls = recordFetch(context, () => placedAcceptance());
-  const names = { contact_name: { first_name: "Ana", last_name: "Horvat" } };
+  const names = { contact_name: { type: "name", first_name: "Ana", last_name: "Horvat" } };
   await admin().eshop.cart.checkoutOnAccount({ ...target, ...onAccount, ...names });
-  await admin().eshop.cart.checkout({ ...target, ...checkoutRequest(), language: "en", contact_name: null });
+  await admin().eshop.cart.checkout({ ...target, ...checkoutRequest(), language: "en", contact_name: { type: "none" } });
   await admin().eshop.cart.checkout({ ...target, ...checkoutRequest(), language: "en" });
   assert.deepEqual(calls.map(({ path, body }) => [path, body.contact_name]), [
-    [`/v1/tenants/${ids.tenant}/carts/accept-on-account`, { first_name: "Ana", last_name: "Horvat" }],
-    [`/v1/tenants/${ids.tenant}/carts/accept`, null],
+    [`/v1/tenants/${ids.tenant}/carts/accept-on-account`, { type: "name", first_name: "Ana", last_name: "Horvat" }],
+    [`/v1/tenants/${ids.tenant}/carts/accept`, { type: "none" }],
     [`/v1/tenants/${ids.tenant}/carts/accept`, undefined],
   ]);
   assert.deepEqual(calls[0].body, { ...onAccount, ...names });

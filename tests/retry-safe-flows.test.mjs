@@ -156,7 +156,7 @@ test("support start and send reuse their factory ids after a lost answer", async
     if (call.path === "/v1/storefront/conversations") return { conversation, messages: [] };
     return {
       conversation,
-      messages: [{ id: call.body.id, conversation_id: conversationId, sequence: 1, type: { type: "user_chat", text: "Hi", author: { type: "user", identity_id: ids.user, user_session_id: "1b7e3c95-4d28-4f60-b9a1-6c0e8f2d5a34" } }, created_at: 1, updated_at: 1 }],
+      messages: [{ id: call.body.id, conversation_id: conversationId, sequence: 1, type: { type: "chat", text: "Hi", identity_id: ids.user, acting: { type: "self_only" }, session_id: "1b7e3c95-4d28-4f60-b9a1-6c0e8f2d5a34" }, created_at: 1, updated_at: 1 }],
     };
   });
   const client = storefront(idSequence(conversationId, messageId));
@@ -274,7 +274,7 @@ test("a kept form submission keeps its answers for a reload, refuses a different
   assert.equal((await reloaded.forms.recoverSubmission({ form_id: ids.form })).id, factoryId(1));
   assert.equal(await reloaded.forms.pendingSubmission({ form_id: ids.form }), null);
   assert.equal(await reloaded.forms.recoverSubmission({ form_id: ids.form }), null);
-  assert.deepEqual(calls.map((call) => [submissionBody(call).id, submissionBody(call).bot_check_token]), [
+  assert.deepEqual(calls.map((call) => [submissionBody(call).id, submissionBody(call).challenge_token]), [
     [factoryId(1), undefined],
     [factoryId(1), undefined],
   ]);
@@ -288,4 +288,48 @@ test("a kept form submission refused by the Server is dropped, so the form can b
   await client.forms.retainSubmission(formParams);
   await assert.rejects(client.forms.recoverSubmission({ form_id: ids.form }), (error) => error.code === "FORM_SUBMISSION.FORM_CHANGED");
   assert.equal(await client.forms.pendingSubmission({ form_id: ids.form }), null);
+});
+
+test("a kept form submission refused for its challenge stays kept, and goes again under its id with the next challenge token", async (context) => {
+  const storage = browser(context);
+  const refusals = [
+    errorResponse(400, "FORM_SUBMISSION.CHALLENGE_REQUIRED", "This form asks for a passed challenge"),
+    errorResponse(403, "FORM_SUBMISSION.CHALLENGE_REFUSED", "The challenge was not passed"),
+  ];
+  const calls = recordFetch(context, (call) => refusals.shift() ?? submission(submissionBody(call).id));
+  const client = storefront(idSequence(factoryId(1)));
+  const kept = await client.forms.retainSubmission(formParams);
+  await assert.rejects(client.forms.recoverSubmission({ form_id: ids.form }), (error) => error.statusCode === 400 && error.code === "FORM_SUBMISSION.CHALLENGE_REQUIRED");
+  assert.deepEqual(await client.forms.pendingSubmission({ form_id: ids.form }), kept);
+  await assert.rejects(client.forms.recoverSubmission({ form_id: ids.form, challenge_token: "spent-token" }), (error) => error.statusCode === 403 && error.code === "FORM_SUBMISSION.CHALLENGE_REFUSED");
+  assert.deepEqual(await client.forms.pendingSubmission({ form_id: ids.form }), kept);
+  assert.equal(JSON.stringify([...storage.values.values()]).includes("spent-token"), false);
+  assert.equal((await client.forms.recoverSubmission({ form_id: ids.form, challenge_token: "fresh-token" })).id, factoryId(1));
+  assert.equal(await client.forms.pendingSubmission({ form_id: ids.form }), null);
+  assert.deepEqual(calls.map((call) => [submissionBody(call).id, submissionBody(call).challenge_token]), [
+    [factoryId(1), undefined],
+    [factoryId(1), "spent-token"],
+    [factoryId(1), "fresh-token"],
+  ]);
+  assert.deepEqual(pendingKeys(storage), []);
+});
+
+test("a challenge token goes with the submission but is no part of the pending request, so a fresh token resends the same id", async (context) => {
+  const storage = browser(context);
+  let answer = "lost";
+  const calls = recordFetch(context, (call) => {
+    if (answer === "lost") throw new TypeError("Lost response");
+    return submission(submissionBody(call).id);
+  });
+  const client = storefront(idSequence(factoryId(1), factoryId(2)));
+  await assert.rejects(client.forms.submit({ ...formParams, challenge_token: "token-1" }), /Lost response/);
+  assert.equal(pendingKeys(storage).length, 1);
+  assert.equal(JSON.stringify([...storage.values.values()]).includes("token-1"), false);
+  answer = "ok";
+  assert.equal((await client.forms.submit({ ...formParams, challenge_token: "token-2" })).id, factoryId(1));
+  assert.deepEqual(calls.map((call) => [submissionBody(call).id, submissionBody(call).challenge_token]), [
+    [factoryId(1), "token-1"],
+    [factoryId(1), "token-2"],
+  ]);
+  assert.deepEqual(pendingKeys(storage), []);
 });

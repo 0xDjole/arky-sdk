@@ -11,6 +11,8 @@ export interface Market {
   currency: Currency;
   tax_mode: TaxMode;
   payment_option_ids: string[];
+  blocks: Block[];
+  countries: string[];
   status: MarketStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -99,6 +101,12 @@ export interface TenantRecordByKeyParams {
   key: string;
 }
 
+export interface GetZoneByKeyParams {
+  tenant_id: string;
+  market_id: string;
+  key: string;
+}
+
 export interface FindMarketsParams {
   tenant_id: string;
   key?: string;
@@ -116,6 +124,8 @@ export interface CreateMarketParams {
   key: string;
   currency: Currency;
   tax_mode: TaxMode;
+  blocks: Block[];
+  countries: string[];
 }
 
 export interface UpdateMarketParams {
@@ -123,6 +133,8 @@ export interface UpdateMarketParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   payment_option_ids?: string[];
+  blocks?: Block[];
+  countries?: string[];
 }
 
 export interface DeleteMarketParams {

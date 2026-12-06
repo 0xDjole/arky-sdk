@@ -12,6 +12,7 @@ export interface Experiment {
   key: string;
   status: ExperimentStatus;
   goal_action_key: string;
+  goal_previously_tracked: boolean;
   attribution_window: Duration;
   variants: Record<string, number>;
   created_at: EpochMilliseconds;
@@ -24,7 +25,7 @@ export interface ExperimentVariantResult {
   eligible_assignments: number;
   converted_assignments: number;
   observed_conversion_rate: number | null;
-  excluded_conflicting_users: number;
+  excluded_conflicting_identities: number;
   open_windows: number;
   highest_observed: boolean;
 }
@@ -38,6 +39,15 @@ export interface ExperimentResults {
 export type ExperimentUseResponse =
   | { type: "assigned"; experiment_id: string; experiment_key: string; variant_key: string }
   | { type: "inactive" };
+
+export interface UsedExperiment {
+  key: string;
+  result: ExperimentUseResponse;
+}
+
+export interface UsedExperiments {
+  items: UsedExperiment[];
+}
 
 export interface CreateExperimentParams {
   tenant_id: string;
@@ -84,4 +94,8 @@ export interface FindExperimentsParams {
 
 export interface UseExperimentParams {
   key: string;
+}
+
+export interface UseExperimentsParams {
+  keys: string[];
 }

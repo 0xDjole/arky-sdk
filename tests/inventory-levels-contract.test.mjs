@@ -15,7 +15,7 @@ function eshop() {
 test("inventory levels keep combined parent filters, ordering and empty-page continuations", async (context) => {
   const responses = [
     { items: [], cursor: "next-projected-page" },
-    { items: [{ id: "level", on_hand: 10, reserved: 12, unavailable: 2, available: -4 }], cursor: null },
+    { items: [{ id: "level", on_hand: 10, reserved: 12, unavailable: 2, in_inspection: 0, available: -4 }], cursor: null },
   ];
   const calls = recordFetch(context, () => responses.shift());
   const query = { tenant_id: TENANT_ID, inventory_item_ids: ["component", "spare"], tenant_location_id: "warehouse", sort_field: "updated_at", sort_direction: "desc", limit: 25 };
@@ -61,7 +61,7 @@ test("inventory history keeps combined filters, empty continuations and exact qu
 });
 
 test("stock reads keep unavailable and negative available quantities with the item's identity", async (context) => {
-  const record = { id: "level", inventory_item_id: "item", tenant_location_id: "location", on_hand: 2, reserved: 5, unavailable: 1, available: -4, item: { key: "stock-item", sku: null, tracking: { type: "tracked" } } };
+  const record = { id: "level", inventory_item_id: "item", tenant_location_id: "location", on_hand: 2, reserved: 5, unavailable: 1, in_inspection: 0, available: -4, item: { key: "stock-item", sku: null, tracking: { type: "tracked" } } };
   const calls = recordFetch(context, () => ({ items: [record], cursor: null }));
   const query = { tenant_id: OTHER_TENANT_ID, inventory_item_ids: ["item"], tenant_location_id: "location", limit: 5, cursor: "" };
   assert.deepEqual(await eshop().inventoryLevel.findStock(query), { items: [record], cursor: null });
@@ -70,7 +70,7 @@ test("stock reads keep unavailable and negative available quantities with the it
 });
 
 test("stock commands carry the app-picked action id and the exact incoming stock", async (context) => {
-  const record = { id: levelId, on_hand: 10, reserved: 2, unavailable: 3, available: 5 };
+  const record = { id: levelId, on_hand: 10, reserved: 2, unavailable: 3, in_inspection: 0, available: 5 };
   const calls = recordFetch(context, () => record);
   const api = eshop().inventoryLevel;
   const cases = [

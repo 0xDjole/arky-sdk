@@ -1,5 +1,5 @@
 import type { LocalizedText } from "../types/common";
-import type { CreateMediaParams, MediaVisibility } from "../types/content";
+import type { CreateMediaParams, MediaTypeName } from "../types/content";
 import { DurableRequestError, withDurableRequestLock } from "./durableRequest";
 import { isCanonicalId } from "./ids";
 import { isRecord } from "./record";
@@ -19,7 +19,7 @@ interface FileMediaCreatePayload {
   tenant_id: string;
   media_id: string;
   alt: LocalizedText | null;
-  visibility: MediaVisibility;
+  media_type: MediaTypeName;
   type: "file";
   file_name: string;
   mime_type: string;
@@ -32,7 +32,7 @@ interface UrlMediaCreatePayload {
   tenant_id: string;
   media_id: string;
   alt: LocalizedText | null;
-  visibility: MediaVisibility;
+  media_type: MediaTypeName;
   type: "source_url";
   source_url: string;
 }
@@ -193,10 +193,10 @@ function parsePayload(requestJson: string): MediaCreatePayload {
     throw unavailable("payload identity is invalid");
   }
   if (!validAlt(value.alt)) throw unavailable("payload alt text is invalid");
-  if (value.visibility !== "public" && value.visibility !== "private") throw unavailable("payload visibility is invalid");
+  if (value.media_type !== "public" && value.media_type !== "private") throw unavailable("payload media type is invalid");
   if (
     value.type === "source_url" &&
-    exactKeys(value, ["tenant_id", "media_id", "alt", "visibility", "type", "source_url"]) &&
+    exactKeys(value, ["tenant_id", "media_id", "alt", "media_type", "type", "source_url"]) &&
     typeof value.source_url === "string" &&
     value.source_url.length > 0
   ) {
@@ -208,7 +208,7 @@ function parsePayload(requestJson: string): MediaCreatePayload {
       "tenant_id",
       "media_id",
       "alt",
-      "visibility",
+      "media_type",
       "type",
       "file_name",
       "mime_type",
@@ -302,7 +302,7 @@ async function payloadFor(
         tenant_id: tenantId,
         media_id: params.id,
         alt: params.alt ?? null,
-        visibility: params.visibility,
+        media_type: params.type,
         type: "file",
         file_name: params.file.name,
         mime_type: params.file.type,
@@ -318,7 +318,7 @@ async function payloadFor(
       tenant_id: tenantId,
       media_id: params.id,
       alt: params.alt ?? null,
-      visibility: params.visibility,
+      media_type: params.type,
       type: "source_url",
       source_url: params.source_url,
     },
@@ -334,8 +334,8 @@ function paramsFrom(
     return {
       tenant_id: payload.tenant_id,
       id: payload.media_id,
-      alt: payload.alt,
-      visibility: payload.visibility,
+      ...(payload.alt !== null ? { alt: payload.alt } : {}),
+      type: payload.media_type,
       source_url: payload.source_url,
     };
   }
@@ -346,8 +346,8 @@ function paramsFrom(
   return {
     tenant_id: payload.tenant_id,
     id: payload.media_id,
-    alt: payload.alt,
-    visibility: payload.visibility,
+    ...(payload.alt !== null ? { alt: payload.alt } : {}),
+    type: payload.media_type,
     file: new FileConstructor([durable.blob], payload.file_name, {
       type: payload.mime_type,
       lastModified: payload.last_modified,
@@ -356,7 +356,7 @@ function paramsFrom(
 }
 
 export function mediaCreateStorageKey(tenantId: string): string {
-  return `arky:media-create:v2:${encodeURIComponent(tenantId)}`;
+  return `arky:media-create:v3:${encodeURIComponent(tenantId)}`;
 }
 
 export async function readPendingMediaCreate(

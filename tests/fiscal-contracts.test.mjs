@@ -75,7 +75,7 @@ test("fiscal devices are listed by place, type and status, read, made under the 
     { type: "ofs_box", uid: "AB12CD34", environment: "production" },
     { type: "croatia_cis", provider_id: providerId, premises_mark: "POSL1", device_mark: "1" },
     { type: "ofs_cloud", provider_id: providerId, serial_number: "SN-1" },
-    { type: "fbih_tring_printer", ibfm: "AB123456" },
+    { type: "fbih_printer", ibfm: "AB123456" },
     { type: "manual" },
   ];
   for (const type of types) await api.create({ tenant_id: tenantId, id: deviceId, tenant_location_id: locationId, key: "reception", type });
@@ -278,6 +278,7 @@ test("a Croatian receipt is read with what it froze when it was made: the seller
       zki: "e4d909c290d0fb1ca068ffaddf22cbd0",
       seller,
       cashier,
+      operator_tax_id: "12345678903",
       payment_method,
       lines: [{ target: { type: "booking", line_item_id: ids.line }, name: "Pregled", unit: "kom", quantity: 1, unit_price: 5000, discount: 0, tax: { type: "vat", rate: { numerator: 25, denominator: 100 }, amount: 1000 } }],
       buyer,
@@ -389,24 +390,24 @@ test("an advance receipt is read with the chain its first advance recorded: the 
 });
 
 test("hand-path receipts read in the states Arky answers: TaxCore done on another device, and a printer's hand receipt from written to printed", async (context) => {
-  const by = { identity_id: ids.user, snapshot: { email: "ana@example.test", credential_type: { type: "session" } } };
+  const actor = { type: "session", identity_id: ids.user, session_id: ids.session };
   const printer = (state) => ({
     ...receipt(),
     document: { type: "fbih_printer_items", lines: [{ target: { type: "booking", line_item_id: ids.line }, name: "Pregled", unit: "kom", label: "E", quantity: 1, unit_price: 5000 }], state },
   });
   const claim = { id: "claim-2", started_at: 6, deadline_at: 7, fence: 3 };
   const states = [
-    { type: "written_by_hand", hand_number: "17", written_at: 5, by },
-    { type: "printing_after_hand", hand_number: "17", written_at: 5, by, claim },
-    { type: "done_after_hand", hand_number: "17", written_at: 5, by, receipt_number: 204, printed_at: 8 },
-    { type: "print_failed_after_hand", hand_number: "17", written_at: 5, by, error: { type: "provider_rejected", message: "Paper out", provider_code: null, provider_http_status: null, at: 7 } },
-    { type: "done_on_other_device", receipt_number: "BLOCK-17", issued_at: 5, by },
+    { type: "written_by_hand", hand_number: "17", written_at: 5, actor },
+    { type: "printing_after_hand", hand_number: "17", written_at: 5, actor, claim },
+    { type: "done_after_hand", hand_number: "17", written_at: 5, actor, receipt_number: 204, printed_at: 8 },
+    { type: "print_failed_after_hand", hand_number: "17", written_at: 5, actor, error: { type: "provider_rejected", message: "Paper out", provider_code: null, provider_http_status: null, at: 7 } },
+    { type: "done_on_other_device", receipt_number: "BLOCK-17", issued_at: 5, actor },
   ];
-  const taxcore = receipt({ type: "done_on_other_device", invoice_number: "AB12CD34-AB12CD34-17", issued_at: 5, by });
+  const taxcore = receipt({ type: "done_on_other_device", invoice_number: "AB12CD34-AB12CD34-17", issued_at: 5, actor });
   const answers = [taxcore, ...states.map(printer)];
   const calls = recordFetch(context, () => answers.shift());
   const api = admin().eshop.order.fiscalReceipt;
-  assert.deepEqual((await api.get({ tenant_id: tenantId, fiscal_receipt_id: receiptId })).document.state, { type: "done_on_other_device", invoice_number: "AB12CD34-AB12CD34-17", issued_at: 5, by });
+  assert.deepEqual((await api.get({ tenant_id: tenantId, fiscal_receipt_id: receiptId })).document.state, { type: "done_on_other_device", invoice_number: "AB12CD34-AB12CD34-17", issued_at: 5, actor });
   const read = [];
   for (let index = 0; index < states.length; index++) read.push((await api.get({ tenant_id: tenantId, fiscal_receipt_id: receiptId })).document.state);
   assert.deepEqual(read, states);

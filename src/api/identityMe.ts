@@ -1,7 +1,10 @@
 import type { ApiConfig } from "../services/clientTypes";
+import type { HttpClient } from "../types/httpClient";
+import type { BookingResource, CreateOwnBookingResourceParams, UpdateOwnBookingResourceParams } from "../types/product";
+import type { BookingResourceScheduleRow, FindOwnBookingResourceBookingsParams } from "../types/order";
 import type { RequestOptions } from "../types/api";
 import type { DeletedResponse, PaginatedResponse } from "../types/common";
-import type { Identity, UpdateIdentityProfileParams } from "../types/user";
+import type { FindOwnBookingsParams, Identity, IdentityBooking, SetAlertPhoneParams, UpdateIdentityProfileParams } from "../types/user";
 import type {
   ApiToken,
   ApiTokenCreated,
@@ -16,10 +19,74 @@ import type {
 import { requireId } from "../utils/ids";
 import { segment } from "./paths";
 
-const mePath = "/v1/members/me";
+const mePath = "/v1/identities/me";
 const tokensPath = `${mePath}/tokens`;
 
+export const createOwnBookingsApi = (httpClient: HttpClient) => ({
+  find(params: FindOwnBookingsParams = {}, options?: RequestOptions): Promise<PaginatedResponse<IdentityBooking>> {
+    return httpClient.get<PaginatedResponse<IdentityBooking>>(`${mePath}/bookings`, {
+      ...options,
+      params: {
+        from: params.from,
+        to: params.to,
+        sort_direction: params.sort_direction,
+        limit: params.limit,
+        cursor: params.cursor,
+      },
+    });
+  },
+});
+
+export const createOwnBookingResourceApi = (httpClient: HttpClient) => ({
+  get(options?: RequestOptions): Promise<BookingResource> {
+    return httpClient.get<BookingResource>(`${mePath}/booking-resource`, options);
+  },
+
+  create(params: CreateOwnBookingResourceParams, options?: RequestOptions): Promise<BookingResource> {
+    return httpClient.post<BookingResource>(
+      `${mePath}/booking-resource`,
+      {
+        id: requireId(params.id, "booking resource"),
+        slugs: params.slugs,
+        blocks: params.blocks,
+        categories: params.categories,
+        timezone: params.timezone,
+        hours: params.hours,
+        time_off: params.time_off,
+      },
+      options,
+    );
+  },
+
+  update(params: UpdateOwnBookingResourceParams, options?: RequestOptions): Promise<BookingResource> {
+    return httpClient.put<BookingResource>(
+      `${mePath}/booking-resource`,
+      {
+        expected_updated_at: params.expected_updated_at,
+        slugs: params.slugs,
+        blocks: params.blocks,
+        categories: params.categories,
+        timezone: params.timezone,
+        hours: params.hours,
+        time_off: params.time_off,
+      },
+      options,
+    );
+  },
+
+  findBookings(params: FindOwnBookingResourceBookingsParams, options?: RequestOptions): Promise<BookingResourceScheduleRow[]> {
+    return httpClient.get<BookingResourceScheduleRow[]>(`${mePath}/booking-resource/bookings`, {
+      ...options,
+      params: { from: params.from, to: params.to },
+    });
+  },
+});
+
 export const createIdentityMeApi = (apiConfig: ApiConfig) => ({
+  bookingResource: createOwnBookingResourceApi(apiConfig.httpClient),
+
+  bookings: createOwnBookingsApi(apiConfig.httpClient),
+
   getMe(options?: RequestOptions): Promise<Identity> {
     return apiConfig.httpClient.get<Identity>(mePath, options);
   },
@@ -31,7 +98,15 @@ export const createIdentityMeApi = (apiConfig: ApiConfig) => ({
   updateProfile(params: UpdateIdentityProfileParams, options?: RequestOptions): Promise<Identity> {
     return apiConfig.httpClient.patch<Identity>(
       mePath,
-      { blocks: params.blocks, expected_updated_at: params.expected_updated_at },
+      { blocks: params.blocks, birth_date: params.birth_date, expected_updated_at: params.expected_updated_at },
+      options,
+    );
+  },
+
+  setAlertPhone(params: SetAlertPhoneParams, options?: RequestOptions): Promise<Identity> {
+    return apiConfig.httpClient.put<Identity>(
+      `${mePath}/alert-phone`,
+      { number: params.number, expected_updated_at: params.expected_updated_at },
       options,
     );
   },

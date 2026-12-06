@@ -117,7 +117,17 @@ export const createCartApi = (apiConfig: ApiConfig) => {
     },
 
     quote(params: QuoteCartParams, options?: RequestOptions): Promise<CartQuote> {
-      return action<CartQuote>(params.tenant_id, params.id, "quote", { language: params.language, ...(params.contact_email !== undefined ? { contact_email: params.contact_email } : {}) }, options);
+      return action<CartQuote>(
+        params.tenant_id,
+        params.id,
+        "quote",
+        {
+          language: params.language,
+          ...(params.contact_email !== undefined ? { contact_email: params.contact_email } : {}),
+          ...(params.contact_phone !== undefined ? { contact_phone: params.contact_phone } : {}),
+        },
+        options,
+      );
     },
 
     quotePurchase(params: QuotePurchaseParams, options?: RequestOptions): Promise<CartQuote> {

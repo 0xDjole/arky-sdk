@@ -212,13 +212,13 @@ test("a package change's quote line states which rental continues with the units
 
 test("the tenant team reads who ended a rental, an account with its reason or Arky with its cause, and finds both with status ending while the buyer reads one ending", async (context) => {
   const base = { id: rentalId, tenant_id: TENANT_ID, package_member_id: ids.packageMember, package_member_terms_id: jobId, package_item_id: jobLineId, created_at: 1_700_000_000_000, updated_at: 1_700_000_100_000 };
-  const actor = { identity_id: ids.member, snapshot: { email: "desk@example.test", credential_type: { type: "session" } } };
-  const byMember = { ...base, status: { type: "ending_by_member", requested_at: 1_700_000_100_000, actor, reason: "User ended the agreement", return_due_at: 1_700_600_000_000 } };
-  const bySystem = { ...base, id: fulfillmentId, status: { type: "ending_by_system", requested_at: 1_700_000_100_000, cause: { type: "member_ended" } } };
+  const actor = { type: "session", identity_id: ids.member, session_id: ids.session };
+  const byMember = { ...base, status: { type: "ending_manual", requested_at: 1_700_000_100_000, actor, reason: "User ended the agreement", return_due_at: 1_700_600_000_000 } };
+  const bySystem = { ...base, id: fulfillmentId, status: { type: "ending_arky", requested_at: 1_700_000_100_000, cause: { type: "member_ended" } } };
   const buyerEnding = { id: fulfillmentId, package_member_id: ids.packageMember, product_key: "milkpal", product: null, variant_sku: null, quantity: 1, units: [], status: { type: "ending", requested_at: 1_700_000_100_000, return_due_at: null }, created_at: 1_700_000_000_000, updated_at: 1_700_000_100_000 };
   const calls = recordFetch(context, (call) => call.path.startsWith("/v1/storefront/") ? buyerEnding : { items: [byMember, bySystem], cursor: null });
   const page = await eshop().rental.find({ tenant_id: TENANT_ID, status: "ending" });
-  assert.deepEqual(page.items.map(({ status }) => status.type), ["ending_by_member", "ending_by_system"]);
+  assert.deepEqual(page.items.map(({ status }) => status.type), ["ending_manual", "ending_arky"]);
   assert.deepEqual(page.items[1].status.cause, { type: "member_ended" });
   assert.equal("return_due_at" in page.items[1].status, false);
   assert.equal("revision_id" in page.items[0], false);
@@ -232,12 +232,12 @@ test("the tenant team reads who ended a rental, an account with its reason or Ar
 
 test("staff read rentals by ids with each rental's product, quantity and units, and a closed rental keeps the ending it closed", async (context) => {
   const base = { id: rentalId, tenant_id: TENANT_ID, package_member_id: ids.packageMember, package_member_terms_id: jobId, package_item_id: jobLineId, product: null, quantity: 1, units: [], created_at: 1_700_000_000_000, updated_at: 1_700_000_200_000 };
-  const actor = { identity_id: ids.member, snapshot: { email: "desk@example.test", credential_type: { type: "session" } } };
-  const afterMember = { ...base, status: { type: "closed_after_member_ending", requested_at: 1_700_000_100_000, actor, reason: "User ended the agreement", return_due_at: null, closed_at: 1_700_000_200_000 } };
-  const afterSystem = { ...base, id: fulfillmentId, quantity: 3, status: { type: "closed_after_system_ending", requested_at: 1_700_000_100_000, cause: { type: "package_changed" }, closed_at: 1_700_000_200_000 } };
+  const actor = { type: "session", identity_id: ids.member, session_id: ids.session };
+  const afterMember = { ...base, status: { type: "closed_manual", requested_at: 1_700_000_100_000, actor, reason: "User ended the agreement", return_due_at: null, closed_at: 1_700_000_200_000 } };
+  const afterSystem = { ...base, id: fulfillmentId, quantity: 3, status: { type: "closed_arky", requested_at: 1_700_000_100_000, cause: { type: "package_changed" }, closed_at: 1_700_000_200_000 } };
   const calls = recordFetch(context, () => ({ items: [afterMember, afterSystem], cursor: null }));
   const page = await eshop().rental.find({ tenant_id: TENANT_ID, ids: [rentalId, fulfillmentId] });
-  assert.deepEqual(page.items.map(({ status }) => [status.type, status.closed_at]), [["closed_after_member_ending", 1_700_000_200_000], ["closed_after_system_ending", 1_700_000_200_000]]);
+  assert.deepEqual(page.items.map(({ status }) => [status.type, status.closed_at]), [["closed_manual", 1_700_000_200_000], ["closed_arky", 1_700_000_200_000]]);
   assert.deepEqual(page.items.map(({ product, quantity, units }) => [product, quantity, units]), [[null, 1, []], [null, 3, []]]);
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", `/v1/tenants/${TENANT_ID}/rentals`, { ids: JSON.stringify([rentalId, fulfillmentId]) }],

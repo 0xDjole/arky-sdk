@@ -53,7 +53,7 @@ test("a refused request throws an ArkyApiError with the Server's code, status an
   assert.deepEqual(error.validationErrors, [{ field: "email", error: "GENERAL.INVALID_EMAIL" }]);
   assert.equal("requestId" in error, false);
   assert.equal(error.method, "GET");
-  assert.equal(error.url, `${apiUrl}/v1/storefront/user/me`);
+  assert.equal(error.url, `${apiUrl}/v1/storefront/identities/me`);
   assert.equal(error.response.error, "GENERAL.VALIDATION_FAILED");
   assert.equal(isDefiniteRefusal(error), true);
 });

@@ -3,7 +3,7 @@ import test from "node:test";
 import { createAdmin } from "../dist/admin.js";
 
 const tenant = "5f0e7d93-2b46-4c18-9a7d-e1c3b5f82a06";
-const network = "2d4f6a8c-0e1b-4c3d-8f5a-7b9c1d3e5f60";
+const networkTenant = "2d4f6a8c-0e1b-4c3d-8f5a-7b9c1d3e5f60";
 const rule = "3a5c7e9b-1d2f-4a6c-8e0b-2d4f6a8c0e1f";
 const phoneRule = "9b1d3f5a-7c2e-4a8b-b0d2-6f8a0c2e4b6d";
 const layout = "7c9e1b3d-5f2a-4c8e-a0b2-4d6f8a0c2e4b";
@@ -14,7 +14,7 @@ const role = "5b7e2c94-1d38-4f60-a9e5-3c8d0f2b6a17";
 const desk = "6c8e0a2c-4e5b-4d9f-b1e3-5a7c9e1b3d4f";
 const content = { en: { subject: "Order {{order.number}}", preheader: null, html: "<p>Thanks</p>", text: "Thanks" } };
 const email = { email_address_id: address, from_name: "Shop", reply_to_address_id: replyAddress, email_layout_id: layout, default_language: "en", content };
-const phone = { viber: { type: "none" }, whatsapp: { type: "none" }, sms: { type: "text", text: "See you at {{booking.starts_at}}" } };
+const phone = { channels: [{ type: "sms", text: "See you at {{booking.starts_at}}" }] };
 
 function setup(context, respond = () => ({})) {
   const calls = [];
@@ -40,9 +40,9 @@ test("message rule discovery filters by type and the starters carry their wordin
 });
 
 test("a tenant's message rule keeps the app's id, its name, its type with the wording, and its switch", async (context) => {
-  const type = { type: "order_confirmed_alert_email", tenant_id: tenant, recipients: [{ type: "role", role_id: role, language: "en" }, { type: "email", email: "owner@example.test", language: "bs" }], email };
-  const reminder = { type: "order_booking_item_reminder_phone", tenant_id: tenant, before: 86400, services: { type: "all" }, desk_id: desk, content: { en: phone } };
-  const saved = { id: rule, name: "New order alert", type, status: { type: "active", since: 1 }, created_at: 1, updated_at: 2 };
+  const type = { type: "order_confirmed_alert_email", recipients: [{ type: "role", role_id: role, language: "en" }, { type: "email", email: "owner@example.test", language: "bs" }], email };
+  const reminder = { type: "order_booking_item_reminder_phone", before: 86400, services: { type: "all" }, desk_id: desk, content: { en: phone } };
+  const saved = { id: rule, tenant_id: tenant, name: "New order alert", type, status: { type: "active", since: 1 }, created_at: 1, updated_at: 2 };
   const { client, calls } = setup(context, (call) => call.method === "DELETE" ? true : saved);
   const api = client.notification.messageRule;
   assert.deepEqual(await api.create({ tenant_id: tenant, id: rule, name: "New order alert", type, status: "active" }), saved);
@@ -82,6 +82,26 @@ test("a message rule preview renders one language and wording, and a test is sen
   assert.equal(calls.length, 2);
 });
 
+test("phone wording lists Viber, WhatsApp and SMS in the order they are tried, and the preview renders each channel", async (context) => {
+  const channels = [
+    { type: "viber", name: "booking_reminder", values: { starts_at: "{{booking.starts_at}}" } },
+    { type: "whats_app", name: "booking_reminder", values: { starts_at: "{{booking.starts_at}}" } },
+    { type: "sms", text: "See you at {{booking.starts_at}}" },
+  ];
+  const reminder = { type: "order_booking_item_reminder_phone", before: 86400, services: { type: "all" }, desk_id: desk, content: { bs: { channels } } };
+  const preview = { type: "phone", language: "bs", channels: [{ type: "viber", text: "See you at 10:00" }, { type: "whats_app", text: "See you at 10:00" }, { type: "sms", text: "See you at 10:00" }] };
+  const saved = { id: phoneRule, tenant_id: tenant, name: "Reminder", type: reminder, status: { type: "active", since: 1 }, created_at: 1, updated_at: 1 };
+  const { client, calls } = setup(context, (call) => call.url.pathname.endsWith("/preview") ? preview : saved);
+  const api = client.notification.messageRule;
+  assert.deepEqual(await api.create({ tenant_id: tenant, id: phoneRule, name: "Reminder", type: reminder, status: "active" }), saved);
+  assert.deepEqual(await api.preview({ tenant_id: tenant, id: phoneRule, language: "bs", wording: "main" }), preview);
+  assert.deepEqual(calls.map((call) => [call.method, call.url.pathname, call.body]), [
+    ["POST", `/v1/tenants/${tenant}/message-rules`, { id: phoneRule, name: "Reminder", type: reminder, status: "active" }],
+    ["POST", `/v1/tenants/${tenant}/message-rules/${phoneRule}/preview`, { language: "bs", wording: "main" }],
+  ]);
+  assert.deepEqual(calls[0].body.type.content.bs.channels.map((channel) => channel.type), ["viber", "whats_app", "sms"]);
+});
+
 test("a booking reminder is sent under the message rule it names", async (context) => {
   const order = "0f2b4d6e-8a1c-4e3f-9b5d-7c9e1a3b5d7f";
   const item = "3e5a7c9e-1b2d-4f6a-8c0e-2a4c6e8a0c2e";
@@ -92,25 +112,25 @@ test("a booking reminder is sent under the message rule it names", async (contex
   ]);
 });
 
-test("a network's wording lives in its own message rules under the network", async (context) => {
-  const type = { type: "network_user_code_phone", network_id: network, content: { en: phone, bs: phone } };
-  const saved = { id: rule, name: "Sign-in code", type, status: { type: "active", since: 1 }, created_at: 1, updated_at: 1 };
+test("a Network tenant's sign-in wording lives in its own message rules, as every tenant's does", async (context) => {
+  const type = { type: "identity_code_phone", content: { en: phone, bs: phone } };
+  const saved = { id: rule, tenant_id: networkTenant, name: "Sign-in code", type, status: { type: "active", since: 1 }, created_at: 1, updated_at: 1 };
   const { client, calls } = setup(context, (call) => call.method === "DELETE"
     ? true
     : call.url.pathname.endsWith("/starters")
       ? []
       : call.method === "GET" && call.url.pathname.endsWith("/message-rules") ? { items: [saved], cursor: null } : saved);
-  const api = client.network.messageRule;
-  await api.find({ network_id: network, type: "network_user_code_phone" });
-  await api.findStarters({ network_id: network });
-  await api.create({ network_id: network, id: rule, name: "Sign-in code", type, status: "active" });
-  await api.get({ network_id: network, id: rule });
-  await api.update({ network_id: network, id: rule, expected_updated_at: 1, name: "Code", type, status: "paused" });
-  await api.preview({ network_id: network, id: rule, language: "bs", wording: "main" });
-  assert.equal(await api.delete({ network_id: network, id: rule, expected_updated_at: 2 }), true);
-  const base = `/v1/networks/${network}/message-rules`;
+  const api = client.notification.messageRule;
+  await api.find({ tenant_id: networkTenant, type: "identity_code_phone" });
+  await api.findStarters({ tenant_id: networkTenant });
+  await api.create({ tenant_id: networkTenant, id: rule, name: "Sign-in code", type, status: "active" });
+  await api.get({ tenant_id: networkTenant, id: rule });
+  await api.update({ tenant_id: networkTenant, id: rule, expected_updated_at: 1, name: "Code", type, status: "paused" });
+  await api.preview({ tenant_id: networkTenant, id: rule, language: "bs", wording: "main" });
+  assert.equal(await api.delete({ tenant_id: networkTenant, id: rule, expected_updated_at: 2 }), true);
+  const base = `/v1/tenants/${networkTenant}/message-rules`;
   assert.deepEqual(calls.map((call) => [call.method, call.url.pathname + call.url.search, call.body]), [
-    ["GET", `${base}?type=network_user_code_phone`, undefined],
+    ["GET", `${base}?type=identity_code_phone`, undefined],
     ["GET", `${base}/starters`, undefined],
     ["POST", base, { id: rule, name: "Sign-in code", type, status: "active" }],
     ["GET", `${base}/${rule}`, undefined],
@@ -118,6 +138,5 @@ test("a network's wording lives in its own message rules under the network", asy
     ["POST", `${base}/${rule}/preview`, { language: "bs", wording: "main" }],
     ["DELETE", `${base}/${rule}?expected_updated_at=2`, undefined],
   ]);
-  assert.equal("replaceEmailUserTexts" in client.network.provider, false);
-  assert.equal("replaceSmsUserTexts" in client.network.provider, false);
+  assert.equal("network" in client, false);
 });

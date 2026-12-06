@@ -1,9 +1,9 @@
 import type { CalendarMonth, EpochMilliseconds } from "./time";
 import type { Block } from "./block";
-import type { Actor, CommerceParty, EmailContact, Money, PostalAddress, SortDirection, UnitSpan } from "./common";
+import type { Actor, CommerceParty, EmailContact, Money, PlaceOfSale, PostalAddress, SortDirection, UnitSpan } from "./common";
 import type { FiscalJurisdiction } from "./market";
 import type { InventoryRequirement } from "./product";
-import type { OrderDeliveryTiming, OrderPlaceOfSale } from "./order";
+import type { OrderDeliveryTiming } from "./order";
 import type { PackageMinimumScope } from "./package";
 
 export type RoutingCondition =
@@ -81,7 +81,7 @@ export type FulfillmentAssignmentSource =
   | { type: "served_from" }
   | { type: "routing_rule"; rule_id: string }
   | { type: "otherwise" }
-  | { type: "member"; actor: Actor };
+  | { type: "manual"; actor: Actor };
 
 export type FulfillmentJobMethod =
   | {
@@ -106,7 +106,7 @@ export interface FulfillmentHold {
 }
 
 export type FulfillmentJobBuyer =
-  | { type: "user"; identity_id: string }
+  | { type: "identity"; identity_id: string }
   | { type: "company"; company_id: string; company_name: string }
   | {
       type: "company_location";
@@ -197,7 +197,7 @@ export interface Fulfillment {
   tenant_id: string;
   fulfillment_job_id: string;
   source: FulfillmentSource;
-  created_by: Actor;
+  actor: Actor;
   lines: FulfillmentLine[];
   type: FulfillmentType;
   created_at: EpochMilliseconds;
@@ -272,7 +272,7 @@ export interface RecordPickupCashParams {
 
 export interface PickupCash {
   order_id: string;
-  place_of_sale: OrderPlaceOfSale;
+  place_of_sale: PlaceOfSale;
   due: Money;
 }
 

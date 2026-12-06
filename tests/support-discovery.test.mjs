@@ -32,7 +32,7 @@ function storefrontConversation(state = "flow") {
 const at = 1_900_000_000_000;
 const sessionId = "1b7e3c95-4d28-4f60-b9a1-6c0e8f2d5a34";
 const staffActor = { type: "api_token", identity_id: ids.member, api_token_id: "4e2a8c61-7b39-4d05-9f1e-3a6c8e0b2d47" };
-const userAuthor = { type: "user", identity_id: ids.user, user_session_id: sessionId };
+const chatSender = { identity_id: ids.user, acting: { type: "self_only" }, session_id: sessionId };
 const mailbox = (email, name = null) => ({ email, name });
 
 function conversationRecord(overrides = {}) {
@@ -40,7 +40,7 @@ function conversationRecord(overrides = {}) {
     id: conversationId,
     tenant_id: TENANT_ID,
     desk_id: deskId,
-    participants: { [ids.user]: { type: "user", read: { type: "unread" } } },
+    participants: { [ids.user]: { type: "identity", read: { type: "unread" } } },
     assigned_identity_id: null,
     type: { type: "email", email: { contact, message_rule_id: replyRuleId }, subject: "Delivery" },
     state: { type: "waiting_for_tenant", reason: "message", flow: { type: "none" } },
@@ -63,7 +63,7 @@ function emailHeaders(from, to, subject) {
 }
 
 function staffReply(text, delivery = { type: "chat", attachments: [] }) {
-  return { type: "reply", text, author: { type: "member", actor: staffActor }, delivery };
+  return { type: "reply", text, sender: { type: "operator", actor: staffActor }, delivery };
 }
 
 const emailDelivery = {
@@ -217,14 +217,14 @@ test("desks send their filters before paging", async (context) => {
 test("conversation history pages its messages with the empty-page continuation, reads one message exactly and links attachments", async (context) => {
   const conversation = conversationRecord({
     participants: {
-      [ids.user]: { type: "user", read: { type: "through", sequence: 1 } },
-      [ids.member]: { type: "member", read: { type: "unread" } },
+      [ids.user]: { type: "identity", read: { type: "through", sequence: 1 } },
+      [ids.member]: { type: "operator", read: { type: "unread" } },
       [proposalId]: { type: "assistant", has_turn: false },
     },
     type: { type: "chat_and_email", chat_language: "bs", email: { contact, message_rule_id: replyRuleId }, subject: "Chat follow-up" },
     access: "read",
   });
-  const message = messageRecord({ type: "user_chat", text: "Help", assistant: { type: "none" }, author: userAuthor });
+  const message = messageRecord({ type: "chat", ...chatSender, assistant: { type: "none" }, text: "Help" });
   const calls = recordFetch(context, (_call, count) => count === 1
     ? conversation
     : count === 2 ? { items: [], cursor: "older:+/=" }
@@ -259,7 +259,7 @@ test("desk writes carry the app-picked ids, assistants keyed by id with tools ke
     contact: { type: "collect_email_contact", text: { en: "Your email?" }, subject: { en: "Chat follow-up" }, message_rule_id: replyRuleId, next_step_key: "thanks" },
     thanks: { type: "send_email", message_rule_id: "2c4e6a8c-0e1f-4b3d-9f5a-7c9e1b3d5f7a", next_step_key: "team" },
     team: { type: "hand_to_tenant" },
-    doctor: { type: "hand_to_members", identity_ids: [ids.member] },
+    doctor: { type: "hand_to_operators", identity_ids: [ids.member] },
   };
   const starts = [
     { type: "chat", start_step_key: "start" },
@@ -268,7 +268,7 @@ test("desk writes carry the app-picked ids, assistants keyed by id with tools ke
   const reception = {
     key: "reception",
     status: { type: "active" },
-    login: { type: "tenant", provider_id: ids.picked },
+    provider_id: ids.picked,
     languages: ["bs"],
     instructions: "Book check-ups only.",
     tools: { slots: { type: "find_slots", ...sale }, book: { type: "book", ...sale }, move: { type: "move" }, cancel: { type: "cancel" }, attendance: { type: "confirm_attendance" } },
@@ -276,7 +276,7 @@ test("desk writes carry the app-picked ids, assistants keyed by id with tools ke
   const shop = {
     key: "shop",
     status: { type: "active" },
-    login: { type: "network", provider_id: "1d3f5b7a-9c2e-4f6a-8b0d-2e4f6a8c0e1b" },
+    provider_id: "1d3f5b7a-9c2e-4f6a-8b0d-2e4f6a8c0e1b",
     languages: ["bs", "en"],
     instructions: "Sell gift cards and creams.",
     tools: {
@@ -392,7 +392,7 @@ test("a storefront chat message is one write with the app-picked id, the input a
   const flowReply = {
     conversation: storefrontConversation("flow"),
     messages: [
-      { id: messageId, conversation_id: conversationId, sequence: 2, type: { type: "user_chat", text: "Talk to a person", author: userAuthor }, created_at: 2, updated_at: 2 },
+      { id: messageId, conversation_id: conversationId, sequence: 2, type: { type: "chat", text: "Talk to a person", ...chatSender }, created_at: 2, updated_at: 2 },
       { id: "flow-reply", conversation_id: conversationId, sequence: 3, type: { type: "flow_email_contact", text: "Your email?" }, created_at: 2, updated_at: 2 },
     ],
   };
@@ -432,7 +432,7 @@ test("support uses the actual user session and refuses a noncanonical message id
 
 test("staff send an SMS and move their read mark with the newest message they read", async (context) => {
   const thread = conversationRecord({ type: { type: "phone" } });
-  const answer = { conversation: thread, message: messageRecord({ type: "sms", author: staffActor, text: "See you at 10.", outgoing_message_ids: ["7d1f3b95-6a28-4c40-9e1b-2f5d8a0c3e67"] }, { sequence: 4 }) };
+  const answer = { conversation: thread, message: messageRecord({ type: "phone_message", author: staffActor, text: "See you at 10.", outgoing_message_ids: ["7d1f3b95-6a28-4c40-9e1b-2f5d8a0c3e67"] }, { sequence: 4 }) };
   const calls = recordFetch(context, (call) => call.path.endsWith("/sms") ? answer : thread);
   const api = support().conversation;
   assert.deepEqual(await api.sendSms({ tenant_id: TENANT_ID, conversation_id: conversationId, id: messageId, newest_message_sequence: 3, text: "See you at 10." }), answer);
@@ -502,7 +502,7 @@ test("a call read keeps a booking by phone link the caller confirmed and the lin
 });
 
 test("a storefront chat answers the assistant's proposal with a bodiless confirm or decline under the user's session", async (context) => {
-  const answered = { id: messageId, conversation_id: conversationId, sequence: 4, type: { type: "assistant_reply", text: "Booked.", proposal: { id: proposalId, tool_key: "cancel", command: { type: "cancel", order_id: ids.order, order_booking_line_item_id: ids.line }, state: { type: "closed", reason: "declined", at: 2 } } }, created_at: 1, updated_at: 2 };
+  const answered = { id: messageId, conversation_id: conversationId, sequence: 4, type: { type: "assistant_reply", text: "Booked.", proposal: { type: "proposal", proposal: { id: proposalId, tool_key: "cancel", command: { type: "cancel", order_id: ids.order, order_booking_line_item_id: ids.line }, state: { type: "closed", reason: "declined", at: 2 } } } }, created_at: 1, updated_at: 2 };
   const calls = recordFetch(context, () => answered);
   const client = storefront().support.conversation;
   assert.deepEqual(await client.confirmProposal({ conversation_id: conversationId, message_id: messageId, proposal_id: proposalId }), answered);
@@ -556,7 +556,7 @@ test("a visitor's chat list is refused with 403 and keeps the visitor's session"
 
 test("staff start a chat with a user, with or without files, and a reply carries files as multipart", async (context) => {
   const opened = conversationRecord({
-    participants: { [ids.user]: { type: "user", read: { type: "unread" } }, [ids.member]: { type: "member", read: { type: "through", sequence: 1 } } },
+    participants: { [ids.user]: { type: "identity", read: { type: "unread" } }, [ids.member]: { type: "operator", read: { type: "through", sequence: 1 } } },
     type: { type: "chat", language: "bs", subject: "Nalaz" },
     state: { type: "resolved", flow: { type: "none" } },
     tenant_read: { type: "through", sequence: 1 },
@@ -598,15 +598,15 @@ test("staff start a chat with a user, with or without files, and a reply carries
 test("staff text a user straight into their Phone thread of one desk and reopen a resolved conversation", async (context) => {
   const thread = conversationRecord({ type: { type: "phone" } });
   const reopened = conversationRecord({ type: { type: "phone" }, state: { type: "waiting_for_tenant", reason: "reopened", flow: { type: "none" } } });
-  const texted = { conversation: thread, message: messageRecord({ type: "sms", author: staffActor, text: "Vrijeme je za kontrolu.", outgoing_message_ids: [] }) };
+  const texted = { conversation: thread, message: messageRecord({ type: "phone_message", author: staffActor, text: "Vrijeme je za kontrolu.", outgoing_message_ids: [] }) };
   const calls = recordFetch(context, (call) => call.path.endsWith("/reopen") ? reopened : texted);
   const api = support().conversation;
   assert.deepEqual(await api.sendUserSms({ tenant_id: TENANT_ID, identity_id: ids.user, desk_id: deskId, id: messageId, text: "Vrijeme je za kontrolu." }), texted);
   await api.sendUserSms({ tenant_id: TENANT_ID, identity_id: ids.user, desk_id: promptId, id: promptId, text: "Vidimo se.", resolve: true });
   assert.deepEqual(await api.reopen({ tenant_id: TENANT_ID, conversation_id: conversationId, newest_message_sequence: 4 }), reopened);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/tenants/${TENANT_ID}/users/${ids.user}/sms`, { id: messageId, desk_id: deskId, text: "Vrijeme je za kontrolu.", resolve: false }],
-    ["POST", `/v1/tenants/${TENANT_ID}/users/${ids.user}/sms`, { id: promptId, desk_id: promptId, text: "Vidimo se.", resolve: true }],
+    ["POST", `/v1/tenants/${TENANT_ID}/identities/${ids.user}/sms`, { id: messageId, desk_id: deskId, text: "Vrijeme je za kontrolu.", resolve: false }],
+    ["POST", `/v1/tenants/${TENANT_ID}/identities/${ids.user}/sms`, { id: promptId, desk_id: promptId, text: "Vidimo se.", resolve: true }],
     ["POST", `/v1/tenants/${TENANT_ID}/conversations/${conversationId}/reopen`, { newest_message_sequence: 4 }],
   ]);
   assert.equal("newest_message_sequence" in calls[0].body, false, "a staff SMS to a user names no message");
@@ -626,7 +626,7 @@ test("a user opens a file of the tenant's reply through their own session", asyn
 
 
 test("a member pauses and resumes one assistant of a desk with one small write each, and reads the desk back", async (context) => {
-  const reception = { key: "reception", status: { type: "paused" }, login: { type: "network", provider_id: ids.picked }, languages: ["bs"], instructions: "Book check-ups only.", tools: { cancel: { type: "cancel" } } };
+  const reception = { key: "reception", status: { type: "paused" }, provider_id: ids.picked, languages: ["bs"], instructions: "Book check-ups only.", tools: { cancel: { type: "cancel" } } };
   const desk = {
     id: deskId,
     tenant_id: TENANT_ID,
@@ -653,19 +653,19 @@ test("a member pauses and resumes one assistant of a desk with one small write e
 
 test("members add and remove a participant and hand a waiting conversation back to a listed assistant", async (context) => {
   const conversation = conversationRecord({
-    participants: { [ids.user]: { type: "user", read: { type: "unread" } }, [proposalId]: { type: "assistant", has_turn: true } },
+    participants: { [ids.user]: { type: "identity", read: { type: "unread" } }, [proposalId]: { type: "assistant", has_turn: true } },
     type: { type: "chat", language: "bs", subject: "Termin" },
     state: { type: "assistant", assistant_id: proposalId, flow: { type: "none" } },
   });
   const calls = recordFetch(context, () => conversation);
   const api = support().conversation;
-  assert.deepEqual(await api.addParticipant({ tenant_id: TENANT_ID, conversation_id: conversationId, participant: { type: "member", identity_id: ids.member } }), conversation);
+  assert.deepEqual(await api.addParticipant({ tenant_id: TENANT_ID, conversation_id: conversationId, participant: { type: "operator", identity_id: ids.member } }), conversation);
   await api.addParticipant({ tenant_id: TENANT_ID, conversation_id: conversationId, participant: { type: "assistant", assistant_id: proposalId } });
   await api.removeParticipant({ tenant_id: TENANT_ID, conversation_id: conversationId, participant_id: ids.member });
   assert.deepEqual(await api.handBackToAssistant({ tenant_id: TENANT_ID, conversation_id: conversationId, assistant_id: proposalId }), conversation);
   const base = `/v1/tenants/${TENANT_ID}/conversations/${conversationId}`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `${base}/participants`, { participant: { type: "member", identity_id: ids.member } }],
+    ["POST", `${base}/participants`, { participant: { type: "operator", identity_id: ids.member } }],
     ["POST", `${base}/participants`, { participant: { type: "assistant", assistant_id: proposalId } }],
     ["DELETE", `${base}/participants/${ids.member}`, null],
     ["POST", `${base}/hand-back`, { assistant_id: proposalId }],
@@ -679,7 +679,7 @@ test("a participant change the Server refuses keeps its conversation code", asyn
   const calls = recordFetch(context, () => errorResponse(409, codes[next++], "Refused"));
   const api = support().conversation;
   const attempts = [
-    () => api.addParticipant({ tenant_id: TENANT_ID, conversation_id: conversationId, participant: { type: "member", identity_id: ids.member } }),
+    () => api.addParticipant({ tenant_id: TENANT_ID, conversation_id: conversationId, participant: { type: "operator", identity_id: ids.member } }),
     () => api.addParticipant({ tenant_id: TENANT_ID, conversation_id: conversationId, participant: { type: "assistant", assistant_id: proposalId } }),
     () => api.addParticipant({ tenant_id: TENANT_ID, conversation_id: conversationId, participant: { type: "assistant", assistant_id: proposalId } }),
     () => api.removeParticipant({ tenant_id: TENANT_ID, conversation_id: conversationId, participant_id: ids.user }),

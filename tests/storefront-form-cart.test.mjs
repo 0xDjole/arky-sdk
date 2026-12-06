@@ -15,7 +15,7 @@ import {
   visitorToken,
 } from "./helpers/arky-fixtures.mjs";
 
-const userBuyer = { type: "user" };
+const userBuyer = { type: "identity" };
 const scope = { buyer: userBuyer, package_id: ids.package };
 
 const contactForm = {
@@ -31,6 +31,7 @@ const contactForm = {
   ],
   status: { type: "active" },
   questions_updated_at: 1,
+  challenge: { type: "none" },
 };
 
 function storedSessionOf(storage) {
@@ -149,7 +150,7 @@ test("forms.submit with the loaded form reads it anonymously, opens the anonymou
   const storage = new SessionStorage();
   const tenant = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "it", market: "ita", sessionStorage: storage });
   const calls = recordFetch(context, (call) => {
-    if (call.method === "GET" && call.path === "/v1/storefront/forms/contact-form") return contactForm;
+    if (call.method === "GET" && call.path === "/v1/storefront/forms/by-key/contact-form") return contactForm;
     if (call.path === `/v1/tenants/${ids.tenant}/auth/anonymous`) return visitorSession();
     if (call.path === `/v1/storefront/forms/${ids.form}/submissions`) {
       return { id: ids.submission, form_id: ids.form, language: "it", answers: submissionOf(call).answers, stage_id: "new", created_at: 2, updated_at: 2 };
@@ -157,7 +158,7 @@ test("forms.submit with the loaded form reads it anonymously, opens the anonymou
     throw new Error(`Unexpected form request: ${call.method} ${call.path}`);
   });
   const form = await tenant.forms.getByKey({ key: "contact-form" });
-  assert.deepEqual(Object.keys(form).sort(), ["id", "key", "questions", "questions_updated_at", "status"]);
+  assert.deepEqual(Object.keys(form).sort(), ["challenge", "id", "key", "questions", "questions_updated_at", "status"]);
   assert.equal("state" in tenant.forms, false);
   const result = await tenant.forms.submit({
     id: ids.submission,
@@ -167,7 +168,7 @@ test("forms.submit with the loaded form reads it anonymously, opens the anonymou
   });
   assert.equal(result.stage_id, "new");
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
-    ["GET", "/v1/storefront/forms/contact-form"],
+    ["GET", "/v1/storefront/forms/by-key/contact-form"],
     ["POST", `/v1/tenants/${ids.tenant}/auth/anonymous`],
     ["POST", `/v1/storefront/forms/${ids.form}/submissions`],
   ]);

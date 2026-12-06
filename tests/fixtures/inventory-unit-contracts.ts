@@ -26,7 +26,7 @@ export type UnitContract = [
   Assert<Equal<FulfillmentUnitSlots["slots"][number]["inventory_unit"], InventoryUnit | null>>,
   Assert<Equal<InventoryUnit, PublicUnit>>,
   Assert<Equal<keyof InventoryUnit, "id" | "tenant_id" | "inventory_item_id" | "asset_tag" | "manufacturer_serial" | "status" | "created_at" | "updated_at">>,
-  Assert<Equal<keyof Api, "receive" | "get" | "find" | "allocate" | "unassign" | "move" | "writeOff" | "setAside" | "makeAvailable">>,
+  Assert<Equal<keyof Api, "receive" | "get" | "find" | "allocate" | "unassign" | "move" | "writeOff" | "correctSerial" | "setAside" | "makeAvailable">>,
   Assert<Equal<Awaited<ReturnType<Api["find"]>>, PaginatedResponse<InventoryUnit>>>,
   Assert<Equal<Awaited<ReturnType<Api["allocate"]>>, InventoryUnit>>,
   Assert<Equal<InventoryUnitStatus["type"], "available" | "set_aside" | "allocated" | "issued" | "rented" | "returning" | "inspection" | "written_off_at_warehouse" | "written_off_on_rental" | "written_off_at_return">>,

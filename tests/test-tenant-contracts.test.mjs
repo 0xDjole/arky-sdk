@@ -21,20 +21,21 @@ function requests(calls) {
 }
 
 test("tenant.create names a test tenant's live parent and answers that type, and requestDeletion closes it the ordinary way", async (context) => {
-  const tenant = { id: tenantId, name: "Agent test tenant", timezone: "Europe/Sarajevo", languages: ["en"], type: { type: "test", live_tenant_id: ids.tenant }, status: { type: "active" }, email_sending: { type: "allowed" }, invoicing: { type: "none" }, created_at: 1, updated_at: 2 };
+  const tenant = { id: tenantId, key: "agent-test", timezone: "Europe/Sarajevo", languages: ["en"], type: { type: "test", tenant_id: ids.tenant }, status: { type: "active" }, roles: [], invoicing: { type: "none" }, created_at: 1, updated_at: 2 };
   const calls = recordFetch(context, () => tenant);
   const create = {
     id: tenantId,
-    type: { type: "test", live_tenant_id: ids.tenant },
-    name: "Agent test tenant",
+    type: { type: "test", tenant_id: ids.tenant },
+    key: "agent-test",
     timezone: "Europe/Sarajevo",
     languages: ["en"],
-    market: { key: "eu", currency: "eur", tax_mode: "inclusive" },
-    sales_channel: { key: "web" },
+    location_id: ids.companyLocation,
+    market: { id: ids.market, key: "eu", currency: "eur", tax_mode: "inclusive" },
+    sales_channel: { id: ids.channel, key: "web" },
     location_address: { country: "BA", city: "Sarajevo", postal_code: "71000", street1: "1 Test Way" },
   };
   const made = await admin().tenant.create(create);
-  assert.deepEqual(made.type, { type: "test", live_tenant_id: ids.tenant });
+  assert.deepEqual(made.type, { type: "test", tenant_id: ids.tenant });
   await admin().tenant.requestDeletion({ id: tenantId, confirmation: "Agent test tenant", expected_updated_at: 2 });
   assert.deepEqual(requests(calls), [
     ["POST", "/v1/tenants", {}, create],

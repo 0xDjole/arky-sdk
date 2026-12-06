@@ -35,7 +35,7 @@ test("webhook rules keep scoped event types, carry the app-picked id and the ver
   const api = admin().notification.messageRule;
   const events = [
     { type: "entry.updated", collections: { type: "all" }, entries: { type: "keys", keys: ["guide"] } },
-    { type: "form_submission.created", forms: { form_ids: ["form-one", "form-two"] } },
+    { type: "form_submission.created", forms: { type: "ids", form_ids: ["form-one", "form-two"] } },
     { type: "order.created" },
     { type: "package_member.renewed" },
   ];

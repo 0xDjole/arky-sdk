@@ -1,4 +1,4 @@
-import type { AdminSessionInternal } from './clientTypes';
+import type { AdminSessionInternal, AdminSessionStorage } from './clientTypes';
 import type { AuthToken } from '../types/session';
 import type { TokenSet } from '../types/httpClient';
 import { isCanonicalId } from '../utils/ids';
@@ -6,7 +6,7 @@ import { isRecord } from '../utils/record';
 import { isEpochMilliseconds } from '../utils/time';
 import { ArkyError, ArkyNetworkError } from '../types/apiError';
 import { refusedByArky } from './createHttpClient';
-import { exclusive } from './sessionLock';
+import { exclusive, oneContext } from './sessionLock';
 
 export type AdminLogoutResult =
   | { type: 'revoked'; session_id: string }
@@ -16,7 +16,7 @@ export type AdminLogoutResult =
 
 const changedEvent = 'arky-admin-session-changed';
 
-const sessionFields = new Set(['id', 'access_token', 'refresh_token', 'signed_in_with']);
+const sessionFields = new Set(['id', 'identity_id', 'access_token', 'refresh_token', 'signed_in_with']);
 
 function validProvedChannel(value: unknown): boolean {
   if (!isRecord(value)) return false;
@@ -28,6 +28,7 @@ function validProvedChannel(value: unknown): boolean {
 function validSession(value: unknown): value is AdminSessionInternal {
   return isRecord(value) && Object.keys(value).every((key) => sessionFields.has(key))
     && isCanonicalId(value.id)
+    && isCanonicalId(value.identity_id)
     && typeof value.access_token === 'string' && value.access_token.length > 0
     && typeof value.refresh_token === 'string' && value.refresh_token.length > 0
     && (value.signed_in_with === undefined || validProvedChannel(value.signed_in_with));
@@ -75,20 +76,49 @@ function changedLogin(): ArkyError {
   });
 }
 
-export function createAdminSessionState(baseUrl: string, refreshPath?: string | (() => string)) {
+export function createAdminSessionState(
+  baseUrl: string,
+  refreshPath?: string | (() => string),
+  explicitStorage?: AdminSessionStorage,
+) {
   const apiUrl = baseUrl.replace(/\/$/, '');
   const storageKey = `arky_admin_session:${apiUrl}`;
   const lockKey = `${storageKey}:credentials`;
   let memory: AdminSessionInternal | null = null;
   let storageUnavailable = false;
+  const contextListeners = new Set<() => void>();
 
   function storageRefused(): void {
     storageUnavailable = true;
     window.dispatchEvent(new CustomEvent(changedEvent, { detail: storageKey }));
   }
 
+  function readExplicit(storage: AdminSessionStorage): AdminSessionInternal | null {
+    if (storageUnavailable) return memory;
+    try {
+      memory = parsedSession(storage.getItem(storageKey));
+    } catch {
+      storageUnavailable = true;
+    }
+    return memory;
+  }
+
+  function writeExplicit(storage: AdminSessionStorage, value: AdminSessionInternal | null): void {
+    memory = value;
+    if (!storageUnavailable) {
+      try {
+        if (value) storage.setItem(storageKey, JSON.stringify(value));
+        else storage.removeItem(storageKey);
+      } catch {
+        storageUnavailable = true;
+      }
+    }
+    for (const listener of contextListeners) listener();
+  }
+
   function read(): AdminSessionInternal | null {
-    if (typeof window === 'undefined' || storageUnavailable) return memory;
+    if (explicitStorage) return readExplicit(explicitStorage);
+    if (oneContext() || storageUnavailable) return memory;
     let raw: string | null;
     try {
       raw = window.localStorage.getItem(storageKey);
@@ -102,8 +132,15 @@ export function createAdminSessionState(baseUrl: string, refreshPath?: string | 
 
   function write(value: AdminSessionInternal | null): void {
     if (value !== null && !validSession(value)) throw new ArkyError('answer_mismatch', 'The session answer is invalid');
+    if (explicitStorage) {
+      writeExplicit(explicitStorage, value);
+      return;
+    }
     memory = value;
-    if (typeof window === 'undefined') return;
+    if (oneContext()) {
+      for (const listener of contextListeners) listener();
+      return;
+    }
     if (!storageUnavailable) {
       try {
         if (value) window.localStorage.setItem(storageKey, JSON.stringify(value));
@@ -121,7 +158,12 @@ export function createAdminSessionState(baseUrl: string, refreshPath?: string | 
   }
 
   function subscribe(listener: () => void): () => void {
-    if (typeof window === 'undefined') return () => {};
+    if (explicitStorage || oneContext()) {
+      contextListeners.add(listener);
+      return () => {
+        contextListeners.delete(listener);
+      };
+    }
     const onStorage = (event: StorageEvent) => {
       if (event.storageArea === window.localStorage && (event.key === storageKey || event.key === null)) listener();
     };

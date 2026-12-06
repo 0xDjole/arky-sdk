@@ -5,7 +5,7 @@ import { errorResponse, ids, recordFetch } from "./helpers/arky-fixtures.mjs";
 
 const deskDevice = "2d7f9b14-6c38-4a05-9e21-8b4c0f6a3d57";
 const cardPayment = "8b3e6f21-4c97-4d0a-b5e2-1f7c9a3d6e84";
-const actor = { identity_id: ids.member, snapshot: { email: "desk@example.test", credential_type: { type: "session" } } };
+const actor = { type: "session", identity_id: ids.member, session_id: ids.session };
 
 function admin() {
   return createAdmin({ apiUrl: "https://desk.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
@@ -53,7 +53,7 @@ function recorded(id, money, method, reference) {
     payment_option_id: ids.paymentOption,
     payment_option_key: "desk",
     money,
-    type: { type: "recorded", method, reference, recorded_by: actor, status: { type: "active" }, refunds: [] },
+    type: { type: "recorded", method, reference, actor, status: { type: "active" }, refunds: [] },
     holds: [],
     status: "paid",
     void: { type: "available" },
@@ -127,12 +127,11 @@ test("a refund Stripe started is allocated with the payment version, to the orde
   const refundId = "6e2a9d47-1b85-4c30-9f7e-2d4c8a1b5e93";
   const credit = { type: "commercial_credit", allocations: [{ order_credit_id: ids.credit, order_credit_allocation_id: "7c4d1e92-5a38-4b06-9f2e-1d8b3c6a0e57", amount: 500 }] };
   const excess = { type: "excess_collection", reason: "The user paid twice" };
-  const by = { identity_id: ids.member, snapshot: { email: "owner@example.test", credential_type: { type: "session" } } };
   const allocated = (application) => ({
     id: ids.payment,
     type: {
       type: "stripe_checkout",
-      refunds: [{ type: "stripe_dashboard", id: refundId, money: { amount: 500, currency: "eur" }, source: { type: "allocated", reason: "requested_by_customer", by, application }, status: { type: "succeeded", stripe_refund_id: "re_1", balance_transaction_id: "txn_1" }, created_at: 2 }],
+      refunds: [{ type: "stripe_dashboard", id: refundId, money: { amount: 500, currency: "eur" }, source: { type: "allocated", reason: "requested_by_customer", actor, application }, status: { type: "succeeded", stripe_refund_id: "re_1", balance_transaction_id: "txn_1" }, created_at: 2 }],
     },
   });
   const answers = [allocated(credit), allocated(excess)];

@@ -44,7 +44,7 @@ test("Category discovery keeps native filters and paged children across both cli
 
 test("Category writes carry the app-picked id, tagged statuses and the version, keeping path identities out of the body", async (context) => {
   const calls = [];
-  const root = { id: CATEGORY_ID, type: { type: "tenant_product", tenant_id: TENANT_ID }, key: "topics", parent_id: null, slugs: { en: "topics" }, blocks: [], schema: [], status: { type: "active" }, created_at: 1, updated_at: 1 };
+  const root = { id: CATEGORY_ID, tenant_id: TENANT_ID, type: { type: "product" }, key: "topics", parent_id: null, slugs: { en: "topics" }, blocks: [], schema: [], status: { type: "active" }, created_at: 1, updated_at: 1 };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     const body = init.body ? JSON.parse(init.body) : undefined;
     calls.push({ url: new URL(url), method: init.method, body });
@@ -52,7 +52,7 @@ test("Category writes carry the app-picked id, tagged statuses and the version, 
     return new Response(JSON.stringify({ ...root, ...body, type: root.type }), { headers: { "content-type": "application/json" } });
   });
   const api = createAdmin({ apiUrl: "https://category.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).category;
-  const create = { id: CATEGORY_ID, type: "tenant_product", key: "topics", parent_id: null, slugs: { en: "topics" }, blocks: [], schema: [] };
+  const create = { id: CATEGORY_ID, type: "product", key: "topics", parent_id: null, slugs: { en: "topics" }, blocks: [], schema: [] };
   assert.deepEqual(await api.create({ tenant_id: TENANT_ID, ...create }), root);
   assert.equal(calls[0].url.pathname, `/v1/tenants/${TENANT_ID}/categories`);
   assert.deepEqual(calls[0].body, create);
@@ -78,14 +78,14 @@ test("storefront category reads go by id or by slug and kind on the plain route 
   });
   const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl: "https://category.test", locale: "bs" });
   await storefront.category.get({ id: CATEGORY_ID });
-  await storefront.category.get({ slug: "teme/sve", type: "tenant_product" });
-  await storefront.category.getByKey({ type: "tenant_product", key: "topics" });
-  await storefront.category.getByKey({ type: "network_tenant", key: "a/b c" });
+  await storefront.category.get({ slug: "teme/sve", type: "product" });
+  await storefront.category.getByKey({ type: "product", key: "topics" });
+  await storefront.category.getByKey({ type: "standard_tenant", key: "a/b c" });
   assert.deepEqual(calls.map((call) => call.url.pathname + call.url.search), [
     `/v1/storefront/categories/${CATEGORY_ID}`,
-    "/v1/storefront/categories/teme%2Fsve?type=tenant_product",
-    "/v1/storefront/categories/by-key/topics?type=tenant_product",
-    "/v1/storefront/categories/by-key/a%2Fb%20c?type=network_tenant",
+    "/v1/storefront/categories/teme%2Fsve?type=product",
+    "/v1/storefront/categories/by-key/topics?type=product",
+    "/v1/storefront/categories/by-key/a%2Fb%20c?type=standard_tenant",
   ]);
   for (const call of calls) assert.equal(call.headers.get("x-arky-locale"), "bs");
   assert.throws(() => storefront.category.get({ key: "topics" }), /id or its slug; a key is read with getByKey/);
@@ -99,7 +99,7 @@ test("a missing category on the plain route is a 404 and the SDK does not retry 
     return new Response(JSON.stringify({ message: "Category not found", error: "CATEGORY.NOT_FOUND", status_code: 404 }), { status: 404, headers: { "content-type": "application/json" } });
   });
   const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl: "https://category.test", locale: "bs" });
-  await assert.rejects(storefront.category.get({ slug: "topics", type: "tenant_product" }), (error) => error.statusCode === 404 && error.code === "CATEGORY.NOT_FOUND");
+  await assert.rejects(storefront.category.get({ slug: "topics", type: "product" }), (error) => error.statusCode === 404 && error.code === "CATEGORY.NOT_FOUND");
   assert.deepEqual(calls, ["/v1/storefront/categories/topics"]);
 });
 
@@ -125,7 +125,7 @@ test("category answers on a record name each schema field by its id, never by it
   await admin.identities.update({ tenant_id: TENANT_ID, id: productId, expected_updated_at: 2, categories });
   assert.deepEqual(calls.map(({ method, url, body }) => [method, url.pathname, body]), [
     ["PUT", `/v1/tenants/${TENANT_ID}/products/${productId}`, { expected_updated_at: 1, categories }],
-    ["PATCH", `/v1/tenants/${TENANT_ID}/users/${productId}`, { expected_updated_at: 2, categories }],
+    ["PATCH", `/v1/tenants/${TENANT_ID}/identities/${productId}`, { expected_updated_at: 2, categories }],
   ]);
   for (const call of calls) {
     for (const field of call.body.categories[0].fields) {

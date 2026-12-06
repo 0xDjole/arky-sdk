@@ -55,22 +55,23 @@ test("a test tenant connects its Twilio and ElevenLabs twins keylessly, a tenant
   assert.equal(calls.length, 4);
 });
 
-test("members who save support flows list the tenant's own logins and its network's by id, type and status", async (context) => {
+test("members who save support flows list the tenant's own logins and its parent's by id, type and status", async (context) => {
   const own = { id: loginId, type: "eleven_labs", status: "active" };
-  const network = [
+  const parent = [
     { id: ids.picked, type: "eleven_labs", status: "disabled" },
     { id: "5d7f9b1d-3f5a-4c7e-9a1c-3e5a7c9e1b3d", type: "viber", status: "active" },
     { id: "6e8a0c2e-4b6d-4f8a-a0c2-4e6a8c0e2b4d", type: "whats_app", status: "active" },
+    { id: "7f9b1d3f-5c7e-4a9b-b1d3-5f7a9c1e3b5d", type: "turnstile", status: "active" },
   ];
-  const calls = recordFetch(context, (call) => ({ items: call.path.endsWith("/network-logins") ? network : [own], cursor: null }));
+  const calls = recordFetch(context, (call) => ({ items: call.path.endsWith("/parent-logins") ? parent : [own], cursor: null }));
   const api = admin().tenant.provider;
   assert.deepEqual(await api.findLogins({ tenant_id: tenantId, limit: 20, cursor: "next" }), { items: [own], cursor: null });
   assert.deepEqual(await api.findLogins({ tenant_id: tenantId }), { items: [own], cursor: null });
-  assert.deepEqual(await api.findNetworkLogins({ tenant_id: tenantId }), { items: network, cursor: null });
+  assert.deepEqual(await api.findParentLogins({ tenant_id: tenantId }), { items: parent, cursor: null });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", `/v1/tenants/${tenantId}/tenant-providers/logins`, { limit: "20", cursor: "next" }, null],
     ["GET", `/v1/tenants/${tenantId}/tenant-providers/logins`, {}, null],
-    ["GET", `/v1/tenants/${tenantId}/network-logins`, {}, null],
+    ["GET", `/v1/tenants/${tenantId}/parent-logins`, {}, null],
   ]);
 });
 
@@ -130,6 +131,38 @@ test("a tenant connects its own Anthropic key, and a test tenant the Anthropic t
   assert.equal(calls.length, 3);
 });
 
+test("a tenant connects its own Viber sender with its keys, and a test tenant the Viber twin with no key", async (context) => {
+  const own = { id: loginId, tenant_id: tenantId, type: { type: "viber", sender: "Klinika" }, status: "active", created_at: 1, updated_at: 2 };
+  const twin = { ...own, type: { type: "arky_viber" } };
+  const calls = recordFetch(context, (call) => call.path.endsWith("/arky-viber") ? twin : own);
+  const api = admin().tenant.provider;
+  assert.deepEqual(await api.connectViber({ tenant_id: tenantId, id: loginId, sender: "Klinika", api_key: "viber-key", webhook_secret: "viber-secret" }), own);
+  assert.deepEqual(await api.connectArkyViber({ tenant_id: tenantId, id: loginId }), twin);
+  const base = `/v1/tenants/${tenantId}/tenant-providers`;
+  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
+    ["POST", `${base}/viber`, { id: loginId, sender: "Klinika", api_key: "viber-key", webhook_secret: "viber-secret" }],
+    ["POST", `${base}/arky-viber`, { id: loginId }],
+  ]);
+  await assert.rejects(async () => api.connectViber({ tenant_id: tenantId, id: "own", sender: "Klinika", api_key: "k", webhook_secret: "s" }), TypeError);
+  await assert.rejects(async () => api.connectArkyViber({ tenant_id: tenantId, id: "twin" }), TypeError);
+  assert.equal(calls.length, 2);
+});
+
+test("a test tenant's own Viber, a second active Viber login and a live tenant's Viber twin are refused with the Server's codes", async (context) => {
+  const refusals = [
+    errorResponse(409, "TENANT_PROVIDER.TEST_TENANT_NEEDS_ARKY_VIBER", "A test tenant's Viber messages go only through ArkyViber"),
+    errorResponse(409, "TENANT_PROVIDER.PHONE_CHANNEL_TAKEN", "The tenant already holds an active login for this phone channel; disable it first"),
+    errorResponse(409, "TENANT_PROVIDER.ARKY_PROVIDER_NEEDS_TEST_TENANT", "Only a test tenant connects ArkyViber"),
+  ];
+  const calls = recordFetch(context, () => refusals.shift());
+  const api = admin().tenant.provider;
+  const own = { tenant_id: tenantId, id: loginId, sender: "Klinika", api_key: "viber-key", webhook_secret: "viber-secret" };
+  await assert.rejects(api.connectViber(own), (error) => error.statusCode === 409 && error.code === "TENANT_PROVIDER.TEST_TENANT_NEEDS_ARKY_VIBER");
+  await assert.rejects(api.connectViber(own), (error) => error.statusCode === 409 && error.code === "TENANT_PROVIDER.PHONE_CHANNEL_TAKEN");
+  await assert.rejects(api.connectArkyViber({ tenant_id: tenantId, id: loginId }), (error) => error.statusCode === 409 && error.code === "TENANT_PROVIDER.ARKY_PROVIDER_NEEDS_TEST_TENANT");
+  assert.equal(calls.length, 3);
+});
+
 test("replacing the Anthropic key on a login of another type is refused with the Server's code", async (context) => {
   const calls = recordFetch(context, () => errorResponse(409, "TENANT_PROVIDER.NOT_ANTHROPIC", "This login is not an Anthropic login"));
   await assert.rejects(admin().tenant.provider.replaceAnthropicKey({ tenant_id: tenantId, id: loginId, expected_updated_at: 4, api_key: "sk-ant-next" }), (error) => {
@@ -146,10 +179,10 @@ test("listening answers a short-lived address to stream to, and writing sends a 
   const calls = recordFetch(context, (call) => call.path.endsWith("/transcriptions") ? listen : written);
   const client = admin();
   const schema = { type: "object", properties: { complaint: { type: "string" }, findings: { type: "array", items: { type: "string" } } }, required: ["complaint", "findings"], additionalProperties: false };
-  assert.deepEqual(await client.transcription.create({ tenant_id: tenantId, language: "bs", keyterms: ["koljeno", "otok"], identity_ids: [ids.user], login: { type: "tenant", provider_id: ids.picked } }), listen);
-  assert.deepEqual(await client.writtenText.create({ tenant_id: tenantId, instruction: "Write the finding.", text: "Pacijent kaže da ga boli koljeno.", schema, identity_ids: [], login: { type: "network", provider_id: loginId } }), written);
+  assert.deepEqual(await client.transcription.create({ tenant_id: tenantId, language: "bs", keyterms: ["koljeno", "otok"], identity_ids: [ids.user], provider_id: ids.picked }), listen);
+  assert.deepEqual(await client.writtenText.create({ tenant_id: tenantId, instruction: "Write the finding.", text: "Pacijent kaže da ga boli koljeno.", schema, identity_ids: [], provider_id: loginId }), written);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/tenants/${tenantId}/transcriptions`, { language: "bs", keyterms: ["koljeno", "otok"], identity_ids: [ids.user], login: { type: "tenant", provider_id: ids.picked } }],
-    ["POST", `/v1/tenants/${tenantId}/written-texts`, { instruction: "Write the finding.", text: "Pacijent kaže da ga boli koljeno.", schema, identity_ids: [], login: { type: "network", provider_id: loginId } }],
+    ["POST", `/v1/tenants/${tenantId}/transcriptions`, { language: "bs", keyterms: ["koljeno", "otok"], identity_ids: [ids.user], provider_id: ids.picked }],
+    ["POST", `/v1/tenants/${tenantId}/written-texts`, { instruction: "Write the finding.", text: "Pacijent kaže da ga boli koljeno.", schema, identity_ids: [], provider_id: loginId }],
   ]);
 });

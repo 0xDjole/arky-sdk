@@ -1,8 +1,10 @@
 import type { ApiConfig } from "../services/clientTypes";
+import type { HttpClient } from "../types/httpClient";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
   AddIdentityChannelParams,
+  BlockTenantIdentityParams,
   CreateIdentityParams,
   EraseIdentityParams,
   MergeIdentityParams,
@@ -10,8 +12,12 @@ import type {
   FindIdentitiesParams,
   FindIdentitySessionsParams,
   GetIdentityParams,
+  GetIdentityFileParams,
   IdentityExport,
   IdentityRead,
+  IdentityRecoveryCompleted,
+  IdentityRecoveryStarted,
+  IdentityStatusReview,
   IdentitySearchSnapshot,
   ImportIdentitiesParams,
   ImportIdentitiesPreviewResult,
@@ -19,13 +25,18 @@ import type {
   RemoveIdentityChannelParams,
   RevokeAllIdentitySessionsParams,
   RevokeIdentitySessionParams,
+  StartIdentityRecoveryParams,
+  UnblockTenantIdentityParams,
   UpdateIdentityParams,
+  VerifyIdentityBirthDateParams,
+  VerifyIdentityRecoveryParams,
 } from "../types/user";
+import type { PrivateFileLink } from "../types/content";
 import type { Session } from "../types/session";
 import { requireId } from "../utils/ids";
 import { segment, tenantPath, tenantRecordPath } from "./paths";
 
-const collection = "users";
+const collection = "identities";
 
 export const createIdentitiesApi = (apiConfig: ApiConfig) => {
   const identityPath = (tenantId: string, id: string) => tenantRecordPath(tenantId, collection, id);
@@ -65,8 +76,39 @@ export const createIdentitiesApi = (apiConfig: ApiConfig) => {
     merge(params: MergeIdentityParams, options?: RequestOptions): Promise<IdentityRead> {
       return apiConfig.httpClient.post<IdentityRead>(
         `${identityPath(params.tenant_id, params.id)}/merge`,
-        { target_identity_id: requireId(params.target_identity_id, "identity"), expected_updated_at: params.expected_updated_at },
+        { source_identity_id: requireId(params.source_identity_id, "identity"), expected_updated_at: params.expected_updated_at },
         options,
+      );
+    },
+
+    block(params: BlockTenantIdentityParams, options?: RequestOptions): Promise<IdentityStatusReview> {
+      return apiConfig.httpClient.post<IdentityStatusReview>(
+        `${identityPath(params.tenant_id, params.identity_id)}/block`,
+        { reason: params.reason },
+        options,
+      );
+    },
+
+    unblock(params: UnblockTenantIdentityParams, options?: RequestOptions): Promise<IdentityStatusReview> {
+      return apiConfig.httpClient.post<IdentityStatusReview>(
+        `${identityPath(params.tenant_id, params.identity_id)}/unblock`,
+        undefined,
+        options,
+      );
+    },
+
+    startRecovery(params: StartIdentityRecoveryParams, options?: RequestOptions): Promise<IdentityRecoveryStarted> {
+      return apiConfig.httpClient.post<IdentityRecoveryStarted>(
+        `${identityPath(params.tenant_id, params.identity_id)}/recovery`,
+        { recovery_id: requireId(params.id, "identity recovery"), action: params.action, channel: params.channel },
+        options,
+      );
+    },
+
+    getFile(params: GetIdentityFileParams, options?: RequestOptions): Promise<PrivateFileLink> {
+      return apiConfig.httpClient.get<PrivateFileLink>(
+        `${identityPath(params.tenant_id, params.identity_id)}/files/${segment(requireId(params.media_id, "media"))}`,
+        { ...options, params: { variant: params.variant } },
       );
     },
 
@@ -79,6 +121,14 @@ export const createIdentitiesApi = (apiConfig: ApiConfig) => {
         expected_updated_at: params.expected_updated_at,
         contact: params.channel,
       }, options);
+    },
+
+    verifyBirthDate(params: VerifyIdentityBirthDateParams, options?: RequestOptions): Promise<IdentityRead> {
+      return apiConfig.httpClient.put<IdentityRead>(
+        `${identityPath(params.tenant_id, params.identity_id)}/birth-date`,
+        { expected_updated_at: params.expected_updated_at, date: params.date },
+        options,
+      );
     },
 
     removeChannel(params: RemoveIdentityChannelParams, options?: RequestOptions): Promise<IdentityRead> {
@@ -128,3 +178,13 @@ export const createIdentitiesApi = (apiConfig: ApiConfig) => {
     },
   };
 };
+
+export const createIdentityRecoveryApi = (publicHttpClient: HttpClient) => ({
+  verify(params: VerifyIdentityRecoveryParams, options?: RequestOptions): Promise<IdentityRecoveryCompleted> {
+    return publicHttpClient.post<IdentityRecoveryCompleted>(
+      tenantPath(params.tenant_id, "auth/recovery/verify"),
+      { session_id: requireId(params.session_id, "recovery session"), code: params.code },
+      options,
+    );
+  },
+});

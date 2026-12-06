@@ -1,15 +1,14 @@
 import { createAdmin } from 'arky-sdk';
-import type { MessageRule, TenantMessageRuleType, WebhookEvent } from 'arky-sdk';
+import type { MessageRule, MessageRuleType, WebhookEvent } from 'arky-sdk';
 
 type True<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 
 declare const admin: ReturnType<typeof createAdmin>;
-type WebhookRule = Extract<TenantMessageRuleType, { type: 'webhook' }>;
+type WebhookRule = Extract<MessageRuleType, { type: 'webhook' }>;
 const hook: WebhookRule = {
   type: 'webhook',
-  tenant_id: 'tenant',
   events: [{ type: 'entry.updated', collections: { type: 'all' }, entries: { type: 'keys', keys: ['guide'] } }],
   url: 'https://hooks.example.test/arky',
   headers: { 'x-shop': 'one' },
@@ -18,9 +17,9 @@ const hook: WebhookRule = {
 const webhooks: Promise<{ items: MessageRule[]; cursor: string | null }> = admin.notification.messageRule.find({ tenant_id: 'tenant', type: 'webhook' });
 const created: Promise<MessageRule> = admin.notification.messageRule.create({ tenant_id: 'tenant', id: '3c5e7a9b-1d2f-4a6c-8e0b-2d4f6a8c0e1f', name: 'Entry hook', type: hook, status: 'active' });
 const scoped: WebhookEvent = { type: 'entry.updated', collections: { type: 'all' }, entries: { type: 'keys', keys: ['guide'] } };
-const forms: WebhookEvent = { type: 'form_submission.created', forms: { form_ids: ['form'] } };
-const staged: WebhookEvent = { type: 'form_submission.stage_changed', forms: { form_ids: ['form'] } };
-const removed: WebhookEvent = { type: 'form_submission.deleted', forms: { form_ids: [] } };
+const forms: WebhookEvent = { type: 'form_submission.created', forms: { type: 'ids', form_ids: ['form'] } };
+const staged: WebhookEvent = { type: 'form_submission.stage_changed', forms: { type: 'all' } };
+const removed: WebhookEvent = { type: 'form_submission.deleted', forms: { type: 'ids', form_ids: [] } };
 const member: WebhookEvent = { type: 'package_member.payment_method_changed' };
 const conversation: WebhookEvent = { type: 'conversation_message.created' };
 const packageItem: WebhookEvent = { type: 'package_item.updated' };
@@ -28,13 +27,13 @@ void [webhooks, created, scoped, forms, staged, removed, member, conversation, p
 
 export type HookDiscoveryContracts = [
   True<Missing<typeof admin.tenant, 'buildHook' | 'webhook'>>,
-  True<Equal<keyof WebhookRule, 'type' | 'tenant_id' | 'events' | 'url' | 'headers' | 'secret'>>,
+  True<Equal<keyof WebhookRule, 'type' | 'events' | 'url' | 'headers' | 'secret'>>,
   True<Equal<WebhookRule['events'], WebhookEvent[]>>,
   True<Equal<WebhookRule['headers'], Record<string, string>>>,
   True<'event' extends keyof WebhookEvent ? false : true>,
-  True<Equal<Extract<WebhookEvent, { type: 'form_submission.created' }>['forms'], { form_ids: string[] }>>,
-  True<Equal<Extract<WebhookEvent, { type: 'form_submission.stage_changed' }>['forms'], { form_ids: string[] }>>,
-  True<Equal<Extract<WebhookEvent, { type: 'form_submission.deleted' }>['forms'], { form_ids: string[] }>>,
+  True<Equal<Extract<WebhookEvent, { type: 'form_submission.created' }>['forms'], { type: 'all' } | { type: 'ids'; form_ids: string[] }>>,
+  True<Equal<Extract<WebhookEvent, { type: 'form_submission.stage_changed' }>['forms'], { type: 'all' } | { type: 'ids'; form_ids: string[] }>>,
+  True<Equal<Extract<WebhookEvent, { type: 'form_submission.deleted' }>['forms'], { type: 'all' } | { type: 'ids'; form_ids: string[] }>>,
   True<Equal<Extract<WebhookEvent['type'], `form_submission.${string}`>, 'form_submission.created' | 'form_submission.stage_changed' | 'form_submission.deleted'>>,
   True<Equal<Extract<WebhookEvent['type'], `conversation${string}`>, 'conversation.created' | 'conversation.updated' | 'conversation_message.created'>>,
   True<Equal<Extract<WebhookEvent['type'], `package.${string}` | `package_item${string}` | `package_access.${string}`>, 'package.created' | 'package.updated' | 'package.deleted' | 'package_item.created' | 'package_item.updated' | 'package_item.deleted' | 'package_access.created' | 'package_access.deleted' | 'package_item_price.created' | 'package_item_price.updated' | 'package_item_price.deleted'>>,

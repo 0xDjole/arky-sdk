@@ -13,7 +13,7 @@ import type {
   StorefrontSetup,
 } from "arky-sdk";
 import type { AdminClient } from "arky-sdk/admin";
-import type { NetworkIdentityClient, StorefrontClient } from "arky-sdk/storefront";
+import type { StorefrontClient } from "arky-sdk/storefront";
 import { ARKY_METHOD_TYPES, ARKY_METHODS_WITHOUT_PARAMS, createArkyReact } from "arky-sdk/react";
 import type { ArkyHooks, ArkyKeyRequest, ArkyMethodType, ArkyParams, ArkyProviderProps } from "arky-sdk/react";
 
@@ -90,9 +90,7 @@ export type ReactHookContracts = [
   Assert<Equal<ArkyMethodType, "read" | "write">>,
   Assert<Equal<PathsWithoutParams<AdminClient>, Extract<ListedWithoutParams, MethodPaths<AdminClient>>>>,
   Assert<Equal<PathsWithoutParams<StorefrontClient>, Extract<ListedWithoutParams, MethodPaths<StorefrontClient>>>>,
-  Assert<Equal<PathsWithoutParams<NetworkIdentityClient>, Extract<ListedWithoutParams, MethodPaths<NetworkIdentityClient>>>>,
-  Assert<Equal<PathsWithoutParams<NetworkIdentityClient>, "credentials.getTokens" | "refresh" | "logout" | "getMe" | "getSession" | "deleteMe">>,
-  Assert<Equal<ListedWithoutParams, PathsWithoutParams<AdminClient> | PathsWithoutParams<StorefrontClient> | PathsWithoutParams<NetworkIdentityClient>>>,
+  Assert<Equal<ListedWithoutParams, PathsWithoutParams<AdminClient> | PathsWithoutParams<StorefrontClient>>>,
   Assert<Equal<Used["users"]["data"], PaginatedResponse<IdentitySearchSnapshot> | undefined>>,
   Assert<Equal<Used["count"]["data"], number | undefined>>,
   Assert<Equal<Used["user"]["data"], IdentityRead>>,

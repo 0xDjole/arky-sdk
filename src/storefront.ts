@@ -1,9 +1,11 @@
 export {
   createStorefront,
+  getStorefrontNetworkTenant,
   getStorefrontTenantByKey,
+  resolveStorefrontTenant,
   initialize,
   CheckoutFlowError,
-  COMMON_USER_ACTION_KEYS,
+  COMMON_ACTION_KEYS,
   DEFAULT_STOREFRONT_API_URL,
   SDK_VERSION,
   ScheduledResultTimeoutError,
@@ -60,7 +62,7 @@ export type {
   StorefrontIdentity,
   StorefrontSessionStorage,
   AuthStateListener,
-  CommonUserActionKey,
+  CommonActionKey,
   AnonymousAction,
   EnterStorefrontSignInPinParams,
   OrderFromLink,
@@ -101,7 +103,6 @@ export {
   MonriCheckoutError,
 } from "./types";
 export type * from "./storefrontStore";
-export { createNetworkIdentity } from "./networkIdentity";
-export type { NetworkIdentityClient } from "./networkIdentity";
+export type { CarriedSignIn, ParentSession, SessionCarrier } from "./services/clientTypes";
 export { toE164 } from "./utils/phone";
 export type { E164Conversion, E164Refusal } from "./utils/phone";

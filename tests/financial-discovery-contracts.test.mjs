@@ -7,7 +7,7 @@ import { fixedIdFactories, ids, recordFetch, visitorStorage } from "./helpers/ar
 const TENANT_ID = "d2a64f1b-8c37-4e59-b0a1-6f3e9c7d2b84";
 
 test("payment reads keep the Server's status, its invoice and a recorded payment's method exactly as answered", async (context) => {
-  const actor = { identity_id: ids.member, snapshot: { email: "desk@example.test", credential_type: { type: "session" } } };
+  const actor = { type: "session", identity_id: ids.member, session_id: ids.session };
   const recorded = {
     id: ids.payment,
     tenant_id: TENANT_ID,
@@ -20,7 +20,7 @@ test("payment reads keep the Server's status, its invoice and a recorded payment
       type: "recorded",
       method: { type: "bank_transfer", received_on: "2026-11-14" },
       reference: "Transfer 7",
-      recorded_by: actor,
+      actor,
       status: { type: "active" },
       refunds: [],
     },
@@ -31,7 +31,7 @@ test("payment reads keep the Server's status, its invoice and a recorded payment
   };
   const voided = {
     ...recorded,
-    type: { ...recorded.type, status: { type: "voided", by: actor, reason: "Wrong order", at: 200 } },
+    type: { ...recorded.type, status: { type: "voided", actor, reason: "Wrong order", at: 200 } },
     status: "voided",
     updated_at: 200,
   };
@@ -315,7 +315,7 @@ test("payment voids and whole-refund receipts carry only their existing identiti
     money: { amount: 1200, currency: "eur" },
     reason: "duplicate",
     application,
-    notify_user: false,
+    notify_buyer: false,
   };
   const original = structuredClone(request);
   await api.createRefund(request);
@@ -356,7 +356,7 @@ test("payment voids and whole-refund receipts carry only their existing identiti
     money: request.money,
     reason: "duplicate",
     application,
-    notify_user: false,
+    notify_buyer: false,
   };
   assert.deepEqual(
     calls.map(({ method, path, body }) => [method, path, body]),
@@ -389,13 +389,7 @@ test("payment voids and whole-refund receipts carry only their existing identiti
 });
 
 test("hold resolution names the retained hold and leaves recorded history intact in SDK reads", async (context) => {
-  const actor = {
-    identity_id: ids.member,
-    snapshot: {
-      email: "owner@example.test",
-      credential_type: { type: "session" },
-    },
-  };
+  const actor = { type: "session", identity_id: ids.member, session_id: ids.session };
   const holdId = "531b79f6-86d4-48cd-a241-73b7f16256b6";
   const payment = {
     id: ids.payment,
@@ -409,31 +403,33 @@ test("hold resolution names the retained hold and leaves recorded history intact
       type: "recorded",
       method: { type: "bank_transfer", received_on: "2026-11-01" },
       reference: "Original typo",
-      recorded_by: actor,
+      actor,
       status: {
         type: "voided",
-        by: actor,
+        actor,
         reason: "Wrong transfer",
         at: 2,
       },
       refunds: [
         {
+          type: "recorded",
           id: "6e2a9d47-1b85-4c30-9f7e-2d4c8a1b5e93",
           money: { amount: 1200, currency: "eur" },
           request: {
             actor,
+            cashier: { type: "none" },
             reason: "duplicate",
             application: {
               type: "excess_collection",
               reason: "Duplicate transfer",
             },
-            notify_user: true,
+            notify_buyer: true,
           },
           status: {
             type: "returned",
-            sent: { recorded_by: actor, reference: "Payout 1", recorded_at: 3, method: { type: "bank_transfer" } },
+            sent: { actor, reference: "Payout 1", recorded_at: 3, method: { type: "bank_transfer" } },
             returned: {
-              recorded_by: actor,
+              actor,
               reference: "Return 1",
               recorded_at: 4,
             },
@@ -449,7 +445,7 @@ test("hold resolution names the retained hold and leaves recorded history intact
         opened_at: 3,
         status: {
           type: "resolved",
-          by: actor,
+          actor,
           note: "Matched and returned",
           at: 5,
         },
@@ -489,13 +485,13 @@ test("hold resolution names the retained hold and leaves recorded history intact
   assert.equal(calls[1].method, "GET");
   const read = await api.get({ tenant_id: TENANT_ID, id: ids.payment });
   assert.deepEqual(read.type.refunds[0].status.sent, {
-    recorded_by: actor,
+    actor,
     reference: "Payout 1",
     recorded_at: 3,
     method: { type: "bank_transfer" },
   });
   assert.deepEqual(read.type.refunds[0].status.returned, {
-    recorded_by: actor,
+    actor,
     reference: "Return 1",
     recorded_at: 4,
   });

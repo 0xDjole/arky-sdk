@@ -59,7 +59,7 @@ export const createOrderNoteApi = (apiConfig: ApiConfig) =>
 
 export const createUserNoteApi = (apiConfig: ApiConfig) =>
   recordNotes<UserNoteTarget>(apiConfig, (target) =>
-    tenantPath(target.tenant_id, `users/${segment(target.identity_id)}/notes`),
+    tenantPath(target.tenant_id, `identities/${segment(target.identity_id)}/notes`),
   );
 
 export const createCompanyNoteApi = (apiConfig: ApiConfig) =>

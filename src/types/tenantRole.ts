@@ -13,22 +13,11 @@ export interface TenantRole {
   updated_at: EpochMilliseconds;
 }
 
-export interface NetworkRole {
-  id: string;
-  network_id: string;
-  key: string;
-  permissions: RolePermission[];
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
-}
-
-export type RoleScope = { type: "network"; network_id: string } | { type: "tenant"; tenant_id: string };
-
-export type RoleSource = { type: "network_grant" } | { type: "tenant_grant" } | { type: "identity_roles" };
+export type RoleSource = { type: "tenant_grant" } | { type: "standard_grant" } | { type: "identity_roles" };
 
 export interface TenantRoleAccess {
   role_id: string;
-  scope: RoleScope;
+  tenant_id: string;
   source: RoleSource;
   permissions: RolePermission[];
 }
@@ -75,6 +64,29 @@ export interface TenantIdentityRolesWithTenant extends TenantIdentityRoles {
   access: TenantAccess;
 }
 
+export interface AllStandardTenantsIdentityRoles {
+  id: string;
+  network_tenant_id: string;
+  role_ids: string[];
+  status: IdentityRolesStatus;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
+}
+
+export interface AllStandardTenantsSeatUser {
+  id: string;
+  key: string | null;
+  email: string | null;
+  number: string | null;
+  blocks: Block[];
+  pin: "set" | "none";
+}
+
+export interface ListedAllStandardTenantsIdentityRoles {
+  user: AllStandardTenantsSeatUser | null;
+  identity_roles: AllStandardTenantsIdentityRoles;
+}
+
 export interface AssistantIdentityRoles {
   id: string;
   tenant_id: string;
@@ -101,7 +113,7 @@ export interface ListedIdentity {
 
 export interface ListedTenantIdentityRoles {
   user: ListedIdentity | null;
-  membership: TenantIdentityRoles;
+  identity_roles: TenantIdentityRoles;
 }
 
 export interface IdentityProfile {
@@ -160,7 +172,7 @@ export interface FindTenantRolesParams {
   cursor?: string | null;
 }
 
-export interface FindNetworkRolesOfTenantParams {
+export interface FindParentRolesParams {
   tenant_id: string;
   limit?: number;
   cursor?: string | null;
@@ -249,6 +261,12 @@ export interface FindTenantIdentityRolesParams {
   identity_id?: string;
   sort_field?: IdentityRolesSortField;
   sort_direction?: SortDirection;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface FindAllStandardTenantsIdentityRolesParams {
+  tenant_id: string;
   limit?: number;
   cursor?: string | null;
 }

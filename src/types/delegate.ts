@@ -1,5 +1,5 @@
 import type { Block } from "./block";
-import type { EpochMilliseconds } from "./time";
+import type { CalendarDate, EpochMilliseconds } from "./time";
 import type { IdentityRolesStatus, ListedIdentity } from "./tenantRole";
 import type { Identity } from "./user";
 
@@ -48,6 +48,7 @@ export interface DelegateIdentityCreated {
 export interface CreateDelegateIdentityParams {
   id: string;
   blocks: Block[];
+  birth_date?: CalendarDate | null;
 }
 
 export interface FindDelegatesParams {
@@ -93,7 +94,5 @@ export interface DeleteDelegateParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
-
-export type NetworkDelegateParams<P> = P & { network_id: string };
 
 export type TenantDelegateParams<P> = P & { tenant_id: string };

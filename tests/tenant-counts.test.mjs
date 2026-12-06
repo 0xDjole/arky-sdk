@@ -22,17 +22,17 @@ test("status counts read the named counts by status in one call", async (context
           { segment: "cancelled", value: 0 },
         ],
       },
-      { type: "users_by_type", segments: [{ segment: "anonymous", value: 4 }, { segment: "verified", value: 1 }] },
+      { type: "identities_by_verification", segments: [{ segment: "anonymous", value: 4 }, { segment: "verified", value: 1 }] },
     ],
   };
   const calls = recordFetch(context, () => answer);
-  const read = await admin().counts.getStatuses({ tenant_id: tenantId, types: ["orders_by_status", "users_by_type"] });
+  const read = await admin().counts.getStatuses({ tenant_id: tenantId, types: ["orders_by_status", "identities_by_verification"] });
   assert.deepEqual(read, answer);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].method, "GET");
   assert.equal(calls[0].body, null);
   assert.equal(calls[0].path, `/v1/tenants/${tenantId}/counts/statuses`);
-  assert.deepEqual(calls[0].query, { types: JSON.stringify(["orders_by_status", "users_by_type"]) });
+  assert.deepEqual(calls[0].query, { types: JSON.stringify(["orders_by_status", "identities_by_verification"]) });
 });
 
 test("a count report sends its span and reads as JSON query values and leaves out reads it does not name", async (context) => {
@@ -73,7 +73,7 @@ test("a count report sends its span and reads as JSON query values and leaves ou
 
 test("status counts read what a tenant still has open, with every segment the Server returns", async (context) => {
   const open = [
-    "open_recurring_members_by_status",
+    "open_recurring_package_members_by_status",
     "open_rentals_by_status",
     "open_payments_by_type",
     "open_shipments_by_type",
@@ -81,7 +81,7 @@ test("status counts read what a tenant still has open, with every segment the Se
   const answer = {
     counts: [
       {
-        type: "open_recurring_members_by_status",
+        type: "open_recurring_package_members_by_status",
         segments: [
           { segment: "awaiting_activation", value: 1 },
           { segment: "active", value: 3 },

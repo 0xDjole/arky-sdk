@@ -1,11 +1,15 @@
 import type { StripeEmbeddedCheckout } from "@stripe/stripe-js";
 import type { CheckoutPaymentAction, StorefrontPaymentMethodSetupStart } from "./payment";
-import type { TenantCardSetup } from "./tenant";
 import type { MonriBuyerDetails, MonriCheckoutError } from "./monriCheckout";
 
 export type StripeEmbeddedCheckoutAction = Extract<
   CheckoutPaymentAction,
   { type: "stripe_embedded_checkout" }
+>;
+
+export type StripeCardConfirmationAction = Extract<
+  CheckoutPaymentAction,
+  { type: "stripe_card_confirmation" }
 >;
 
 export type EmbeddedCheckoutAction = CheckoutPaymentAction;
@@ -42,13 +46,19 @@ export type EmbeddedCheckoutMount =
       destroy(): void;
     }
   | {
+      type: "stripe_card_confirmation";
+      confirm(): Promise<void>;
+      unmount(): void;
+      destroy(): void;
+    }
+  | {
       type: "simulator";
       unmount(): void;
       destroy(): void;
     };
 
 export interface MountPaymentMethodSetupParams {
-  setup: StorefrontPaymentMethodSetupStart | TenantCardSetup;
+  setup: StorefrontPaymentMethodSetupStart;
   element: string | HTMLElement;
   simulator_texts?: SimulatorTexts;
 }

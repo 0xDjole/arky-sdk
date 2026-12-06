@@ -71,7 +71,7 @@ export const LAYOUT_ROOM_STYLES = [
   "bedroom",
   "kids_room",
   "nursery",
-  "guest_room",
+  "lodging_room",
   "living_room",
   "dining_room",
   "kitchen",

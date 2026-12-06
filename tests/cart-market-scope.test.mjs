@@ -15,7 +15,7 @@ import {
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
 
-const user = { type: "user" };
+const user = { type: "identity" };
 const germany = "1f0a4c7e-8b32-4d59-a6e1-3c9d7b5f2e80";
 const austria = "7d2e9b41-6c05-4a38-9f7e-5b1c8d3a6f92";
 const marketIds = { de: germany, at: austria };
@@ -56,8 +56,8 @@ test("a storefront cart names the context market's id, read once per market key,
   ]);
   const selected = storage.keys("arky:selected-cart:v3:");
   assert.equal(selected.length, 3);
-  assert.equal(selected.filter((key) => key.includes(`:de:user:${ids.package}`)).length, 1);
-  assert.equal(selected.filter((key) => key.includes(`:at:user:${ids.package}`)).length, 1);
+  assert.equal(selected.filter((key) => key.includes(`:de:identity:${ids.package}`)).length, 1);
+  assert.equal(selected.filter((key) => key.includes(`:at:identity:${ids.package}`)).length, 1);
 });
 
 test("two concurrent carts share one market read, and a failed read is tried again", async (context) => {

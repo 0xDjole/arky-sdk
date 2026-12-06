@@ -7,12 +7,16 @@ import { exclusive } from "./services/sessionLock";
 import { shareRequest, type SharedRequest } from "./services/sharedRequest";
 import { createHttpClient, refusedByArky } from "./services/createHttpClient";
 import { durableCreateKey, runDurableCreate } from "./services/durableCreate";
-import type { AuthStorage, HttpClientConfig, RequestContextOverride } from "./types/httpClient";
+import type { AuthStorage, HttpClientConfig, RequestContextOverride, TokenSet } from "./types/httpClient";
 import type { AdminRequestOptions, RequestOptions } from "./types/api";
 import type {
   AdminSessionInternal,
+  AdminSessionStorage,
   AdminSessionUpdater,
   ApiConfig,
+  CarriedSignIn,
+  ParentSession,
+  SessionCarrier,
   StorefrontApiConfig,
   StorefrontFlowContext,
 } from "./services/clientTypes";
@@ -25,6 +29,8 @@ import {
 } from "./types/packageJoin";
 import type {
   AddOwnChannelParams,
+  ChangeOwnPinParams,
+  Identity,
   StorefrontMe,
   OwnChannelParams,
   RemoveOwnChannelParams,
@@ -34,6 +40,7 @@ import type {
 import type {
   AnonymousSession,
   AuthToken,
+  Session,
   ChannelCodeSent,
   ChallengeChannel,
   ProvedChannel,
@@ -56,21 +63,23 @@ import {
 } from "./services/storefrontSessions";
 import { CartError } from "./types/cartSelection";
 import type {
+  GetStorefrontNetworkTenantParams,
   GetStorefrontTenantByKeyParams,
+  ResolveStorefrontTenantParams,
   StorefrontMarket,
   StorefrontNetworkTenant,
   StorefrontSetup,
 } from "./types/storefront";
 import type { EmailContact } from "./types/common";
-import { createIdentityMeApi } from "./api/identityMe";
+import { createIdentityMeApi, createOwnBookingsApi } from "./api/identityMe";
 import { createActionsApi } from "./api/actions";
 import { createAuditLogApi } from "./api/auditLog";
 import { createCountsApi } from "./api/counts";
 import { createAuthApi } from "./api/auth";
-import { createBookingOfferingApi, createBookingResourceApi, createBookingServiceApi, createNetworkBookingResourceApi } from "./api/booking";
+import { createBookingOfferingApi, createBookingResourceApi, createBookingServiceApi } from "./api/booking";
 import { createBroadcastApi, createStorefrontBroadcastApi } from "./api/broadcast";
 import { createCartApi } from "./api/cart";
-import { createCategoryApi, createNetworkCategoryApi, createTenantNetworkCategoryApi } from "./api/category";
+import { createCategoryApi } from "./api/category";
 import {
   createCompanyApi,
   createCompanyLocationApi,
@@ -78,8 +87,7 @@ import {
   createCompanyRoleApi,
 } from "./api/company";
 import { createCollectionApi, createEntryApi } from "./api/content";
-import { createIdentitiesApi } from "./api/identities";
-import { createDigitalAssetApi } from "./api/digitalAsset";
+import { createIdentitiesApi, createIdentityRecoveryApi } from "./api/identities";
 import { createExperimentsApi } from "./api/experiments";
 import { createFormsApi } from "./api/forms";
 import {
@@ -105,7 +113,6 @@ import {
 import {
   createEmailAddressApi,
   createEmailLayoutApi,
-  createNetworkMessageRuleApi,
   createOutgoingMessageApi,
   createTenantMessageRuleApi,
   createTenantResendEventApi,
@@ -120,7 +127,7 @@ import { createPaymentApi, createPaymentProviderEventApi } from "./api/payment";
 import { createPaymentMethodApi } from "./api/paymentMethod";
 import { createPaymentOptionApi } from "./api/paymentOption";
 import { createPhoneNumberApi } from "./api/phoneNumber";
-import { createNetworkApi } from "./api/network";
+import { createNetworkTenantApi, createStandardTenantApi } from "./api/networkTenant";
 import { createPlatformApi } from "./api/platform";
 import { createProductApi, createProductVariantApi } from "./api/product";
 import { createPromotionApi, createPromotionCodeApi } from "./api/promotion";
@@ -130,9 +137,9 @@ import { createSalesChannelApi } from "./api/salesChannel";
 import { createShippingMethodApi } from "./api/shippingMethod";
 import { createShippingProfileApi } from "./api/shippingProfile";
 import { createTenantSimulatorApi } from "./api/simulator";
-import { createTenantApi, createTenantOpenApi } from "./api/tenant";
+import { createTenantApi } from "./api/tenant";
 import { createTenantProviderApi } from "./api/tenantProvider";
-import { createAssistantIdentityRolesApi, createNetworkRoleOfTenantApi, createTenantRoleApi } from "./api/tenantRole";
+import { createAssistantIdentityRolesApi, createParentRoleApi, createTenantRoleApi } from "./api/tenantRole";
 import { createSuppressionApi } from "./api/suppression";
 import {
   createStorefrontApi,
@@ -148,18 +155,17 @@ import { createTranscriptionApi, createWrittenTextApi } from "./api/transcriptio
 import { createTaxCategoryApi } from "./api/taxCategory";
 import { createZoneApi } from "./api/zone";
 import { isValidKey } from "./utils/keyValidation";
-import { createDelegatesApi, createNetworkDelegatesApi, createTenantDelegatesApi } from "./api/delegates";
-import type { NetworkIdentityClient } from "./networkIdentity";
-import type { NetworkIdentitySignedIn } from "./types/networkIdentity";
+import { createDelegatesApi, createTenantDelegatesApi } from "./api/delegates";
+import { createStorefrontNetworkApi } from "./api/storefrontNetwork";
 
 export * from "./types";
 export type { AdminLogoutResult } from "./services/adminSession";
 export type { RecordNoteApi } from "./api/note";
 export type { FindAdminRentalReturnOptionsParams } from "./api/return";
-export { COMMON_USER_ACTION_KEYS } from "./api/storefront";
+export { COMMON_ACTION_KEYS } from "./api/storefront";
 export type {
   AnonymousAction,
-  CommonUserActionKey,
+  CommonActionKey,
   EnterStorefrontSignInPinParams,
   OrderFromLink,
   OrderFromLinkParams,
@@ -215,13 +221,13 @@ export { isSimulatedPayment, simulatePayment } from "./paymentSimulator";
 export type { PaymentSimulation, SimulatePaymentOptions, SimulatePaymentParams } from "./paymentSimulator";
 export { CheckoutFlowError, initialize } from "./storefrontStore";
 export type * from "./storefrontStore";
-export { createNetworkIdentity } from "./networkIdentity";
-export type { NetworkIdentityClient } from "./networkIdentity";
+export type { AdminSessionStorage, CarriedSignIn, ParentSession, SessionCarrier } from "./services/clientTypes";
 
-export const SDK_VERSION = "0.26.154";
+export const SDK_VERSION = "0.26.156";
 
 export interface AdminSession {
   id: string;
+  identity_id: string;
   signed_in_with?: ProvedChannel;
 }
 
@@ -241,6 +247,7 @@ function reportListenerFailure(error: unknown): void {
 export interface CreateAdminConfig {
   apiUrl: string;
   apiToken?: string;
+  sessionStorage?: AdminSessionStorage;
   refreshPath?: string | (() => string);
   forcedHeaders?: HttpClientConfig["forcedHeaders"];
   onUnauthorized?: HttpClientConfig["onUnauthorized"];
@@ -256,8 +263,9 @@ function validateApiToken(apiToken: string): string {
 
 function createAdminClient(config: CreateAdminConfig) {
   const apiToken = config.apiToken === undefined ? null : validateApiToken(config.apiToken);
+  if (apiToken && config.sessionStorage) throw new TypeError("An Admin client with an API token keeps no session to store");
   const apiUrl = config.apiUrl.replace(/\/+$/, "");
-  const sessionState = createAdminSessionState(apiUrl, config.refreshPath);
+  const sessionState = createAdminSessionState(apiUrl, config.refreshPath, config.sessionStorage);
   const readAdminSession = sessionState.read;
   const writeAdminSession = sessionState.write;
   let actingFor: string | null = null;
@@ -265,11 +273,15 @@ function createAdminClient(config: CreateAdminConfig) {
   const listeners = new Set<AuthStateListener<AdminSession>>();
 
   function toPublic(session: AdminSessionInternal | null): AdminSession | null {
-    return session ? { id: session.id, signed_in_with: session.signed_in_with } : null;
+    return session ? { id: session.id, identity_id: session.identity_id, signed_in_with: session.signed_in_with } : null;
+  }
+
+  function currentSession(): AdminSession | null {
+    return toPublic(readAdminSession());
   }
 
   function emit(): void {
-    const current = toPublic(readAdminSession());
+    const current = currentSession();
     for (const listener of listeners) {
       Promise.resolve()
         .then(() => listener(current))
@@ -315,25 +327,68 @@ function createAdminClient(config: CreateAdminConfig) {
 
   const supportApi = createAdminSupportApi(apiConfig);
 
-  return {
-    me: createIdentityMeApi(apiConfig),
-    delegates: createNetworkDelegatesApi(httpClient),
-    auth: createAuthApi({ ...apiConfig, httpClient: authHttpClient }, httpClient, updateSession, sessionState.refreshExplicit),
-    platform: createPlatformApi(apiConfig),
-    network: {
-      ...createNetworkApi(apiConfig),
-      category: createNetworkCategoryApi(apiConfig),
-      messageRule: createNetworkMessageRuleApi(apiConfig),
-      bookingResource: createNetworkBookingResourceApi(apiConfig),
+  const auth = createAuthApi({ ...apiConfig, httpClient: authHttpClient }, httpClient, updateSession, sessionState.refreshExplicit);
+
+  function onAuthStateChanged(listener: AuthStateListener<AdminSession>): () => void {
+    if (apiToken) return () => {};
+    listeners.add(listener);
+    if (!unsubscribeStorage) unsubscribeStorage = sessionState.subscribe(emit);
+    const current = currentSession();
+    if (current) {
+      Promise.resolve()
+        .then(() => listener(current))
+        .catch(reportListenerFailure);
+    }
+    return () => {
+      listeners.delete(listener);
+      if (listeners.size === 0) {
+        unsubscribeStorage?.();
+        unsubscribeStorage = null;
+      }
+    };
+  }
+
+  function carriedSignIn(): CarriedSignIn | null {
+    if (apiToken) return null;
+    const session = readAdminSession();
+    return session ? { id: session.id, identity_id: session.identity_id } : null;
+  }
+
+  const carrier: SessionCarrier = {
+    credentials: {
+      getTokens: () => (apiToken ? null : authStorage.getTokens()),
+      refresh: sessionState.refresh,
     },
+    get signedIn(): CarriedSignIn | null {
+      return carriedSignIn();
+    },
+    get sessionStorageUnavailable(): boolean {
+      return sessionState.isStorageUnavailable();
+    },
+    onSignedInChanged(listener: (signedIn: CarriedSignIn | null) => void): () => void {
+      let seen = carriedSignIn()?.id ?? null;
+      return onAuthStateChanged((session) => {
+        const id = session?.id ?? null;
+        if (id === seen) return;
+        seen = id;
+        listener(carriedSignIn());
+      });
+    },
+  };
+
+  return {
+    carrier,
+    me: createIdentityMeApi(apiConfig),
+    auth,
+    platform: createPlatformApi(apiConfig),
+    networkTenant: createNetworkTenantApi(apiConfig),
     tenant: {
       ...createTenantApi(apiConfig),
-      ...createTenantOpenApi(authHttpClient, updateSession),
+      standardTenants: createStandardTenantApi(apiConfig),
       delegates: createTenantDelegatesApi(httpClient),
-      networkCategory: createTenantNetworkCategoryApi(apiConfig),
       country: createCountryApi(apiConfig),
       role: createTenantRoleApi(apiConfig),
-      networkRole: createNetworkRoleOfTenantApi(apiConfig),
+      parentRole: createParentRoleApi(apiConfig),
       assistantIdentityRoles: createAssistantIdentityRolesApi(apiConfig),
       location: createLocationApi(apiConfig),
       market: createMarketApi(apiConfig),
@@ -384,6 +439,7 @@ function createAdminClient(config: CreateAdminConfig) {
     },
     identities: {
       ...createIdentitiesApi(apiConfig),
+      verifyRecovery: createIdentityRecoveryApi(authHttpClient).verify,
       suppression: createSuppressionApi(apiConfig),
       notes: createUserNoteApi(apiConfig),
     },
@@ -393,7 +449,6 @@ function createAdminClient(config: CreateAdminConfig) {
     eshop: {
       product: createProductApi(apiConfig),
       productVariant: createProductVariantApi(apiConfig),
-      digitalAsset: createDigitalAssetApi(apiConfig),
       bookingService: createBookingServiceApi(apiConfig),
       bookingResource: createBookingResourceApi(apiConfig),
       bookingOffering: createBookingOfferingApi(apiConfig),
@@ -428,7 +483,7 @@ function createAdminClient(config: CreateAdminConfig) {
 
     get session(): AdminSession | null {
       if (apiToken) return null;
-      return toPublic(readAdminSession());
+      return currentSession();
     },
 
     get actAs(): string | null {
@@ -451,31 +506,14 @@ function createAdminClient(config: CreateAdminConfig) {
 
     get isAuthenticated(): boolean {
       if (apiToken) return true;
-      return readAdminSession() !== null;
+      return currentSession() !== null;
     },
 
     get sessionStorageUnavailable(): boolean {
       return sessionState.isStorageUnavailable();
     },
 
-    onAuthStateChanged(listener: AuthStateListener<AdminSession>): () => void {
-      if (apiToken) return () => {};
-      listeners.add(listener);
-      if (!unsubscribeStorage) unsubscribeStorage = sessionState.subscribe(emit);
-      const current = toPublic(readAdminSession());
-      if (current) {
-        Promise.resolve()
-          .then(() => listener(current))
-          .catch(reportListenerFailure);
-      }
-      return () => {
-        listeners.delete(listener);
-        if (listeners.size === 0) {
-          unsubscribeStorage?.();
-          unsubscribeStorage = null;
-        }
-      };
-    },
+    onAuthStateChanged,
 
     async logout(): Promise<import("./services/adminSession").AdminLogoutResult> {
       if (apiToken) return { type: "api_token" };
@@ -526,7 +564,7 @@ export interface StorefrontIdentity {
 export interface StorefrontOptions extends StorefrontContext {
   apiUrl?: string;
   sessionStorage?: StorefrontSessionStorage;
-  networkIdentity?: NetworkIdentityClient;
+  parentSession?: ParentSession;
   createSessionId: () => string;
   createId: () => string;
   createOrderToken: () => string;
@@ -595,7 +633,7 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
   const tenantId = requireId(identity?.tenantId, "tenant");
   const salesChannelId = requireId(identity?.salesChannelId, "sales channel");
   const options = requireIdFactories(suppliedOptions);
-  const network = options.networkIdentity ?? null;
+  const parent = options.parentSession?.carrier ?? null;
   const apiUrl = normalizeStorefrontApiUrl(options.apiUrl);
   let locale = options.locale?.trim() ?? "";
   let market = contextKey(options.market, "market");
@@ -616,7 +654,7 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
   const canCreateVisitorSession = typeof window !== "undefined" || Boolean(explicitSessionStorage);
   const storageKey = storefrontSessionStorageKey(apiUrl, tenantId, salesChannelId);
   let memorySession: StoredSession | null = null;
-  let networkView: StoredSession | null = null;
+  let parentView: StoredSession | null = null;
   let actingFor: string | null = null;
   let unsubscribeStorage: (() => void) | null = null;
 
@@ -642,24 +680,24 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
     }
   }
 
-  function networkSession(client: NetworkIdentityClient): StoredSession | null {
-    const signedIn = client.session;
+  function parentSession(carrier: SessionCarrier): StoredSession | null {
+    const signedIn = carrier.signedIn;
     if (!signedIn) {
-      networkView = null;
+      parentView = null;
       return null;
     }
     if (
-      networkView?.type !== "network" ||
-      networkView.session_id !== signedIn.id ||
-      networkView.identity_id !== signedIn.identity_id
+      parentView?.type !== "parent" ||
+      parentView.session_id !== signedIn.id ||
+      parentView.identity_id !== signedIn.identity_id
     ) {
-      networkView = { type: "network", session_id: signedIn.id, identity_id: signedIn.identity_id, identity: null };
+      parentView = { type: "parent", session_id: signedIn.id, identity_id: signedIn.identity_id, identity: null };
     }
-    return networkView;
+    return parentView;
   }
 
   function storedSession(): StoredSession | null {
-    if (network) return networkSession(network);
+    if (parent) return parentSession(parent);
     const read = readStoredText();
     if (read.type === "refused") return memorySession;
     memorySession = parseStoredSession(read.value);
@@ -667,13 +705,13 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
   }
 
   function authorizationToken(current: StoredSession | null = storedSession()): string | null {
-    if (network) return network.credentials.getTokens()?.access_token ?? null;
+    if (parent) return parent.credentials.getTokens()?.access_token ?? null;
     return current ? sessionTokens(current)?.access_token ?? null : null;
   }
 
   function writeSession(next: StoredSession | null): void {
-    if (network) {
-      networkView = next?.type === "network" ? next : null;
+    if (parent) {
+      parentView = next?.type === "parent" ? next : null;
       return;
     }
     if (next && !storedSessionOf(next)) {
@@ -715,21 +753,21 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
 
   const sessionAuthStorage: AuthStorage = {
     getTokens() {
-      if (network) return network.credentials.getTokens();
+      if (parent) return parent.credentials.getTokens();
       const current = storedSession();
       return current ? sessionTokens(current) : null;
     },
   };
 
   function isSignedIn(current: StoredSession | null): boolean {
-    return current?.type === "signed_in" || current?.type === "network";
+    return current?.type === "signed_in" || current?.type === "parent";
   }
 
-  function refuseNetworkCarried(label: string): void {
-    if (network) {
+  function refuseParentCarried(label: string): void {
+    if (parent) {
       throw new ArkyError(
-        "network_session",
-        `${label} runs on the network identity client: this storefront carries the network sign-in`,
+        "parent_session",
+        `${label} runs on the parent tenant's client: this storefront carries its sign-in`,
       );
     }
   }
@@ -765,8 +803,8 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
       ...(headerMarket ? { "X-Arky-Market": headerMarket } : {}),
     };
   };
-  const credentialRenewal: Pick<HttpClientConfig, "onUnauthorized" | "refreshCredentials"> = network
-    ? { refreshCredentials: network.credentials.refresh }
+  const credentialRenewal: Pick<HttpClientConfig, "onUnauthorized" | "refreshCredentials"> = parent
+    ? { refreshCredentials: parent.credentials.refresh }
     : { onUnauthorized: ({ authorizationToken, path, response }) => recoverUnauthorized(authorizationToken, path, response) };
   const httpClient = createHttpClient({
     baseUrl: apiUrl,
@@ -830,8 +868,8 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
 
   async function ensureVisitorSession(action: AnonymousAction): Promise<void> {
     if (authorizationToken()) return;
-    if (network) {
-      throw new ArkyError("no_session", "This storefront carries the network sign-in; sign in through the network identity client first");
+    if (parent) {
+      throw new ArkyError("no_session", "This storefront carries its parent tenant's sign-in; sign in through the parent tenant's client first");
     }
     requireVisitorSessionCapability();
     try {
@@ -902,7 +940,7 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
 
   function verifiedContact(): EmailContact | null {
     const current = storedSession();
-    if (current?.type === "network") {
+    if (current?.type === "parent") {
       for (const channel of current.identity?.channels ?? []) {
         if (channel.type === "email") return { email: channel.email, language: channel.language };
       }
@@ -914,7 +952,7 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
 
   function confirmedEmail(email: string): EmailContact | null {
     const current = storedSession();
-    if (current?.type === "network") return heldEmail(current, email);
+    if (current?.type === "parent") return heldEmail(current, email);
     if (!current || current.type !== "signed_in") return null;
     const held = heldEmail(current, email);
     if (held) return held;
@@ -973,7 +1011,7 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
   }
 
   function openAnonymous(action: AnonymousAction): Promise<AnonymousSession> {
-    refuseNetworkCarried("Opening an anonymous session");
+    refuseParentCarried("Opening an anonymous session");
     requireVisitorSessionCapability();
     if (anonymousPromise) return anonymousPromise;
     const promise = userApi.openAnonymous(action).finally(() => {
@@ -984,19 +1022,19 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
   }
 
   async function requestCode(params: RequestStorefrontSignInCodeParams): Promise<SignInCodeSent> {
-    refuseNetworkCarried("Signing in");
+    refuseParentCarried("Signing in");
     requireVisitorSessionCapability();
     const sessionId =
       params.session_id !== undefined
         ? requireId(params.session_id, "sign-in session")
-        : pendingSignIn && !pendingSignIn.code_refused && sameChallenge(pendingSignIn.channel, params.channel)
+        : !params.sms_only && pendingSignIn && !pendingSignIn.code_refused && sameChallenge(pendingSignIn.channel, params.channel)
           ? pendingSignIn.session_id
           : requireId(options.createSessionId(), "sign-in session");
     const signedInWith: ProvedChannel = params.channel.type === "email"
       ? { type: "email", email: params.channel.email }
       : { type: "phone", number: params.channel.number };
     pendingSignIn = { session_id: sessionId, signed_in_with: signedInWith, channel: params.channel, code_refused: false };
-    const result = await userApi.requestCode({ session_id: sessionId, channel: params.channel });
+    const result = await userApi.requestCode({ session_id: sessionId, channel: params.channel, sms_only: params.sms_only });
     if (result.session_id !== sessionId) {
       throw new ArkyError("answer_mismatch", "The code answer names another sign-in session");
     }
@@ -1016,11 +1054,11 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
   }
 
   async function verify(params: VerifyStorefrontSignInCodeParams): Promise<SignInStep> {
-    refuseNetworkCarried("Signing in");
+    refuseParentCarried("Signing in");
     requireVisitorSessionCapability();
     const request = signInRequest();
     try {
-      const result = await userApi.verify({ ...request, code: params.code });
+      const result = await userApi.verify({ ...request, code: params.code, birth_date: params.birth_date });
       if (result.type === "pin_needed") return result;
       pendingSignIn = null;
       anonymousPromise = null;
@@ -1038,7 +1076,7 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
   }
 
   async function enterPin(params: EnterStorefrontSignInPinParams): Promise<AuthToken> {
-    refuseNetworkCarried("Signing in");
+    refuseParentCarried("Signing in");
     requireVisitorSessionCapability();
     const request = signInRequest();
     const result = await userApi.enterPin({ ...request, pin: params.pin });
@@ -1047,6 +1085,27 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
     actingFor = null;
     await userApi.getMe();
     return result;
+  }
+
+  async function changePin(params: ChangeOwnPinParams, options?: RequestOptions): Promise<Session> {
+    refuseParentCarried("Changing the PIN");
+    if (!isSignedIn(storedSession())) {
+      throw new ArkyError("no_session", "Changing the PIN needs a signed-in session");
+    }
+    return httpClient.post<Session>("/v1/auth/pin/change", { pin: params.pin, new_pin: params.new_pin }, options);
+  }
+
+  async function deleteMe(options?: RequestOptions): Promise<Identity> {
+    refuseParentCarried("Deleting the account");
+    if (!isSignedIn(storedSession())) {
+      throw new ArkyError("no_session", "Deleting the account needs a signed-in session");
+    }
+    const identity = await httpClient.delete<Identity>("/v1/identities/me", options);
+    anonymousPromise = null;
+    pendingSignIn = null;
+    actingFor = null;
+    updateSession(() => null);
+    return identity;
   }
 
   async function requestChannelCode(params: AddOwnChannelParams, options?: RequestOptions): Promise<ChannelCodeSent> {
@@ -1076,7 +1135,7 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
   }
 
   async function refresh(): Promise<AuthToken> {
-    refuseNetworkCarried("Refreshing the session");
+    refuseParentCarried("Refreshing the session");
     requireVisitorSessionCapability();
     const result = await userApi.refresh();
     anonymousPromise = null;
@@ -1108,7 +1167,7 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
   }
 
   async function logout(): Promise<StorefrontLogoutResult> {
-    refuseNetworkCarried("Signing out");
+    refuseParentCarried("Signing out");
     anonymousPromise = null;
     pendingSignIn = null;
     actingFor = null;
@@ -1204,9 +1263,9 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
 
   function watchOtherTabs(): void {
     if (unsubscribeStorage) return;
-    if (network) {
-      let seenSessionId = network.session?.id ?? null;
-      unsubscribeStorage = network.onAuthStateChanged((signedIn: NetworkIdentitySignedIn | null) => {
+    if (parent) {
+      let seenSessionId = parent.signedIn?.id ?? null;
+      unsubscribeStorage = parent.onSignedInChanged((signedIn: CarriedSignIn | null) => {
         const sessionId = signedIn?.id ?? null;
         if (sessionId === seenSessionId) return;
         seenSessionId = sessionId;
@@ -1221,6 +1280,75 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
     window.addEventListener("storage", onStorage);
     unsubscribeStorage = () => window.removeEventListener("storage", onStorage);
   }
+
+  function onAuthStateChanged(listener: AuthStateListener<StorefrontSession>): () => void {
+    listeners.add(listener);
+    watchOtherTabs();
+    const current = toPublic(storedSession());
+    if (current) {
+      Promise.resolve()
+        .then(() => listener(current))
+        .catch(reportListenerFailure);
+    }
+    return () => {
+      listeners.delete(listener);
+      if (listeners.size === 0) {
+        unsubscribeStorage?.();
+        unsubscribeStorage = null;
+      }
+    };
+  }
+
+  function carriedSignIn(): CarriedSignIn | null {
+    if (parent) return null;
+    const current = storedSession();
+    return current?.type === "signed_in" ? { id: current.token.id, identity_id: current.token.identity_id } : null;
+  }
+
+  async function refreshCarried(expected: TokenSet | null): Promise<void> {
+    await exclusive(`${storageKey}:refresh`, async () => {
+      const current = storedSession();
+      if (!expected || !current || current.type !== "signed_in" || current.token.id !== expected.id) {
+        throw Object.assign(new ArkyError("session_changed", "The sign-in changed while this request was pending"), {
+          statusCode: 401,
+        });
+      }
+      if (current.token.access_token !== expected.access_token) return;
+      if (!automaticRefreshPromise) {
+        automaticRefreshPromise = refresh().finally(() => {
+          automaticRefreshPromise = null;
+        });
+      }
+      await automaticRefreshPromise;
+    });
+  }
+
+  const carrier: SessionCarrier = {
+    credentials: {
+      getTokens() {
+        if (parent) return null;
+        const current = storedSession();
+        return current?.type === "signed_in" ? sessionTokens(current) : null;
+      },
+      refresh: refreshCarried,
+    },
+    get signedIn(): CarriedSignIn | null {
+      return carriedSignIn();
+    },
+    get sessionStorageUnavailable(): boolean {
+      return storageUnavailable;
+    },
+    onSignedInChanged(listener: (signedIn: CarriedSignIn | null) => void): () => void {
+      let seen = carriedSignIn()?.id ?? null;
+      return onAuthStateChanged(() => {
+        const signedIn = carriedSignIn();
+        const id = signedIn?.id ?? null;
+        if (id === seen) return;
+        seen = id;
+        listener(signedIn);
+      });
+    },
+  };
 
   return {
     get session(): StorefrontSession | null {
@@ -1245,23 +1373,11 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
       return storageUnavailable;
     },
 
-    onAuthStateChanged(listener: AuthStateListener<StorefrontSession>): () => void {
-      listeners.add(listener);
-      watchOtherTabs();
-      const current = toPublic(storedSession());
-      if (current) {
-        Promise.resolve()
-          .then(() => listener(current))
-          .catch(reportListenerFailure);
-      }
-      return () => {
-        listeners.delete(listener);
-        if (listeners.size === 0) {
-          unsubscribeStorage?.();
-          unsubscribeStorage = null;
-        }
-      };
-    },
+    onAuthStateChanged,
+
+    carrier,
+
+    network: createStorefrontNetworkApi(publicHttpClient, tenantId),
 
     tenant: {
       ...storefrontApi.tenant,
@@ -1288,10 +1404,15 @@ function createStorefrontClientCore(identity: StorefrontIdentity, suppliedOption
       },
       refresh,
       logout,
+      changePin,
+      deleteMe,
       getMe: me,
       updateMe,
+      getFile: userApi.getFile,
       resubscribe,
       unsubscribe,
+      push: userApi.push,
+      bookings: createOwnBookingsApi(httpClient),
     },
     newsletter: {
       requestCode: requestNewsletterCode,
@@ -1327,9 +1448,38 @@ export function getStorefrontTenantByKey(
     onUnauthorized: () => false,
   });
   return httpClient.get<StorefrontNetworkTenant>(
-    `/v1/storefront/networks/${encodeURIComponent(requireId(params.network_id, "network"))}/tenants/by-key/${encodeURIComponent(key)}`,
+    `/v1/storefront/networks/${encodeURIComponent(requireId(params.network_tenant_id, "network tenant"))}/tenants/by-key/${encodeURIComponent(key)}`,
     options,
   );
+}
+
+export function getStorefrontNetworkTenant(
+  params: GetStorefrontNetworkTenantParams,
+  options?: RequestOptions,
+): Promise<StorefrontNetworkTenant> {
+  const httpClient = createHttpClient({
+    baseUrl: normalizeStorefrontApiUrl(params.apiUrl),
+    authStorage: { getTokens: () => null },
+    onUnauthorized: () => false,
+  });
+  return httpClient.get<StorefrontNetworkTenant>(
+    `/v1/storefront/networks/${encodeURIComponent(requireId(params.network_tenant_id, "network tenant"))}`,
+    options,
+  );
+}
+
+export function resolveStorefrontTenant(
+  params: ResolveStorefrontTenantParams,
+  options?: RequestOptions,
+): Promise<StorefrontNetworkTenant> {
+  const domain = params.domain.trim();
+  if (!domain) throw new TypeError("Resolving a tenant needs the domain it is served on");
+  const httpClient = createHttpClient({
+    baseUrl: normalizeStorefrontApiUrl(params.apiUrl),
+    authStorage: { getTokens: () => null },
+    onUnauthorized: () => false,
+  });
+  return httpClient.get<StorefrontNetworkTenant>("/v1/storefront/resolve", { ...options, params: { domain } });
 }
 
 export { createOrderToken, isOrderToken, retainOrderToken, replaceOrderToken, readOrderToken } from "./utils/orderToken";

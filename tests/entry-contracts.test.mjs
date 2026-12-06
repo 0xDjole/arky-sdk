@@ -58,10 +58,37 @@ test("an entry that names a person is written and read through the one entry fam
   assert.ok(calls.every((call) => call.headers.get("authorization") === `Bearer ${apiToken}`));
 });
 
+test("an entry import sends app-picked rows for one collection in one call and answers each row's outcome", async (context) => {
+  const otherEntryId = "2d6f9b14-8a37-4c05-b1e2-7f4a0c8d5e96";
+  const blocks = chart().blocks;
+  const rows = [
+    { id: entryId, key: "chart-1", blocks, status: { type: "draft" } },
+    { id: otherEntryId, key: "chart-2", blocks },
+  ];
+  const result = {
+    rows_total: 2,
+    entries_created: 1,
+    rows_existing: 1,
+    rows_failed: 0,
+    rows: [
+      { row: 0, entry_id: entryId, outcome: { type: "created" } },
+      { row: 1, entry_id: otherEntryId, outcome: { type: "existing" } },
+    ],
+  };
+  const calls = recordFetch(context, () => result);
+  const api = admin().content.entry;
+  assert.deepEqual(await api.import({ tenant_id: ids.tenant, collection_id: collectionId, rows }), result);
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
+    ["POST", `${entriesPath}/import`, {}, { collection_id: collectionId, rows }],
+  ]);
+  await assert.rejects(async () => api.import({ tenant_id: ids.tenant, collection_id: collectionId, rows: [{ ...rows[1], id: "chart-2" }] }), TypeError);
+  assert.equal(calls.length, 1);
+});
+
 test("an entry is finished on create or update, withdrawn and finished again, and its status names who finished or withdrew it and when", async (context) => {
-  const doctor = { type: "member", identity_id: ids.member };
-  const finished = chart({ status: { type: "final", by: doctor, finalized_at: 10 }, updated_at: 10 });
-  const withdrawn = chart({ status: { type: "withdrawn", finalized_by: doctor, finalized_at: 10, by: { type: "arky" }, withdrawn_at: 20 }, updated_at: 20 });
+  const doctor = { type: "session", identity_id: ids.member, session_id: ids.session };
+  const finished = chart({ status: { type: "final", actor: doctor, finalized_at: 10 }, updated_at: 10 });
+  const withdrawn = chart({ status: { type: "withdrawn", finalized_actor: doctor, finalized_at: 10, withdrawn_actor: { type: "arky" }, withdrawn_at: 20 }, updated_at: 20 });
   const calls = recordFetch(context, (call) => call.body?.status?.type === "withdrawn" ? withdrawn : finished);
   const api = admin().content.entry;
   const blocks = chart().blocks;
@@ -98,14 +125,14 @@ test("staff print an entry through its own call with no body, and read one file 
   const api = admin().content.entry;
   assert.deepEqual(await api.print({ tenant_id: ids.tenant, id: entryId }), chart());
   assert.deepEqual(await api.fileLink({ tenant_id: ids.tenant, id: entryId, media_id: mediaId, variant: "original" }), link);
-  await api.fileLink({ tenant_id: ids.tenant, id: entryId, media_id: mediaId });
+  await api.fileLink({ tenant_id: ids.tenant, id: entryId, media_id: mediaId, variant: "thumbnail" });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `${entriesPath}/${entryId}/print`, {}, null],
     ["GET", `${entriesPath}/${entryId}/files/${mediaId}`, { variant: "original" }, null],
-    ["GET", `${entriesPath}/${entryId}/files/${mediaId}`, {}, null],
+    ["GET", `${entriesPath}/${entryId}/files/${mediaId}`, { variant: "thumbnail" }, null],
   ]);
   for (const media_id of [undefined, "scan", mediaId.toUpperCase()]) {
-    await assert.rejects(async () => api.fileLink({ tenant_id: ids.tenant, id: entryId, media_id }), TypeError);
+    await assert.rejects(async () => api.fileLink({ tenant_id: ids.tenant, id: entryId, media_id, variant: "original" }), TypeError);
   }
   assert.equal(calls.length, 3);
 });
@@ -132,7 +159,7 @@ test("an entry the site does not open answers the Server's 404, and nothing else
   const calls = recordFetch(context, () => errorResponse(404, "ENTRY.NOT_FOUND", "Entry not found"));
   const client = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: new SessionStorage() });
   await assert.rejects(client.content.entry.get({ id: entryId }), { code: "ENTRY.NOT_FOUND", statusCode: 404 });
-  await assert.rejects(client.content.entry.fileLink({ id: entryId, media_id: mediaId }), { code: "ENTRY.NOT_FOUND", statusCode: 404 });
+  await assert.rejects(client.content.entry.fileLink({ id: entryId, media_id: mediaId, variant: "original" }), { code: "ENTRY.NOT_FOUND", statusCode: 404 });
   assert.deepEqual(calls.map((call) => call.path), [
     `/v1/storefront/entries/${entryId}`,
     `/v1/storefront/entries/${entryId}/files/${mediaId}`,
@@ -152,14 +179,15 @@ test("the tenant's audit log is read by entry, collection or member", async (con
   }
 });
 
-test("a media create sends its visibility, for a URL import and for a file", async (context) => {
-  const calls = recordFetch(context, () => ({ id: mediaId, tenant_id: ids.tenant, visibility: "private" }));
+test("a media create sends its type, for a URL import and for a file", async (context) => {
+  const actor = { type: "api_token", identity_id: ids.member, api_token_id: ids.credit };
+  const calls = recordFetch(context, () => ({ id: mediaId, tenant_id: ids.tenant, file_name: "scan.pdf", type: { type: "private", actor, content: { type: "pdf", original: { size_bytes: 4, sha256: "a".repeat(64) } } }, status: { type: "active" }, created_at: 1, updated_at: 1 }));
   const api = admin().media;
-  await api.create({ tenant_id: ids.tenant, id: mediaId, source_url: "https://source.example.test/scan.pdf", visibility: "private" });
-  await api.create({ tenant_id: ids.tenant, id: mediaId, file: new File(["file"], "scan.pdf", { type: "application/pdf" }), visibility: "private" });
+  await api.create({ tenant_id: ids.tenant, id: mediaId, source_url: "https://source.example.test/scan.pdf", type: "private" });
+  await api.create({ tenant_id: ids.tenant, id: mediaId, file: new File(["file"], "scan.pdf", { type: "application/pdf" }), type: "private" });
   assert.equal(calls.length, 2);
   assert.ok(calls.every((call) => call.method === "PUT" && call.path === `/v1/tenants/${ids.tenant}/media/${mediaId}`));
-  assert.ok(calls.every((call) => call.body.get("visibility") === "private"));
+  assert.ok(calls.every((call) => call.body.get("type") === "private" && !call.body.has("visibility")));
   assert.equal(calls[0].body.get("source_url"), "https://source.example.test/scan.pdf");
   assert.equal(calls[1].body.get("file").name, "scan.pdf");
   assert.equal("createLarge" in api, false);
@@ -167,9 +195,17 @@ test("a media create sends its visibility, for a URL import and for a file", asy
 });
 
 test("private media never produces a preview URL", () => {
-  const file = { size_bytes: 10, sha256: "hash", url: null };
-  const media = { visibility: "private", content: { type: "pdf", original: file } };
+  const file = { size_bytes: 10, sha256: "hash" };
+  const image = (name) => ({ size_bytes: 10, sha256: "hash", width_px: 10, height_px: 10, url: `https://media.example.test/${name}` });
+  const media = {
+    id: mediaId, tenant_id: ids.tenant, file_name: "scan.pdf", status: { type: "active" }, created_at: 1, updated_at: 1,
+    type: { type: "private", actor: { type: "arky" }, content: { type: "pdf", original: file } },
+  };
+  const publicType = { type: "public", generation_id: ids.credit, alt: {} };
   assert.equal(getImageUrl(media), null);
-  assert.equal(getImageUrl({ ...media, content: { type: "pdf", original: { ...file, url: "https://stale.example.test/file" } } }), null);
-  assert.equal(getImageUrl({ ...media, visibility: "public", content: { type: "pdf", original: { ...file, url: "https://media.example.test/file" } } }), "https://media.example.test/file");
+  assert.equal(getImageUrl({ ...media, type: { ...media.type, content: { type: "pdf", original: { ...file, url: "https://stale.example.test/file" } } } }), null);
+  assert.equal(getImageUrl({ ...media, type: { ...publicType, content: { type: "pdf", original: { ...file, url: "https://media.example.test/file" } } } }), "https://media.example.test/file");
+  const photo = { ...media, type: { ...publicType, content: { type: "image", format: "jpeg", original: image("original"), thumbnail: image("thumbnail"), small: image("small"), medium: image("medium"), large: image("large") } } };
+  assert.equal(getImageUrl(photo), "https://media.example.test/original");
+  assert.equal(getImageUrl(photo, "thumbnail"), "https://media.example.test/thumbnail");
 });

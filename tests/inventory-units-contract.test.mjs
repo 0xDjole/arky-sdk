@@ -91,7 +91,7 @@ test("a physical unit is set aside and made available by exact action identity a
 });
 
 test("a written-off unit names where it was lost with its ids flat, and staff find all three losses with status written_off", async (context) => {
-  const actor = { identity_id: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f", snapshot: { email: "desk@example.test", credential_type: { type: "session" } } };
+  const actor = { type: "session", identity_id: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f", session_id: "5e2b8d47-1c93-4a06-8f2d-7b4e0a9c3d61" };
   const lost = { actor, reason: "Not found at count", written_off_at: 1_700_000_000_000 };
   const statuses = [
     { type: "written_off_at_warehouse", tenant_location_id: "location", ...lost },
@@ -103,4 +103,15 @@ test("a written-off unit names where it was lost with its ids flat, and staff fi
   assert.deepEqual(page.items.map(({ status }) => status), statuses);
   for (const { status } of page.items) assert.equal("source" in status, false);
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [["GET", `/v1/tenants/${TENANT_ID}/inventory-units`, { status: "written_off" }]]);
+});
+
+test("a mistyped manufacturer serial is corrected or cleared on the loaded unit version", async (context) => {
+  const calls = recordFetch(context, () => ({ id: unitId, manufacturer_serial: "SN-42" }));
+  const api = units();
+  await api.correctSerial({ tenant_id: TENANT_ID, id: unitId, expected_updated_at: 8, manufacturer_serial: "SN-42" });
+  await api.correctSerial({ tenant_id: TENANT_ID, id: unitId, expected_updated_at: 9, manufacturer_serial: null });
+  assert.deepEqual(calls.map(({ path, method, body }) => [path, method, body]), [
+    [`/v1/tenants/${TENANT_ID}/inventory-units/${unitId}/correct-serial`, "POST", { manufacturer_serial: "SN-42", expected_updated_at: 8 }],
+    [`/v1/tenants/${TENANT_ID}/inventory-units/${unitId}/correct-serial`, "POST", { manufacturer_serial: null, expected_updated_at: 9 }],
+  ]);
 });

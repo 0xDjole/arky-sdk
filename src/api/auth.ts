@@ -8,10 +8,10 @@ import type {
   AuthToken,
   ChannelCodeSent,
   EnterSignInPinParams,
-  RequestEmailProofParams,
   Session,
   ProvedChannel,
   RefreshSessionParams,
+  RegisterSessionPushParams,
   RequestSignInCodeParams,
   SessionScope,
   SignInCodeSent,
@@ -21,7 +21,6 @@ import type {
 
 function scopePath(scope: SessionScope, step: "code" | "verify" | "pin"): string {
   if (scope.type === "platform") return `/v1/platform/auth/${step}`;
-  if (scope.type === "network") return `/v1/networks/${requireId(scope.network_id, "network")}/auth/${step}`;
   return `/v1/tenants/${requireTenantId(scope.tenant_id)}/auth/${step}`;
 }
 
@@ -48,6 +47,7 @@ export const createAuthApi = (
       const signedInWith = pendingChannels.get(sessionId);
       const next: AdminSessionInternal = {
         id: token.id,
+        identity_id: token.identity_id,
         access_token: token.access_token,
         refresh_token: token.refresh_token,
       };
@@ -62,7 +62,7 @@ export const createAuthApi = (
       const sessionId = requireId(params.session_id, "sign-in session");
       const result = await apiConfig.httpClient.post<SignInCodeSent>(
         scopePath(params.scope, "code"),
-        { session_id: sessionId, channel: params.channel },
+        { session_id: sessionId, channel: params.channel, sms_only: params.sms_only },
         options,
       );
       pendingChannels.set(result.session_id, provedChannel(params.channel));
@@ -74,7 +74,7 @@ export const createAuthApi = (
       const sessionId = requireId(params.session_id, "sign-in session");
       const result = await apiConfig.httpClient.post<SignInStep>(
         scopePath(params.scope, "verify"),
-        { session_id: sessionId, code: params.code },
+        { session_id: sessionId, code: params.code, birth_date: params.birth_date },
         options,
       );
       if (result.type === "signed_in") keepSignedIn(result.token, expectedSessionId, sessionId);
@@ -96,14 +96,6 @@ export const createAuthApi = (
       return refreshSession(params.refresh_token);
     },
 
-    requestEmailProof(params: RequestEmailProofParams, options?: RequestOptions): Promise<SignInCodeSent> {
-      return apiConfig.httpClient.post<SignInCodeSent>(
-        `/v1/networks/${requireId(params.network_id, "network")}/auth/email-proof`,
-        { session_id: requireId(params.session_id, "email proof session"), channel: params.channel },
-        options,
-      );
-    },
-
     getSession(options?: RequestOptions): Promise<Session> {
       return sessionHttpClient.get<Session>("/v1/auth/session", options);
     },
@@ -114,6 +106,20 @@ export const createAuthApi = (
 
     changePin(params: ChangeOwnPinParams, options?: RequestOptions): Promise<Session> {
       return sessionHttpClient.post<Session>("/v1/auth/pin/change", { pin: params.pin, new_pin: params.new_pin }, options);
+    },
+
+    push: {
+      register(params: RegisterSessionPushParams, options?: RequestOptions): Promise<Session> {
+        return sessionHttpClient.put<Session>(
+          "/v1/auth/session/push",
+          { app_key: params.app_key, target: params.target, language: params.language },
+          options,
+        );
+      },
+
+      stop(options?: RequestOptions): Promise<Session> {
+        return sessionHttpClient.delete<Session>("/v1/auth/session/push", options);
+      },
     },
 
     channel: {

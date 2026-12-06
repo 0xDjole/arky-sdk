@@ -43,7 +43,7 @@ type StorefrontReturnApi = ReturnType<typeof createStorefront>["eshop"]["return"
 
 export type ReturnContract = [
   Assert<Equal<Return, PublicReturn>>,
-  Assert<Equal<keyof Return, "id" | "tenant_id" | "type" | "requested_by" | "trackings" | "status" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof Return, "id" | "tenant_id" | "type" | "requester" | "trackings" | "status" | "created_at" | "updated_at">>,
   Assert<Missing<Return, "request_id" | "source" | "lines" | "destination">>,
   Assert<Equal<ArkyReturnType["type"], "order" | "rental">>,
   Assert<Equal<ReturnTypeRequest["type"], "order" | "rental">>,

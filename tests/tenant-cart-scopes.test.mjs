@@ -22,7 +22,7 @@ import {
 } from "./helpers/arky-fixtures.mjs";
 import { ExclusiveLockManager, MemoryStorage } from "./helpers/durable-request-fixtures.mjs";
 
-const user = { type: "user" };
+const user = { type: "identity" };
 const profileA = "1b3d5f7a-9c2e-4a6b-8d0f-2e4a6c8e0b1d";
 const profileB = "7c9e1a3b-5d7f-4b2a-9e4c-6a8c0e2a4b6d";
 const otherVariant = "4e6a8c0d-2b4f-4c6e-8a0c-2e4a6c8e0a2c";
@@ -60,7 +60,7 @@ test("eshop.cart gives one cart store per buyer and package, each with its own s
   });
   const arky = store(idSequence(factoryId(1), factoryId(2)));
   const retail = arky.eshop.cart({ buyer: user, package_id: ids.package });
-  const company = arky.eshop.cart({ buyer: { type: "company", company_id: ids.company, purchase_order_number: null }, package_id: ids.package });
+  const company = arky.eshop.cart({ buyer: { type: "company", company_id: ids.company, purchase_order: { type: "none" } }, package_id: ids.package });
   assert.equal(arky.eshop.cart({ package_id: ids.package }), retail);
   assert.notEqual(company, retail);
   assert.notEqual(arky.eshop.cart({ buyer: user, package_id: ids.otherPackage }), retail);
@@ -72,7 +72,7 @@ test("eshop.cart gives one cart store per buyer and package, each with its own s
   assert.equal(company.cart.get().buyer.type, "company");
   assert.equal((await retail.ensure()).id, factoryId(1));
   assert.deepEqual(calls.map((call) => [call.body.id, call.body.buyer.type]), [
-    [factoryId(1), "user"],
+    [factoryId(1), "identity"],
     [factoryId(2), "company"],
   ]);
 });
@@ -203,7 +203,7 @@ test("shipTo groups shipped lines by shipping profile and keeps a group's choice
         id: ids.thirdCart,
         items: [{ line_item: { type: "product", line_item_id: lineA }, quantity: 2 }],
         destination: { type: "delivery", address: addressA },
-        shipping: { shipping_method_id: ids.paymentOption, rate_id: ids.otherPaymentOption },
+        shipping: { type: "selected", shipping_method_id: ids.paymentOption, rate_id: ids.otherPaymentOption },
         timing: { type: "asap" },
       },
     ],
@@ -234,22 +234,22 @@ test("shipTo groups shipped lines by shipping profile and keeps a group's choice
       id: ids.thirdCart,
       items: [{ line_item: { type: "product", line_item_id: lineA }, quantity: 2 }],
       destination: { type: "delivery", address: addressA },
-      shipping: { shipping_method_id: ids.paymentOption, rate_id: ids.otherPaymentOption },
+      shipping: { type: "selected", shipping_method_id: ids.paymentOption, rate_id: ids.otherPaymentOption },
       timing: { type: "asap" },
     },
     {
       id: factoryId(1),
       items: [{ line_item: { type: "product", line_item_id: lineB }, quantity: 1 }],
       destination: { type: "delivery", address: addressA },
-      shipping: null,
+      shipping: { type: "unselected" },
       timing: { type: "asap" },
     },
   ]);
 
   await cart.shipTo({ destination: { type: "delivery", address: addressB } });
   assert.deepEqual(updates[1].delivery_groups.map((group) => [group.id, group.shipping, group.destination.address.street1]), [
-    [ids.thirdCart, null, "Side 2"],
-    [factoryId(1), null, "Side 2"],
+    [ids.thirdCart, { type: "unselected" }, "Side 2"],
+    [factoryId(1), { type: "unselected" }, "Side 2"],
   ]);
   assert.equal(updates.length, 2);
   assert.equal(quotes.length, 2);

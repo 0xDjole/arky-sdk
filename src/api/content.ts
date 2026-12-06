@@ -18,6 +18,8 @@ import type {
   GetCollectionParams,
   GetEntryByKeyParams,
   GetEntryParams,
+  ImportEntriesParams,
+  ImportEntriesResult,
   PrintEntryParams,
   PrivateFileLink,
   UpdateCollectionParams,
@@ -97,6 +99,12 @@ export const createEntryApi = (apiConfig: ApiConfig) => ({
     requireId(params.id, "entry");
     const { tenant_id, ...body } = params;
     return apiConfig.httpClient.post<Entry>(tenantPath(tenant_id, "entries"), body, options);
+  },
+
+  import(params: ImportEntriesParams, options?: RequestOptions): Promise<ImportEntriesResult> {
+    for (const row of params.rows) requireId(row.id, "entry");
+    const { tenant_id, ...body } = params;
+    return apiConfig.httpClient.post<ImportEntriesResult>(tenantPath(tenant_id, "entries/import"), body, options);
   },
 
   update(params: UpdateEntryParams, options?: RequestOptions): Promise<Entry> {

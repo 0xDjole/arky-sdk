@@ -1,12 +1,11 @@
 import type { EpochMilliseconds } from "./time";
-import type { ProviderLogin } from "./tenantProvider";
 
 export interface CreateTranscriptionParams {
   tenant_id: string;
   language: string;
   keyterms: string[];
   identity_ids: string[];
-  login: ProviderLogin;
+  provider_id: string;
 }
 
 export interface Transcription {
@@ -20,7 +19,7 @@ export interface CreateWrittenTextParams {
   text: string;
   schema: Record<string, unknown>;
   identity_ids: string[];
-  login: ProviderLogin;
+  provider_id: string;
 }
 
 export interface WrittenText<Value = unknown> {

@@ -4,6 +4,7 @@ import type {
   FindZonesParams,
   SalesChannelStatus,
   TenantRecordByKeyParams,
+  GetZoneByKeyParams,
 } from "arky-sdk";
 import type { createAdmin } from "arky-sdk/admin";
 
@@ -20,7 +21,8 @@ export type TenantDiscoveryContracts = [
   Assert<Equal<NonNullable<FindTaxCategoriesParams["sort_field"]>, "created_at" | "updated_at">>,
   Assert<Equal<NonNullable<FindSalesChannelsParams["sort_field"]>, "created_at" | "updated_at">>,
   Assert<Equal<NonNullable<FindSalesChannelsParams["status"]>, SalesChannelStatus["type"]>>,
-  Assert<Equal<Parameters<Admin["tenant"]["zone"]["getByKey"]>[0], TenantRecordByKeyParams>>,
+  Assert<Equal<Parameters<Admin["tenant"]["zone"]["getByKey"]>[0], GetZoneByKeyParams>>,
+  Assert<Equal<GetZoneByKeyParams, { tenant_id: string; market_id: string; key: string }>>,
   Assert<Equal<Parameters<Admin["tenant"]["taxCategory"]["getByKey"]>[0], TenantRecordByKeyParams>>,
   Assert<Equal<Parameters<Admin["tenant"]["salesChannel"]["getByKey"]>[0], TenantRecordByKeyParams>>,
   Assert<Equal<Awaited<ReturnType<Admin["tenant"]["salesChannel"]["delete"]>>, { deleted: true }>>,

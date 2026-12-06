@@ -137,7 +137,7 @@ async function place(
   options?: RequestOptions,
 ): Promise<JoinFreePackageResult> {
   const created = await deps.createCart(
-    { id: request.cart_id, buyer: { type: "user" }, package_id: request.shop_package_id, market_id: request.market_id },
+    { id: request.cart_id, buyer: { type: "identity" }, package_id: request.shop_package_id, market_id: request.market_id },
     options,
   );
   let cart = created.cart;
@@ -160,6 +160,7 @@ async function place(
         package: {
           id: request.line_item_id,
           package_id: request.joined_package_id,
+          target: { type: "commerce" },
           quantity: 1,
           choices: [],
           start: { type: "on_acceptance" },

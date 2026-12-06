@@ -60,7 +60,8 @@ const refund: MonriRefund = {
   money: { amount: 4000, currency: "bam" },
   request: {
     actor,
-    reason: "user_request",
+    cashier: { type: "none" },
+    reason: "buyer_request",
     application: {
       type: "commercial_credit",
       allocations: [
@@ -71,7 +72,7 @@ const refund: MonriRefund = {
         },
       ],
     },
-    notify_user: false,
+    notify_buyer: false,
   },
   status: { type: "succeeded", transaction },
   created_at: at,
@@ -107,10 +108,10 @@ export const recordedPayment: Payment = {
     type: "recorded",
     method: { type: "cash" },
     reference: "Wrong cash entry",
-    recorded_by: actor,
+    actor,
     status: {
       type: "voided",
-      by: actor,
+      actor,
       reason: "No cash changed hands",
       at,
     },
@@ -121,15 +122,16 @@ export const recordedPayment: Payment = {
         money: { amount: 4000, currency: "bam" },
         request: {
           actor,
-          reason: "user_request",
+          cashier: { type: "named", name: "Ana Kovač" },
+          reason: "buyer_request",
           application: { type: "excess_collection", reason: "Extra cash" },
-          notify_user: true,
+          notify_buyer: true,
         },
         status: {
           type: "returned",
-          sent: { recorded_by: actor, reference: "Payout 1", recorded_at: at, method: { type: "cash" } },
+          sent: { actor, reference: "Payout 1", recorded_at: at, method: { type: "cash" } },
           returned: {
-            recorded_by: actor,
+            actor,
             reference: "Returned cash",
             recorded_at: at,
           },
@@ -145,7 +147,7 @@ export const recordedPayment: Payment = {
       opened_at: at,
       status: {
         type: "resolved",
-        by: actor,
+        actor,
         note: "Returned to the user",
         at,
       },
@@ -231,8 +233,8 @@ export type PaymentRecordContracts = [
   >,
   Assert<Equal<StripeDashboardRefundSource["type"], "unallocated" | "allocated">>,
   Assert<Equal<StripeDashboardRefundStatus["type"], "unknown" | "pending" | "succeeded" | "returned" | "failed" | "cancelled">>,
-  Assert<Equal<Extract<StripeCardPaymentStatus, { type: "confirmed_made" }>, { type: "confirmed_made"; payment_intent_id: string; by: Actor }>>,
-  Assert<Equal<Extract<MonriCheckoutStatus, { type: "confirmed_made" }>, { type: "confirmed_made"; transaction_id: string; by: Actor }>>,
+  Assert<Equal<Extract<StripeCardPaymentStatus, { type: "confirmed_made" }>, { type: "confirmed_made"; stripe_payment_intent_id: string; actor: Actor }>>,
+  Assert<Equal<Extract<MonriCheckoutStatus, { type: "confirmed_made" }>, { type: "confirmed_made"; transaction_id: string; actor: Actor }>>,
   Assert<Equal<RecordedPaymentStatus["type"], "active" | "voided">>,
   Assert<Equal<RecordedRefund["status"], RecordedRefundStatus>>,
   Assert<Equal<RecordedMethod["type"], "cash" | "card" | "bank_transfer" | "other">>,
@@ -245,7 +247,7 @@ export type PaymentRecordContracts = [
   Assert<
     Equal<
       keyof RecordedRefundSent,
-      "recorded_by" | "reference" | "recorded_at" | "method"
+      "actor" | "reference" | "recorded_at" | "method"
     >
   >,
   Assert<Equal<RecordedRefundSent["method"], RecordedRefundMethod>>,
@@ -262,14 +264,14 @@ export type PaymentRecordContracts = [
   Assert<
     Equal<
       RecordedRefundReturned,
-      { recorded_by: Actor; reference: string; recorded_at: EpochMilliseconds }
+      { actor: Actor; reference: string; recorded_at: EpochMilliseconds }
     >
   >,
   Assert<Missing<RecordedRefund, "receipts">>,
   Assert<
     Equal<
       Extract<RecordedRefundStatus, { type: "sent" }>,
-      { type: "sent" } & RecordedRefundSent
+      { type: "sent"; sent: RecordedRefundSent }
     >
   >,
   Assert<
@@ -285,7 +287,8 @@ export type PaymentRecordContracts = [
     >
   >,
   Assert<Missing<RecordedRefundReturned, "method">>,
-  Assert<Equal<RefundRequest["notify_user"], boolean>>,
+  Assert<Equal<RefundRequest["notify_buyer"], boolean>>,
+  Assert<Equal<RefundRequest["cashier"], { type: "none" } | { type: "named"; name: string }>>,
   Assert<
     Equal<
       StripeCardPaymentStatus["type"],

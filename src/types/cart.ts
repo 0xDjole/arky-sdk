@@ -1,19 +1,22 @@
 import type { CheckoutSignIn } from "./checkoutPolicy";
-import type { OrderContactName } from "./order";
 import type { CartConfirmationProof } from "./checkoutPolicy";
 import type { EpochMilliseconds } from "./time";
 import type {
   Actor,
+  ContactName,
   Currency,
   EmailContact,
+  OptionalAddress,
+  PlaceOfSale,
   PostalAddress,
+  PurchaseOrder,
   SortDirection,
   TaxMode,
   TimeRange,
   UnitSpan,
 } from "./common";
 import type { Block } from "./block";
-import type { OrderDeliveryEstimate } from "./shipping";
+import type { DeliveryEstimate } from "./shipping";
 import type { PaymentTerms } from "./company";
 import type {
   CheckoutPaymentAction,
@@ -22,11 +25,13 @@ import type {
 } from "./payment";
 import type { PackagePriceRef } from "./package";
 import type {
+  AcceptedPrice,
   PackageDeliveryTerms,
   PackageOccurrence,
   PackageProductChoice,
   PackageSelfSnapshot,
   PackageSnapshot,
+  PackageMemberTarget,
   PackageStart,
 } from "./packageMember";
 import type {
@@ -35,7 +40,6 @@ import type {
   LineDiscount,
   LineMoney,
   OrderBookingLineAddOnPrice,
-  OrderBookingLinePrice,
   OrderDeliveryDestination,
   OrderDeliveryTiming,
   OrderProductSnapshot,
@@ -46,14 +50,10 @@ import type { ProductReference } from "./product";
 import type { DocumentItem } from "./invoice";
 
 export type CartBuyer =
-  | { type: "user" }
-  | { type: "company"; company_id: string; purchase_order_number: string | null }
-  | { type: "company_location"; company_location_id: string; purchase_order_number: string | null }
-  | { type: "company_location_selection"; company_id: string; purchase_order_number: string | null };
-
-export type CartPlaceOfSale =
-  | { type: "none" }
-  | { type: "tenant_location"; tenant_location_id: string };
+  | { type: "identity" }
+  | { type: "company"; company_id: string; purchase_order: PurchaseOrder }
+  | { type: "company_location"; company_location_id: string; purchase_order: PurchaseOrder }
+  | { type: "company_location_selection"; company_id: string; purchase_order: PurchaseOrder };
 
 export type CartStatus =
   | { type: "active" }
@@ -66,7 +66,7 @@ export type CartStatus =
 export type CartOrigin =
   | { type: "storefront"; session_id: string }
   | { type: "reorder"; session_id: string; order_id: string }
-  | { type: "staff"; actor: Actor }
+  | { type: "manual"; actor: Actor }
   | { type: "assistant_call"; conversation_message_id: string }
   | { type: "assistant_chat"; conversation_message_id: string };
 
@@ -101,28 +101,27 @@ export interface CartBookingLineItem {
   capacity_units: number;
   form_submission_id: string | null;
   price: PackagePriceRef;
-  session: BookingLineSession | null;
+  session: BookingLineSession;
+  allow_overbook: boolean;
 }
 
 export type CartDeliveryDestination =
   | { type: "delivery"; address: PostalAddress }
   | { type: "pickup"; tenant_location_id: string };
 
-export interface CartShipping {
-  shipping_method_id: string;
-  rate_id: string;
-}
+export type CartShipping = { type: "unselected" } | { type: "selected"; shipping_method_id: string; rate_id: string };
 
 export interface CartPackageDelivery {
   id: string;
   package_item_ids: string[];
   destination: CartDeliveryDestination;
-  shipping: CartShipping | null;
+  shipping: CartShipping;
 }
 
 export interface CartPackageLineItem {
   id: string;
   package_id: string;
+  target: PackageMemberTarget;
   quantity: number;
   choices: PackageProductChoice[];
   start: PackageStart;
@@ -153,32 +152,34 @@ export interface CartDeliveryGroup {
   id: string;
   items: CartDeliveryGroupItem[];
   destination: CartDeliveryDestination;
-  shipping: CartShipping | null;
+  shipping: CartShipping;
   timing: CartDeliveryTiming;
 }
 
-export type CartOfferStatus =
-  | { type: "reviewed" }
-  | {
-      type: "sent";
-      by: Actor;
-      at: EpochMilliseconds;
-      expires_at: EpochMilliseconds | null;
-      note: string | null;
-    };
 
 export type CartOfferLine =
   | { type: "item"; line_item_id: string; base_unit_price: number; rebate_per_unit: number }
   | { type: "package"; line_item_id: string; package: PackageSnapshot; rebate_per_unit: number };
 
-export interface CartOffer {
+export interface CartOfferReview {
   contact: EmailContact;
-  reviewed_by: Actor;
+  actor: Actor;
   reviewed_at: EpochMilliseconds;
   lines: CartOfferLine[];
   supersedes_cart_id: string | null;
-  status: CartOfferStatus;
 }
+
+export type CartOffer =
+  | { type: "none" }
+  | { type: "reviewed"; review: CartOfferReview }
+  | {
+      type: "sent";
+      review: CartOfferReview;
+      actor: Actor;
+      at: EpochMilliseconds;
+      expires_at: EpochMilliseconds | null;
+      note: string | null;
+    };
 
 export interface Cart {
   id: string;
@@ -189,14 +190,14 @@ export interface Cart {
   sales_channel_id: string;
   package_id: string;
   market_id: string;
-  place_of_sale: CartPlaceOfSale;
+  place_of_sale: PlaceOfSale;
   status: CartStatus;
   origin: CartOrigin;
   line_items: CartLineItem[];
   delivery_groups: CartDeliveryGroup[];
-  billing_address: PostalAddress | null;
+  billing_address: OptionalAddress;
   promotion_code_ids: string[];
-  offer: CartOffer | null;
+  offer: CartOffer;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -219,7 +220,7 @@ export interface ReorderedCart {
 export type StorefrontCartOrigin =
   | { type: "storefront" }
   | { type: "reorder"; order_id: string }
-  | { type: "staff" }
+  | { type: "manual" }
   | { type: "assistant_call" }
   | { type: "assistant_chat" };
 
@@ -236,6 +237,7 @@ export type StorefrontPackageStart =
 export interface StorefrontCartPackageLineItem {
   id: string;
   package_id: string;
+  target: PackageMemberTarget;
   quantity: number;
   choices: PackageProductChoice[];
   start: StorefrontPackageStart;
@@ -248,26 +250,28 @@ export type StorefrontCartLineItem =
   | ({ type: "booking" } & CartBookingLineItem)
   | ({ type: "package" } & StorefrontCartPackageLineItem);
 
-export type StorefrontCartOfferStatus =
-  | { type: "reviewed" }
-  | {
-      type: "sent";
-      at: EpochMilliseconds;
-      expires_at: EpochMilliseconds | null;
-      note: string | null;
-    };
 
 export type StorefrontCartOfferLine =
   | { type: "item"; line_item_id: string; base_unit_price: number; rebate_per_unit: number }
   | { type: "package"; line_item_id: string; package: PackageSelfSnapshot; rebate_per_unit: number };
 
-export interface StorefrontCartOffer {
+export interface StorefrontCartOfferReview {
   contact: EmailContact;
   reviewed_at: EpochMilliseconds;
   lines: StorefrontCartOfferLine[];
   supersedes_cart_id: string | null;
-  status: StorefrontCartOfferStatus;
 }
+
+export type StorefrontCartOffer =
+  | { type: "none" }
+  | { type: "reviewed"; review: StorefrontCartOfferReview }
+  | {
+      type: "sent";
+      review: StorefrontCartOfferReview;
+      at: EpochMilliseconds;
+      expires_at: EpochMilliseconds | null;
+      note: string | null;
+    };
 
 export interface StorefrontCart {
   id: string;
@@ -278,14 +282,14 @@ export interface StorefrontCart {
   sales_channel_id: string;
   package_id: string;
   market_id: string;
-  place_of_sale: CartPlaceOfSale;
+  place_of_sale: PlaceOfSale;
   status: CartStatus;
   origin: StorefrontCartOrigin;
   line_items: StorefrontCartLineItem[];
   delivery_groups: CartDeliveryGroup[];
-  billing_address: PostalAddress | null;
+  billing_address: OptionalAddress;
   promotion_code_ids: string[];
-  offer: StorefrontCartOffer | null;
+  offer: StorefrontCartOffer;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -324,12 +328,14 @@ export interface CartBookingLineItemInput {
   capacity_units: number;
   form_submission_id?: string | null;
   price: PackagePriceRef;
-  session?: BookingLineSession | null;
+  session?: BookingLineSession;
+  allow_overbook?: boolean;
 }
 
 export interface CartPackageLineItemInput {
   id: string;
   package_id: string;
+  target: PackageMemberTarget;
   quantity: number;
   choices: PackageProductChoice[];
   start: PackageStart;
@@ -469,12 +475,12 @@ export interface QuoteBookingLine {
   capacity_units: number;
   form_submission_id: string | null;
   service_key: string;
-  price: OrderBookingLinePrice;
+  price: AcceptedPrice;
   document_item: DocumentItem;
   money: QuoteMoney;
   totals: QuoteLineTotals;
   availability: QuoteBookingAvailability;
-  session: BookingLineSession | null;
+  session: BookingLineSession;
 }
 
 export type QuotePackageItemLine =
@@ -518,12 +524,17 @@ export interface QuoteRentalChange {
   ending: QuoteRentalChangeEnding[];
 }
 
+export type QuotePackageFee =
+  | { type: "none" }
+  | { type: "fee"; document_item: DocumentItem; money: QuoteMoney; totals: QuoteLineTotals };
+
 export interface QuotePackageLine {
   line_item_id: string;
   package: PackageSnapshot;
   start: PackageStart;
   occurrence: PackageOccurrence;
   items: QuotePackageItemLine[];
+  fee: QuotePackageFee;
   totals: QuoteLineTotals;
   deliveries: PackageDeliveryTerms[];
   saves_card: boolean;
@@ -552,7 +563,7 @@ export interface QuoteShippingOffer {
   rate_id: string;
   amount: number;
   free_shipping_applied: boolean;
-  delivery_estimate: OrderDeliveryEstimate | null;
+  delivery_estimate: DeliveryEstimate;
 }
 
 export interface UnavailableShippingRate {
@@ -570,8 +581,8 @@ export interface QuoteDelivery {
   timing: OrderDeliveryTiming;
   offers: QuoteShippingOffer[];
   unavailable: UnavailableShippingRate[];
-  shipping: CartShipping | null;
-  delivery_estimate: OrderDeliveryEstimate | null;
+  shipping: CartShipping;
+  delivery_estimate: DeliveryEstimate;
   money: DeliveryMoney | null;
   totals: QuoteLineTotals | null;
 }
@@ -590,6 +601,7 @@ export type QuoteBlocker =
   | { type: "package_minimum_conflict"; line_item_id: string }
   | { type: "package_change_scheduled"; line_item_id: string }
   | { type: "package_change_refused"; line_item_id: string; code: string }
+  | { type: "age_rule_refused"; line_item_id: string; code: string }
   | { type: "payment_unavailable"; code: string }
   | { type: "purchase_order_number_required" }
   | {
@@ -615,7 +627,8 @@ export type QuoteBlocker =
   | { type: "package_document_unavailable"; line_item_id: string; package_item_id: string; code: string }
   | { type: "delivery_document_unavailable"; delivery_group_id: string; code: string }
   | { type: "documents_unavailable"; code: string }
-  | { type: "fiscal_buyer_tax_id_required" };
+  | { type: "fiscal_buyer_tax_id_required" }
+  | { type: "insufficient_stock"; line_item_id: string; available_quantity: number };
 
 export interface QuoteTotals {
   subtotal: number;
@@ -640,7 +653,7 @@ export interface CartQuote {
   identity_id: string;
   buyer: CartBuyer;
   market_id: string;
-  place_of_sale: CartPlaceOfSale;
+  place_of_sale: PlaceOfSale;
   sales_channel_id: string;
   package_id: string;
   currency: Currency;
@@ -651,7 +664,7 @@ export interface CartQuote {
   shipping_choices: QuoteShippingChoice[];
   promotions: OrderPromotion[];
   promotion_codes: QuotePromotionCode[];
-  billing_address: PostalAddress | null;
+  billing_address: OptionalAddress;
   totals: QuoteTotals;
   payment_option_ids: string[];
   suggested_payment_option_id: string | null;
@@ -667,6 +680,7 @@ export interface StorefrontQuotePackageLine {
   start: StorefrontPackageStart;
   occurrence: PackageOccurrence;
   items: QuotePackageItemLine[];
+  fee: QuotePackageFee;
   totals: QuoteLineTotals;
   deliveries: PackageDeliveryTerms[];
   saves_card: boolean;
@@ -684,7 +698,7 @@ export interface StorefrontCartQuote {
   identity_id: string;
   buyer: CartBuyer;
   market_id: string;
-  place_of_sale: CartPlaceOfSale;
+  place_of_sale: PlaceOfSale;
   sales_channel_id: string;
   package_id: string;
   currency: Currency;
@@ -695,7 +709,7 @@ export interface StorefrontCartQuote {
   shipping_choices: QuoteShippingChoice[];
   promotions: OrderPromotion[];
   promotion_codes: QuotePromotionCode[];
-  billing_address: PostalAddress | null;
+  billing_address: OptionalAddress;
   totals: QuoteTotals;
   payment_option_ids: string[];
   suggested_payment_option_id: string | null;
@@ -725,7 +739,8 @@ export interface CheckoutCartInput {
   presentation_digest: string;
   language: string;
   contact_email: EmailContact | null;
-  contact_name?: OrderContactName | null;
+  contact_phone?: string | null;
+  contact_name?: ContactName;
   payment: CheckoutPaymentChoice;
   cashier_name?: string | null;
   confirmation?: CartConfirmationProof | null;
@@ -738,7 +753,8 @@ export interface StorefrontCheckoutCartInput {
   expected_updated_at: EpochMilliseconds;
   presentation_digest: string;
   contact_email: EmailContact | null;
-  contact_name?: OrderContactName | null;
+  contact_phone?: string | null;
+  contact_name?: ContactName;
   payment: CheckoutPaymentChoice;
   confirmation?: CartConfirmationProof | null;
 }
@@ -751,7 +767,8 @@ export interface CheckoutCartOnAccountInput {
   presentation_digest: string;
   language: string;
   contact_email: EmailContact | null;
-  contact_name?: OrderContactName | null;
+  contact_phone?: string | null;
+  contact_name?: ContactName;
   payment_option_id: string;
   terms: PaymentTerms;
   reason: string;
@@ -797,7 +814,7 @@ export interface CreateCartParams {
   sales_channel_id: string;
   package_id: string;
   market_id: string;
-  place_of_sale?: CartPlaceOfSale;
+  place_of_sale?: PlaceOfSale;
   blocks?: Block[];
   line_items?: CartLineItemInput[];
   delivery_groups?: CartDeliveryGroup[];
@@ -813,7 +830,7 @@ export interface UpdateCartParams {
   sales_channel_id?: string;
   package_id?: string;
   market_id?: string;
-  place_of_sale?: CartPlaceOfSale;
+  place_of_sale?: PlaceOfSale;
   blocks?: Block[];
   line_items?: CartLineItemInput[];
   delivery_groups?: CartDeliveryGroup[];
@@ -901,6 +918,7 @@ export interface QuoteCartFutureDeliveriesParams {
 
 export interface QuoteCartParams {
   contact_email?: string;
+  contact_phone?: string;
   tenant_id: string;
   id: string;
   language: string;
@@ -908,6 +926,7 @@ export interface QuoteCartParams {
 
 export interface QuotePurchaseParams {
   contact_email?: string;
+  contact_phone?: string;
   tenant_id: string;
   language: string;
   identity_id: string;
@@ -915,7 +934,7 @@ export interface QuotePurchaseParams {
   sales_channel_id: string;
   package_id: string;
   market_id: string;
-  place_of_sale?: CartPlaceOfSale;
+  place_of_sale?: PlaceOfSale;
   line_items: CartLineItemInput[];
   delivery_groups: CartDeliveryGroup[];
   billing_address: PostalAddress | null;
@@ -970,7 +989,7 @@ export interface StorefrontCreateCartParams {
   id: string;
   buyer: CartBuyer;
   package_id: string;
-  place_of_sale?: CartPlaceOfSale;
+  place_of_sale?: PlaceOfSale;
 }
 
 export interface StorefrontCurrentCartParams {
@@ -989,7 +1008,7 @@ export interface StorefrontUpdateCartParams extends StorefrontCartTarget {
   buyer?: CartBuyer;
   package_id?: string;
   market_id?: string;
-  place_of_sale?: CartPlaceOfSale;
+  place_of_sale?: PlaceOfSale;
   blocks?: Block[];
   line_items?: CartLineItemInput[];
   delivery_groups?: CartDeliveryGroup[];
@@ -1035,7 +1054,7 @@ export interface StorefrontQuoteCartFutureDeliveriesParams extends StorefrontCar
   packages: PackageDeliveryChoices[];
 }
 
-export type StorefrontQuoteCartParams = StorefrontCartTarget & { contact_email?: string };
+export type StorefrontQuoteCartParams = StorefrontCartTarget & { contact_email?: string; contact_phone?: string };
 
 export interface StorefrontCheckoutCartParams extends StorefrontCheckoutCartInput {
   token?: string | null;
@@ -1051,7 +1070,7 @@ export interface StorefrontReorderParams {
   order_id: string;
   buyer: CartBuyer;
   package_id: string;
-  place_of_sale?: CartPlaceOfSale;
+  place_of_sale?: PlaceOfSale;
 }
 
 export type FindStorefrontCartOffersParams = (

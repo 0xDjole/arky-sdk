@@ -75,7 +75,7 @@ export type OrderDiscoveryContracts = [
   Assert<Equal<{ tenant_id: string; ids: string[]; delivery_steps: OrderDeliveryStep[] } extends FindOrdersParams ? true : false, false>>,
   Assert<Missing<StorefrontOrder, "delivery_step">>,
   Assert<Missing<StorefrontFindOrdersParams, "delivery_steps">>,
-  Assert<Equal<OrderSourceFilter, "storefront" | "reorder" | "staff" | "assistant_call" | "assistant_chat" | "renewal">>,
+  Assert<Equal<OrderSourceFilter, "storefront" | "reorder" | "manual" | "assistant_call" | "assistant_chat" | "renewal">>,
   Assert<Equal<OrderItemStatusFilter, "pending" | "confirmed" | "cancelled">>,
   Assert<Equal<OrderBookingStatusFilter, "pending" | "confirmed" | "waiting" | "in_progress" | "attended" | "no_show" | "cancelled">>,
   Assert<Equal<NonNullable<FindOrdersParams["query"]>, string>>,

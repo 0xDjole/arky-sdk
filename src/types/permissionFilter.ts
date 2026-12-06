@@ -5,20 +5,20 @@ export type PermissionFilterOperation =
   | "less_than"
   | "less_than_or_equal";
 
-export type PermissionRoleFilter =
+export type PermissionParentRoleFilter =
   | { type: "roles"; role_ids: string[] }
-  | { type: "on_identity"; filters: NetworkIdentityFilter[] };
+  | { type: "on_identity"; filters: PermissionParentIdentityFilter[] };
 
 export type PermissionTenantRoleFilter =
   | { type: "roles"; role_ids: string[] }
   | { type: "role_keys"; keys: string[] }
   | { type: "on_identity"; filters: PermissionIdentityFilter[] };
 
-export type PermissionHqTenantRoleFilter =
+export type PermissionStandardTenantRoleFilter =
   | { type: "tenants"; tenant_ids: string[] }
   | { type: "roles"; role_ids: string[] };
 
-export type NetworkIdentityFilter =
+export type PermissionParentIdentityFilter =
   | { type: "ids"; identity_ids: string[] }
   | { type: "with_roles"; role_ids: string[] }
   | { type: "in_categories"; category_ids: string[] }
@@ -91,10 +91,6 @@ export type PermissionCallFilter =
 
 export type PermissionCompanyLocationFilter = { type: "at_locations"; company_location_ids: string[] };
 
-export type PermissionCompanyOrderFilter =
-  | { type: "at_locations"; company_location_ids: string[] }
-  | { type: "own" };
-
-export type PermissionCompanyPackageFilter =
+export type PermissionCompanyScopeFilter =
   | { type: "at_locations"; company_location_ids: string[] }
   | { type: "own" };

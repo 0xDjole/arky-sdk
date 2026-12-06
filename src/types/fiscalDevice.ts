@@ -37,11 +37,11 @@ export interface ArkyOfsBoxDevice {
   uid: string;
 }
 
-export interface FbihTringPrinterDevice {
+export interface FbihPrinterDevice {
   ibfm: string;
 }
 
-export interface ArkyFbihTringPrinterDevice {
+export interface ArkyFbihPrinterDevice {
   ibfm: string;
 }
 
@@ -52,8 +52,8 @@ export type FiscalDeviceType =
   | ({ type: "arky_ofs_cloud" } & ArkyOfsCloudDevice)
   | ({ type: "ofs_box" } & OfsBoxDevice)
   | ({ type: "arky_ofs_box" } & ArkyOfsBoxDevice)
-  | ({ type: "fbih_tring_printer" } & FbihTringPrinterDevice)
-  | ({ type: "arky_fbih_tring_printer" } & ArkyFbihTringPrinterDevice)
+  | ({ type: "fbih_printer" } & FbihPrinterDevice)
+  | ({ type: "arky_fbih_printer" } & ArkyFbihPrinterDevice)
   | { type: "manual" };
 
 export type FiscalDeviceTypeName = FiscalDeviceType["type"];
@@ -93,8 +93,8 @@ export type CreateFiscalDeviceType =
   | { type: "arky_ofs_cloud"; provider_id: string; serial_number: string }
   | { type: "ofs_box"; uid: string; environment: OfsEnvironment }
   | { type: "arky_ofs_box"; uid: string }
-  | { type: "fbih_tring_printer"; ibfm: string }
-  | { type: "arky_fbih_tring_printer"; ibfm: string }
+  | { type: "fbih_printer"; ibfm: string }
+  | { type: "arky_fbih_printer"; ibfm: string }
   | { type: "manual" };
 
 export interface FindFiscalDevicesParams {

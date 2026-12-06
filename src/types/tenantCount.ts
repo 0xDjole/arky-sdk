@@ -13,10 +13,10 @@ export interface TenantStatusCountSegments {
   broadcasts_by_status: "draft" | "scheduled" | "sending" | "sent";
   conversations_by_status: "flow" | "waiting_for_tenant" | "resolved";
   carts_by_status: "active" | "abandoned" | "converted" | "superseded" | "merged" | "expired";
-  users_by_type: "anonymous" | "verified";
+  identities_by_verification: "anonymous" | "verified";
   orders_by_status: "pending" | "confirmed" | "partially_cancelled" | "cancelled";
   order_product_items_by_status: "pending" | "confirmed" | "cancelled";
-  open_recurring_members_by_status: "awaiting_activation" | "active" | "blocked" | "paused";
+  open_recurring_package_members_by_status: "awaiting_activation" | "active" | "blocked" | "paused";
   open_rentals_by_status: "waiting" | "active" | "ending";
   open_payments_by_type: "stripe_checkout" | "stripe_card" | "monri_checkout" | "monri_card" | "recorded";
   open_shipments_by_type: "fulfillment_job" | "fulfillment";
@@ -28,7 +28,7 @@ export type TenantCountDayType =
   | "products_created_day"
   | "booking_services_created_day"
   | "form_submissions_created_day"
-  | "users_created_day"
+  | "identities_created_day"
   | "orders_placed_day"
   | "page_views_day"
   | "booked_slots_day"
@@ -41,6 +41,7 @@ export type TenantCountSegmentedDayType =
   | "placed_value_by_market_day"
   | "refunded_value_by_market_day"
   | "page_views_by_page_day"
+  | "actions_by_key_day"
   | "page_views_by_country_day"
   | "page_views_by_referrer_day"
   | "calls_by_outcome_day"

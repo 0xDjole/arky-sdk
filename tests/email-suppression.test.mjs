@@ -7,11 +7,11 @@ import { fixedIdFactories } from "./helpers/arky-fixtures.mjs";
 const tenantId = "c8b7fcf9-d026-483a-a549-c6c9bab678e2";
 const id = "78e6daf8-0253-47ac-956a-75b998f838f0";
 const baseUrl = "https://email-restriction-contract.test";
-const actor = { identity_id: "2254288f-9778-4e51-8354-20b3d78d2dd4", snapshot: { email: "operator@example.test", credential_type: "session" } };
+const actor = { type: "session", identity_id: "2254288f-9778-4e51-8354-20b3d78d2dd4", session_id: "7b3e9a15-4c62-4d08-8f1e-2a6c9d0b5e74" };
 const record = {
   id,
   tenant_id: tenantId,
-  type: { type: "email_block", email: "person@example.com", status: { type: "active", actor, note: "Operator explanation" } },
+  type: { type: "email_block", email: "person@example.com", status: { type: "active", actor, note: "Operator explanation", at: 1_800_000_000_000 } },
   created_at: 0,
   updated_at: 1_800_000_000_123,
 };
@@ -32,33 +32,33 @@ test("suppressions are blocked and released by explicit commands with the app's 
   });
   const restrictions = client();
   const activation = { tenant_id: tenantId, id, email: "person@example.com", note: "Operator explanation" };
-  const smsActivation = { tenant_id: tenantId, id, number: "+38761000000", note: "Asked by phone" };
+  const phoneActivation = { tenant_id: tenantId, id, number: "+38761000000", note: "Asked by phone" };
   assert.deepEqual(await restrictions.blockEmail(activation, { headers: { "X-Trace-Id": "restriction-test" } }), record);
   await restrictions.blockEmail(activation);
   await restrictions.recordUnsubscribe({ ...activation, expected_updated_at: 1_800_000_000_123 });
-  await restrictions.blockSms(smsActivation);
+  await restrictions.blockPhone(phoneActivation);
   const release = { tenant_id: tenantId, id, expected_updated_at: 1_800_000_000_123, note: "Recipient requested this change" };
   await restrictions.unblockEmail(release);
   const override = "a3e9b60e-39cf-4508-8d2a-0b1d63c5f6cd";
   await restrictions.recordResubscribe({ ...release, tenant_id: override });
-  await restrictions.releaseSms(release);
+  await restrictions.releasePhone(release);
   assert.equal(calls.length, 7);
   assert.deepEqual(calls.map((call) => call.method), Array(7).fill("POST"));
   assert.deepEqual(calls.map((call) => call.url.pathname), [
     `/v1/tenants/${tenantId}/suppressions/block-email`,
     `/v1/tenants/${tenantId}/suppressions/block-email`,
     `/v1/tenants/${tenantId}/suppressions/record-unsubscribe`,
-    `/v1/tenants/${tenantId}/suppressions/block-sms`,
+    `/v1/tenants/${tenantId}/suppressions/block-phone`,
     `/v1/tenants/${tenantId}/suppressions/${id}/unblock-email`,
     `/v1/tenants/${override}/suppressions/${id}/record-resubscribe`,
-    `/v1/tenants/${tenantId}/suppressions/${id}/release-sms`,
+    `/v1/tenants/${tenantId}/suppressions/${id}/release-phone`,
   ]);
   const { tenant_id: _tenant, ...activationBody } = activation;
-  const { tenant_id: _smsTenant, ...smsBody } = smsActivation;
+  const { tenant_id: _phoneTenant, ...phoneBody } = phoneActivation;
   assert.deepEqual(calls[0].body, activationBody);
   assert.deepEqual(calls[1].body, activationBody);
   assert.deepEqual(calls[2].body, { ...activationBody, expected_updated_at: 1_800_000_000_123 });
-  assert.deepEqual(calls[3].body, smsBody);
+  assert.deepEqual(calls[3].body, phoneBody);
   assert.deepEqual(calls[4].body, { note: release.note, expected_updated_at: release.expected_updated_at });
   assert.deepEqual(calls[6].body, { note: release.note, expected_updated_at: release.expected_updated_at });
   assert.equal(calls[0].headers.get("X-Trace-Id"), "restriction-test");
@@ -70,7 +70,7 @@ test("suppressions are blocked and released by explicit commands with the app's 
   for (const invented of [undefined, "operator-request", id.toUpperCase()]) {
     await assert.rejects(async () => restrictions.blockEmail({ ...activation, id: invented }), TypeError);
     await assert.rejects(async () => restrictions.recordUnsubscribe({ ...activation, id: invented }), TypeError);
-    await assert.rejects(async () => restrictions.blockSms({ ...smsActivation, id: invented }), TypeError);
+    await assert.rejects(async () => restrictions.blockPhone({ ...phoneActivation, id: invented }), TypeError);
   }
   await assert.rejects(async () => restrictions.blockEmail({ ...activation, tenant_id: undefined }), TypeError);
   assert.equal(calls.length, 7);
@@ -89,7 +89,7 @@ test("suppression reads keep their flat types, empty filtered-page cursors and m
   const released = {
     ...record,
     id: "c99c70e6-1e6a-4c54-b4a0-75786cf4f168",
-    type: { type: "email_unsubscribe", email: "person@example.com", status: { type: "released", by: { type: "storefront", user_session_id: "5d2f1c8b-6a4e-4c39-9b71-2f8e0d47a3c6" } } },
+    type: { type: "email_unsubscribe", email: "person@example.com", status: { type: "released", release: { type: "storefront", session_id: "5d2f1c8b-6a4e-4c39-9b71-2f8e0d47a3c6" } } },
   };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ url: new URL(url), method: init.method, body: init.body });

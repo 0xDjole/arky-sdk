@@ -77,10 +77,12 @@ test('A spoken prompt is made under the app-picked media id with its login and v
     id: mediaId,
     tenant_id: TENANT_ID,
     file_name: `spoken-prompt-${mediaId}.mp3`,
-    alt: { bs: 'Dobar dan, ovdje ordinacija.' },
-    generation_id: '4d8b2f61-9a37-4c05-8e1d-6b3f9a0c2e75',
-    visibility: 'public',
-    content: { type: 'audio', format: 'mp3', original: { size_bytes: 24_000, sha256: 'b'.repeat(64), url: `https://media.test/${TENANT_ID}/${mediaId}.mp3` } },
+    type: {
+      type: 'public',
+      generation_id: '4d8b2f61-9a37-4c05-8e1d-6b3f9a0c2e75',
+      alt: { bs: 'Dobar dan, ovdje ordinacija.' },
+      content: { type: 'audio', format: 'mp3', original: { size_bytes: 24_000, sha256: 'b'.repeat(64), url: `https://media.test/${TENANT_ID}/${mediaId}.mp3` } },
+    },
     status: { type: 'active' },
     created_at: 1,
     updated_at: 1,
@@ -93,15 +95,15 @@ test('A spoken prompt is made under the app-picked media id with its login and v
   });
   const api = createAdmin({ apiUrl: 'https://media.test', apiToken: 'arky_api_ttttttttttttttttttttttttttttttttttttttttttA' }).media;
   const tenantProviderId = '2d7f4b19-8c35-4a60-9e12-5b3d7f1a9c46';
-  const networkProviderId = '9a3c5e71-4b28-4d06-8f1a-2c7e9b5d3f60';
-  const prompt = { media_id: media.id, text: 'Dobar dan, ovdje ordinacija.', language: 'bs', login: { type: 'tenant', provider_id: tenantProviderId }, voice: { type: 'eleven_labs', voice_id: 'JBFqnCBsd6RMkjVDRZzb' } };
+  const parentProviderId = '9a3c5e71-4b28-4d06-8f1a-2c7e9b5d3f60';
+  const prompt = { media_id: media.id, text: 'Dobar dan, ovdje ordinacija.', language: 'bs', provider_id: tenantProviderId, voice: { type: 'eleven_labs', voice_id: 'JBFqnCBsd6RMkjVDRZzb' } };
   assert.deepEqual(await api.speak({ tenant_id: TENANT_ID, ...prompt }), media);
   assert.deepEqual(await api.findVoices({ tenant_id: TENANT_ID, provider_id: tenantProviderId }), voices);
-  assert.deepEqual(await api.findVoices({ tenant_id: TENANT_ID, provider_id: networkProviderId, limit: 10, cursor: voices.cursor }), voices);
+  assert.deepEqual(await api.findVoices({ tenant_id: TENANT_ID, provider_id: parentProviderId, limit: 10, cursor: voices.cursor }), voices);
   assert.deepEqual(calls.map(({ url, method, body }) => [method, url.pathname, Object.fromEntries(url.searchParams), body]), [
     ['POST', `/v1/tenants/${TENANT_ID}/spoken-prompts`, {}, prompt],
     ['GET', `/v1/tenants/${TENANT_ID}/voices`, { provider_id: tenantProviderId }, null],
-    ['GET', `/v1/tenants/${TENANT_ID}/voices`, { provider_id: networkProviderId, limit: '10', cursor: voices.cursor }, null],
+    ['GET', `/v1/tenants/${TENANT_ID}/voices`, { provider_id: parentProviderId, limit: '10', cursor: voices.cursor }, null],
   ]);
   await assert.rejects(async () => api.speak({ tenant_id: TENANT_ID, ...prompt, media_id: 'greeting' }), TypeError);
   await assert.rejects(async () => api.speak({ tenant_id: 'shop', ...prompt }), TypeError);

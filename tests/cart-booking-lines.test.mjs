@@ -40,7 +40,7 @@ const visit = {
   capacity_units: 1,
   form_submission_id: null,
   price,
-  session: null,
+  session: { type: "none" },
 };
 const coffee = { type: "product", id: factoryId(7), variant_id: ids.variant, quantity: 1, form_submission_id: null, price };
 
@@ -105,7 +105,7 @@ test("a store cart with a booking and its add-ons saves them unchanged when it s
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "en", market: "hrv", sessionStorage: visitorStorage() });
-  const cart = store.eshop.cart({ buyer: { type: "user" }, package_id: ids.package });
+  const cart = store.eshop.cart({ buyer: { type: "identity" }, package_id: ids.package });
   await cart.create({ id: ids.cart });
   await cart.setProductQuantity({ line_item_id: coffee.id, quantity: 2 });
   const saved = calls.find((call) => call.method === "PUT");
@@ -117,7 +117,7 @@ test("a store cart with a booking and its add-ons saves them unchanged when it s
       form_submission_id: null,
       add_ons: [{ add_on_id: nurseAddOn, resource: { type: "any" }, form_submission_id: null, add_ons: [] }],
     },
-  ] }]);
+  ], session: { type: "none" } }]);
   assert.equal("booking_offering_id" in saved.body.line_items[1].add_ons[0], false, "an add-on's offering is Arky's pick, never sent back");
   assert.equal(cart.item_count.get(), 3);
 });

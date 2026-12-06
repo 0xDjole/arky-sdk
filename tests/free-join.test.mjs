@@ -91,7 +91,7 @@ function joinServer(context, { loseAccept = false, packageRecord = freePackage()
       }
       return placedAcceptance({ order_id: call.body.order_id });
     }
-    if (call.path === `/v1/storefront/orders/${ids.order}`) return placedOrder({ source: { type: "cart", cart_id: cart.id, placed_by: { type: "user", identity_id: ids.user, user_session_id: ids.session } } });
+    if (call.path === `/v1/storefront/orders/${ids.order}`) return placedOrder({ source: { type: "storefront", cart_id: cart.id } });
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
 }
@@ -159,13 +159,13 @@ test("a sign-up kept for another market is dropped, so a retry there never repla
     if (call.path.endsWith("/package-items")) return cartRecord({ id: factoryId(3), market_id: ids.otherTenant, line_items: [{ type: "package", ...call.body.package, deliveries: [] }] });
     if (call.path.endsWith("/quote")) return quoteRecord({ cart_id: factoryId(3), totals: { subtotal: 0, delivery: 0, discount: 0, tax: 0, total: 0 }, lines: [{ type: "package" }] });
     if (call.path === "/v1/storefront/carts/accept") return placedAcceptance({ order_id: call.body.order_id });
-    if (call.path === `/v1/storefront/orders/${ids.otherOrder}`) return placedOrder({ id: ids.otherOrder, source: { type: "cart", cart_id: factoryId(3), placed_by: { type: "user", identity_id: ids.user, user_session_id: ids.session } } });
+    if (call.path === `/v1/storefront/orders/${ids.otherOrder}`) return placedOrder({ id: ids.otherOrder, source: { type: "storefront", cart_id: factoryId(3) } });
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   }, { answerMarkets: false });
   api.setContext({ market: "at" });
   assert.deepEqual(await api.eshop.package.joinFree({ key: "newsletter", package_id: ids.package, language: "en" }), { type: "joined", order_id: ids.otherOrder });
   const create = marketCalls.find((call) => call.path === "/v1/storefront/carts");
-  assert.deepEqual(create.body, { id: factoryId(3), buyer: { type: "user" }, package_id: ids.package, market_id: ids.otherTenant });
+  assert.deepEqual(create.body, { id: factoryId(3), buyer: { type: "identity" }, package_id: ids.package, market_id: ids.otherTenant });
   assert.equal(calls.filter((call) => call.path === "/v1/storefront/carts").at(-1).body.market_id, ids.market);
 });
 
@@ -264,7 +264,7 @@ test("newsletter.join verifies the code, checks the address and joins in the cal
   const calls = recordFetch(context, (call) => {
     if (call.path === `${authBase}/code`) return { session_id: call.body.session_id, code_expires_at: 2 };
     if (call.path === `${authBase}/verify`) return { type: "signed_in", token: authToken(ids.user, call.body.session_id) };
-    if (call.path === "/v1/storefront/user/me") return signedInMe(ids.user, ids.otherSession, verifiedEmail);
+    if (call.path === "/v1/storefront/identities/me") return signedInMe(ids.user, ids.otherSession, verifiedEmail);
     if (call.path === "/v1/storefront/packages/newsletter") return freePackage();
     if (call.path === choicesPath) return { items: [packagePrice()], cursor: null };
     if (call.path === "/v1/storefront/carts") return { type: "created", cart: cartRecord({ id: call.body.id }), recovery_token: "token" };

@@ -16,6 +16,7 @@ const locationId = "e7a9c1d3-5f6b-4dac-8e4a-6c8d0e2a4f5b";
 const addOnId = "f9b1d3e5-7a2c-4b6d-8e0f-1a3c5e7b9d2f";
 const bookedAddOnId = "10000000-0000-4000-8000-000000000055";
 const addOnOfferingId = "0a2c4e6b-8d1f-4a3c-9e5b-7d9f1b3c5e8a";
+const resourceCategoryId = "2b4d6f8a-0c1e-4b3d-9f5a-7c9e1b3d5f7a";
 const lineId = ids.line;
 const creditId = ids.credit;
 
@@ -30,7 +31,8 @@ function bookingService(overrides = {}) {
     length: 3_600_000,
     slot_interval: 1_800_000,
     booking_window: { opens: { type: "before_start", period: 2_592_000_000 }, closes_before_start: 7_200_000 },
-    user_changes: { type: "not_allowed" },
+    self_changes: { type: "not_allowed" },
+    age: { type: "none" },
     tax_category_id: taxCategoryId,
     document_item: { type: "named", name: "Consultation", unit: "h" },
     status: { type: "active" },
@@ -141,7 +143,7 @@ function bookingLine() {
     }],
     capacity_units: 1,
     form_submission_id: ids.submission,
-    snapshot: { service_key: "consultation", resource_key: "room-one", timezone: "Europe/Sarajevo", price: { type: "listed", package_id: ids.package, package_item_id: "package-item", price_id: ids.price }, document_item: { type: "named", name: "Consultation", unit: "h" } },
+    snapshot: { service_key: "consultation", resource_key: "room-one", timezone: "Europe/Sarajevo", price: { type: "listed", price: { package_id: ids.package, package_item_id: "package-item", price_id: ids.price } }, document_item: { type: "named", name: "Consultation", unit: "h" } },
     status: { type: "confirmed", attendance: { type: "upcoming" } },
     changes: [],
     money: { unit_price: 5000, discounts: [], tax: { type: "own", tax_category_id: taxCategoryId, rule_id: ids.variant, treatment: { type: "rates", lines: [] } } },
@@ -155,7 +157,7 @@ function order() {
     id: ids.order,
     number: "1001",
     tenant_id: tenantId,
-    source: { type: "cart", cart_id: ids.cart, placed_by: { type: "user", identity_id: ids.user, user_session_id: ids.session } },
+    source: { type: "storefront", cart_id: ids.cart, session_id: ids.session, identity: { type: "existing_confirmed" } },
     identity_id: ids.user,
     line_items: [bookingLine()],
     updated_at: 2,
@@ -170,7 +172,7 @@ function store(options = {}) {
   return initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "en", sessionStorage: visitorStorage(), ...options });
 }
 
-test("Admin resource discovery preserves bounded opaque continuation and ordered filters, and the storefront only reads one resource", async (context) => {
+test("Admin resource discovery preserves bounded opaque continuation and ordered filters, and the storefront finds no offerings or services", async (context) => {
   const cursor = "+/a=".repeat(512);
   const calls = [];
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
@@ -196,7 +198,7 @@ test("Admin resource discovery preserves bounded opaque continuation and ordered
   }
   assert.equal(calls[1].url.searchParams.get("cursor"), cursor);
   const client = storefront();
-  assert.equal("find" in client.eshop.bookingResource, false);
+  assert.equal(typeof client.eshop.bookingResource.find, "function");
   assert.equal("find" in client.eshop.bookingOffering, false);
   assert.equal("find" in client.eshop.bookingService, false);
 });
@@ -438,7 +440,7 @@ test("the booking calendar prices each slot from its item and adds one cart line
   });
 
   const facade = store({ market: "bih" });
-  const scope = { buyer: { type: "user" }, package_id: ids.package };
+  const scope = { buyer: { type: "identity" }, package_id: ids.package };
   await facade.eshop.cart(scope).create({ id: ids.cart });
   const calendar = facade.eshop.bookingCalendar(scope);
   const selected = await calendar.select({ booking_service_id: serviceId, tenant_location_id: locationId });
@@ -556,7 +558,7 @@ test("the booking calendar keeps the company location context of its cart, reads
     throw new Error(`Unexpected request ${url}`);
   });
   const calendar = store().eshop.bookingCalendar({
-    buyer: { type: "company_location", company_location_id: ids.companyLocation, purchase_order_number: null },
+    buyer: { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } },
     package_id: ids.package,
   });
   await calendar.select({ booking_service_id: serviceId, tenant_location_id: locationId });
@@ -618,7 +620,7 @@ test("late availability cannot replace a newer booking service selection in the 
     throw new Error(`Unexpected request ${url}`);
   });
   const facade = store();
-  const calendar = facade.eshop.bookingCalendar({ buyer: { type: "user" }, package_id: ids.package });
+  const calendar = facade.eshop.bookingCalendar({ buyer: { type: "identity" }, package_id: ids.package });
   try {
     const first = calendar.select({ booking_service_id: serviceId, tenant_location_id: locationId });
     await pending;
@@ -744,7 +746,7 @@ test("staff read booking offerings by ids and Tito pages of a service's or a res
   assert.equal(calls.length, 9);
 });
 
-test("a storefront reads several booking offerings, or several resources beside one offering, in one request under its package", async (context) => {
+test("a storefront reads several booking offerings, or several resources beside one offering, in one request under its package, and browses an offering's resources without ids", async (context) => {
   const calls = [];
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ url: new URL(url), method: init.method ?? "GET" });
@@ -753,10 +755,13 @@ test("a storefront reads several booking offerings, or several resources beside 
   const shop = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl });
   assert.deepEqual(await shop.eshop.bookingOffering.findByIds({ ids: [offeringId], package_id: ids.package, include_price: true }), { items: [], cursor: null });
   await shop.eshop.bookingResource.findByIds({ ids: [resourceId], offering_id: offeringId, package_id: ids.package, company_id: ids.company });
+  assert.deepEqual(await shop.eshop.bookingResource.find({ offering_id: offeringId, package_id: ids.package, query: "room", category_id: resourceCategoryId, limit: 20, cursor: "resources:2" }), { items: [], cursor: null });
+  await shop.eshop.bookingResource.find({ offering_id: offeringId, package_id: ids.package });
   assert.deepEqual(calls.map(({ method, url }) => [method, url.pathname, Object.fromEntries(url.searchParams)]), [
     ["GET", "/v1/storefront/booking-offerings", { ids: JSON.stringify([offeringId]), package_id: ids.package, include_price: "true" }],
     ["GET", "/v1/storefront/booking-resources", { ids: JSON.stringify([resourceId]), offering_id: offeringId, package_id: ids.package, company_id: ids.company }],
+    ["GET", "/v1/storefront/booking-resources", { offering_id: offeringId, package_id: ids.package, query: "room", category_id: resourceCategoryId, limit: "20", cursor: "resources:2" }],
+    ["GET", "/v1/storefront/booking-resources", { offering_id: offeringId, package_id: ids.package }],
   ]);
   assert.equal("find" in shop.eshop.bookingOffering, false);
-  assert.equal("find" in shop.eshop.bookingResource, false);
 });

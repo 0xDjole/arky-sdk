@@ -11,10 +11,10 @@ type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 
 export type CheckoutResumeContracts = [
   Assert<Equal<Parameters<Admin["eshop"]["order"]["resumePayment"]>[0], ResumeOrderPaymentParams>>,
-  Assert<Equal<keyof ResumeOrderPaymentParams, "tenant_id" | "order_id">>,
+  Assert<Equal<keyof ResumeOrderPaymentParams, "tenant_id" | "order_id" | "return_url">>,
   Assert<Equal<Awaited<ReturnType<Admin["eshop"]["order"]["resumePayment"]>>, CheckoutPaymentAction>>,
   Assert<Equal<Parameters<Storefront["eshop"]["order"]["resumePayment"]>[0], StorefrontResumeOrderPaymentParams>>,
-  Assert<Equal<keyof StorefrontResumeOrderPaymentParams, "order_id">>,
+  Assert<Equal<keyof StorefrontResumeOrderPaymentParams, "order_id" | "return_url">>,
   Assert<Equal<Awaited<ReturnType<Storefront["eshop"]["order"]["resumePayment"]>>, CheckoutPaymentAction>>,
   Assert<Equal<Awaited<ReturnType<ReturnType<Initialized["eshop"]["checkoutFlow"]>["resumePayment"]>>, ArkyCheckoutState>>,
   Assert<Missing<Admin["eshop"]["cart"], "paymentAction">>,
@@ -22,5 +22,5 @@ export type CheckoutResumeContracts = [
   Assert<Missing<ReturnType<Initialized["eshop"]["cart"]>, "paymentAction">>,
   Assert<Missing<Admin["eshop"], "checkout">>,
   Assert<Missing<Storefront["eshop"], "checkout">>,
-  Assert<Equal<CheckoutPaymentAction["type"], "none" | "stripe_embedded_checkout" | "monri_components">>,
+  Assert<Equal<CheckoutPaymentAction["type"], "none" | "stripe_embedded_checkout" | "monri_components" | "stripe_card_confirmation">>,
 ];

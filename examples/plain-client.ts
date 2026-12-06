@@ -24,7 +24,7 @@ const { items: choices } = await client.eshop.packageItem.findPrices({ package_i
 const [choice] = choices;
 if (choice?.sellable.type !== "product_variant") throw new Error("The product has no price in this package");
 
-const created = await client.eshop.cart.create({ id: crypto.randomUUID(), buyer: { type: "user" }, package_id });
+const created = await client.eshop.cart.create({ id: crypto.randomUUID(), buyer: { type: "identity" }, package_id });
 const cart = await client.eshop.cart.addProduct({
   id: created.cart.id,
   expected_updated_at: created.cart.updated_at,

@@ -75,3 +75,41 @@ test("browser entrypoints load provider scripts only when a checkout is explicit
     });
   }
 });
+
+test("a saved-card confirmation confirms the exact payment with the saved card, and reports completion only once it is confirmed", () => {
+  execFileSync(process.execPath, ["--input-type=module", "-e", `
+    import assert from "node:assert/strict";
+    globalThis.window = {};
+    globalThis.document = {
+      querySelectorAll: () => [],
+      createElement: () => ({ addEventListener() {}, removeEventListener() {} }),
+      head: { appendChild() {} },
+    };
+    const sdk = await import(process.argv[1]);
+    const confirmed = [];
+    window.Stripe = (key) => {
+      assert.equal(key, "pk_test_saved_card");
+      return {
+        confirmCardPayment: async (secret, data) => {
+          confirmed.push([secret, data]);
+          return confirmed.length === 1 ? { paymentIntent: { id: "pi_saved" } } : { error: { message: "Card declined" } };
+        },
+      };
+    };
+    let completed = 0;
+    const action = {
+      type: "stripe_card_confirmation", publishable_key: "pk_test_saved_card",
+      client_secret: "pi_saved_secret_x", stripe_payment_method_id: "pm_saved", runs_on: { type: "provider" },
+    };
+    const mount = await sdk.mountCheckoutAction({ action, element: {}, onComplete: () => { completed += 1; } });
+    assert.equal(mount.type, "stripe_card_confirmation");
+    await mount.confirm();
+    assert.deepEqual(confirmed, [["pi_saved_secret_x", { payment_method: "pm_saved" }]]);
+    assert.equal(completed, 1);
+    await assert.rejects(mount.confirm(), (error) => error.code === "declined");
+    assert.equal(completed, 1);
+  `, new URL("../dist/storefront.js", import.meta.url).href], {
+    timeout: 10_000,
+    stdio: "pipe",
+  });
+});

@@ -1,6 +1,6 @@
 import type { Days, EpochMilliseconds } from "./time";
 import type { Block } from "./block";
-import type { EmailContact, PostalAddress, PostalAddressInput, SortDirection } from "./common";
+import type { EmailContact, OptionalAddress, PostalAddress, PostalAddressInput, SortDirection } from "./common";
 import type { CompanyPermission, PermissionAction } from "./permission";
 import type { IdentityRolesStatus } from "./tenantRole";
 
@@ -57,11 +57,21 @@ export type PaymentTerms =
   | { type: "net"; term: Days };
 
 export type CompanyPaymentPolicy =
-  | { type: "standard_checkout"; billing_address: PostalAddress | null }
+  | { type: "standard_checkout"; billing_address: OptionalAddress }
   | { type: "on_account"; terms: PaymentTerms; billing_address: PostalAddress };
 
 export interface CompanyPurchasingPolicy {
   payment: CompanyPaymentPolicy;
+  allowed_payment_option_ids: string[];
+  purchase_order_number_required: boolean;
+}
+
+export type CompanyPaymentPolicyInput =
+  | { type: "standard_checkout"; billing_address: PostalAddressInput | null }
+  | { type: "on_account"; terms: PaymentTerms; billing_address: PostalAddressInput };
+
+export interface CompanyPurchasingPolicyInput {
+  payment: CompanyPaymentPolicyInput;
   allowed_payment_option_ids: string[];
   purchase_order_number_required: boolean;
 }
@@ -107,6 +117,7 @@ export interface StorefrontCompanyLocation {
   tenant_id: string;
   company_id: string;
   name: string;
+  contact: EmailContact | null;
   shipping_address: PostalAddress | null;
   tax: StorefrontBuyerTax;
   purchasing: CompanyPurchasingPolicy;
@@ -122,6 +133,7 @@ export interface CompanyLocation {
   tenant_id: string;
   company_id: string;
   name: string;
+  contact: EmailContact | null;
   shipping_address: PostalAddress | null;
   tax: BuyerTax;
   purchasing: CompanyPurchasingPolicy;
@@ -251,6 +263,7 @@ export interface CreateCompanyLocationParams {
   id: string;
   company_id: string;
   name: string;
+  contact?: EmailContact | null;
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;
   status: CompanyLocationEditableStatus;
@@ -267,6 +280,7 @@ export interface UpdateCompanyLocationParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   name: string;
+  contact: EmailContact | null;
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;
   status: CompanyLocationEditableStatus;
@@ -303,7 +317,7 @@ export interface SetCompanyPurchasingParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  purchasing: CompanyPurchasingPolicy;
+  purchasing: CompanyPurchasingPolicyInput;
 }
 
 export interface SetCompanyLocationFulfillmentParams {
@@ -363,6 +377,7 @@ export interface StorefrontCreateCompanyLocationParams {
   id: string;
   company_id: string;
   name: string;
+  contact?: EmailContact | null;
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;
   status: CompanyLocationEditableStatus;
@@ -373,6 +388,7 @@ export interface StorefrontUpdateCompanyLocationParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   name: string;
+  contact: EmailContact | null;
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;
   status: CompanyLocationEditableStatus;

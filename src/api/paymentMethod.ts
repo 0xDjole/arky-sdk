@@ -45,7 +45,7 @@ function paymentMethodRoutes<Method, SetupStart>(httpClient: HttpClient, base: s
       requireId(body.id, "payment method");
       return httpClient.post<Method>(`${base}/setup`, {
         id: body.id,
-        owner: body.owner,
+        party: body.party,
         payment_option_id: body.payment_option_id,
         language: body.language,
         terms: body.terms,

@@ -67,22 +67,22 @@ test("a promotion is created under the app-picked id and may target whole catego
     stacking: { type: "continue" },
     priority: 0,
     limit: { type: "limited", max_uses: 100 },
-    user_limit: { type: "limited", max_uses: 1 },
+    buyer_limit: { type: "limited", max_uses: 1 },
     schedule: { type: "scheduled", starts_at: 1_800_000_000_000, ends_at: null },
     status: { type: "active" },
   };
   const { activation: _activation, ...editable } = create;
   await eshop().promotion.create({ tenant_id: tenant, ...create });
-  await eshop().promotion.update({ tenant_id: tenant, ...editable, expected_updated_at: 2, limit: { type: "limited", max_uses: 200 }, user_limit: { type: "unlimited" }, stacking: { type: "stop_after" }, schedule: { type: "always" } });
-  const { id: _id, ...updateBody } = { ...editable, expected_updated_at: 2, limit: { type: "limited", max_uses: 200 }, user_limit: { type: "unlimited" }, stacking: { type: "stop_after" }, schedule: { type: "always" } };
+  await eshop().promotion.update({ tenant_id: tenant, ...editable, expected_updated_at: 2, limit: { type: "limited", max_uses: 200 }, buyer_limit: { type: "unlimited" }, stacking: { type: "stop_after" }, schedule: { type: "always" } });
+  const { id: _id, ...updateBody } = { ...editable, expected_updated_at: 2, limit: { type: "limited", max_uses: 200 }, buyer_limit: { type: "unlimited" }, stacking: { type: "stop_after" }, schedule: { type: "always" } };
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${tenant}/promotions`, create],
     ["PUT", `/v1/tenants/${tenant}/promotions/${id}`, updateBody],
   ]);
   assert.deepEqual(calls[0].body.activation, { type: "codes" });
   assert.equal("activation" in calls[1].body, false);
-  assert.deepEqual(calls[0].body.user_limit, { type: "limited", max_uses: 1 });
-  assert.deepEqual(calls[1].body.user_limit, { type: "unlimited" });
+  assert.deepEqual(calls[0].body.buyer_limit, { type: "limited", max_uses: 1 });
+  assert.deepEqual(calls[1].body.buyer_limit, { type: "unlimited" });
   assert.ok(calls.every((call) => !("max_uses_per_user" in call.body)));
   await assert.rejects(async () => eshop().promotion.create({ tenant_id: tenant, ...create, id: "warm-drinks" }), {
     name: "TypeError",
@@ -105,7 +105,7 @@ test("an item quantity condition sends its target and both bounds, with an open 
     stacking: { type: "stop_after" },
     priority: 0,
     limit: { type: "unlimited" },
-    user_limit: { type: "unlimited" },
+    buyer_limit: { type: "unlimited" },
     schedule: { type: "always" },
     status: { type: "active" },
   };
@@ -127,6 +127,22 @@ test("a promotion code is created under the app-picked id and edited by version"
   assert.equal(calls.length, 2);
 });
 
+test("a batch of promotion codes goes in one call under the promotion, each code with its own app-picked id, and refuses an invented id before sending", async (context) => {
+  const otherCodeId = "6a2e9f14-3c57-4b08-9d61-2f8a4c7e0b93";
+  const codes = [
+    { id: codeId, code: "SPRING-A1", limit: { type: "limited", max_uses: 1 }, status: { type: "active" } },
+    { id: otherCodeId, code: "SPRING-A2", limit: { type: "limited", max_uses: 1 }, status: { type: "active" } },
+  ];
+  const created = codes.map((code) => ({ ...code, tenant_id: tenant, promotion_id: id, uses: 0 }));
+  const calls = recordFetch(context, () => created);
+  assert.deepEqual(await eshop().promotionCode.createBatch({ tenant_id: tenant, promotion_id: id, codes }), created);
+  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
+    ["POST", `/v1/tenants/${tenant}/promotions/${id}/codes/batch`, { codes }],
+  ]);
+  await assert.rejects(async () => eshop().promotionCode.createBatch({ tenant_id: tenant, promotion_id: id, codes: [{ ...codes[0], id: "SPRING-A1" }] }), TypeError);
+  assert.equal(calls.length, 1);
+});
+
 
 test("fixed promotion transports currency alternatives, explicit item scope and the activation it was made with", async (context) => {
   const calls = recordFetch(context, () => ({ id }));
@@ -135,7 +151,7 @@ test("fixed promotion transports currency alternatives, explicit item scope and 
     conditions: [{ type: "minimum_subtotal", amounts: [{ amount: 100, currency: "eur" }, { amount: 200, currency: "bam" }] }],
     effects: [{ type: "item_fixed", id: codeId, target: { type: "product_variants", variant_ids: [codeId] },
       amounts: [{ amount: 10, currency: "eur" }, { amount: 20, currency: "bam" }], scope: { type: "once_per_order" } }],
-    stacking: { type: "continue" }, priority: 1, limit: { type: "unlimited" }, user_limit: { type: "unlimited" },
+    stacking: { type: "continue" }, priority: 1, limit: { type: "unlimited" }, buyer_limit: { type: "unlimited" },
     schedule: { type: "always" }, status: { type: "active" },
   };
   await eshop().promotion.create(params);
@@ -167,7 +183,7 @@ test("a storefront reads a promotion's key and blocks by id with one request and
 
 test("promotion conditions name their lists as identity_ids, market_ids and the like, and promotions and codes are read by ids alone", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
-  const users = { type: "user", identity_ids: ["0e2a4c6e-8b1d-4f3a-9c5e-7d9b1f3a5c7e"] };
+  const users = { type: "identity", identity_ids: ["0e2a4c6e-8b1d-4f3a-9c5e-7d9b1f3a5c7e"] };
   const markets = { type: "market", market_ids: ["1f3b5d7f-9c2e-4a4b-8d6f-8e0a2c4e6a8b"] };
   await eshop().promotion.update({ tenant_id: tenant, id, expected_updated_at: 4, conditions: [users, markets] });
   await eshop().promotion.find({ tenant_id: tenant, ids: [id] });

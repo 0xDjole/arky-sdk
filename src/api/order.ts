@@ -125,7 +125,12 @@ export const createOrderApi = (apiConfig: ApiConfig) => {
       if (typeof params.notify_user !== "boolean") throw new TypeError("Cancellation requires an explicit user email choice");
       return apiConfig.httpClient.post<Order>(
         `${orderPath(params.tenant_id, params.order_id)}/cancel`,
-        { expected_updated_at: params.expected_updated_at, notify_user: params.notify_user, ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}) },
+        {
+          expected_updated_at: params.expected_updated_at,
+          notify_user: params.notify_user,
+          ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
+          fiscal_device_id: params.fiscal_device_id,
+        },
         options,
       );
     },
@@ -141,6 +146,7 @@ export const createOrderApi = (apiConfig: ApiConfig) => {
           notify_user: params.notify_user,
           units: params.units,
           ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
+          fiscal_device_id: params.fiscal_device_id,
         },
         options,
       );
@@ -155,6 +161,7 @@ export const createOrderApi = (apiConfig: ApiConfig) => {
           expected_updated_at: params.expected_updated_at,
           notify_user: params.notify_user,
           ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
+          fiscal_device_id: params.fiscal_device_id,
         },
         options,
       );
@@ -167,6 +174,7 @@ export const createOrderApi = (apiConfig: ApiConfig) => {
           expected_updated_at: params.expected_updated_at,
           starts_at: params.starts_at,
           notify_user: params.notify_user,
+          allow_overbook: params.allow_overbook,
         },
         options,
       );
@@ -182,6 +190,7 @@ export const createOrderApi = (apiConfig: ApiConfig) => {
           expected_updated_at: params.expected_updated_at,
           notify_user: params.notify_user,
           ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
+          fiscal_device_id: params.fiscal_device_id,
         },
         options,
       );
@@ -194,6 +203,7 @@ export const createOrderApi = (apiConfig: ApiConfig) => {
           expected_updated_at: params.expected_updated_at,
           starts_at: params.starts_at,
           notify_user: params.notify_user,
+          allow_overbook: params.allow_overbook,
         },
         options,
       );
@@ -211,7 +221,12 @@ export const createOrderApi = (apiConfig: ApiConfig) => {
       if (typeof params.notify_user !== "boolean") throw new TypeError("A booking change requires an explicit user email choice");
       return apiConfig.httpClient.patch<Order>(
         bookingItemRoot(params.tenant_id, params.order_id, params.order_booking_item_id),
-        { expected_updated_at: params.expected_updated_at, update: params.update, notify_user: params.notify_user },
+        {
+          expected_updated_at: params.expected_updated_at,
+          update: params.update,
+          notify_user: params.notify_user,
+          allow_overbook: params.allow_overbook,
+        },
         options,
       );
     },
@@ -220,7 +235,12 @@ export const createOrderApi = (apiConfig: ApiConfig) => {
       requireId(params.credit_id, "credit");
       return apiConfig.httpClient.post<Order>(
         bookingItemPath(params.tenant_id, params.order_id, params.order_booking_item_id, `add-ons/${segment(params.booked_add_on_id)}/take-off`),
-        { credit_id: params.credit_id, expected_updated_at: params.expected_updated_at, ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}) },
+        {
+          credit_id: params.credit_id,
+          expected_updated_at: params.expected_updated_at,
+          ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
+          fiscal_device_id: params.fiscal_device_id,
+        },
         options,
       );
     },
@@ -281,7 +301,7 @@ export const createOrderApi = (apiConfig: ApiConfig) => {
     resumePayment(params: ResumeOrderPaymentParams, options?: RequestOptions): Promise<CheckoutPaymentAction> {
       return apiConfig.httpClient.post<CheckoutPaymentAction>(
         `${orderPath(params.tenant_id, params.order_id)}/payment-action`,
-        undefined,
+        params.return_url !== undefined ? { return_url: params.return_url } : undefined,
         options,
       );
     },

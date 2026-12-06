@@ -10,6 +10,7 @@ import type {
   FindStorefrontCartOffersParams,
   StorefrontUpdateCartParams,
 } from "../types/cart";
+import type { BookingLineSession } from "../types/order";
 import type { PackagePriceRef } from "../types/package";
 import { requireId } from "./ids";
 
@@ -97,6 +98,15 @@ export function storefrontCartProduct(item: CartProductLineItemInput): CartProdu
   };
 }
 
+export function copyBookingLineSession(session: BookingLineSession): BookingLineSession {
+  if (session.type === "none") return { type: "none" };
+  return {
+    type: "package_session",
+    package_member_id: session.package_member_id,
+    package_item_id: session.package_item_id,
+  };
+}
+
 export function storefrontCartBooking(item: CartBookingLineItemInput): CartBookingLineItemInput {
   requireId(item.id, "cart line");
   return {
@@ -109,14 +119,7 @@ export function storefrontCartBooking(item: CartBookingLineItemInput): CartBooki
     capacity_units: item.capacity_units,
     price: copyPackagePriceRef(item.price),
     ...(item.form_submission_id !== undefined ? { form_submission_id: item.form_submission_id } : {}),
-    ...(item.session !== undefined && item.session !== null
-      ? {
-          session: {
-            package_member_id: item.session.package_member_id,
-            package_item_id: item.session.package_item_id,
-          },
-        }
-      : {}),
+    ...(item.session !== undefined ? { session: copyBookingLineSession(item.session) } : {}),
   };
 }
 
@@ -125,6 +128,9 @@ export function storefrontCartPackage(item: CartPackageLineItemInput): CartPacka
   return {
     id: item.id,
     package_id: item.package_id,
+    target: item.target.type === "tenant_plan"
+      ? { type: "tenant_plan", target_tenant_id: requireId(item.target.target_tenant_id, "target tenant") }
+      : { type: "commerce" },
     quantity: item.quantity,
     choices: item.choices.map(({ package_item_id, variant_id }) => ({ package_item_id, variant_id })),
     start: item.start,

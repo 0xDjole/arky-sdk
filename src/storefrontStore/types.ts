@@ -1,4 +1,4 @@
-import type { OrderContactName } from "../types/order";
+import type { ContactName } from "../types/common";
 import type { EpochMilliseconds } from "../types/time";
 import type { StorefrontOptions } from "../index";
 import type { ArkyErrorInfo } from "../types/apiError";
@@ -7,7 +7,6 @@ import type {
   CartBookingLineAddOnInput,
   CartBookingLineItemInput,
   CartBuyer,
-  CartPlaceOfSale,
   CartDeliveryDestination,
   CartDeliveryGroup,
   CartPackageDeliveries,
@@ -21,7 +20,7 @@ import type {
 } from "../types/cart";
 import type { PackagePriceRef, StorefrontPackageItemPrice, StorefrontPrice } from "../types/package";
 import type { BookingLineSession } from "../types/order";
-import type { EmailContact, PostalAddress } from "../types/common";
+import type { EmailContact, PlaceOfSale, PostalAddress } from "../types/common";
 import type { CheckoutPaymentAction, StorefrontPayment, StorefrontPaymentMethodSetupStart } from "../types/payment";
 import type { PaymentOutcome } from "../utils/paymentOutcome";
 import type { AvailabilityResponse, StorefrontBookingService } from "../types/product";
@@ -42,7 +41,7 @@ export interface ArkyCartStatus {
 
 export interface ArkyCartCreateParams {
   id?: string;
-  place_of_sale?: CartPlaceOfSale;
+  place_of_sale?: PlaceOfSale;
 }
 
 export type ArkyAddProductParams = Omit<CartProductLineItemInput, "id"> & { id?: string };
@@ -67,6 +66,7 @@ export interface ArkySetDeliveryGroupsParams {
 export interface ArkyShipToParams {
   destination: CartDeliveryDestination;
   contact_email?: string;
+  contact_phone?: string;
 }
 
 export interface ArkySetBillingAddressParams {
@@ -78,7 +78,7 @@ export interface ArkySetBuyerParams {
 }
 
 export interface ArkySetPlaceOfSaleParams {
-  place_of_sale: CartPlaceOfSale;
+  place_of_sale: PlaceOfSale;
 }
 
 export interface ArkySetPromotionCodesParams {
@@ -99,13 +99,15 @@ export interface ArkyQuoteFutureDeliveriesParams {
 
 export interface ArkyCartQuoteParams {
   contact_email?: string;
+  contact_phone?: string;
 }
 
 export interface ArkyCartCheckoutParams {
   order_token?: string;
   order_id?: string;
   contact_email: EmailContact | null;
-  contact_name?: OrderContactName | null;
+  contact_phone?: string | null;
+  contact_name?: ContactName;
   payment: CheckoutPaymentChoice;
   clear_after_checkout?: boolean;
 }
@@ -137,7 +139,8 @@ export interface ArkyCheckoutState {
   cart: StorefrontCart | null;
   quote: StorefrontCartQuote | null;
   contact_email: EmailContact | null;
-  contact_name: OrderContactName | null;
+  contact_phone: string | null;
+  contact_name: ContactName;
   destination: CartDeliveryDestination | null;
   billing_address: PostalAddress | null;
   payment_option_id: string | null;
@@ -149,8 +152,9 @@ export interface ArkyCheckoutState {
 }
 
 export interface ArkySetContactParams {
-  contact_email: EmailContact;
-  contact_name?: OrderContactName | null;
+  contact_email: EmailContact | null;
+  contact_phone?: string | null;
+  contact_name?: ContactName;
 }
 
 export interface ArkyCheckoutShipToParams {
@@ -255,6 +259,6 @@ export interface ArkyAddSlotToCartParams {
   id?: string;
   capacity_units?: number;
   form_submission_id?: string | null;
-  session?: BookingLineSession | null;
+  session?: BookingLineSession;
   add_ons?: CartBookingLineAddOnInput[];
 }

@@ -13,8 +13,8 @@ const filters: FindCategoriesParams = { tenant_id, status: "active", sort_field:
 const list: Promise<{ items: Category[]; cursor: string | null }> = admin.category.find(filters);
 const children: Promise<{ items: Category[]; cursor: string | null }> = admin.category.findChildren({ tenant_id, id: "parent", limit: 20, cursor: null });
 const publicChildren: Promise<{ items: Category[]; cursor: string | null }> = storefront.category.findChildren({ id: "parent", cursor: null });
-const bySlug: Promise<Category> = storefront.category.get({ slug: "topics", type: "tenant_product" });
-const byKey: Promise<Category> = storefront.category.getByKey({ key: "topics", type: "tenant_product" });
+const bySlug: Promise<Category> = storefront.category.get({ slug: "topics", type: "product" });
+const byKey: Promise<Category> = storefront.category.getByKey({ key: "topics", type: "product" });
 const status: CategoryStatus = { type: "draft" };
 const write: UpdateCategoryParams = { tenant_id, id: "category", expected_updated_at: epochMilliseconds(1), status: { type: "draft" } };
 void [list, children, publicChildren, bySlug, byKey, status, write];

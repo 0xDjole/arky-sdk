@@ -2,6 +2,7 @@ import type { ApiConfig } from "../services/clientTypes";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
+  CreatePromotionCodeBatchParams,
   CreatePromotionCodeParams,
   CreatePromotionParams,
   DeletePromotionCodeParams,
@@ -83,6 +84,15 @@ export const createPromotionCodeApi = (apiConfig: ApiConfig) => ({
     requireId(params.id, "promotion code");
     const { tenant_id, ...body } = params;
     return apiConfig.httpClient.post<PromotionCode>(tenantPath(tenant_id, "promotion-codes"), body, options);
+  },
+
+  createBatch(params: CreatePromotionCodeBatchParams, options?: RequestOptions): Promise<PromotionCode[]> {
+    for (const code of params.codes) requireId(code.id, "promotion code");
+    return apiConfig.httpClient.post<PromotionCode[]>(
+      `${tenantRecordPath(params.tenant_id, "promotions", params.promotion_id)}/codes/batch`,
+      { codes: params.codes },
+      options,
+    );
   },
 
   update(params: UpdatePromotionCodeParams, options?: RequestOptions): Promise<PromotionCode> {

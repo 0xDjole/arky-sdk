@@ -25,7 +25,7 @@ test('Identity discovery retains combined predicates, native ordering and empty-
   assert.deepEqual(await api.find({ tenant_id: TENANT_ID, ...filters, cursor: first.cursor }), { items: [], cursor: null });
   assert.equal(calls[1].url.searchParams.get('cursor'), first.cursor);
   for (const call of calls) {
-    assert.equal(call.url.pathname, `/v1/tenants/${TENANT_ID}/users`);
+    assert.equal(call.url.pathname, `/v1/tenants/${TENANT_ID}/identities`);
     assert.equal(call.url.searchParams.has('tenant_id'), false);
     assert.equal(call.method, 'GET');
     assert.equal(call.body, undefined);
@@ -58,7 +58,7 @@ test('Identity exact-ID batches preserve request order without adding discovery 
   });
   const api = createAdmin({ apiUrl: 'https://users.test', apiToken: 'arky_api_ttttttttttttttttttttttttttttttttttttttttttA' }).identities;
   assert.deepEqual(await api.find({ tenant_id: TENANT_ID, ids: [SECOND_ID, FIRST_ID] }), response);
-  assert.equal(request.pathname, `/v1/tenants/${TENANT_ID}/users`);
+  assert.equal(request.pathname, `/v1/tenants/${TENANT_ID}/identities`);
   assert.deepEqual(JSON.parse(request.searchParams.get('ids')), [SECOND_ID, FIRST_ID]);
   for (const field of ['tenant_id', 'query', 'sort_field', 'limit', 'cursor']) assert.equal(request.searchParams.has(field), false);
 });

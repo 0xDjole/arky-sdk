@@ -8,7 +8,7 @@ const logoutStorageKey = `arky_admin_session:${logoutBaseUrl}`;
 const loginSessionId = "5f3c9a21-7e46-4b08-9d2c-1a6e8b4f0c37";
 const laterSessionId = "8d1b6f47-2a93-4c05-b7e8-4f0a2c9d6e13";
 const loginTenantId = "2b7d4e90-6c15-4a38-8f2e-9d1c5b7a3e64";
-const loginNetworkId = "4e8a1c37-9b25-4d60-a3f7-1c5e9b2d7f48";
+const loginNetworkTenantId = "4e8a1c37-9b25-4d60-a3f7-1c5e9b2d7f48";
 const loginIdentityId = "0f4c7a29-5e13-4d86-b2a7-6c9e1f3d5b80";
 
 function installWindow(context) {
@@ -29,7 +29,7 @@ function installWindow(context) {
 
 function storedLogin(overrides = {}) {
   return {
-    id: loginSessionId,
+    id: loginSessionId, identity_id: loginIdentityId,
     access_token: "access-current", refresh_token: "refresh-current",
     signed_in_with: { type: "email", email: "operator@example.test" }, ...overrides,
   };
@@ -37,7 +37,7 @@ function storedLogin(overrides = {}) {
 
 function issuedCredentials(overrides = {}) {
   const { signed_in_with: _signedInWith, ...login } = storedLogin(overrides);
-  return { ...login, identity_id: loginIdentityId, access_expires_at: Date.now() + 600_000, refresh_expires_at: Date.now() + 3_600_000, authenticated_at: 1, created_at: 1, updated_at: 2 };
+  return { ...login, access_expires_at: Date.now() + 600_000, refresh_expires_at: Date.now() + 3_600_000, authenticated_at: 1, created_at: 1, updated_at: 2 };
 }
 
 function signedIn(token) {
@@ -78,7 +78,7 @@ test("own credential lists forward bounded pages and preserve tagged statuses wi
     const next = await api.find({ limit: 1, cursor: first.cursor });
     assert.equal(calls.length, count + 2);
     assert.equal(next.cursor, null);
-    assert.equal(calls[count].url.pathname, `/v1/members/me/${path}`);
+    assert.equal(calls[count].url.pathname, `/v1/identities/me/${path}`);
     assert.equal(calls[count].headers.get("X-Trace-Id"), "credential-page");
     assert.deepEqual(Object.fromEntries(calls[count + 1].url.searchParams), { limit: "1", cursor });
     await api.find();
@@ -93,7 +93,7 @@ test("an API token is made under the app's id with its scope, shown once, revoke
   const value = `arky_api_${"V".repeat(42)}A`;
   const token = {
     id: tokenId, identity_id: loginIdentityId, name: "CI",
-    token_hint: value.slice(0, 16), scope: { type: "network", network_id: loginNetworkId, tenants: { type: "ids", tenant_ids: [tenantId] } },
+    token_hint: value.slice(0, 16), scope: { type: "tenant", tenant_id: loginNetworkTenantId, standard_tenants: { type: "ids", tenant_ids: [tenantId] } },
     expiry: { type: "never" }, status: { type: "active" }, created_at: 1, updated_at: 1,
   };
   const revoked = { ...token, status: { type: "revoked", at: 2 }, updated_at: 2 };
@@ -113,10 +113,10 @@ test("an API token is made under the app's id with its scope, shown once, revoke
   assert.deepEqual(await api.revoke({ id: tokenId, expected_updated_at: 1 }), revoked);
   assert.deepEqual(await api.delete({ id: tokenId, expected_updated_at: 2 }), { deleted: true });
   assert.deepEqual(calls, [
-    { method: "POST", path: "/v1/members/me/tokens", query: {}, body: request },
-    { method: "POST", path: "/v1/members/me/tokens", query: {}, body: request },
-    { method: "POST", path: `/v1/members/me/tokens/${tokenId}/revoke`, query: {}, body: { expected_updated_at: 1 } },
-    { method: "DELETE", path: `/v1/members/me/tokens/${tokenId}`, query: { expected_updated_at: "2" }, body: null },
+    { method: "POST", path: "/v1/identities/me/tokens", query: {}, body: request },
+    { method: "POST", path: "/v1/identities/me/tokens", query: {}, body: request },
+    { method: "POST", path: `/v1/identities/me/tokens/${tokenId}/revoke`, query: {}, body: { expected_updated_at: 1 } },
+    { method: "DELETE", path: `/v1/identities/me/tokens/${tokenId}`, query: { expected_updated_at: "2" }, body: null },
   ]);
   for (const invented of [undefined, "ci-token", tokenId.toUpperCase()]) {
     await assert.rejects(async () => api.create({ ...request, id: invented }), { name: "TypeError", message: /id must be a canonical UUID/ });
@@ -132,7 +132,7 @@ test("an admin client given an API token sends it as the Bearer credential and n
   const calls = recordFetch(context, () => [401, { message: "API token is revoked", error: "GENERAL.UNAUTHENTICATED", status_code: 401, validation_errors: [] }]);
   const admin = createAdmin({ apiUrl: "https://credentials.test", apiToken: ` ${token}\n` });
   await assert.rejects(admin.me.getMe(), { statusCode: 401, code: "GENERAL.UNAUTHENTICATED" });
-  assert.deepEqual(calls, [{ url: "https://credentials.test/v1/members/me", method: "GET", authorization: `Bearer ${token}`, body: undefined }]);
+  assert.deepEqual(calls, [{ url: "https://credentials.test/v1/identities/me", method: "GET", authorization: `Bearer ${token}`, body: undefined }]);
   for (const refused of ["", "   ", "arky_api_ one", "arky_api_\ttwo"]) {
     assert.throws(() => createAdmin({ apiUrl: "https://credentials.test", apiToken: refused }), { name: "TypeError", message: "A valid Arky API token is required" });
   }
@@ -146,8 +146,8 @@ test("Admin logout revokes the exact persisted server Session with its current a
   await admin.auth.verify({ scope: { type: "tenant", tenant_id: loginTenantId }, session_id: loginSessionId, code: "123456" });
   const persisted = JSON.parse(storage.getItem(logoutStorageKey));
   assert.equal(persisted.id, loginSessionId);
-  assert.deepEqual(Object.keys(persisted).sort(), ["access_token", "id", "refresh_token"]);
-  assert.deepEqual(admin.session, { id: loginSessionId, signed_in_with: undefined });
+  assert.deepEqual(Object.keys(persisted).sort(), ["access_token", "id", "identity_id", "refresh_token"]);
+  assert.deepEqual(admin.session, { id: loginSessionId, identity_id: loginIdentityId, signed_in_with: undefined });
 
   assert.deepEqual(await admin.logout(), { type: "revoked", session_id: loginSessionId });
   assert.deepEqual(calls.slice(1), [{
@@ -242,7 +242,7 @@ test("a later login survives the completion of an earlier logout", async (contex
   assert.equal(calls.length, 1);
   assert.equal(calls[0].authorization, "Bearer access-current");
   assert.deepEqual(JSON.parse(storage.getItem(logoutStorageKey)), laterLogin);
-  assert.deepEqual(admin.session, { id: laterSessionId, signed_in_with: { type: "email", email: "operator@example.test" } });
+  assert.deepEqual(admin.session, { id: laterSessionId, identity_id: loginIdentityId, signed_in_with: { type: "email", email: "operator@example.test" } });
 });
 
 
@@ -271,7 +271,7 @@ test("ending one of the identity's own sessions answers that session as Arky rev
   const admin = createAdmin({ apiUrl: logoutBaseUrl });
   assert.deepEqual(await admin.me.session.revoke({ id: laterSessionId }), ended);
   assert.deepEqual(calls, [{
-    url: `${logoutBaseUrl}/v1/members/me/sessions/${laterSessionId}`, method: "DELETE",
+    url: `${logoutBaseUrl}/v1/identities/me/sessions/${laterSessionId}`, method: "DELETE",
     authorization: "Bearer access-current", body: undefined,
   }]);
   assert.equal(admin.session.id, loginSessionId);
@@ -282,7 +282,7 @@ test("account deletion returns the accepted deleting identity", async (context) 
   const identity = {
     id: loginIdentityId,
     key: { type: "none" },
-    type: { type: "network", network_id: loginNetworkId, addresses: [], categories: [] },
+    type: { type: "tenant", tenant_id: loginNetworkTenantId, addresses: [], categories: [] },
     status: { type: "deleting" },
     channels: [{ type: "email", email: "operator@example.test", language: "en", since: 1, last_used_at: 1 }],
     pin: { type: "set", since: 1 },
@@ -292,7 +292,7 @@ test("account deletion returns the accepted deleting identity", async (context) 
   };
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? [202, identity] : [200, signedIn(issuedCredentials())]);
   const admin = createAdmin({ apiUrl: logoutBaseUrl });
-  await admin.auth.verify({ scope: { type: "network", network_id: loginNetworkId }, session_id: loginSessionId, code: "123456" });
+  await admin.auth.verify({ scope: { type: "tenant", tenant_id: loginNetworkTenantId }, session_id: loginSessionId, code: "123456" });
   assert.deepEqual(await admin.me.delete(), identity);
-  assert.deepEqual(calls.at(-1), { url: `${logoutBaseUrl}/v1/members/me`, method: "DELETE", authorization: "Bearer access-current", body: undefined });
+  assert.deepEqual(calls.at(-1), { url: `${logoutBaseUrl}/v1/identities/me`, method: "DELETE", authorization: "Bearer access-current", body: undefined });
 });

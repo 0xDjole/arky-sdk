@@ -2,6 +2,7 @@ import type { EpochMilliseconds } from "../types/time";
 import type { Coordinates } from "../types/common";
 import type { Form, FormAnswer, FormAnswerErrorCode, FormAnswerInput, FormQuestion, FormValue, FormValues } from "../types/forms";
 import { FormAnswerError } from "../types/forms";
+import { isE164Number } from "./phone";
 
 function questionError(question: FormQuestion, code: FormAnswerErrorCode, message: string): FormAnswerError {
   return new FormAnswerError(code, question.key, `Invalid value for form question '${question.key}': ${message}`);
@@ -65,6 +66,9 @@ function answerFor(question: FormQuestion, value: FormValue): FormAnswerInput {
     case "email":
       if (typeof value !== "string") throw questionError(question, "invalid", "expected email");
       return { ...base, type: "email", value };
+    case "phone":
+      if (!isE164Number(value)) throw questionError(question, "invalid", "expected a phone number in international format");
+      return { ...base, type: "phone", value };
     case "number": {
       if (typeof value !== "number" || !Number.isFinite(value)) throw questionError(question, "invalid", "expected a finite number");
       if (question.min !== null && value < question.min) throw questionError(question, "too_small", `must be at least ${question.min}`);

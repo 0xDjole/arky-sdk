@@ -6,11 +6,18 @@ import type { PhoneNumberSetup } from "./phoneNumber";
 
 export type ProviderStatus = "active" | "disabled";
 
-export type ProviderLogin = { type: "tenant"; provider_id: string } | { type: "network"; provider_id: string };
-
 export interface TenantProviderEmailAddress {
   id: string;
   email: string;
+}
+
+export type StandardAddresses = { type: "off" } | { type: "domain"; domain: string };
+
+export interface SetResendStandardAddressesParams {
+  tenant_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  standard_addresses: StandardAddresses;
 }
 
 export type StripeSecretKeyType = "standard" | "restricted";
@@ -55,9 +62,19 @@ export type CroatiaCertificate =
   | { type: "readable"; oib: string; expires_at: EpochMilliseconds }
   | { type: "unreadable" };
 
+export type PushCredentials =
+  | { type: "expo"; access_token: string }
+  | { type: "fcm"; project_id: string; service_account: string }
+  | { type: "web_push"; public_key: string; private_key: string; subject: string };
+
+export type PushConnection =
+  | { type: "expo" }
+  | { type: "fcm"; project_id: string }
+  | { type: "web_push"; public_key: string; subject: string };
+
 export type TenantProviderType =
-  | { type: "resend"; webhook_id: string; addresses: TenantProviderEmailAddress[] }
-  | { type: "network_resend"; provider_id: string; addresses: TenantProviderEmailAddress[] }
+  | { type: "resend"; webhook_id: string; addresses: TenantProviderEmailAddress[]; standard_addresses: StandardAddresses }
+  | { type: "parent_resend"; provider_id: string; addresses: TenantProviderEmailAddress[] }
   | ({ type: "stripe" } & TenantStripeLogin)
   | { type: "monri"; environment: MonriEnvironment }
   | { type: "arky_resend"; addresses: TenantProviderEmailAddress[] }
@@ -75,7 +92,15 @@ export type TenantProviderType =
   | { type: "ofs_cloud" }
   | { type: "arky_ofs_cloud" }
   | { type: "anthropic" }
-  | { type: "arky_anthropic" };
+  | { type: "arky_anthropic" }
+  | { type: "whats_app"; phone_number_id: string; callback_url: string; verify_token: string }
+  | { type: "arky_whats_app" }
+  | { type: "viber"; sender: string }
+  | { type: "arky_viber" }
+  | { type: "push"; app_key: string; connection: PushConnection }
+  | { type: "arky_push"; app_key: string }
+  | { type: "turnstile"; site_key: string }
+  | { type: "arky_turnstile"; site_key: string };
 
 export interface TenantProvider {
   id: string;
@@ -94,11 +119,11 @@ export interface TenantProviderLogin {
   status: ProviderStatus;
 }
 
-export type TenantNetworkLoginType = "resend" | "twilio" | "whats_app" | "viber" | "eleven_labs" | "anthropic";
+export type TenantParentLoginType = "resend" | "twilio" | "whats_app" | "viber" | "eleven_labs" | "anthropic" | "turnstile" | "push";
 
-export interface TenantNetworkLogin {
+export interface TenantParentLogin {
   id: string;
-  type: TenantNetworkLoginType;
+  type: TenantParentLoginType;
   status: ProviderStatus;
 }
 
@@ -108,7 +133,7 @@ export interface FindTenantProviderLoginsParams {
   cursor?: string | null;
 }
 
-export interface FindTenantNetworkLoginsParams {
+export interface FindTenantParentLoginsParams {
   tenant_id: string;
 }
 
@@ -349,6 +374,87 @@ export interface ConnectAnthropicTenantProviderParams {
 export interface ConnectArkyAnthropicTenantProviderParams {
   tenant_id: string;
   id: string;
+}
+
+export interface ConnectWhatsAppTenantProviderParams {
+  tenant_id: string;
+  id: string;
+  phone_number_id: string;
+  access_token: string;
+  webhook_secret: string;
+}
+
+export interface ConnectArkyWhatsAppTenantProviderParams {
+  tenant_id: string;
+  id: string;
+}
+
+export interface ConnectViberTenantProviderParams {
+  tenant_id: string;
+  id: string;
+  sender: string;
+  api_key: string;
+  webhook_secret: string;
+}
+
+export interface ConnectArkyViberTenantProviderParams {
+  tenant_id: string;
+  id: string;
+}
+
+export interface ConnectPushTenantProviderParams {
+  tenant_id: string;
+  id: string;
+  app_key: string;
+  credentials: PushCredentials;
+}
+
+export interface ConnectArkyPushTenantProviderParams {
+  tenant_id: string;
+  id: string;
+  app_key: string;
+}
+
+export interface ReplacePushKeysParams {
+  tenant_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  credentials: PushCredentials;
+}
+
+export interface ConnectTurnstileTenantProviderParams {
+  tenant_id: string;
+  id: string;
+  site_key: string;
+  secret_key: string;
+}
+
+export interface ConnectArkyTurnstileTenantProviderParams {
+  tenant_id: string;
+  id: string;
+}
+
+export interface ReplaceWhatsAppKeysParams {
+  tenant_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  access_token: string;
+  webhook_secret: string;
+}
+
+export interface ReplaceViberKeysParams {
+  tenant_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  api_key: string;
+  webhook_secret: string;
+}
+
+export interface ReplaceTurnstileKeyParams {
+  tenant_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  secret_key: string;
 }
 
 export interface ReplaceAnthropicKeyParams {

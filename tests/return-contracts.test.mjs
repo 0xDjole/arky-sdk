@@ -44,6 +44,20 @@ test("a buyer's return is created under the app-picked id and read through store
   assert.ok(calls.every((call) => call.headers.get("authorization") === `Bearer ${visitorToken}` && (call.headers.get("x-arky-tenant-id") === storefrontIdentity.tenantId && call.headers.get("x-arky-sales-channel-id") === storefrontIdentity.salesChannelId)));
 });
 
+test("a buyer cancels a return or adds its parcel trackings with the exact version, through storefront routes only", async (context) => {
+  const retained = { id: returnId, status: { type: "requested", destination: { type: "undecided" } }, updated_at: 7 };
+  const calls = recordFetch(context, () => retained);
+  const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  const trackings = [{ carrier: "DHL", number: "JD0123", url: null }];
+  assert.deepEqual(await store.eshop.return.cancel({ id: returnId, expected_updated_at: 5 }), retained);
+  assert.deepEqual(await store.eshop.return.updateTrackings({ id: "return/one", expected_updated_at: 6, trackings }), retained);
+  assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.body]), [
+    ["POST", `/v1/storefront/returns/${returnId}/cancel`, {}, { expected_updated_at: 5 }],
+    ["POST", "/v1/storefront/returns/return%2Fone/trackings", {}, { expected_updated_at: 6, trackings }],
+  ]);
+  assert.ok(calls.every((call) => call.headers.get("authorization") === `Bearer ${visitorToken}`));
+});
+
 test("return discovery carries every filter and keeps the empty continuation", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: "next" }));
   const api = returns();

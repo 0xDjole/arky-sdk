@@ -49,6 +49,8 @@ export interface Coordinates {
   lon: number;
 }
 
+export type GeoLocationValue = { type: "none" } | { type: "coordinates"; latitude: number; longitude: number };
+
 export type Schedule =
   | { type: "always" }
   | { type: "scheduled"; starts_at: EpochMilliseconds; ends_at: EpochMilliseconds | null };
@@ -114,8 +116,12 @@ export type Actor =
   | { type: "assistant"; conversation_message_id: string }
   | { type: "arky" };
 
+export type PlaceOfSale =
+  | { type: "none" }
+  | { type: "tenant_location"; tenant_location_id: string };
+
 export type CommerceParty =
-  | { type: "user"; identity_id: string }
+  | { type: "identity"; identity_id: string }
   | { type: "company"; company_id: string }
   | { type: "company_location"; company_location_id: string };
 
@@ -128,9 +134,28 @@ export type CompanyPartyQuery =
   | { company_id?: string; company_location_id?: never }
   | { company_id?: never; company_location_id?: string };
 
-export type UserAuthenticationSnapshot =
-  | { type: "tenant_anonymous_user" }
-  | { type: "tenant_user"; authenticated_at: EpochMilliseconds };
+export type SessionAuthentication = { type: "anonymous" } | { type: "signed_in"; at: EpochMilliseconds };
+
+export type Acting = { type: "self_only" } | { type: "delegate"; delegate_identity_id: string };
+
+export type ContactName = { type: "none" } | { type: "name"; first_name: string; last_name: string };
+
+export type OptionalEmailContact = { type: "none" } | { type: "email"; email: string; language: string };
+
+export type OptionalAddress = { type: "none" } | { type: "address"; address: PostalAddress };
+
+export type PurchaseOrder = { type: "none" } | { type: "number"; number: string };
+
+export type AgeRuleDelegateOverride = "allowed" | "forbidden";
+
+export type AgeBounds =
+  | { type: "min"; min: number }
+  | { type: "max"; max: number }
+  | { type: "between"; min: number; max: number };
+
+export type AgeRule =
+  | { type: "none" }
+  | { type: "years"; bounds: AgeBounds; delegate_override: AgeRuleDelegateOverride };
 
 export interface ProviderOperationClaim {
   id: string;

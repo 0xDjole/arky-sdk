@@ -18,7 +18,7 @@ import {
 const baseUrl = "https://user-contracts.test";
 const tenantId = ids.tenant;
 const identityId = ids.user;
-const base = `/v1/tenants/${tenantId}/users/${identityId}`;
+const base = `/v1/tenants/${tenantId}/identities/${identityId}`;
 
 function admin() {
   return createAdmin({ apiUrl: baseUrl, apiToken: `arky_api_${"t".repeat(43)}` });
@@ -33,8 +33,8 @@ test("the Admin identity list reads the holders of one contact email or number a
   await admin().identities.find({ tenant_id: tenantId, contact_email: "ana@example.test", limit: 10, cursor: "next" });
   await admin().identities.find({ tenant_id: tenantId, contact_number: "+38761222333" });
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
-    ["GET", `/v1/tenants/${tenantId}/users`, { contact_email: "ana@example.test", limit: "10", cursor: "next" }],
-    ["GET", `/v1/tenants/${tenantId}/users`, { contact_number: "+38761222333" }],
+    ["GET", `/v1/tenants/${tenantId}/identities`, { contact_email: "ana@example.test", limit: "10", cursor: "next" }],
+    ["GET", `/v1/tenants/${tenantId}/identities`, { contact_number: "+38761222333" }],
   ]);
 });
 
@@ -48,17 +48,17 @@ test("Admin identity commands create under the app's id, update and merge by ver
   await identities.addChannel({ tenant_id: tenantId, identity_id: identityId, expected_updated_at: 3, channel: { type: "phone", number: "+38761222333", language: "bs" } });
   await identities.removeChannel({ tenant_id: tenantId, identity_id: identityId, expected_updated_at: 5, channel: { type: "phone", number: "+38761222333" } });
   await identities.erase({ tenant_id: tenantId, id: identityId, expected_updated_at: 6 });
-  await identities.merge({ tenant_id: tenantId, id: identityId, target_identity_id: ids.otherUser, expected_updated_at: 7 });
+  await identities.merge({ tenant_id: tenantId, id: identityId, source_identity_id: ids.otherUser, expected_updated_at: 7 });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/tenants/${tenantId}/users`, { id: identityId, blocks, channels }],
+    ["POST", `/v1/tenants/${tenantId}/identities`, { id: identityId, blocks, channels }],
     ["PATCH", base, { expected_updated_at: 2, blocks }],
     ["POST", `${base}/channels`, { expected_updated_at: 3, contact: { type: "phone", number: "+38761222333", language: "bs" } }],
     ["POST", `${base}/channels/remove`, { expected_updated_at: 5, address: { type: "phone", number: "+38761222333" } }],
     ["POST", `${base}/erase`, { expected_updated_at: 6 }],
-    ["POST", `${base}/merge`, { target_identity_id: ids.otherUser, expected_updated_at: 7 }],
+    ["POST", `${base}/merge`, { source_identity_id: ids.otherUser, expected_updated_at: 7 }],
   ]);
   await assert.rejects(async () => identities.create({ tenant_id: tenantId, id: "ana", blocks }), TypeError);
-  await assert.rejects(async () => identities.merge({ tenant_id: tenantId, id: identityId, target_identity_id: "other", expected_updated_at: 7 }), TypeError);
+  await assert.rejects(async () => identities.merge({ tenant_id: tenantId, id: identityId, source_identity_id: "other", expected_updated_at: 7 }), TypeError);
   assert.equal(calls.length, 6);
   for (const removed of ["updateChannel", "addGuardian", "inviteContact", "addContact", "findInvites"]) assert.equal(removed in identities, false, removed);
 });
@@ -70,7 +70,7 @@ test("a signed-in identity proves a new channel and the storefront keeps the ide
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/auth/channels/code") return { channel: { type: "email", email: added.email }, code_expires_at: 900 };
     if (call.path === "/v1/auth/channels/verify") return me.session;
-    if (call.path === "/v1/storefront/user/me") return me;
+    if (call.path === "/v1/storefront/identities/me") return me;
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
   const client = storefront(signedInStorage());
@@ -81,7 +81,20 @@ test("a signed-in identity proves a new channel and the storefront keeps the ide
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", "/v1/auth/channels/code", { channel: added }],
     ["POST", "/v1/auth/channels/verify", { channel: { type: "email", email: added.email }, code: "123456" }],
-    ["GET", "/v1/storefront/user/me", null],
+    ["GET", "/v1/storefront/identities/me", null],
+  ]);
+});
+
+test("a signed-in identity saves its declared birth date with its profile", async (context) => {
+  const me = signedInMe(identityId, ids.session);
+  const calls = recordFetch(context, (call) => {
+    if (call.method === "PATCH" && call.path === "/v1/storefront/identities/me") return me;
+    return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
+  });
+  const client = storefront(signedInStorage());
+  await client.user.updateMe({ expected_updated_at: 5, birth_date: "1990-04-12" });
+  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
+    ["PATCH", "/v1/storefront/identities/me", { expected_updated_at: 5, birth_date: "1990-04-12" }],
   ]);
 });
 
@@ -90,7 +103,7 @@ test("removing another channel posts it to the shared auth route and the storefr
   const me = signedInMe(identityId, ids.session);
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/auth/channels/remove") return me.session;
-    if (call.path === "/v1/storefront/user/me") return me;
+    if (call.path === "/v1/storefront/identities/me") return me;
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
   const client = storefront(signedInStorage());
@@ -100,7 +113,7 @@ test("removing another channel posts it to the shared auth route and the storefr
   assert.deepEqual(client.session.identity.channels, me.user.channels);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", "/v1/auth/channels/remove", { channel: removed }],
-    ["GET", "/v1/storefront/user/me", null],
+    ["GET", "/v1/storefront/identities/me", null],
   ]);
 });
 
@@ -130,8 +143,8 @@ test("a visitor cannot change channels, and a signed-in user unsubscribes and re
   await client.user.unsubscribe({ channel: { type: "email", email: signedInEmail } });
   await client.user.resubscribe({ channel: { type: "email", email: signedInEmail } });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", "/v1/storefront/user/me/contacts/unsubscribe", { address: { type: "email", email: signedInEmail } }],
-    ["POST", "/v1/storefront/user/me/contacts/resubscribe", { address: { type: "email", email: signedInEmail } }],
+    ["POST", "/v1/storefront/identities/me/contacts/unsubscribe", { address: { type: "email", email: signedInEmail } }],
+    ["POST", "/v1/storefront/identities/me/contacts/resubscribe", { address: { type: "email", email: signedInEmail } }],
   ]);
   assert.equal("updateChannel" in client.user, false);
 });

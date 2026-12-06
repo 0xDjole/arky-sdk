@@ -122,7 +122,7 @@ export type PackageContracts = [
   AssertTrue<Same<NonNullable<PackageItemSelection["types"]>, PackageItemRecordType[]>>,
   AssertTrue<Same<PackageItemPriceSummary, { basis: PackageItemPriceBasis; min_amount: number; max_amount: number; price_count: number }>>,
   AssertTrue<Same<StorefrontPackageItem["price_summary"], PackageItemPriceSummary | null>>,
-  AssertTrue<Same<PackageAudience["type"], "everyone" | "package" | "package_offering" | "user" | "all_companies" | "company" | "company_location">>,
+  AssertTrue<Same<PackageAudience["type"], "everyone" | "package" | "package_offering" | "identity" | "all_companies" | "company" | "company_location">>,
   AssertTrue<Same<Extract<PackageAudience, { type: "package_offering" }>, { type: "package_offering"; package_offering_id: string }>>,
   AssertTrue<Same<keyof Eshop["packageAccess"], "create" | "get" | "find" | "delete">>,
   AssertTrue<Same<keyof Eshop["packageItem"], "create" | "update" | "get" | "find" | "delete" | "batch" | "setAllPrices">>,

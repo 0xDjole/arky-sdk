@@ -6,7 +6,19 @@ import type {
   CheckResendSetupParams,
   ConnectAnthropicTenantProviderParams,
   ConnectArkyAnthropicTenantProviderParams,
+  ConnectArkyPushTenantProviderParams,
+  ConnectArkyTurnstileTenantProviderParams,
+  ConnectArkyViberTenantProviderParams,
+  ConnectArkyWhatsAppTenantProviderParams,
+  ConnectPushTenantProviderParams,
+  ConnectTurnstileTenantProviderParams,
+  ConnectViberTenantProviderParams,
+  ConnectWhatsAppTenantProviderParams,
   ReplaceAnthropicKeyParams,
+  ReplacePushKeysParams,
+  ReplaceTurnstileKeyParams,
+  ReplaceViberKeysParams,
+  ReplaceWhatsAppKeysParams,
   CheckStripeSetupParams,
   ConnectArkyCroatiaCisTenantProviderParams,
   ConnectArkyElevenLabsTenantProviderParams,
@@ -26,7 +38,7 @@ import type {
   ConnectTwilioTenantProviderParams,
   DeleteTenantProviderParams,
   FindResendDomainsParams,
-  FindTenantNetworkLoginsParams,
+  FindTenantParentLoginsParams,
   FindTenantProviderLoginsParams,
   FindTenantProvidersParams,
   GetTenantProviderParams,
@@ -41,7 +53,8 @@ import type {
   SaveStripeWebhookSecretParams,
   SetTenantProviderStatusParams,
   SetUpTenantElevenLabsAgainParams,
-  TenantNetworkLogin,
+  TenantParentLogin,
+  SetResendStandardAddressesParams,
   TenantProvider,
   TenantProviderLogin,
 } from "../types/tenantProvider";
@@ -74,8 +87,8 @@ export const createTenantProviderApi = (apiConfig: ApiConfig) => {
       });
     },
 
-    findNetworkLogins(params: FindTenantNetworkLoginsParams, options?: RequestOptions): Promise<PaginatedResponse<TenantNetworkLogin>> {
-      return apiConfig.httpClient.get<PaginatedResponse<TenantNetworkLogin>>(tenantPath(params.tenant_id, "network-logins"), options);
+    findParentLogins(params: FindTenantParentLoginsParams, options?: RequestOptions): Promise<PaginatedResponse<TenantParentLogin>> {
+      return apiConfig.httpClient.get<PaginatedResponse<TenantParentLogin>>(tenantPath(params.tenant_id, "parent-logins"), options);
     },
 
     get(params: GetTenantProviderParams, options?: RequestOptions): Promise<TenantProvider> {
@@ -111,6 +124,14 @@ export const createTenantProviderApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.post<TenantProvider>(
         tenantPath(params.tenant_id, "tenant-providers/arky-resend"),
         { id: params.id, domains: params.domains },
+        options,
+      );
+    },
+
+    setResendStandardAddresses(params: SetResendStandardAddressesParams, options?: RequestOptions): Promise<TenantProvider> {
+      return apiConfig.httpClient.put<TenantProvider>(
+        resendPath(params.tenant_id, params.id, "standard-addresses"),
+        { expected_updated_at: params.expected_updated_at, standard_addresses: params.standard_addresses },
         options,
       );
     },
@@ -357,6 +378,124 @@ export const createTenantProviderApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.post<TenantProvider>(
         tenantPath(params.tenant_id, `${collection}/arky-anthropic`),
         { id: params.id },
+        options,
+      );
+    },
+
+    connectWhatsApp(params: ConnectWhatsAppTenantProviderParams, options?: RequestOptions): Promise<TenantProvider> {
+      requireId(params.id, "tenant provider");
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/whatsapp`),
+        {
+          id: params.id,
+          phone_number_id: params.phone_number_id,
+          access_token: params.access_token,
+          webhook_secret: params.webhook_secret,
+        },
+        options,
+      );
+    },
+
+    connectArkyWhatsApp(params: ConnectArkyWhatsAppTenantProviderParams, options?: RequestOptions): Promise<TenantProvider> {
+      requireId(params.id, "tenant provider");
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/arky-whatsapp`),
+        { id: params.id },
+        options,
+      );
+    },
+
+    connectViber(params: ConnectViberTenantProviderParams, options?: RequestOptions): Promise<TenantProvider> {
+      requireId(params.id, "tenant provider");
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/viber`),
+        {
+          id: params.id,
+          sender: params.sender,
+          api_key: params.api_key,
+          webhook_secret: params.webhook_secret,
+        },
+        options,
+      );
+    },
+
+    connectArkyViber(params: ConnectArkyViberTenantProviderParams, options?: RequestOptions): Promise<TenantProvider> {
+      requireId(params.id, "tenant provider");
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/arky-viber`),
+        { id: params.id },
+        options,
+      );
+    },
+
+    connectPush(params: ConnectPushTenantProviderParams, options?: RequestOptions): Promise<TenantProvider> {
+      requireId(params.id, "tenant provider");
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/push`),
+        { id: params.id, app_key: params.app_key, credentials: params.credentials },
+        options,
+      );
+    },
+
+    connectArkyPush(params: ConnectArkyPushTenantProviderParams, options?: RequestOptions): Promise<TenantProvider> {
+      requireId(params.id, "tenant provider");
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/arky-push`),
+        { id: params.id, app_key: params.app_key },
+        options,
+      );
+    },
+
+    replacePushKeys(params: ReplacePushKeysParams, options?: RequestOptions): Promise<TenantProvider> {
+      return apiConfig.httpClient.put<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/${segment(requireId(params.id, "tenant provider"))}/push-keys`),
+        { expected_updated_at: params.expected_updated_at, credentials: params.credentials },
+        options,
+      );
+    },
+
+    connectTurnstile(params: ConnectTurnstileTenantProviderParams, options?: RequestOptions): Promise<TenantProvider> {
+      requireId(params.id, "tenant provider");
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/turnstile`),
+        { id: params.id, site_key: params.site_key, secret_key: params.secret_key },
+        options,
+      );
+    },
+
+    connectArkyTurnstile(params: ConnectArkyTurnstileTenantProviderParams, options?: RequestOptions): Promise<TenantProvider> {
+      requireId(params.id, "tenant provider");
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/arky-turnstile`),
+        { id: params.id },
+        options,
+      );
+    },
+
+    replaceWhatsAppKeys(params: ReplaceWhatsAppKeysParams, options?: RequestOptions): Promise<TenantProvider> {
+      return apiConfig.httpClient.put<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/${segment(requireId(params.id, "tenant provider"))}/whatsapp-keys`),
+        {
+          expected_updated_at: params.expected_updated_at,
+          access_token: params.access_token,
+          webhook_secret: params.webhook_secret,
+        },
+        options,
+      );
+    },
+
+    replaceViberKeys(params: ReplaceViberKeysParams, options?: RequestOptions): Promise<TenantProvider> {
+      return apiConfig.httpClient.put<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/${segment(requireId(params.id, "tenant provider"))}/viber-keys`),
+        { expected_updated_at: params.expected_updated_at, api_key: params.api_key, webhook_secret: params.webhook_secret },
+        options,
+      );
+    },
+
+    replaceTurnstileKey(params: ReplaceTurnstileKeyParams, options?: RequestOptions): Promise<TenantProvider> {
+      return apiConfig.httpClient.put<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/${segment(requireId(params.id, "tenant provider"))}/turnstile-key`),
+        { expected_updated_at: params.expected_updated_at, secret_key: params.secret_key },
         options,
       );
     },

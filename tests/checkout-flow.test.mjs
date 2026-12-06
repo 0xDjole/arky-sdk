@@ -27,7 +27,7 @@ import {
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
 
-const user = { type: "user" };
+const user = { type: "identity" };
 const profile = "1b3d5f7a-9c2e-4a6b-8d0f-2e4a6c8e0b1d";
 const address = { name: "Ana", company: null, street1: "Main 1", street2: null, city: "Zagreb", state: null, postal_code: "10000", country: "HR", phone: null, email: "ana@example.test" };
 const offer = {
@@ -37,7 +37,7 @@ const offer = {
   rate_id: ids.otherPaymentOption,
   amount: 500,
   free_shipping_applied: false,
-  delivery_estimate: null,
+  delivery_estimate: { type: "none" },
 };
 const line = { type: "product", id: ids.line, variant_id: ids.variant, quantity: 1, form_submission_id: null, price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price } };
 const ana = { email: "ana@example.test", language: "en" };
@@ -65,10 +65,10 @@ function quoteFor(cart) {
     offers: [offer],
     unavailable: [],
     shipping: group.shipping,
-    delivery_estimate: null,
+    delivery_estimate: { type: "none" },
     money: null,
   };
-  if (!group.shipping) {
+  if (group.shipping.type === "unselected") {
     return quoteRecord({ ready: false, lines: [quoteLine], deliveries: [delivery], blockers: [{ type: "shipping_required", delivery_group_id: group.id }] });
   }
   return quoteRecord({ ready: true, lines: [quoteLine], deliveries: [delivery], blockers: [] });
@@ -113,12 +113,7 @@ function server(context, accept, paymentStatus = "paid", readPayment = () => pay
       };
       return current;
     }
-    if (call.path === `/v1/storefront/carts/${ids.cart}/quote`) {
-      if (current.promotion_code_ids.length > 0 && call.body.contact_email === undefined) {
-        return errorResponse(409, "CART.PROMOTION_EMAIL_REQUIRED", "An email is required for this promotion's per-buyer limit");
-      }
-      return quoteFor(current);
-    }
+    if (call.path === `/v1/storefront/carts/${ids.cart}/quote`) return quoteFor(current);
     if (call.path === "/v1/storefront/carts/accept") return accept(call);
     if (call.path === `/v1/storefront/orders/${ids.order}`) return placedOrder();
     if (call.path === `/v1/storefront/orders/${ids.order}/payments/${ids.payment}`) return readPayment();
@@ -170,8 +165,8 @@ test("the headless checkout walks details, shipping and payment, then places wit
   assert.equal(accept.body.order_id, ids.order);
   assert.equal(accept.body.order_token, `arky_ot_${"C".repeat(42)}A`);
   assert.deepEqual(accept.body.contact_email, ana);
-  assert.equal(accept.body.contact_name, null);
-  assert.equal(state.contact_name, null);
+  assert.deepEqual(accept.body.contact_name, { type: "none" });
+  assert.deepEqual(state.contact_name, { type: "none" });
   assert.deepEqual(accept.body.payment, {
     type: "payment_option",
     payment_option_id: ids.paymentOption,
@@ -289,10 +284,10 @@ for (const change of ["shopper", "market"]) {
     browser(context);
     server(context, () => placedAcceptance({ payment_id: ids.payment }));
     const { arky, checkout } = await readyCheckout();
-    checkout.setContact({ contact_email: ana, contact_name: { first_name: "Ana", last_name: "Horvat" } });
+    checkout.setContact({ contact_email: ana, contact_name: { type: "name", first_name: "Ana", last_name: "Horvat" } });
     await checkout.place();
     assert.deepEqual(checkout.state.get().contact_email, ana);
-    assert.deepEqual(checkout.state.get().contact_name, { first_name: "Ana", last_name: "Horvat" });
+    assert.deepEqual(checkout.state.get().contact_name, { type: "name", first_name: "Ana", last_name: "Horvat" });
     assert.equal(checkout.state.get().placed.order_id, ids.order);
     if (change === "shopper") {
       await arky.user.openAnonymous({ type: "checkout" });
@@ -304,7 +299,7 @@ for (const change of ["shopper", "market"]) {
     assert.equal(state.cart, null);
     assert.equal(state.quote, null);
     assert.equal(state.contact_email, null);
-    assert.equal(state.contact_name, null);
+    assert.deepEqual(state.contact_name, { type: "none" });
     assert.equal(state.destination, null);
     assert.equal(state.billing_address, null);
     assert.equal(state.payment_option_id, null);
@@ -361,7 +356,7 @@ test("a payment read finishing after the shopper changes cannot restore the prev
   assert.equal(state.busy, false);
 });
 
-test("a guest's quotes carry the contact email, so a promotion code capped per buyer quotes and places", async (context) => {
+test("a guest's quotes carry the contact email once it is set, so a promotion code capped per buyer counts that buyer", async (context) => {
   browser(context);
   const calls = server(context, () => placedAcceptance({ payment_id: ids.payment }));
   const { checkout } = await readyCheckout();
@@ -465,7 +460,7 @@ test("a line whose price can't hold its fixed fee shows on the cart step, and a 
 });
 
 test("a company buyer without a tax ID the place's TaxCore receipts take shows on the details step, behind a line the cart step holds", () => {
-  const company = { type: "company", company_id: ids.company, purchase_order_number: null };
+  const company = { type: "company", company_id: ids.company, purchase_order: { type: "none" } };
   const arky = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "en", market: "hrv", sessionStorage: visitorStorage() });
   const checkout = arky.eshop.checkoutFlow({ buyer: company, package_id: ids.package });
   checkout.cart.cart.set(cartRecord({ buyer: company, line_items: [line] }));
@@ -509,7 +504,7 @@ test("the flow keeps its checkout in its own cart scope, so the client's shared 
   await assert.rejects(checkout.place(), (error) => error instanceof CheckoutFlowError && error.code === "interrupted");
   const shared = `arky:cart-checkout:v6:${encodeURIComponent(`storefront:${apiUrl}:${storefrontIdentity.tenantId}:${storefrontIdentity.salesChannelId}:${ids.user}`)}`;
   assert.equal(storage.getItem(shared), null);
-  assert.ok(storage.getItem(`${shared}:${encodeURIComponent(`user|${ids.package}|hrv`)}`));
+  assert.ok(storage.getItem(`${shared}:${encodeURIComponent(`identity|${ids.package}|hrv`)}`));
   assert.equal(await arky.client.eshop.cart.pendingCheckout(), null);
   assert.equal((await arky.client.eshop.cart.pendingCheckout({ scope: { buyer: user, package_id: ids.package } })).order_id, ids.order);
   assert.equal((await checkout.recover()).step, "placed");
@@ -551,7 +546,7 @@ test("opening the checkout names no contact: a billing email and a signed-in con
   checkout.cart.reset();
   let state = await checkout.open();
   assert.equal(state.contact_email, null);
-  assert.equal(state.contact_name, null);
+  assert.deepEqual(state.contact_name, { type: "none" });
   assert.equal(state.step, "details");
   state = await checkout.shipTo({ destination: { type: "delivery", address } });
   state = await checkout.selectShipping({ delivery_group_id: factoryId(1), shipping_method_id: offer.shipping_method_id, rate_id: offer.rate_id });
@@ -600,17 +595,18 @@ test("a contact name stays complete and can be cleared as a whole", async (conte
   browser(context);
   const calls = server(context, () => placedAcceptance({ payment_id: ids.payment }));
   const { checkout } = await readyCheckout();
-  const name = { first_name: "Ana", last_name: "Horvat" };
+  const name = { type: "name", first_name: "Ana", last_name: "Horvat" };
   checkout.setContact({ contact_email: ana, contact_name: name });
   assert.deepEqual(checkout.state.get().contact_name, name);
-  assert.throws(() => checkout.setContact({ contact_email: ana, contact_name: { first_name: "Ana" } }), /both first and last/);
+  assert.throws(() => checkout.setContact({ contact_email: ana, contact_name: { type: "name", first_name: "Ana" } }), /both first and last/);
+  assert.throws(() => checkout.setContact({ contact_email: ana, contact_name: null }), /both first and last/);
   assert.deepEqual(checkout.state.get().contact_name, name);
-  checkout.setContact({ contact_email: ana, contact_name: null });
+  checkout.setContact({ contact_email: ana, contact_name: { type: "none" } });
   const state = await checkout.place();
   assert.equal(state.step, "placed");
-  assert.equal(state.contact_name, null);
+  assert.deepEqual(state.contact_name, { type: "none" });
   const accept = calls.find((call) => call.path === "/v1/storefront/carts/accept");
-  assert.equal(accept.body.contact_name, null);
+  assert.deepEqual(accept.body.contact_name, { type: "none" });
   assert.deepEqual(accept.body.contact_email, ana);
   for (const quote of calls.filter((call) => call.path.endsWith("/quote"))) assert.equal("contact_name" in quote.body, false);
 });
@@ -619,12 +615,12 @@ test("both contact names the page sets are sent with the acceptance", async (con
   browser(context);
   const calls = server(context, () => placedAcceptance({ payment_id: ids.payment }));
   const { checkout } = await readyCheckout();
-  checkout.setContact({ contact_email: ana, contact_name: { first_name: "Ana", last_name: "Horvat" } });
+  checkout.setContact({ contact_email: ana, contact_name: { type: "name", first_name: "Ana", last_name: "Horvat" } });
   const state = await checkout.place();
   assert.equal(state.step, "placed");
-  assert.deepEqual(state.contact_name, { first_name: "Ana", last_name: "Horvat" });
+  assert.deepEqual(state.contact_name, { type: "name", first_name: "Ana", last_name: "Horvat" });
   const accept = calls.find((call) => call.path === "/v1/storefront/carts/accept");
-  assert.deepEqual(accept.body.contact_name, { first_name: "Ana", last_name: "Horvat" });
+  assert.deepEqual(accept.body.contact_name, { type: "name", first_name: "Ana", last_name: "Horvat" });
 });
 
 const freeTotals = { subtotal: 0, delivery: 0, discount: 0, tax: 0, total: 0 };
@@ -636,9 +632,9 @@ test("a zero total placed with a card to save sends the payment option, and plac
     method: {
       id: methodId,
       tenant_id: ids.tenant,
-      owner: { type: "user", identity_id: ids.user },
+      party: { type: "identity", identity_id: ids.user },
       payment_option_id: ids.paymentOption,
-      consent: { given_by: { type: "user", identity_id: ids.user, user_session_id: ids.session }, accepted_at: 1, language: "en", terms: "Save my card for renewals" },
+      consent: { actor: { type: "session", identity_id: ids.user, session_id: ids.session }, accepted_at: 1, language: "en", terms: "Save my card for renewals" },
       type: { type: "stripe", setup: { type: "dedicated" }, status: { type: "requested" } },
       created_at: 1,
       updated_at: 1,

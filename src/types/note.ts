@@ -8,7 +8,7 @@ export type NoteTarget =
       form_submission_id: string;
       changed_at: EpochMilliseconds;
     }
-  | { type: "user"; identity_id: string }
+  | { type: "identity"; identity_id: string }
   | { type: "company"; company_id: string }
   | { type: "order"; order_id: string }
   | { type: "conversation"; conversation_id: string };

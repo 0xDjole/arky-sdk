@@ -1,11 +1,13 @@
 import { isOrderToken, retainOrderToken } from "../utils/orderToken";
 import { reportHookFailure } from "./createHttpClient";
+import { oneContext } from "./sessionLock";
 import type { RequestOptions, RequestSuccessContext } from "../types/httpClient";
 import type { CheckoutSavePaymentMethod, StorefrontCartQuote, StorefrontCheckoutAcceptance } from "../types/cart";
 import type { CartConfirmationProof } from "../types/checkoutPolicy";
 import type { CartCheckoutRequest, CartCheckoutSubmission, CartCheckoutTransport } from "../types/cartCheckout";
 import { CartPresentationChangedError } from "../types/cartCheckout";
 import { isCanonicalId } from "../utils/ids";
+import { isE164Number } from "../utils/phone";
 import { isRecord } from "../utils/record";
 import {
   clearDurableRequest,
@@ -45,10 +47,17 @@ function contactEmail(value: unknown): CartCheckoutRequest["contact_email"] | un
   return { email: value.email, language: value.language };
 }
 
+export function isCheckoutContactPhone(value: unknown): value is CartCheckoutRequest["contact_phone"] {
+  return value === undefined || value === null || isE164Number(value);
+}
+
 export function isCheckoutContactName(value: unknown): value is CartCheckoutRequest["contact_name"] {
-  return value === undefined || value === null || (isRecord(value) && Object.keys(value).length === 2 &&
+  if (value === undefined) return true;
+  if (!isRecord(value)) return false;
+  if (value.type === "none") return Object.keys(value).length === 1;
+  return value.type === "name" && Object.keys(value).length === 3 &&
     text(value.first_name, 1024) && text(value.last_name, 1024) &&
-    new TextEncoder().encode(value.first_name).length <= 1024 && new TextEncoder().encode(value.last_name).length <= 1024);
+    new TextEncoder().encode(value.first_name).length <= 1024 && new TextEncoder().encode(value.last_name).length <= 1024;
 }
 
 function cardTerms(value: unknown): value is string {
@@ -105,6 +114,7 @@ export function cartCheckoutRequest(input: unknown): CartCheckoutRequest {
   const confirmation = isRecord(input) ? checkoutConfirmation(input.confirmation) : false;
   const contact = isRecord(input) ? contactEmail(input.contact_email) : undefined;
   const name = isRecord(input) ? input.contact_name : undefined;
+  const phone = isRecord(input) ? input.contact_phone : undefined;
   if (
     !isRecord(input) ||
     !isCanonicalId(input.order_id) ||
@@ -114,6 +124,7 @@ export function cartCheckoutRequest(input: unknown): CartCheckoutRequest {
     !Number.isSafeInteger(input.expected_updated_at) ||
     !text(input.presentation_digest, 256) ||
     contact === undefined ||
+    !isCheckoutContactPhone(phone) ||
     !isCheckoutContactName(name) ||
     "contact_first_name" in input ||
     "contact_last_name" in input ||
@@ -121,7 +132,7 @@ export function cartCheckoutRequest(input: unknown): CartCheckoutRequest {
     confirmation === false
   ) {
     throw new TypeError(
-      "Cart checkout needs the app's order id, the cart id, the cart's updated_at, the reviewed presentation, the contact email and language or null, a complete contact name or null, how the order is paid, and the cart confirmation proof or none",
+      "Cart checkout needs the app's order id, the cart id, the cart's updated_at, the reviewed presentation, the contact email and language or null, an E.164 contact phone or none, a contact name that is none or complete, how the order is paid, and the cart confirmation proof or none",
     );
   }
   return {
@@ -131,6 +142,7 @@ export function cartCheckoutRequest(input: unknown): CartCheckoutRequest {
     expected_updated_at: input.expected_updated_at as CartCheckoutRequest["expected_updated_at"],
     presentation_digest: input.presentation_digest as string,
     contact_email: contact,
+    ...(phone !== undefined ? { contact_phone: phone } : {}),
     ...(name !== undefined ? { contact_name: name } : {}),
     payment,
     ...(confirmation !== undefined ? { confirmation } : {}),
@@ -246,7 +258,7 @@ export async function withCartMutation<T>(
   target: CartMutationTarget,
   operation: () => Promise<T>,
 ): Promise<T> {
-  if (typeof globalThis.window === "undefined") return operation();
+  if (oneContext()) return operation();
   return withDurableRequestLock(slotKey(scopes[0], null), label, async () => {
     const blocked = keptCheckouts(scopes).some(
       (kept) =>
@@ -328,7 +340,7 @@ export async function checkoutCartWithAppIds(
 }
 
 export async function pendingCartCheckout(scopes: readonly string[], slot: string | null): Promise<CartCheckoutRequest | null> {
-  if (typeof globalThis.window === "undefined") return null;
+  if (oneContext()) return null;
   for (const scope of scopes) {
     const key = slotKey(scope, slot);
     const pending = await withDurableRequestLock(key, label, async () => {
@@ -346,7 +358,7 @@ export async function recoverCartCheckout(
   transport: CartCheckoutTransport<CartCheckoutRequest>,
   options?: RequestOptions,
 ): Promise<StorefrontCheckoutAcceptance | null> {
-  if (typeof globalThis.window === "undefined") return null;
+  if (oneContext()) return null;
   for (const scope of scopes) {
     const key = slotKey(scope, slot);
     const recovered = await withDurableRequestLock(key, label, async () => {

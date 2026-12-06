@@ -1,8 +1,10 @@
 import type { Days, Duration, EpochMilliseconds } from "./time";
 import type { Block, BlockQuery } from "./block";
-import type { CompanyPartyQuery, Currency, Money, Schedule, SortDirection, TaxMode } from "./common";
+import type { AgeRule, CompanyPartyQuery, Currency, Money, Schedule, SortDirection, TaxMode } from "./common";
 import type { CategoryEntry, CategoryQuery } from "./content";
 import type { ProductReference } from "./product";
+import type { DocumentItem } from "./invoice";
+import type { PlanFeatures } from "./tenant";
 
 export type BillingInterval = "day" | "week" | "month" | "year";
 
@@ -75,14 +77,25 @@ export type PackageStatus =
 
 export type PackageEditableStatus = Exclude<PackageStatus, { type: "deleting" }>;
 
+export type PackageType =
+  | { type: "commerce"; minimum: PackageMinimum; age: AgeRule }
+  | { type: "tenant_plan"; features: PlanFeatures };
+
+export type PackageTypeName = PackageType["type"];
+
+export type PackageFeeTax =
+  | { type: "none" }
+  | { type: "direct"; tax_category_id: string; document_item: DocumentItem };
+
 export interface Package {
   id: string;
   tenant_id: string;
   key: string;
   blocks: Block[];
+  type: PackageType;
+  fee_tax: PackageFeeTax;
   renewal: PackageRenewal;
   stay: PackageStay;
-  minimum: PackageMinimum;
   schedule: Schedule;
   status: PackageStatus;
   created_at: EpochMilliseconds;
@@ -216,7 +229,7 @@ export type PackageAudience =
   | { type: "everyone" }
   | { type: "package"; package_id: string }
   | { type: "package_offering"; package_offering_id: string }
-  | { type: "user"; identity_id: string }
+  | { type: "identity"; identity_id: string }
   | { type: "all_companies" }
   | { type: "company"; company_id: string }
   | { type: "company_location"; company_location_id: string };
@@ -244,6 +257,7 @@ export interface StorefrontPackageChoice {
   id: string;
   key: string;
   blocks: Block[];
+  type: PackageType;
   level: PackageAccessLevel;
 }
 
@@ -280,9 +294,9 @@ export interface StorefrontPackage {
   id: string;
   key: string;
   blocks: Block[];
+  type: PackageType;
   renewal: PackageRenewal;
   stay: PackageStay;
-  minimum: PackageMinimum;
   items: StorefrontPackageItemTerms[];
   rental_products: StorefrontPackageRentalProduct[];
   package_item_id: string;
@@ -544,6 +558,7 @@ export interface FindPackagesParams {
   query?: string;
   key?: string;
   status?: PackageStatus;
+  type?: PackageTypeName;
   package_offering_id?: string;
   market_id?: string;
   sort_field?: "key" | "created_at" | "status";
@@ -569,9 +584,10 @@ export interface CreatePackageParams {
   id: string;
   key: string;
   blocks: Block[];
+  type: PackageType;
+  fee_tax: PackageFeeTax;
   renewal: PackageRenewal;
   stay: PackageStay;
-  minimum: PackageMinimum;
   schedule: PackageScheduleInput;
   status: PackageEditableStatus;
   items: PackageAutomaticItemOperation[];
@@ -582,9 +598,10 @@ export interface UpdatePackageParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   blocks: Block[];
+  type: PackageType;
+  fee_tax: PackageFeeTax;
   renewal: PackageRenewal;
   stay: PackageStay;
-  minimum: PackageMinimum;
   schedule: PackageScheduleInput;
   status: PackageEditableStatus;
   items: PackageAutomaticItemOperation[];

@@ -16,11 +16,11 @@ test("a sign-in code is asked for at the scope's own auth route under the app's 
     await auth.requestCode({ scope: { type: "tenant", tenant_id: tenantId }, session_id: sessionId, channel }),
     { session_id: sessionId, code_expires_at: 900 },
   );
-  await auth.requestCode({ scope: { type: "network", network_id: ids.network }, session_id: otherSessionId, channel });
+  await auth.requestCode({ scope: { type: "tenant", tenant_id: ids.network }, session_id: otherSessionId, channel });
   await auth.requestCode({ scope: { type: "platform" }, session_id: otherSessionId, channel });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${tenantId}/auth/code`, { session_id: sessionId, channel }],
-    ["POST", `/v1/networks/${ids.network}/auth/code`, { session_id: otherSessionId, channel }],
+    ["POST", `/v1/tenants/${ids.network}/auth/code`, { session_id: otherSessionId, channel }],
     ["POST", "/v1/platform/auth/code", { session_id: otherSessionId, channel }],
   ]);
   await assert.rejects(
@@ -59,7 +59,7 @@ test("a verified code that needs the PIN keeps nobody signed in until the PIN si
   assert.equal(admin.session, null);
   const token = await admin.auth.enterPin({ scope, session_id: sessionId, pin: "4821" });
   assert.equal(token.id, sessionId);
-  assert.deepEqual(admin.session, { id: sessionId, signed_in_with: { type: "email", email: channel.email } });
+  assert.deepEqual(admin.session, { id: sessionId, identity_id: ids.member, signed_in_with: { type: "email", email: channel.email } });
   assert.deepEqual(calls.slice(1).map(({ path, body }) => [path, body]), [
     [`/v1/tenants/${tenantId}/auth/verify`, { session_id: sessionId, code: "123456" }],
     [`/v1/tenants/${tenantId}/auth/pin`, { session_id: sessionId, pin: "4821" }],
@@ -101,14 +101,14 @@ test("a PIN answer that names another session is refused and signs nobody in", a
   assert.equal(admin.session, null);
 });
 
-test("opening one's own store with a network code sends no credential, answers the store and its session, and signs the client in", async (context) => {
-  const openedSessionId = "2b4d6f81-3c5e-4a79-9b1d-7e3f5a9c1d82";
-  const tenant = { id: tenantId, key: "northwind" };
-  const calls = recordFetch(context, () => ({ tenant, session: authToken(ids.member, openedSessionId) }));
+test("opening one's own store sends the sign-in at the Network tenant, names the caller as owner and answers the store", async (context) => {
+  const tenant = { id: tenantId, key: "northwind", type: { type: "standard", network_tenant_id: ids.network, identity_id: ids.member, domains: [], categories: [] } };
+  const calls = recordFetch(context, (call) => call.path.endsWith("/auth/verify") ? { type: "signed_in", token: authToken(ids.member, call.body.session_id) } : tenant);
   const admin = createAdmin({ apiUrl: baseUrl });
+  await admin.auth.verify({ scope: { type: "tenant", tenant_id: ids.network }, session_id: sessionId, code: "123456" });
   const params = {
     id: tenantId,
-    type: { type: "live", network_id: ids.network, plan: { type: "free", plan_id: ids.plan }, owner: { type: "code", session_id: sessionId, code: "123456" } },
+    type: { type: "standard", network_tenant_id: ids.network, owner: { type: "caller" } },
     key: "northwind",
     timezone: "Europe/Sarajevo",
     languages: ["bs"],
@@ -117,15 +117,16 @@ test("opening one's own store with a network code sends no credential, answers t
     market: { id: ids.market, key: "ba", currency: "bam", tax_mode: "inclusive" },
     sales_channel: { id: ids.channel, key: "web" },
   };
-  const opened = await admin.tenant.open(params);
-  assert.deepEqual(opened.tenant, tenant);
-  assert.equal(opened.session.id, openedSessionId);
-  assert.deepEqual(admin.session, { id: openedSessionId, signed_in_with: undefined });
-  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [["POST", "/v1/tenants", params]]);
-  assert.equal(calls[0].headers.get("authorization"), null);
-  await assert.rejects(async () => admin.tenant.open({ ...params, id: "northwind" }), TypeError);
-  await assert.rejects(async () => admin.tenant.open({ ...params, type: { ...params.type, owner: { type: "code", session_id: "pending", code: "123456" } } }), TypeError);
-  assert.equal(calls.length, 1);
+  assert.deepEqual(await admin.tenant.create(params), tenant);
+  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
+    ["POST", `/v1/tenants/${ids.network}/auth/verify`, { session_id: sessionId, code: "123456" }],
+    ["POST", "/v1/tenants", params],
+  ]);
+  assert.equal(calls[1].headers.get("authorization"), `Bearer ${accessToken}`);
+  assert.equal(admin.session.id, sessionId);
+  await assert.rejects(async () => admin.tenant.create({ ...params, id: "northwind" }), TypeError);
+  assert.equal(calls.length, 2);
+  assert.equal("open" in admin.tenant, false);
 });
 
 test("a refused code request keeps the Server's code", async (context) => {
@@ -147,19 +148,6 @@ test("a wrong code keeps the Server's refusal and signs nobody in", async (conte
     (error) => error.code === "SIGN_IN.CODE_INVALID" && error.statusCode === 409,
   );
   assert.equal(admin.session, null);
-});
-
-test("a network that needs proof of an email before opening a clinic sends the proof code under the app's session id", async (context) => {
-  const calls = recordFetch(context, (call) => ({ session_id: call.body.session_id, code_expires_at: 900 }));
-  const auth = createAdmin({ apiUrl: baseUrl }).auth;
-  assert.deepEqual(await auth.requestEmailProof({ network_id: ids.network, session_id: sessionId, channel }), {
-    session_id: sessionId,
-    code_expires_at: 900,
-  });
-  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/networks/${ids.network}/auth/email-proof`, { session_id: sessionId, channel }],
-  ]);
-  assert.equal(calls[0].headers.get("authorization"), null);
 });
 
 test("the signed-in session reads itself, takes its PIN, changes it and proves channels at the shared auth routes", async (context) => {

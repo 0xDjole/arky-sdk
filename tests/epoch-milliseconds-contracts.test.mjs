@@ -35,6 +35,7 @@ function browserStorage(context, storage) {
 function adminSession() {
   return {
     id: sessionId,
+    identity_id: "0f4c7a29-5e13-4d86-b2a7-6c9e1f3d5b80",
     access_token: "member-access",
     refresh_token: "member-refresh",
     signed_in_with: { type: "email", email: "operator@example.test" },
@@ -45,7 +46,6 @@ function refreshedSession(now) {
   const { signed_in_with: _signedInWith, ...session } = adminSession();
   return {
     ...session,
-    identity_id: "0f4c7a29-5e13-4d86-b2a7-6c9e1f3d5b80",
     access_token: "refreshed-access",
     access_expires_at: now + 60_001,
     refresh_token: "refreshed-refresh",

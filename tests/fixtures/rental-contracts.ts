@@ -40,8 +40,8 @@ type Admin = ReturnType<typeof createAdmin>["eshop"];
 type RentalApi = Admin["rental"];
 type BuyerRentals = ReturnType<typeof createStorefront>["eshop"]["rental"];
 type Action<T extends RentalCommand["type"]> = Extract<RentalCommand, { type: T }>;
-type EndingByMember = Extract<RentalStatus, { type: "ending_by_member" }>;
-type EndingBySystem = Extract<RentalStatus, { type: "ending_by_system" }>;
+type EndingManual = Extract<RentalStatus, { type: "ending_manual" }>;
+type EndingArky = Extract<RentalStatus, { type: "ending_arky" }>;
 type Withdrawn = Extract<RentalStatus, { type: "withdrawn" }>;
 type BuyerWithdrawn = Extract<UserRentalStatus, { type: "withdrawn" }>;
 
@@ -63,19 +63,19 @@ export type RentalContract = [
   Assert<Missing<Rental, "product">>,
   Assert<Missing<RentalTerms, "product">>,
   Assert<Missing<Rental, "product_id" | "quantity" | "inventory_item_id">>,
-  Assert<Equal<RentalStatus["type"], "waiting" | "active" | "ending_by_member" | "ending_by_system" | "closed_after_member_ending" | "closed_after_system_ending" | "withdrawn">>,
-  Assert<Equal<keyof Extract<RentalStatus, { type: "closed_after_member_ending" }>, "type" | "requested_at" | "actor" | "reason" | "return_due_at" | "closed_at">>,
-  Assert<Equal<keyof Extract<RentalStatus, { type: "closed_after_system_ending" }>, "type" | "requested_at" | "cause" | "closed_at">>,
+  Assert<Equal<RentalStatus["type"], "waiting" | "active" | "ending_manual" | "ending_arky" | "closed_manual" | "closed_arky" | "withdrawn">>,
+  Assert<Equal<keyof Extract<RentalStatus, { type: "closed_manual" }>, "type" | "requested_at" | "actor" | "reason" | "return_due_at" | "closed_at">>,
+  Assert<Equal<keyof Extract<RentalStatus, { type: "closed_arky" }>, "type" | "requested_at" | "cause" | "closed_at">>,
   Assert<Equal<Extract<RentalStatus, { type: "waiting" }>, { type: "waiting" }>>,
   Assert<Equal<keyof Withdrawn, "type" | "withdrawn_at">>,
   Assert<Equal<Withdrawn["withdrawn_at"], EpochMilliseconds>>,
   Assert<Equal<FindRentalsParams["status"], "waiting" | "active" | "ending" | "closed" | "withdrawn" | undefined>>,
-  Assert<Equal<keyof EndingByMember, "type" | "requested_at" | "actor" | "reason" | "return_due_at">>,
-  Assert<Equal<EndingByMember["return_due_at"], EpochMilliseconds | null>>,
-  Assert<Equal<EndingByMember["actor"], Actor>>,
-  Assert<Equal<keyof EndingBySystem, "type" | "requested_at" | "cause">>,
-  Assert<Equal<EndingBySystem["cause"], RentalEndCause>>,
-  Assert<Equal<RentalEndCause, { type: "package_changed" } | { type: "purchase_cancelled" } | { type: "member_ended" }>>,
+  Assert<Equal<keyof EndingManual, "type" | "requested_at" | "actor" | "reason" | "return_due_at">>,
+  Assert<Equal<EndingManual["return_due_at"], EpochMilliseconds | null>>,
+  Assert<Equal<EndingManual["actor"], Actor>>,
+  Assert<Equal<keyof EndingArky, "type" | "requested_at" | "cause">>,
+  Assert<Equal<EndingArky["cause"], RentalEndCause>>,
+  Assert<Equal<RentalEndCause, { type: "package_changed" } | { type: "purchase_cancelled" } | { type: "package_member_ended" }>>,
   Assert<Equal<keyof RentalTerms, "product_id" | "variant_id" | "quantity" | "inventory_item_id" | "product_key" | "variant_sku">>,
   Assert<Equal<keyof RentalDetail, "rental" | "terms" | "product" | "units">>,
   Assert<Equal<RentalDetail["product"], ProductReference | null>>,
@@ -129,7 +129,7 @@ const replacement: RentalCommand = {
   method: { type: "pickup" },
 };
 const waiting: RentalStatus = { type: "waiting" };
-const memberEnded: RentalStatus = { type: "ending_by_system", requested_at: epochMilliseconds(1_700_000_000_000), cause: { type: "member_ended" } };
+const memberEnded: RentalStatus = { type: "ending_arky", requested_at: epochMilliseconds(1_700_000_000_000), cause: { type: "package_member_ended" } };
 const withdrawn: UserRentalStatus = { type: "withdrawn", withdrawn_at: epochMilliseconds(1_700_000_000_000) };
 const waitingList: FindRentalsParams = { tenant_id: "6c1e9a47-2b58-4d93-8f0a-3e7b5d2c9f14", status: "waiting" };
 void [ending, replacement, waiting, memberEnded, withdrawn, waitingList];

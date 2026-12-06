@@ -44,7 +44,7 @@ test("a tax category carries its rules with exact treatments and explicit schedu
 test("a shipping method carries its rates with explicit nulls, schedules and prices", async (context) => {
   const calls = recordFetch(context, () => ({ id: methodId }));
   const rates = [
-    { id: "rate-1", zone_id: zoneId, shipping_profile_id: "profile", conditions: [], pricing: { type: "flat", amount: 495, free_above_subtotal: { type: "never" } }, delivery_estimate: null, schedule: { type: "always" } },
+    { id: "rate-1", zone_id: zoneId, shipping_profile_id: "profile", conditions: [], pricing: { type: "flat", amount: 495, free_above_subtotal: { type: "never" } }, delivery_estimate: { type: "none" }, schedule: { type: "always" }, priority: 0 },
     {
       id: "rate-2",
       zone_id: zoneId,
@@ -53,6 +53,7 @@ test("a shipping method carries its rates with explicit nulls, schedules and pri
       pricing: { type: "weight_tiered", tiers: [{ up_to_grams: 5000, amount: 900 }, { up_to_grams: null, amount: 1500 }], free_above_subtotal: { type: "above", amount: 10_000 } },
       delivery_estimate: { min: 1, max: 3 },
       schedule: { type: "scheduled", starts_at: 1_900_000_000_123, ends_at: 1_900_000_000_456 },
+      priority: 1,
     },
   ];
   const api = tenant().shippingMethod;
@@ -67,13 +68,13 @@ test("a shipping method carries its rates with explicit nulls, schedules and pri
 });
 
 const owners = [
-  ["zone", "zones", { market_id: "market", key: "eu" }],
-  ["shippingMethod", "shipping-methods", { key: "pickup", status: "active", type: "pickup", tenant_location_id: "location" }],
-  ["shippingProfile", "shipping-profiles", { key: "bulky" }],
-  ["taxCategory", "tax-categories", { key: "reduced" }],
+  ["zone", "zones", { market_id: "market", key: "eu" }, { market_id: "market" }],
+  ["shippingMethod", "shipping-methods", { key: "pickup", status: "active", type: "pickup", tenant_location_id: "location" }, {}],
+  ["shippingProfile", "shipping-profiles", { key: "bulky" }, {}],
+  ["taxCategory", "tax-categories", { key: "reduced" }, {}],
 ];
 
-for (const [owner, path, scope] of owners) {
+for (const [owner, path, scope, byKey] of owners) {
   test(`${owner} keeps combined filters, reads by id or key, and deletes with the version`, async (context) => {
     let failure = null;
     const calls = recordFetch(context, (call) => {
@@ -85,12 +86,12 @@ for (const [owner, path, scope] of owners) {
     const filters = { tenant_id: TENANT_ID, ...scope, sort_field: "updated_at", sort_direction: "asc", limit: 50, cursor: "previous" };
     assert.deepEqual(await api.find(filters), { items: [], cursor: "after" });
     await api.get({ tenant_id: TENANT_ID, id: "record/1" });
-    await api.getByKey({ tenant_id: TENANT_ID, key: "by/key" });
+    await api.getByKey({ tenant_id: TENANT_ID, key: "by/key", ...byKey });
     assert.deepEqual(await api.delete({ tenant_id: TENANT_ID, id: "record", expected_updated_at: 1 }), { deleted: true });
     assert.deepEqual(calls.map(({ method, path: called, query }) => [method, called, query]), [
       ["GET", `/v1/tenants/${TENANT_ID}/${path}`, Object.fromEntries(Object.entries(filters).filter(([key]) => key !== "tenant_id").map(([key, value]) => [key, String(value)]))],
       ["GET", `/v1/tenants/${TENANT_ID}/${path}/record%2F1`, {}],
-      ["GET", `/v1/tenants/${TENANT_ID}/${path}/by-key/by%2Fkey`, {}],
+      ["GET", `/v1/tenants/${TENANT_ID}/${path}/by-key/by%2Fkey`, byKey],
       ["DELETE", `/v1/tenants/${TENANT_ID}/${path}/record`, { expected_updated_at: "1" }],
     ]);
     for (const status of [403, 404, 409, 503]) {

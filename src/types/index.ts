@@ -65,10 +65,10 @@ export type * from "./orderCredit";
 export type * from "./invoice";
 export type * from "./payment";
 export type * from "./experiment";
-export type * from "./userAction";
+export type * from "./action";
 export type * from "./pageView";
 export type * from "./tenantCount";
-export { TYPED_USER_ACTION_KEYS } from "./userAction";
+export { TYPED_ACTION_KEYS } from "./action";
 export type * from "./storefront";
 export type { MonriBuyerDetails, MonriCheckoutErrorCode } from "./monriCheckout";
 export { MonriCheckoutError } from "./monriCheckout";
@@ -91,8 +91,6 @@ export { CartError } from "./cartSelection";
 export { FulfillmentSelectionError } from "./fulfillmentSelection";
 
 
-export type * from "./network";
 export type * from "./fiscalDevice";
 export type * from "./fiscalReceipt";
-export type * from "./networkIdentity";
 export type * from "./delegate";

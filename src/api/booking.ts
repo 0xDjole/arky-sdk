@@ -8,12 +8,8 @@ import type {
   BookingService,
   CreateBookingOfferingParams,
   CreateBookingResourceParams,
-  CreateNetworkBookingResourceParams,
-  FindNetworkBookingResourcesOfTenantParams,
-  FindNetworkBookingResourcesParams,
-  GetNetworkBookingResourceParams,
+  FindParentBookingResourcesParams,
   UpdateBookingResourceLocationHoursParams,
-  UpdateNetworkBookingResourceParams,
   CreateBookingServiceParams,
   DeleteBookingOfferingParams,
   DeleteBookingResourceParams,
@@ -89,13 +85,13 @@ export const createBookingServiceApi = (apiConfig: ApiConfig) => ({
   create(params: CreateBookingServiceParams, options?: RequestOptions): Promise<BookingService> {
     requireId(params.id, "booking service");
     const { tenant_id } = params;
-    const body = { id: params.id, key: params.key, slugs: params.slugs, blocks: params.blocks, categories: params.categories, status: params.status, length: params.length, slot_interval: params.slot_interval, booking_window: params.booking_window, user_changes: params.user_changes, tax_category_id: params.tax_category_id, document_item: params.document_item };
+    const body = { id: params.id, key: params.key, slugs: params.slugs, blocks: params.blocks, categories: params.categories, status: params.status, length: params.length, slot_interval: params.slot_interval, booking_window: params.booking_window, self_changes: params.self_changes, age: params.age, tax_category_id: params.tax_category_id, document_item: params.document_item };
     return apiConfig.httpClient.post<BookingService>(tenantPath(tenant_id, "booking-services"), body, options);
   },
 
   update(params: UpdateBookingServiceParams, options?: RequestOptions): Promise<BookingService> {
     const { tenant_id, id } = params;
-    const body = { key: params.key, slugs: params.slugs, blocks: params.blocks, categories: params.categories, status: params.status, length: params.length, slot_interval: params.slot_interval, booking_window: params.booking_window, user_changes: params.user_changes, tax_category_id: params.tax_category_id, document_item: params.document_item, expected_updated_at: params.expected_updated_at };
+    const body = { key: params.key, slugs: params.slugs, blocks: params.blocks, categories: params.categories, status: params.status, length: params.length, slot_interval: params.slot_interval, booking_window: params.booking_window, self_changes: params.self_changes, age: params.age, tax_category_id: params.tax_category_id, document_item: params.document_item, expected_updated_at: params.expected_updated_at };
     return apiConfig.httpClient.put<BookingService>(tenantRecordPath(tenant_id, "booking-services", id), body, options);
   },
 
@@ -147,13 +143,13 @@ export const createBookingResourceApi = (apiConfig: ApiConfig) => ({
   create(params: CreateBookingResourceParams, options?: RequestOptions): Promise<BookingResource> {
     requireId(params.id, "booking resource");
     const { tenant_id } = params;
-    const body = { id: params.id, type: params.type, key: params.key, slugs: params.slugs, status: params.status, blocks: params.blocks, categories: params.categories, timezone: params.timezone, capacity: params.capacity, daily_limits: params.daily_limits };
+    const body = { id: params.id, type: params.type, hours: params.hours, key: params.key, slugs: params.slugs, status: params.status, blocks: params.blocks, categories: params.categories, timezone: params.timezone, capacity: params.capacity, daily_limits: params.daily_limits };
     return apiConfig.httpClient.post<BookingResource>(tenantPath(tenant_id, "booking-resources"), body, options);
   },
 
   update(params: UpdateBookingResourceParams, options?: RequestOptions): Promise<BookingResource> {
     const { tenant_id, id } = params;
-    const body = { key: params.key, slugs: params.slugs, status: params.status, blocks: params.blocks, categories: params.categories, timezone: params.timezone, capacity: params.capacity, hours: params.hours, daily_limits: params.daily_limits, expected_updated_at: params.expected_updated_at };
+    const body = { key: params.key, slugs: params.slugs, status: params.status, blocks: params.blocks, categories: params.categories, timezone: params.timezone, capacity: params.capacity, hours: params.hours, daily_limits: params.daily_limits, time_off: params.time_off, expected_updated_at: params.expected_updated_at };
     return apiConfig.httpClient.put<BookingResource>(tenantRecordPath(tenant_id, "booking-resources", id), body, options);
   },
 
@@ -164,8 +160,8 @@ export const createBookingResourceApi = (apiConfig: ApiConfig) => ({
     );
   },
 
-  findNetwork(params: FindNetworkBookingResourcesOfTenantParams, options?: RequestOptions): Promise<PaginatedResponse<BookingResource>> {
-    return apiConfig.httpClient.get<PaginatedResponse<BookingResource>>(tenantPath(params.tenant_id, "booking-resources/network"), {
+  findParent(params: FindParentBookingResourcesParams, options?: RequestOptions): Promise<PaginatedResponse<BookingResource>> {
+    return apiConfig.httpClient.get<PaginatedResponse<BookingResource>>(tenantPath(params.tenant_id, "booking-resources/parent"), {
       ...options,
       params: { limit: params.limit, cursor: params.cursor },
     });
@@ -174,41 +170,7 @@ export const createBookingResourceApi = (apiConfig: ApiConfig) => ({
   updateLocationHours(params: UpdateBookingResourceLocationHoursParams, options?: RequestOptions): Promise<BookingResource> {
     return apiConfig.httpClient.put<BookingResource>(
       `${tenantRecordPath(params.tenant_id, "booking-resources", params.id)}/location-hours`,
-      { expected_updated_at: params.expected_updated_at, hours_by_location: params.hours_by_location },
-      options,
-    );
-  },
-});
-
-const networkBookingResourcesPath = (networkId: string) =>
-  `/v1/networks/${segment(requireId(networkId, "network"))}/booking-resources`;
-
-export const createNetworkBookingResourceApi = (apiConfig: ApiConfig) => ({
-  find(params: FindNetworkBookingResourcesParams, options?: RequestOptions): Promise<PaginatedResponse<BookingResource>> {
-    return apiConfig.httpClient.get<PaginatedResponse<BookingResource>>(networkBookingResourcesPath(params.network_id), {
-      ...options,
-      params: { limit: params.limit, cursor: params.cursor },
-    });
-  },
-
-  get(params: GetNetworkBookingResourceParams, options?: RequestOptions): Promise<BookingResource> {
-    return apiConfig.httpClient.get<BookingResource>(
-      `${networkBookingResourcesPath(params.network_id)}/${segment(requireId(params.id, "booking resource"))}`,
-      options,
-    );
-  },
-
-  create(params: CreateNetworkBookingResourceParams, options?: RequestOptions): Promise<BookingResource> {
-    requireId(params.id, "booking resource");
-    const body = { id: params.id, type: params.type, key: params.key, slugs: params.slugs, status: params.status, blocks: params.blocks, categories: params.categories, timezone: params.timezone, capacity: params.capacity, daily_limits: params.daily_limits };
-    return apiConfig.httpClient.post<BookingResource>(networkBookingResourcesPath(params.network_id), body, options);
-  },
-
-  update(params: UpdateNetworkBookingResourceParams, options?: RequestOptions): Promise<BookingResource> {
-    const body = { expected_updated_at: params.expected_updated_at, key: params.key, slugs: params.slugs, status: params.status, blocks: params.blocks, categories: params.categories, timezone: params.timezone, capacity: params.capacity, hours_by_location: params.hours_by_location, daily_limits: params.daily_limits };
-    return apiConfig.httpClient.put<BookingResource>(
-      `${networkBookingResourcesPath(params.network_id)}/${segment(requireId(params.id, "booking resource"))}`,
-      body,
+      { expected_updated_at: params.expected_updated_at, hours: params.hours, daily_limits: params.daily_limits },
       options,
     );
   },

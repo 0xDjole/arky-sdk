@@ -21,7 +21,7 @@ export type InventoryContracts = [
   True<Same<InventoryLevel, PublicLevel>>,
   True<Same<InventoryMovement, PublicMovement>>,
   True<Same<GetInventoryItemByKeyParams, PublicKeyQuery>>,
-  True<Same<keyof InventoryLevel, "id" | "tenant_id" | "inventory_item_id" | "tenant_location_id" | "on_hand" | "reserved" | "unavailable" | "available" | "created_at" | "updated_at">>,
+  True<Same<keyof InventoryLevel, "id" | "tenant_id" | "inventory_item_id" | "tenant_location_id" | "on_hand" | "reserved" | "unavailable" | "in_inspection" | "available" | "created_at" | "updated_at">>,
   True<Same<keyof InventoryStockLevel["item"], "key" | "sku" | "tracking">>,
   True<Same<InventoryStockLevel["item"]["tracking"], InventoryTracking>>,
   True<Same<InventoryQuantity["type"], "on_hand" | "unavailable">>,

@@ -22,7 +22,7 @@ const laterResourceId = "d6f8b0c2-4e5a-4c9b-9d3f-5b7c9d1f3e4a";
 const laterOfferingId = "e7a9c1d3-5f6b-4dac-8e4a-6c8d0e2a4f5b";
 const otherPackageItemId = "f8b0d2e4-6a7c-4ebd-9f5b-7d9e1f3b5a6c";
 const locationId = "0c2e4a6b-8d1f-4c3e-9a5b-7d9f1b3c5e8b";
-const user = { type: "user" };
+const user = { type: "identity" };
 const dayMilliseconds = 24 * 60 * 60 * 1_000;
 
 const now = new Date();
@@ -64,7 +64,8 @@ function bookingService() {
     length: 79_200_000,
     slot_interval: 86_400_000,
     booking_window: { opens: { type: "any_time" }, closes_before_start: 0 },
-    user_changes: { type: "not_allowed" },
+    self_changes: { type: "not_allowed" },
+    age: { type: "none" },
     tax_category_id: ids.paymentOption,
     status: { type: "active" },
     created_at: 1,

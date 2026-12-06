@@ -37,15 +37,7 @@ export type ShippingRatePricing =
   | { type: "flat"; amount: number; free_above_subtotal: ShippingFreeAbove }
   | { type: "weight_tiered"; tiers: ShippingWeightTier[]; free_above_subtotal: ShippingFreeAbove };
 
-export interface ShippingDeliveryEstimate {
-  min: BusinessDays;
-  max: BusinessDays;
-}
-
-export interface OrderDeliveryEstimate {
-  min: BusinessDays;
-  max: BusinessDays;
-}
+export type DeliveryEstimate = { type: "none" } | { type: "business_days"; min: BusinessDays; max: BusinessDays };
 
 export interface ShippingRate {
   id: string;
@@ -53,8 +45,9 @@ export interface ShippingRate {
   shipping_profile_id: string;
   conditions: ShippingRateCondition[];
   pricing: ShippingRatePricing;
-  delivery_estimate: ShippingDeliveryEstimate | null;
+  delivery_estimate: DeliveryEstimate;
   schedule: Schedule;
+  priority: number;
 }
 
 export type ShippingTax = { type: "category"; tax_category_id: string } | { type: "follow_goods" };

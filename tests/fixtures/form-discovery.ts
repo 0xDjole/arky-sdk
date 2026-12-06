@@ -1,7 +1,8 @@
 import { createAdmin, epochMilliseconds, initialize } from "arky-sdk";
 import type {
+  Actor,
   AuditAction,
-  UserAuthenticationSnapshot,
+  SessionAuthentication,
   EmailContact,
   EpochMilliseconds,
   ChangeFormSubmissionStageParams,
@@ -35,11 +36,16 @@ import type {
   Note,
   NoteTarget,
   PaginatedResponse,
+  StorefrontChallenge,
   StorefrontForm,
   StorefrontFormSubmission,
   SubmitFormParams,
   SubmitFormRequest,
   UpdateFormParams,
+  FormChallengeRefusalCode,
+  KeptFormSubmission,
+  RecoverFormSubmissionParams,
+  RetainFormSubmissionParams,
 } from "arky-sdk";
 
 type Assert<T extends true> = T;
@@ -123,7 +129,7 @@ const loadedById: Promise<StorefrontForm> = storefront.forms.get({ id: form_id }
 declare const submission: FormSubmission;
 declare const savedNote: Note;
 const source: FormSubmissionSource = submission.source;
-const sessionId: string | null = submission.source.type === "storefront" ? submission.source.user_session_id : null;
+const sessionId: string | null = submission.source.type === "storefront" ? submission.source.session_id : null;
 const stageId: string | null = submission.stage.type === "at" ? submission.stage.stage_id : null;
 const changedAt: EpochMilliseconds = submission.stage_history[0].changed_at;
 const formKey: string = submission.snapshot.form_key;
@@ -132,7 +138,16 @@ const submissionNoteTarget: NoteTarget = { type: "form_submission", form_submiss
 const stageChangeNoteTarget: NoteTarget = { type: "form_submission_stage_change", form_submission_id: id, changed_at: changedAt };
 
 export type FormContracts = [
-  Assert<Equal<keyof StorefrontForm, "id" | "key" | "questions" | "questions_updated_at" | "status">>,
+  Assert<Equal<keyof StorefrontForm, "id" | "key" | "questions" | "questions_updated_at" | "status" | "challenge">>,
+  Assert<Equal<StorefrontForm["challenge"], StorefrontChallenge>>,
+  Assert<Equal<StorefrontChallenge, { type: "none" } | { type: "turnstile"; site_key: string }>>,
+  Assert<OptionalField<SubmitFormParams, "challenge_token">>,
+  Assert<Equal<SubmitFormParams["challenge_token"], string | undefined>>,
+  Assert<Equal<SubmitFormRequest["challenge_token"], string | undefined>>,
+  Assert<Equal<RecoverFormSubmissionParams, { form_id: string; challenge_token?: string }>>,
+  Assert<Missing<KeptFormSubmission, "challenge_token">>,
+  Assert<Missing<RetainFormSubmissionParams, "challenge_token">>,
+  Assert<Equal<FormChallengeRefusalCode, "FORM_SUBMISSION.CHALLENGE_REQUIRED" | "FORM_SUBMISSION.CHALLENGE_REFUSED">>,
   Assert<Equal<Awaited<ReturnType<TenantForms["getByKey"]>>, StorefrontForm>>,
   Assert<Equal<Awaited<ReturnType<TenantForms["get"]>>, StorefrontForm>>,
   Assert<Missing<FormsApi, "findByIds" | "getSubmissions" | "getPresentation" | "permanentlyDelete" | "updateSubmission" | "processSubmission">>,
@@ -202,11 +217,14 @@ export type FormContracts = [
   Assert<Missing<Form, "schema" | "locale" | "presentation_digest">>,
   Assert<Equal<keyof StorefrontFormSubmission, "id" | "form_id" | "language" | "answers" | "stage_id" | "created_at" | "updated_at">>,
   Assert<Missing<FormSubmission, "user_session_id" | "accepted_request" | "fields">>,
-  Assert<Equal<FormSubmissionSource["type"], "storefront" | "member">>,
+  Assert<Equal<FormSubmissionSource["type"], "storefront" | "manual">>,
+  Assert<Equal<keyof Extract<FormSubmissionSource, { type: "storefront" }>, "type" | "session_id" | "authentication" | "acting">>,
+  Assert<Equal<Extract<FormSubmissionSource, { type: "storefront" }>["acting"], { type: "self_only" } | { type: "delegate"; delegate_identity_id: string }>>,
+  Assert<Equal<Extract<FormSubmissionSource, { type: "manual" }>, { type: "manual"; actor: Actor }>>,
   Assert<Equal<FormSubmission["access"], PermissionAction>>,
   Assert<Equal<Extract<NoteTarget, { type: "form_submission" }>, { type: "form_submission"; form_submission_id: string }>>,
   Assert<Equal<Extract<NoteTarget, { type: "form_submission_stage_change" }>, { type: "form_submission_stage_change"; form_submission_id: string; changed_at: EpochMilliseconds }>>,
-  Assert<Equal<NoteTarget["type"], "form_submission" | "form_submission_stage_change" | "user" | "company" | "order" | "conversation">>,
+  Assert<Equal<NoteTarget["type"], "form_submission" | "form_submission_stage_change" | "identity" | "company" | "order" | "conversation">>,
   Assert<Equal<keyof FormSubmissionStageChange, "from_stage_id" | "to_stage_id" | "actor" | "changed_at">>,
   Assert<Missing<FormSubmissionStageChange, "note_id">>,
   Assert<Missing<Form, "type">>,
@@ -218,8 +236,8 @@ export type FormContracts = [
   Assert<Equal<Extract<AuditAction, { action: "form_submission_file_read" }>, { action: "form_submission_file_read"; form_submission_id: string; identity_id: string; sha256: string }>>,
   Assert<Equal<Extract<AuditAction, { action: "form_submission_read" }>, { action: "form_submission_read"; form_id: string; form_submission_id: string; identity_ids: string[] }>>,
   Assert<Equal<Extract<AuditAction, { action: "form_submission_list_read" }>, never>>,
-  Assert<Equal<UserAuthenticationSnapshot, { type: "tenant_anonymous_user" } | { type: "tenant_user"; authenticated_at: EpochMilliseconds }>>,
-  Assert<Equal<Extract<FormSubmissionSource, { type: "storefront" }>["authentication"], UserAuthenticationSnapshot>>,
+  Assert<Equal<SessionAuthentication, { type: "anonymous" } | { type: "signed_in"; at: EpochMilliseconds }>>,
+  Assert<Equal<Extract<FormSubmissionSource, { type: "storefront" }>["authentication"], SessionAuthentication>>,
 ];
 
 void [page, read, readById, created, edited, submissions, staffCreated, staged, deleted, noted, notes, noteEdit, audited,

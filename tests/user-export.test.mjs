@@ -19,12 +19,12 @@ test('A patient export is one GET on the identity that answers every part and na
       created_at: 1_700_000_000_000,
       updated_at: 1_700_000_000_001,
     },
-    company_memberships: [{ company_id: 'company', company_name: 'Firma', status: { type: 'active', identity_id: IDENTITY_ID }, role_ids: ['buyer'], created_at: 1, updated_at: 2 }],
+    company_identity_roles: [{ company_id: 'company', company_name: 'Firma', status: { type: 'active', identity_id: IDENTITY_ID }, role_ids: ['buyer'], created_at: 1, updated_at: 2 }],
     booking_lines: [],
     entries: [{ entry: { id: 'chart' }, files: [{ media_id: 'scan', link: { url: 'https://files.test/scan', expires_at: 300000 } }] }],
     form_submissions: [],
     conversations: [],
-    cut: [{ part: 'company_memberships', reason: 'grant' }, { part: 'calls', reason: 'grant' }, { part: 'form_submissions', reason: 'size' }],
+    cut: [{ part: 'company_identity_roles', reason: 'grant' }, { part: 'calls', reason: 'grant' }, { part: 'form_submissions', reason: 'size' }],
     exported_at: 1000,
   };
   context.mock.method(globalThis, 'fetch', async (url, init = {}) => {
@@ -36,7 +36,7 @@ test('A patient export is one GET on the identity that answers every part and na
   assert.deepEqual(exported, response);
   assert.equal('logins' in exported, false, 'channels travel on the identity, so the export has no login list');
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].url.pathname, `/v1/tenants/${TENANT_ID}/users/${IDENTITY_ID}/export`);
+  assert.equal(calls[0].url.pathname, `/v1/tenants/${TENANT_ID}/identities/${IDENTITY_ID}/export`);
   assert.equal(calls[0].method, 'GET');
   assert.equal(calls[0].body, undefined);
   assert.equal([...calls[0].url.searchParams.keys()].length, 0, 'the export takes no query');

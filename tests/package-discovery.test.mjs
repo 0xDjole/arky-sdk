@@ -108,7 +108,7 @@ test("package and member transport keeps combined predicates, empty continuation
     created_at: 1,
     updated_at: 1,
   };
-  const subject = { type: "user", identity_id: identityId };
+  const subject = { type: "identity", identity_id: identityId };
   const member = {
     id: memberId,
     tenant_id: tenant,

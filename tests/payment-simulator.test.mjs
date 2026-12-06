@@ -17,7 +17,7 @@ const setup = {
   publishable_key: "pk_test_arky_tenant",
   runs_on: simulated,
 };
-const plan = { type: "stripe", payment_intent_id: "pi_tenant", publishable_key: "pk_test_arky", client_secret: "pi_tenant_secret_exact", payment_method_id: "pm_tenant_card", runs_on: simulated };
+const cardConfirmation = { type: "stripe_card_confirmation", publishable_key: "pk_test_arky", client_secret: "pi_tenant_secret_exact", stripe_payment_method_id: "pm_tenant_card", runs_on: simulated };
 const billing = { full_name: "Test Buyer", address: "Test Street 1", city: "Sarajevo", zip: "71000", phone: "+38761123456", country: "BA", email: "buyer@example.test" };
 const simulatorPayments = `${api_url}/v1/simulator/payments`;
 const simulator_texts = { title: "Pagamento di prova", description: "Nessun denaro reale si muove", complete: "Paga", decline: "Rifiuta", expire: "Scade", cancel: "Annulla" };
@@ -101,9 +101,9 @@ function accepted() {
   return new Response(null, { status: 204 });
 }
 
-test("isSimulatedPayment reads runs_on on a checkout action, a card setup start and a tenant plan action", () => {
-  for (const value of [stripe, monri, setup, plan]) assert.equal(isSimulatedPayment(value), true);
-  for (const value of [stripe, monri, setup, plan]) assert.equal(isSimulatedPayment({ ...value, runs_on: provider }), false);
+test("isSimulatedPayment reads runs_on on a checkout action, a card setup start and a saved card confirmation", () => {
+  for (const value of [stripe, monri, setup, cardConfirmation]) assert.equal(isSimulatedPayment(value), true);
+  for (const value of [stripe, monri, setup, cardConfirmation]) assert.equal(isSimulatedPayment({ ...value, runs_on: provider }), false);
   assert.equal(isSimulatedPayment({ type: "none" }), false);
   assert.equal(rootIsSimulatedPayment(stripe), true);
 });
@@ -117,16 +117,16 @@ test("simulatePayment posts the client secret and outcome to the address the pay
   assert.equal(await simulatePayment({ simulation: { type: "stripe_checkout", action: stripe, outcome: "complete" } }), undefined);
   await simulatePayment({ simulation: { type: "stripe_checkout", action: stripe, outcome: "decline" } });
   await simulatePayment({ simulation: { type: "stripe_checkout", action: stripe, outcome: "expire" } });
-  await adminSimulatePayment({ simulation: { type: "stripe_payment_intent", action: plan, outcome: "complete" } });
-  await adminSimulatePayment({ simulation: { type: "stripe_payment_intent", action: plan, outcome: "decline" } });
+  await adminSimulatePayment({ simulation: { type: "stripe_payment_intent", action: cardConfirmation, outcome: "complete" } });
+  await adminSimulatePayment({ simulation: { type: "stripe_payment_intent", action: cardConfirmation, outcome: "decline" } });
   await rootSimulatePayment({ simulation: { type: "monri", action: monri, outcome: "decline" } });
   await adminSimulatePayment({ simulation: { type: "card_setup", setup, outcome: "cancel" } });
   assert.deepEqual(calls.map(({ url, init }) => [url, init.method, JSON.parse(init.body)]), [
     [simulatorPayments, "POST", { type: "stripe_checkout", client_secret: stripe.client_secret, outcome: "complete" }],
     [simulatorPayments, "POST", { type: "stripe_checkout", client_secret: stripe.client_secret, outcome: "decline" }],
     [simulatorPayments, "POST", { type: "stripe_checkout", client_secret: stripe.client_secret, outcome: "expire" }],
-    [simulatorPayments, "POST", { type: "stripe_payment_intent", client_secret: plan.client_secret, outcome: "complete", payment_method: "pm_tenant_card" }],
-    [simulatorPayments, "POST", { type: "stripe_payment_intent", client_secret: plan.client_secret, outcome: "decline", payment_method: "pm_tenant_card" }],
+    [simulatorPayments, "POST", { type: "stripe_payment_intent", client_secret: cardConfirmation.client_secret, outcome: "complete", payment_method: "pm_tenant_card" }],
+    [simulatorPayments, "POST", { type: "stripe_payment_intent", client_secret: cardConfirmation.client_secret, outcome: "decline", payment_method: "pm_tenant_card" }],
     [simulatorPayments, "POST", { type: "monri", client_secret: monri.client_secret, outcome: "decline" }],
     [simulatorPayments, "POST", { type: "card_setup", client_secret: setup.client_secret, outcome: "cancel" }],
   ]);
@@ -143,9 +143,9 @@ test("simulatePayment refuses a real payment, an outcome that value doesn't offe
   const calls = recordFetch(context, accepted);
   const refused = [
     { type: "stripe_checkout", action: { ...stripe, runs_on: provider }, outcome: "complete" },
-    { type: "stripe_payment_intent", action: { ...plan, runs_on: provider }, outcome: "complete" },
-    { type: "stripe_payment_intent", action: plan, outcome: "expire" },
-    { type: "stripe_payment_intent", action: { ...plan, client_secret: null }, outcome: "complete" },
+    { type: "stripe_payment_intent", action: { ...cardConfirmation, runs_on: provider }, outcome: "complete" },
+    { type: "stripe_payment_intent", action: cardConfirmation, outcome: "expire" },
+    { type: "stripe_payment_intent", action: { ...cardConfirmation, client_secret: null }, outcome: "complete" },
     { type: "monri", action: { ...monri, runs_on: provider }, outcome: "complete" },
     { type: "card_setup", setup: { ...setup, runs_on: provider }, outcome: "complete" },
     { type: "stripe_checkout", action: { ...stripe, runs_on: undefined }, outcome: "complete" },

@@ -13,4 +13,4 @@ const publicPackage = packages.find((candidate) => candidate.key === "public");
 if (!publicPackage) throw new Error("The public package is missing");
 
 export const shopPackage = publicPackage;
-export const buyer = { type: "user" } as const;
+export const buyer = { type: "identity" } as const;

@@ -41,7 +41,7 @@ export const retainedOrder = {
   },
   identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
   contact: { email: { email: "ana@example.test", language: "en" }, first_name: "Ana", last_name: "Buyer", phone: null },
-  buyer: { type: "user" },
+  buyer: { type: "identity" },
   market_id: "9c1d5e83-4a27-4f60-b8e2-6d3a0f7c1b94",
   sales_channel_id: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28",
   place_of_sale: { type: "none" },
@@ -137,7 +137,7 @@ export const companyLocationOrder = {
   id: "c7d4b584-c4c3-4bfd-9c16-9d2c359e10d9",
   number: "1002",
   source: {
-    type: "staff",
+    type: "manual",
     cart_id: "9f1b6e23-e2ea-4ab9-a1b7-eaaf550ddf41",
     actor: { type: "session", identity_id: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f", session_id: "3b5d7f91-2c4e-4a68-8b0d-6f1e3a5c7d92" },
     identity: { type: "existing_unconfirmed" },
@@ -145,7 +145,7 @@ export const companyLocationOrder = {
   buyer: {
     type: "company_location",
     company_location_id: "8c68fc2e-57b6-44fc-8f9c-6cbd1c76dbcf",
-    purchase_order_number: "PO-2026-7",
+    purchase_order: { type: "number", number: "PO-2026-7" },
     tax_registrations: [{ country: "BA", region: null, identifier: "4200000000000" }],
   },
   collection: {
@@ -153,6 +153,6 @@ export const companyLocationOrder = {
     payment_option_id: "5b8c1e47-3d29-4a6f-9c15-7e0d2f4a8b31",
     terms: { type: "net", term: 30 },
     due_at: epochMilliseconds(1791462000000),
-    approval: { type: "member", reason: "One-time Net30 for the location" },
+    approval: { type: "manual", reason: "One-time Net30 for the location" },
   },
 };

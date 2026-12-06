@@ -1,5 +1,5 @@
 import type { CalendarDate, EpochMilliseconds } from "./time";
-import type { Coordinates, LocalizedMarkdown, LocalizedText } from "./common";
+import type { GeoLocationValue, LocalizedMarkdown, LocalizedText, SelectOption } from "./common";
 
 export interface BlockBase {
   id: string;
@@ -13,7 +13,7 @@ export interface TextBlock extends BlockBase {
 
 export interface LocalizedTextBlock extends BlockBase {
   type: "localized_text";
-  value: LocalizedText | null;
+  value: LocalizedText;
 }
 
 export interface MarkdownBlock extends BlockBase {
@@ -23,7 +23,7 @@ export interface MarkdownBlock extends BlockBase {
 
 export interface LocalizedMarkdownBlock extends BlockBase {
   type: "localized_markdown";
-  value: LocalizedMarkdown | null;
+  value: LocalizedMarkdown;
 }
 
 export interface NumberBlock extends BlockBase {
@@ -48,7 +48,7 @@ export interface DateTimeBlock extends BlockBase {
 
 export interface GeoLocationBlock extends BlockBase {
   type: "geo_location";
-  value: Coordinates | null;
+  value: GeoLocationValue;
 }
 
 export interface MediaBlock extends BlockBase {
@@ -73,6 +73,26 @@ export interface ProductBlock extends BlockBase {
 
 export interface IdentityBlock extends BlockBase {
   type: "identity";
+  value: string | null;
+}
+
+export interface SelectOneBlock extends BlockBase {
+  type: "select_one";
+  value: string | null;
+}
+
+export interface SelectManyBlock extends BlockBase {
+  type: "select_many";
+  value: string[];
+}
+
+export interface BookingServiceBlock extends BlockBase {
+  type: "booking_service";
+  value: string | null;
+}
+
+export interface BookingResourceBlock extends BlockBase {
+  type: "booking_resource";
   value: string | null;
 }
 
@@ -108,6 +128,10 @@ export type Block =
   | FormBlock
   | ProductBlock
   | IdentityBlock
+  | SelectOneBlock
+  | SelectManyBlock
+  | BookingServiceBlock
+  | BookingResourceBlock
   | SlugBlock
   | ArrayBlock
   | ObjectBlock;
@@ -118,7 +142,7 @@ export type CollectionFilter =
   | { type: "all" }
   | { type: "ids"; collection_ids: string[] };
 
-export type IdentityFieldDelete = { type: "delete_entry" } | { type: "clear" };
+export type IdentityFieldDelete = { type: "delete_entry" } | { type: "clear" } | { type: "keep" };
 
 export interface BlockSchema {
   id: string;
@@ -153,6 +177,16 @@ export type BlockSchemaType =
   | { type: "form"; required: boolean }
   | { type: "product"; required: boolean }
   | { type: "identity"; required: boolean; on_delete: IdentityFieldDelete }
+  | { type: "select_one"; required: boolean; options: SelectOption[] }
+  | {
+      type: "select_many";
+      required: boolean;
+      options: SelectOption[];
+      min_selected: number | null;
+      max_selected: number | null;
+    }
+  | { type: "booking_service"; required: boolean }
+  | { type: "booking_resource"; required: boolean }
   | { type: "slug"; required: boolean }
   | {
       type: "array";
@@ -181,4 +215,8 @@ export type BlockQuery =
   | { type: "boolean"; key: string; value: boolean }
   | { type: "date"; key: string; operation: BlockQueryOperation; value: CalendarDate }
   | { type: "date_time"; key: string; operation: BlockQueryOperation; value: EpochMilliseconds }
-  | { type: "identity"; key: string; identity_ids: string[] };
+  | { type: "identity"; key: string; identity_ids: string[] }
+  | { type: "select_one"; key: string; values: string[] }
+  | { type: "select_many"; key: string; values: string[] }
+  | { type: "booking_service"; key: string; booking_service_ids: string[] }
+  | { type: "booking_resource"; key: string; booking_resource_ids: string[] };

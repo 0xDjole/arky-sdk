@@ -1,5 +1,17 @@
 import { createAdmin, createStorefront } from 'arky-sdk';
-import type { FindMediaParams, Media, MediaContent, MediaContentType } from 'arky-sdk';
+import type {
+  Actor,
+  CreateMediaParams,
+  FindMediaParams,
+  LocalizedText,
+  Media,
+  MediaContent,
+  MediaContentType,
+  MediaType,
+  MediaTypeName,
+  PrivateMediaContent,
+  UpdateMediaParams,
+} from 'arky-sdk';
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -25,4 +37,17 @@ export type MediaDiscoveryContracts = [
   Assert<Equal<Extract<MediaContent, { type: 'pdf' }>['original']['url'], string | null>>,
   Assert<Equal<Extract<MediaContent, { type: 'audio' }>['format'], 'mp3' | 'wav'>>,
   Assert<Equal<Extract<MediaContent, { type: 'audio' }>['original']['url'], string | null>>,
+  Assert<Equal<Media['type'], MediaType>>,
+  Assert<Equal<MediaType, { type: 'public'; generation_id: string; alt: LocalizedText; content: MediaContent } | { type: 'private'; actor: Actor; content: PrivateMediaContent }>>,
+  Assert<Equal<MediaTypeName, 'public' | 'private'>>,
+  Assert<Equal<Media['tenant_id'], string>>,
+  Assert<Missing<Media, 'visibility' | 'alt' | 'generation_id' | 'content'>>,
+  Assert<Equal<Extract<MediaType, { type: 'public' }>['alt'], LocalizedText>>,
+  Assert<Equal<PrivateMediaContent['type'], 'image' | 'video' | 'audio' | 'pdf' | 'binary'>>,
+  Assert<Equal<Extract<PrivateMediaContent, { type: 'binary' }>, { type: 'binary'; mime_type: string; original: { size_bytes: number; sha256: string } }>>,
+  Assert<Equal<UpdateMediaParams['alt'], LocalizedText>>,
+  Assert<Equal<CreateMediaParams['type'], MediaTypeName>>,
+  Assert<Missing<CreateMediaParams, 'visibility'>>,
+  Assert<Missing<typeof admin, 'network'>>,
+  Assert<Equal<Awaited<ReturnType<typeof admin.media.get>>, Media>>,
 ];

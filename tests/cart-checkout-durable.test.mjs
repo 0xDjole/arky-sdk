@@ -20,7 +20,7 @@ import {
 
 const storageKey = `arky:cart-checkout:v6:${encodeURIComponent(`storefront:${apiUrl}:${storefrontIdentity.tenantId}:${storefrontIdentity.salesChannelId}:${ids.user}`)}`;
 const request = checkoutRequest();
-const originals = new Map(["fetch", "localStorage", "navigator", "window"].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+const originals = new Map(["fetch", "localStorage", "navigator", "window", "document"].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
 
 function install(name, value) {
   Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
@@ -114,8 +114,8 @@ test("an unresolved checkout blocks every cart change and a new cart until it is
   const cart = storefront().eshop.cart;
   const product = { id: ids.otherLine, variant_id: ids.variant, quantity: 1, price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price } };
   for (const mutate of [
-    () => cart.create({ id: ids.otherCart, buyer: { type: "user" }, package_id: ids.package }),
-    () => cart.reorder({ id: ids.otherCart, order_id: ids.otherOrder, buyer: { type: "user" }, package_id: ids.package }),
+    () => cart.create({ id: ids.otherCart, buyer: { type: "identity" }, package_id: ids.package }),
+    () => cart.reorder({ id: ids.otherCart, order_id: ids.otherOrder, buyer: { type: "identity" }, package_id: ids.package }),
     () => cart.update({ id: ids.cart, expected_updated_at: 1, promotion_codes: ["NEW"] }),
     () => cart.addProduct({ id: ids.cart, expected_updated_at: 1, product }),
     () => cart.addBooking({ id: ids.cart, expected_updated_at: 1, booking: { id: ids.otherLine, booking_offering_id: ids.product, requested_interval: { from: 1, to: 2 }, capacity_units: 1 } }),
@@ -159,7 +159,7 @@ test("checkout input the app did not decide explicitly fails before persisting o
     { payment: { ...request.payment, save_payment_method: undefined } },
     { payment: { ...request.payment, save_payment_method: false } },
     { payment: { ...request.payment, payment_method_terms: null } },
-    { contact_name: 5 }, { contact_name: { first_name: "Ana" } }, { contact_name: { last_name: "Horvat" } }, { contact_name: { first_name: "", last_name: "Horvat" } }, { contact_first_name: "Ana", contact_last_name: "Horvat" },
+    { contact_name: 5 }, { contact_name: null }, { contact_name: { first_name: "Ana", last_name: "Horvat" } }, { contact_name: { type: "name", first_name: "Ana" } }, { contact_name: { type: "name", last_name: "Horvat" } }, { contact_name: { type: "name", first_name: "", last_name: "Horvat" } }, { contact_name: { type: "none", first_name: "Ana" } }, { contact_first_name: "Ana", contact_last_name: "Horvat" },
   ];
   for (const change of invalid) {
     const { storage } = browser();
@@ -171,8 +171,8 @@ test("checkout input the app did not decide explicitly fails before persisting o
   }
 });
 
-test("complete contact names are kept and posted, null and omission remain explicit", async () => {
-  for (const names of [{ contact_name: { first_name: "Ana", last_name: "Horvat" } }, { contact_name: null }, {}]) {
+test("complete contact names are kept and posted, none and omission remain explicit", async () => {
+  for (const names of [{ contact_name: { type: "name", first_name: "Ana", last_name: "Horvat" } }, { contact_name: { type: "none" } }, {}]) {
     const { storage } = browser();
     const calls = capture(success);
     const input = { ...request, ...names };
@@ -206,7 +206,7 @@ test("every changed checkout field stays blocked after ambiguity without another
     { contact_email: { email: "buyer@example.test", language: "bs" } },
     { payment: { type: "free" } }, { payment: { ...request.payment, payment_option_id: ids.otherPaymentOption } },
     { payment: { ...request.payment, return_url: null } },
-    { contact_name: { first_name: "Ana", last_name: "Horvat" } }, { contact_name: null },
+    { contact_name: { type: "name", first_name: "Ana", last_name: "Horvat" } }, { contact_name: { type: "none" } },
   ]) {
     await assert.rejects(storefront().eshop.cart.retainCheckout({ ...request, ...change }), /still keeps a different unresolved request/);
   }
@@ -232,6 +232,7 @@ test("unavailable or corrupt durable storage and unavailable locks fail before c
   }
   browser();
   install("navigator", {});
+  install("document", {});
   const calls = capture(success);
   await assert.rejects(storefront().eshop.cart.retainCheckout(request), /cross-tab lock/);
   await assert.rejects(storefront().eshop.cart.recoverCheckout(), /cross-tab lock/);
@@ -321,8 +322,8 @@ test("a placed answer whose order read fails or does not confirm this cart stays
     () => Response.json({ message: "Bad read", status_code: 400 }, { status: 400 }),
     () => { throw new TypeError("read lost"); },
     () => Response.json(placedOrder({ id: ids.otherOrder })),
-    () => Response.json(placedOrder({ source: { type: "cart", cart_id: ids.otherCart, placed_by: { type: "user", identity_id: ids.user, user_session_id: ids.session } } })),
-    () => Response.json(placedOrder({ source: { type: "renewal", recovery: null } })),
+    () => Response.json(placedOrder({ source: { type: "storefront", cart_id: ids.otherCart } })),
+    () => Response.json(placedOrder({ source: { type: "renewal", recovery: { type: "none" } } })),
     () => Response.json(placedOrder({ source: null })),
   ]) {
     const { storage } = browser();
@@ -467,10 +468,41 @@ test("server-side checkout uses the caller's exact request without browser stora
   assert.equal(await storefront().eshop.cart.recoverCheckout(), null);
 });
 
+test("a phone app with neither Web Locks nor a document books on its cart and checks out under its own ids, keeping nothing", async () => {
+  install("window", globalThis);
+  install("navigator", { product: "ReactNative" });
+  install("localStorage", undefined);
+  const bookingPath = `/v1/storefront/carts/${ids.cart}/booking-items`;
+  const calls = capture((call) => (call.method === "POST" && call.path === bookingPath ? Response.json(cartRecord()) : success(call)));
+  const cart = storefront().eshop.cart;
+  const booking = {
+    id: ids.otherLine,
+    booking_offering_id: ids.product,
+    tenant_location_id: ids.companyLocation,
+    resource: { type: "any" },
+    requested_interval: { from: 1_800_000_000_000, to: 1_800_003_600_000 },
+    add_ons: [],
+    capacity_units: 1,
+    price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price },
+  };
+  assert.equal((await cart.addBooking({ id: ids.cart, expected_updated_at: 1, booking })).id, ids.cart);
+  assert.deepEqual(await cart.checkout(request), placedAcceptance());
+  assert.equal(await cart.pendingCheckout(), null);
+  assert.equal(await cart.recoverCheckout(), null);
+  const { order_id: _orderId, order_token: _orderToken, ...draft } = request;
+  await assert.rejects(cart.checkout(draft), (error) => error instanceof DurableRequestError && error.code === "storage");
+  assert.deepEqual(calls.map((call) => [call.method, call.path]), [
+    ["POST", bookingPath],
+    ["POST", "/v1/storefront/carts/accept"],
+    ["GET", `/v1/storefront/orders/${ids.order}`],
+  ]);
+  assert.deepEqual(calls[0].body, { expected_updated_at: 1, booking });
+});
+
 test("each branch keeps its own checkout: a pending one blocks only its own cart and new or reordered carts in its scope", async () => {
   const { storage } = browser();
-  const branchA = { buyer: { type: "company_location", company_location_id: ids.companyLocation, purchase_order_number: null }, package_id: ids.package };
-  const branchB = { buyer: { type: "company_location", company_location_id: ids.otherCompanyLocation, purchase_order_number: null }, package_id: ids.package };
+  const branchA = { buyer: { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } }, package_id: ids.package };
+  const branchB = { buyer: { type: "company_location", company_location_id: ids.otherCompanyLocation, purchase_order: { type: "none" } }, package_id: ids.package };
   const requestA = checkoutRequest({ cart_id: ids.cart, order_id: ids.order, order_token: `arky_ot_${"A".repeat(42)}A` });
   const requestB = checkoutRequest({ cart_id: ids.otherCart, order_id: ids.otherOrder, order_token: `arky_ot_${"B".repeat(42)}A` });
   const lost = capture(() => { throw new TypeError("response lost"); });
@@ -483,7 +515,7 @@ test("each branch keeps its own checkout: a pending one blocks only its own cart
   const writes = capture((call) => {
     if (call.method === "PUT") return Response.json({ id: ids.otherCart });
     if (call.path === "/v1/storefront/carts/accept") return Response.json(placedAcceptance({ order_id: call.body.order_id }));
-    return Response.json(placedOrder({ id: ids.otherOrder, source: { type: "cart", cart_id: ids.otherCart, placed_by: { type: "user", identity_id: ids.user, user_session_id: ids.session } } }));
+    return Response.json(placedOrder({ id: ids.otherOrder, source: { type: "storefront", cart_id: ids.otherCart } }));
   });
   await client.eshop.cart.update({ id: ids.otherCart, expected_updated_at: 1, promotion_codes: [] });
   await assert.rejects(client.eshop.cart.update({ id: ids.cart, expected_updated_at: 1, promotion_codes: [] }), (error) => error instanceof DurableRequestError && error.code === "pending");
@@ -567,7 +599,7 @@ test("a_write_refused_busy_leaves_the_running_writes_answer_in_view", async () =
   browser();
   const write = { started: opened(), release: opened() };
   const calls = cartStoreServer({ write, read: { started: opened(), release: opened() } });
-  const cart = cartStore().eshop.cart({ buyer: { type: "user" }, package_id: ids.package });
+  const cart = cartStore().eshop.cart({ buyer: { type: "identity" }, package_id: ids.package });
   await cart.create({ id: ids.cart });
   const first = cart.addProduct(productToAdd);
   await write.started.gate;
@@ -587,8 +619,8 @@ test("a cart write refused by another cart's running write keeps the read it rac
   const read = { started: opened(), release: opened() };
   cartStoreServer({ write, read });
   const arky = cartStore();
-  const shop = arky.eshop.cart({ buyer: { type: "user" }, package_id: ids.package });
-  const club = arky.eshop.cart({ buyer: { type: "user" }, package_id: ids.otherPackage });
+  const shop = arky.eshop.cart({ buyer: { type: "identity" }, package_id: ids.package });
+  const club = arky.eshop.cart({ buyer: { type: "identity" }, package_id: ids.otherPackage });
   await shop.create({ id: ids.cart });
   await club.create({ id: ids.otherCart });
   const reading = club.load();

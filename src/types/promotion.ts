@@ -34,8 +34,8 @@ export type PromotionEffect =
   | { type: "buy_x_get_y"; id: string; buy: PromotionBuyRequirement; get: PromotionGetDiscount };
 
 export type PromotionCondition =
-  | { type: "login" }
-  | { type: "user"; identity_ids: string[] }
+  | { type: "signed_in" }
+  | { type: "identity"; identity_ids: string[] }
   | { type: "package"; package_ids: string[] }
   | { type: "package_offering"; package_offering_ids: string[] }
   | { type: "company"; company_ids: string[] }
@@ -73,7 +73,7 @@ export interface Promotion {
   priority: number;
   limit: PromotionLimit;
   uses: number;
-  user_limit: PromotionLimit;
+  buyer_limit: PromotionLimit;
   schedule: Schedule;
   status: PromotionStatus;
   created_at: EpochMilliseconds;
@@ -124,7 +124,7 @@ export interface CreatePromotionParams {
   stacking: PromotionStacking;
   priority: number;
   limit: PromotionLimit;
-  user_limit: PromotionLimit;
+  buyer_limit: PromotionLimit;
   schedule: PackageScheduleInput;
   status: PromotionEditableStatus;
 }
@@ -140,7 +140,7 @@ export interface UpdatePromotionParams {
   stacking: PromotionStacking;
   priority: number;
   limit: PromotionLimit;
-  user_limit: PromotionLimit;
+  buyer_limit: PromotionLimit;
   schedule: PackageScheduleInput;
   status: PromotionEditableStatus;
 }
@@ -188,6 +188,19 @@ export interface CreatePromotionCodeParams {
   code: string;
   limit: PromotionLimit;
   status: PromotionCodeEditableStatus;
+}
+
+export interface PromotionCodeBatchItem {
+  id: string;
+  code: string;
+  limit: PromotionLimit;
+  status: PromotionCodeEditableStatus;
+}
+
+export interface CreatePromotionCodeBatchParams {
+  tenant_id: string;
+  promotion_id: string;
+  codes: PromotionCodeBatchItem[];
 }
 
 export interface UpdatePromotionCodeParams {

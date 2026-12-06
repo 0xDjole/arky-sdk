@@ -4,6 +4,7 @@ import type {
   MountCheckoutActionParams,
   PaymentMethodSetupMount,
   SimulatorTexts,
+  StripeCardConfirmationAction,
   StripeEmbeddedCheckoutAction,
 } from "../types/embeddedCheckout";
 import type { MountPaymentMethodSetupParams } from "../types/embeddedCheckout";
@@ -153,6 +154,52 @@ export function mountSimulatedStripeCheckout(
         { outcome: "complete", label: texts.complete },
         { outcome: "decline", label: texts.decline },
         { outcome: "expire", label: texts.expire },
+      ],
+    },
+    (outcome) => void send(outcome),
+  );
+
+  const destroy = () => {
+    disposed = true;
+    panel.remove();
+  };
+
+  return { type: "simulator", unmount: destroy, destroy };
+}
+
+export function mountSimulatedCardConfirmation(
+  action: StripeCardConfirmationAction,
+  element: string | HTMLElement,
+  onComplete: MountCheckoutActionParams["onComplete"],
+  simulatorTexts: SimulatorTexts | undefined,
+): Extract<EmbeddedCheckoutMount, { type: "simulator" }> {
+  const texts = requireSimulatorTexts(simulatorTexts);
+  let disposed = false;
+
+  async function send(outcome: "complete" | "decline"): Promise<void> {
+    panel.setDisabled(true);
+    panel.setError(null);
+    try {
+      await simulatePayment({ simulation: { type: "stripe_payment_intent", action, outcome } });
+    } catch (error) {
+      if (disposed) return;
+      panel.setDisabled(false);
+      panel.setError(failureMessage(error));
+      return;
+    }
+    if (disposed) return;
+    if (outcome === "decline") panel.setDisabled(false);
+    await onComplete?.();
+  }
+
+  const panel = createSimulatorPanel(
+    panelContainer(element),
+    {
+      title: texts.title,
+      description: texts.description,
+      choices: [
+        { outcome: "complete", label: texts.complete },
+        { outcome: "decline", label: texts.decline },
       ],
     },
     (outcome) => void send(outcome),

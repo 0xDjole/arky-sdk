@@ -18,7 +18,7 @@ export type UserImportContracts = [
   Assert<Equal<ImportIdentityRowOutcome, { type: "created" } | { type: "existing" } | { type: "failed"; error: ApiErrorResponse }>>,
   Assert<Equal<keyof ImportIdentitiesPreviewResult, "rows_total" | "rows_to_create" | "rows_existing" | "rows_failed" | "rows">>,
   Assert<Equal<ImportIdentitiesPreviewResult["rows"], ImportIdentityPreviewRow[]>>,
-  Assert<Equal<keyof ImportIdentitiesResult, "rows_total" | "users_created" | "rows_existing" | "rows_failed" | "rows">>,
+  Assert<Equal<keyof ImportIdentitiesResult, "rows_total" | "identities_created" | "rows_existing" | "rows_failed" | "rows">>,
   Assert<Equal<ImportIdentitiesResult["rows"], ImportIdentityRowResult[]>>,
   Assert<Equal<keyof ImportIdentityPreviewRow, "row" | "identity_id" | "outcome">>,
   Assert<Equal<keyof ImportIdentityRowResult, "row" | "identity_id" | "outcome">>,

@@ -1,13 +1,13 @@
-import type { EpochMilliseconds } from "./time";
-import type { Actor, EmailContact, PostalAddress, PostalAddressInput, SortDirection } from "./common";
+import type { CalendarDate, EpochMilliseconds } from "./time";
+import type { Actor, EmailContact, PostalAddress, PostalAddressInput, SortDirection, TimeRange } from "./common";
 import type { Block, BlockQuery } from "./block";
 import type { ApiErrorResponse } from "./apiError";
-import type { CategoryEntry, Entry, PrivateFileLink } from "./content";
+import type { CategoryEntry, Entry, MediaImageSize, PrivateFileLink } from "./content";
 import type { FormSubmission, FormSubmissionFileLink } from "./forms";
-import type { OrderBookingItem } from "./order";
+import type { OrderBookingItem, StorefrontOrderBookingLineStatus } from "./order";
 import type { CallRecordingLink, Conversation, ConversationAttachmentLink, ConversationMessage } from "./support";
 import type { PermissionAction } from "./permission";
-import type { ChallengeChannel, ProvedChannel, Session } from "./session";
+import type { ChallengeChannel, ProvedChannel, RecoveryAction, Session } from "./session";
 import type { IdentityRolesStatus } from "./tenantRole";
 
 export type IdentityAddressType = "saved" | "default_shipping" | "default_billing" | "default_shipping_and_billing";
@@ -28,7 +28,6 @@ export type IdentityKey = { type: "none" } | { type: "key"; key: string };
 
 export type IdentityType =
   | { type: "platform" }
-  | { type: "network"; network_id: string; addresses: IdentityAddress[]; categories: CategoryEntry[] }
   | { type: "tenant"; tenant_id: string; addresses: IdentityAddress[]; categories: CategoryEntry[] };
 
 export type IdentityTypeName = IdentityType["type"];
@@ -41,7 +40,7 @@ export type IdentityStatus =
 
 export type IdentityStatusDetail =
   | { type: "active" }
-  | { type: "suspended"; by: Actor; at: EpochMilliseconds; reason: string }
+  | { type: "suspended"; actor: Actor; at: EpochMilliseconds; reason: string }
   | { type: "deleting" }
   | { type: "erased"; at: EpochMilliseconds };
 
@@ -53,7 +52,7 @@ export interface IdentityStatusReview {
 
 export type IdentityChannel =
   | { type: "email"; email: string; language: string; since: EpochMilliseconds; last_used_at: EpochMilliseconds }
-  | { type: "phone"; number: string; language: string; since: EpochMilliseconds; last_used_at: EpochMilliseconds }
+  | { type: "phone"; number: string; language: string; since: EpochMilliseconds; last_used_at: EpochMilliseconds; alerts: boolean }
   | { type: "unverified_email"; email: string; language: string }
   | { type: "unverified_phone"; number: string; language: string };
 
@@ -64,6 +63,11 @@ export type IdentityPin =
   | { type: "set"; since: EpochMilliseconds }
   | { type: "locked"; locked_until: EpochMilliseconds; since: EpochMilliseconds };
 
+export type IdentityBirthDate =
+  | { type: "none" }
+  | { type: "declared"; date: CalendarDate }
+  | { type: "verified"; date: CalendarDate; at: EpochMilliseconds };
+
 export interface Identity {
   id: string;
   key: IdentityKey;
@@ -71,6 +75,7 @@ export interface Identity {
   status: IdentityStatus;
   channels: IdentityChannel[];
   pin: IdentityPin;
+  birth_date: IdentityBirthDate;
   blocks: Block[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -117,37 +122,39 @@ export type SuppressionTypeName =
   | "email_block"
   | "email_hard_bounce"
   | "email_complaint"
-  | "sms_block"
-  | "sms_opt_out";
+  | "phone_unsubscribe"
+  | "phone_block"
+  | "phone_opt_out";
 
 export type UnsubscribeCause =
-  | { type: "storefront"; user_session_id: string }
+  | { type: "storefront"; session_id: string }
   | { type: "unsubscribe_link"; broadcast_id: string }
-  | { type: "member"; actor: Actor; note: string };
+  | { type: "manual"; actor: Actor; note: string };
 
 export type UnsubscribeRelease =
-  | { type: "storefront"; user_session_id: string }
-  | { type: "member"; actor: Actor; note: string };
+  | { type: "storefront"; session_id: string }
+  | { type: "manual"; actor: Actor; note: string };
 
 export type UnsubscribeStatus =
-  | { type: "active"; cause: UnsubscribeCause }
-  | { type: "released"; by: UnsubscribeRelease };
+  | { type: "active"; cause: UnsubscribeCause; at: EpochMilliseconds }
+  | { type: "released"; release: UnsubscribeRelease; at: EpochMilliseconds };
 
-export type StaffSuppressionStatus =
-  | { type: "active"; actor: Actor; note: string }
-  | { type: "released"; actor: Actor; note: string };
+export type ManualSuppressionStatus =
+  | { type: "active"; actor: Actor; note: string; at: EpochMilliseconds }
+  | { type: "released"; actor: Actor; note: string; at: EpochMilliseconds };
 
-export type ReportedSuppressionStatus =
-  | { type: "active" }
-  | { type: "released"; actor: Actor; note: string };
+export type RecordedSuppressionStatus =
+  | { type: "active"; at: EpochMilliseconds }
+  | { type: "released"; actor: Actor; note: string; at: EpochMilliseconds };
 
 export type SuppressionType =
   | { type: "email_unsubscribe"; email: string; status: UnsubscribeStatus }
-  | { type: "email_block"; email: string; status: StaffSuppressionStatus }
-  | { type: "email_hard_bounce"; email: string; status: ReportedSuppressionStatus }
-  | { type: "email_complaint"; email: string; status: ReportedSuppressionStatus }
-  | { type: "sms_block"; number: string; status: StaffSuppressionStatus }
-  | { type: "sms_opt_out"; number: string; status: ReportedSuppressionStatus };
+  | { type: "email_block"; email: string; status: ManualSuppressionStatus }
+  | { type: "email_hard_bounce"; email: string; status: RecordedSuppressionStatus }
+  | { type: "email_complaint"; email: string; status: RecordedSuppressionStatus }
+  | { type: "phone_unsubscribe"; number: string; status: RecordedSuppressionStatus }
+  | { type: "phone_block"; number: string; status: ManualSuppressionStatus }
+  | { type: "phone_opt_out"; number: string; status: RecordedSuppressionStatus };
 
 export type SuppressionStatusName = "active" | "released";
 
@@ -186,8 +193,73 @@ export interface EraseIdentityParams { tenant_id: string; id: string; expected_u
 export interface MergeIdentityParams {
   tenant_id: string;
   id: string;
-  target_identity_id: string;
+  source_identity_id: string;
   expected_updated_at: EpochMilliseconds;
+}
+
+export interface BlockTenantIdentityParams {
+  tenant_id: string;
+  identity_id: string;
+  reason: string;
+}
+
+export interface UnblockTenantIdentityParams {
+  tenant_id: string;
+  identity_id: string;
+}
+
+export interface GetIdentityFileParams {
+  tenant_id: string;
+  identity_id: string;
+  media_id: string;
+  variant: MediaImageSize;
+}
+
+export interface GetOwnIdentityFileParams {
+  media_id: string;
+  variant: MediaImageSize;
+}
+
+export interface StartIdentityRecoveryParams {
+  tenant_id: string;
+  identity_id: string;
+  id: string;
+  action: RecoveryAction;
+  channel: ChallengeChannel;
+}
+
+export interface IdentityRecoveryStarted {
+  recovery_id: string;
+  session_id: string;
+  code_expires_at: EpochMilliseconds;
+}
+
+export interface VerifyIdentityRecoveryParams {
+  tenant_id: string;
+  session_id: string;
+  code: string;
+}
+
+export interface IdentityRecoveryCompleted {
+  recovery_id: string;
+  identity_id: string;
+}
+
+export interface IdentityBooking {
+  tenant_id: string;
+  order_id: string;
+  order_booking_line_item_id: string;
+  total_interval: TimeRange;
+  interval: TimeRange;
+  status: StorefrontOrderBookingLineStatus;
+}
+
+export interface FindOwnBookingsParams {
+  from?: EpochMilliseconds;
+  to?: EpochMilliseconds;
+  sort_direction?: SortDirection;
+  limit?: number;
+  cursor?: string | null;
 }
 
 export type IdentityBlockAbsence = { type: "absent"; key: string };
@@ -274,7 +346,15 @@ export type FindIdentitiesParams =
   | FindIdentitiesByChannelEmailParams
   | FindIdentitiesByChannelNumberParams;
 
-export interface ImportIdentityRow { identity_id: string; blocks: Block[] }
+export interface ImportIdentityRow {
+  identity_id: string;
+  blocks: Block[];
+  phone?: string;
+  email?: string;
+  language?: string;
+  birth_date?: CalendarDate;
+  categories?: CategoryEntry[];
+}
 
 export interface ImportIdentitiesParams {
   tenant_id: string;
@@ -313,7 +393,7 @@ export interface ImportIdentityRowResult {
 
 export interface ImportIdentitiesResult {
   rows_total: number;
-  users_created: number;
+  identities_created: number;
   rows_existing: number;
   rows_failed: number;
   rows: ImportIdentityRowResult[];
@@ -359,7 +439,7 @@ export interface ActivateEmailSuppressionParams {
   expected_updated_at?: EpochMilliseconds;
 }
 
-export interface ActivateSmsSuppressionParams {
+export interface ActivatePhoneSuppressionParams {
   tenant_id: string;
   id: string;
   number: string;
@@ -378,10 +458,17 @@ export interface UpdateIdentityMeParams {
   expected_updated_at: EpochMilliseconds;
   blocks?: Block[];
   addresses?: IdentityAddressInput[];
+  birth_date?: CalendarDate;
 }
 
 export interface UpdateIdentityProfileParams {
   blocks?: Block[];
+  birth_date?: CalendarDate;
+  expected_updated_at: EpochMilliseconds;
+}
+
+export interface SetAlertPhoneParams {
+  number: string | null;
   expected_updated_at: EpochMilliseconds;
 }
 
@@ -411,6 +498,13 @@ export interface OwnChannelParams {
   channel: ProvedChannel;
 }
 
+export interface VerifyIdentityBirthDateParams {
+  tenant_id: string;
+  identity_id: string;
+  expected_updated_at: EpochMilliseconds;
+  date: CalendarDate;
+}
+
 export interface AddIdentityChannelParams {
   tenant_id: string;
   identity_id: string;
@@ -431,7 +525,7 @@ export interface ExportIdentityParams {
 }
 
 export type IdentityExportPart =
-  | "company_memberships"
+  | "company_identity_roles"
   | "booking_lines"
   | "entries"
   | "form_submissions"
@@ -494,7 +588,7 @@ export interface IdentityExportCompanyIdentityRoles {
 
 export interface IdentityExport {
   user: Identity;
-  company_memberships: IdentityExportCompanyIdentityRoles[];
+  company_identity_roles: IdentityExportCompanyIdentityRoles[];
   booking_lines: OrderBookingItem[];
   entries: IdentityExportEntry[];
   form_submissions: IdentityExportFormSubmission[];

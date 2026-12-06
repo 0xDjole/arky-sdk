@@ -140,6 +140,6 @@ test("a first cart read and a me read open no anonymous session", async (context
   });
   const client = createStorefront(storefrontIdentity, { ...idFactories, apiUrl, market: "bih", sessionStorage: new SessionStorage() });
   assert.equal(await client.user.getMe(), null);
-  assert.equal(await client.eshop.cart.getCurrent({ buyer: { type: "user" }, package_id: ids.package }), null);
+  assert.equal(await client.eshop.cart.getCurrent({ buyer: { type: "identity" }, package_id: ids.package }), null);
   assert.equal(calls.length, 0);
 });

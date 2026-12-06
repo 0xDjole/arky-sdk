@@ -29,6 +29,9 @@ import type {
   UpdateBookingOfferingParams,
   UpdateOrderBookingItemParams,
   VisitMark,
+  OptionalVisitMark,
+  StorefrontVisitMark,
+  StorefrontOptionalVisitMark,
   VisitStep,
 } from "arky-sdk";
 import type { createAdmin } from "arky-sdk/admin";
@@ -62,18 +65,21 @@ export type CalendarContracts = [
   Assert<Equal<CartBookingLineItem["add_ons"], CartBookingLineAddOn[]>>,
   Assert<Missing<CartBookingLineAddOnInput, "booking_offering_id">>,
   Assert<Equal<CartBookingLineAddOn["booking_offering_id"], string>>,
-  Assert<Equal<VisitMark, { by: VisitMark["by"]; at: VisitMark["at"] }>>,
+  Assert<Equal<VisitMark, { actor: VisitMark["actor"]; at: VisitMark["at"] }>>,
   Assert<Equal<OrderBookingAttendance["type"], "upcoming" | "waiting" | "in_progress" | "attended" | "no_show">>,
   Assert<Equal<Extract<OrderBookingAttendance, { type: "waiting" }>, { type: "waiting"; arrived: VisitMark }>>,
   Assert<Equal<Extract<OrderBookingAttendance, { type: "in_progress" }>, { type: "in_progress"; arrived: VisitMark; started: VisitMark }>>,
   Assert<
     Equal<
       Extract<OrderBookingAttendance, { type: "attended" }>,
-      { type: "attended"; arrived: VisitMark | null; started: VisitMark | null; finished: VisitMark }
+      { type: "attended"; arrived: OptionalVisitMark; started: OptionalVisitMark; finished: VisitMark }
     >
   >,
   Assert<Equal<Extract<OrderBookingAttendance, { type: "no_show" }>, { type: "no_show"; marked: VisitMark }>>,
   Assert<Equal<StorefrontBookingAttendance["type"], "upcoming" | "waiting" | "in_progress" | "attended" | "no_show">>,
+  Assert<Equal<OptionalVisitMark, { type: "none" } | { type: "marked"; actor: VisitMark["actor"]; at: VisitMark["at"] }>>,
+  Assert<Equal<StorefrontOptionalVisitMark, { type: "none" } | { type: "marked"; at: StorefrontVisitMark["at"] }>>,
+  Assert<Equal<Extract<StorefrontBookingAttendance, { type: "attended" }>, { type: "attended"; arrived: StorefrontOptionalVisitMark; started: StorefrontOptionalVisitMark; finished: StorefrontVisitMark }>>,
   Assert<Equal<VisitStep, "upcoming" | "waiting" | "in_progress" | "attended" | "no_show">>,
   Assert<Equal<Extract<OrderBookingStatusFilter, "waiting" | "in_progress">, "waiting" | "in_progress">>,
   Assert<Equal<Extract<QuoteBookingAvailability, { type: "history" }>, { type: "history"; plan: QuoteBookingPlan }>>,
@@ -109,15 +115,20 @@ export type CalendarContracts = [
       { action: "order_booking_line_item_reminder_requested"; order_id: string; order_booking_line_item_id: string; message_rule_id: string }
     >
   >,
-  Assert<Equal<Extract<AuditAction, { action: "tenant_plan_charge_settled" }>, { action: "tenant_plan_charge_settled"; tenant_plan_charge_id: string }>>,
+  Assert<Equal<Extract<AuditAction, { action: "all_standard_tenants_identity_roles_created" }>, { action: "all_standard_tenants_identity_roles_created"; identity_roles_id: string }>>,
+  Assert<Equal<Extract<AuditAction, { action: "identity_blocked" }>, { action: "identity_blocked"; identity_id: string; reason: string }>>,
+  Assert<Equal<Extract<AuditAction, { action: "tenant_plan_charge_settled" | "tenant_subscription_created" | "digital_asset_created" }>, never>>,
   Assert<Equal<Extract<AuditAction, { action: "fiscal_receipt_delivery_requested" }>, { action: "fiscal_receipt_delivery_requested"; fiscal_receipt_id: string }>>,
   Assert<Equal<Extract<AuditAction, { action: "order_receipt_resend_requested" }>, { action: "order_receipt_resend_requested"; order_id: string }>>,
   Assert<
     Equal<
       Extract<AuditAction, { action: "invoice_reissued" }>,
-      { action: "invoice_reissued"; order_id: string; invoice_id: string; reversal_id: string; new_invoice_id: string }
+      { action: "invoice_reissued"; order_id: string; invoice_id: string; reversal_id: string; replacement_invoice_id: string }
     >
   >,
-  Assert<Equal<Extract<AuditSubjectType, "tenant_plan_charge">, "tenant_plan_charge">>,
+  Assert<Equal<Extract<AuditAction, { action: "identity_merged" }>, { action: "identity_merged"; identity_id: string; source_identity_id: string }>>,
+  Assert<Equal<Extract<AuditAction, { action: "tenant_wiped" }>, { action: "tenant_wiped" }>>,
+  Assert<Equal<Extract<AuditSubjectType, "all_standard_tenants_identity_roles">, "all_standard_tenants_identity_roles">>,
+  Assert<Equal<Extract<AuditSubjectType, "tenant_plan_charge" | "tenant_subscription" | "digital_asset">, never>>,
   Assert<Equal<Extract<AuditSubjectType, "desk" | "support_flow" | "support_assistant">, "desk">>,
 ];

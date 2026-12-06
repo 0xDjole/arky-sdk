@@ -75,6 +75,29 @@ const removedIdentifiers = [
   "addSubscriptionPlan",
   "EmailSender",
   "createEmailSenderApi",
+  "createNetworkIdentity",
+  "NetworkIdentityClient",
+  "createNetworkApi",
+  "createNetworkCategoryApi",
+  "createTenantNetworkCategoryApi",
+  "createNetworkMessageRuleApi",
+  "createNetworkBookingResourceApi",
+  "createNetworkDelegatesApi",
+  "createNetworkRoleOfTenantApi",
+  "createTenantOpenApi",
+  "createDigitalAssetApi",
+  "NetworkPlan",
+  "NetworkProvider",
+  "NetworkAdminPermission",
+  "NetworkRole",
+  "NetworkTenantAddresses",
+  "TenantNetworkLogin",
+  "TenantSubscription",
+  "TenantPlanCharge",
+  "DigitalAsset",
+  "MediaVisibility",
+  "ProviderLogin",
+  "RoleScope",
   "StopNotificationParams",
   "createOutgoingWebhookApi",
   "createWebhookApi",
@@ -130,7 +153,6 @@ const removedIdentifiers = [
   "FindStorefrontProductVariantsParams",
   "FindStorefrontBookingServicesParams",
   "FindStorefrontBookingOfferingsParams",
-  "FindStorefrontBookingResourcesParams",
   "StorefrontCartProductLineItemInput",
   "StorefrontCartBookingLineItemInput",
   "StorefrontCartLineItemInput",
@@ -528,26 +550,31 @@ requirePattern("api/notification.ts", /export const createEmailAddressApi\b/, "e
 requirePattern("api/broadcast.ts", /export const createBroadcastApi\b/, "broadcasts replace campaigns");
 requirePattern("api/support.ts", /"desks"/, "desks replace support flows and support assistants");
 requirePattern("api/payment.ts", /"provider-events"/, "provider events have a dedicated history");
-requirePattern("api/platform.ts", /\/v1\/members\/me\/platform-admin/, "platform administrators read their account access");
+requirePattern("api/platform.ts", /\/v1\/identity-roles\/me"/, "platform administrators read their account access");
 requirePattern("index.ts", /"X-Arky-Tenant-Id":\s*tenantId/, "storefront requests name their tenant");
 requirePattern("index.ts", /"X-Arky-Sales-Channel-Id":\s*salesChannelId/, "storefront requests name their sales channel");
 requirePattern("index.ts", /"X-Arky-Locale"/, "storefront requests name their language");
-requirePattern("api/storefront.ts", /export interface RequestSignInCodeRequest\s*\{\s*session_id:\s*string;\s*channel:\s*ChallengeChannel;\s*\}/,
-  "a sign-in code request names the app's session id and the email or phone channel");
-requirePattern("api/storefront.ts", /`\$\{authBase\}\/code`,\s*\{\s*session_id:\s*requireId\(params\.session_id, "sign-in session"\),\s*channel:\s*params\.channel\s*\}/,
-  "a sign-in code request posts the app's session id and the channel with its explicit language to the tenant's auth route");
+requirePattern("api/storefront.ts", /export interface RequestSignInCodeRequest\s*\{\s*session_id:\s*string;\s*channel:\s*ChallengeChannel;\s*sms_only\?:\s*boolean;\s*\}/,
+  "a sign-in code request names the app's session id, the email or phone channel and whether a phone code goes by SMS only");
+requirePattern("api/storefront.ts", /`\$\{authBase\}\/code`,\s*\{\s*session_id:\s*requireId\(params\.session_id, "sign-in session"\),\s*channel:\s*params\.channel,\s*sms_only:\s*params\.sms_only\s*\}/,
+  "a sign-in code request posts the app's session id, the channel with its explicit language and the SMS-only choice to the tenant's auth route");
 forbidPattern("api/storefront.ts", /\bbot_check_token\b/, "user sign-in uses the server's request admission without a bot-check field");
 forbidPattern("types/market.ts", /export interface CreateStorefrontKeyParams\s*\{[^}]*publishable_key/,
   "Arky generates the publishable key; the create carries none");
 requirePattern("api/order.ts", /resend-receipt`,\s*\{\s*id:\s*params\.id,\s*expected_updated_at:\s*params\.expected_updated_at\s*\}/, "a receipt resend posts the app's id and exact retained Order version");
 forbidPattern("types/tenantRole.ts", /"contact"/, "tenant permissions use \"email\"");
 requirePattern("api/tenant.ts", /tenantPath\(params\.tenant_id, "usage"\)/, "the owner's billing screen reads the tenant's usage");
-requirePattern("api/tenant.ts", /"subscription\/end-grant"/, "platform administrators end a granted plan");
 requirePattern("api/order.ts", /attended: "attend"/, "staff mark a booking attended through its attend route");
 requirePattern("api/fulfillment.ts", /\/cash-collections`/, "a pickup clerk records collected cash on the fulfillment job");
-requirePattern("api/storefront.ts", /\/user\/me\/contacts\/unsubscribe`,\s*\{\s*address:\s*params\.channel\s*\}/, "a user unsubscribes one of their own channels on the storefront by its address");
-requirePattern("networkIdentity.ts", /const authBase = `\/v1\/networks\/\$\{segment\(networkId\)\}\/auth`/, "the network sign-in lives under its network's auth routes");
-requirePattern("services/storefrontSessions.ts", /\{ type: "network"; session_id: string; identity_id: string; identity: OwnIdentity \| null \}/, "a storefront carrying the network sign-in keeps the session's identity, never its tokens");
+requirePattern("api/storefront.ts", /\/identities\/me\/contacts\/unsubscribe`,\s*\{\s*address:\s*params\.channel\s*\}/, "a user unsubscribes one of their own channels on the storefront by its address");
+requirePattern("services/storefrontSessions.ts", /\{ type: "parent"; session_id: string; identity_id: string; identity: OwnIdentity \| null \}/, "a storefront carrying its parent tenant's sign-in keeps the session's identity, never its tokens");
+requirePattern("index.ts", /parentSession\?: ParentSession;/, "a Standard tenant's storefront carries its Network tenant's sign-in through parentSession");
+requirePattern("api/networkTenant.ts", /"\/v1\/network-tenants"/, "platform admins make and list Network tenants at /v1/network-tenants");
+for (const file of listTypeScriptFiles(sourceDir)) {
+  const source = stripComments(readFileSync(file, "utf8"));
+  const match = source.match(/\/v1\/networks\//);
+  if (match) report(file, source, match.index ?? 0, "Domain 7 has no /v1/networks routes; a Network tenant uses /v1/tenants/{id}/...");
+}
 requirePattern("api/storefront.ts", /\/promotions\/\$\{segment\(params\.id\)\}`/, "a storefront reads a promotion's key and blocks by id");
 requirePattern("api/tenantProvider.ts", /replaceResendKey\(/, "a tenant replaces its Resend key on the same provider");
 requirePattern("api/support.ts", /\/chat-visibility`/, "staff show or hide a received email in the chat");
@@ -620,7 +647,7 @@ requirePattern("types/packageMember.ts", /type: "get_product";\s*package_item_id
 forbidPattern("types/order.ts", /export type LineTaxTreatment =(?:(?!\n\nexport )[\s\S])*\b(?:reverse_charge|buyer_exempt)\b/, "a buyer's treatment is a LineTax of its own, never inside an own tax");
 requirePattern("types/packageMember.ts", /export interface SwitchPackageMemberParams extends PackageMemberActionParams \{[^}]*\bdeliveries: PackageDeliveryTerms\[\];/, "a renewing move names a delivery for each shipping profile the member's terms don't deliver");
 for (const terms of ["PackageMemberAcceptedTerms", "PackageMemberSelfAcceptedTerms", "StorefrontChangePackageMemberTermsParams"]) {
-  requirePattern("types/packageMember.ts", new RegExp(`export interface ${terms}(?: extends [A-Za-z]+)? \\{[^}]*\\bpurchase_order_number: string \\| null;`), "a member's terms carry the purchase order number its renewals use");
+  requirePattern("types/packageMember.ts", new RegExp(`export interface ${terms}(?: extends [A-Za-z]+)? \\{[^}]*\\bpurchase_order: PurchaseOrder;`), "a member's terms carry the purchase order its renewals use");
 }
 requirePattern("types/packageMember.ts", /export interface PackageMemberTerms \{[^}]*\bterms: PackageMemberAcceptedTerms;/, "a member's terms hold its accepted terms in full");
 requirePattern("types/packageMember.ts", /export interface PackageMemberTermsSelf \{[^}]*\bterms: PackageMemberSelfAcceptedTerms;/, "a buyer's terms hold its accepted terms in full");

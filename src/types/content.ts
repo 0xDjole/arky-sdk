@@ -2,6 +2,7 @@ import type { EpochMilliseconds } from "./time";
 import type { Block, BlockQuery, BlockSchema } from "./block";
 import type { Actor, Coordinates, LocalizedText, SelectOption, SortDirection } from "./common";
 import type { PermissionAction } from "./permission";
+import type { ApiErrorResponse } from "./apiError";
 
 export type CollectionStatus =
   | { type: "active" }
@@ -53,12 +54,12 @@ export type EntryStatus =
   | { type: "scheduled"; publish_at: EpochMilliseconds }
   | { type: "archived" }
   | { type: "deleting" }
-  | { type: "final"; by: Actor; finalized_at: EpochMilliseconds }
+  | { type: "final"; actor: Actor; finalized_at: EpochMilliseconds }
   | {
       type: "withdrawn";
-      finalized_by: Actor;
+      finalized_actor: Actor;
       finalized_at: EpochMilliseconds;
-      by: Actor;
+      withdrawn_actor: Actor;
       withdrawn_at: EpochMilliseconds;
     };
 
@@ -148,26 +149,18 @@ export interface CategoryQuery {
 }
 
 export type CategoryType =
-  | { type: "network_tenant"; network_id: string }
-  | { type: "network_booking_service"; network_id: string }
-  | { type: "network_booking_resource"; network_id: string }
-  | { type: "network_product"; network_id: string }
-  | { type: "network_user"; network_id: string }
-  | { type: "network_layout_element"; network_id: string }
-  | { type: "tenant_booking_service"; tenant_id: string }
-  | { type: "tenant_booking_resource"; tenant_id: string }
-  | { type: "tenant_product"; tenant_id: string }
-  | { type: "tenant_user"; tenant_id: string }
-  | { type: "tenant_layout_element"; tenant_id: string };
+  | { type: "standard_tenant" }
+  | { type: "booking_service" }
+  | { type: "booking_resource" }
+  | { type: "product" }
+  | { type: "identity" }
+  | { type: "layout_element" };
 
 export type CategoryTypeName = CategoryType["type"];
 
-export type NetworkCategoryTypeName = Extract<CategoryType, { network_id: string }>["type"];
-
-export type TenantCategoryTypeName = Extract<CategoryType, { tenant_id: string }>["type"];
-
 export interface Category {
   id: string;
+  tenant_id: string;
   type: CategoryType;
   key: string;
   parent_id: string | null;
@@ -219,16 +212,44 @@ export type MediaImageSize = "original" | "thumbnail" | "small" | "medium" | "la
 
 export type MediaStatus = { type: "active" } | { type: "deleting" };
 
-export type MediaVisibility = "public" | "private";
+export interface PrivateMediaFile {
+  size_bytes: number;
+  sha256: string;
+}
+
+export interface PrivateMediaImage {
+  size_bytes: number;
+  sha256: string;
+  width_px: number;
+  height_px: number;
+}
+
+export type PrivateMediaContent =
+  | {
+      type: "image";
+      format: ImageFormat;
+      original: PrivateMediaImage;
+      thumbnail: PrivateMediaImage;
+      small: PrivateMediaImage;
+      medium: PrivateMediaImage;
+      large: PrivateMediaImage;
+    }
+  | { type: "video"; format: VideoFormat; original: PrivateMediaFile }
+  | { type: "audio"; format: AudioFormat; original: PrivateMediaFile }
+  | { type: "pdf"; original: PrivateMediaFile }
+  | { type: "binary"; mime_type: string; original: PrivateMediaFile };
+
+export type MediaType =
+  | { type: "public"; generation_id: string; alt: LocalizedText; content: MediaContent }
+  | { type: "private"; actor: Actor; content: PrivateMediaContent };
+
+export type MediaTypeName = MediaType["type"];
 
 export interface Media {
   id: string;
   tenant_id: string;
   file_name: string;
-  alt: LocalizedText | null;
-  generation_id: string;
-  visibility: MediaVisibility;
-  content: MediaContent;
+  type: MediaType;
   status: MediaStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -362,11 +383,16 @@ export interface StorefrontGetEntryByKeyParams {
 export interface StorefrontEntryFileLinkParams {
   id: string;
   media_id: string;
-  variant?: MediaImageSize;
+  variant: MediaImageSize;
 }
 
 export interface StorefrontFindMediaParams {
   ids: string[];
+}
+
+export interface StorefrontCreateMediaParams {
+  id: string;
+  file: File;
 }
 
 export interface GetEntryParams {
@@ -387,6 +413,38 @@ export interface CreateEntryParams {
   key: string;
   blocks: Block[];
   status?: EntryCreateStatus;
+}
+
+export interface ImportEntryRow {
+  id: string;
+  key: string;
+  blocks: Block[];
+  status?: EntryCreateStatus;
+}
+
+export interface ImportEntriesParams {
+  tenant_id: string;
+  collection_id: string;
+  rows: ImportEntryRow[];
+}
+
+export type ImportEntryRowOutcome =
+  | { type: "created" }
+  | { type: "existing" }
+  | { type: "failed"; error: ApiErrorResponse };
+
+export interface ImportEntryRowResult {
+  row: number;
+  entry_id: string;
+  outcome: ImportEntryRowOutcome;
+}
+
+export interface ImportEntriesResult {
+  rows_total: number;
+  entries_created: number;
+  rows_existing: number;
+  rows_failed: number;
+  rows: ImportEntryRowResult[];
 }
 
 export interface UpdateEntryParams {
@@ -413,12 +471,12 @@ export interface EntryFileLinkParams {
   tenant_id: string;
   id: string;
   media_id: string;
-  variant?: MediaImageSize;
+  variant: MediaImageSize;
 }
 
 export interface FindCategoriesParams {
   tenant_id: string;
-  type?: TenantCategoryTypeName;
+  type?: CategoryTypeName;
   ids?: string[];
   parent_id?: string;
   key?: string;
@@ -439,7 +497,7 @@ export interface GetCategoryParams {
 
 export interface GetCategoryByKeyParams {
   tenant_id: string;
-  type: TenantCategoryTypeName;
+  type: CategoryTypeName;
   key: string;
 }
 
@@ -453,7 +511,7 @@ export interface StorefrontGetCategoryByKeyParams {
 }
 
 export interface FindStorefrontNetworkCategoriesParams {
-  type?: NetworkCategoryTypeName;
+  type?: CategoryTypeName;
   parent_id?: string;
   limit?: number;
   cursor?: string | null;
@@ -475,7 +533,7 @@ export interface FindCategoryChildrenParams {
 export interface CreateCategoryParams {
   tenant_id: string;
   id: string;
-  type: TenantCategoryTypeName;
+  type: CategoryTypeName;
   key: string;
   parent_id: string | null;
   slugs: Record<string, string>;
@@ -501,76 +559,21 @@ export interface DeleteCategoryParams {
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface FindNetworkCategoriesParams {
-  network_id: string;
-  type?: NetworkCategoryTypeName;
-  status?: CategoryStatus["type"];
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface GetNetworkCategoryParams {
-  network_id: string;
-  id: string;
-}
-
-export interface GetNetworkCategoryByKeyParams {
-  network_id: string;
-  type: NetworkCategoryTypeName;
-  key: string;
-}
-
-export interface FindNetworkCategoryChildrenParams {
-  network_id: string;
-  id: string;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface CreateNetworkCategoryParams {
-  network_id: string;
-  id: string;
-  type: NetworkCategoryTypeName;
-  key: string;
-  parent_id: string | null;
-  slugs: Record<string, string>;
-  blocks: Block[];
-  schema: CategorySchema[];
-}
-
-export interface UpdateNetworkCategoryParams {
-  network_id: string;
-  id: string;
-  expected_updated_at: EpochMilliseconds;
-  key?: string;
-  parent_id?: string | null;
-  slugs?: Record<string, string>;
-  blocks?: Block[];
-  schema?: CategorySchema[];
-  status?: CategoryEditableStatus;
-}
-
-export interface SetTenantNetworkCategoriesParams {
-  tenant_id: string;
-  expected_updated_at: EpochMilliseconds;
-  categories: CategoryEntry[];
-}
-
 export type CreateMediaParams =
   | {
       tenant_id: string;
       id: string;
       file: File;
-      visibility: MediaVisibility;
-      alt?: LocalizedText | null;
+      type: MediaTypeName;
+      alt?: LocalizedText;
       source_url?: never;
     }
   | {
       tenant_id: string;
       id: string;
       source_url: string;
-      visibility: MediaVisibility;
-      alt?: LocalizedText | null;
+      type: MediaTypeName;
+      alt?: LocalizedText;
       file?: never;
     };
 
@@ -594,7 +597,7 @@ export interface UpdateMediaParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  alt: LocalizedText | null;
+  alt: LocalizedText;
 }
 
 export interface ReplaceMediaContentParams {
@@ -609,3 +612,4 @@ export interface DeleteMediaParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
+

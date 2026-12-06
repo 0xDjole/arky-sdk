@@ -24,8 +24,8 @@ const emailType = {
   },
   audience,
 };
-const phoneContent = { viber: { type: "none" }, whatsapp: { type: "none" }, sms: { type: "text", text: "Spring box is here" } };
-const phoneType = { type: "phone", content: { en: phoneContent }, audience: { type: "users", conditions: [] } };
+const phoneContent = { channels: [{ type: "sms", text: "Spring box is here" }] };
+const phoneType = { type: "phone", content: { en: phoneContent }, audience: { type: "identities", conditions: [] } };
 
 function broadcasts() {
   return createAdmin({ apiUrl: "https://broadcasts.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).broadcast;

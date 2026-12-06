@@ -19,6 +19,6 @@ export type CartOfferContracts = [
   Assert<Missing<Extract<FindStorefrontCartOffersParams, { company_id: string }>, "tenant_id" | "identity_id" | "market_id" | "sales_channel_id" | "token">>,
   Assert<Missing<Extract<FindStorefrontCartOffersParams, { company_location_id: string }>, "tenant_id" | "identity_id" | "market_id" | "sales_channel_id" | "token">>,
   Assert<Missing<StorefrontClient["eshop"]["cart"], "prepared">>,
-  Assert<Equal<Cart["offer"], CartOffer | null>>,
+  Assert<Equal<Cart["offer"], CartOffer>>,
   Assert<Equal<PaginatedResponse<Cart>["cursor"], string | null>>,
 ];

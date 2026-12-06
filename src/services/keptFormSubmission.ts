@@ -1,6 +1,8 @@
+import { isArkyApiError } from "../types/apiError";
 import type { RequestOptions } from "../types/httpClient";
 import type {
   FormAnswerInput,
+  FormChallengeRefusalCode,
   KeptFormAnswer,
   KeptFormSubmission,
   StorefrontFormSubmission,
@@ -21,7 +23,12 @@ import { isCanonicalId, requireId } from "../utils/ids";
 import { isRecord } from "../utils/record";
 
 const label = "kept form submission";
-const answerTypes = ["text", "email", "number", "boolean", "date", "date_time", "geo_location", "select_one", "select_many"];
+const answerTypes = ["text", "email", "phone", "number", "boolean", "date", "date_time", "geo_location", "select_one", "select_many"];
+const challengeRefusals: FormChallengeRefusalCode[] = ["FORM_SUBMISSION.CHALLENGE_REQUIRED", "FORM_SUBMISSION.CHALLENGE_REFUSED"];
+
+function challengeRefused(error: unknown): boolean {
+  return isArkyApiError(error) && challengeRefusals.some((code) => code === error.code);
+}
 
 function keptAnswer(value: unknown): value is KeptFormAnswer {
   return (
@@ -115,7 +122,7 @@ export async function recoverFormSubmission(
     try {
       submission = await send(kept, options);
     } catch (error) {
-      if (refusalClearsKeptRequest(error)) clearDurableRequest(saved, label);
+      if (refusalClearsKeptRequest(error) && !challengeRefused(error)) clearDurableRequest(saved, label);
       throw error;
     }
     if (submission.id !== kept.id || submission.form_id !== kept.form_id || submission.language !== kept.language) {

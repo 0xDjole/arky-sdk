@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createStorefront, initialize } from "../dist/storefront.js";
+import { createStorefront, initialize, resolveStorefrontTenant } from "../dist/storefront.js";
 import { apiUrl, fixedIdFactories, ids, storefrontIdentity, recordFetch, visitorStorage } from "./helpers/arky-fixtures.mjs";
 
 const market = (key, currency = "eur") => ({ id: `id-${key}`, key, currency, tax_mode: "exclusive", payment_option_ids: [`provider-${key}`] });
@@ -121,7 +121,6 @@ test("terms_changed_rereads_the_setup", async (context) => {
   let wording = "Save this card for renewals.";
   const setupWith = () => ({
     key: "tenant",
-    network_id: ids.network,
     timezone: "UTC",
     languages: ["en"],
     payment_options: [{ id: ids.paymentOption, key: "card", blocks: [], type: "stripe", saved_card_terms: { en: wording } }],
@@ -144,7 +143,7 @@ test("terms_changed_rereads_the_setup", async (context) => {
   wording = "Save this card for renewals and owed charges.";
   const request = {
     id: ids.payment,
-    owner: { type: "user", identity_id: ids.user },
+    party: { type: "identity", identity_id: ids.user },
     payment_option_id: ids.paymentOption,
     language: "en",
     terms: shown,
@@ -193,4 +192,17 @@ test("the setup names the tenant's seller by its legal name and postal address, 
     ["GET", "/v1/storefront", null],
     ["GET", "/v1/storefront", null],
   ]);
+});
+
+test("a storefront served on its own domain resolves its tenant by that domain alone, with no session or tenant headers", async (context) => {
+  const resolved = { tenant_id: ids.tenant, network_tenant_id: ids.network, key: "clinic", categories: [], locations: [], sales_channels: [], markets: [] };
+  const calls = recordFetch(context, () => resolved);
+  assert.deepEqual(await resolveStorefrontTenant({ apiUrl, domain: " clinic.example.test " }), resolved);
+  assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.body]), [
+    ["GET", "/v1/storefront/resolve", { domain: "clinic.example.test" }, null],
+  ]);
+  assert.equal(calls[0].headers.get("authorization"), null);
+  assert.equal(calls[0].headers.get("x-arky-tenant-id"), null);
+  assert.throws(() => resolveStorefrontTenant({ apiUrl, domain: "  " }), TypeError);
+  assert.equal(calls.length, 1);
 });

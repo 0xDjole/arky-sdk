@@ -4,7 +4,7 @@ import type { Tracking } from "./fulfillment";
 import type { ProductReference } from "./product";
 
 export type ReturnReason =
-  | "user_request"
+  | "buyer_request"
   | "wrong_item"
   | "damaged"
   | "defective"
@@ -59,26 +59,41 @@ export type ReturnType =
   | { type: "rental"; rental_id: string; lines: RentalReturnLine[] };
 
 export type ReturnRequester =
-  | { type: "system" }
-  | { type: "user"; identity_id: string }
-  | { type: "member"; actor: Actor };
+  | { type: "arky" }
+  | { type: "identity"; identity_id: string }
+  | { type: "manual"; actor: Actor };
 
 export type ReturnDestination =
   | { type: "undecided" }
   | { type: "decided"; tenant_location_id: string };
 
+export type ReturnCancellation =
+  | { type: "buyer"; cancelled_at: EpochMilliseconds }
+  | { type: "manual"; actor: Actor; cancelled_at: EpochMilliseconds };
+
 export type ReturnStatus =
+  | { type: "requested"; destination: ReturnDestination }
+  | { type: "declined"; actor: Actor; declined_at: EpochMilliseconds; reason: string }
+  | { type: "open"; tenant_location_id: string }
+  | { type: "closed"; closed_at: EpochMilliseconds; tenant_location_id: string }
+  | { type: "cancelled"; cancellation: ReturnCancellation };
+
+export type StorefrontReturnCancellation =
+  | { type: "buyer"; cancelled_at: EpochMilliseconds }
+  | { type: "manual"; cancelled_at: EpochMilliseconds };
+
+export type StorefrontReturnStatus =
   | { type: "requested"; destination: ReturnDestination }
   | { type: "declined"; declined_at: EpochMilliseconds; reason: string }
   | { type: "open"; tenant_location_id: string }
   | { type: "closed"; closed_at: EpochMilliseconds; tenant_location_id: string }
-  | { type: "cancelled"; cancelled_at: EpochMilliseconds };
+  | { type: "cancelled"; cancellation: StorefrontReturnCancellation };
 
 export interface Return {
   id: string;
   tenant_id: string;
   type: ReturnType;
-  requested_by: ReturnRequester;
+  requester: ReturnRequester;
   trackings: Tracking[];
   status: ReturnStatus;
   created_at: EpochMilliseconds;
@@ -136,17 +151,17 @@ export type StorefrontReturnType =
   | { type: "rental"; rental_id: string; lines: StorefrontRentalReturnLine[] };
 
 export type StorefrontReturnRequester =
-  | { type: "system" }
-  | { type: "user"; identity_id: string }
-  | { type: "member" };
+  | { type: "arky" }
+  | { type: "identity"; identity_id: string }
+  | { type: "manual" };
 
 export interface StorefrontReturn {
   id: string;
   tenant_id: string;
   type: StorefrontReturnType;
-  requested_by: StorefrontReturnRequester;
+  requester: StorefrontReturnRequester;
   trackings: Tracking[];
-  status: ReturnStatus;
+  status: StorefrontReturnStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -299,6 +314,17 @@ export interface StorefrontCreateReturnParams {
 
 export interface StorefrontGetReturnParams {
   id: string;
+}
+
+export interface StorefrontCancelReturnParams {
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+}
+
+export interface StorefrontUpdateReturnTrackingsParams {
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  trackings: Tracking[];
 }
 
 export interface StorefrontGetOrderReturnOptionsParams {

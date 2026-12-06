@@ -2,16 +2,17 @@ import type { EpochMilliseconds } from "./time";
 import type { Actor, Currency, SortDirection, UnitSpan } from "./common";
 
 export type OrderCreditSource =
-  | { type: "cancellation"; by: Actor }
+  | { type: "cancellation"; actor: Actor }
   | { type: "return"; return_id: string; actor: Actor }
-  | { type: "member"; actor: Actor; reason: string }
+  | { type: "manual"; actor: Actor; reason: string }
   | { type: "add_on_taken_off"; actor: Actor; booked_add_on_id: string }
-  | { type: "system" };
+  | { type: "arky" };
 
 export type CreditTarget =
   | { type: "product"; line_item_id: string; span: UnitSpan }
   | { type: "booking"; line_item_id: string }
   | { type: "rental_use"; line_item_id: string }
+  | { type: "package"; line_item_id: string }
   | { type: "delivery"; delivery_group_id: string };
 
 export type OrderCreditAmount =
@@ -87,9 +88,9 @@ export interface OrderCredit {
 export type StorefrontOrderCreditSource =
   | { type: "cancellation" }
   | { type: "return"; return_id: string }
-  | { type: "member" }
+  | { type: "manual" }
   | { type: "add_on_taken_off"; booked_add_on_id: string }
-  | { type: "system" };
+  | { type: "arky" };
 
 export type StorefrontOrderCreditStatus =
   | { type: "active" }

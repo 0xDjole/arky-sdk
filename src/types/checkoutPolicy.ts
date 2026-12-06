@@ -11,7 +11,7 @@ export type CheckoutChallengeMethod =
   | { type: "email_link" };
 
 export type CheckoutChallengePurpose =
-  | { type: "guest_precheck" }
+  | { type: "precheck" }
   | { type: "review_access" }
   | { type: "checkout" }
   | { type: "checkout_after_link"; link_challenge_id: string };
@@ -88,7 +88,6 @@ export interface CartConfirmationProof {
 }
 
 export type CartConfirmationRefusalCode =
-  | "CART.CONFIRMATION_CLOSED"
   | "CART.CONFIRMATION_REQUIRED"
   | "CART.CONFIRMATION_CHANGED"
   | "CART.CONFIRMATION_EXPIRED"
@@ -98,10 +97,8 @@ export type CartConfirmationRefusalCode =
   | "CART.CONFIRMATION_DESTINATION_MISSING"
   | "CART.CONFIRMATION_SEND_LIMIT"
   | "CART.CONFIRMATION_WORDING_MISSING"
-  | "CART.CONFIRMATION_PATIENT_REFUSED"
-  | "CART.CONFIRMATION_PUBLIC_ONLY"
-  | "CART.CONFIRMATION_SIGN_IN_AGAIN"
-  | "CART.CONFIRMATION_LINK_UNAVAILABLE";
+  | "CART.CONFIRMATION_LINK_UNAVAILABLE"
+  | "CART.CONFIRMATION_SIGNED_IN_LINK";
 
 export type CheckoutRefusalCode =
   | "CHECKOUT.NOT_ALLOWED"

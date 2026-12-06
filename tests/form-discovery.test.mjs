@@ -152,6 +152,87 @@ test("a refused submission whose answers don't fit the form propagates its field
   assert.equal(calls[0].method, "POST");
 });
 
+test("a storefront form names the challenge its visitor must pass, and the challenge token travels inside the multipart submission part", async (context) => {
+  const shown = { id: FORM_ID, key: "intake", questions: intake.questions, questions_updated_at: 1, status: { type: "active" }, challenge: { type: "turnstile", site_key: "0x4AAAAAAAsite" } };
+  const calls = recordFetch(context, (call) => call.method === "GET"
+    ? shown
+    : { id: SUBMISSION_ID, form_id: FORM_ID, language: "en", answers: [], stage_id: "new", created_at: 2, updated_at: 2 });
+  const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "en", sessionStorage: visitorStorage() });
+  const loaded = await store.forms.getByKey({ key: "intake" });
+  assert.deepEqual(loaded.challenge, { type: "turnstile", site_key: "0x4AAAAAAAsite" });
+  await store.forms.submit({ id: SUBMISSION_ID, form: loaded, language: "en", values: { answer: "kept" }, challenge_token: "turnstile-token" });
+  await store.forms.submit({ id: SUBMISSION_ID, form: loaded, language: "en", values: { answer: "kept" } });
+  assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
+    ["GET", "/v1/storefront/forms/by-key/intake"],
+    ["POST", `/v1/storefront/forms/${FORM_ID}/submissions`],
+    ["POST", `/v1/storefront/forms/${FORM_ID}/submissions`],
+  ]);
+  assert.deepEqual(submissionOf(calls[1]), {
+    id: SUBMISSION_ID,
+    questions_updated_at: 1,
+    language: "en",
+    challenge_token: "turnstile-token",
+    answers: [{ question_id: "q-answer", key: "answer", type: "text", value: "kept" }],
+  });
+  assert.equal("challenge_token" in submissionOf(calls[2]), false);
+  assert.deepEqual([...calls[1].body.keys()], ["submission"]);
+});
+
+test("a submission without the challenge token, or with one the challenge refused, comes back with the Server's code and status", async (context) => {
+  const refusals = [
+    errorResponse(400, "FORM_SUBMISSION.CHALLENGE_REQUIRED", "This form asks for a passed challenge"),
+    errorResponse(403, "FORM_SUBMISSION.CHALLENGE_REFUSED", "The challenge was not passed"),
+    errorResponse(503, "GENERAL.SERVICE_UNAVAILABLE", "The challenge check could not run"),
+  ];
+  const calls = recordFetch(context, () => refusals.shift());
+  const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "en", sessionStorage: visitorStorage() });
+  const request = { id: SUBMISSION_ID, form: intake, language: "en", values: { answer: "kept" } };
+  await assert.rejects(store.forms.submit(request), (error) => error.statusCode === 400 && error.code === "FORM_SUBMISSION.CHALLENGE_REQUIRED");
+  await assert.rejects(store.forms.submit({ ...request, challenge_token: "spent-token" }), (error) => error.statusCode === 403 && error.code === "FORM_SUBMISSION.CHALLENGE_REFUSED");
+  await assert.rejects(store.forms.submit({ ...request, challenge_token: "fresh-token" }), (error) => error.statusCode === 503 && error.code === "GENERAL.SERVICE_UNAVAILABLE");
+  assert.deepEqual(calls.map((call) => submissionOf(call).challenge_token), [undefined, "spent-token", "fresh-token"]);
+});
+
+test("a tenant connects its own Turnstile keys or a test tenant the Turnstile twin, and replaces the secret key with its version", async (context) => {
+  const providerId = ids.picked;
+  const own = { id: providerId, tenant_id: TENANT_ID, type: { type: "turnstile", site_key: "0x4AAAAAAAsite" }, status: "active", created_at: 1, updated_at: 2 };
+  const twin = { ...own, type: { type: "arky_turnstile", site_key: "1x00000000000000000000AA" } };
+  const calls = recordFetch(context, (call) => call.path.endsWith("/arky-turnstile") ? twin : own);
+  const api = admin().tenant.provider;
+  assert.deepEqual(await api.connectTurnstile({ tenant_id: TENANT_ID, id: providerId, site_key: "0x4AAAAAAAsite", secret_key: "0x4AAAAAAAsecret" }), own);
+  assert.deepEqual(await api.connectArkyTurnstile({ tenant_id: TENANT_ID, id: providerId }), twin);
+  assert.deepEqual(await api.replaceTurnstileKey({ tenant_id: TENANT_ID, id: providerId, expected_updated_at: 2, secret_key: "0x4AAAAAAAnext" }), own);
+  const base = `/v1/tenants/${TENANT_ID}/tenant-providers`;
+  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
+    ["POST", `${base}/turnstile`, { id: providerId, site_key: "0x4AAAAAAAsite", secret_key: "0x4AAAAAAAsecret" }],
+    ["POST", `${base}/arky-turnstile`, { id: providerId }],
+    ["PUT", `${base}/${providerId}/turnstile-key`, { expected_updated_at: 2, secret_key: "0x4AAAAAAAnext" }],
+  ]);
+  await assert.rejects(async () => api.connectTurnstile({ tenant_id: TENANT_ID, id: "turnstile", site_key: "s", secret_key: "k" }), TypeError);
+  await assert.rejects(async () => api.connectArkyTurnstile({ tenant_id: TENANT_ID, id: "twin" }), TypeError);
+  await assert.rejects(async () => api.replaceTurnstileKey({ tenant_id: TENANT_ID, id: "turnstile", expected_updated_at: 2, secret_key: "k" }), TypeError);
+  assert.equal(calls.length, 3);
+});
+
+test("a Turnstile login a role still asks for is refused as PROVIDER.IN_USE, and only a test tenant connects the twin", async (context) => {
+  const providerId = ids.picked;
+  const refusals = [
+    errorResponse(409, "PROVIDER.IN_USE", "A role asks for this provider's challenge; give those roles another challenge provider or Instant first"),
+    errorResponse(409, "PROVIDER.IN_USE", "A role asks for this provider's challenge; give those roles another challenge provider or Instant first"),
+    errorResponse(409, "TENANT_PROVIDER.ARKY_PROVIDER_NEEDS_TEST_TENANT", "Only a test tenant connects ArkyTurnstile"),
+  ];
+  const calls = recordFetch(context, () => refusals.shift());
+  const api = admin().tenant.provider;
+  await assert.rejects(api.setStatus({ tenant_id: TENANT_ID, id: providerId, expected_updated_at: 2, status: "disabled" }), (error) => error.statusCode === 409 && error.code === "PROVIDER.IN_USE");
+  await assert.rejects(api.delete({ tenant_id: TENANT_ID, id: providerId, expected_updated_at: 2 }), (error) => error.statusCode === 409 && error.code === "PROVIDER.IN_USE");
+  await assert.rejects(api.connectArkyTurnstile({ tenant_id: TENANT_ID, id: providerId }), (error) => error.statusCode === 409 && error.code === "TENANT_PROVIDER.ARKY_PROVIDER_NEEDS_TEST_TENANT");
+  assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
+    ["PUT", `/v1/tenants/${TENANT_ID}/tenant-providers/${providerId}/status`],
+    ["DELETE", `/v1/tenants/${TENANT_ID}/tenant-providers/${providerId}`],
+    ["POST", `/v1/tenants/${TENANT_ID}/tenant-providers/arky-turnstile`],
+  ]);
+});
+
 test("staff submission work uses exact stage, file, note and deletion routes and has no assignee or company link", async (context) => {
   const calls = recordFetch(context, (call) => call.method === "GET" && call.path.endsWith("/notes")
     ? { items: [], cursor: null }
@@ -244,7 +325,7 @@ test("a staff submission read carries the email contact the Server derived from 
     form_id: FORM_ID,
     tenant_id: TENANT_ID,
     identity_id: ids.user,
-    source: { type: "member", actor: { identity_id: ids.member, snapshot: { email: "staff@example.test", credential_type: { type: "session" } } } },
+    source: { type: "manual", actor: { type: "session", identity_id: ids.member, session_id: ids.session } },
     language: "bs",
     email_contact: { email: "buyer@example.test", language: "bs" },
     snapshot: { form_key: "intake", questions: [], options: [] },
@@ -356,6 +437,21 @@ test("a_unicode_pattern_accepts_what_the_server_accepts", () => {
   assert.throws(() => buildFormAnswers({ questions: [textQuestion({ pattern: "^\\p{Lu}" })] }, { name: "đorđe" }), patternMismatch);
   assert.throws(() => buildFormAnswers({ questions: [textQuestion({ pattern: "^[a-z]+$" })] }, { name }), patternMismatch);
   assert.throws(() => buildFormAnswers({ questions: [textQuestion({ pattern: "^\\\\d$" })] }, { name: "5" }), patternMismatch);
+});
+
+test("a phone answer travels as an international number and anything else is refused before sending", () => {
+  const phoneQuestion = { id: "q-phone", key: "phone", type: "phone", required: true, label: { type: "shown", text: { en: "Phone" } } };
+  assert.deepEqual(
+    buildFormAnswers({ questions: [phoneQuestion] }, { phone: "+38761222333" }),
+    [{ question_id: "q-phone", key: "phone", type: "phone", value: "+38761222333" }],
+  );
+  for (const value of ["061 222 333", "38761222333", 38761222333]) {
+    assert.throws(
+      () => buildFormAnswers({ questions: [phoneQuestion] }, { phone: value }),
+      (error) => error instanceof FormAnswerError && error.code === "invalid" && error.questionKey === "phone",
+      String(value),
+    );
+  }
 });
 
 test("an_emoji_answer_at_the_limit_passes", () => {

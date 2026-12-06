@@ -105,10 +105,10 @@ export const WEBHOOK_UNIT_EVENT_TYPES = [
   "package_offering.created",
   "package_offering.updated",
   "package_offering.deleted",
-  "user.verified",
-  "user.updated",
-  "user.merged",
-  "user.erased",
+  "identity.verified",
+  "identity.updated",
+  "identity.merged",
+  "identity.erased",
   "package_member.activated",
   "package_member.paused",
   "package_member.blocked",
@@ -125,9 +125,9 @@ export const WEBHOOK_UNIT_EVENT_TYPES = [
   "company_location.created",
   "company_location.updated",
   "company_location.deleted",
-  "company_membership.created",
-  "company_membership.updated",
-  "company_membership.deleted",
+  "company_identity_roles.created",
+  "company_identity_roles.updated",
+  "company_identity_roles.deleted",
   "return.requested",
   "return.opened",
   "return.approved",
@@ -158,13 +158,14 @@ export interface OrderPaymentFailed {
 }
 
 export type TenantField =
-  | "network_id"
   | "key"
+  | "domains"
   | "timezone"
   | "languages"
   | "type"
   | "status"
   | "roles"
+  | "standard_roles"
   | "seller"
   | "invoicing"
   | "fulfillment"
@@ -172,7 +173,7 @@ export type TenantField =
 
 export interface TenantUpdated {
   id: string;
-  name: string;
+  key: string;
   timezone: string;
   languages: string[];
   seller: StorefrontSeller;

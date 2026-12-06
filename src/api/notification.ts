@@ -5,11 +5,9 @@ import type { ResendProviderEvent } from "../types/payment";
 import type {
   CreateEmailAddressParams,
   CreateEmailLayoutParams,
-  CreateNetworkMessageRuleParams,
   CreateTenantMessageRuleParams,
   DeleteEmailAddressParams,
   DeleteEmailLayoutParams,
-  DeleteNetworkMessageRuleParams,
   DeleteTenantMessageRuleParams,
   EmailAddress,
   EmailAddressReadiness,
@@ -17,33 +15,28 @@ import type {
   EmailLayoutSummary,
   FindEmailAddressesParams,
   FindEmailLayoutsParams,
-  FindNetworkMessageRuleStartersParams,
-  FindNetworkMessageRulesParams,
   FindOutgoingMessagesParams,
   FindTenantMessageRuleStartersParams,
   FindTenantMessageRulesParams,
   FindTenantResendEventsParams,
-  GetEmailAddressNetworkDomainParams,
+  FindEmailAddressParentDomainsParams,
   GetEmailAddressParams,
   GetEmailAddressReadinessParams,
   GetEmailLayoutParams,
-  GetNetworkMessageRuleParams,
   GetOutgoingMessageParams,
   GetTenantMessageRuleParams,
   MessageRule,
   MessageRulePreview,
   MessageRuleStarter,
-  NetworkTenantAddresses,
+  ParentEmailDomain,
   OutgoingMessage,
   OutgoingMessageSummary,
-  PreviewNetworkMessageRuleParams,
   PreviewTenantMessageRuleParams,
   ReminderResult,
   ResolveTenantResendEventParams,
   SendBookingReminderParams,
   TestTenantMessageRuleParams,
   UpdateEmailLayoutParams,
-  UpdateNetworkMessageRuleParams,
   UpdateTenantMessageRuleParams,
 } from "../types/notification";
 import { requireId } from "../utils/ids";
@@ -114,52 +107,6 @@ export const createTenantMessageRuleApi = (apiConfig: ApiConfig) => ({
   },
 });
 
-function networkMessageRulesPath(networkId: string): string {
-  return `/v1/networks/${segment(requireId(networkId, "network"))}/message-rules`;
-}
-
-function networkMessageRulePath(networkId: string, id: string): string {
-  return `${networkMessageRulesPath(networkId)}/${segment(requireId(id, "message rule"))}`;
-}
-
-export const createNetworkMessageRuleApi = (apiConfig: ApiConfig) => ({
-  find(params: FindNetworkMessageRulesParams, options?: RequestOptions): Promise<PaginatedResponse<MessageRule>> {
-    const { network_id, ...query } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<MessageRule>>(networkMessageRulesPath(network_id), { ...options, params: query });
-  },
-
-  findStarters(params: FindNetworkMessageRuleStartersParams, options?: RequestOptions): Promise<MessageRuleStarter[]> {
-    return apiConfig.httpClient.get<MessageRuleStarter[]>(`${networkMessageRulesPath(params.network_id)}/starters`, options);
-  },
-
-  get(params: GetNetworkMessageRuleParams, options?: RequestOptions): Promise<MessageRule> {
-    return apiConfig.httpClient.get<MessageRule>(networkMessageRulePath(params.network_id, params.id), options);
-  },
-
-  create(params: CreateNetworkMessageRuleParams, options?: RequestOptions): Promise<MessageRule> {
-    requireId(params.id, "message rule");
-    const { network_id, ...body } = params;
-    return apiConfig.httpClient.post<MessageRule>(networkMessageRulesPath(network_id), body, options);
-  },
-
-  update(params: UpdateNetworkMessageRuleParams, options?: RequestOptions): Promise<MessageRule> {
-    const { network_id, id, ...body } = params;
-    return apiConfig.httpClient.put<MessageRule>(networkMessageRulePath(network_id, id), body, options);
-  },
-
-  delete(params: DeleteNetworkMessageRuleParams, options?: RequestOptions): Promise<boolean> {
-    return apiConfig.httpClient.delete<boolean>(networkMessageRulePath(params.network_id, params.id), {
-      ...options,
-      params: { expected_updated_at: params.expected_updated_at },
-    });
-  },
-
-  preview(params: PreviewNetworkMessageRuleParams, options?: RequestOptions): Promise<MessageRulePreview> {
-    const { network_id, id, ...body } = params;
-    return apiConfig.httpClient.post<MessageRulePreview>(`${networkMessageRulePath(network_id, id)}/preview`, body, options);
-  },
-});
-
 export const createEmailLayoutApi = (apiConfig: ApiConfig) => ({
   find(params: FindEmailLayoutsParams, options?: RequestOptions): Promise<PaginatedResponse<EmailLayoutSummary>> {
     const { tenant_id, ...query } = params;
@@ -222,8 +169,8 @@ export const createEmailAddressApi = (apiConfig: ApiConfig) => ({
     );
   },
 
-  getNetworkDomain(params: GetEmailAddressNetworkDomainParams, options?: RequestOptions): Promise<NetworkTenantAddresses> {
-    return apiConfig.httpClient.get<NetworkTenantAddresses>(tenantPath(params.tenant_id, "email-addresses/network-domain"), options);
+  findParentDomains(params: FindEmailAddressParentDomainsParams, options?: RequestOptions): Promise<ParentEmailDomain[]> {
+    return apiConfig.httpClient.get<ParentEmailDomain[]>(tenantPath(params.tenant_id, "email-addresses/parent-domains"), options);
   },
 });
 

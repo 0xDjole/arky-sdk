@@ -45,8 +45,8 @@ test("Admin reads need no Market or Tenant context and invent none", async (cont
 });
 
 test("emails and webhook posts are both outgoing messages, found by type, and keep their public delivery states", async (context) => {
-  const email = { id: ids.payment, type: { type: "order_created_resend_email", message_rule_id: ids.credit, email_address_id: ids.paymentOption, order_id: ids.order }, to: "buyer@example.test", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "waiting" }, created_at: 1, updated_at: 1 };
-  const webhook = { id: ids.credit, type: { type: "webhook", tenant_id: tenantId, message_rule_id: ids.form, event_id: ids.submission, event_type: "order.created" }, to: "https://events.example.test/hook", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "webhook_acknowledged", at: 2 }, created_at: 1, updated_at: 2 };
+  const email = { id: ids.payment, tenant_id: tenantId, type: { type: "order_created_resend_email", message_rule_id: ids.credit, email_address_id: ids.paymentOption, order_id: ids.order }, to: "buyer@example.test", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "waiting" }, created_at: 1, updated_at: 1 };
+  const webhook = { id: ids.credit, tenant_id: tenantId, type: { type: "webhook", message_rule_id: ids.form, event_id: ids.submission, event_type: "order.created" }, to: "https://events.example.test/hook", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "webhook_acknowledged", at: 2 }, created_at: 1, updated_at: 2 };
   const responses = [{ items: [email], cursor: null }, email, { items: [webhook], cursor: null }];
   const calls = recordFetch(context, () => responses.shift());
   const client = admin();
@@ -68,16 +68,29 @@ test("admin code login signs in at the scope it names and remembers the channel 
   const responses = [{ session_id: sessionId, code_expires_at: 900 }, { type: "signed_in", token: issued() }];
   const calls = recordFetch(context, () => responses.shift());
   const client = createAdmin({ apiUrl: baseUrl });
-  const scope = { type: "network", network_id: ids.network };
+  const scope = { type: "tenant", tenant_id: ids.network };
   const channel = { type: "email", email: "operator@example.test", language: "bs" };
   const pending = await client.auth.requestCode({ scope, session_id: sessionId, channel });
   const verified = await client.auth.verify({ scope, session_id: pending.session_id, code: "123456" });
   assert.equal(verified.type, "signed_in");
-  assert.deepEqual(client.session, { id: sessionId, signed_in_with: { type: "email", email: "operator@example.test" } });
+  assert.deepEqual(client.session, { id: sessionId, identity_id: ids.member, signed_in_with: { type: "email", email: "operator@example.test" } });
   assert.equal(client.isAuthenticated, true);
   assert.deepEqual(calls.map((call) => [call.method, call.href, call.body]), [
-    ["POST", `${baseUrl}/v1/networks/${ids.network}/auth/code`, { session_id: sessionId, channel }],
-    ["POST", `${baseUrl}/v1/networks/${ids.network}/auth/verify`, { session_id: sessionId, code: "123456" }],
+    ["POST", `${baseUrl}/v1/tenants/${ids.network}/auth/code`, { session_id: sessionId, channel }],
+    ["POST", `${baseUrl}/v1/tenants/${ids.network}/auth/verify`, { session_id: sessionId, code: "123456" }],
+  ]);
+});
+
+test("an admin code asked again by SMS only names sms_only at its scope and leaves it out otherwise", async (context) => {
+  const calls = recordFetch(context, () => ({ session_id: sessionId, code_expires_at: 900 }));
+  const client = createAdmin({ apiUrl: baseUrl });
+  const scope = { type: "tenant", tenant_id: ids.tenant };
+  const channel = { type: "phone", number: "+38761222333", language: "bs" };
+  await client.auth.requestCode({ scope, session_id: sessionId, channel });
+  await client.auth.requestCode({ scope, session_id: sessionId, channel, sms_only: true });
+  assert.deepEqual(calls.map((call) => [call.method, call.href, call.body]), [
+    ["POST", `${baseUrl}/v1/tenants/${ids.tenant}/auth/code`, { session_id: sessionId, channel }],
+    ["POST", `${baseUrl}/v1/tenants/${ids.tenant}/auth/code`, { session_id: sessionId, channel, sms_only: true }],
   ]);
 });
 
@@ -94,7 +107,7 @@ test("platform sign-in asks for the PIN after the code and keeps the session onl
   await client.auth.verify({ scope, session_id: sessionId, code: "123456" });
   assert.equal(client.session, null);
   await client.auth.enterPin({ scope, session_id: sessionId, pin: "4821" });
-  assert.deepEqual(client.session, { id: sessionId, signed_in_with: { type: "email", email: "platform@example.test" } });
+  assert.deepEqual(client.session, { id: sessionId, identity_id: ids.member, signed_in_with: { type: "email", email: "platform@example.test" } });
   assert.deepEqual(calls.map((call) => [call.method, call.href]), [
     ["POST", `${baseUrl}/v1/platform/auth/code`],
     ["POST", `${baseUrl}/v1/platform/auth/verify`],
@@ -117,7 +130,7 @@ test("admin refresh rotates only the current session", async (context) => {
   const result = await client.auth.refresh({ refresh_token: "refresh-previous" });
   assert.equal(result.access_token, "access-rotated");
   assert.equal(result.authenticated_at, 20);
-  assert.deepEqual(client.session, { id: sessionId, signed_in_with: undefined });
+  assert.deepEqual(client.session, { id: sessionId, identity_id: ids.member, signed_in_with: undefined });
   assert.deepEqual(calls.map((call) => [call.method, call.href, call.body]), [
     ["POST", `${baseUrl}/v1/tenants/${tenantId}/auth/verify`, { session_id: sessionId, code: "123456" }],
     ["POST", `${baseUrl}/v1/auth/refresh`, { refresh_token: "refresh-previous" }],
@@ -138,7 +151,7 @@ test("request errors keep the server response and read its snake_case status and
   let errorContext;
   recordFetch(context, () => jsonResponse(response, 400));
   await assert.rejects(
-    admin().auth.requestCode({ scope: { type: "network", network_id: ids.network }, session_id: pendingSessionId, channel: { type: "email", email: "invalid", language: "en" } }, { onError: (failure) => { errorContext = failure; } }),
+    admin().auth.requestCode({ scope: { type: "tenant", tenant_id: tenantId }, session_id: pendingSessionId, channel: { type: "email", email: "invalid", language: "en" } }, { onError: (failure) => { errorContext = failure; } }),
     (error) => {
       assert.equal(error.name, "ApiError");
       assert.equal(error.message, response.message);
@@ -162,7 +175,7 @@ test("a field error keeps the Server's own text and the SDK invents no code for 
     validation_errors: [{ field: "email", error: "" }],
   };
   recordFetch(context, () => jsonResponse(response, 400));
-  await assert.rejects(admin().auth.requestCode({ scope: { type: "network", network_id: ids.network }, session_id: pendingSessionId, channel: { type: "email", email: "invalid", language: "en" } }), (error) => {
+  await assert.rejects(admin().auth.requestCode({ scope: { type: "tenant", tenant_id: tenantId }, session_id: pendingSessionId, channel: { type: "email", email: "invalid", language: "en" } }), (error) => {
     assert.deepEqual(error.validationErrors, [{ field: "email", error: "" }]);
     assert.equal(JSON.stringify(error.validationErrors).includes("GENERAL."), false);
     return true;
@@ -204,7 +217,7 @@ test("a refusal without Arky's error body is no Arky refusal: the SDK invents no
   for (const [index, answer] of foreignAnswers.entries()) {
     const contexts = [];
     recordFetch(context, answer);
-    await assert.rejects(admin().tenant.update({ id: tenantId, expected_updated_at: 1, name: "Proxy" }, { onError: (failure) => contexts.push(failure) }), (error) => {
+    await assert.rejects(admin().tenant.update({ id: tenantId, expected_updated_at: 1, key: "proxy" }, { onError: (failure) => contexts.push(failure) }), (error) => {
       assert.equal(error instanceof ArkyNetworkError, true);
       assert.equal(error instanceof ArkyApiError, false);
       assert.equal(error.code, "unreadable_answer");
@@ -226,23 +239,24 @@ test("a refusal without Arky's error body is no Arky refusal: the SDK invents no
 });
 
 test("Tenant create carries the app-picked id, its languages, first market and channel; update carries the version", async (context) => {
-  const tenant = { id: tenantId, name: "Client Contract", timezone: "Europe/Sarajevo", languages: ["en", "bs"], type: { type: "live", identity_id: ids.member, network_id: ids.network }, status: { type: "active" }, email_sending: { type: "allowed" }, invoicing: { type: "none" }, created_at: 1, updated_at: 1 };
+  const tenant = { id: tenantId, key: "client-contract", timezone: "Europe/Sarajevo", languages: ["en", "bs"], type: { type: "standard", network_tenant_id: ids.network, identity_id: ids.member, domains: [], categories: [] }, status: { type: "active" }, roles: [], invoicing: { type: "none" }, created_at: 1, updated_at: 1 };
   const calls = recordFetch(context, () => tenant);
   const create = {
     id: tenantId,
-    type: { type: "live", network_id: ids.network, plan: { type: "free", plan_id: ids.plan }, owner: { type: "email", email: "owner@example.test", language: "bs" } },
-    name: "Client Contract",
+    type: { type: "standard", network_tenant_id: ids.network, owner: { type: "email", email: "owner@example.test", language: "bs" }, initial_package_id: ids.plan },
+    key: "client-contract",
     timezone: "Europe/Sarajevo",
     languages: ["en", "bs"],
+    location_id: ids.companyLocation,
     location_address: { country: "BA", city: "Sarajevo", postal_code: "71000", street1: "1 Contract Way" },
-    market: { key: "bih", currency: "bam", tax_mode: "inclusive" },
-    sales_channel: { key: "web" },
+    market: { id: ids.market, key: "bih", currency: "bam", tax_mode: "inclusive" },
+    sales_channel: { id: ids.channel, key: "web" },
   };
   assert.deepEqual(await admin().tenant.create(create), tenant);
-  await admin().tenant.update({ id: tenantId, expected_updated_at: 1, name: "Client Contract", languages: ["bs"] });
+  await admin().tenant.update({ id: tenantId, expected_updated_at: 1, key: "client-contract", languages: ["bs"] });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
     ["POST", "/v1/tenants", create],
-    ["PUT", `/v1/tenants/${tenantId}`, { expected_updated_at: 1, name: "Client Contract", languages: ["bs"] }],
+    ["PUT", `/v1/tenants/${tenantId}`, { expected_updated_at: 1, key: "client-contract", languages: ["bs"] }],
   ]);
   await assert.rejects(async () => admin().tenant.update({ id: "tenant/a?b", expected_updated_at: 1 }), TypeError);
   await assert.rejects(async () => admin().tenant.create({ ...create, id: undefined }), TypeError);
@@ -265,7 +279,7 @@ test("Tenant locations and webhook rules carry app-picked ids and versions; a we
   await client.tenant.location.create({ tenant_id: tenantId, id: ids.companyLocation, key: "main", address, timezone: "Europe/Sarajevo" });
   await client.tenant.location.update({ tenant_id: tenantId, id: ids.companyLocation, expected_updated_at: 4, status: { type: "archived" } });
   await client.tenant.location.delete({ tenant_id: tenantId, id: ids.companyLocation, expected_updated_at: 5 });
-  const webhook = { type: "webhook", tenant_id: tenantId, url: "https://events.example.test/hook", events: [{ type: "user.updated" }, { type: "form_submission.created", forms: { form_ids: [ids.form, ids.submission] } }, { type: "package_member.activated" }], headers: {}, secret: "s".repeat(32) };
+  const webhook = { type: "webhook", url: "https://events.example.test/hook", events: [{ type: "identity.updated" }, { type: "form_submission.created", forms: { type: "ids", form_ids: [ids.form, ids.submission] } }, { type: "package_member.activated" }], headers: {}, secret: "s".repeat(32) };
   await client.notification.messageRule.create({ tenant_id: tenantId, id: ids.form, name: "Events", type: webhook, status: "paused" });
   await client.notification.messageRule.update({ tenant_id: tenantId, id: ids.form, expected_updated_at: 6, name: "Events", type: webhook, status: "active" });
   await client.notification.messageRule.test({ tenant_id: tenantId, message_rule_id: ids.form, id: ids.submission, language: "en", wording: "main" });
@@ -295,11 +309,11 @@ test("a market holds its ordered payment options and changes them with one PUT a
   assert.equal(options.items[0].type.type, "cash_on_delivery");
   assert.equal(options.items[1].type.charges_enabled, true);
   assert.equal(options.items[1].type.account_id, "acct_merchant");
-  await client.tenant.market.create({ tenant_id: tenantId, id: ids.market, key: "bih", currency: "bam", tax_mode: "inclusive" });
+  await client.tenant.market.create({ tenant_id: tenantId, id: ids.market, key: "bih", currency: "bam", tax_mode: "inclusive", blocks: [], countries: ["BA"] });
   await client.tenant.market.update({ tenant_id: tenantId, id: ids.market, expected_updated_at: 1, payment_option_ids: [ids.paymentOption, ids.otherPaymentOption] });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
     ["GET", `/v1/tenants/${tenantId}/payment-options`, null],
-    ["POST", `/v1/tenants/${tenantId}/markets`, { id: ids.market, key: "bih", currency: "bam", tax_mode: "inclusive" }],
+    ["POST", `/v1/tenants/${tenantId}/markets`, { id: ids.market, key: "bih", currency: "bam", tax_mode: "inclusive", blocks: [], countries: ["BA"] }],
     ["PUT", `/v1/tenants/${tenantId}/markets/${ids.market}`, { expected_updated_at: 1, payment_option_ids: [ids.paymentOption, ids.otherPaymentOption] }],
   ]);
   for (const removed of ["marketPaymentOption", "marketZone", "paymentTerms"]) assert.equal(removed in client.tenant, false, removed);
@@ -449,7 +463,7 @@ test("storefront money helpers preserve exact zero, need an explicit locale and 
 test("SDK_VERSION equals the package version", async () => {
   const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   assert.equal(SDK_VERSION, packageJson.version);
-  assert.equal(SDK_VERSION, "0.26.154");
+  assert.equal(SDK_VERSION, "0.26.156");
 });
 
 test("recursive storefront declarations never degrade to any", async () => {

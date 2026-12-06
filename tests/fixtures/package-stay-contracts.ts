@@ -5,6 +5,7 @@ import type {
   Days,
   Duration,
   Actor,
+  PostalAddress,
   CancelPackageMemberParams,
   ChangePackageMemberTermsParams,
   CreatePackageParams,
@@ -28,6 +29,7 @@ import type {
   When,
   PackageMember,
   PackageMemberAcceptedTerms,
+  PackageMemberAcceptedTermsBody,
   PackageMemberPackage,
   PackageMemberPackageItem,
   PackageMemberSelfAcceptedTerms,
@@ -66,6 +68,7 @@ import type {
   SwitchPackageMemberParams,
   UpdatePackageParams,
   TimeRange,
+  AcceptedPrice,
 } from "arky-sdk";
 import type { StorefrontPackageItemTerms as PublicItemTerms } from "arky-sdk/types";
 import type { StorefrontPackageItemTerms as StorefrontItemTerms } from "arky-sdk/storefront";
@@ -95,7 +98,7 @@ export type StayContract = [
   Assert<Equal<PackageRenewalTiming["retry_offsets"], Duration[]>>,
   Assert<Equal<PackageRenewalTiming["recovery_window"], Duration>>,
   Assert<Equal<PackageRenewalReminder, { type: "none" } | { type: "before"; period: Days }>>,
-  Assert<Equal<PackageAcceptedRenewal, { type: "never" } | ({ type: "every" } & PackageRenewalTerms)>>,
+  Assert<Equal<PackageAcceptedRenewal, { type: "never" } | { type: "every"; terms: PackageRenewalTerms }>>,
   Assert<Missing<Every, "stay" | "retry_offsets" | "cadence">>,
   Assert<Missing<PackageRenewalTiming, "retry_offsets_seconds" | "recovery_window_seconds">>,
   Assert<Equal<Package["stay"], PackageStay>>,
@@ -130,8 +133,8 @@ export type AutomaticItemContract = [
   Assert<Equal<Extract<PackageScheduleInput, { type: "scheduled" }>, { type: "scheduled"; starts_at: EpochMilliseconds; ends_at: EpochMilliseconds | null }>>,
   Assert<Equal<Extract<PackageScheduleInput, { type: "until" }>, { type: "until"; ends_at: EpochMilliseconds }>>,
   Assert<Equal<CreatePackageParams["schedule"], PackageScheduleInput>>,
-  Assert<Equal<keyof CreatePackageParams, "tenant_id" | "id" | "key" | "blocks" | "renewal" | "stay" | "minimum" | "schedule" | "status" | "items">>,
-  Assert<Equal<keyof UpdatePackageParams, "tenant_id" | "id" | "expected_updated_at" | "blocks" | "renewal" | "stay" | "minimum" | "schedule" | "status" | "items">>,
+  Assert<Equal<keyof CreatePackageParams, "tenant_id" | "id" | "key" | "blocks" | "type" | "fee_tax" | "renewal" | "stay" | "schedule" | "status" | "items">>,
+  Assert<Equal<keyof UpdatePackageParams, "tenant_id" | "id" | "expected_updated_at" | "blocks" | "type" | "fee_tax" | "renewal" | "stay" | "schedule" | "status" | "items">>,
   Assert<Equal<keyof PackageItem, "id" | "tenant_id" | "package_id" | "type" | "position" | "created_at" | "updated_at">>,
   Assert<Equal<StorefrontPackage["items"], StorefrontPackageItemTerms[]>>,
   Assert<Equal<keyof StorefrontPackageItemTerms, "id" | "type">>,
@@ -169,14 +172,15 @@ export type AutomaticItemContract = [
 ];
 
 export type MemberChangeContract = [
-  Assert<Equal<keyof EveryMember, "type" | "next_occurrence_index" | "payment_method" | "renewal_end">>,
+  Assert<Equal<keyof EveryMember, "type" | "next_occurrence_index" | "payment_method" | "renewal_end" | "sessions_used">>,
   Assert<Equal<EveryMember["payment_method"], PackageMemberPaymentMethod>>,
   Assert<Equal<EveryMember["renewal_end"], When>>,
   Assert<Equal<NeverMember["access_end"], When>>,
   Assert<Missing<PackageMember, "access_end_at" | "type">>,
   Assert<Equal<When, { type: "never" } | { type: "at"; at: EpochMilliseconds }>>,
-  Assert<Equal<PackageMemberPaymentMethod, { type: "none" } | ({ type: "card" } & PackageMemberCard)>>,
-  Assert<Equal<PackageMemberCard["by"], Actor>>,
+  Assert<Equal<PackageMemberPaymentMethod, { type: "none" } | { type: "card"; binding: PackageMemberCard }>>,
+  Assert<Equal<PackageMemberCard["actor"], Actor>>,
+  Assert<Equal<keyof PackageMemberCard, "payment_method_id" | "actor" | "accepted_at">>,
   Assert<Equal<keyof PackageMemberActionParams, "tenant_id" | "id" | "expected_updated_at">>,
   Assert<Equal<Parameters<AdminMembers["cancel"]>[0], CancelPackageMemberParams>>,
   Assert<RequiredField<CancelPackageMemberParams, "notify_user">>,
@@ -198,9 +202,11 @@ export type MemberChangeContract = [
   Assert<Equal<Parameters<BuyerMembers["switch"]>[0], StorefrontSwitchPackageMemberParams>>,
   Assert<Equal<Parameters<AdminMembers["reviewTerms"]>[0], ChangePackageMemberTermsParams>>,
   Assert<Equal<Parameters<BuyerMembers["changeTerms"]>[0], StorefrontChangePackageMemberTermsParams>>,
-  Assert<Equal<ChangePackageMemberTermsParams["terms"], PackageMemberAcceptedTerms>>,
+  Assert<Equal<ChangePackageMemberTermsParams["terms"], PackageMemberAcceptedTermsBody>>,
+  Assert<Equal<PackageMemberAcceptedTermsBody["billing_address"], PostalAddress | null>>,
   Assert<Equal<PackageMemberAcceptedTerms["package"], PackageMemberPackage>>,
-  Assert<Equal<keyof Extract<PackageMemberPackageItem, { type: "rent_product" }>, "type" | "package_item_id" | "variant_id" | "quantity" | "allocation_weight">>,
+  Assert<Equal<keyof Extract<PackageMemberPackageItem, { type: "rent_product" }>, "type" | "package_item_id" | "variant_id" | "quantity" | "allocation_weight" | "tax_category_id">>,
+  Assert<Equal<PackageMemberPackage["price"], AcceptedPrice>>,
   Assert<Equal<PackageMemberSelfAcceptedTerms["package"], PackageMemberSelfPackage>>,
   Assert<Equal<keyof Extract<PackageMemberSelfPackageItem, { type: "rent_product" }>, "type" | "package_item_id" | "variant_id" | "quantity">>,
   Assert<Missing<StorefrontChangePackageMemberTermsParams, "package" | "terms" | "tenant_id">>,
@@ -225,12 +231,14 @@ export type MemberChangeContract = [
 
 export type TermsContract = [
   Assert<RequiredField<PackageMemberAcceptedTerms, "quantity">>,
-  Assert<Equal<keyof PackageMemberAcceptedTerms, "package" | "quantity" | "deliveries" | "billing_address" | "purchase_order_number">>,
-  Assert<Equal<keyof StorefrontChangePackageMemberTermsParams, "id" | "expected_updated_at" | "quantity" | "choices" | "deliveries" | "billing_address" | "purchase_order_number" | "reason">>,
-  Assert<Equal<PackageMemberAcceptedTerms["purchase_order_number"], string | null>>,
-  Assert<RequiredField<PackageMemberAcceptedTerms, "purchase_order_number">>,
-  Assert<Equal<StorefrontChangePackageMemberTermsParams["purchase_order_number"], string | null>>,
-  Assert<RequiredField<StorefrontChangePackageMemberTermsParams, "purchase_order_number">>,
+  Assert<Equal<keyof PackageMemberAcceptedTerms, "package" | "quantity" | "deliveries" | "billing_address" | "purchase_order">>,
+  Assert<Equal<keyof StorefrontChangePackageMemberTermsParams, "id" | "expected_updated_at" | "quantity" | "choices" | "deliveries" | "billing_address" | "purchase_order" | "reason">>,
+  Assert<Equal<PackageMemberAcceptedTerms["purchase_order"], { type: "none" } | { type: "number"; number: string }>>,
+  Assert<RequiredField<PackageMemberAcceptedTerms, "purchase_order">>,
+  Assert<Equal<PackageMemberAcceptedTerms["billing_address"], { type: "none" } | { type: "address"; address: PostalAddress }>>,
+  Assert<Equal<StorefrontChangePackageMemberTermsParams["purchase_order"], { type: "none" } | { type: "number"; number: string }>>,
+  Assert<RequiredField<StorefrontChangePackageMemberTermsParams, "purchase_order">>,
+  Assert<Equal<StorefrontChangePackageMemberTermsParams["billing_address"], PostalAddress | null>>,
   Assert<Equal<StorefrontChangePackageMemberTermsParams["choices"], PackageProductChoice[]>>,
   Assert<Equal<PackageProductChoice, { package_item_id: string; variant_id: string }>>,
 ];
@@ -254,7 +262,8 @@ const terms: StorefrontPackageItemTerms = { id: "item", type: { type: "rent_prod
 const renewing: PackageMemberRenewal = {
   type: "every",
   next_occurrence_index: 2,
-  payment_method: { type: "card", payment_method_id: "method", by: { type: "session", identity_id: "user", session_id: "session" }, accepted_at: epochMilliseconds(1) },
+  payment_method: { type: "card", binding: { payment_method_id: "method", actor: { type: "session", identity_id: "user", session_id: "session" }, accepted_at: epochMilliseconds(1) } },
   renewal_end: { type: "never" },
+  sessions_used: [{ order_package_line_item_id: "line", package_item_id: "item", used: 1 }],
 };
 void [monthly, yearly, rental, terms, renewing];

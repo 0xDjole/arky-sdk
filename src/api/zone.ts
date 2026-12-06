@@ -6,7 +6,7 @@ import type {
   DeleteZoneParams,
   FindZonesParams,
   Zone,
-  TenantRecordByKeyParams,
+  GetZoneByKeyParams,
   TenantRecordParams,
   UpdateZoneParams,
 } from "../types/market";
@@ -25,8 +25,11 @@ export const createZoneApi = (apiConfig: ApiConfig) => ({
     return apiConfig.httpClient.get<Zone>(tenantRecordPath(params.tenant_id, collection, params.id), options);
   },
 
-  getByKey(params: TenantRecordByKeyParams, options?: RequestOptions): Promise<Zone> {
-    return apiConfig.httpClient.get<Zone>(tenantPath(params.tenant_id, `${collection}/by-key/${segment(params.key)}`), options);
+  getByKey(params: GetZoneByKeyParams, options?: RequestOptions): Promise<Zone> {
+    return apiConfig.httpClient.get<Zone>(tenantPath(params.tenant_id, `${collection}/by-key/${segment(params.key)}`), {
+      ...options,
+      params: { market_id: params.market_id },
+    });
   },
 
   create(params: CreateZoneParams, options?: RequestOptions): Promise<Zone> {

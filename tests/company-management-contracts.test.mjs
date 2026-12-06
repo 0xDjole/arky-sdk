@@ -49,7 +49,7 @@ const definitions = [
   },
   {
     path: ["companies", "identityRoles"],
-    route: "company-memberships",
+    route: "company-identity-roles",
     create: { company_id: selectedTenantId, invite: { type: "key_by_phone", key: "buyer-7", number: "+38761222333", language: "en" }, role_ids: [otherId] },
     update: { role_ids: [selectedTenantId, otherId], status: { type: "disabled" } },
     query: { company_id: selectedTenantId, identity_id: otherId, role_id: otherId },
@@ -138,11 +138,11 @@ test("a company membership names the company's roles for an invited contact and 
   assert.deepEqual(await api.create({ tenant_id: tenantId, id, company_id: selectedTenantId, invite, role_ids }), record);
   assert.deepEqual(calls[0].body, { id, company_id: selectedTenantId, invite, role_ids });
   for (const removed of ["grants", "scope", "locations", "email", "language", "identity_id"]) assert.equal(removed in calls[0].body, false, removed);
-  assert.equal(calls[0].path, `/v1/tenants/${tenantId}/company-memberships`);
+  assert.equal(calls[0].path, `/v1/tenants/${tenantId}/company-identity-roles`);
   assert.deepEqual(await api.get({ tenant_id: tenantId, id }), record);
-  assert.equal(calls[1].path, `/v1/tenants/${tenantId}/company-memberships/${id}`);
+  assert.equal(calls[1].path, `/v1/tenants/${tenantId}/company-identity-roles/${id}`);
   assert.deepEqual(await api.resendInvite({ tenant_id: tenantId, id, expected_updated_at: now }), record);
-  assert.deepEqual(calls[2], { path: `/v1/tenants/${tenantId}/company-memberships/${id}/resend-invite`, body: { expected_updated_at: now } });
+  assert.deepEqual(calls[2], { path: `/v1/tenants/${tenantId}/company-identity-roles/${id}/resend-invite`, body: { expected_updated_at: now } });
   assert.equal(calls.length, 3);
 });
 
@@ -350,7 +350,7 @@ test("a buyer reads their company access as the permissions of their roles, thei
     const target = new URL(url);
     calls.push({ method: init.method ?? "GET", path: target.pathname, query: Object.fromEntries(target.searchParams), headers: new Headers(init.headers) });
     if (target.pathname.endsWith("/access")) return response(access);
-    if (target.pathname.endsWith("/company-memberships") || target.pathname.endsWith("/company-locations")) return response({ items: [], cursor: null });
+    if (target.pathname.endsWith("/company-identity-roles") || target.pathname.endsWith("/company-locations")) return response({ items: [], cursor: null });
     return response({ id: otherId });
   });
   const shop = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).companies;
@@ -365,7 +365,7 @@ test("a buyer reads their company access as the permissions of their roles, thei
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", `/v1/storefront/companies/${selectedTenantId}/access`, {}],
     ["GET", `/v1/storefront/companies/${selectedTenantId}/access`, {}],
-    ["GET", "/v1/storefront/company-memberships", { limit: "10" }],
+    ["GET", "/v1/storefront/company-identity-roles", { limit: "10" }],
     ["GET", "/v1/storefront/company-locations", { company_id: selectedTenantId, limit: "5" }],
     ["GET", `/v1/storefront/company-locations/${otherId}`, {}],
   ]);
@@ -391,8 +391,8 @@ test("a company manager changes the company, its locations and its members throu
   const invite = { type: "email", email: "buyer@example.test", language: "bs" };
   const role_ids = [id];
   const companyUpdate = { expected_updated_at: now, name: "Buyer 2", contact: null, billing_address: address };
-  const locationCreate = { id: otherId, company_id: selectedTenantId, name: "Depot", shipping_address: address, billing_address: null, status: { type: "active" }, blocks: [] };
-  const locationUpdate = { expected_updated_at: now + 1, name: "Depot 2", shipping_address: null, billing_address: address, status: { type: "archived" } };
+  const locationCreate = { id: otherId, company_id: selectedTenantId, name: "Depot", contact: { email: "depot@example.test", language: "bs" }, shipping_address: address, billing_address: null, status: { type: "active" }, blocks: [] };
+  const locationUpdate = { expected_updated_at: now + 1, name: "Depot 2", contact: null, shipping_address: null, billing_address: address, status: { type: "archived" } };
   const membershipCreate = { id, company_id: selectedTenantId, invite, role_ids };
   const membershipUpdate = { expected_updated_at: now + 3, role_ids, status: { type: "disabled" } };
   await shop.update({ id: selectedTenantId, ...companyUpdate });
@@ -410,11 +410,11 @@ test("a company manager changes the company, its locations and its members throu
     ["POST", "/v1/storefront/company-locations", {}, locationCreate],
     ["PUT", `/v1/storefront/company-locations/${otherId}`, {}, locationUpdate],
     ["DELETE", `/v1/storefront/company-locations/${otherId}`, { expected_updated_at: String(now + 2) }, null],
-    ["GET", "/v1/storefront/company-memberships", { company_id: selectedTenantId, limit: "10" }, null],
-    ["POST", "/v1/storefront/company-memberships", {}, membershipCreate],
-    ["PUT", `/v1/storefront/company-memberships/${id}`, {}, membershipUpdate],
-    ["DELETE", `/v1/storefront/company-memberships/${id}`, { expected_updated_at: String(now + 4) }, null],
-    ["POST", "/v1/storefront/company-memberships/membership%2Fone/resend-invite", {}, { expected_updated_at: now + 5 }],
+    ["GET", "/v1/storefront/company-identity-roles", { company_id: selectedTenantId, limit: "10" }, null],
+    ["POST", "/v1/storefront/company-identity-roles", {}, membershipCreate],
+    ["PUT", `/v1/storefront/company-identity-roles/${id}`, {}, membershipUpdate],
+    ["DELETE", `/v1/storefront/company-identity-roles/${id}`, { expected_updated_at: String(now + 4) }, null],
+    ["POST", "/v1/storefront/company-identity-roles/membership%2Fone/resend-invite", {}, { expected_updated_at: now + 5 }],
     ["GET", "/v1/storefront/company-roles", { company_id: selectedTenantId, key: "purchaser" }, null],
   ]);
   for (const removed of ["blocks", "status"]) assert.equal(removed in calls[0].body, false, removed);
@@ -473,8 +473,8 @@ test("the tenant's companies has the client's getAccess, update, location, membe
   assert.deepEqual(Object.keys(shop.identityRoles).sort(), ["create", "delete", "find", "resendInvite", "update"]);
   assert.deepEqual(Object.keys(shop.role), ["find"]);
   const companyUpdate = { expected_updated_at: now, name: "Buyer 2", contact: null, billing_address: address };
-  const locationCreate = { id: otherId, company_id: selectedTenantId, name: "Depot", shipping_address: address, billing_address: null, status: { type: "active" }, blocks: [] };
-  const locationUpdate = { expected_updated_at: now + 1, name: "Depot 2", shipping_address: null, billing_address: address, status: { type: "archived" } };
+  const locationCreate = { id: otherId, company_id: selectedTenantId, name: "Depot", contact: { email: "depot@example.test", language: "bs" }, shipping_address: address, billing_address: null, status: { type: "active" }, blocks: [] };
+  const locationUpdate = { expected_updated_at: now + 1, name: "Depot 2", contact: null, shipping_address: null, billing_address: address, status: { type: "archived" } };
   const membershipCreate = { id, company_id: selectedTenantId, invite: { type: "email", email: "buyer@example.test", language: "bs" }, role_ids: [otherId] };
   const membershipUpdate = { expected_updated_at: now + 3, role_ids: [otherId], status: { type: "disabled" } };
   await shop.getAccess({ id: selectedTenantId });
@@ -498,11 +498,11 @@ test("the tenant's companies has the client's getAccess, update, location, membe
     ["POST", "/v1/storefront/company-locations", {}, locationCreate],
     ["PUT", `/v1/storefront/company-locations/${otherId}`, {}, locationUpdate],
     ["DELETE", `/v1/storefront/company-locations/${otherId}`, { expected_updated_at: String(now + 2) }, null],
-    ["GET", "/v1/storefront/company-memberships", { company_id: selectedTenantId }, null],
-    ["POST", "/v1/storefront/company-memberships", {}, membershipCreate],
-    ["PUT", `/v1/storefront/company-memberships/${id}`, {}, membershipUpdate],
-    ["DELETE", `/v1/storefront/company-memberships/${id}`, { expected_updated_at: String(now + 4) }, null],
-    ["POST", `/v1/storefront/company-memberships/${id}/resend-invite`, {}, { expected_updated_at: now + 5 }],
+    ["GET", "/v1/storefront/company-identity-roles", { company_id: selectedTenantId }, null],
+    ["POST", "/v1/storefront/company-identity-roles", {}, membershipCreate],
+    ["PUT", `/v1/storefront/company-identity-roles/${id}`, {}, membershipUpdate],
+    ["DELETE", `/v1/storefront/company-identity-roles/${id}`, { expected_updated_at: String(now + 4) }, null],
+    ["POST", `/v1/storefront/company-identity-roles/${id}/resend-invite`, {}, { expected_updated_at: now + 5 }],
     ["GET", "/v1/storefront/company-roles", { company_id: selectedTenantId }, null],
   ]);
   for (const call of calls) {
@@ -523,8 +523,8 @@ test("staff read companies and company locations by ids, companies by one tax re
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query]), [
     ["GET", `/v1/tenants/${ids.tenant}/companies`, { ids: JSON.stringify([ids.company]) }],
     ["GET", `/v1/tenants/${ids.tenant}/company-locations`, { ids: JSON.stringify([ids.companyLocation, ids.otherCompanyLocation]) }],
-    ["GET", `/v1/tenants/${ids.tenant}/company-memberships`, { company_id: ids.company, email: "buyer@example.test" }],
-    ["GET", `/v1/tenants/${ids.tenant}/company-memberships`, { company_id: ids.company, identity_id: ids.user }],
+    ["GET", `/v1/tenants/${ids.tenant}/company-identity-roles`, { company_id: ids.company, email: "buyer@example.test" }],
+    ["GET", `/v1/tenants/${ids.tenant}/company-identity-roles`, { company_id: ids.company, identity_id: ids.user }],
     ["GET", `/v1/tenants/${ids.tenant}/companies`, { tax_registration_country: "HR", tax_registration_identifier: "HR12345678901", limit: "2" }],
   ]);
 });
@@ -535,7 +535,7 @@ test("the site's company, location and member answers say what the caller itself
   const membership = { id, company_id: selectedTenantId, access: "read" };
   context.mock.method(globalThis, "fetch", async (url) => {
     const target = new URL(url);
-    if (target.pathname === "/v1/storefront/company-memberships") return response({ items: [membership], cursor: null });
+    if (target.pathname === "/v1/storefront/company-identity-roles") return response({ items: [membership], cursor: null });
     if (target.pathname.startsWith("/v1/storefront/company-locations/")) return response(location);
     return response(company);
   });

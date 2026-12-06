@@ -55,7 +55,7 @@ test("a code request picks its sign-in session id from createSessionId, a wrong 
       if (verifications <= 3) return errorResponse(409, "SIGN_IN.CODE_INVALID", "Invalid or expired code");
       return { type: "signed_in", token: authToken(ids.user, call.body.session_id) };
     }
-    if (call.path === "/v1/storefront/user/me") return signedInMe(ids.user, secondSignInId);
+    if (call.path === "/v1/storefront/identities/me") return signedInMe(ids.user, secondSignInId);
     throw new Error(`Unexpected request: ${call.path}`);
   });
   const client = createStorefront(storefrontIdentity, {
@@ -112,7 +112,7 @@ test("too many wrong codes end the sign-in, so checking another code needs a new
 test("a signed-in session that Arky refuses to refresh is cleared and reported as a sign-out, with no new anonymous session", async (context) => {
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/auth/refresh") return errorResponse(401, "GENERAL.UNAUTHENTICATED", "Refresh token rejected");
-    if (call.path === "/v1/storefront/user/me") return errorResponse(401, "GENERAL.UNAUTHENTICATED", "Access expired");
+    if (call.path === "/v1/storefront/identities/me") return errorResponse(401, "GENERAL.UNAUTHENTICATED", "Access expired");
     throw new Error(`Unexpected request: ${call.path}`);
   });
   const storage = signedInStorage();
@@ -130,7 +130,7 @@ test("a signed-in session that Arky refuses to refresh is cleared and reported a
   assert.equal(reported.at(-1), null);
   assert.equal(await client.user.getMe(), null);
   assert.deepEqual(calls.map((call) => [call.path, call.headers.get("authorization"), call.body]), [
-    ["/v1/storefront/user/me", `Bearer ${accessToken}`, null],
+    ["/v1/storefront/identities/me", `Bearer ${accessToken}`, null],
     ["/v1/auth/refresh", null, { refresh_token: refreshToken }],
   ]);
 });
@@ -156,7 +156,7 @@ test("a refused access token rotates once through the refresh route and the requ
   let expired = true;
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/auth/refresh") return authToken(ids.user, ids.session, { access_token: rotatedAccess });
-    if (call.path === "/v1/storefront/user/me") {
+    if (call.path === "/v1/storefront/identities/me") {
       if (expired) {
         expired = false;
         return errorResponse(401, "GENERAL.UNAUTHENTICATED", "Access expired");
@@ -169,7 +169,7 @@ test("a refused access token rotates once through the refresh route and the requ
   const me = await client.user.getMe();
   assert.equal(me.user.id, ids.user);
   assert.deepEqual(
-    calls.filter((call) => call.path === "/v1/storefront/user/me").map((call) => call.headers.get("authorization")),
+    calls.filter((call) => call.path === "/v1/storefront/identities/me").map((call) => call.headers.get("authorization")),
     [`Bearer ${accessToken}`, `Bearer ${rotatedAccess}`],
   );
   assert.equal(client.isAuthenticated, true);
