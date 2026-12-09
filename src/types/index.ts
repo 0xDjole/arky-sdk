@@ -3,7 +3,7 @@ export type * from "./common";
 export { CURRENCY_MINOR_UNITS } from "./common";
 export type * from "./api";
 export type { RequestSuccessContext, RequestErrorContext } from "./httpClient";
-export type * from "./block";
+export type * from "./field";
 export type * from "./content";
 export type * from "./layout";
 export { LAYOUT_FLOORS, LAYOUT_MODELS, LAYOUT_ROOM_STYLES, LAYOUT_WALL_FINISHES } from "./layout";
@@ -28,9 +28,6 @@ export {
   STRIPE_WEBHOOK_PATH,
 } from "./providerWebhooks";
 export type * from "./notification";
-export type * from "./forms";
-export { FormAnswerError } from "./forms";
-export type * from "./note";
 export type * from "./tax";
 export type * from "./shipping";
 export type * from "./fulfillment";

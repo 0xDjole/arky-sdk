@@ -1,7 +1,6 @@
 import type { EpochMilliseconds } from "./time";
 import type {
   Acting,
-  Actor,
   CompanyPartyQuery,
   ContactName,
   Currency,
@@ -26,7 +25,7 @@ import type { DocumentItem, Invoice, OutsideCreditNoteDocument, OutsideInvoiceDo
 import type { ReminderResult } from "./notification";
 import type { ClientOrderCredit, OrderMoneyLeft } from "./orderCredit";
 import type { ProductVariantMeasure } from "./product";
-import type { Block } from "./block";
+import type { Field } from "./field";
 import type { PermissionAction } from "./permission";
 
 export type RenewalRecovery =
@@ -47,7 +46,7 @@ export type OrderCaller = { type: "number"; number: string } | { type: "withheld
 export type OrderSource =
   | { type: "client"; cart_id: string; session_id: string; acting: Acting; identity: OrderIdentity }
   | { type: "reorder"; cart_id: string; session_id: string; order_id: string; acting: Acting }
-  | { type: "tenant"; cart_id: string; actor: Actor; identity: OrderIdentity }
+  | { type: "tenant"; cart_id: string; identity: OrderIdentity }
   | {
       type: "agent_call";
       cart_id: string;
@@ -132,7 +131,6 @@ export type OrderLineItemOrigin =
   | { type: "package"; order_package_line_item_id: string; package_item_id: string };
 
 export interface OrderAccessRevocation {
-  actor: Actor;
   effective_at: EpochMilliseconds;
   reason: string;
 }
@@ -171,7 +169,7 @@ export type OrderLinePrice =
 export interface OrderProductSnapshot {
   product_key: string;
   variant_sku: string | null;
-  variant_blocks: Block[];
+  variant_fields: Field[];
   price: OrderLinePrice;
   fulfillment: OrderProductFulfillmentSnapshot;
   category_ids: string[];
@@ -267,7 +265,7 @@ export interface OrderProductLineItem {
   variant_id: string;
   quantity: number;
   cancelled_units: UnitSpan[];
-  form_submission_id: string | null;
+  record_id: string | null;
   snapshot: OrderProductSnapshot;
   document_item: DocumentItem;
   status: OrderLineItemStatus;
@@ -290,7 +288,7 @@ export type OrderBookingLineAddOnPrice = { type: "free" } | { type: "listed"; pr
 
 export type OrderBookingLineAddOnStatus =
   | { type: "held" }
-  | { type: "taken_off"; actor: Actor; at: EpochMilliseconds };
+  | { type: "taken_off"; at: EpochMilliseconds };
 
 export interface OrderBookingLineAddOn {
   booked_add_on_id: string;
@@ -303,7 +301,7 @@ export interface OrderBookingLineAddOn {
   interval: TimeRange;
   capacity_intervals: TimeRange[];
   price: OrderBookingLineAddOnPrice;
-  form_submission_id: string | null;
+  record_id: string | null;
   add_ons: OrderBookingLineAddOn[];
   status: OrderBookingLineAddOnStatus;
 }
@@ -321,15 +319,14 @@ export type OrderBookingChangeType =
 
 export interface OrderBookingChange {
   type: OrderBookingChangeType;
-  actor: Actor;
   at: EpochMilliseconds;
 }
 
 export type BookingResponder =
   | { type: "link" }
-  | { type: "identity"; actor: Actor }
+  | { type: "identity" }
   | { type: "agent"; agent_id: string; conversation_message_id: string }
-  | { type: "tenant"; actor: Actor };
+  | { type: "tenant" };
 
 export type BookingResponse =
   | { type: "unanswered" }
@@ -339,11 +336,10 @@ export type BookingResponse =
 export type BookingAnswer = "coming" | "change_requested";
 
 export interface VisitMark {
-  actor: Actor;
   at: EpochMilliseconds;
 }
 
-export type OptionalVisitMark = { type: "none" } | { type: "marked"; actor: Actor; at: EpochMilliseconds };
+export type OptionalVisitMark = { type: "none" } | { type: "marked"; at: EpochMilliseconds };
 
 export type OrderBookingAttendance =
   | { type: "upcoming"; response: BookingResponse }
@@ -371,7 +367,7 @@ export interface OrderBookingLineItem {
   capacity_intervals: TimeRange[];
   add_ons: OrderBookingLineAddOn[];
   capacity_units: number;
-  form_submission_id: string | null;
+  record_id: string | null;
   snapshot: OrderBookingSnapshot;
   status: OrderBookingLineStatus;
   changes: OrderBookingChange[];
@@ -394,7 +390,7 @@ export type OrderBookingLineSession =
 export interface OrderLinePackage {
   id: string;
   key: string;
-  blocks: Block[];
+  fields: Field[];
 }
 
 export type OrderPackageFee =
@@ -506,7 +502,7 @@ export type OrderDeliveryStep = "on_hold" | "scheduled" | "waiting" | "preparing
 
 export interface Order {
   id: string;
-  blocks: Block[];
+  fields: Field[];
   number: string;
   tenant_id: string;
   source: OrderSource;
@@ -578,7 +574,7 @@ export type ClientOrderProductFulfillmentSnapshot =
 export interface ClientOrderProductSnapshot {
   product_key: string;
   variant_sku: string | null;
-  variant_blocks: Block[];
+  variant_fields: Field[];
   price: OrderLinePrice;
   fulfillment: ClientOrderProductFulfillmentSnapshot;
   category_ids: string[];
@@ -592,7 +588,7 @@ export interface ClientOrderProductLineItem {
   product_id: string | null;
   quantity: number;
   cancelled_units: UnitSpan[];
-  form_submission_id: string | null;
+  record_id: string | null;
   snapshot: ClientOrderProductSnapshot;
   document_item: DocumentItem;
   status: OrderLineItemStatus;
@@ -648,7 +644,7 @@ export interface ClientOrderBookingLineAddOn {
   resource_key: string;
   interval: TimeRange;
   price: OrderBookingLineAddOnPrice;
-  form_submission_id: string | null;
+  record_id: string | null;
   add_ons: ClientOrderBookingLineAddOn[];
   status: ClientBookingAddOnStatus;
 }
@@ -669,7 +665,7 @@ export interface ClientOrderBookingLineItem {
   capacity_intervals: TimeRange[];
   add_ons: ClientOrderBookingLineAddOn[];
   capacity_units: number;
-  form_submission_id: string | null;
+  record_id: string | null;
   snapshot: OrderBookingSnapshot;
   status: ClientOrderBookingLineStatus;
   changes: ClientBookingChange[];
@@ -782,7 +778,7 @@ export interface ClientOrderReceipt {
 
 export interface ClientOrder {
   id: string;
-  blocks: Block[];
+  fields: Field[];
   number: string;
   invoices: ClientOrderInvoice[];
   receipts: ClientOrderReceipt[];
@@ -820,7 +816,7 @@ export interface OrderBookingItem {
 
 export interface OrderBookingItemFullRow extends OrderBookingItem {
   type: "full";
-  order_blocks: Block[];
+  order_fields: Field[];
   source: OrderSource;
   sales_channel_id: string;
   booking_line_count: number;
@@ -858,7 +854,7 @@ export interface FindOrderBookingRemindersParams {
 }
 
 export type OrderProduct =
-  | { type: "found"; id: string; key: string; blocks: Block[] }
+  | { type: "found"; id: string; key: string; fields: Field[] }
   | { type: "gone"; id: string };
 
 export interface FindOrderProductsParams {
@@ -952,7 +948,7 @@ export interface UpdateOrderParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   contact?: OrderContactInput;
-  blocks?: Block[];
+  fields?: Field[];
 }
 
 export interface CorrectOrderDeliveryAddressParams {

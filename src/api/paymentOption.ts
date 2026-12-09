@@ -22,7 +22,7 @@ export const createPaymentOptionApi = (apiConfig: ApiConfig) => {
       provider_id: params.provider_id,
       id: params.id,
       key: params.key,
-      blocks: params.blocks,
+      fields: params.fields,
       status: params.status,
       saved_card_terms: params.saved_card_terms,
     }, options);
@@ -60,7 +60,7 @@ export const createPaymentOptionApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.post<PaymentOption>(tenantPath(params.tenant_id, collection), {
         id: params.id,
         key: params.key,
-        blocks: params.blocks,
+        fields: params.fields,
         type: params.type,
         status: params.status,
       }, options);
@@ -85,7 +85,7 @@ export const createPaymentOptionApi = (apiConfig: ApiConfig) => {
     update(params: UpdatePaymentOptionParams, options?: RequestOptions): Promise<PaymentOption> {
       return apiConfig.httpClient.put<PaymentOption>(tenantRecordPath(params.tenant_id, collection, params.id), {
         expected_updated_at: params.expected_updated_at,
-        blocks: params.blocks,
+        fields: params.fields,
         status: params.status,
         saved_card_terms: params.saved_card_terms,
       }, options);

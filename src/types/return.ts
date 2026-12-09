@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { Actor, SortDirection, UnitSpan } from "./common";
+import type { SortDirection, UnitSpan } from "./common";
 import type { Tracking } from "./fulfillment";
 import type { ProductReference } from "./product";
 
@@ -25,7 +25,6 @@ export type ReturnDisposition =
 export interface ReturnItemDecision {
   quantity: number;
   disposition: ReturnDisposition;
-  actor: Actor;
   decided_at: EpochMilliseconds;
 }
 
@@ -61,7 +60,7 @@ export type ReturnType =
 export type ReturnRequester =
   | { type: "arky" }
   | { type: "identity"; identity_id: string }
-  | { type: "tenant"; actor: Actor };
+  | { type: "tenant" };
 
 export type ReturnDestination =
   | { type: "undecided" }
@@ -69,11 +68,11 @@ export type ReturnDestination =
 
 export type ReturnCancellation =
   | { type: "buyer"; cancelled_at: EpochMilliseconds }
-  | { type: "tenant"; actor: Actor; cancelled_at: EpochMilliseconds };
+  | { type: "tenant"; cancelled_at: EpochMilliseconds };
 
 export type ReturnStatus =
   | { type: "requested"; destination: ReturnDestination }
-  | { type: "declined"; actor: Actor; declined_at: EpochMilliseconds; reason: string }
+  | { type: "declined"; declined_at: EpochMilliseconds; reason: string }
   | { type: "open"; tenant_location_id: string }
   | { type: "closed"; closed_at: EpochMilliseconds; tenant_location_id: string }
   | { type: "cancelled"; cancellation: ReturnCancellation };

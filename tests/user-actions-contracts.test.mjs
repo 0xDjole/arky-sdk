@@ -108,7 +108,7 @@ test("the server records commerce, support and package actions itself, so the st
     "cart_item_removed",
     "order_placed",
     "booking_placed",
-    "form_submitted",
+    "record_created",
     "support_conversation_started",
     "support_conversation_escalated",
     "support_conversation_resolved",

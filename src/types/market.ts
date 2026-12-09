@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { Block } from "./block";
+import type { Field } from "./field";
 import type { Currency, PostalAddress, PostalAddressInput, SortDirection, TaxMode } from "./common";
 
 export type MarketStatus = { type: "active" } | { type: "deleting" };
@@ -11,7 +11,7 @@ export interface Market {
   currency: Currency;
   tax_mode: TaxMode;
   payment_option_ids: string[];
-  blocks: Block[];
+  fields: Field[];
   countries: string[];
   status: MarketStatus;
   created_at: EpochMilliseconds;
@@ -84,7 +84,7 @@ export interface TenantLocation {
   key: string;
   address: PostalAddress;
   timezone: string;
-  blocks: Block[];
+  fields: Field[];
   fiscal: TenantLocationFiscal;
   status: TenantLocationStatus;
   created_at: EpochMilliseconds;
@@ -124,7 +124,7 @@ export interface CreateMarketParams {
   key: string;
   currency: Currency;
   tax_mode: TaxMode;
-  blocks: Block[];
+  fields: Field[];
   countries: string[];
 }
 
@@ -133,7 +133,7 @@ export interface UpdateMarketParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   payment_option_ids?: string[];
-  blocks?: Block[];
+  fields?: Field[];
   countries?: string[];
 }
 
@@ -223,7 +223,7 @@ export interface CreateTenantLocationParams {
   key: string;
   address: PostalAddressInput;
   timezone: string;
-  blocks?: Block[];
+  fields?: Field[];
   status?: TenantLocationEditableStatus;
 }
 
@@ -234,7 +234,7 @@ export interface UpdateTenantLocationParams {
   key?: string;
   address?: PostalAddressInput;
   timezone?: string;
-  blocks?: Block[];
+  fields?: Field[];
   status?: TenantLocationEditableStatus;
 }
 

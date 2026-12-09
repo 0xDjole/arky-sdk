@@ -18,20 +18,20 @@ import {
 const userBuyer = { type: "identity" };
 const scope = { buyer: userBuyer, package_id: ids.package };
 
-const contactForm = {
+const contactCollection = {
   id: ids.form,
+  tenant_id: ids.tenant,
   key: "contact-form",
-  questions: [
-    { id: "q-name", key: "name", type: "text", required: true, label: { type: "shown", text: { it: "Nome" } }, min_length: null, max_length: null, pattern: null },
-    { id: "q-age", key: "age", type: "number", required: false, label: { type: "hidden" }, min: null, max: null },
-    { id: "q-member", key: "member", type: "boolean", required: false, label: { type: "hidden" } },
-    { id: "q-location", key: "location", type: "geo_location", required: false, label: { type: "hidden" } },
-    { id: "q-note", key: "note", type: "text", required: false, label: { type: "hidden" }, min_length: null, max_length: null, pattern: null },
-    { id: "q-topics", key: "topics", type: "select_many", required: false, label: { type: "hidden" }, options: [{ key: "sales", label: { it: "Vendite" } }] },
+  schema: [
+    { key: "name", label: { it: "Nome" }, type: { type: "text" }, min: 1, max: 100 },
+    { key: "age", label: { it: "Età" }, type: { type: "number", unit: null }, min: 0, max: 120 },
+    { key: "member", label: { it: "Socio" }, type: { type: "boolean" }, min: 0, max: 1 },
+    { key: "topics", label: { it: "Argomenti" }, type: { type: "select", options: [{ key: "sales", label: { it: "Vendite" } }] }, min: 0, max: 5 },
   ],
-  status: { type: "active" },
-  questions_updated_at: 1,
-  challenge: { type: "none" },
+  fields: [],
+  challenge: { type: "turnstile", site_key: "0x4AAAAAAA" },
+  created_at: 1,
+  updated_at: 1,
 };
 
 const clientBase = `/v1/client/tenants/${storefrontIdentity.tenantId}`;
@@ -39,11 +39,6 @@ const clientBase = `/v1/client/tenants/${storefrontIdentity.tenantId}`;
 function storedSessionOf(storage) {
   const [key] = storage.keys("arky_identity_session:v9:");
   return key ? JSON.parse(storage.getItem(key)) : null;
-}
-
-function submissionOf(call) {
-  assert.ok(call.body instanceof FormData);
-  return JSON.parse(call.body.get("submission"));
 }
 
 test("the tenant loads its setup and confirms the selected market before it exposes currency and payment options", async (context) => {
@@ -81,7 +76,7 @@ test("the tenant loads its setup and confirms the selected market before it expo
 
 test("a fresh visitor's first cart load sends nothing, and a create opens the anonymous session once and selects the new cart", async (context) => {
   const storage = new SessionStorage();
-  const line = { type: "product", id: ids.line, variant_id: ids.variant, quantity: 2, form_submission_id: ids.submission, price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price } };
+  const line = { type: "product", id: ids.line, variant_id: ids.variant, quantity: 2, record_id: ids.submission, price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price } };
   const cart = cartRecord({ line_items: [line] });
   const calls = recordFetch(context, (call) => {
     if (call.path === `/v1/tenants/${ids.tenant}/auth/anonymous`) return visitorSession();
@@ -148,101 +143,58 @@ test("a cart operation that starts with a session still refuses when the store c
   assert.equal(cart.cart.get(), null);
 });
 
-test("forms.submit with the loaded form reads it anonymously, opens the anonymous session for the submission and submits only given answers as multipart with no tenant routing", async (context) => {
+test("content.record.create reads the collection anonymously, opens the create_record anonymous session and sends JSON with no routing headers", async (context) => {
   const storage = new SessionStorage();
   const tenant = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "it", market: "ita", sessionStorage: storage });
+  const fields = [
+    { id: "6f8b3e1a-7c4d-4902-b8e5-1a9d3c7e5f20", key: "name", type: { type: "text", value: "Jane" } },
+    { id: "9e1a4c2d-8f3b-4a65-9c12-4d7e8b0a3f15", key: "age", type: { type: "number", value: 32 } },
+    { id: "2c7f9d14-5a8b-4e31-b064-8e2d1a9c5b73", key: "member", type: { type: "boolean", value: false } },
+  ];
   const calls = recordFetch(context, (call) => {
-    if (call.method === "GET" && call.path === `${clientBase}/forms/by-key/contact-form`) return contactForm;
+    if (call.method === "GET" && call.path === `${clientBase}/collections/by-key/contact-form`) return contactCollection;
     if (call.path === `/v1/tenants/${ids.tenant}/auth/anonymous`) return visitorSession();
-    if (call.path === `${clientBase}/forms/${ids.form}/submissions`) {
-      return { id: ids.submission, form_id: ids.form, language: "it", answers: submissionOf(call).answers, stage_id: "new", created_at: 2, updated_at: 2 };
+    if (call.path === `${clientBase}/records`) {
+      return {
+        id: call.body.id,
+        tenant_id: ids.tenant,
+        collection_id: ids.form,
+        key: { type: "none" },
+        fields: call.body.fields,
+        status: { type: "active" },
+        created_at: 2,
+        updated_at: 2,
+      };
     }
-    throw new Error(`Unexpected form request: ${call.method} ${call.path}`);
+    throw new Error(`Unexpected record request: ${call.method} ${call.path}`);
   });
-  const form = await tenant.forms.getByKey({ key: "contact-form" });
-  assert.deepEqual(Object.keys(form).sort(), ["challenge", "id", "key", "questions", "questions_updated_at", "status"]);
-  assert.equal("state" in tenant.forms, false);
-  const result = await tenant.forms.submit({
+  const collection = await tenant.content.collection.getByKey({ key: "contact-form" });
+  assert.equal(collection.challenge.type, "turnstile");
+  const created = await tenant.content.record.create({
     id: ids.submission,
-    form,
+    collection_id: collection.id,
+    fields,
     language: "it",
-    values: { name: "Jane", age: 32, member: false, location: { lat: 43.8563, lon: 18.4131 }, note: "   ", topics: [] },
+    challenge_token: "turnstile-token",
   });
-  assert.equal(result.stage_id, "new");
+  assert.equal(created.id, ids.submission);
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
-    ["GET", `${clientBase}/forms/by-key/contact-form`],
+    ["GET", `${clientBase}/collections/by-key/contact-form`],
     ["POST", `/v1/tenants/${ids.tenant}/auth/anonymous`],
-    ["POST", `${clientBase}/forms/${ids.form}/submissions`],
+    ["POST", `${clientBase}/records`],
   ]);
   assert.equal(calls[0].headers.get("authorization"), null);
   assert.equal(calls[2].headers.get("authorization"), `Bearer ${visitorToken}`);
   assert.equal(calls[2].headers.get("x-arky-locale"), null);
   assert.equal(calls[2].headers.get("x-arky-market"), null);
-  assert.equal(calls[2].headers.get("content-type"), null);
-  assert.deepEqual(calls[1].body, { action: { type: "submit_form" } });
-  assert.deepEqual(submissionOf(calls[2]), {
+  assert.deepEqual(calls[1].body, { action: { type: "create_record" } });
+  assert.deepEqual(calls[2].body, {
     id: ids.submission,
-    questions_updated_at: contactForm.questions_updated_at,
+    collection_id: ids.form,
+    fields,
     language: "it",
-    answers: [
-      { question_id: "q-name", key: "name", type: "text", value: "Jane" },
-      { question_id: "q-age", key: "age", type: "number", value: 32 },
-      { question_id: "q-member", key: "member", type: "boolean", value: false },
-      { question_id: "q-location", key: "location", type: "geo_location", value: { lat: 43.8563, lon: 18.4131 } },
-    ],
+    challenge_token: "turnstile-token",
   });
-  assert.deepEqual([...calls[2].body.keys()], ["submission"]);
   assert.equal(calls.some((call) => call.href.includes("tenant_id")), false);
   assert.equal(storedSessionOf(storage).version, 9);
-});
-
-test("forms.submit checks the values against the shown form before opening a session or submitting, and a whitespace-only required answer is missing", async (context) => {
-  const storage = new SessionStorage();
-  const tenant = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: storage });
-  const calls = recordFetch(context, (call) => {
-    if (call.method === "GET") return contactForm;
-    throw new Error(`Validation must not issue ${call.method} ${call.path}`);
-  });
-  const form = await tenant.forms.get({ id: ids.form });
-  const request = { id: ids.submission, form, language: "it" };
-  await assert.rejects(async () => tenant.forms.submit({ ...request, values: { name: "Jane", unknown: "no" } }), { name: "FormAnswerError", code: "unknown_question", questionKey: "unknown" });
-  await assert.rejects(async () => tenant.forms.submit({ ...request, values: {} }), { name: "FormAnswerError", code: "required", questionKey: "name" });
-  await assert.rejects(async () => tenant.forms.submit({ ...request, values: { name: "   " } }), /'name': an answer is required/);
-  await assert.rejects(async () => tenant.forms.submit({ ...request, values: { name: 42 } }), /'name': expected text/);
-  await assert.rejects(async () => tenant.forms.submit({ ...request, values: { name: "Jane", topics: ["sales", "sales"] } }), { name: "FormAnswerError", code: "unknown_option", questionKey: "topics" });
-  assert.deepEqual(calls.map(({ method, path }) => [method, path]), [["GET", `${clientBase}/forms/${ids.form}`]]);
-  assert.equal(storedSessionOf(storage), null);
-  assert.equal(tenant.hasSession, false);
-});
-
-test("a raw client submission stays stateful and sends only the id, the loaded form's version, the language and the given answers", async (context) => {
-  const storage = new SessionStorage();
-  const tenant = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "it", sessionStorage: storage });
-  const calls = recordFetch(context, (call) => call.path === `/v1/tenants/${ids.tenant}/auth/anonymous`
-    ? visitorSession()
-    : { id: ids.submission, form_id: ids.form, language: "it", answers: [], stage_id: "new", created_at: 2, updated_at: 2 });
-  await tenant.forms.submit({
-    form_id: ids.form,
-    questions_updated_at: 1_700_000_000_123,
-    id: ids.submission,
-    language: "it",
-    answers: [
-      { type: "text", question_id: "q-name", key: "name", value: "Hello" },
-      { type: "text", question_id: "q-note", key: "note", value: "  " },
-      { type: "select_many", question_id: "q-topics", key: "topics", option_keys: [] },
-      { type: "file", question_id: "q-files", key: "files", files: [] },
-    ],
-  });
-  assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
-    ["POST", `/v1/tenants/${ids.tenant}/auth/anonymous`],
-    ["POST", `${clientBase}/forms/${ids.form}/submissions`],
-  ]);
-  assert.deepEqual(submissionOf(calls[1]), {
-    id: ids.submission,
-    questions_updated_at: 1_700_000_000_123,
-    language: "it",
-    answers: [{ type: "text", question_id: "q-name", key: "name", value: "Hello" }],
-  });
-  await assert.rejects(async () => tenant.forms.submit({ form_id: ids.form, questions_updated_at: 1, id: "submission-raw", language: "it", answers: [] }), TypeError);
-  assert.equal(calls.length, 2);
 });

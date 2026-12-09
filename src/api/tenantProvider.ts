@@ -6,17 +6,20 @@ import type {
   CheckResendSetupParams,
   ConnectAnthropicTenantProviderParams,
   ConnectArkyAnthropicTenantProviderParams,
+  ConnectArkyInstagramTenantProviderParams,
   ConnectArkyOpenAiTenantProviderParams,
   ConnectArkyPushTenantProviderParams,
   ConnectArkyTurnstileTenantProviderParams,
   ConnectArkyViberTenantProviderParams,
   ConnectArkyWhatsAppTenantProviderParams,
+  ConnectInstagramTenantProviderParams,
   ConnectOpenAiTenantProviderParams,
   ConnectPushTenantProviderParams,
   ConnectTurnstileTenantProviderParams,
   ConnectViberTenantProviderParams,
   ConnectWhatsAppTenantProviderParams,
   ReplaceAnthropicKeyParams,
+  ReplaceInstagramKeysParams,
   ReplaceOpenAiKeyParams,
   ReplacePushKeysParams,
   ReplaceTurnstileKeyParams,
@@ -525,6 +528,41 @@ export const createTenantProviderApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.post<TenantProvider>(
         tenantPath(params.tenant_id, `${collection}/openai/${segment(requireId(params.id, "tenant provider"))}/replace-api-key`),
         { expected_updated_at: params.expected_updated_at, api_key: params.api_key },
+        options,
+      );
+    },
+
+    connectInstagram(params: ConnectInstagramTenantProviderParams, options?: RequestOptions): Promise<TenantProvider> {
+      requireId(params.id, "tenant provider");
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/instagram`),
+        {
+          id: params.id,
+          account_id: params.account_id,
+          access_token: params.access_token,
+          webhook_secret: params.webhook_secret,
+        },
+        options,
+      );
+    },
+
+    connectArkyInstagram(params: ConnectArkyInstagramTenantProviderParams, options?: RequestOptions): Promise<TenantProvider> {
+      requireId(params.id, "tenant provider");
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/arky-instagram`),
+        { id: params.id },
+        options,
+      );
+    },
+
+    replaceInstagramKeys(params: ReplaceInstagramKeysParams, options?: RequestOptions): Promise<TenantProvider> {
+      return apiConfig.httpClient.put<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/${segment(requireId(params.id, "tenant provider"))}/instagram-keys`),
+        {
+          expected_updated_at: params.expected_updated_at,
+          access_token: params.access_token,
+          webhook_secret: params.webhook_secret,
+        },
         options,
       );
     },

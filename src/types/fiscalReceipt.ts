@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { Actor, PostalAddress, ProviderEffectError, ProviderOperationClaim, TaxRate, UnitSpan } from "./common";
+import type { PostalAddress, ProviderEffectError, ProviderOperationClaim, TaxRate, UnitSpan } from "./common";
 
 export type FiscalTarget =
   | { type: "product"; line_item_id: string; span: UnitSpan }
@@ -20,10 +20,10 @@ export type FiscalReceiptType =
   | { type: "next_advance"; previous_advance_receipt_id: string; payments: FiscalPaymentPart[] }
   | { type: "advance_settle"; advance_receipt_id: string }
   | { type: "advance_return"; advance_receipt_id: string; payment_id: string; refund_id: string }
-  | { type: "advance_correction"; advance_receipt_id: string; actor: Actor; reason: string }
+  | { type: "advance_correction"; advance_receipt_id: string; reason: string }
   | { type: "final"; targets: FiscalTarget[]; settle_receipt_id: string; payments: FiscalPaymentPart[] }
   | { type: "refund"; original_receipt_id: string; payment_id: string; refund_id: string }
-  | { type: "correction"; original_receipt_id: string; actor: Actor; reason: string }
+  | { type: "correction"; original_receipt_id: string; reason: string }
   | { type: "copy"; original_receipt_id: string };
 
 export interface TaxCoreLine {
@@ -52,10 +52,10 @@ export type TaxCoreReceiptState =
   | { type: "requested" }
   | { type: "sending"; claim: ProviderOperationClaim }
   | { type: "done"; invoice_number: string; verification_url: string; signed_at: EpochMilliseconds; sdc_date_time: string }
-  | { type: "done_on_other_device"; invoice_number: string; issued_at: EpochMilliseconds; actor: Actor }
+  | { type: "done_on_other_device"; invoice_number: string; issued_at: EpochMilliseconds }
   | { type: "refused"; error: ProviderEffectError }
   | { type: "unknown"; error: ProviderEffectError }
-  | { type: "confirmed_not_issued"; actor: Actor };
+  | { type: "confirmed_not_issued" };
 
 export interface TaxCoreItemsDocument {
   lines: TaxCoreLine[];
@@ -86,19 +86,17 @@ export type FbihPrinterReceiptState =
   | { type: "requested" }
   | { type: "sending"; claim: ProviderOperationClaim }
   | { type: "done"; receipt_number: number; printed_at: EpochMilliseconds }
-  | { type: "written_by_hand"; hand_number: string; written_at: EpochMilliseconds; actor: Actor }
+  | { type: "written_by_hand"; hand_number: string; written_at: EpochMilliseconds }
   | {
       type: "printing_after_hand";
       hand_number: string;
       written_at: EpochMilliseconds;
-      actor: Actor;
       claim: ProviderOperationClaim;
     }
   | {
       type: "done_after_hand";
       hand_number: string;
       written_at: EpochMilliseconds;
-      actor: Actor;
       receipt_number: number;
       printed_at: EpochMilliseconds;
     }
@@ -106,13 +104,12 @@ export type FbihPrinterReceiptState =
       type: "print_failed_after_hand";
       hand_number: string;
       written_at: EpochMilliseconds;
-      actor: Actor;
       error: ProviderEffectError;
     }
-  | { type: "done_on_other_device"; receipt_number: string; issued_at: EpochMilliseconds; actor: Actor }
+  | { type: "done_on_other_device"; receipt_number: string; issued_at: EpochMilliseconds }
   | { type: "refused"; error: ProviderEffectError }
   | { type: "unknown"; error: ProviderEffectError }
-  | { type: "confirmed_not_issued"; actor: Actor };
+  | { type: "confirmed_not_issued" };
 
 export interface FbihPrinterItemsDocument {
   lines: FbihPrinterLine[];

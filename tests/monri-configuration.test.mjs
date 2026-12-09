@@ -53,9 +53,9 @@ test("a Monri login is connected with the app-picked id and explicit credentials
 });
 
 test("a Monri card option names its login, its saved-card wording and its own app-picked id, and sends no credentials", async (context) => {
-  const result = { id: ids.paymentOption, tenant_id: TENANT_ID, key: "cards", blocks: [], status: "disabled", type: { type: "monri", provider_id: PROVIDER_ID, provider_status: "active", provider_updated_at: 1, environment: "test", saved_card_terms: savedCardTerms }, created_at: 1, updated_at: 1 };
+  const result = { id: ids.paymentOption, tenant_id: TENANT_ID, key: "cards", fields: [], status: "disabled", type: { type: "monri", provider_id: PROVIDER_ID, provider_status: "active", provider_updated_at: 1, environment: "test", saved_card_terms: savedCardTerms }, created_at: 1, updated_at: 1 };
   const calls = recordFetch(context, () => result);
-  const input = { provider_id: PROVIDER_ID, id: ids.paymentOption, key: "cards", blocks: [], status: "disabled", saved_card_terms: savedCardTerms };
+  const input = { provider_id: PROVIDER_ID, id: ids.paymentOption, key: "cards", fields: [], status: "disabled", saved_card_terms: savedCardTerms };
   assert.deepEqual(await paymentOptions().createMonri({ ...input, tenant_id: TENANT_ID }), result);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${TENANT_ID}/payment-options/monri`, input],
@@ -91,21 +91,21 @@ test("a new Monri merchant key replaces the saved one with the login's version, 
   assert.equal(calls.length, 4);
 });
 
-test("payment option availability sends the version, blocks and status without resending credentials", async (context) => {
+test("payment option availability sends the version, fields and status without resending credentials", async (context) => {
   const result = { id: ids.paymentOption, tenant_id: TENANT_ID, status: "disabled", type: { type: "monri", provider_id: PROVIDER_ID, provider_status: "active", provider_updated_at: 1, environment: "test", saved_card_terms: savedCardTerms } };
   const calls = recordFetch(context, () => result);
-  const input = { tenant_id: TENANT_ID, id: ids.paymentOption, expected_updated_at: 1000, blocks: [], status: "disabled", saved_card_terms: savedCardTerms };
+  const input = { tenant_id: TENANT_ID, id: ids.paymentOption, expected_updated_at: 1000, fields: [], status: "disabled", saved_card_terms: savedCardTerms };
   assert.deepEqual(await paymentOptions().update(input), result);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["PUT", `/v1/tenants/${TENANT_ID}/payment-options/${ids.paymentOption}`, { expected_updated_at: 1000, blocks: [], status: "disabled", saved_card_terms: savedCardTerms }],
+    ["PUT", `/v1/tenants/${TENANT_ID}/payment-options/${ids.paymentOption}`, { expected_updated_at: 1000, fields: [], status: "disabled", saved_card_terms: savedCardTerms }],
   ]);
 });
 
 test("a local payment option update explicitly carries no saved-card wording", async (context) => {
   const result = { id: ids.paymentOption, tenant_id: TENANT_ID, status: "active", type: { type: "manual" } };
   const calls = recordFetch(context, () => result);
-  await paymentOptions().update({ tenant_id: TENANT_ID, id: ids.paymentOption, expected_updated_at: 1001, blocks: [], status: "active", saved_card_terms: null });
-  assert.deepEqual(calls[0].body, { expected_updated_at: 1001, blocks: [], status: "active", saved_card_terms: null });
+  await paymentOptions().update({ tenant_id: TENANT_ID, id: ids.paymentOption, expected_updated_at: 1001, fields: [], status: "active", saved_card_terms: null });
+  assert.deepEqual(calls[0].body, { expected_updated_at: 1001, fields: [], status: "active", saved_card_terms: null });
 });
 
 test("payment options are listed with native filters and read by id or by key", async (context) => {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createAdmin } from "../dist/admin.js";
-import { buildFormAnswers, createClient } from "../dist/client.js";
+import { createClient } from "../dist/client.js";
 import { MemoryStorage, QueuedLockManager } from "./helpers/durable-request-fixtures.mjs";
 import { fixedIdFactories } from "./helpers/arky-fixtures.mjs";
 
@@ -192,26 +192,4 @@ test("request duration uses monotonic milliseconds independently of wall-clock m
   let duration;
   await admin.tenant.update({ id: tenantId, expected_updated_at: knownInstant, name: "Time contract" }, { onSuccess(result) { duration = result.duration_ms; } });
   assert.equal(duration, 7.25);
-});
-
-test("form date-time answers use exact checked milliseconds, dates stay calendar days and numbers stay numbers", () => {
-  const form = {
-    questions: [
-      { id: "moment", key: "appointment", type: "date_time", required: true, label: { type: "hidden" } },
-      { id: "day", key: "day", type: "date", required: false, label: { type: "hidden" } },
-      { id: "number", key: "quantity", type: "number", required: true, label: { type: "hidden" }, min: null, max: null },
-    ],
-  };
-  for (const value of [-1, 0, 1_700_000_000, knownInstant]) {
-    const answers = buildFormAnswers(form, { appointment: value, day: "2024-01-02", quantity: 1.5 });
-    assert.equal(answers[0].value, value);
-    assert.equal(answers[1].value, "2024-01-02");
-    assert.equal(answers[2].value, 1.5);
-  }
-  for (const value of [0.5, Number.MAX_SAFE_INTEGER + 1, "2024-01-02", "1704164645678"]) {
-    assert.throws(() => buildFormAnswers(form, { appointment: value, quantity: 1.5 }), /epoch milliseconds/);
-  }
-  for (const value of [knownInstant, "2024-1-2", "02.01.2024"]) {
-    assert.throws(() => buildFormAnswers(form, { appointment: knownInstant, day: value, quantity: 1.5 }), /YYYY-MM-DD/);
-  }
 });

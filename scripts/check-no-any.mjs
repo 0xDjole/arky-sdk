@@ -13,7 +13,7 @@ const guardedPaths = [
   resolve(sourceRoot, "index.ts"),
   resolve(sourceRoot, "services", "createHttpClient.ts"),
   resolve(sourceRoot, "types", "api.ts"),
-  resolve(sourceRoot, "utils", "blocks.ts"),
+  resolve(sourceRoot, "utils", "fields.ts"),
   resolve(sourceRoot, "utils", "queryParams.ts"),
 ];
 

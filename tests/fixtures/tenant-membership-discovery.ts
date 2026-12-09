@@ -30,11 +30,10 @@ import type {
   PermissionStartConversationFilter,
   PermissionTenantLocationFilter,
   PermissionIdentityFilter,
-  PermissionSubmitFormFilter,
   PermissionFilterOperation,
   PermissionRefusalCode,
-  SubmitFormMode,
-  SubmitFormModeTypeName,
+  CreateRecordMode,
+  CreateRecordModeTypeName,
   Tenant,
   TenantAccess,
   TenantIdentityRoles,
@@ -130,7 +129,7 @@ export type MembershipDiscoveryContracts = [
     | "parent_identities" | "parent_role_grants" | "parent_delegates"
     | "sign_in_phone" | "sign_in_email" | "own_categories" | "create_identity"
     | "identity_recovery" | "identities" | "identities_deny" | "role_grants" | "delegates"
-    | "collections" | "forms" | "submit_forms" | "support" | "conversations" | "start_conversations"
+    | "collections" | "create_records" | "support" | "conversations" | "start_conversations"
     | "calls" | "email" | "transcription" | "bookings" | "booking_resources" | "booking_services"
     | "receive_bookings" | "layouts" | "checkout" | "packages" | "orders" | "payments"
     | "fulfillment" | "inventory" | "marketing" | "analytics"
@@ -138,13 +137,13 @@ export type MembershipDiscoveryContracts = [
     | "company_payment_methods" | "company_place_orders" | "company_join_packages" | "company_digital_products"
     | "company_orders" | "company_packages" | "company_bookings">>,
   Assert<Equal<Extract<RolePermission, { type: "company_orders" }>, { type: "company_orders"; scope: CompanyRecordScope }>>,
-  Assert<Equal<Extract<RolePermission, { type: "submit_forms" | "start_conversations" }>, { type: "submit_forms"; mode: SubmitFormMode; filters: PermissionSubmitFormFilter[] } | { type: "start_conversations"; filters: PermissionStartConversationFilter[] }>>,
-  Assert<Equal<SubmitFormMode, { type: "instant" } | { type: "challenge"; provider_id: string }>>,
-  Assert<Equal<SubmitFormModeTypeName, "instant" | "challenge">>,
+  Assert<Equal<Extract<RolePermission, { type: "create_records" | "start_conversations" }>, { type: "create_records"; mode: CreateRecordMode; filters: PermissionCollectionFilter[] } | { type: "start_conversations"; filters: PermissionStartConversationFilter[] }>>,
+  Assert<Equal<CreateRecordMode, { type: "instant" } | { type: "challenge"; provider_id: string }>>,
+  Assert<Equal<CreateRecordModeTypeName, "instant" | "challenge">>,
   Assert<Equal<Extract<PermissionRefusalCode, "PERMISSION.CHALLENGE_PROVIDER_UNUSABLE">, "PERMISSION.CHALLENGE_PROVIDER_UNUSABLE">>,
   Assert<Equal<PermissionStartConversationFilter, { type: "ids"; inbox_ids: string[] } | { type: "keys"; keys: string[] }>>,
   Assert<Equal<Extract<RolePermission, { type: "transcription" }>, { type: "transcription" }>>,
-  Assert<Equal<PermissionSubmitFormFilter, { type: "ids"; form_ids: string[] } | { type: "keys"; keys: string[] }>>,
+  Assert<Equal<PermissionCollectionFilter["type"], "in_collections" | "in_collection_keys" | "text" | "number" | "boolean" | "own" | "identity" | "booking_resource">>,
   Assert<Equal<Extract<RolePermission, { type: "fulfillment" }>, { type: "fulfillment"; action: PermissionAction; filters: PermissionTenantLocationFilter[] }>>,
   Assert<Equal<Extract<RolePermission, { type: "inventory" }>, { type: "inventory"; action: PermissionAction; filters: PermissionTenantLocationFilter[] }>>,
   Assert<Equal<PermissionTenantLocationFilter, { type: "at_locations"; tenant_location_ids: string[] }>>,
@@ -161,9 +160,9 @@ export type MembershipDiscoveryContracts = [
   Assert<Equal<Extract<RolePermission, { type: "receive_bookings" }>, { type: "receive_bookings" }>>,
   Assert<Equal<PermissionBookingServiceFilter, { type: "ids"; booking_service_ids: string[] } | { type: "keys"; keys: string[] }>>,
   Assert<Equal<Extract<RolePermission, { type: "collections" }>, { type: "collections"; action: PermissionAction; filters: PermissionCollectionFilter[] }>>,
-  Assert<Equal<PermissionCollectionFilter["type"], "in_collections" | "in_collection_keys" | "text" | "number" | "boolean" | "own" | "identity">>,
+  Assert<Equal<PermissionCollectionFilter["type"], "in_collections" | "in_collection_keys" | "text" | "number" | "boolean" | "own" | "identity" | "booking_resource">>,
   Assert<Equal<Extract<RolePermission, { type: "calls" }>, { type: "calls"; filters: PermissionCallFilter[] }>>,
-  Assert<Equal<PermissionCallFilter["type"], "on_phone_numbers" | "identity">>,
+  Assert<Equal<PermissionCallFilter["type"], "on_providers" | "identity">>,
   Assert<Equal<Extract<RolePermission, { type: "identities_deny" }>, { type: "identities_deny"; filters: PermissionIdentityFilter[] }>>,
   Assert<Missing<Extract<RolePermission, { type: "calls" | "identities_deny" }>, "action">>,
   Assert<RequiredField<Extract<RolePermission, { type: "orders" }>, "action">>,

@@ -304,7 +304,7 @@ test("tenant access helpers follow the Server's tenant-wide and area checks", ()
       filters: [{ type: "on_resources", booking_resource_ids: [resourceId] }, { type: "at_locations", tenant_location_ids: [locationA] }],
     },
     { type: "collections", action: "write", filters: [{ type: "in_collections", collection_ids: [resourceId] }, { type: "own", key: "doctor" }] },
-    { type: "forms", action: "read", filters: [] },
+    { type: "layouts", action: "read" },
     { type: "identities_deny", filters: [{ type: "in_categories", category_ids: ["1b7d3f95-6c28-4a40-8e13-5f9a2c7e0d64"] }] },
   );
   assert.equal(tenantAccessHolds(nurse, "identities"), true);
@@ -314,8 +314,8 @@ test("tenant access helpers follow the Server's tenant-wide and area checks", ()
   assert.equal(tenantAccessReads(nurse, "bookings"), false);
   assert.equal(tenantAccessHolds(nurse, "collections"), true);
   assert.equal(tenantAccessReads(nurse, "collections"), false);
-  assert.equal(tenantAccessReads(nurse, "forms"), true);
-  assert.equal(tenantAccessPermits(nurse, "forms"), false);
+  assert.equal(tenantAccessReads(nurse, "layouts"), true);
+  assert.equal(tenantAccessPermits(nurse, "layouts"), false);
   assert.equal(tenantAccessHolds(nurse, "identities_deny"), true);
 
   const reception = accessOf(
@@ -329,7 +329,7 @@ test("tenant access helpers follow the Server's tenant-wide and area checks", ()
 
   const admin = accessOf({ type: "admin" });
   assert.equal(tenantAccessIsAdmin(admin), true);
-  for (const type of ["admin", "orders", "fulfillment", "bookings", "identities", "collections", "forms", "conversations", "analytics", "transcription"]) {
+  for (const type of ["admin", "orders", "fulfillment", "bookings", "identities", "collections", "create_records", "layouts", "conversations", "analytics", "transcription"]) {
     assert.equal(tenantAccessHolds(admin, type), true, type);
     assert.equal(tenantAccessReads(admin, type), true, type);
     assert.equal(tenantAccessPermits(admin, type), true, type);
@@ -368,14 +368,14 @@ test("tenant access helpers follow the Server's tenant-wide and area checks", ()
   const adminWithCalls = { ...admin, roles: [...admin.roles, roleAccess(otherRoleId, [{ type: "calls", filters: [] }])] };
   assert.equal(tenantAccessReads(adminWithCalls, "calls"), true);
   assert.equal(tenantAccessPermits(adminWithCalls, "calls"), true);
-  const oneLine = accessOf({ type: "calls", filters: [{ type: "on_phone_numbers", phone_number_ids: [resourceId] }] });
+  const oneLine = accessOf({ type: "calls", filters: [{ type: "on_providers", provider_ids: [resourceId] }] });
   assert.equal(tenantAccessHolds(oneLine, "calls"), true);
   assert.equal(tenantAccessReads(oneLine, "calls"), false);
 
   const owner = { owner: true, roles: [] };
   assert.equal(tenantAccessIsAdmin(owner), true);
   assert.equal(tenantAccessPermits(owner, "orders"), true);
-  assert.equal(tenantAccessPermits(owner, "forms"), true);
+  assert.equal(tenantAccessPermits(owner, "layouts"), true);
   assert.equal(tenantAccessHolds(owner, "calls"), false);
 
   assert.equal(tenantAccessIsAdmin(null), false);

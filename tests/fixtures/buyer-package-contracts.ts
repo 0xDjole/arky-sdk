@@ -1,5 +1,5 @@
 import type {
-  Block,
+  Field,
   Package,
   PackageAccessLevel,
   PackageContext,
@@ -52,9 +52,9 @@ export type BuyerPackageContracts = [
   AssertTrue<Same<Awaited<ReturnType<ClientPackageApi["find"]>>, ClientPackageChoice[]>>,
   AssertTrue<Same<Awaited<ReturnType<FacadePackageApi["find"]>>, ClientPackageChoice[]>>,
   AssertTrue<Same<keyof ClientPackageApi, "find" | "get" | "getByKey" | "getItemsProductChoices" | "getProductChoices" | "joinFree">>,
-  AssertTrue<Same<keyof ClientPackageChoice, "id" | "key" | "blocks" | "type" | "level">>,
+  AssertTrue<Same<keyof ClientPackageChoice, "id" | "key" | "fields" | "type" | "level">>,
   AssertTrue<Same<ClientPackageChoice["type"]["type"], "commerce" | "tenant_plan">>,
-  AssertTrue<Same<ClientPackageChoice["blocks"], Block[]>>,
+  AssertTrue<Same<ClientPackageChoice["fields"], Field[]>>,
   AssertTrue<Same<ClientPackageChoice["level"], PackageAccessLevel>>,
   AssertTrue<Same<PublicClientPackage, ClientPackageChoice>>,
   AssertTrue<RequiredField<FindPurchasablePackagesParams, "sales_channel_id">>,

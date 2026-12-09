@@ -8,18 +8,18 @@ const product = "52718a47-c06b-49aa-b3a7-1ac29f9756a3";
 const variant = "d31aa72d-5d0e-4b7f-b757-aab89c610d27";
 const taxCategory = "296b1fa0-a628-48c5-8f76-14338a2e2606";
 
-test("a product and its variants describe themselves with blocks only and send exactly the server body", async (context) => {
+test("a product and its variants describe themselves with fields only and send exactly the server body", async (context) => {
   const calls = recordFetch(context, (_call, index) => index === 1 ? { id: product } : { id: variant });
   const api = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce;
-  const productBlocks = [{ id: "a3f1c6e2-7b84-4d05-9e2a-1c6b8d3f5a70", key: "size", type: "localized_text", value: { en: "Large", bs: "Veliko" } }];
-  const variantBlocks = [{ id: "c8e2b4d6-1f37-4a95-8b0c-6d2e9f1a3b57", key: "grams", type: "number", value: 250 }];
-  await api.product.create({ tenant_id: tenant, id: product, key: "classic", slugs: { en: "classic" }, blocks: productBlocks, categories: [] });
-  await api.productVariant.create({ tenant_id: tenant, id: variant, product_id: product, sku: "CL-250", position: 0, barcode: "3871234567890", blocks: variantBlocks, fulfillment: { type: "none" }, tax_category_id: taxCategory });
-  await api.productVariant.update({ tenant_id: tenant, id: variant, expected_updated_at: 5, sku: null, position: 1, barcode: null, blocks: [], fulfillment: { type: "none" }, tax_category_id: taxCategory, status: { type: "active" } });
+  const productFields = [{ id: "a3f1c6e2-7b84-4d05-9e2a-1c6b8d3f5a70", key: "size", type: { type: "localized_text", value: { en: "Large", bs: "Veliko" } } }];
+  const variantFields = [{ id: "c8e2b4d6-1f37-4a95-8b0c-6d2e9f1a3b57", key: "grams", type: { type: "number", value: 250 } }];
+  await api.product.create({ tenant_id: tenant, id: product, key: "classic", slugs: { en: "classic" }, fields: productFields, categories: [] });
+  await api.productVariant.create({ tenant_id: tenant, id: variant, product_id: product, sku: "CL-250", position: 0, barcode: "3871234567890", fields: variantFields, fulfillment: { type: "none" }, tax_category_id: taxCategory });
+  await api.productVariant.update({ tenant_id: tenant, id: variant, expected_updated_at: 5, sku: null, position: 1, barcode: null, fields: [], fulfillment: { type: "none" }, tax_category_id: taxCategory, status: { type: "active" } });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/tenants/${tenant}/products`, { id: product, key: "classic", slugs: { en: "classic" }, blocks: productBlocks, categories: [] }],
-    ["POST", `/v1/tenants/${tenant}/product-variants`, { id: variant, product_id: product, sku: "CL-250", position: 0, barcode: "3871234567890", blocks: variantBlocks, fulfillment: { type: "none" }, tax_category_id: taxCategory }],
-    ["PUT", `/v1/tenants/${tenant}/product-variants/${variant}`, { expected_updated_at: 5, sku: null, position: 1, barcode: null, blocks: [], fulfillment: { type: "none" }, tax_category_id: taxCategory, status: { type: "active" } }],
+    ["POST", `/v1/tenants/${tenant}/products`, { id: product, key: "classic", slugs: { en: "classic" }, fields: productFields, categories: [] }],
+    ["POST", `/v1/tenants/${tenant}/product-variants`, { id: variant, product_id: product, sku: "CL-250", position: 0, barcode: "3871234567890", fields: variantFields, fulfillment: { type: "none" }, tax_category_id: taxCategory }],
+    ["PUT", `/v1/tenants/${tenant}/product-variants/${variant}`, { expected_updated_at: 5, sku: null, position: 1, barcode: null, fields: [], fulfillment: { type: "none" }, tax_category_id: taxCategory, status: { type: "active" } }],
   ]);
   for (const call of calls) {
     assert.equal("options" in call.body, false);
@@ -30,7 +30,7 @@ test("a product and its variants describe themselves with blocks only and send e
 test("a product import sends up to a thousand app-picked rows in one call and answers each row's outcome", async (context) => {
   const other = "8e3b1f52-6c94-4d07-a2e8-5b1d9c7f3a46";
   const rows = [
-    { id: product, key: "classic", slugs: { en: "classic" }, blocks: [], categories: [], status: { type: "draft" } },
+    { id: product, key: "classic", slugs: { en: "classic" }, fields: [], categories: [], status: { type: "draft" } },
     { id: other, key: "seasonal" },
   ];
   const result = {
@@ -57,7 +57,7 @@ test("staff read product variants by ids in one request, and a physical variant'
   const api = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce;
   const page = await api.productVariant.find({ tenant_id: tenant, ids: [variant] });
   assert.deepEqual(page.items[0].fulfillment.measure, { type: "counts", amount: 250 });
-  const create = { id: variant, product_id: product, sku: null, position: 0, barcode: null, blocks: [], fulfillment: physical, tax_category_id: taxCategory };
+  const create = { id: variant, product_id: product, sku: null, position: 0, barcode: null, fields: [], fulfillment: physical, tax_category_id: taxCategory };
   await api.productVariant.create({ tenant_id: tenant, ...create });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", `/v1/tenants/${tenant}/product-variants`, { ids: JSON.stringify([variant]) }, null],

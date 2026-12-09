@@ -15,12 +15,11 @@ const tenant_id = '5f0e7d93-2b46-4c18-9a7d-e1c3b5f82a06';
 const network_tenant_id = '2d4f6a8c-0e1b-4c3d-8f5a-7b9c1d3e5f60';
 const layout_id = '7c9e1b3d-5f2a-4c8e-a0b2-4d6f8a0c2e4b';
 const address_id = '4b6d8f0a-2e3a-4b7d-9f1c-3e5a7b9d1f2a';
-const inbox_id = '6c8e0a2c-4e5b-4d9f-b1e3-5a7c9e1b3d4f';
 const content = { en: { subject: 'Welcome', preheader: null, html: '<p>Welcome {{code}}</p>', text: 'Welcome {{code}}' } };
 const email: MessageRuleEmail = { email_address_id: address_id, from_name: 'Shop', reply_to_address_id: address_id, email_layout_id: layout_id, default_language: 'en', content };
 const phone: PhoneContent = { channels: [{ type: 'sms', text: 'See you at {{time}}' }] };
 const signIn: CreateTenantMessageRuleParams = { tenant_id, id: '3a5c7e9b-1d2f-4a6c-8e0b-2d4f6a8c0e1f', name: 'Sign-in code', type: { type: 'identity_code_email', email }, status: 'active' };
-const reminder: CreateTenantMessageRuleParams = { tenant_id, id: '9b1d3f5a-7c2e-4a8b-b0d2-6f8a0c2e4b6d', name: 'Reminder', type: { type: 'order_booking_item_reminder_phone', before: 86400, services: { type: 'all' }, inbox_id, content: { en: phone } }, status: 'paused' };
+const reminder: CreateTenantMessageRuleParams = { tenant_id, id: '9b1d3f5a-7c2e-4a8b-b0d2-6f8a0c2e4b6d', name: 'Reminder', type: { type: 'order_booking_item_reminder_phone', before: 86400, services: { type: 'all' }, content: { en: phone } }, status: 'paused' };
 const recipients: AlertEmailRecipient[] = [{ type: 'email', email: 'owner@example.test', language: 'en' }, { type: 'role', role_id: '5b7e2c94-1d38-4f60-a9e5-3c8d0f2b6a17', language: 'bs' }];
 const alert: MessageRuleType = { type: 'order_confirmed_alert_email', recipients, email };
 const networkCode: CreateTenantMessageRuleParams = { tenant_id: network_tenant_id, id: '1c3e5a7b-9d2f-4b6c-8e0a-2c4e6a8b0d1f', name: 'Network code', type: { type: 'identity_code_phone', content: { en: phone } }, status: 'active' };
@@ -46,7 +45,7 @@ export type MessageRuleContracts = [
   Assert<Equal<Extract<PhoneNotSentReason, { type: 'parent_login_not_in_plan' | 'month_limit_exceeded' }>, { type: 'parent_login_not_in_plan' } | { type: 'month_limit_exceeded' }>>,
   Assert<Equal<Extract<PhoneNotSentReason, { type: 'network_login_not_in_plan' | 'parent_login_not_in_quota' }>, never>>,
   Assert<Equal<Extract<PhoneNotSentReason, { type: 'render_failed' | 'recipient_unavailable' | 'message_budget_reached' }>, { type: 'render_failed' } | { type: 'recipient_unavailable' } | { type: 'message_budget_reached' }>>,
-  Assert<Equal<Extract<MessageRuleRefusalCode, 'MESSAGE_RULE.REMINDER_INBOX_ELSEWHERE' | 'MESSAGE_RULE.MISSING' | 'MESSAGE_RULE.REMINDER_MISSING'>, 'MESSAGE_RULE.REMINDER_INBOX_ELSEWHERE' | 'MESSAGE_RULE.MISSING' | 'MESSAGE_RULE.REMINDER_MISSING'>>,
+  Assert<Equal<Extract<MessageRuleRefusalCode, 'MESSAGE_RULE.MISSING' | 'MESSAGE_RULE.REMINDER_MISSING'>, 'MESSAGE_RULE.MISSING' | 'MESSAGE_RULE.REMINDER_MISSING'>>,
   Assert<Equal<Extract<MessageRuleRefusalCode, 'MESSAGE_RULE.STILL_HELD'>, never>>,
   Assert<Equal<keyof MessageRule, 'id' | 'tenant_id' | 'name' | 'type' | 'status' | 'created_at' | 'updated_at'>>,
   Assert<Equal<MessageRule['type'], MessageRuleType>>,
@@ -66,7 +65,7 @@ export type MessageRuleContracts = [
   Assert<Equal<AlertEmailRecipient, { type: 'role'; role_id: string; language: string } | { type: 'email'; email: string; language: string }>>,
   Assert<Equal<AlertPhoneRecipient, { type: 'role'; role_id: string; language: string } | { type: 'assigned_identity' }>>,
   Assert<Equal<Extract<MessageRuleType, { type: 'order_confirmed_alert_email' }>, { type: 'order_confirmed_alert_email'; recipients: AlertEmailRecipient[]; email: MessageRuleEmail }>>,
-  Assert<Equal<Extract<MessageRuleType, { type: 'order_booking_item_reminder_phone' }>, { type: 'order_booking_item_reminder_phone'; before: Duration; services: MessageServices; inbox_id: string; content: Record<string, PhoneContent> }>>,
+  Assert<Equal<Extract<MessageRuleType, { type: 'order_booking_item_reminder_phone' }>, { type: 'order_booking_item_reminder_phone'; before: Duration; services: MessageServices; content: Record<string, PhoneContent> }>>,
   Assert<Equal<Extract<MessageRuleType, { type: 'cart_confirmation_requested_email' }>, { type: 'cart_confirmation_requested_email'; code: MessageRuleEmail; link: MessageRuleEmail }>>,
   Assert<Equal<Extract<MessageRuleType, { type: 'cart_confirmation_requested_phone' }>, { type: 'cart_confirmation_requested_phone'; code: Record<string, PhoneContent>; link: Record<string, PhoneContent> }>>,
   Assert<Equal<Extract<MessageRuleType, { type: 'offer_reminder_email' }>['after'], Days>>,

@@ -116,6 +116,6 @@ export type ClientCopyContracts = [
   Assert<Missing<ClientOrder, "placed_by">>,
   Assert<Missing<ClientReturn, "reviewed_by" | "actor">>,
   Assert<Equal<ResolvePaymentChargeParams["outcome"], ChargeResolution>>,
-  Assert<Equal<Extract<StripeCardPaymentStatus, { type: "confirmed_not_made" }>, { type: "confirmed_not_made"; actor: Actor }>>,
+  Assert<Equal<Extract<StripeCardPaymentStatus, { type: "confirmed_not_made" }>, { type: "confirmed_not_made" }>>,
   Assert<Equal<Awaited<ReturnType<Client["commerce"]["order"]["get"]>>, ClientOrder>>,
 ];

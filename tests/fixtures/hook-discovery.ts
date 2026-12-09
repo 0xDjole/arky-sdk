@@ -9,21 +9,21 @@ declare const admin: ReturnType<typeof createAdmin>;
 type WebhookRule = Extract<MessageRuleType, { type: 'webhook' }>;
 const hook: WebhookRule = {
   type: 'webhook',
-  events: [{ type: 'entry.updated', collections: { type: 'all' }, entries: { type: 'keys', keys: ['guide'] } }],
+  events: [{ type: 'record.updated', collections: { type: 'all' }, records: { type: 'keys', keys: ['guide'] } }],
   url: 'https://hooks.example.test/arky',
   headers: { 'x-shop': 'one' },
   secret: 'whsec_test',
 };
 const webhooks: Promise<{ items: MessageRule[]; cursor: string | null }> = admin.notification.messageRule.find({ tenant_id: 'tenant', type: 'webhook' });
-const created: Promise<MessageRule> = admin.notification.messageRule.create({ tenant_id: 'tenant', id: '3c5e7a9b-1d2f-4a6c-8e0b-2d4f6a8c0e1f', name: 'Entry hook', type: hook, status: 'active' });
-const scoped: WebhookEvent = { type: 'entry.updated', collections: { type: 'all' }, entries: { type: 'keys', keys: ['guide'] } };
-const forms: WebhookEvent = { type: 'form_submission.created', forms: { type: 'ids', form_ids: ['form'] } };
-const staged: WebhookEvent = { type: 'form_submission.stage_changed', forms: { type: 'all' } };
-const removed: WebhookEvent = { type: 'form_submission.deleted', forms: { type: 'ids', form_ids: [] } };
+const created: Promise<MessageRule> = admin.notification.messageRule.create({ tenant_id: 'tenant', id: '3c5e7a9b-1d2f-4a6c-8e0b-2d4f6a8c0e1f', name: 'Record hook', type: hook, status: 'active' });
+const scoped: WebhookEvent = { type: 'record.updated', collections: { type: 'all' }, records: { type: 'keys', keys: ['guide'] } };
+const createdRecord: WebhookEvent = { type: 'record.created', collections: { type: 'ids', collection_ids: ['collection'] }, records: { type: 'all' } };
+const updatedRecord: WebhookEvent = { type: 'record.updated', collections: { type: 'all' }, records: { type: 'all' } };
+const removedRecord: WebhookEvent = { type: 'record.deleted', collections: { type: 'ids', collection_ids: [] }, records: { type: 'all' } };
 const member: WebhookEvent = { type: 'package_member.payment_method_changed' };
 const conversation: WebhookEvent = { type: 'conversation_message.created' };
 const packageItem: WebhookEvent = { type: 'package_item.updated' };
-void [webhooks, created, scoped, forms, staged, removed, member, conversation, packageItem];
+void [webhooks, created, scoped, createdRecord, updatedRecord, removedRecord, member, conversation, packageItem];
 
 export type HookDiscoveryContracts = [
   True<Missing<typeof admin.tenant, 'buildHook' | 'webhook'>>,
@@ -31,10 +31,10 @@ export type HookDiscoveryContracts = [
   True<Equal<WebhookRule['events'], WebhookEvent[]>>,
   True<Equal<WebhookRule['headers'], Record<string, string>>>,
   True<'event' extends keyof WebhookEvent ? false : true>,
-  True<Equal<Extract<WebhookEvent, { type: 'form_submission.created' }>['forms'], { type: 'all' } | { type: 'ids'; form_ids: string[] }>>,
-  True<Equal<Extract<WebhookEvent, { type: 'form_submission.stage_changed' }>['forms'], { type: 'all' } | { type: 'ids'; form_ids: string[] }>>,
-  True<Equal<Extract<WebhookEvent, { type: 'form_submission.deleted' }>['forms'], { type: 'all' } | { type: 'ids'; form_ids: string[] }>>,
-  True<Equal<Extract<WebhookEvent['type'], `form_submission.${string}`>, 'form_submission.created' | 'form_submission.stage_changed' | 'form_submission.deleted'>>,
+  True<Equal<Extract<WebhookEvent, { type: 'record.created' }>['collections'], { type: 'all' } | { type: 'ids'; collection_ids: string[] }>>,
+  True<Equal<Extract<WebhookEvent, { type: 'record.updated' }>['collections'], { type: 'all' } | { type: 'ids'; collection_ids: string[] }>>,
+  True<Equal<Extract<WebhookEvent, { type: 'record.deleted' }>['collections'], { type: 'all' } | { type: 'ids'; collection_ids: string[] }>>,
+  True<Equal<Extract<WebhookEvent['type'], `record.${string}`>, 'record.created' | 'record.updated' | 'record.deleted'>>,
   True<Equal<Extract<WebhookEvent['type'], `conversation${string}`>, 'conversation.created' | 'conversation.updated' | 'conversation_message.created'>>,
   True<Equal<Extract<WebhookEvent['type'], `package.${string}` | `package_item${string}` | `package_access.${string}`>, 'package.created' | 'package.updated' | 'package.deleted' | 'package_item.created' | 'package_item.updated' | 'package_item.deleted' | 'package_access.created' | 'package_access.deleted' | 'package_item_price.created' | 'package_item_price.updated' | 'package_item_price.deleted'>>,
   True<Equal<Extract<WebhookEvent['type'], `booking_offering.${string}` | `package_offering.${string}`>, 'booking_offering.created' | 'booking_offering.updated' | 'booking_offering.deleted' | 'package_offering.created' | 'package_offering.updated' | 'package_offering.deleted'>>,

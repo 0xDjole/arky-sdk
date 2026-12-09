@@ -246,7 +246,7 @@ test("Client Cart lines carry their own ids and exact price references and strip
     buyer: { type: "identity" },
     line_items: [
       { type: "product", id: ids.line, product_id: ids.product, variant_id: ids.variant, quantity: 2, price_override: override, price: { ...priceRef, spoof: true }, tenant_id: "spoof" },
-      { type: "product", id: ids.otherLine, product_id: ids.product, variant_id: ids.variant, quantity: 1, price_override: override, form_submission_id: ids.submission,
+      { type: "product", id: ids.otherLine, product_id: ids.product, variant_id: ids.variant, quantity: 1, price_override: override, record_id: ids.submission,
         price: { ...priceRef, price_id: ids.otherPrice, amount: 0 } },
       { type: "booking", id: ids.credit, booking_offering_id: ids.product, tenant_location_id: tenantLocationId, resource: { type: "any", spoof: true }, requested_interval: { from: 0, to: 60000, timezone: "spoof" }, add_ons: [], capacity_units: 1, price: { ...priceRef, price_id: ids.otherPrice, spoof: true }, price_override: override },
       { type: "package", ...packageSelection, id: ids.submission, price_override: override },
@@ -257,7 +257,7 @@ test("Client Cart lines carry their own ids and exact price references and strip
     buyer: { type: "identity" },
     line_items: [
       { type: "product", id: ids.line, variant_id: ids.variant, quantity: 2, price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price } },
-      { type: "product", id: ids.otherLine, variant_id: ids.variant, quantity: 1, price: { ...priceRef, price_id: ids.otherPrice }, form_submission_id: ids.submission },
+      { type: "product", id: ids.otherLine, variant_id: ids.variant, quantity: 1, price: { ...priceRef, price_id: ids.otherPrice }, record_id: ids.submission },
       { type: "booking", id: ids.credit, booking_offering_id: ids.product, tenant_location_id: tenantLocationId, resource: { type: "any" }, requested_interval: { from: 0, to: 60000 }, add_ons: [], capacity_units: 1, price: { ...priceRef, price_id: ids.otherPrice } },
       { type: "package", ...packageSelection, id: ids.submission },
     ],

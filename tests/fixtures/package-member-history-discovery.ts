@@ -1,7 +1,7 @@
 import { createAdmin } from "arky-sdk/admin";
 import type {
   Actor,
-  Block,
+  Field,
   PostalAddress,
   PackageMemberDeliveryOptions,
   ClientGetPackageMemberDeliveryOptionsParams,
@@ -154,13 +154,13 @@ export type PackageMemberHistoryContracts = [
       keyof PackageProductAlternative,
       | "variant_id"
       | "sku"
-      | "product_blocks"
-      | "variant_blocks"
+      | "product_fields"
+      | "variant_fields"
       | "available"
     >
   >,
-  Assert<Equal<PackageProductAlternative["variant_blocks"], Block[]>>,
-  Assert<Equal<PackageProductAlternative["product_blocks"], Block[]>>,
+  Assert<Equal<PackageProductAlternative["variant_fields"], Field[]>>,
+  Assert<Equal<PackageProductAlternative["product_fields"], Field[]>>,
   Assert<Missing<PackageProductChoices, "language">>,
   Assert<Missing<PackageMemberProductChoices, "language">>,
   Assert<
@@ -224,7 +224,7 @@ export type PackageMemberHistoryContracts = [
   Assert<Equal<PackageMemberSelfAcceptedTerms["purchase_order"], { type: "none" } | { type: "number"; number: string }>>,
   Assert<Equal<PackageMemberSelfAcceptedTerms["billing_address"], { type: "none" } | { type: "address"; address: PostalAddress }>>,
   Assert<Equal<PackageMemberTerms["terms"], PackageMemberAcceptedTerms>>,
-  Assert<Equal<keyof PackageMemberTerms, "id" | "origin" | "terms" | "schedule" | "actor" | "accepted_at">>,
+  Assert<Equal<keyof PackageMemberTerms, "id" | "origin" | "terms" | "schedule" | "accepted_at">>,
   Assert<Equal<PackageMemberTermsSelf["terms"], PackageMemberSelfAcceptedTerms>>,
   Assert<Equal<PackageMemberTermsDetail["terms"], PackageMemberAcceptedTerms>>,
   Assert<Equal<PackageMemberTermsDetail["member_terms"], PackageMemberTerms>>,
@@ -234,7 +234,7 @@ export type PackageMemberHistoryContracts = [
   Assert<Equal<PackageMemberHistoryType["type"], "renewed" | "replaced" | "withdrawn" | "expired">>,
   Assert<Equal<Extract<PackageMemberHistoryType, { type: "expired" }>, { type: "expired"; reason: string }>>,
   Assert<Equal<Extract<PackageMemberHistoryType, { type: "replaced" }>, { type: "replaced"; next_terms_id: string }>>,
-  Assert<Equal<Extract<PackageMemberHistoryType, { type: "withdrawn" }>, { type: "withdrawn"; actor: Actor; reason: string }>>,
+  Assert<Equal<Extract<PackageMemberHistoryType, { type: "withdrawn" }>, { type: "withdrawn"; reason: string }>>,
   Assert<Equal<PackageMemberHistorySelf["terms"], PackageMemberTermsSelf>>,
   Assert<Equal<Extract<PackageMemberSelfHistoryType, { type: "withdrawn" }>, { type: "withdrawn" }>>,
   Assert<Missing<PackageMemberHistorySelf, "tenant_id">>,
@@ -316,12 +316,12 @@ export type PackageMemberHistoryContracts = [
     >
   >,
   Assert<
-    Equal<
+    Missing<
       Extract<
         Extract<PackageMember["status"], { type: "paused" }>["cause"],
         { type: "requested" }
-      >["actor"],
-      Actor
+      >,
+      "actor"
     >
   >,
   Assert<
@@ -359,7 +359,7 @@ export type PackageMemberHistoryContracts = [
     >
   >,
   Assert<
-    Equal<PackageMemberPackageSelf, { id: string; key: string; blocks: Block[] }>
+    Equal<PackageMemberPackageSelf, { id: string; key: string; fields: Field[] }>
   >,
   Assert<Missing<PackageMemberTermsDetail, "package">>,
   Assert<

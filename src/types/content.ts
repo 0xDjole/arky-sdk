@@ -1,6 +1,6 @@
-import type { CalendarDate, EpochMilliseconds } from "./time";
-import type { Block, BlockQuery, BlockSchema } from "./block";
-import type { Actor, Coordinates, LocalizedText, SelectOption, SortDirection } from "./common";
+import type { EpochMilliseconds } from "./time";
+import type { Field, FieldQuery, FieldSchema } from "./field";
+import type { Coordinates, Key, LocalizedText, SortDirection } from "./common";
 import type { PermissionAction } from "./permission";
 import type { ApiErrorResponse } from "./apiError";
 
@@ -22,8 +22,8 @@ export interface Collection {
   id: string;
   tenant_id: string;
   key: string;
-  schema: BlockSchema[];
-  blocks: Block[];
+  schema: FieldSchema[];
+  fields: Field[];
   status: CollectionStatus;
   audit: CollectionAudit;
   embedding: CollectionEmbedding;
@@ -32,12 +32,15 @@ export interface Collection {
   access: PermissionAction;
 }
 
+export type ChallengeWidget = { type: "turnstile"; site_key: string };
+
 export interface ClientCollection {
   id: string;
   tenant_id: string;
   key: string;
-  schema: BlockSchema[];
-  blocks: Block[];
+  schema: FieldSchema[];
+  fields: Field[];
+  challenge?: ChallengeWidget;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -50,25 +53,23 @@ export interface CollectionCleanupReference {
 
 export type CollectionCleanup =
   | { type: "running" }
-  | { type: "stopped_at_entry"; entry_id: string; blocked_by: CollectionCleanupReference[] }
+  | { type: "stopped_at_record"; record_id: string; blocked_by: CollectionCleanupReference[] }
   | { type: "stopped_at_collection"; blocked_by: CollectionCleanupReference[] };
 
-export type EntryStatus =
+export type RecordStatus =
   | { type: "active" }
   | { type: "draft" }
   | { type: "scheduled"; publish_at: EpochMilliseconds }
   | { type: "archived" }
   | { type: "deleting" }
-  | { type: "final"; actor: Actor; finalized_at: EpochMilliseconds }
+  | { type: "final"; finalized_at: EpochMilliseconds }
   | {
       type: "withdrawn";
-      finalized_actor: Actor;
       finalized_at: EpochMilliseconds;
-      withdrawn_actor: Actor;
       withdrawn_at: EpochMilliseconds;
     };
 
-export type EntryEditableStatus =
+export type RecordEditableStatus =
   | { type: "active" }
   | { type: "draft" }
   | { type: "scheduled"; publish_at: EpochMilliseconds }
@@ -76,28 +77,28 @@ export type EntryEditableStatus =
   | { type: "final" }
   | { type: "withdrawn" };
 
-export type EntryCreateStatus = Exclude<EntryEditableStatus, { type: "withdrawn" }>;
+export type RecordCreateStatus = Exclude<RecordEditableStatus, { type: "withdrawn" }>;
 
-export interface Entry {
+export interface ContentRecord {
   id: string;
   tenant_id: string;
   collection_id: string;
-  key: string;
-  blocks: Block[];
-  status: EntryStatus;
+  key: Key;
+  fields: Field[];
+  status: RecordStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
   validation_errors: { field: string; error: string }[];
   access: PermissionAction;
 }
 
-export interface ClientEntry {
+export interface ClientRecord {
   id: string;
   tenant_id: string;
   collection_id: string;
-  key: string;
-  blocks: Block[];
-  status: EntryStatus;
+  key: Key;
+  fields: Field[];
+  status: RecordStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -115,33 +116,9 @@ export type CategoryStatus =
 
 export type CategoryEditableStatus = Exclude<CategoryStatus, { type: "deleting" }>;
 
-export type CategorySchema =
-  | { type: "text"; id: string; key: string; label: LocalizedText; min_length: number | null; max_length: number | null; pattern: string | null }
-  | { type: "markdown"; id: string; key: string; label: LocalizedText; max_length: number | null }
-  | { type: "select_one"; id: string; key: string; label: LocalizedText; options: SelectOption[] }
-  | { type: "select_many"; id: string; key: string; label: LocalizedText; options: SelectOption[] }
-  | { type: "number"; id: string; key: string; label: LocalizedText; min: number | null; max: number | null }
-  | { type: "boolean"; id: string; key: string; label: LocalizedText }
-  | { type: "date"; id: string; key: string; label: LocalizedText }
-  | { type: "geo_location"; id: string; key: string; label: LocalizedText }
-  | { type: "media"; id: string; key: string; label: LocalizedText; max_files: number };
-
-export type CategorySchemaType = CategorySchema["type"];
-
-export type CategoryField =
-  | { type: "text"; field_id: string; value: string }
-  | { type: "markdown"; field_id: string; value: string }
-  | { type: "select_one"; field_id: string; option_key: string }
-  | { type: "select_many"; field_id: string; option_keys: string[] }
-  | { type: "number"; field_id: string; value: number }
-  | { type: "boolean"; field_id: string; value: boolean }
-  | { type: "date"; field_id: string; value: CalendarDate }
-  | { type: "geo_location"; field_id: string; value: Coordinates }
-  | { type: "media"; field_id: string; media_ids: string[] };
-
-export interface CategoryEntry {
+export interface CategoryAssignment {
   category_id: string;
-  fields: CategoryField[];
+  fields: Field[];
 }
 
 export type CategoryNumberOperation =
@@ -168,7 +145,8 @@ export type CategoryType =
   | { type: "booking_resource" }
   | { type: "product" }
   | { type: "identity" }
-  | { type: "layout_element" };
+  | { type: "layout_element" }
+  | { type: "conversation" };
 
 export type CategoryTypeName = CategoryType["type"];
 
@@ -179,8 +157,8 @@ export interface Category {
   key: string;
   parent_id: string | null;
   slugs: Record<string, string>;
-  blocks: Block[];
-  schema: CategorySchema[];
+  fields: Field[];
+  schema: FieldSchema[];
   status: CategoryStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -218,7 +196,8 @@ export type MediaContent =
     }
   | { type: "video"; format: VideoFormat; original: MediaFile }
   | { type: "audio"; format: AudioFormat; original: MediaFile }
-  | { type: "pdf"; original: MediaFile };
+  | { type: "pdf"; original: MediaFile }
+  | { type: "binary"; mime_type: string; original: MediaFile };
 
 export type MediaContentType = MediaContent["type"];
 
@@ -226,36 +205,9 @@ export type MediaImageSize = "original" | "thumbnail" | "small" | "medium" | "la
 
 export type MediaStatus = { type: "active" } | { type: "deleting" };
 
-export interface PrivateMediaFile {
-  size_bytes: number;
-  sha256: string;
-}
-
-export interface PrivateMediaImage {
-  size_bytes: number;
-  sha256: string;
-  width_px: number;
-  height_px: number;
-}
-
-export type PrivateMediaContent =
-  | {
-      type: "image";
-      format: ImageFormat;
-      original: PrivateMediaImage;
-      thumbnail: PrivateMediaImage;
-      small: PrivateMediaImage;
-      medium: PrivateMediaImage;
-      large: PrivateMediaImage;
-    }
-  | { type: "video"; format: VideoFormat; original: PrivateMediaFile }
-  | { type: "audio"; format: AudioFormat; original: PrivateMediaFile }
-  | { type: "pdf"; original: PrivateMediaFile }
-  | { type: "binary"; mime_type: string; original: PrivateMediaFile };
-
 export type MediaType =
   | { type: "public"; generation_id: string; alt: LocalizedText; content: MediaContent }
-  | { type: "private"; content: PrivateMediaContent };
+  | { type: "private"; identity_id: string | null; content: MediaContent };
 
 export type MediaTypeName = MediaType["type"];
 
@@ -263,7 +215,6 @@ export interface Media {
   id: string;
   tenant_id: string;
   file_name: string;
-  actor: Actor;
   type: MediaType;
   status: MediaStatus;
   created_at: EpochMilliseconds;
@@ -294,9 +245,9 @@ export interface GetCollectionByKeyParams {
   key: string;
 }
 
-export type FindCollectionEntryPageParams =
+export type FindCollectionRecordPageParams =
   | { tenant_id: string; id: string; identity_id: string; status?: undefined; limit?: number; cursor?: string | null }
-  | { tenant_id: string; id: string; identity_id?: undefined; status?: EntryStatus["type"]; limit?: number; cursor?: string | null };
+  | { tenant_id: string; id: string; identity_id?: undefined; status?: RecordStatus["type"]; limit?: number; cursor?: string | null };
 
 export interface GetCollectionCleanupParams {
   tenant_id: string;
@@ -317,8 +268,8 @@ export interface CreateCollectionParams {
   tenant_id: string;
   id: string;
   key: string;
-  schema: BlockSchema[];
-  blocks: Block[];
+  schema: FieldSchema[];
+  fields: Field[];
   status?: CollectionEditableStatus;
   audit?: CollectionAudit;
   embedding?: CollectionEmbedding;
@@ -329,8 +280,8 @@ export interface UpdateCollectionParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
-  schema?: BlockSchema[];
-  blocks?: Block[];
+  schema?: FieldSchema[];
+  fields?: Field[];
   status?: CollectionEditableStatus;
   audit?: CollectionAudit;
   embedding?: CollectionEmbedding;
@@ -342,13 +293,13 @@ export interface DeleteCollectionParams {
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface FindCollectionEntriesParams {
+export interface FindCollectionRecordsParams {
   tenant_id: string;
   collection_id: string;
   identity_key?: string;
-  status?: EntryStatus["type"];
+  status?: RecordStatus["type"];
   query?: string;
-  filters?: BlockQuery[];
+  filters?: FieldQuery[];
   sort_field?: "key" | "status" | "created_at" | "updated_at";
   sort_direction?: SortDirection;
   created_at_from?: EpochMilliseconds;
@@ -357,21 +308,21 @@ export interface FindCollectionEntriesParams {
   cursor?: string | null;
 }
 
-export interface FindEntriesByIdsParams {
+export interface FindRecordsByIdsParams {
   tenant_id: string;
   ids: string[];
   limit?: number;
   cursor?: never;
 }
 
-export type FindEntriesParams = FindCollectionEntriesParams | FindEntriesByIdsParams;
+export type FindRecordsParams = FindCollectionRecordsParams | FindRecordsByIdsParams;
 
-export interface ClientFindCollectionEntriesParams {
+export interface ClientFindCollectionRecordsParams {
   tenant_id: string;
   collection_id: string;
   identity_key?: string;
   query?: string;
-  filters?: BlockQuery[];
+  filters?: FieldQuery[];
   sort_field?: "key" | "status" | "created_at" | "updated_at";
   sort_direction?: SortDirection;
   created_at_from?: EpochMilliseconds;
@@ -380,42 +331,47 @@ export interface ClientFindCollectionEntriesParams {
   cursor?: string | null;
 }
 
-export interface ClientFindEntriesByIdsParams {
+export interface ClientFindRecordsByIdsParams {
   tenant_id: string;
   ids: string[];
   limit?: number;
   cursor?: never;
 }
 
-export type ClientFindEntriesParams = ClientFindCollectionEntriesParams | ClientFindEntriesByIdsParams;
+export type ClientFindRecordsParams = ClientFindCollectionRecordsParams | ClientFindRecordsByIdsParams;
 
-export interface ClientFindEntryBySlugParams {
-  tenant_id: string;
-  collection_id: string;
-  slug: string;
-}
-
-export interface ClientGetEntryParams {
+export interface ClientGetRecordParams {
   tenant_id: string;
   id: string;
 }
 
-export interface ClientGetEntryByKeyParams {
+export interface ClientGetRecordByKeyParams {
   tenant_id: string;
   collection_id: string;
   key: string;
 }
 
-export interface ClientEntryFileLinkParams {
+export interface ClientCreateRecordParams {
+  tenant_id: string;
+  id?: string;
+  collection_id: string;
+  key?: Key;
+  fields: Field[];
+  status?: RecordCreateStatus;
+  language?: string;
+  challenge_token?: string;
+}
+
+export interface ClientRecordFileLinkParams {
   tenant_id: string;
   id: string;
   media_id: string;
   variant: MediaImageSize;
 }
 
-export interface ClientShareEntryParams {
+export interface ClientShareRecordParams {
   tenant_id: string;
-  entry_id: string;
+  record_id: string;
   target_tenant_id: string;
   target_doctor_id: string;
 }
@@ -431,79 +387,79 @@ export interface ClientCreateMediaParams {
   file: File;
 }
 
-export interface GetEntryParams {
+export interface GetRecordParams {
   tenant_id: string;
   id: string;
 }
 
-export interface GetEntryByKeyParams {
+export interface GetRecordByKeyParams {
   tenant_id: string;
   collection_id: string;
   key: string;
 }
 
-export interface CreateEntryParams {
+export interface CreateRecordParams {
   tenant_id: string;
   id: string;
   collection_id: string;
-  key: string;
-  blocks: Block[];
-  status?: EntryCreateStatus;
+  key?: Key;
+  fields: Field[];
+  status?: RecordCreateStatus;
 }
 
-export interface ImportEntryRow {
+export interface ImportRecordRow {
   id: string;
-  key: string;
-  blocks: Block[];
-  status?: EntryCreateStatus;
+  key?: Key;
+  fields: Field[];
+  status?: RecordCreateStatus;
 }
 
-export interface ImportEntriesParams {
+export interface ImportRecordsParams {
   tenant_id: string;
   collection_id: string;
-  rows: ImportEntryRow[];
+  rows: ImportRecordRow[];
 }
 
-export type ImportEntryRowOutcome =
+export type ImportRecordRowOutcome =
   | { type: "created" }
   | { type: "existing" }
   | { type: "failed"; error: ApiErrorResponse };
 
-export interface ImportEntryRowResult {
+export interface ImportRecordRowResult {
   row: number;
-  entry_id: string;
-  outcome: ImportEntryRowOutcome;
+  record_id: string;
+  outcome: ImportRecordRowOutcome;
 }
 
-export interface ImportEntriesResult {
+export interface ImportRecordsResult {
   rows_total: number;
-  entries_created: number;
+  records_created: number;
   rows_existing: number;
   rows_failed: number;
-  rows: ImportEntryRowResult[];
+  rows: ImportRecordRowResult[];
 }
 
-export interface UpdateEntryParams {
+export interface UpdateRecordParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  key?: string;
-  blocks?: Block[];
-  status?: EntryEditableStatus;
+  key?: Key;
+  fields?: Field[];
+  status?: RecordEditableStatus;
 }
 
-export interface DeleteEntryParams {
+export interface DeleteRecordParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface PrintEntryParams {
+export interface PrintRecordParams {
   tenant_id: string;
   id: string;
 }
 
-export interface EntryFileLinkParams {
+export interface RecordFileLinkParams {
   tenant_id: string;
   id: string;
   media_id: string;
@@ -576,8 +532,8 @@ export interface CreateCategoryParams {
   key: string;
   parent_id: string | null;
   slugs: Record<string, string>;
-  blocks: Block[];
-  schema: CategorySchema[];
+  fields: Field[];
+  schema: FieldSchema[];
 }
 
 export interface UpdateCategoryParams {
@@ -587,8 +543,8 @@ export interface UpdateCategoryParams {
   key?: string;
   parent_id?: string | null;
   slugs?: Record<string, string>;
-  blocks?: Block[];
-  schema?: CategorySchema[];
+  fields?: Field[];
+  schema?: FieldSchema[];
   status?: CategoryEditableStatus;
 }
 
@@ -651,4 +607,3 @@ export interface DeleteMediaParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
-

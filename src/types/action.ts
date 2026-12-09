@@ -1,9 +1,8 @@
 import type { CalendarDate, CalendarMonth, EpochMilliseconds } from "./time";
-import type { Actor } from "./common";
 
 export type ActionOrigin =
   | { type: "client"; session_id: string }
-  | { type: "tenant"; actor: Actor }
+  | { type: "tenant" }
   | { type: "arky" };
 
 export type ActionType =
@@ -12,7 +11,7 @@ export type ActionType =
   | { type: "cart_item_removed"; cart_id: string }
   | { type: "order_placed"; order_id: string }
   | { type: "booking_placed"; order_id: string; order_booking_line_item_id: string; booking_service_id: string }
-  | { type: "form_submitted"; form_id: string; submission_id: string }
+  | { type: "record_created"; collection_id: string; record_id: string }
   | { type: "support_conversation_started"; conversation_id: string }
   | { type: "support_conversation_escalated"; conversation_id: string }
   | { type: "support_conversation_resolved"; conversation_id: string }
@@ -25,7 +24,7 @@ export const TYPED_ACTION_KEYS = [
   "cart_item_removed",
   "order_placed",
   "booking_placed",
-  "form_submitted",
+  "record_created",
   "support_conversation_started",
   "support_conversation_escalated",
   "support_conversation_resolved",

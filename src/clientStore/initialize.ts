@@ -35,20 +35,20 @@ import type {
 } from "../types/company";
 import type {
   ClientCreateMediaParams,
-  ClientEntryFileLinkParams,
+  ClientRecord,
+  ClientRecordFileLinkParams,
   ClientFindCategoryChildrenParams,
-  ClientFindEntriesParams,
   ClientFindMediaParams,
+  ClientFindRecordsParams,
   ClientGetCategoryByKeyParams,
   ClientGetCategoryParams,
   ClientGetCollectionByKeyParams,
   ClientGetCollectionParams,
-  ClientGetEntryByKeyParams,
-  ClientGetEntryParams,
-  ClientFindEntryBySlugParams,
-  ClientShareEntryParams,
+  ClientGetRecordByKeyParams,
+  ClientGetRecordParams,
+  ClientShareRecordParams,
 } from "../types/content";
-import type { LoadContentEntriesParams, LoadContentParams, LoadedContent, LoadedContentFor } from "../types/contentView";
+import type { LoadContentParams, LoadContentRecordsParams, LoadedContent, LoadedContentFor } from "../types/contentView";
 import type {
   AcceptDelegateInviteParams,
   CreateDelegateIdentityParams,
@@ -63,15 +63,6 @@ import type {
   VerifyDelegateHandoverChannelParams,
 } from "../types/delegate";
 import type { UseExperimentParams, UseExperimentsParams } from "../types/experiment";
-import type {
-  FindClientFormSubmissionsParams,
-  GetClientFormByKeyParams,
-  GetClientFormParams,
-  PendingFormSubmissionParams,
-  RecoverFormSubmissionParams,
-  RetainFormSubmissionParams,
-  SubmitFormParams,
-} from "../types/forms";
 import type { ClientGetMinimumProgressParams, FindUserOrderFulfillmentsParams } from "../types/fulfillment";
 import type {
   AnswerBookingByLinkParams,
@@ -162,7 +153,7 @@ import type {
   ClientAgentProposalParams,
   ClientFindConversationMessagesParams,
   ClientFindConversationsParams,
-  ClientGetConversationAttachmentLinkParams,
+  ClientGetConversationMediaLinkParams,
   ClientGetConversationMessageParams,
   ClientGetConversationParams,
   MarkClientConversationReadParams,
@@ -554,45 +545,29 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
         getByKey: (params: WithoutTenant<ClientGetCollectionByKeyParams>, options?: RequestOptions) =>
           client.content.collection.getByKey({ tenant_id: tenantId, ...params }, options),
       },
-      entry: {
-        find: (params: WithoutTenant<ClientFindEntriesParams>, options?: RequestOptions) =>
-          client.content.entry.find({ ...params, tenant_id: tenantId } as ClientFindEntriesParams, options),
-        get: (params: WithoutTenant<ClientGetEntryParams>, options?: RequestOptions) =>
-          client.content.entry.get({ ...params, tenant_id: tenantId } as ClientGetEntryParams, options),
-        getByKey: (params: WithoutTenant<ClientGetEntryByKeyParams>, options?: RequestOptions) =>
-          client.content.entry.getByKey({ tenant_id: tenantId, ...params }, options),
-        getBySlug: (params: WithoutTenant<ClientFindEntryBySlugParams>, options?: RequestOptions) =>
-          client.content.entry.getBySlug({ tenant_id: tenantId, ...params }, options),
-        fileLink: (params: WithoutTenant<ClientEntryFileLinkParams>, options?: RequestOptions) =>
-          client.content.entry.fileLink({ tenant_id: tenantId, ...params }, options),
-        share: (params: WithoutTenant<ClientShareEntryParams>, options?: RequestOptions) =>
-          client.content.entry.share({ tenant_id: tenantId, ...params }, options),
+      record: {
+        find: (params: WithoutTenant<ClientFindRecordsParams>, options?: RequestOptions) =>
+          client.content.record.find({ ...params, tenant_id: tenantId } as ClientFindRecordsParams, options),
+        get: (params: WithoutTenant<ClientGetRecordParams>, options?: RequestOptions) =>
+          client.content.record.get({ ...params, tenant_id: tenantId } as ClientGetRecordParams, options),
+        getByKey: (params: WithoutTenant<ClientGetRecordByKeyParams>, options?: RequestOptions) =>
+          client.content.record.getByKey({ tenant_id: tenantId, ...params }, options),
+        create: (params: WithoutTenant<import("../types/content").ClientCreateRecordParams>, options?: RequestOptions) =>
+          client.content.record.create({ ...params, tenant_id: tenantId }, options),
+        fileLink: (params: WithoutTenant<ClientRecordFileLinkParams>, options?: RequestOptions) =>
+          client.content.record.fileLink({ tenant_id: tenantId, ...params }, options),
+        share: (params: WithoutTenant<ClientShareRecordParams>, options?: RequestOptions) =>
+          client.content.record.share({ tenant_id: tenantId, ...params }, options),
       },
       load: <P extends LoadContentParams>(params: P, options?: RequestOptions): Promise<LoadedContentFor<P>> =>
         client.content.load({ ...params, tenant_id: tenantId, locale: options?.locale ?? locale.get() }, options) as Promise<
           LoadedContentFor<P>
         >,
-      loadEntries: (
-        params: WithoutTenant<LoadContentEntriesParams>,
+      loadRecords: (
+        params: WithoutTenant<LoadContentRecordsParams>,
         options?: RequestOptions,
-      ): Promise<PaginatedResponse<LoadedContent<import("../types/content").ClientEntry>>> =>
-        client.content.loadEntries({ ...params, tenant_id: tenantId, locale: options?.locale ?? locale.get() }, options),
-    },
-    forms: {
-      get: (params: WithoutTenant<GetClientFormParams>, options?: RequestOptions) =>
-        client.forms.get({ tenant_id: tenantId, ...params }, options),
-      getByKey: (params: WithoutTenant<GetClientFormByKeyParams>, options?: RequestOptions) =>
-        client.forms.getByKey({ tenant_id: tenantId, ...params }, options),
-      submit: (params: WithoutTenant<SubmitFormParams>, options?: RequestOptions) =>
-        client.forms.submit({ ...params, tenant_id: tenantId } as SubmitFormParams, options),
-      findSubmissions: (params: WithoutTenant<FindClientFormSubmissionsParams> = {}, options?: RequestOptions) =>
-        client.forms.findSubmissions({ tenant_id: tenantId, ...params }, options),
-      retainSubmission: (params: WithoutTenant<RetainFormSubmissionParams>) =>
-        client.forms.retainSubmission({ ...params, tenant_id: tenantId } as RetainFormSubmissionParams),
-      pendingSubmission: (params: WithoutTenant<PendingFormSubmissionParams>) =>
-        client.forms.pendingSubmission({ tenant_id: tenantId, ...params }),
-      recoverSubmission: (params: WithoutTenant<RecoverFormSubmissionParams>, options?: RequestOptions) =>
-        client.forms.recoverSubmission({ tenant_id: tenantId, ...params }, options),
+      ): Promise<PaginatedResponse<LoadedContent<ClientRecord>>> =>
+        client.content.loadRecords({ ...params, tenant_id: tenantId, locale: options?.locale ?? locale.get() }, options),
     },
     category: {
       get: (params: WithoutTenant<ClientGetCategoryParams>, options?: RequestOptions) =>
@@ -958,8 +933,8 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
           client.support.conversation.findMessages({ tenant_id: tenantId, ...params }, options),
         getMessage: (params: Omit<ClientGetConversationMessageParams, "tenant_id">, options?: RequestOptions) =>
           client.support.conversation.getMessage({ tenant_id: tenantId, ...params }, options),
-        getAttachmentLink: (params: Omit<ClientGetConversationAttachmentLinkParams, "tenant_id">, options?: RequestOptions) =>
-          client.support.conversation.getAttachmentLink({ tenant_id: tenantId, ...params }, options),
+        getMessageMediaLink: (params: Omit<ClientGetConversationMediaLinkParams, "tenant_id">, options?: RequestOptions) =>
+          client.support.conversation.getMessageMediaLink({ tenant_id: tenantId, ...params }, options),
         markRead: (params: Omit<MarkClientConversationReadParams, "tenant_id">, options?: RequestOptions) =>
           client.support.conversation.markRead({ tenant_id: tenantId, ...params }, options),
         confirmProposal: (params: Omit<ClientAgentProposalParams, "tenant_id">, options?: RequestOptions) =>

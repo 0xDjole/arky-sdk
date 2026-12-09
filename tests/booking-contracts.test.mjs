@@ -27,7 +27,7 @@ function bookingService(overrides = {}) {
     tenant_id: tenantId,
     key: "consultation",
     slugs: { en: "consultation" },
-    blocks: [],
+    fields: [],
     categories: [],
     length: 3_600_000,
     slot_interval: 1_800_000,
@@ -57,7 +57,7 @@ function bookingResource(overrides = {}) {
     type: { type: "tenant", tenant_id: tenantId, hours: resourceHours },
     key: "room-one",
     slugs: { en: "room-one" },
-    blocks: [],
+    fields: [],
     categories: [],
     timezone: "Europe/Sarajevo",
     capacity: 3,
@@ -109,7 +109,7 @@ function offeringChoice(bookingOfferingId = offeringId, packageItemPriceId = ids
   return {
     price_id: packageItemPriceId,
     sellable: { type: "booking_offering", booking_offering_id: bookingOfferingId },
-    content: { sku: null, blocks: [], basis: { type: "booking_option" }, placement: { type: "booking", locations: { type: "all" }, resources: { type: "ids", booking_resource_ids: [resourceId] } } },
+    content: { sku: null, fields: [], basis: { type: "booking_option" }, placement: { type: "booking", locations: { type: "all" }, resources: { type: "ids", booking_resource_ids: [resourceId] } } },
     price: { ...offeringPrice, price_id: packageItemPriceId },
   };
 }
@@ -137,12 +137,12 @@ function bookingLine() {
       interval: { from: 1_800_003_600_000, to: 1_800_007_200_000 },
       capacity_intervals: [{ from: 1_800_003_600_000, to: 1_800_007_200_000 }],
       price: { type: "listed", price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.otherPrice }, amount: 900 },
-      form_submission_id: null,
+      record_id: null,
       add_ons: [],
       status: { type: "held" },
     }],
     capacity_units: 1,
-    form_submission_id: ids.submission,
+    record_id: ids.submission,
     snapshot: { service_key: "consultation", resource_key: "room-one", timezone: "Europe/Sarajevo", price: { type: "listed", price: { package_id: ids.package, package_item_id: "package-item", price_id: ids.price } }, document_item: { type: "named", name: "Consultation", unit: "h" } },
     status: { type: "confirmed", attendance: { type: "upcoming" } },
     changes: [],
@@ -307,7 +307,7 @@ test("client booking runtime reads one offering and its resource in the package 
     add_ons: [{ add_on_id: addOnId, resource: { type: "any" }, add_ons: [] }],
     capacity_units: 1,
     price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price },
-    form_submission_id: ids.submission,
+    record_id: ids.submission,
   };
   await client.commerce.cart.addBooking({
     tenant_id: tenantId,
@@ -422,7 +422,7 @@ test("the booking calendar prices each slot from its item and adds one cart line
           tenant_location_id: locationId,
           booking_resource_id: resourceId,
           resource_key: "room-one",
-          resource_blocks: [roomName],
+          resource_fields: [roomName],
           timezone: "Europe/Sarajevo",
           days: [{
             date: availableLocalDate,
@@ -452,7 +452,7 @@ test("the booking calendar prices each slot from its item and adds one cart line
   assert.equal(selected.booking_service.id, serviceId);
   assert.equal(selected.tenant_location_id, locationId);
   assert.deepEqual(selected.booking_choices.map((choice) => choice.price_id), [ids.price]);
-  assert.deepEqual(selected.booking_resources, [{ id: resourceId, key: "room-one", blocks: [roomName], timezone: "Europe/Sarajevo" }]);
+  assert.deepEqual(selected.booking_resources, [{ id: resourceId, key: "room-one", fields: [roomName], timezone: "Europe/Sarajevo" }]);
   const availableDay = calendar.state.get().days.find((day) => day.iso === availableLocalDate);
   assert.equal(availableDay?.available, true);
   calendar.selectDate({ date: availableDay.iso });
@@ -473,7 +473,7 @@ test("the booking calendar prices each slot from its item and adds one cart line
   })).join(" - "));
   assert.throws(() => calendar.selectSlot({ slot: { ...slot, price_ref: { ...slot.price_ref, price_id: ids.otherPrice } } }), /no matching price/);
   await assert.rejects(calendar.addToCart({ id: "slot-line", slot }), TypeError);
-  const result = await calendar.addToCart({ id: lineId, slot, form_submission_id: ids.submission });
+  const result = await calendar.addToCart({ id: lineId, slot, record_id: ids.submission });
   assert.equal(result.line_items.length, 1);
   await calendar.nextMonth();
 
@@ -507,7 +507,7 @@ test("the booking calendar prices each slot from its item and adds one cart line
       add_ons: [],
       capacity_units: 1,
       price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price },
-      form_submission_id: ids.submission,
+      record_id: ids.submission,
     },
   });
   assert.equal(additions[0].headers.get("x-arky-cart-token"), "cart-recovery-token");
@@ -556,7 +556,7 @@ test("the booking calendar keeps the company location context of its cart, reads
           booking_offering_id: request.searchParams.has("cursor") ? laterOfferingId : offeringId,
           tenant_location_id: locationId,
           booking_resource_id: request.searchParams.has("cursor") ? laterResourceId : resourceId,
-          resource_key: "room", resource_blocks: [], timezone: "Europe/Sarajevo", days: [],
+          resource_key: "room", resource_fields: [], timezone: "Europe/Sarajevo", days: [],
         }],
         cursor: request.searchParams.has("cursor") && !repeatAvailabilityCursor ? null : "availability-next",
       });
@@ -609,7 +609,7 @@ test("late availability cannot replace a newer booking service selection in the 
         from: Number(request.searchParams.get("from")),
         to: Number(request.searchParams.get("to")),
         cursor: null,
-        booking_resources: [{ booking_offering_id: offeringId, tenant_location_id: locationId, booking_resource_id: requestedService, resource_key: requestedService, resource_blocks: [], timezone: "Europe/Sarajevo", days: [] }],
+        booking_resources: [{ booking_offering_id: offeringId, tenant_location_id: locationId, booking_resource_id: requestedService, resource_key: requestedService, resource_fields: [], timezone: "Europe/Sarajevo", days: [] }],
       };
       if (requestedService === serviceId) {
         announcePending();
@@ -636,7 +636,7 @@ test("late availability cannot replace a newer booking service selection in the 
     const state = calendar.state.get();
     assert.equal(state.booking_service.id, newServiceId);
     assert.equal(state.availability.booking_resources[0].booking_resource_id, newServiceId);
-    assert.deepEqual(state.booking_resources, [{ id: newServiceId, key: newServiceId, blocks: [], timezone: "Europe/Sarajevo" }]);
+    assert.deepEqual(state.booking_resources, [{ id: newServiceId, key: newServiceId, fields: [], timezone: "Europe/Sarajevo" }]);
     assert.deepEqual(resourceReads, []);
     assert.equal(state.loading, false);
     assert.equal("state" in facade.commerce, false);
@@ -732,7 +732,7 @@ test("staff read booking offerings by ids and Tito pages of a service's or a res
   await admin.bookingOffering.findByService({ tenant_id: tenantId, booking_service_id: serviceId, limit: 100 });
   await admin.bookingOffering.findByResource({ tenant_id: tenantId, booking_resource_id: resourceId, cursor: "offerings:2" });
   await admin.bookingService.findAll({ tenant_id: tenantId, limit: 50 });
-  await admin.bookingService.findByBlockTarget({ tenant_id: tenantId, block_target_id: taxCategoryId });
+  await admin.bookingService.findByFieldTarget({ tenant_id: tenantId, field_target_id: taxCategoryId });
   await admin.bookingResource.findAll({ tenant_id: tenantId });
   await admin.bookingResource.findByCategory({ tenant_id: tenantId, category_id: categoryId, limit: 10, cursor: "resources:1" });
   await admin.bookingOffering.findAll({ tenant_id: tenantId, limit: 100, cursor: "offerings:3" });
@@ -742,7 +742,7 @@ test("staff read booking offerings by ids and Tito pages of a service's or a res
     ["GET", `/v1/tenants/${tenantId}/booking-offerings/by-service/${serviceId}`, { limit: "100" }],
     ["GET", `/v1/tenants/${tenantId}/booking-offerings/by-resource/${resourceId}`, { cursor: "offerings:2" }],
     ["GET", `/v1/tenants/${tenantId}/booking-services/all`, { limit: "50" }],
-    ["GET", `/v1/tenants/${tenantId}/booking-services/by-block-target/${taxCategoryId}`, {}],
+    ["GET", `/v1/tenants/${tenantId}/booking-services/by-field-target/${taxCategoryId}`, {}],
     ["GET", `/v1/tenants/${tenantId}/booking-resources/all`, {}],
     ["GET", `/v1/tenants/${tenantId}/booking-resources/by-category/${categoryId}`, { limit: "10", cursor: "resources:1" }],
     ["GET", `/v1/tenants/${tenantId}/booking-offerings/all`, { limit: "100", cursor: "offerings:3" }],

@@ -33,7 +33,7 @@ const bookingMoney: LineMoney = {
 export const typedRetainedOrder: Order = {
   delivery_step: "none",
   access: "write",
-  blocks: [],
+  fields: [],
   id: "4a2c7c0d-4389-4aae-b3d7-02ff834a024d",
   number: "1001",
   tenant_id: "e4c8a2f6-1b73-4d95-a0e7-5f2c9b6d3a18",
@@ -60,11 +60,11 @@ export const typedRetainedOrder: Order = {
       variant_id: "7a1e5c39-4b82-4d60-9f17-3c8e2a6d0b54",
       quantity: 1,
       cancelled_units: [],
-      form_submission_id: null,
+      record_id: null,
       snapshot: {
         product_key: "consultation-credit",
         variant_sku: "CC-1",
-        variant_blocks: [],
+        variant_fields: [],
         price: { type: "listed", package_id: "e4c8a2f6-1b73-4d95-a0e7-5f2c9b6d3a18", package_item_id: "package-item", price_id: "price" },
         fulfillment: { type: "digital", content: { type: "accepted_assets", media_ids: ["media"] }, revocation: null },
         category_ids: [],
@@ -90,7 +90,7 @@ export const typedRetainedOrder: Order = {
       capacity_intervals: [{ from: bookingFrom, to: bookingTo }],
       add_ons: [],
       capacity_units: 1,
-      form_submission_id: null,
+      record_id: null,
       snapshot: {
         service_key: "consultation",
         resource_key: "room-1",
@@ -116,7 +116,7 @@ export const typedRetainedOrder: Order = {
       status: { type: "confirmed" },
       created_at: placedAt,
       updated_at: placedAt,
-      package: { id: "e4c8a2f6-1b73-4d95-a0e7-5f2c9b6d3a18", key: "consultation-plan", blocks: [] },
+      package: { id: "e4c8a2f6-1b73-4d95-a0e7-5f2c9b6d3a18", key: "consultation-plan", fields: [] },
     },
   ],
   delivery_groups: [],
@@ -148,7 +148,6 @@ export const typedCompanyLocationOrder: Order = {
   source: {
     type: "tenant",
     cart_id: "9f1b6e23-e2ea-4ab9-a1b7-eaaf550ddf41",
-    actor: { type: "session", identity_id: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f", session_id: "2b7d4f91-6c38-4e05-a9d2-1f8e3c6b0a47" },
     identity: { type: "existing_confirmed" },
   },
   buyer: {

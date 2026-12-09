@@ -34,16 +34,16 @@ const visit = {
       add_on_id: roomAddOn,
       booking_offering_id: roomOffering,
       resource: { type: "resource", booking_resource_id: roomResource },
-      form_submission_id: null,
-      add_ons: [{ add_on_id: nurseAddOn, booking_offering_id: roomOffering, resource: { type: "any" }, form_submission_id: null, add_ons: [] }],
+      record_id: null,
+      add_ons: [{ add_on_id: nurseAddOn, booking_offering_id: roomOffering, resource: { type: "any" }, record_id: null, add_ons: [] }],
     },
   ],
   capacity_units: 1,
-  form_submission_id: null,
+  record_id: null,
   price,
   session: { type: "none" },
 };
-const coffee = { type: "product", id: factoryId(7), variant_id: ids.variant, quantity: 1, form_submission_id: null, price };
+const coffee = { type: "product", id: factoryId(7), variant_id: ids.variant, quantity: 1, record_id: null, price };
 
 function visitInput() {
   return {
@@ -111,12 +111,12 @@ test("a store cart with a booking and its add-ons saves them unchanged when it s
   await cart.setProductQuantity({ line_item_id: coffee.id, quantity: 2 });
   const saved = calls.find((call) => call.method === "PUT");
   assert.ok(saved, "the quantity change saves the cart's lines");
-  assert.deepEqual(saved.body.line_items, [{ ...coffee, quantity: 2 }, { type: "booking", ...visitInput(), form_submission_id: null, add_ons: [
+  assert.deepEqual(saved.body.line_items, [{ ...coffee, quantity: 2 }, { type: "booking", ...visitInput(), record_id: null, add_ons: [
     {
       add_on_id: roomAddOn,
       resource: { type: "resource", booking_resource_id: roomResource },
-      form_submission_id: null,
-      add_ons: [{ add_on_id: nurseAddOn, resource: { type: "any" }, form_submission_id: null, add_ons: [] }],
+      record_id: null,
+      add_ons: [{ add_on_id: nurseAddOn, resource: { type: "any" }, record_id: null, add_ons: [] }],
     },
   ], session: { type: "none" } }]);
   assert.equal("booking_offering_id" in saved.body.line_items[1].add_ons[0], false, "an add-on's offering is Arky's pick, never sent back");

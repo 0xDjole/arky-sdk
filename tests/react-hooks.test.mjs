@@ -16,7 +16,7 @@ const reviewedWriteVerbs = new Set([
   "move", "name", "new", "on", "open", "pause", "pay", "print", "receive", "record", "recover", "refresh", "register", "reissue", "release", "remove",
   "rename", "reopen", "reorder", "replace", "reply", "report", "request", "reschedule", "resend", "reset", "resize", "resolve", "resubscribe",
   "resume", "retain", "revoke", "save", "schedule", "select", "send", "set", "settle", "setup", "skip", "start", "step", "submit",
-  "stop", "suspend", "switch", "take", "test", "track", "transfer", "turn", "unassign", "unblock", "unschedule", "unsubscribe", "update",
+  "stop", "snooze", "suspend", "switch", "take", "test", "track", "transfer", "turn", "unassign", "unblock", "unschedule", "unsubscribe", "update",
   "upload", "use", "verify", "void", "wipe", "withdraw", "write",
 ]);
 
@@ -113,13 +113,13 @@ test("keys are arky, the group path, the method and its params, and every group'
   const { hooks: arky } = hooksFor(admin());
   const params = { tenant_id: ids.tenant, limit: 25 };
   assert.deepEqual(arky.identities.find.key(params), ["arky", "identities", "find", params]);
-  assert.deepEqual(arky.commerce.order.notes.find.key({ tenant_id: ids.tenant, order_id: ids.order }), [
-    "arky", "commerce", "order", "notes", "find", { tenant_id: ids.tenant, order_id: ids.order },
+  assert.deepEqual(arky.companies.location.find.key({ tenant_id: ids.tenant, company_id: ids.company }), [
+    "arky", "companies", "location", "find", { tenant_id: ids.tenant, company_id: ids.company },
   ]);
   assert.deepEqual(arky.me.getMe.key(), ["arky", "me", "getMe", undefined]);
   assert.deepEqual(arky.key(), ["arky"]);
   assert.deepEqual(arky.identities.key(), ["arky", "identities"]);
-  assert.deepEqual(arky.commerce.order.notes.key(), ["arky", "commerce", "order", "notes"]);
+  assert.deepEqual(arky.companies.location.key(), ["arky", "companies", "location"]);
 
   const options = arky.identities.find.query(params, { staleTime: 5_000, enabled: false });
   assert.deepEqual(options.queryKey, arky.identities.find.key(params));
@@ -239,9 +239,9 @@ test("a write invalidates its group's prefix and the keys it names, then runs th
   const keys = {
     user: arky.identities.get.key({ tenant_id, id: ids.user }),
     users: arky.identities.find.key({ tenant_id }),
-    userNotes: arky.identities.notes.find.key({ tenant_id, identity_id: ids.user }),
+    suppressions: arky.identities.suppression.find.key({ tenant_id }),
     order: arky.commerce.order.get.key({ tenant_id, id: ids.order }),
-    orderNotes: arky.commerce.order.notes.find.key({ tenant_id, order_id: ids.order }),
+    orders: arky.commerce.order.find.key({ tenant_id }),
     tenant: arky.tenant.get.key({ id: tenant_id }),
   };
   for (const key of Object.values(keys)) queryClient.setQueryData(key, { seeded: true });
@@ -261,7 +261,7 @@ test("a write invalidates its group's prefix and the keys it names, then runs th
     {
       data: updated,
       received: variables,
-      invalidated: { user: true, users: true, userNotes: true, order: true, orderNotes: true, tenant: false },
+      invalidated: { user: true, users: true, suppressions: true, order: true, orders: true, tenant: false },
     },
   ]);
   assert.deepEqual(calls.map((call) => [call.method, call.href, call.body]), [
@@ -270,22 +270,22 @@ test("a write invalidates its group's prefix and the keys it names, then runs th
 });
 
 test("a write in a nested group invalidates only that group's prefix", async (context) => {
-  const note = { id: ids.picked, body: "Called back" };
-  const calls = recordFetch(context, () => note);
+  const role = { id: ids.picked, key: "staff", permissions: [] };
+  const calls = recordFetch(context, () => role);
   const queryClient = new QueryClient();
   const { hooks: arky } = hooksFor(admin(), queryClient);
   const tenant_id = ids.tenant;
-  const userKey = arky.identities.get.key({ tenant_id, id: ids.user });
-  const notesKey = arky.identities.notes.find.key({ tenant_id, identity_id: ids.user });
-  queryClient.setQueryData(userKey, { seeded: true });
-  queryClient.setQueryData(notesKey, { seeded: true });
+  const tenantKey = arky.tenant.get.key({ id: tenant_id });
+  const rolesKey = arky.tenant.role.find.key({ tenant_id });
+  queryClient.setQueryData(tenantKey, { seeded: true });
+  queryClient.setQueryData(rolesKey, { seeded: true });
 
-  const variables = { tenant_id, identity_id: ids.user, id: ids.picked, body: "Called back" };
-  assert.deepEqual(await new MutationObserver(queryClient, arky.identities.notes.create.mutation()).mutate(variables), note);
-  assert.equal(queryClient.getQueryState(notesKey).isInvalidated, true);
-  assert.equal(queryClient.getQueryState(userKey).isInvalidated, false);
+  const variables = { tenant_id, id: ids.picked, key: "staff", permissions: [] };
+  assert.deepEqual(await new MutationObserver(queryClient, arky.tenant.role.create.mutation()).mutate(variables), role);
+  assert.equal(queryClient.getQueryState(rolesKey).isInvalidated, true);
+  assert.equal(queryClient.getQueryState(tenantKey).isInvalidated, false);
   assert.deepEqual(calls.map((call) => [call.method, call.href, call.body]), [
-    ["POST", `${apiUrl}/v1/tenants/${tenant_id}/identities/${ids.user}/notes`, { id: ids.picked, body: "Called back" }],
+    ["POST", `${apiUrl}/v1/tenants/${tenant_id}/roles`, { id: ids.picked, key: "staff", permissions: [] }],
   ]);
 });
 

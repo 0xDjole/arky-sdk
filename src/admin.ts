@@ -28,12 +28,10 @@ export {
   ArkyNetworkError,
   isArkyApiError,
   CartPresentationChangedError,
-  FormAnswerError,
   FulfillmentSelectionError,
   MonriCheckoutError,
 } from "./types";
 export type { AdminLogoutResult } from "./services/adminSession";
-export type { RecordNoteApi } from "./api/note";
 export type { FindAdminRentalReturnOptionsParams } from "./api/return";
 export { isCanonicalId, requireId } from "./utils/ids";
 export { DurableRequestError, isDefiniteRefusal } from "./utils/durableRequest";

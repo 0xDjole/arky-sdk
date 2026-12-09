@@ -1,7 +1,6 @@
 import type { EpochMilliseconds } from "./time";
-import type { Block } from "./block";
+import type { Field } from "./field";
 import type {
-  Actor,
   CommerceParty,
   CommercePartyQuery,
   CompanyPartyQuery,
@@ -93,7 +92,7 @@ export interface PackageOffering {
   id: string;
   tenant_id: string;
   key: string;
-  blocks: Block[];
+  fields: Field[];
   package_ids: string[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -102,13 +101,12 @@ export interface PackageOffering {
 export interface ClientPackageOffering {
   id: string;
   key: string;
-  blocks: Block[];
+  fields: Field[];
   package_ids: string[];
 }
 
 export interface PackageMemberCard {
   payment_method_id: string;
-  actor: Actor;
   accepted_at: EpochMilliseconds;
 }
 
@@ -144,7 +142,6 @@ export type PackageMemberPauseCause =
   | {
       type: "requested";
       resumes: When;
-      actor: Actor;
       reason: string;
     }
   | { type: "renewal_unpaid"; order_id: string };
@@ -348,14 +345,13 @@ export interface PackageMemberTerms {
   origin: PackageMemberTermsOrigin;
   terms: PackageMemberAcceptedTerms;
   schedule: PackageMemberSchedule;
-  actor: Actor;
   accepted_at: EpochMilliseconds;
 }
 
 export type PackageMemberHistoryType =
   | { type: "renewed"; completed_occurrence_index: number }
   | { type: "replaced"; next_terms_id: string }
-  | { type: "withdrawn"; actor: Actor; reason: string }
+  | { type: "withdrawn"; reason: string }
   | { type: "expired"; reason: string };
 
 export interface PackageMemberHistory {
@@ -498,7 +494,7 @@ export interface PackageMemberHistorySelf {
 export interface PackageMemberPackageSelf {
   id: string;
   key: string;
-  blocks: Block[];
+  fields: Field[];
 }
 
 export interface PackageMemberTermsDetailSelf {
@@ -566,7 +562,7 @@ export interface CreatePackageOfferingParams {
   tenant_id: string;
   id: string;
   key: string;
-  blocks: Block[];
+  fields: Field[];
   package_ids: string[];
 }
 
@@ -574,7 +570,7 @@ export interface UpdatePackageOfferingParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  blocks: Block[];
+  fields: Field[];
   package_ids: string[];
 }
 

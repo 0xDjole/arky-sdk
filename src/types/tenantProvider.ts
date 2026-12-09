@@ -1,7 +1,6 @@
 import type { EpochMilliseconds } from "./time";
 import type { ProviderEffectError } from "./common";
 import type { MonriEnvironment, StripeWebhook } from "./payment";
-import type { AgentToolType } from "./support";
 import type { PhoneNumberSetup } from "./phoneNumber";
 
 export type ProviderStatus = "active" | "disabled";
@@ -34,28 +33,14 @@ export interface TenantStripeLogin {
 
 export type ElevenLabsRegion = "global" | "us" | "eu" | "in" | "sg";
 
-export interface ElevenLabsTools {
-  confirm: string;
-  transfer: string;
-  request_callback: string;
-  optional: Partial<Record<AgentToolType, string>>;
-}
-
 export type ElevenLabsSetup =
   | { type: "waiting" }
-  | { type: "ready"; agent_id: string; tools: ElevenLabsTools; at: EpochMilliseconds }
+  | { type: "ready"; agent_id: string; at: EpochMilliseconds }
   | { type: "failed"; error: ProviderEffectError; at: EpochMilliseconds };
-
-export interface ArkyElevenLabsTools {
-  confirm: string;
-  transfer: string;
-  request_callback: string;
-  optional: Partial<Record<AgentToolType, string>>;
-}
 
 export type ArkyElevenLabsSetup =
   | { type: "waiting" }
-  | { type: "ready"; agent_id: string; tools: ArkyElevenLabsTools; at: EpochMilliseconds }
+  | { type: "ready"; agent_id: string; at: EpochMilliseconds }
   | { type: "failed"; error: ProviderEffectError; at: EpochMilliseconds };
 
 export type CroatiaCertificate =
@@ -99,6 +84,8 @@ export type TenantProviderType =
   | { type: "arky_whats_app" }
   | { type: "viber"; sender: string }
   | { type: "arky_viber" }
+  | { type: "instagram"; account_id: string; callback_url: string; verify_token: string }
+  | { type: "arky_instagram" }
   | { type: "push"; app_key: string; connection: PushConnection }
   | { type: "arky_push"; app_key: string }
   | { type: "turnstile"; site_key: string }
@@ -121,7 +108,17 @@ export interface TenantProviderLogin {
   status: ProviderStatus;
 }
 
-export type TenantParentLoginType = "resend" | "twilio" | "whats_app" | "viber" | "eleven_labs" | "anthropic" | "turnstile" | "push";
+export type TenantParentLoginType =
+  | "resend"
+  | "twilio"
+  | "whats_app"
+  | "viber"
+  | "instagram"
+  | "eleven_labs"
+  | "anthropic"
+  | "open_ai"
+  | "turnstile"
+  | "push";
 
 export interface TenantParentLogin {
   id: string;
@@ -402,6 +399,27 @@ export interface ConnectViberTenantProviderParams {
 export interface ConnectArkyViberTenantProviderParams {
   tenant_id: string;
   id: string;
+}
+
+export interface ConnectInstagramTenantProviderParams {
+  tenant_id: string;
+  id: string;
+  account_id: string;
+  access_token: string;
+  webhook_secret: string;
+}
+
+export interface ConnectArkyInstagramTenantProviderParams {
+  tenant_id: string;
+  id: string;
+}
+
+export interface ReplaceInstagramKeysParams {
+  tenant_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  access_token: string;
+  webhook_secret: string;
 }
 
 export interface ConnectPushTenantProviderParams {

@@ -47,7 +47,7 @@ export const login: ConnectMonriTenantProviderParams = {
   merchant_key: 'submitted-secret', authenticity_token: 'submitted-token',
 };
 export const input: CreateCardPaymentOptionParams = {
-  tenant_id: 'tenant', provider_id: 'provider', id: 'option', key: 'cards', blocks: [], status: 'disabled',
+  tenant_id: 'tenant', provider_id: 'provider', id: 'option', key: 'cards', fields: [], status: 'disabled',
   saved_card_terms: { bs: 'Saglasnost za čuvanje kartice i ugovorene obnove.' },
 };
 export const environment: MonriEnvironment = 'live';

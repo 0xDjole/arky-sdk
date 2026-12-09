@@ -42,24 +42,12 @@ import type {
   ClientReviewCartParams,
 } from "../types/checkoutPolicy";
 import type {
-  ClientLoadContentEntriesParams,
+  ClientLoadContentRecordsParams,
   ClientLoadContentParams,
   LoadedContent,
   LoadedContentFor,
 } from "../types/contentView";
 import type { ClientJoinFreePackageParams, JoinFreePackageResult } from "../types/packageJoin";
-import type {
-  FindClientFormSubmissionsParams,
-  FormAnswerInput,
-  KeptFormSubmission,
-  PendingFormSubmissionParams,
-  RecoverFormSubmissionParams,
-  RetainFormSubmissionParams,
-  ClientFormSubmission,
-  ClientFormSubmissionListItem,
-  SubmitFormParams,
-  SubmitFormRequest,
-} from "../types/forms";
 import type {
   FindClientPackageItemPricesParams,
   FindClientPackageItemsParams,
@@ -77,20 +65,20 @@ import type {
 import type {
   Category,
   ClientCollection,
-  ClientEntry,
-  ClientEntryFileLinkParams,
-  ClientFindCategoryChildrenParams,
-  ClientFindEntriesParams,
   ClientCreateMediaParams,
+  ClientCreateRecordParams,
+  ClientFindCategoryChildrenParams,
   ClientFindMediaParams,
+  ClientFindRecordsParams,
   ClientGetCategoryByKeyParams,
   ClientGetCategoryParams,
   ClientGetCollectionByKeyParams,
   ClientGetCollectionParams,
-  ClientGetEntryByKeyParams,
-  ClientGetEntryParams,
-  ClientFindEntryBySlugParams,
-  ClientShareEntryParams,
+  ClientGetRecordByKeyParams,
+  ClientGetRecordParams,
+  ClientRecord,
+  ClientRecordFileLinkParams,
+  ClientShareRecordParams,
   Media,
   PrivateFileLink,
 } from "../types/content";
@@ -217,9 +205,8 @@ import {
   retainCartCheckout,
   withCartMutation,
 } from "../services/cartCheckout";
-import { loadContent, loadContentEntries, type ContentReads } from "../services/contentLoad";
+import { loadContent, loadRecords, type ContentReads } from "../services/contentLoad";
 import { runDurableCreate } from "../services/durableCreate";
-import { pendingFormSubmission, recoverFormSubmission, retainFormSubmission } from "../services/keptFormSubmission";
 import { joinFreePackage, type FreeJoinDeps } from "../services/freeJoin";
 import {
   cartOffersQuery,
@@ -230,11 +217,9 @@ import {
   clientCartUpdateBody,
 } from "../utils/cartInputs";
 import { ArkyError } from "../types/apiError";
-import { buildFormAnswers } from "../utils/formAnswers";
 import { requireId } from "../utils/ids";
 import { requireTenantId } from "../utils/tenantTarget";
 import { createClientCompanyApi } from "./company";
-import { createClientFormsApi } from "./forms";
 import { createClientPackageApi } from "./packageMember";
 import { createClientPaymentMethodApi } from "./paymentMethod";
 import {
@@ -258,7 +243,7 @@ export interface ClientSessionUpdaters {
   actAs(): string | null;
 }
 
-export type AnonymousAction = { type: "checkout" } | { type: "start_conversation" } | { type: "submit_form" };
+export type AnonymousAction = { type: "checkout" } | { type: "start_conversation" } | { type: "create_record" };
 
 export interface ClientLifecycle {
   ensureVisitorSession(tenantId: string, action: AnonymousAction): Promise<void>;
@@ -343,28 +328,6 @@ function sessionChanged(): ArkyError {
   return Object.assign(new ArkyError("session_changed", "The session changed while this request was pending"), {
     statusCode: 401,
   });
-}
-
-function submissionDraft(params: SubmitFormParams | RetainFormSubmissionParams): {
-  form_id: string;
-  questions_updated_at: SubmitFormRequest["questions_updated_at"];
-  language: string;
-  answers: FormAnswerInput[];
-} {
-  if ("form" in params) {
-    return {
-      form_id: params.form.id,
-      questions_updated_at: params.form.questions_updated_at,
-      language: params.language,
-      answers: buildFormAnswers(params.form, params.values),
-    };
-  }
-  return {
-    form_id: params.form_id,
-    questions_updated_at: params.questions_updated_at,
-    language: params.language,
-    answers: params.answers,
-  };
 }
 
 function packageContextQuery(params: PackageContext) {
@@ -524,7 +487,6 @@ export const createClientApi = (
   });
 
   const paymentMethods = createClientPaymentMethodApi(httpClient);
-  const forms = createClientFormsApi(httpClient);
   const packages = createClientPackageApi(httpClient, (tenantId) => lifecycle.ensureVisitorSession(tenantId, { type: "checkout" }));
   const orderPath = (tenantId: string, id: string) => clientTenantRecordPath(tenantId, "orders", id);
   const orderTokenSession = async (tenantId: string, options?: RequestOptions): Promise<void> => {
@@ -570,41 +532,59 @@ export const createClientApi = (
     },
   };
 
-  const entry = {
-    find(params: ClientFindEntriesParams, options?: RequestOptions): Promise<PaginatedResponse<ClientEntry>> {
+  const record = {
+    find(params: ClientFindRecordsParams, options?: RequestOptions): Promise<PaginatedResponse<ClientRecord>> {
       const { tenant_id, ...query } = params;
-      return httpClient.get<PaginatedResponse<ClientEntry>>(clientTenantPath(tenant_id, "entries"), { ...options, params: query });
+      return httpClient.get<PaginatedResponse<ClientRecord>>(clientTenantPath(tenant_id, "records"), { ...options, params: query });
     },
-    get(params: ClientGetEntryParams, options?: RequestOptions): Promise<ClientEntry> {
-      return httpClient.get<ClientEntry>(clientTenantRecordPath(params.tenant_id, "entries", params.id), options);
+    get(params: ClientGetRecordParams, options?: RequestOptions): Promise<ClientRecord> {
+      return httpClient.get<ClientRecord>(clientTenantRecordPath(params.tenant_id, "records", params.id), options);
     },
-    getByKey(params: ClientGetEntryByKeyParams, options?: RequestOptions): Promise<ClientEntry> {
-      return httpClient.get<ClientEntry>(
-        clientTenantPath(params.tenant_id, `entries/by-key/${segment(params.key)}`),
+    getByKey(params: ClientGetRecordByKeyParams, options?: RequestOptions): Promise<ClientRecord> {
+      return httpClient.get<ClientRecord>(
+        clientTenantPath(params.tenant_id, `records/by-key/${segment(params.key)}`),
         {
           ...options,
           params: { collection_id: requireId(params.collection_id, "collection") },
         },
       );
     },
-    getBySlug(params: ClientFindEntryBySlugParams, options?: RequestOptions): Promise<ClientEntry> {
-      return httpClient.get<ClientEntry>(
-        clientTenantPath(params.tenant_id, `entries/by-slug/${segment(params.slug)}`),
-        {
-          ...options,
-          params: { collection_id: requireId(params.collection_id, "collection") },
+    async create(params: ClientCreateRecordParams, options?: RequestOptions): Promise<ClientRecord> {
+      const send = (id: string) => {
+        const { tenant_id, ...body } = params;
+        return httpClient.post<ClientRecord>(clientTenantPath(tenant_id, "records"), { ...body, id }, options);
+      };
+      if (params.id !== undefined) {
+        requireId(params.id, "record");
+        await lifecycle.ensureVisitorSession(params.tenant_id, { type: "create_record" });
+        return send(params.id);
+      }
+      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "create_record" });
+      return runDurableCreate({
+        key: flows.pendingKey("record", `${params.tenant_id}:${params.collection_id}`),
+        label: "content record",
+        input: {
+          tenant_id: params.tenant_id,
+          collection_id: params.collection_id,
+          key: params.key ?? null,
+          fields: params.fields,
+          status: params.status ?? null,
+          language: params.language ?? null,
         },
-      );
+        appId: () => flows.appId("record"),
+        send,
+        confirms: (created, id) => created.id === id && created.collection_id === params.collection_id,
+      });
     },
-    fileLink(params: ClientEntryFileLinkParams, options?: RequestOptions): Promise<PrivateFileLink> {
+    fileLink(params: ClientRecordFileLinkParams, options?: RequestOptions): Promise<PrivateFileLink> {
       return httpClient.get<PrivateFileLink>(
-        `${clientTenantRecordPath(params.tenant_id, "entries", params.id)}/files/${segment(requireId(params.media_id, "media"))}`,
+        `${clientTenantRecordPath(params.tenant_id, "records", params.id)}/files/${segment(requireId(params.media_id, "media"))}`,
         { ...options, params: { variant: params.variant } },
       );
     },
-    share(params: ClientShareEntryParams, options?: RequestOptions): Promise<ClientEntry> {
-      return httpClient.post<ClientEntry>(
-        `${clientTenantRecordPath(params.tenant_id, "entries", requireId(params.entry_id, "entry"))}/share`,
+    share(params: ClientShareRecordParams, options?: RequestOptions): Promise<ClientRecord> {
+      return httpClient.post<ClientRecord>(
+        `${clientTenantRecordPath(params.tenant_id, "records", requireId(params.record_id, "record"))}/share`,
         {
           target_tenant_id: requireId(params.target_tenant_id, "target tenant"),
           target_doctor_id: requireId(params.target_doctor_id, "target doctor"),
@@ -617,10 +597,9 @@ export const createClientApi = (
   const contentReadsFor = (tenantId: string): ContentReads => ({
     getCollection: (params, options) =>
       "id" in params ? collection.get({ tenant_id: tenantId, id: params.id }, options) : collection.getByKey({ tenant_id: tenantId, key: params.key }, options),
-    getEntry: (params, options) => entry.get({ tenant_id: tenantId, id: params.id }, options),
-    getEntryByKey: (params, options) => entry.getByKey({ tenant_id: tenantId, ...params }, options),
-    getEntryBySlug: (params, options) => entry.getBySlug({ tenant_id: tenantId, ...params }, options),
-    findEntries: (params, options) => entry.find({ tenant_id: tenantId, ...params } as ClientFindEntriesParams, options),
+    getRecord: (params, options) => record.get({ tenant_id: tenantId, id: params.id }, options),
+    getRecordByKey: (params, options) => record.getByKey({ tenant_id: tenantId, ...params }, options),
+    findRecords: (params, options) => record.find({ tenant_id: tenantId, ...params } as ClientFindRecordsParams, options),
     findMedia: (params, options) => media.find({ tenant_id: tenantId, ids: params.ids }, options),
   });
 
@@ -710,66 +689,6 @@ export const createClientApi = (
       httpClient.get<ClientOrder>(orderPath(tenantId, id), orderTokenOptions({ ...options, order_token: orderToken })),
   });
 
-  async function submitForm(params: SubmitFormParams, options?: RequestOptions): Promise<ClientFormSubmission> {
-    const draft = submissionDraft(params);
-    const request = (id: string): SubmitFormRequest => ({
-      tenant_id: params.tenant_id,
-      ...draft,
-      id,
-      ...(params.booking_resource_id !== undefined ? { booking_resource_id: params.booking_resource_id } : {}),
-      ...(params.status !== undefined ? { status: params.status } : {}),
-      challenge_token: params.challenge_token,
-    });
-    if (params.id !== undefined) {
-      requireId(params.id, "form submission");
-      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "submit_form" });
-      return forms.submit(request(params.id), options);
-    }
-    await lifecycle.ensureVisitorSession(params.tenant_id, { type: "submit_form" });
-    return runDurableCreate({
-      key: flows.pendingKey("form-submission", `${params.tenant_id}:${draft.form_id}`),
-      label: "form submission",
-      input: draft,
-      appId: () => flows.appId("form submission"),
-      send: (submissionId) => forms.submit(request(submissionId), options),
-      confirms: (submission, submissionId) => submission.id === submissionId && submission.form_id === draft.form_id,
-    });
-  }
-
-  const keptFormKey = (tenantId: string, formId: string) => flows.pendingKey("kept-form-submission", `${tenantId}:${formId}`);
-
-  async function retainSubmission(params: RetainFormSubmissionParams): Promise<KeptFormSubmission> {
-    if (params.id !== undefined) requireId(params.id, "form submission");
-    const draft = submissionDraft(params);
-    await lifecycle.ensureVisitorSession(params.tenant_id, { type: "submit_form" });
-    return retainFormSubmission(
-      keptFormKey(params.tenant_id, draft.form_id),
-      { ...draft, ...(params.id !== undefined ? { id: params.id } : {}) },
-      () => flows.appId("form submission"),
-    );
-  }
-
-  async function pendingSubmission(params: PendingFormSubmissionParams): Promise<KeptFormSubmission | null> {
-    await lifecycle.ensureVisitorSession(params.tenant_id, { type: "submit_form" });
-    return pendingFormSubmission(keptFormKey(params.tenant_id, params.form_id));
-  }
-
-  async function recoverSubmission(
-    params: RecoverFormSubmissionParams,
-    options?: RequestOptions,
-  ): Promise<ClientFormSubmission | null> {
-    await lifecycle.ensureVisitorSession(params.tenant_id, { type: "submit_form" });
-    return recoverFormSubmission(
-      keptFormKey(params.tenant_id, params.form_id),
-      (kept, sendOptions) =>
-        forms.submit(
-          { tenant_id: params.tenant_id, ...kept, challenge_token: params.challenge_token },
-          sendOptions,
-        ),
-      options,
-    );
-  }
-
   async function orderFromLink(params: OrderFromLinkParams, options?: RequestOptions): Promise<OrderFromLink> {
     const tenantId = requireTenantId(params.tenant_id);
     requireId(params.id, "order");
@@ -792,7 +711,7 @@ export const createClientApi = (
       return { order, url: link.toString(), order_token: token };
     }
     const retained = readOrderToken(scope, params.id);
-    if (!retained) await lifecycle.ensureVisitorSession(tenantId, { type: "submit_form" });
+    if (!retained) await lifecycle.ensureVisitorSession(tenantId, { type: "checkout" });
     const order = await httpClient.get<ClientOrder>(
       orderPath(tenantId, params.id),
       orderTokenOptions(retained ? { ...options, order_token: retained } : options),
@@ -1030,16 +949,16 @@ export const createClientApi = (
 
     content: {
       collection,
-      entry,
+      record,
       async load<P extends ClientLoadContentParams>(params: P, options?: RequestOptions): Promise<LoadedContentFor<P>> {
         const locale = flows.locale({ locale: params.locale ?? options?.locale });
         const loaded = await loadContent(contentReadsFor(params.tenant_id), params, locale, options);
         return loaded as LoadedContentFor<P>;
       },
-      loadEntries(params: ClientLoadContentEntriesParams, options?: RequestOptions): Promise<PaginatedResponse<LoadedContent<ClientEntry>>> {
+      loadRecords(params: ClientLoadContentRecordsParams, options?: RequestOptions): Promise<PaginatedResponse<LoadedContent<ClientRecord>>> {
         const { tenant_id, locale: paramLocale, ...query } = params;
         const locale = flows.locale({ locale: paramLocale ?? options?.locale });
-        return loadContentEntries(contentReadsFor(tenant_id), query, locale, options);
+        return loadRecords(contentReadsFor(tenant_id), query, locale, options);
       },
     },
 
@@ -1068,26 +987,6 @@ export const createClientApi = (
           { ...options, params: query },
         );
       },
-    },
-
-    forms: {
-      get: forms.get,
-      getByKey: forms.getByKey,
-      submit: submitForm,
-      async findSubmissions(
-        params: FindClientFormSubmissionsParams,
-        options?: RequestOptions,
-      ): Promise<PaginatedResponse<ClientFormSubmissionListItem>> {
-        const { tenant_id, ...query } = params;
-        await lifecycle.ensureVisitorSession(tenant_id, { type: "submit_form" });
-        return httpClient.get<PaginatedResponse<ClientFormSubmissionListItem>>(
-          clientTenantPath(tenant_id, "form-submissions"),
-          { ...options, params: query },
-        );
-      },
-      retainSubmission,
-      pendingSubmission,
-      recoverSubmission,
     },
 
     commerce: {

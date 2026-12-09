@@ -1,4 +1,4 @@
-import { findBlock, formatMinor, formatPrice, getBlockTextValue, getImageUrl } from "arky-sdk/client";
+import { findField, formatMinor, formatPrice, getFieldTextValue, getImageUrl } from "arky-sdk/client";
 import type { ClientPackageItem, Media } from "arky-sdk/client";
 import { arky, shopPackage } from "./setup.js";
 
@@ -10,8 +10,8 @@ const page = await arky.commerce.packageItem.find({
 });
 
 const imageIds = page.items.flatMap((item) => {
-  const image = findBlock(item.content, "image");
-  return image?.type === "media" && image.value ? [image.value] : [];
+  const image = findField(item.content, "image");
+  return image?.type.type === "media" ? [image.type.media_id] : [];
 });
 const images = await arky.media.find({ ids: imageIds });
 const imageById = new Map<string, Media>(images.map((image) => [image.id, image]));
@@ -22,10 +22,10 @@ function startingPrice(item: ClientPackageItem): string {
 }
 
 function productRow(item: ClientPackageItem) {
-  const image = findBlock(item.content, "image");
+  const image = findField(item.content, "image");
   return {
-    name: getBlockTextValue(findBlock(item.content, "name"), "en"),
-    image: image?.type === "media" && image.value ? getImageUrl(imageById.get(image.value), "medium") : null,
+    name: getFieldTextValue(findField(item.content, "name"), "en"),
+    image: image?.type.type === "media" ? getImageUrl(imageById.get(image.type.media_id), "medium") : null,
     price: startingPrice(item),
     href: `/products/${item.content.slugs.en}`,
   };
@@ -40,11 +40,11 @@ const { items: choices } = await arky.commerce.packageItem.findPrices({
   include_price: true,
 });
 console.log(
-  getBlockTextValue(findBlock(product, "name"), "en"),
+  getFieldTextValue(findField(product, "name"), "en"),
   choices.map((choice) => ({
     price_id: choice.price_id,
     sku: choice.content.sku,
-    size: getBlockTextValue(findBlock(choice.content, "size"), "en"),
+    size: getFieldTextValue(findField(choice.content, "size"), "en"),
     price: formatPrice(choice.price, "en"),
   })),
 );

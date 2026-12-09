@@ -40,9 +40,9 @@ test("a tenant's usage page lists the month counts so far beside the current num
   const usage = {
     tenant_id: tenantId,
     items: [
-      { feature: "entries", count: 40, allowance: { type: "limited", limit: 1000 } },
-      { feature: "assistant_seconds_month", count: 5_400, allowance: { type: "limited", limit: 36_000 } },
-      { feature: "model_tokens_month", count: 129_000, allowance: { type: "unlimited" } },
+      { feature: "records", count: 40, allowance: { type: "limited", limit: 1000 } },
+      { feature: "agent_seconds_month", count: 5_400, allowance: { type: "limited", limit: 36_000 } },
+      { feature: "ai_spend_nanodollars_month", count: 129_000_000, allowance: { type: "unlimited" } },
       { feature: "transcriptions_month", count: 0, allowance: { type: "limited", limit: 0 } },
       { feature: "call_seconds_month", count: 7_200, allowance: { type: "limited", limit: 60_000 } },
       { feature: "sms_month", count: 40, allowance: { type: "limited", limit: 500 } },
@@ -61,7 +61,7 @@ test("a store without an active plan still reads its usage, every allowance none
   const usage = {
     tenant_id: tenantId,
     items: [
-      { feature: "entries", count: 40, allowance: { type: "none" } },
+      { feature: "records", count: 40, allowance: { type: "none" } },
       { feature: "team_seats", count: 1, allowance: { type: "none" } },
       { feature: "emails_month", count: 0, allowance: { type: "none" } },
     ],

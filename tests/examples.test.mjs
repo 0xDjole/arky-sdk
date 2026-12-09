@@ -31,7 +31,7 @@ function messages(program) {
 test("the walkthrough examples cover every storefront flow and compile against the built SDK", () => {
   assert.deepEqual(
     examplePaths.map((path) => path.split("/").at(-1)),
-    ["booking.ts", "cart.ts", "checkout.ts", "errors.ts", "forms.ts", "order-page.ts", "plain-client.ts", "products.ts", "setup.ts", "sign-in.ts"],
+    ["booking.ts", "cart.ts", "checkout.ts", "errors.ts", "order-page.ts", "plain-client.ts", "products.ts", "records.ts", "setup.ts", "sign-in.ts"],
   );
   assert.deepEqual(messages(ts.createProgram({ rootNames: examplePaths, options: compilerOptions })), []);
 });

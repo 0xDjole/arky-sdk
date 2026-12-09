@@ -51,20 +51,19 @@ export type { E164Conversion, E164Refusal } from "./phone";
 export type { PaymentAmounts, PaymentRefundView } from "./paymentAmounts";
 
 export {
-  blockContent,
-  collectBlockReferences,
-  findBlock,
-  formatBlockValue,
-  getBlockContentValue,
-  getBlockLabel,
-  getBlockTextValue,
-  getBlockValue,
-  getBlockValues,
+  fieldContent,
+  collectFieldReferences,
+  findField,
+  formatFieldValue,
+  getFieldContentValue,
+  getFieldLabel,
+  getFieldTextValue,
+  getFieldValue,
+  getFieldValues,
   getImageUrl,
   selectLocalizedText,
-} from "./blocks";
-export { buildFormAnswers, formValuesFromAnswers } from "./formAnswers";
-export type { BlockReferences } from "./blocks";
+} from "./fields";
+export type { FieldReferences } from "./fields";
 
 export { ScheduledResultTimeoutError, pollScheduledResult } from "./scheduledResult";
 export {

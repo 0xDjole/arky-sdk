@@ -13,7 +13,6 @@ const families = {
   FulfillmentSelectionError: { bundles: [root, admin, utils, types], make: (Kind) => new Kind("Select a valid line") },
   ScheduledResultTimeoutError: { bundles: [root, admin, storefront, utils], make: (Kind) => new Kind({ status: "pending" }) },
   DurableRequestError: { bundles: [root, storefront, utils], make: (Kind) => new Kind("busy", "Already running") },
-  FormAnswerError: { bundles: [root, storefront, admin, types], make: (Kind) => new Kind("required", "name", "An answer is required") },
   PackageJoinError: { bundles: [root, storefront, types], make: (Kind) => new Kind("not_free", "Not free") },
   CheckoutFlowError: { bundles: [root, storefront], make: (Kind) => new Kind("busy", "A step is running") },
   ArkyNetworkError: { bundles: [root, storefront, admin, types], make: (Kind) => new Kind("network", "Socket closed"), name: "NetworkError" },
@@ -34,7 +33,6 @@ test("every SDK error class is recognised whichever entry point made it or check
     }
   }
   assert.equal(new storefront.CartError("busy", "A checkout is already running").code, "busy");
-  assert.equal(new storefront.FormAnswerError("required", "name", "An answer is required").questionKey, "name");
   assert.equal(new utils.FulfillmentSelectionError("Select a valid line").code, "invalid_selection");
   assert.equal(new admin.ScheduledResultTimeoutError({ status: "pending" }).code, "timeout");
   assert.deepEqual(new admin.ScheduledResultTimeoutError({ status: "pending" }).lastResult, { status: "pending" });

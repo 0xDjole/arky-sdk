@@ -49,7 +49,9 @@ export interface Coordinates {
   lon: number;
 }
 
-export type GeoLocationValue = { type: "none" } | { type: "coordinates"; latitude: number; longitude: number };
+export type Key =
+  | { type: "none" }
+  | { type: "key"; key: string };
 
 export type Schedule =
   | { type: "always" }

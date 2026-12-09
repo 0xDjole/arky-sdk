@@ -1,7 +1,7 @@
 import type { EpochMilliseconds } from "./time";
-import type { Block } from "./block";
+import type { Field } from "./field";
 import type { Coordinates } from "./common";
-import type { CategoryEntry } from "./content";
+import type { CategoryAssignment } from "./content";
 
 export interface LayoutPoint {
   x_cm: number;
@@ -36,7 +36,7 @@ export interface Layout {
   key: string;
   type: LayoutType;
   backgrounds: LayoutBackground[];
-  blocks: Block[];
+  fields: Field[];
   status: LayoutStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -349,8 +349,8 @@ export interface LayoutElement {
   tenant_id: string;
   layout_id: string;
   key: string;
-  blocks: Block[];
-  categories: CategoryEntry[];
+  fields: Field[];
+  categories: CategoryAssignment[];
   type: LayoutElementType;
   links: LayoutElementLink[];
   created_at: EpochMilliseconds;
@@ -381,7 +381,7 @@ export interface CreateLayoutParams {
   key: string;
   type: LayoutType;
   backgrounds: LayoutBackground[];
-  blocks: Block[];
+  fields: Field[];
 }
 
 export interface UpdateLayoutParams {
@@ -391,7 +391,7 @@ export interface UpdateLayoutParams {
   key: string;
   type: LayoutType;
   backgrounds: LayoutBackground[];
-  blocks: Block[];
+  fields: Field[];
 }
 
 export interface DeleteLayoutParams {
@@ -413,8 +413,8 @@ export type LayoutElementChange =
       action: "create";
       id: string;
       key: string;
-      blocks: Block[];
-      categories: CategoryEntry[];
+      fields: Field[];
+      categories: CategoryAssignment[];
       type: LayoutElementType;
       links: LayoutElementLink[];
     }
@@ -423,8 +423,8 @@ export type LayoutElementChange =
       id: string;
       expected_updated_at: EpochMilliseconds;
       key: string;
-      blocks: Block[];
-      categories: CategoryEntry[];
+      fields: Field[];
+      categories: CategoryAssignment[];
       type: LayoutElementType;
       links: LayoutElementLink[];
     }

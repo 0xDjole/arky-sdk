@@ -1,5 +1,5 @@
 import type { Days, EpochMilliseconds } from "./time";
-import type { Block } from "./block";
+import type { Field } from "./field";
 import type { EmailContact, OptionalAddress, PostalAddress, PostalAddressInput, SortDirection } from "./common";
 import type { PermissionAction, RolePermission } from "./permission";
 import type { CompanyGrantLocations, IdentityRolesStatus } from "./tenantRole";
@@ -97,7 +97,7 @@ export interface Company {
   tax: BuyerTax;
   purchasing: CompanyPurchasingPolicy;
   status: CompanyStatus;
-  blocks: Block[];
+  fields: Field[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -139,7 +139,7 @@ export interface CompanyLocation {
   purchasing: CompanyPurchasingPolicy;
   fulfillment: CompanyLocationFulfillment;
   status: CompanyLocationStatus;
-  blocks: Block[];
+  fields: Field[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -184,7 +184,7 @@ export interface CreateCompanyParams {
   name: string;
   contact?: EmailContact | null;
   billing_address?: PostalAddressInput | null;
-  blocks: Block[];
+  fields: Field[];
   status: CompanyEditableStatus;
 }
 
@@ -200,7 +200,7 @@ export interface UpdateCompanyParams {
   name: string;
   contact: EmailContact | null;
   billing_address: PostalAddressInput | null;
-  blocks: Block[];
+  fields: Field[];
   status: CompanyEditableStatus;
 }
 
@@ -260,7 +260,7 @@ export interface CreateCompanyLocationParams {
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;
   status: CompanyLocationEditableStatus;
-  blocks: Block[];
+  fields: Field[];
 }
 
 export interface GetCompanyLocationParams {
@@ -277,7 +277,7 @@ export interface UpdateCompanyLocationParams {
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;
   status: CompanyLocationEditableStatus;
-  blocks: Block[];
+  fields: Field[];
 }
 
 export interface CompanyTaxRegistrationInput {
@@ -379,7 +379,7 @@ export interface ClientCreateCompanyLocationParams {
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;
   status: CompanyLocationEditableStatus;
-  blocks: [];
+  fields: [];
 }
 
 export interface ClientUpdateCompanyLocationParams {

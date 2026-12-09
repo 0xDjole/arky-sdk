@@ -1,10 +1,8 @@
-import { createAdmin, createClient, epochMilliseconds, type Category, type CategoryEntry, type CategoryField, type CategoryFieldQuery, type CategoryStatus, type CategoryTypeName, type FindCategoriesParams, type UpdateCategoryParams, type CreateCategoryParams, type ClientGetCategoryParams, type ClientGetCategoryByKeyParams } from "arky-sdk";
+import { createAdmin, createClient, epochMilliseconds, type Category, type CategoryAssignment, type CategoryFieldQuery, type CategoryStatus, type CategoryTypeName, type Field, type FindCategoriesParams, type UpdateCategoryParams, type CreateCategoryParams, type ClientGetCategoryParams, type ClientGetCategoryByKeyParams } from "arky-sdk";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
-type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
-type Field<T extends CategoryField["type"]> = Extract<CategoryField, { type: T }>;
 
 const tenant_id = "4b6e2a91-0c5d-4f37-8a2e-1d9c7b3f5e08";
 const admin = createAdmin({ apiUrl: "https://category.test" });
@@ -32,12 +30,6 @@ export type CategoryDiscoveryContracts = [
   Assert<Equal<keyof ClientGetCategoryByKeyParams, "tenant_id" | "type" | "key">>,
   Assert<RequiredField<ClientGetCategoryByKeyParams, "type">>,
   Assert<Equal<Parameters<typeof storefront.category.getByKey>[0], ClientGetCategoryByKeyParams>>,
-  Assert<Equal<CategoryEntry["fields"], CategoryField[]>>,
-  Assert<Equal<CategoryField["type"], "text" | "markdown" | "select_one" | "select_many" | "number" | "boolean" | "date" | "geo_location" | "media">>,
-  Assert<Equal<keyof Field<"select_one">, "type" | "field_id" | "option_key">>,
-  Assert<Equal<keyof Field<"select_many">, "type" | "field_id" | "option_keys">>,
-  Assert<Equal<keyof Field<"number">, "type" | "field_id" | "value">>,
-  Assert<Missing<Field<"boolean">, "key">>,
-  Assert<Missing<Field<"geo_location">, "key">>,
+  Assert<Equal<CategoryAssignment["fields"], Field[]>>,
   Assert<Equal<Extract<CategoryFieldQuery, { type: "select" }>["key"], string>>,
 ];

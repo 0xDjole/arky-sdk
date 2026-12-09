@@ -2,7 +2,6 @@ import type { CheckoutSignIn } from "./checkoutPolicy";
 import type { CartConfirmationProof } from "./checkoutPolicy";
 import type { EpochMilliseconds } from "./time";
 import type {
-  Actor,
   ContactName,
   Currency,
   EmailContact,
@@ -15,7 +14,7 @@ import type {
   TimeRange,
   UnitSpan,
 } from "./common";
-import type { Block } from "./block";
+import type { Field } from "./field";
 import type { DeliveryEstimate } from "./shipping";
 import type { PaymentTerms } from "./company";
 import type {
@@ -67,7 +66,7 @@ export type CartStatus =
 export type CartOrigin =
   | { type: "client"; session_id: string }
   | { type: "reorder"; session_id: string; order_id: string }
-  | { type: "tenant"; actor: Actor }
+  | { type: "tenant" }
   | { type: "agent_call"; agent_id: string; conversation_message_id: string }
   | { type: "agent_chat"; agent_id: string; conversation_message_id: string };
 
@@ -76,7 +75,7 @@ export interface CartProductLineItem {
   product_id: string;
   variant_id: string;
   quantity: number;
-  form_submission_id: string | null;
+  record_id: string | null;
   price: PackagePriceRef;
 }
 
@@ -88,7 +87,7 @@ export interface CartBookingLineAddOn {
   add_on_id: string;
   booking_offering_id: string;
   resource: CartBookingLineAddOnResource;
-  form_submission_id: string | null;
+  record_id: string | null;
   add_ons: CartBookingLineAddOn[];
 }
 
@@ -100,7 +99,7 @@ export interface CartBookingLineItem {
   requested_interval: TimeRange;
   add_ons: CartBookingLineAddOn[];
   capacity_units: number;
-  form_submission_id: string | null;
+  record_id: string | null;
   price: PackagePriceRef;
   session: BookingLineSession;
   allow_overbook: boolean;
@@ -164,7 +163,6 @@ export type CartOfferLine =
 
 export interface CartOfferReview {
   contact: EmailContact;
-  actor: Actor;
   reviewed_at: EpochMilliseconds;
   lines: CartOfferLine[];
   supersedes_cart_id: string | null;
@@ -176,7 +174,6 @@ export type CartOffer =
   | {
       type: "sent";
       review: CartOfferReview;
-      actor: Actor;
       at: EpochMilliseconds;
       expires_at: EpochMilliseconds | null;
       note: string | null;
@@ -184,7 +181,7 @@ export type CartOffer =
 
 export interface Cart {
   id: string;
-  blocks: Block[];
+  fields: Field[];
   tenant_id: string;
   identity_id: string;
   contact: OrderContact;
@@ -277,7 +274,7 @@ export type ClientCartOffer =
 
 export interface ClientCart {
   id: string;
-  blocks: Block[];
+  fields: Field[];
   tenant_id: string;
   identity_id: string;
   contact: OrderContact;
@@ -310,14 +307,14 @@ export interface CartProductLineItemInput {
   id: string;
   variant_id: string;
   quantity: number;
-  form_submission_id?: string | null;
+  record_id?: string | null;
   price: PackagePriceRef;
 }
 
 export interface CartBookingLineAddOnInput {
   add_on_id: string;
   resource: CartBookingLineAddOnResource;
-  form_submission_id?: string | null;
+  record_id?: string | null;
   add_ons: CartBookingLineAddOnInput[];
 }
 
@@ -329,7 +326,7 @@ export interface CartBookingLineItemInput {
   requested_interval: TimeRange;
   add_ons: CartBookingLineAddOnInput[];
   capacity_units: number;
-  form_submission_id?: string | null;
+  record_id?: string | null;
   price: PackagePriceRef;
   session?: BookingLineSession;
   allow_overbook?: boolean;
@@ -370,7 +367,7 @@ export interface PackageDeliveryChoices {
 export interface PackageDeliveryRateOffer {
   shipping_method_id: string;
   shipping_method_key: string;
-  shipping_method_blocks: Block[];
+  shipping_method_fields: Field[];
   rate_id: string;
   base_fee: number | null;
   window_amounts: (number | null)[];
@@ -422,7 +419,7 @@ export interface QuoteProductLine {
   variant_id: string;
   shipping_profile_id: string | null;
   quantity: number;
-  form_submission_id: string | null;
+  record_id: string | null;
   price: PackagePriceRef;
   compare_at: number | null;
   snapshot: OrderProductSnapshot;
@@ -462,7 +459,7 @@ export interface QuoteBookingAddOn {
   add_on_id: string;
   booking_offering_id: string;
   resource: CartBookingLineAddOnResource;
-  form_submission_id: string | null;
+  record_id: string | null;
   price: OrderBookingLineAddOnPrice;
   add_ons: QuoteBookingAddOn[];
 }
@@ -476,7 +473,7 @@ export interface QuoteBookingLine {
   requested_interval: TimeRange;
   add_ons: QuoteBookingAddOn[];
   capacity_units: number;
-  form_submission_id: string | null;
+  record_id: string | null;
   service_key: string;
   price: AcceptedPrice;
   document_item: DocumentItem;
@@ -562,7 +559,7 @@ export interface QuoteDeliveryRental {
 export interface QuoteShippingOffer {
   shipping_method_id: string;
   shipping_method_key: string;
-  shipping_method_blocks: Block[];
+  shipping_method_fields: Field[];
   rate_id: string;
   amount: number;
   free_shipping_applied: boolean;
@@ -604,8 +601,9 @@ export type QuoteBlocker =
   | { type: "package_minimum_conflict"; line_item_id: string }
   | { type: "package_change_scheduled"; line_item_id: string }
   | { type: "package_change_refused"; line_item_id: string; code: string }
-  | { type: "condition_refused"; line_item_id: string; code: string }
-  | { type: "form_required"; line_item_id: string; form_id: string }
+  | { type: "category_condition_refused"; line_item_id: string; code: string }
+  | { type: "record_required"; line_item_id: string; collection_id: string }
+  | { type: "record_invalid"; line_item_id: string; code: string }
   | { type: "payment_unavailable"; code: string }
   | { type: "purchase_order_number_required" }
   | {
@@ -821,7 +819,7 @@ export interface CreateCartParams {
   package_id: string;
   market_id: string;
   place_of_sale?: PlaceOfSale;
-  blocks?: Block[];
+  fields?: Field[];
   line_items?: CartLineItemInput[];
   delivery_groups?: CartDeliveryGroup[];
   billing_address?: PostalAddress | null;
@@ -837,7 +835,7 @@ export interface UpdateCartParams {
   package_id?: string;
   market_id?: string;
   place_of_sale?: PlaceOfSale;
-  blocks?: Block[];
+  fields?: Field[];
   line_items?: CartLineItemInput[];
   delivery_groups?: CartDeliveryGroup[];
   billing_address?: PostalAddress | null;
@@ -1032,7 +1030,7 @@ export interface ClientUpdateCartParams extends ClientCartTarget {
   package_id?: string;
   market_id?: string;
   place_of_sale?: PlaceOfSale;
-  blocks?: Block[];
+  fields?: Field[];
   line_items?: CartLineItemInput[];
   delivery_groups?: CartDeliveryGroup[];
   billing_address?: PostalAddress | null;

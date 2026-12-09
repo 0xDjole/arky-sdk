@@ -14,7 +14,6 @@ const removedIdentifiers = [
   "CustomerEmail",
   "EmailDomain",
   "createStorefrontKeyApi",
-  "MessageDelivery",
   "createMessageDeliveryApi",
   "Campaign",
   "CampaignStatus",
@@ -487,6 +486,28 @@ const removedIdentifiers = [
   "DeleteCompanyRoleParams",
   "FindCompanyRolesParams",
   "ClientFindCompanyRolesParams",
+  "Block",
+  "BlockSchema",
+  "BlockQuery",
+  "CategoryEntry",
+  "CategoryField",
+  "CategorySchema",
+  "FormSubmission",
+  "getEntryBySlug",
+  "ModelTokensMonth",
+  "model_tokens_month",
+  "TenantTarget",
+  "InboxHandler",
+  "AgentType",
+  "createFormsApi",
+  "RecordNoteApi",
+  "BookingNoticeEvent",
+  "WipedCall",
+  "PhoneMessage",
+  "buildFormAnswers",
+  "formValuesFromAnswers",
+  "PrivateMediaContent",
+  "PublicMediaContent",
 ];
 
 const removedIdentifierPattern = new RegExp(`\\b(?:${removedIdentifiers.join("|")})\\b`, "g");
@@ -617,13 +638,12 @@ requirePattern("index.ts", /broadcast: createClientBroadcastApi\(publicHttpClien
 requirePattern("api/company.ts", /export function createClientCompanyApi\b/, "company members manage their company from the client");
 requirePattern("api/company.ts", /findRoles\b[\s\S]*companies\/\$\{segment\(id\)\}\/roles/, "company members list assignable tenant Company roles via /v1/client/tenants/{tenant_id}/companies/{id}/roles");
 forbidPattern("api/company.ts", /company-roles/, "company-roles endpoint is deleted; tenant Role carries unified Company* permissions");
-requirePattern("api/client.ts", /companies: createClientCompanyApi\(/, "client company calls answer the member copies without blocks");
+requirePattern("api/client.ts", /companies: createClientCompanyApi\(/, "client company calls answer the member copies without fields");
 forbidPattern("api/client.ts", /orders\/\$\{segment\(params\.order_id\)\}\/product-items/, "users cancel booking items only; staff cancel product items");
 requirePattern("api/return.ts", /\/credit`/, "a received return is credited through its own route");
 requirePattern("api/payment.ts", /\/resolve-charge`/, "a team member settles an unknown Monri card charge");
 requirePattern("api/media.ts", /isDefiniteRefusal\(error\)/, "a refused upload releases the saved media create");
 requirePattern("services/createHttpClient.ts", /payload\.validation_errors/, "the Server sends validation_errors in snake_case");
-forbidPattern("types/forms.ts", /export interface ClientFormSubmission \{[^}]*\bstage:/, "the client submission copy carries stage_id");
 requirePattern("services/cartSelection.ts", /target_cart_id/, "a signed-in user's cart selection follows the merged guest cart");
 requirePattern("api/client.ts", /recordSignInMerge\(/, "verify records the sign-in so the cart selection can follow the merged guest cart");
 requirePattern("api/client.ts", /\.reorder\(rest, options\)/, "a reordered cart becomes the cart selection, as a created one does");
@@ -679,8 +699,6 @@ for (const blocker of ["package_change_refused", "payment_unavailable"]) {
 }
 requirePattern("clientStore/checkoutFlow.ts", /place_of_sale_required: "details"/, "a missing place of sale shows the details step, where setPlaceOfSale clears it");
 requirePattern("types/order.ts", /export type OrderBuyerTax =(?:(?!\n\nexport )[\s\S])*\{ type: "exempt"; reason: string; registrations: OrderTaxRegistration\[\] \}/,"an exempt buyer's Order keeps its Verified registrations, as a standard buyer's does");
-forbidPattern("types/forms.ts", /export interface FormSubmissionStageChange \{[^}]*\bnote_id\b/, "a stage change names no note; its reason is a note that names the change");
-requirePattern("types/note.ts", /type: "form_submission_stage_change";\s*form_submission_id: string;\s*changed_at: EpochMilliseconds;/, "a stage change's reason note names the change it explains");
 forbidPattern("types/payment.ts", /export interface ResendEvent \{[^}]*\btenant_id\b/, "a tenant's Resend post keeps its tenant once, on the post");
 forbidPattern("types/fiscalReceipt.ts", /export interface Find[A-Za-z]*FiscalReceipts[A-Za-z]*Params \{[^}]*\border_id\?/, "the receipt list names its Orders as order_ids; the Server refuses order_id");
 requirePattern("types/fiscalReceipt.ts", /export interface FiscalReceiptDetail extends FiscalReceipt \{\s*deliverable: boolean;\s*\}/, "every staff receipt answer says whether deliver takes the receipt now");
@@ -688,8 +706,15 @@ forbidPattern("types/fiscalReceipt.ts", /export interface FiscalReceipt \{[^}]*\
 forbidPattern("api/fiscalReceipt.ts", /Promise<(?:PaginatedResponse<)?FiscalReceipt(?:\[\])?>/, "the staff receipt routes answer FiscalReceiptDetail");
 requirePattern("types/order.ts", /export interface OrderProductLineItem \{[^}]*\bproduct_id: string \| null;/, "a staff product line names its product, null only for a cancelled line whose variant is gone");
 requirePattern("types/order.ts", /export interface OrderRentalUseLineItem \{[^}]*\bproduct_id: string;/, "a staff rental-use line names the product it rents");
-requirePattern("types/order.ts", /export interface OrderPackageLineItem \{[^}]*\bpackage: OrderLinePackage;/, "a staff package line carries its package's id, key and blocks");
-requirePattern("types/order.ts", /export interface ClientOrderPackageLineItem \{[^}]*\bpackage: OrderLinePackage;/, "a buyer's package line carries its package's id, key and blocks");
+requirePattern("types/order.ts", /export interface OrderPackageLineItem \{[^}]*\bpackage: OrderLinePackage;/, "a staff package line carries its package's id, key and fields");
+requirePattern("types/order.ts", /export interface ClientOrderPackageLineItem \{[^}]*\bpackage: OrderLinePackage;/, "a buyer's package line carries its package's id, key and fields");
+requirePattern("api/content.ts", /records\/by-key\//, "content records are read by key through records/by-key");
+requirePattern("api/client.ts", /clientTenantPath\(tenant_id, "records"\)/, "storefront creates records via /v1/client/tenants/{tenant_id}/records");
+requirePattern("types/content.ts", /export interface ContentRecord\b/, "records use ContentRecord cleanly without shadowing built-in Record<K, V>");
+requirePattern("types/field.ts", /export interface Field\b/, "universal Field and FieldSchema types exist in types/field.ts");
+requirePattern("types/support.ts", /export type InboxChannel\b/, "omnichannel InboxChannel union exists in types/support.ts");
+requirePattern("types/support.ts", /export type AgentModel\b/, "modality-agnostic AgentModel union exists in types/support.ts");
+requirePattern("types/tenant.ts", /ai_spend_nanodollars_month/, "nanodollar metering uses ai_spend_nanodollars_month");
 forbidPattern("types/webhook.ts", /order: Omit<Order\b/, "an Order webhook carries the stored Order, whose lines name no product_id or package");
 requirePattern("services/createHttpClient.ts", /redirect: cfg\.redirect \?\? "follow",/, "every request passes the client's redirect choice to fetch, following redirects as before when none is named");
 requirePattern("api/fiscalDevice.ts", /redirect: config\.redirect,/, "the desk agent's redirect choice reaches its HTTP client");

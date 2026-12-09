@@ -1,6 +1,6 @@
 import type { EpochMilliseconds } from "./time";
 import type { SortDirection } from "./common";
-import type { CategoryEntry } from "./content";
+import type { CategoryAssignment } from "./content";
 import type { TenantType } from "./tenant";
 import type { RoleCondition, RolePermission } from "./permission";
 
@@ -102,7 +102,7 @@ export interface AllStandardTenantsSeatUser {
   key: string | null;
   email: string | null;
   number: string | null;
-  categories: CategoryEntry[];
+  categories: CategoryAssignment[];
   pin: "set" | "none";
 }
 
@@ -165,7 +165,7 @@ export interface ListedIdentity {
   id: string;
   email: string | null;
   number: string | null;
-  categories: CategoryEntry[];
+  categories: CategoryAssignment[];
 }
 
 export interface ListedTenantIdentityRoles {
@@ -175,7 +175,7 @@ export interface ListedTenantIdentityRoles {
 
 export interface IdentityProfile {
   identity_id: string;
-  categories: CategoryEntry[];
+  categories: CategoryAssignment[];
 }
 
 export interface FindTenantIdentityDirectoryParams {

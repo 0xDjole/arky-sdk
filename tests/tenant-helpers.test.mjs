@@ -159,8 +159,8 @@ function mediaId(index) {
   return `00000000-0000-4000-9000-${String(index).padStart(12, "0")}`;
 }
 
-test("content.load resolves block media in batches of 100 and reads blocks in the call's locale", async (context) => {
-  const gallery = Array.from({ length: 150 }, (_, index) => ({ id: mediaId(index + 1000), key: "photo", type: "media", value: mediaId(index) }));
+test("content.load resolves field media in batches of 100 and reads fields in the call's locale", async (context) => {
+  const gallery = Array.from({ length: 150 }, (_, index) => ({ id: mediaId(index + 1000), key: "photo", type: { type: "media", media_id: mediaId(index) } }));
   const collection = {
     id: ids.form,
     tenant_id: ids.tenant,
@@ -168,19 +168,21 @@ test("content.load resolves block media in batches of 100 and reads blocks in th
     schema: [],
     created_at: 1,
     updated_at: 1,
-    blocks: [
-      { id: mediaId(2000), key: "hero", type: "media", value: mediaId(0) },
+    fields: [
+      { id: mediaId(2000), key: "hero", type: { type: "media", media_id: mediaId(0) } },
       {
         id: mediaId(2001),
         key: "info",
-        type: "object",
-        value: [
-          { id: mediaId(2002), key: "contact_title", type: "localized_text", value: { en: "Contact", it: "Contatti" } },
-          { id: mediaId(2003), key: "phone", type: "text", value: "+385 1" },
-          { id: mediaId(2004), key: "hours", type: "number", value: 9 },
-        ],
+        type: {
+          type: "object",
+          fields: [
+            { id: mediaId(2002), key: "contact_title", type: { type: "localized_text", value: { en: "Contact", it: "Contatti" } } },
+            { id: mediaId(2003), key: "phone", type: { type: "text", value: "+385 1" } },
+            { id: mediaId(2004), key: "hours", type: { type: "number", value: 9 } },
+          ],
+        },
       },
-      { id: mediaId(2005), key: "gallery", type: "array", value: gallery },
+      { id: mediaId(2005), key: "gallery", type: { type: "array", items: gallery } },
     ],
   };
   const calls = recordFetch(context, (call) => {
@@ -207,48 +209,48 @@ test("content.load resolves block media in batches of 100 and reads blocks in th
   assert.deepEqual(site.list("missing"), []);
 });
 
-test("content.load and loadEntries never swallow a failed read", async (context) => {
+test("content.load and loadRecords never swallow a failed read", async (context) => {
   let failMedia = true;
   recordFetch(context, (call) => {
-    if (call.path === `/v1/client/tenants/${ids.tenant}/entries`) {
+    if (call.path === `/v1/client/tenants/${ids.tenant}/records`) {
       return call.query.cursor
-        ? { items: [{ id: ids.otherLine, key: "two", blocks: [], collection_id: ids.form, tenant_id: ids.tenant, created_at: 1, updated_at: 1 }], cursor: null }
-        : { items: [{ id: ids.line, key: "one", blocks: [{ id: mediaId(1), key: "cover", type: "media", value: mediaId(1) }], collection_id: ids.form, tenant_id: ids.tenant, created_at: 1, updated_at: 1 }], cursor: "next" };
+        ? { items: [{ id: ids.otherLine, key: { type: "key", key: "two" }, fields: [], collection_id: ids.form, tenant_id: ids.tenant, status: { type: "active" }, created_at: 1, updated_at: 1 }], cursor: null }
+        : { items: [{ id: ids.line, key: { type: "key", key: "one" }, fields: [{ id: mediaId(1), key: "cover", type: { type: "media", media_id: mediaId(1) } }], collection_id: ids.form, tenant_id: ids.tenant, status: { type: "active" }, created_at: 1, updated_at: 1 }], cursor: "next" };
     }
     if (call.path === `/v1/client/tenants/${ids.tenant}/media`) return failMedia ? errorResponse(503, "GENERAL.UNAVAILABLE", "Media is down") : JSON.parse(call.query.ids).map(media);
     if (call.path === `/v1/client/tenants/${ids.tenant}/collections/by-key/broken`) return errorResponse(500, "GENERAL.INTERNAL", "Boom");
-    if (call.path === `/v1/client/tenants/${ids.tenant}/entries/by-key/absent`) return errorResponse(404, "ENTRY.NOT_FOUND", "Entry not found");
+    if (call.path === `/v1/client/tenants/${ids.tenant}/records/by-key/absent`) return errorResponse(404, "RECORD.NOT_FOUND", "Record not found");
     throw new Error(`Unexpected request ${call.path}`);
   });
   const api = client();
   await assert.rejects(api.content.load({ tenant_id: ids.tenant, collection: { key: "broken" } }, { locale: "en" }), /Boom/);
-  await assert.rejects(api.content.loadEntries({ tenant_id: ids.tenant, collection_id: ids.form }, { locale: "en" }), /Media is down/);
+  await assert.rejects(api.content.loadRecords({ tenant_id: ids.tenant, collection_id: ids.form }, { locale: "en" }), /Media is down/);
   failMedia = false;
-  const first = await api.content.loadEntries({ tenant_id: ids.tenant, collection_id: ids.form, limit: 1 }, { locale: "en" });
-  assert.deepEqual(first.items.map((entry) => entry.record.key), ["one"]);
+  const first = await api.content.loadRecords({ tenant_id: ids.tenant, collection_id: ids.form, limit: 1 }, { locale: "en" });
+  assert.deepEqual(first.items.map((item) => item.record.key), [{ type: "key", key: "one" }]);
   assert.equal(first.items[0].media("cover").id, mediaId(1));
   assert.equal(first.cursor, "next");
-  const second = await api.content.loadEntries({ tenant_id: ids.tenant, collection_id: ids.form, limit: 1, cursor: first.cursor }, { locale: "en" });
-  assert.deepEqual(second.items.map((entry) => entry.record.key), ["two"]);
+  const second = await api.content.loadRecords({ tenant_id: ids.tenant, collection_id: ids.form, limit: 1, cursor: first.cursor }, { locale: "en" });
+  assert.deepEqual(second.items.map((item) => item.record.key), [{ type: "key", key: "two" }]);
   assert.equal(second.cursor, null);
-  await assert.rejects(api.content.load({ tenant_id: ids.tenant, entry: { collection_id: ids.form, key: "absent" } }, { locale: "en" }), { code: "ENTRY.NOT_FOUND", statusCode: 404 });
+  await assert.rejects(api.content.load({ tenant_id: ids.tenant, record: { collection_id: ids.form, key: "absent" } }, { locale: "en" }), { code: "RECORD.NOT_FOUND", statusCode: 404 });
 });
 
-test("content.loadEntries reads one page of entries and their media, never the whole collection", async (context) => {
+test("content.loadRecords reads one page of records and their media, never the whole collection", async (context) => {
   const calls = recordFetch(context, (call) => {
-    if (call.path === `/v1/client/tenants/${ids.tenant}/entries`) {
-      const item = (index) => ({ id: `00000000-0000-4000-a000-${String(index).padStart(12, "0")}`, key: `entry-${index}`, blocks: [{ id: mediaId(index), key: "cover", type: "media", value: mediaId(index) }], collection_id: ids.form, tenant_id: ids.tenant, created_at: 1, updated_at: 1 });
+    if (call.path === `/v1/client/tenants/${ids.tenant}/records`) {
+      const item = (index) => ({ id: `00000000-0000-4000-a000-${String(index).padStart(12, "0")}`, key: { type: "key", key: `record-${index}` }, fields: [{ id: mediaId(index), key: "cover", type: { type: "media", media_id: mediaId(index) } }], collection_id: ids.form, tenant_id: ids.tenant, status: { type: "active" }, created_at: 1, updated_at: 1 });
       return { items: [item(1), item(2)], cursor: "page-2" };
     }
     if (call.path === `/v1/client/tenants/${ids.tenant}/media`) return JSON.parse(call.query.ids).map(media);
     throw new Error(`Unexpected request ${call.path}`);
   });
-  const page = await client().content.loadEntries({ tenant_id: ids.tenant, collection_id: ids.form, limit: 2 }, { locale: "en" });
-  assert.deepEqual(page.items.map((entry) => entry.record.key), ["entry-1", "entry-2"]);
+  const page = await client().content.loadRecords({ tenant_id: ids.tenant, collection_id: ids.form, limit: 2 }, { locale: "en" });
+  assert.deepEqual(page.items.map((item) => item.record.key), [{ type: "key", key: "record-1" }, { type: "key", key: "record-2" }]);
   assert.equal(page.cursor, "page-2");
   assert.deepEqual(calls.map((call) => [call.path, call.query.limit ?? null, call.query.cursor ?? null]), [
-    [`/v1/client/tenants/${ids.tenant}/entries`, "2", null],
+    [`/v1/client/tenants/${ids.tenant}/records`, "2", null],
     [`/v1/client/tenants/${ids.tenant}/media`, null, null],
   ]);
-  await assert.rejects(client().content.loadEntries({ tenant_id: ids.tenant, collection_id: ids.form, cursor: "page-2" }, { locale: "en" }), (error) => error.code === "answer_mismatch");
+  await assert.rejects(client().content.loadRecords({ tenant_id: ids.tenant, collection_id: ids.form, cursor: "page-2" }, { locale: "en" }), (error) => error.code === "answer_mismatch");
 });

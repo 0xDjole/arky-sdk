@@ -19,7 +19,7 @@ export type RequestOptionContracts = [
   Assert<Equal<keyof ClientRequestOptions, "headers" | "signal" | "onSuccess" | "onError" | "order_token" | "locale" | "market">>,
   Assert<Equal<ClientRequestOptions, RequestOptions>>,
   Assert<Equal<Parameters<AdminClient["identities"]["find"]>[1], AdminRequestOptions | undefined>>,
-  Assert<Equal<Parameters<AdminClient["commerce"]["order"]["notes"]["create"]>[1], AdminRequestOptions | undefined>>,
+  Assert<Equal<Parameters<AdminClient["companies"]["location"]["create"]>[1], AdminRequestOptions | undefined>>,
   Assert<Equal<Parameters<AdminClient["me"]["getMe"]>[0], AdminRequestOptions | undefined>>,
   Assert<Equal<Parameters<AdminClient["tenant"]["country"]["find"]>[0], AdminRequestOptions | undefined>>,
   Assert<Equal<Parameters<AdminClient["identities"]["find"]>[0], FindIdentitiesParams>>,

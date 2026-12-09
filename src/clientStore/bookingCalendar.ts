@@ -78,7 +78,7 @@ function resourcesOf(availability: AvailabilityResponse): ArkyBookingCalendarRes
   return availability.booking_resources.map((row) => ({
     id: row.booking_resource_id,
     key: row.resource_key,
-    blocks: row.resource_blocks,
+    fields: row.resource_fields,
     timezone: row.timezone,
   }));
 }
@@ -494,7 +494,7 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
         requested_interval: { from: slot.from, to: slot.to },
         add_ons: params.add_ons ?? [],
         capacity_units: params.capacity_units ?? 1,
-        form_submission_id: params.form_submission_id ?? null,
+        record_id: params.record_id ?? null,
         price: slot.price_ref,
         ...(params.session !== undefined ? { session: params.session } : {}),
       });

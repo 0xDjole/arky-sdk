@@ -1,10 +1,9 @@
 import type { EpochMilliseconds } from "./time";
-import type { Actor, EmailContact, PostalAddress, PostalAddressInput, SortDirection, TimeRange } from "./common";
+import type { EmailContact, Key, PostalAddress, PostalAddressInput, SortDirection, TimeRange } from "./common";
 import type { ApiErrorResponse } from "./apiError";
-import type { CategoryEntry, CategoryQuery, Entry, MediaImageSize, PrivateFileLink } from "./content";
-import type { FormSubmission, FormSubmissionFileLink } from "./forms";
+import type { CategoryAssignment, CategoryQuery, ContentRecord, MediaImageSize, PrivateFileLink } from "./content";
 import type { ClientOrderBookingLineStatus, OrderBookingItem } from "./order";
-import type { CallRecordingLink, Conversation, ConversationAttachmentLink, ConversationMessage } from "./support";
+import type { CallRecordingLink, Conversation, ConversationMessage } from "./support";
 import type { PermissionAction } from "./permission";
 import type { ChallengeChannel, ProvedChannel, RecoveryAction, Session } from "./session";
 import type { StandardTenantStatus } from "./tenant";
@@ -24,7 +23,7 @@ export interface IdentityAddressInput {
   address: PostalAddressInput;
 }
 
-export type IdentityKey = { type: "none" } | { type: "key"; key: string };
+export type IdentityKey = Key;
 
 export type IdentityStatus =
   | { type: "active" }
@@ -34,7 +33,7 @@ export type IdentityStatus =
 
 export type IdentityStatusDetail =
   | { type: "active" }
-  | { type: "suspended"; actor: Actor; at: EpochMilliseconds; reason: string }
+  | { type: "suspended"; at: EpochMilliseconds; reason: string }
   | { type: "deleting" }
   | { type: "erased"; at: EpochMilliseconds };
 
@@ -65,7 +64,7 @@ export interface Identity {
   channels: IdentityChannel[];
   pin: IdentityPin;
   addresses: IdentityAddress[];
-  categories: CategoryEntry[];
+  categories: CategoryAssignment[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -118,23 +117,23 @@ export type SuppressionTypeName =
 export type UnsubscribeCause =
   | { type: "client"; session_id: string }
   | { type: "unsubscribe_link"; broadcast_id: string }
-  | { type: "tenant"; actor: Actor; note: string };
+  | { type: "tenant"; note: string };
 
 export type UnsubscribeRelease =
   | { type: "client"; session_id: string }
-  | { type: "tenant"; actor: Actor; note: string };
+  | { type: "tenant"; note: string };
 
 export type UnsubscribeStatus =
   | { type: "active"; cause: UnsubscribeCause; at: EpochMilliseconds }
   | { type: "released"; release: UnsubscribeRelease; at: EpochMilliseconds };
 
 export type ManualSuppressionStatus =
-  | { type: "active"; actor: Actor; note: string; at: EpochMilliseconds }
-  | { type: "released"; actor: Actor; note: string; at: EpochMilliseconds };
+  | { type: "active"; note: string; at: EpochMilliseconds }
+  | { type: "released"; note: string; at: EpochMilliseconds };
 
 export type RecordedSuppressionStatus =
   | { type: "active"; at: EpochMilliseconds }
-  | { type: "released"; actor: Actor; note: string; at: EpochMilliseconds };
+  | { type: "released"; note: string; at: EpochMilliseconds };
 
 export type SuppressionType =
   | { type: "email_unsubscribe"; email: string; status: UnsubscribeStatus }
@@ -159,7 +158,7 @@ export interface CreateIdentityParams {
   tenant_id: string;
   id: string;
   addresses?: IdentityAddressInput[];
-  categories?: CategoryEntry[];
+  categories?: CategoryAssignment[];
   channels?: ChallengeChannel[];
 }
 
@@ -167,7 +166,7 @@ export interface UpdateIdentityParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  categories?: CategoryEntry[];
+  categories?: CategoryAssignment[];
   addresses?: IdentityAddressInput[];
 }
 
@@ -334,7 +333,7 @@ export type FindIdentitiesParams =
 export interface ImportIdentityRow {
   identity_id: string;
   addresses?: IdentityAddressInput[];
-  categories?: CategoryEntry[];
+  categories?: CategoryAssignment[];
   phone?: string;
   email?: string;
   language?: string;
@@ -440,7 +439,7 @@ export interface ReleaseSuppressionParams {
 
 export interface UpdateIdentityMeParams {
   expected_updated_at: EpochMilliseconds;
-  categories?: CategoryEntry[];
+  categories?: CategoryAssignment[];
   addresses?: IdentityAddressInput[];
 }
 
@@ -449,7 +448,7 @@ export interface ClientUpdateIdentityMeParams extends UpdateIdentityMeParams {
 }
 
 export interface UpdateIdentityProfileParams {
-  categories?: CategoryEntry[];
+  categories?: CategoryAssignment[];
   addresses?: IdentityAddressInput[];
   expected_updated_at: EpochMilliseconds;
 }
@@ -519,8 +518,7 @@ export interface ExportIdentityParams {
 export type IdentityExportPart =
   | "company_identity_roles"
   | "booking_lines"
-  | "entries"
-  | "form_submissions"
+  | "records"
   | "conversations"
   | "calls";
 
@@ -531,30 +529,14 @@ export interface IdentityExportCut {
   reason: IdentityExportCutReason;
 }
 
-export interface IdentityExportEntryFile {
+export interface IdentityExportRecordFile {
   media_id: string;
   link: PrivateFileLink;
 }
 
-export interface IdentityExportEntry {
-  entry: Omit<Entry, "validation_errors" | "access">;
-  files: IdentityExportEntryFile[];
-}
-
-export interface IdentityExportFormFile {
-  sha256: string;
-  link: FormSubmissionFileLink;
-}
-
-export interface IdentityExportFormSubmission {
-  submission: Omit<FormSubmission, "access">;
-  files: IdentityExportFormFile[];
-}
-
-export interface IdentityExportAttachment {
-  conversation_message_id: string;
-  sha256: string;
-  link: ConversationAttachmentLink;
+export interface IdentityExportRecord {
+  record: Omit<ContentRecord, "validation_errors" | "access">;
+  files: IdentityExportRecordFile[];
 }
 
 export interface IdentityExportRecording {
@@ -565,7 +547,7 @@ export interface IdentityExportRecording {
 export interface IdentityExportConversation {
   conversation: Conversation;
   messages: ConversationMessage[];
-  attachments: IdentityExportAttachment[];
+  files: IdentityExportRecordFile[];
   recordings: IdentityExportRecording[];
 }
 
@@ -582,8 +564,7 @@ export interface IdentityExport {
   user: Identity;
   company_identity_roles: IdentityExportCompanyIdentityRoles[];
   booking_lines: OrderBookingItem[];
-  entries: IdentityExportEntry[];
-  form_submissions: IdentityExportFormSubmission[];
+  records: IdentityExportRecord[];
   conversations: IdentityExportConversation[];
   cut: IdentityExportCut[];
   exported_at: EpochMilliseconds;

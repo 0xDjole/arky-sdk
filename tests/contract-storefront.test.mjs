@@ -28,7 +28,7 @@ const productLine = {
   id: ids.line,
   variant_id: ids.variant,
   quantity: 1,
-  form_submission_id: null,
+  record_id: null,
   price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price },
 };
 
@@ -51,18 +51,17 @@ test("initialize is the root API and exposes the module facade without tenant sw
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, locale: "it", market: "ita" });
   for (const facade of [rootStore, store]) {
     const cart = facade.commerce.cart(scope);
-    assert.equal(typeof facade.content.entry.get, "function");
-    assert.equal(typeof facade.content.entry.find, "function");
+    assert.equal(typeof facade.content.record.get, "function");
+    assert.equal(typeof facade.content.record.find, "function");
     assert.equal(typeof facade.media.find, "function");
-    assert.equal(typeof facade.content.entry.getByKey, "function");
-    assert.equal(typeof facade.content.entry.getBySlug, "function");
-    assert.equal(typeof facade.content.entry.fileLink, "function");
-    assert.equal(facade.content.entry.fileLinks, undefined);
+    assert.equal(typeof facade.content.record.getByKey, "function");
+    assert.equal(typeof facade.content.record.create, "function");
+    assert.equal(typeof facade.content.record.fileLink, "function");
+    assert.equal(facade.content.record.getBySlug, undefined);
+    assert.equal(facade.content.record.fileLinks, undefined);
     assert.equal(facade.userEntries, undefined);
     assert.equal(facade.sharedEntries, undefined);
-    assert.equal(typeof facade.forms.get, "function");
-    assert.equal(typeof facade.forms.getByKey, "function");
-    assert.equal(typeof facade.forms.submit, "function");
+    assert.equal("forms" in facade, false);
     assert.equal(typeof facade.actions.track, "function");
     assert.equal(typeof facade.category.get, "function");
     assert.equal(typeof facade.category.getByKey, "function");
@@ -110,7 +109,6 @@ test("initialize is the root API and exposes the module facade without tenant sw
     assert.equal(facade.commerce.bookingCalendar(scope).scope, cart.scope);
     assert.equal("category" in facade.content, false);
     assert.equal("state" in facade.content, false);
-    assert.equal("state" in facade.forms, false);
     assert.equal("digital" in facade.commerce, false);
     assert.equal(facade.session.get(), null);
     assert.equal(facade.isAuthenticated, false);
@@ -123,10 +121,10 @@ test("client reference batches use their typed endpoints with the ids JSON-encod
   const calls = recordFetch(context, (call) => (call.path.endsWith("/media") ? [] : { items: [], cursor: null }));
   const client = createClient({ ...fixedIdFactories, apiUrl });
   assert.deepEqual(await client.media.find({ tenant_id: ids.tenant, ids: ["media-1", "media-2"] }), []);
-  await client.content.entry.find({ tenant_id: ids.tenant, ids: ["entry-1"] });
+  await client.content.record.find({ tenant_id: ids.tenant, ids: ["record-1"] });
   assert.deepEqual(calls.map((call) => [call.method, call.path, JSON.parse(call.query.ids)]), [
     ["GET", `${clientBase}/media`, ["media-1", "media-2"]],
-    ["GET", `${clientBase}/entries`, ["entry-1"]],
+    ["GET", `${clientBase}/records`, ["record-1"]],
   ]);
 });
 

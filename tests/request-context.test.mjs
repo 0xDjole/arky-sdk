@@ -52,7 +52,7 @@ test("stateless client sends zero routing headers and does not expose getLocale 
     assert.equal(removed in api, false, removed);
   }
   await api.commerce.packageItem.find({ tenant_id: ids.tenant, sales_channel_id: ids.channel, market_id: ids.market, package_id: ids.package, limit: 1 });
-  await api.content.entry.find({ tenant_id: ids.tenant, collection_id: ids.form, limit: 1 });
+  await api.content.record.find({ tenant_id: ids.tenant, collection_id: ids.form, limit: 1 });
   for (const call of calls) {
     assert.equal(call.headers.get("x-arky-locale"), null);
     assert.equal(call.headers.get("x-arky-market"), null);
@@ -77,21 +77,23 @@ test("per-call locale and market options are refused by Admin and emit no routin
 });
 
 test("the initialized client preserves getLocale and getMarket and uses per-call locale on content.load", async (context) => {
-  const entry = {
+  const page = {
     id: ids.form,
+    tenant_id: ids.tenant,
     collection_id: ids.form,
-    key: "home",
-    blocks: [{ type: "localized_text", id: ids.line, key: "title", value: { en: "Home", it: "Casa" } }],
+    key: { type: "key", key: "home" },
+    fields: [{ id: ids.line, key: "title", type: { type: "localized_text", value: { en: "Home", it: "Casa" } } }],
+    status: { type: "active" },
     created_at: 1,
     updated_at: 1,
   };
-  const calls = recordFetch(context, () => entry);
+  const calls = recordFetch(context, () => page);
   const store = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "it", market: "bih", sessionStorage: visitorStorage() });
   assert.equal("withContext" in store, false);
   assert.equal("withContext" in store.client, false);
   assert.equal(store.getLocale(), "it");
   assert.equal(store.getMarket(), "bih");
-  const loaded = await store.content.load({ entry: { id: ids.form } }, { locale: "en" });
+  const loaded = await store.content.load({ record: { id: ids.form } }, { locale: "en" });
   assert.equal(loaded.text("title"), "Home");
   assert.equal(calls[0].headers.get("x-arky-locale"), null);
   assert.equal(store.getLocale(), "it");

@@ -6,7 +6,6 @@ import {
   ArkyError,
   createClient,
   DurableRequestError,
-  formValuesFromAnswers,
   initialize,
 } from "../dist/client.js";
 import { DurableRequestError as UtilsDurableRequestError } from "../dist/utils.js";
@@ -28,8 +27,8 @@ import {
 } from "./helpers/arky-fixtures.mjs";
 
 const clientBase = `/v1/client/tenants/${storefrontIdentity.tenantId}`;
-const answers = [{ type: "text", question_id: ids.line, key: "message", value: "Hello" }];
-const formParams = { tenant_id: storefrontIdentity.tenantId, form_id: ids.form, questions_updated_at: 1_700_000_000_000, language: "en", answers };
+const fields = [{ id: ids.line, key: "message", type: { type: "text", value: "Hello" } }];
+const recordParams = { tenant_id: storefrontIdentity.tenantId, collection_id: ids.form, fields, language: "en" };
 
 function browser(context) {
   const storage = new MemoryStorage();
@@ -43,66 +42,72 @@ function clientApi(createId) {
   return createClient({ ...idFactories, createId, apiUrl, sessionStorage: visitorStorage() });
 }
 
-function submissionBody(call) {
-  return JSON.parse(call.body.get("submission"));
-}
-
-function submission(id, overrides = {}) {
-  return { id, form_id: ids.form, language: "en", answers, stage_id: ids.otherLine, created_at: 1, updated_at: 1, ...overrides };
+function createdRecord(id, overrides = {}) {
+  return {
+    id,
+    tenant_id: storefrontIdentity.tenantId,
+    collection_id: ids.form,
+    key: { type: "none" },
+    fields,
+    status: { type: "active" },
+    created_at: 1,
+    updated_at: 1,
+    ...overrides,
+  };
 }
 
 function pendingKeys(storage) {
   return [...storage.values.keys()].filter((key) => key.startsWith("arky:pending-create:v1:"));
 }
 
-test("forms.submit without an id keeps the factory id until a definite answer", async (context) => {
+test("content.record.create without an id keeps the factory id until a definite answer", async (context) => {
   const storage = browser(context);
   let answer = "lost";
   const calls = recordFetch(context, (call) => {
     if (answer === "lost") throw new TypeError("Lost response");
     if (answer === "refused") return errorResponse(409, "GENERAL.CONFLICT", "Refused");
-    return submission(submissionBody(call).id);
+    return createdRecord(call.body.id);
   });
   const client = clientApi(idSequence(factoryId(1), factoryId(2), factoryId(3)));
 
-  await assert.rejects(client.forms.submit(formParams), /Lost response/);
+  await assert.rejects(client.content.record.create(recordParams), /Lost response/);
   assert.equal(pendingKeys(storage).length, 1);
   answer = "ok";
-  assert.equal((await client.forms.submit(formParams)).id, factoryId(1));
+  assert.equal((await client.content.record.create(recordParams)).id, factoryId(1));
   assert.deepEqual(pendingKeys(storage), []);
 
   answer = "refused";
-  await assert.rejects(client.forms.submit(formParams), /Refused/);
+  await assert.rejects(client.content.record.create(recordParams), /Refused/);
   assert.deepEqual(pendingKeys(storage), []);
   answer = "ok";
-  await client.forms.submit(formParams);
+  await client.content.record.create(recordParams);
 
-  assert.deepEqual(calls.map((call) => submissionBody(call).id), [factoryId(1), factoryId(1), factoryId(2), factoryId(3)]);
-  assert.ok(calls.every((call) => call.path === `${clientBase}/forms/${ids.form}/submissions`));
+  assert.deepEqual(calls.map((call) => call.body.id), [factoryId(1), factoryId(1), factoryId(2), factoryId(3)]);
+  assert.ok(calls.every((call) => call.path === `${clientBase}/records`));
   assert.equal(JSON.stringify([...storage.values.values()]).includes("Hello"), false);
 });
 
-test("a changed form submission is a new request, and a wrong answer keeps the pending id", async (context) => {
+test("a changed record create is a new request, and a wrong answer keeps the pending id", async (context) => {
   const storage = browser(context);
   let answerId = null;
-  const calls = recordFetch(context, (call) => submission(answerId ?? submissionBody(call).id));
+  const calls = recordFetch(context, (call) => createdRecord(answerId ?? call.body.id));
   const client = clientApi(idSequence(factoryId(1), factoryId(2)));
   answerId = ids.submission;
-  await assert.rejects(client.forms.submit(formParams), /names another record/);
+  await assert.rejects(client.content.record.create(recordParams), /names another record/);
   assert.equal(pendingKeys(storage).length, 1);
   answerId = null;
-  const changed = { ...formParams, answers: [{ ...answers[0], value: "Hello again" }] };
-  assert.equal((await client.forms.submit(changed)).id, factoryId(2));
-  assert.deepEqual(calls.map((call) => submissionBody(call).id), [factoryId(1), factoryId(2)]);
+  const changed = { ...recordParams, fields: [{ id: ids.line, key: "message", type: { type: "text", value: "Hello again" } }] };
+  assert.equal((await client.content.record.create(changed)).id, factoryId(2));
+  assert.deepEqual(calls.map((call) => call.body.id), [factoryId(1), factoryId(2)]);
   assert.deepEqual(pendingKeys(storage), []);
 });
 
-test("an explicit form id is sent as is, and a factory id needs browser storage", async (context) => {
-  const calls = recordFetch(context, (call) => submission(submissionBody(call).id));
+test("an explicit record id is sent as is, and a factory id needs browser storage", async (context) => {
+  const calls = recordFetch(context, (call) => createdRecord(call.body.id));
   const client = clientApi(idSequence());
-  assert.equal((await client.forms.submit({ ...formParams, id: ids.submission })).id, ids.submission);
-  await assert.rejects(client.forms.submit(formParams), /Cannot safely start form submission/);
-  await assert.rejects(client.forms.submit({ ...formParams, id: "form-1" }), TypeError);
+  assert.equal((await client.content.record.create({ ...recordParams, id: ids.submission })).id, ids.submission);
+  await assert.rejects(client.content.record.create(recordParams), /Cannot safely start content record/);
+  await assert.rejects(client.content.record.create({ ...recordParams, id: "record-1" }), TypeError);
   assert.equal(calls.length, 1);
 });
 
@@ -110,8 +115,8 @@ test("a storage failure is a DurableRequestError with code storage, recognised w
   const calls = recordFetch(context, () => {
     throw new Error("Nothing may be sent");
   });
-  const error = await clientApi(idSequence()).forms.submit(formParams).catch((caught) => caught);
-  assert.match(error.message, /Cannot safely start form submission/);
+  const error = await clientApi(idSequence()).content.record.create(recordParams).catch((caught) => caught);
+  assert.match(error.message, /Cannot safely start content record/);
   assert.equal(error.name, "DurableRequestError");
   assert.equal(error.code, "storage");
   assert.ok(error instanceof DurableRequestError);
@@ -127,20 +132,13 @@ test("a storage failure is a DurableRequestError with code storage, recognised w
   assert.equal(calls.length, 0);
 });
 
-test("no_storefront_request_carries_a_bot_check_token", async (context) => {
+test("store.content.record.create generates a factory id when none is provided and preserves non-challenge fields", async (context) => {
   browser(context);
-  const form = {
-    id: ids.form,
-    key: "contact",
-    questions_updated_at: 1_700_000_000_000,
-    questions: [{ id: ids.line, key: "message", required: true, label: { type: "hidden" }, type: "text", min_length: null, max_length: null, pattern: null }],
-  };
-  const calls = recordFetch(context, (call) => submission(submissionBody(call).id));
+  const calls = recordFetch(context, (call) => createdRecord(call.body.id));
   const store = initialize(storefrontIdentity, { ...idFactories, createId: idSequence(factoryId(7)), apiUrl, locale: "en", sessionStorage: visitorStorage() });
-  const result = await store.forms.submit({ form, values: { message: "Hello" }, language: "en", bot_check_token: "removed-field" });
+  const result = await store.content.record.create({ collection_id: ids.form, fields, language: "en" });
   assert.equal(result.id, factoryId(7));
-  assert.equal(submissionBody(calls[0]).questions_updated_at, form.questions_updated_at);
-  assert.equal("bot_check_token" in submissionBody(calls[0]), false);
+  assert.deepEqual(calls[0].body, { id: factoryId(7), collection_id: ids.form, fields, language: "en" });
 });
 
 test("support start and send reuse their factory ids after a lost answer", async (context) => {
@@ -153,7 +151,7 @@ test("support start and send reuse their factory ids after a lost answer", async
       lose = false;
       throw new TypeError("Lost response");
     }
-    const conversation = { id: conversationId, inbox_id: factoryId(3), type: { type: "chat", language: "en", subject: "" }, state: "waiting_for_tenant", next_message_sequence: 2, user_read: { type: "unread" }, created_at: 1, updated_at: 1 };
+    const conversation = { id: conversationId, inbox_id: factoryId(3), type: { type: "chat", language: "en" }, subject: "", state: { type: "waiting_for_tenant" }, next_message_sequence: 2, identity_read: { type: "unread" }, created_at: 1, updated_at: 1 };
     if (call.path === `${clientBase}/conversations`) return { conversation, messages: [] };
     return {
       conversation,
@@ -247,87 +245,20 @@ test("a checkout without ids takes them from the factories, keeps them, and bloc
   await assert.rejects(client.commerce.cart.checkout({ ...scopedDraft, order_id: orderId }), /both its order_id and order_token/);
 });
 
-test("a kept form submission keeps its answers for a reload, refuses a different one, and sends the same id again", async (context) => {
+test("a challenge token goes with the record create but is no part of the pending request, so a fresh token resends the same id", async (context) => {
   const storage = browser(context);
   let answer = "lost";
   const calls = recordFetch(context, (call) => {
     if (answer === "lost") throw new TypeError("Lost response");
-    return submission(submissionBody(call).id);
-  });
-  const client = clientApi(idSequence(factoryId(1)));
-  const kept = await client.forms.retainSubmission(formParams);
-  assert.equal(kept.id, factoryId(1));
-  await assert.rejects(client.forms.recoverSubmission({ tenant_id: storefrontIdentity.tenantId, form_id: ids.form }), /Lost response/);
-
-  const reloaded = clientApi(idSequence());
-  const pending = await reloaded.forms.pendingSubmission({ tenant_id: storefrontIdentity.tenantId, form_id: ids.form });
-  assert.deepEqual(pending, { id: factoryId(1), form_id: ids.form, questions_updated_at: 1_700_000_000_000, language: "en", answers });
-  assert.deepEqual(formValuesFromAnswers(pending.answers), { message: "Hello" });
-  assert.deepEqual(await reloaded.forms.retainSubmission(formParams), pending);
-  await assert.rejects(
-    reloaded.forms.retainSubmission({ ...formParams, answers: [{ ...answers[0], value: "Changed" }] }),
-    (error) => error instanceof DurableRequestError && error.code === "pending",
-  );
-  await assert.rejects(reloaded.forms.retainSubmission({ ...formParams, answers: [{ type: "file", question_id: ids.line, key: "file", files: [] }] }), TypeError);
-
-  answer = "ok";
-  assert.equal((await reloaded.forms.recoverSubmission({ tenant_id: storefrontIdentity.tenantId, form_id: ids.form })).id, factoryId(1));
-  assert.equal(await reloaded.forms.pendingSubmission({ tenant_id: storefrontIdentity.tenantId, form_id: ids.form }), null);
-  assert.equal(await reloaded.forms.recoverSubmission({ tenant_id: storefrontIdentity.tenantId, form_id: ids.form }), null);
-  assert.deepEqual(calls.map((call) => [submissionBody(call).id, submissionBody(call).challenge_token]), [
-    [factoryId(1), undefined],
-    [factoryId(1), undefined],
-  ]);
-  assert.deepEqual(pendingKeys(storage), []);
-});
-
-test("a kept form submission refused by the Server is dropped, so the form can be sent again", async (context) => {
-  browser(context);
-  recordFetch(context, () => errorResponse(409, "FORM_SUBMISSION.FORM_CHANGED", "The form changed; reload it"));
-  const client = clientApi(idSequence(factoryId(1)));
-  await client.forms.retainSubmission(formParams);
-  await assert.rejects(client.forms.recoverSubmission({ tenant_id: storefrontIdentity.tenantId, form_id: ids.form }), (error) => error.code === "FORM_SUBMISSION.FORM_CHANGED");
-  assert.equal(await client.forms.pendingSubmission({ tenant_id: storefrontIdentity.tenantId, form_id: ids.form }), null);
-});
-
-test("a kept form submission refused for its challenge stays kept, and goes again under its id with the next challenge token", async (context) => {
-  const storage = browser(context);
-  const refusals = [
-    errorResponse(400, "FORM_SUBMISSION.CHALLENGE_REQUIRED", "This form asks for a passed challenge"),
-    errorResponse(403, "FORM_SUBMISSION.CHALLENGE_REFUSED", "The challenge was not passed"),
-  ];
-  const calls = recordFetch(context, (call) => refusals.shift() ?? submission(submissionBody(call).id));
-  const client = clientApi(idSequence(factoryId(1)));
-  const kept = await client.forms.retainSubmission(formParams);
-  await assert.rejects(client.forms.recoverSubmission({ tenant_id: storefrontIdentity.tenantId, form_id: ids.form }), (error) => error.statusCode === 400 && error.code === "FORM_SUBMISSION.CHALLENGE_REQUIRED");
-  assert.deepEqual(await client.forms.pendingSubmission({ tenant_id: storefrontIdentity.tenantId, form_id: ids.form }), kept);
-  await assert.rejects(client.forms.recoverSubmission({ tenant_id: storefrontIdentity.tenantId, form_id: ids.form, challenge_token: "spent-token" }), (error) => error.statusCode === 403 && error.code === "FORM_SUBMISSION.CHALLENGE_REFUSED");
-  assert.deepEqual(await client.forms.pendingSubmission({ tenant_id: storefrontIdentity.tenantId, form_id: ids.form }), kept);
-  assert.equal(JSON.stringify([...storage.values.values()]).includes("spent-token"), false);
-  assert.equal((await client.forms.recoverSubmission({ tenant_id: storefrontIdentity.tenantId, form_id: ids.form, challenge_token: "fresh-token" })).id, factoryId(1));
-  assert.equal(await client.forms.pendingSubmission({ tenant_id: storefrontIdentity.tenantId, form_id: ids.form }), null);
-  assert.deepEqual(calls.map((call) => [submissionBody(call).id, submissionBody(call).challenge_token]), [
-    [factoryId(1), undefined],
-    [factoryId(1), "spent-token"],
-    [factoryId(1), "fresh-token"],
-  ]);
-  assert.deepEqual(pendingKeys(storage), []);
-});
-
-test("a challenge token goes with the submission but is no part of the pending request, so a fresh token resends the same id", async (context) => {
-  const storage = browser(context);
-  let answer = "lost";
-  const calls = recordFetch(context, (call) => {
-    if (answer === "lost") throw new TypeError("Lost response");
-    return submission(submissionBody(call).id);
+    return createdRecord(call.body.id);
   });
   const client = clientApi(idSequence(factoryId(1), factoryId(2)));
-  await assert.rejects(client.forms.submit({ ...formParams, challenge_token: "token-1" }), /Lost response/);
+  await assert.rejects(client.content.record.create({ ...recordParams, challenge_token: "token-1" }), /Lost response/);
   assert.equal(pendingKeys(storage).length, 1);
   assert.equal(JSON.stringify([...storage.values.values()]).includes("token-1"), false);
   answer = "ok";
-  assert.equal((await client.forms.submit({ ...formParams, challenge_token: "token-2" })).id, factoryId(1));
-  assert.deepEqual(calls.map((call) => [submissionBody(call).id, submissionBody(call).challenge_token]), [
+  assert.equal((await client.content.record.create({ ...recordParams, challenge_token: "token-2" })).id, factoryId(1));
+  assert.deepEqual(calls.map((call) => [call.body.id, call.body.challenge_token]), [
     [factoryId(1), "token-1"],
     [factoryId(1), "token-2"],
   ]);

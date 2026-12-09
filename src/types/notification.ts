@@ -204,7 +204,7 @@ export type PushNoticeType =
   | "order_booking_item_reminder"
   | "package_member_action_required"
   | "conversation_message"
-  | "entry_shared";
+  | "record_shared";
 
 export type WebhookUnacknowledgedReason =
   | { type: "webhook_unavailable" }
@@ -345,8 +345,6 @@ export type MessageCollections = { type: "all" } | { type: "ids"; collection_ids
 
 export type MessageKeys = { type: "all" } | { type: "keys"; keys: string[] };
 
-export type MessageForms = { type: "all" } | { type: "ids"; form_ids: string[] };
-
 export type MessageRuleType =
   | { type: "identity_code_email"; email: MessageRuleEmail }
   | { type: "identity_code_phone"; content: Record<string, PhoneContent> }
@@ -418,21 +416,18 @@ export type MessageRuleType =
       type: "order_booking_item_reminder_email";
       before: Duration;
       services: MessageServices;
-      inbox_id: string;
       email: MessageRuleEmail;
     }
   | {
       type: "order_booking_item_reminder_phone";
       before: Duration;
       services: MessageServices;
-      inbox_id: string;
       content: Record<string, PhoneContent>;
     }
   | {
       type: "order_booking_item_reminder_push";
       before: Duration;
       services: MessageServices;
-      inbox_id: string;
       app_keys: string[];
       content: Record<string, PushContent>;
     }
@@ -584,23 +579,17 @@ export type MessageRuleType =
       app_keys: string[];
       content: Record<string, PushContent>;
     }
+  | { type: "record_shared_email"; email: MessageRuleEmail }
+  | { type: "record_shared_phone"; content: Record<string, PhoneContent> }
+  | { type: "record_shared_push"; app_keys: string[]; content: Record<string, PushContent> }
+  | { type: "record_created_email"; collection_id: string; email_field_key: string; email: MessageRuleEmail }
   | {
-      type: "entry_created_alert_email";
-      collections: MessageCollections;
+      type: "record_created_alert_email";
+      collection_id: string;
       recipients: AlertEmailRecipient[];
       email: MessageRuleEmail;
     }
-  | { type: "entry_shared_email"; email: MessageRuleEmail }
-  | { type: "entry_shared_phone"; content: Record<string, PhoneContent> }
-  | { type: "entry_shared_push"; app_keys: string[]; content: Record<string, PushContent> }
-  | { type: "form_submission_created_email"; form_id: string; email: MessageRuleEmail }
-  | {
-      type: "form_submission_created_alert_email";
-      form_id: string;
-      recipients: AlertEmailRecipient[];
-      email: MessageRuleEmail;
-    }
-  | { type: "form_submission_stage_changed_email"; form_id: string; email: MessageRuleEmail }
+  | { type: "record_updated_email"; collection_id: string; watched_field_key: string | null; email: MessageRuleEmail }
   | {
       type: "daily_overview_alert_email";
       at: Duration;
@@ -675,7 +664,6 @@ export type MessageRuleRefusalCode =
   | "MESSAGE_RULE.NOT_ACTIVE"
   | "MESSAGE_RULE.ORDER_CREATED_MISSING"
   | "MESSAGE_RULE.PHONE_CHANNELS_NONE"
-  | "MESSAGE_RULE.REMINDER_INBOX_ELSEWHERE"
   | "MESSAGE_RULE.REMINDER_MISSING"
   | "MESSAGE_RULE.TENANT_CLOSING"
   | "MESSAGE_RULE.TYPE_CHANGED"

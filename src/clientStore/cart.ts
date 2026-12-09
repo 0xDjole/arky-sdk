@@ -116,7 +116,7 @@ function addOnInputs(addOns: readonly CartBookingLineAddOn[]): CartBookingLineAd
   return addOns.map((addOn) => ({
     add_on_id: addOn.add_on_id,
     resource: addOn.resource.type === "resource" ? { type: "resource", booking_resource_id: addOn.resource.booking_resource_id } : { type: "any" },
-    form_submission_id: addOn.form_submission_id,
+    record_id: addOn.record_id,
     add_ons: addOnInputs(addOn.add_ons),
   }));
 }
@@ -137,7 +137,7 @@ function cartLineInput(line: ClientCartLineItem): CartLineItemInput {
         id: line.id,
         variant_id: line.variant_id,
         quantity: line.quantity,
-        form_submission_id: line.form_submission_id,
+        record_id: line.record_id,
         price: line.price,
       };
     case "booking":
@@ -150,7 +150,7 @@ function cartLineInput(line: ClientCartLineItem): CartLineItemInput {
         requested_interval: { from: line.requested_interval.from, to: line.requested_interval.to },
         add_ons: addOnInputs(line.add_ons),
         capacity_units: line.capacity_units,
-        form_submission_id: line.form_submission_id,
+        record_id: line.record_id,
         price: line.price,
         session: copyBookingLineSession(line.session),
       };

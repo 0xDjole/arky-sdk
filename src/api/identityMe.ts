@@ -57,7 +57,7 @@ export const createOwnBookingResourceApi = (httpClient: HttpClient) => ({
       {
         id: requireId(params.id, "booking resource"),
         slugs: params.slugs,
-        blocks: params.blocks,
+        fields: params.fields,
         categories: params.categories,
         timezone: params.timezone,
         hours: params.hours,
@@ -73,7 +73,7 @@ export const createOwnBookingResourceApi = (httpClient: HttpClient) => ({
       {
         expected_updated_at: params.expected_updated_at,
         slugs: params.slugs,
-        blocks: params.blocks,
+        fields: params.fields,
         categories: params.categories,
         timezone: params.timezone,
         hours: params.hours,

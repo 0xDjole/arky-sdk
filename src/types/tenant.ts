@@ -2,7 +2,7 @@ import type { CalendarDate, CalendarMonth, EpochMilliseconds } from "./time";
 import type { Currency, PostalAddressInput, SortDirection, TaxMode, When } from "./common";
 import type { TenantFulfillmentRouting } from "./fulfillment";
 import type { TenantInvoicing, TenantSellerState } from "./invoice";
-import type { CategoryEntry } from "./content";
+import type { CategoryAssignment } from "./content";
 
 export type TenantDomainStatus =
   | { type: "pending"; txt_token: string }
@@ -50,7 +50,7 @@ export type TenantType =
       identity_id: string;
       status: StandardTenantStatus;
       domains: TenantDomain[];
-      categories: CategoryEntry[];
+      categories: CategoryAssignment[];
       seller: TenantSellerState;
       invoicing: TenantInvoicing;
       fulfillment: TenantFulfillmentRouting;
@@ -102,7 +102,7 @@ export type PlanLimit = { type: "unlimited" } | { type: "max"; count: number };
 
 export type FeatureType =
   | "collections"
-  | "entries"
+  | "records"
   | "booking_services"
   | "products"
   | "booking_resources"
@@ -111,7 +111,6 @@ export type FeatureType =
   | "team_seats"
   | "categories"
   | "email_and_phone_rules"
-  | "forms"
   | "webhooks"
   | "inboxes"
   | "agents"
@@ -121,8 +120,8 @@ export type FeatureType =
 
 export type MonthFeatureType =
   | "agent_seconds_month"
+  | "ai_spend_nanodollars_month"
   | "web_searches_month"
-  | "model_tokens_month"
   | "transcriptions_month"
   | "call_seconds_month"
   | "sms_month"
@@ -234,7 +233,7 @@ export interface UpdateTenantParams {
 export interface SetStandardTenantCategoriesParams {
   tenant_id: string;
   expected_updated_at: EpochMilliseconds;
-  categories: CategoryEntry[];
+  categories: CategoryAssignment[];
 }
 
 export interface ArchiveTenantParams {
@@ -268,9 +267,12 @@ export interface StandardTenantCounts {
 export interface StandardTenantUsage {
   month: CalendarMonth;
   agent_seconds: number;
+  ai_spend_nanodollars: number;
   web_searches: number;
   model_input_tokens: number;
+  model_cached_input_tokens: number;
   model_output_tokens: number;
+  embedding_tokens: number;
   transcriptions: number;
   call_seconds: number;
   sms: number;
@@ -296,9 +298,12 @@ export interface FindStandardTenantsParams {
 
 export type StandardTenantUsageField =
   | "agent_seconds"
+  | "ai_spend_nanodollars"
   | "web_searches"
   | "model_input_tokens"
+  | "model_cached_input_tokens"
   | "model_output_tokens"
+  | "embedding_tokens"
   | "transcriptions"
   | "call_seconds"
   | "sms"
@@ -348,9 +353,12 @@ export interface StandardTenantMonthUsage {
   emails_by_login: UsageByLogin;
   call_seconds_by_login: UsageByLogin;
   agent_seconds_by_login: UsageByLogin;
+  ai_spend_nanodollars_by_login: UsageByLogin;
   web_searches_by_login: UsageByLogin;
   model_input_tokens_by_login: UsageByLogin;
+  model_cached_input_tokens_by_login: UsageByLogin;
   model_output_tokens_by_login: UsageByLogin;
+  embedding_tokens_by_login: UsageByLogin;
   transcriptions_by_login: UsageByLogin;
   day: CalendarDate;
   phone_messages_day: number;

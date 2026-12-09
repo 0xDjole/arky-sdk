@@ -1,7 +1,7 @@
 import type { CalendarDate, Duration, EpochMilliseconds } from "./time";
-import type { Block, BlockQuery } from "./block";
+import type { Field, FieldQuery } from "./field";
 import type { CompanyPartyQuery, PaginatedResponse, SortDirection } from "./common";
-import type { CategoryEntry, CategoryQuery, PrivateMediaContent } from "./content";
+import type { CategoryAssignment, CategoryQuery, MediaContent } from "./content";
 import type { CategoryCondition } from "./permission";
 import type { ClientPrice, PackageContext, PackageItemPriceInput, PackageReadOptions } from "./package";
 import type { DocumentItem } from "./invoice";
@@ -21,9 +21,9 @@ export interface Product {
   tenant_id: string;
   key: string;
   slugs: Record<string, string>;
-  blocks: Block[];
-  categories: CategoryEntry[];
-  form_id: string | null;
+  fields: Field[];
+  categories: CategoryAssignment[];
+  collection_id: string | null;
   status: ProductStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -32,7 +32,7 @@ export interface Product {
 export interface ProductReference {
   id: string;
   key: string;
-  blocks: Block[];
+  fields: Field[];
 }
 
 export interface InventoryRequirement {
@@ -69,7 +69,7 @@ export interface ProductVariant {
   tenant_id: string;
   product_id: string;
   sku: string | null;
-  blocks: Block[];
+  fields: Field[];
   fulfillment: ProductFulfillment;
   tax_category_id: string;
   document_item: DocumentItem;
@@ -93,8 +93,8 @@ export interface BookingService {
   tenant_id: string;
   key: string;
   slugs: Record<string, string>;
-  blocks: Block[];
-  categories: CategoryEntry[];
+  fields: Field[];
+  categories: CategoryAssignment[];
   status: BookingServiceStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -103,7 +103,7 @@ export interface BookingService {
   booking_window: BookingWindow;
   self_changes: BookingSelfChanges;
   conditions: CategoryCondition[];
-  form_id: string | null;
+  collection_id: string | null;
   tax_category_id: string;
   document_item: DocumentItem;
   access: PermissionAction;
@@ -245,8 +245,8 @@ export interface BookingResource {
   key: string;
   slugs: Record<string, string>;
   status: BookingResourceStatus;
-  blocks: Block[];
-  categories: CategoryEntry[];
+  fields: Field[];
+  categories: CategoryAssignment[];
   timezone: string;
   capacity: number;
   hours: BookingResourceHours;
@@ -260,7 +260,7 @@ export interface BookingResource {
 export interface ProductVariantFile {
   id: string;
   file_name: string;
-  content: PrivateMediaContent;
+  content: MediaContent;
   created_at: EpochMilliseconds;
 }
 
@@ -279,9 +279,9 @@ export interface ClientProduct {
   id: string;
   key: string;
   slugs: Record<string, string>;
-  blocks: Block[];
-  categories: CategoryEntry[];
-  form_id: string | null;
+  fields: Field[];
+  categories: CategoryAssignment[];
+  collection_id: string | null;
   package_item_id: string;
 }
 
@@ -296,7 +296,7 @@ export interface ClientProductVariant {
   sku: string | null;
   barcode: string | null;
   position: number;
-  blocks: Block[];
+  fields: Field[];
   fulfillment: ClientVariantFulfillment;
   in_stock: boolean;
   status: ProductVariantStatus;
@@ -309,8 +309,8 @@ export interface ClientBookingService {
   tenant_id: string;
   key: string;
   slugs: Record<string, string>;
-  blocks: Block[];
-  categories: CategoryEntry[];
+  fields: Field[];
+  categories: CategoryAssignment[];
   status: BookingServiceStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -319,7 +319,7 @@ export interface ClientBookingService {
   booking_window: BookingWindow;
   self_changes: BookingSelfChanges;
   conditions: CategoryCondition[];
-  form_id: string | null;
+  collection_id: string | null;
   tax_category_id: string;
   document_item: DocumentItem;
   package_item_id: string;
@@ -332,8 +332,8 @@ export interface ClientBookingResource {
   key: string;
   slugs: Record<string, string>;
   status: BookingResourceStatus;
-  blocks: Block[];
-  categories: CategoryEntry[];
+  fields: Field[];
+  categories: CategoryAssignment[];
   timezone: string;
   capacity: number;
   hours: BookingResourceHours;
@@ -357,7 +357,7 @@ export interface BookingResourceAvailability {
   tenant_location_id: string;
   booking_resource_id: string;
   resource_key: string;
-  resource_blocks: Block[];
+  resource_fields: Field[];
   timezone: string;
   days: DaySlots[];
 }
@@ -400,8 +400,8 @@ export interface FindProductsParams {
   ids?: string[];
   query?: string;
   category_query?: CategoryQuery[];
-  filters?: BlockQuery[];
-  variant_filters?: BlockQuery[];
+  filters?: FieldQuery[];
+  variant_filters?: FieldQuery[];
   status?: ProductStatus["type"];
   sort_field?: "key" | "created_at" | "updated_at" | "status";
   sort_direction?: SortDirection;
@@ -426,16 +426,16 @@ export interface CreateProductParams {
   id: string;
   key: string;
   slugs: Record<string, string>;
-  blocks: Block[];
-  categories: CategoryEntry[];
-  form_id?: string | null;
+  fields: Field[];
+  categories: CategoryAssignment[];
+  collection_id?: string | null;
   status?: ProductEditableStatus;
 }
 
 export interface ImportProductVariant {
   id: string;
   sku: string | null;
-  blocks: Block[];
+  fields: Field[];
   fulfillment: ProductFulfillment;
   tax_category_id: string;
   document_item: DocumentItem;
@@ -460,8 +460,8 @@ export interface ImportProductRow {
   id: string;
   key?: string;
   slugs?: Record<string, string>;
-  blocks?: Block[];
-  categories?: CategoryEntry[];
+  fields?: Field[];
+  categories?: CategoryAssignment[];
   status?: ProductEditableStatus;
   variants?: ImportProductVariant[];
   prices?: ImportProductItem[];
@@ -497,9 +497,9 @@ export interface UpdateProductParams {
   expected_updated_at: EpochMilliseconds;
   key?: string;
   slugs?: Record<string, string>;
-  blocks?: Block[];
-  categories?: CategoryEntry[];
-  form_id?: string | null;
+  fields?: Field[];
+  categories?: CategoryAssignment[];
+  collection_id?: string | null;
   status?: ProductEditableStatus;
 }
 
@@ -514,7 +514,7 @@ export interface CreateProductVariantParams {
   id: string;
   product_id: string;
   sku: string | null;
-  blocks: Block[];
+  fields: Field[];
   fulfillment: ProductFulfillment;
   tax_category_id: string;
   document_item: DocumentItem;
@@ -528,7 +528,7 @@ export interface UpdateProductVariantParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   sku: string | null;
-  blocks: Block[];
+  fields: Field[];
   fulfillment: ProductFulfillment;
   tax_category_id: string;
   document_item: DocumentItem;
@@ -608,15 +608,15 @@ export interface CreateBookingServiceParams {
   id: string;
   key: string;
   slugs: Record<string, string>;
-  blocks: Block[];
-  categories: CategoryEntry[];
+  fields: Field[];
+  categories: CategoryAssignment[];
   status?: BookingServiceEditableStatus;
   length: Duration;
   slot_interval: Duration;
   booking_window: BookingWindow;
   self_changes: BookingSelfChanges;
   conditions?: CategoryCondition[];
-  form_id?: string | null;
+  collection_id?: string | null;
   tax_category_id: string;
   document_item: DocumentItem;
 }
@@ -627,15 +627,15 @@ export interface UpdateBookingServiceParams {
   expected_updated_at: EpochMilliseconds;
   key?: string;
   slugs?: Record<string, string>;
-  blocks?: Block[];
-  categories?: CategoryEntry[];
+  fields?: Field[];
+  categories?: CategoryAssignment[];
   status?: BookingServiceEditableStatus;
   length?: Duration;
   slot_interval?: Duration;
   booking_window?: BookingWindow;
   self_changes?: BookingSelfChanges;
   conditions?: CategoryCondition[];
-  form_id?: string | null;
+  collection_id?: string | null;
   tax_category_id?: string;
   document_item?: DocumentItem;
 }
@@ -677,8 +677,8 @@ export interface CreateBookingResourceParams {
   hours?: BookingResourceHours;
   key: string;
   slugs: Record<string, string>;
-  blocks: Block[];
-  categories: CategoryEntry[];
+  fields: Field[];
+  categories: CategoryAssignment[];
   timezone: string;
   capacity: number;
   status?: BookingResourceEditableStatus;
@@ -691,8 +691,8 @@ export interface UpdateBookingResourceParams {
   expected_updated_at: EpochMilliseconds;
   key?: string;
   slugs?: Record<string, string>;
-  blocks?: Block[];
-  categories?: CategoryEntry[];
+  fields?: Field[];
+  categories?: CategoryAssignment[];
   timezone?: string;
   capacity?: number;
   status?: BookingResourceEditableStatus;
@@ -724,8 +724,8 @@ export interface FindParentBookingResourcesParams {
 export interface CreateOwnBookingResourceParams {
   id: string;
   slugs?: Record<string, string>;
-  blocks?: Block[];
-  categories?: CategoryEntry[];
+  fields?: Field[];
+  categories?: CategoryAssignment[];
   timezone: string;
   hours?: BookingResourceHours;
   time_off?: BookingTimeOff[];
@@ -734,8 +734,8 @@ export interface CreateOwnBookingResourceParams {
 export interface UpdateOwnBookingResourceParams {
   expected_updated_at: EpochMilliseconds;
   slugs?: Record<string, string>;
-  blocks?: Block[];
-  categories?: CategoryEntry[];
+  fields?: Field[];
+  categories?: CategoryAssignment[];
   timezone?: string;
   hours?: BookingResourceHours;
   time_off?: BookingTimeOff[];
@@ -828,9 +828,9 @@ export interface FindAllBookingServicesParams {
   cursor?: string | null;
 }
 
-export interface FindBlockTargetBookingServicesParams {
+export interface FindFieldTargetBookingServicesParams {
   tenant_id: string;
-  block_target_id: string;
+  field_target_id: string;
   limit?: number;
   cursor?: string | null;
 }

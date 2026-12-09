@@ -6,9 +6,9 @@ export const ARKY_METHOD_TYPES = {
   "companies.location.reviewTaxRegistration": "write",
   "companies.reviewTaxRegistration": "write",
   "content.load": "read",
-  "content.loadEntries": "read",
-  "content.entry.fileLink": "read",
-  "content.entry.share": "write",
+  "content.loadRecords": "read",
+  "content.record.fileLink": "read",
+  "content.record.share": "write",
   "delegates.handoverChannel": "write",
   "identities.export": "read",
   "identities.previewImport": "read",
@@ -28,7 +28,6 @@ export const ARKY_METHOD_TYPES = {
   "commerce.packageMember.reviewMinimum": "read",
   "commerce.packageMember.reviewSwitch": "read",
   "commerce.packageMember.reviewTerms": "read",
-  "forms.pendingSubmission": "read",
   "media.speak": "write",
   "network.bookingResources.search": "read",
   "network.bookingServices.search": "read",
@@ -39,6 +38,7 @@ export const ARKY_METHOD_TYPES = {
   "tenant.delegates.handoverChannel": "write",
   "tenant.provider.checkResendSetup": "read",
   "tenant.provider.checkStripeSetup": "read",
+  "tenant.simulator.calls.simulateTurn": "write",
   "tenant.standardTenants.search": "read",
 } as const satisfies Readonly<Record<string, ArkyMethodType>>;
 

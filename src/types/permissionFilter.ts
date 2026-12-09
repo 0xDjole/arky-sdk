@@ -69,17 +69,8 @@ export type PermissionCollectionFilter =
   | { type: "number"; key: string; operation: PermissionFilterOperation; value: number }
   | { type: "boolean"; key: string; value: boolean }
   | { type: "own"; key: string }
-  | { type: "identity"; key: string; filter: PermissionIdentityFilter };
-
-export type PermissionFormFilter =
-  | { type: "ids"; form_ids: string[] }
-  | { type: "keys"; keys: string[] }
-  | { type: "on_resources"; booking_resource_ids: string[] }
-  | { type: "identity"; filter: PermissionIdentityFilter };
-
-export type PermissionSubmitFormFilter =
-  | { type: "ids"; form_ids: string[] }
-  | { type: "keys"; keys: string[] };
+  | { type: "identity"; key: string; filter: PermissionIdentityFilter }
+  | { type: "booking_resource"; key: string; booking_resource_ids: string[] };
 
 export type PermissionConversationFilter =
   | { type: "in_inboxes"; inbox_ids: string[] }
@@ -91,5 +82,5 @@ export type PermissionStartConversationFilter =
   | { type: "keys"; keys: string[] };
 
 export type PermissionCallFilter =
-  | { type: "on_phone_numbers"; phone_number_ids: string[] }
+  | { type: "on_providers"; provider_ids: string[] }
   | { type: "identity"; filter: PermissionIdentityFilter };

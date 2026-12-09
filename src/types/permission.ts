@@ -7,14 +7,12 @@ import type {
   PermissionCollectionFilter,
   PermissionConversationFilter,
   PermissionDelegateGrantFilter,
-  PermissionFormFilter,
   PermissionIdentityFilter,
   PermissionParentDelegateGrantFilter,
   PermissionParentIdentityFilter,
   PermissionRoleFilter,
   PermissionStandardTenantRoleFilter,
   PermissionStartConversationFilter,
-  PermissionSubmitFormFilter,
   PermissionTenantLocationFilter,
 } from "./permissionFilter";
 
@@ -39,9 +37,9 @@ export type CheckoutMode =
 
 export type CheckoutModeTypeName = CheckoutMode["type"];
 
-export type SubmitFormMode = { type: "instant" } | { type: "challenge"; provider_id: string };
+export type CreateRecordMode = { type: "instant" } | { type: "challenge"; provider_id: string };
 
-export type SubmitFormModeTypeName = SubmitFormMode["type"];
+export type CreateRecordModeTypeName = CreateRecordMode["type"];
 
 export type RolePermission =
   | { type: "admin" }
@@ -66,8 +64,7 @@ export type RolePermission =
   | { type: "role_grants"; action: PermissionAction; filters: PermissionRoleFilter[] }
   | { type: "delegates"; action: PermissionAction; filters: PermissionDelegateGrantFilter[] }
   | { type: "collections"; action: PermissionAction; filters: PermissionCollectionFilter[] }
-  | { type: "forms"; action: PermissionAction; filters: PermissionFormFilter[] }
-  | { type: "submit_forms"; mode: SubmitFormMode; filters: PermissionSubmitFormFilter[] }
+  | { type: "create_records"; mode: CreateRecordMode; filters: PermissionCollectionFilter[] }
   | { type: "support" }
   | { type: "conversations"; action: PermissionAction; filters: PermissionConversationFilter[] }
   | { type: "start_conversations"; filters: PermissionStartConversationFilter[] }
@@ -104,11 +101,11 @@ export type RolePermissionTypeName = RolePermission["type"];
 export type CategoryCondition =
   | { type: "in_categories"; category_ids: string[] }
   | { type: "not_in_categories"; category_ids: string[] }
-  | { type: "field_present"; category_id: string; field_id: string }
-  | { type: "select_in"; category_id: string; field_id: string; option_keys: string[] }
-  | { type: "boolean_equals"; category_id: string; field_id: string; value: boolean }
-  | { type: "number_range"; category_id: string; field_id: string; min: number | null; max: number | null }
-  | { type: "date_years"; category_id: string; field_id: string; min: number | null; max: number | null };
+  | { type: "field_present"; category_id: string; key: string }
+  | { type: "select_in"; category_id: string; key: string; option_keys: string[] }
+  | { type: "boolean_equals"; category_id: string; key: string; value: boolean }
+  | { type: "number_range"; category_id: string; key: string; min: number | null; max: number | null }
+  | { type: "date_years"; category_id: string; key: string; min: number | null; max: number | null };
 
 export type RoleCondition =
   | { type: "phone" }

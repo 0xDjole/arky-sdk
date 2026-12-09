@@ -91,7 +91,7 @@ export const option: CreateCardPaymentOptionParams = {
   provider_id: "5b8c1e47-3d29-4a6f-9c15-7e0d2f4a8b31",
   id: "2e9d4b17-6a35-4c80-b1f2-8d7e3a5c9f04",
   key: "stripe",
-  blocks: [],
+  fields: [],
   status: "active",
   saved_card_terms: { en: "The Tenant's exact saved-card wording." },
 };

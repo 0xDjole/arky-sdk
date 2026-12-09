@@ -59,7 +59,7 @@ function bookingService() {
     tenant_id: ids.tenant,
     key: "apartment",
     slugs: { en: "apartment" },
-    blocks: [],
+    fields: [],
     categories: [],
     length: 79_200_000,
     slot_interval: 86_400_000,
@@ -78,7 +78,7 @@ function offeringChoice(bookingOfferingId = offeringId, priceId = ids.price) {
   return {
     price_id: priceId,
     sellable: { type: "booking_offering", booking_offering_id: bookingOfferingId },
-    content: { sku: null, blocks: [], basis: { type: "booking_option" }, placement: { type: "booking", locations: { type: "ids", tenant_location_ids: [locationId] }, resources: { type: "ids", booking_resource_ids: [resourceId] } } },
+    content: { sku: null, fields: [], basis: { type: "booking_option" }, placement: { type: "booking", locations: { type: "ids", tenant_location_ids: [locationId] }, resources: { type: "ids", booking_resource_ids: [resourceId] } } },
     price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: priceId, tax_mode: "inclusive", unit_price: { amount: 5000, currency: "eur" }, compare_at: null, priced_at: 1 },
   };
 }
@@ -89,7 +89,7 @@ function availabilityEntry({ bookingOfferingId = offeringId, bookingResourceId =
     tenant_location_id: locationId,
     booking_resource_id: bookingResourceId,
     resource_key: `resource-${bookingResourceId.slice(0, 8)}`,
-    resource_blocks: [{ id: `${bookingResourceId.slice(0, 8)}-name`, key: "name", type: "text", value: `Room ${bookingResourceId.slice(0, 4)}` }],
+    resource_fields: [{ id: `${bookingResourceId.slice(0, 8)}-name`, key: "name", type: { type: "text", value: `Room ${bookingResourceId.slice(0, 4)}` } }],
     timezone,
     days,
   };
@@ -120,7 +120,7 @@ function bookingLine(packageItemId, to) {
     requested_interval: { from: to - 60 * 60 * 1_000, to },
     add_ons: [],
     capacity_units: 1,
-    form_submission_id: null,
+    record_id: null,
     price: { package_id: ids.package, package_item_id: packageItemId, price_id: ids.price },
   };
 }
@@ -272,7 +272,7 @@ test("every offering is read, up to 20 a page, following the cursor while a page
   assert.deepEqual(state.booking_resources[1], {
     id: laterResourceId,
     key: `resource-${laterResourceId.slice(0, 8)}`,
-    blocks: [{ id: `${laterResourceId.slice(0, 8)}-name`, key: "name", type: "text", value: `Room ${laterResourceId.slice(0, 4)}` }],
+    fields: [{ id: `${laterResourceId.slice(0, 8)}-name`, key: "name", type: { type: "text", value: `Room ${laterResourceId.slice(0, 4)}` } }],
     timezone: "UTC",
   });
   assert.equal(calls.some((call) => call.path.startsWith("/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/booking-resources")), false, "the rows carry each resource's key and blocks, so no resource is read");

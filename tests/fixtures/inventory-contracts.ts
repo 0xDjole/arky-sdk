@@ -29,7 +29,7 @@ export type InventoryContracts = [
   True<"request_id" extends keyof InventoryMovement ? false : true>,
   True<Same<keyof Extract<InventoryMovementReason, { type: "dispatched" }>, "type">>,
   True<Same<Extract<InventoryMovementReason, { type: "dispatched" }>, { type: "dispatched" }>>,
-  True<Same<keyof Extract<InventoryMovementReason, { type: "written_off" }>, "type" | "actor" | "reason">>,
+  True<Same<keyof Extract<InventoryMovementReason, { type: "written_off" }>, "type" | "reason">>,
   True<"written_off" extends ManualInventoryMovementReason["type"] ? false : true>,
   True<Same<NonNullable<FindInventoryMovementsParams["sort_field"]>, "created_at">>,
   True<RequiredField<GetInventoryItemByKeyParams, "key">>,

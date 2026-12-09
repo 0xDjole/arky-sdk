@@ -1,5 +1,5 @@
 import type { BusinessDays, EpochMilliseconds } from "./time";
-import type { Block } from "./block";
+import type { Field } from "./field";
 import type { Schedule, SortDirection } from "./common";
 import type { DocumentItem } from "./invoice";
 
@@ -58,7 +58,7 @@ export interface ShippingMethod {
   id: string;
   tenant_id: string;
   key: string;
-  blocks: Block[];
+  fields: Field[];
   type: ShippingMethodType;
   tax: ShippingTax;
   document_item: DocumentItem;
@@ -112,7 +112,7 @@ export interface CreateShippingMethodParams {
   tenant_id: string;
   id: string;
   key: string;
-  blocks: Block[];
+  fields: Field[];
   type: ShippingMethodType;
   tax: ShippingTax;
   document_item: DocumentItem;
@@ -125,7 +125,7 @@ export interface UpdateShippingMethodParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
-  blocks?: Block[];
+  fields?: Field[];
   tax?: ShippingTax;
   document_item?: DocumentItem;
   rates?: ShippingRate[];

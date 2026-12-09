@@ -462,7 +462,7 @@ test("client money helpers preserve exact zero, need an explicit locale and reje
 test("SDK_VERSION equals the package version", async () => {
   const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   assert.equal(SDK_VERSION, packageJson.version);
-  assert.equal(SDK_VERSION, "0.27.0");
+  assert.equal(SDK_VERSION, "0.28.0");
 });
 
 test("recursive storefront declarations never degrade to any", async () => {

@@ -12,7 +12,6 @@ import type {
   OutgoingMessageTypeName,
   MessageRulePreview,
   FindOutgoingMessagesParams,
-  FormSubmission,
   GetMinimumProgressParams,
   CalendarMonth,
   MinimumProgress,
@@ -37,8 +36,6 @@ type Admin = ReturnType<typeof createAdmin>;
 type Shop = ReturnType<typeof createClient>;
 
 export type PartnerNotificationContracts = [
-  Assert<Equal<Awaited<ReturnType<Admin["forms"]["changeSubmissionStage"]>>, FormSubmission>>,
-  Assert<Missing<Admin["forms"], "processSubmission">>,
   Assert<Missing<Admin["notification"], "save" | "delivery" | "preview">>,
   Assert<Equal<Awaited<ReturnType<Admin["notification"]["messageRule"]["preview"]>>, MessageRulePreview>>,
   Assert<Equal<Awaited<ReturnType<Admin["notification"]["outgoingMessage"]["get"]>>, OutgoingMessage>>,

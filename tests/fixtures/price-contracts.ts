@@ -158,5 +158,5 @@ export type PriceContracts = [
   True<Same<CartBookingLineItemInput["price"], PackagePriceRef>>,
   True<Same<CartPackageLineItemInput["price"], PackagePriceRef>>,
   True<Same<CartProductLineItemInput["price"], PackagePriceRef>>,
-  True<Same<keyof CartProductLineItemInput, "id" | "variant_id" | "quantity" | "form_submission_id" | "price">>,
+  True<Same<keyof CartProductLineItemInput, "id" | "variant_id" | "quantity" | "record_id" | "price">>,
 ];

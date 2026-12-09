@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { CategoryEntry } from "./content";
+import type { CategoryAssignment } from "./content";
 import type { ChallengeChannel, ProvedChannel } from "./session";
 import type { IdentityRolesStatus, ListedIdentity } from "./tenantRole";
 import type { Identity } from "./user";
@@ -48,7 +48,7 @@ export interface DelegateIdentityCreated {
 
 export interface CreateDelegateIdentityParams {
   id: string;
-  categories?: CategoryEntry[];
+  categories?: CategoryAssignment[];
 }
 
 export interface HandoverDelegateChannelParams {

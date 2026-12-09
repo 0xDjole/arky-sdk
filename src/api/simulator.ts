@@ -11,12 +11,12 @@ import type {
   GetSimulatedCallParams,
   RemoveSimulatorPlannedOutcomeParams,
   SetSimulatedCallStatusParams,
-  SimulateToolCallParams,
+  SimulateCallTurnParams,
   SimulatedCall,
   SimulatedCallConversation,
+  SimulatedCallTurn,
   SimulatedEmail,
   SimulatedSms,
-  SimulatedToolCall,
   SimulatorPaymentControlParams,
   SimulatorPlannedOutcome,
   SimulatorPlannedOutcomeRemoval,
@@ -106,13 +106,13 @@ export const createTenantSimulatorApi = (apiConfig: ApiConfig) => {
         });
       },
 
-      callTool(params: SimulateToolCallParams, options?: RequestOptions): Promise<SimulatedToolCall> {
-        return apiConfig.httpClient.post<SimulatedToolCall>(
-          tenantPath(
-            params.tenant_id,
-            `${callConversations}/${segment(params.conversation_id)}/tools/${segment(params.tool)}`,
-          ),
-          { parameters: params.parameters, said: params.said },
+      simulateTurn(params: SimulateCallTurnParams, options?: RequestOptions): Promise<SimulatedCallTurn> {
+        return apiConfig.httpClient.post<SimulatedCallTurn>(
+          tenantPath(params.tenant_id, `${callConversations}/${segment(params.conversation_id)}/turn`),
+          {
+            message: params.message,
+            ...(params.abort_after_chunks !== undefined ? { abort_after_chunks: params.abort_after_chunks } : {}),
+          },
           options,
         );
       },

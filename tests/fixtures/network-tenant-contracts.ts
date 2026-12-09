@@ -8,7 +8,7 @@ import type {
   CalendarDate,
   CalendarMonth,
   CarriedSignIn,
-  CategoryEntry,
+  CategoryAssignment,
   ClientNetworkTenant,
   ClientOptions,
   ClientTarget,
@@ -102,7 +102,7 @@ export type NetworkTenantContracts = [
           identity_id: string;
           status: StandardTenantStatus;
           domains: TenantDomain[];
-          categories: CategoryEntry[];
+          categories: CategoryAssignment[];
           seller: TenantSellerState;
           invoicing: TenantInvoicing;
           fulfillment: TenantFulfillmentRouting;
@@ -178,9 +178,12 @@ export type NetworkTenantContracts = [
       {
         month: CalendarMonth;
         agent_seconds: number;
+        ai_spend_nanodollars: number;
         web_searches: number;
         model_input_tokens: number;
+        model_cached_input_tokens: number;
         model_output_tokens: number;
+        embedding_tokens: number;
         transcriptions: number;
         call_seconds: number;
         sms: number;
@@ -220,9 +223,12 @@ export type NetworkTenantContracts = [
         emails_by_login: UsageByLogin;
         call_seconds_by_login: UsageByLogin;
         agent_seconds_by_login: UsageByLogin;
+        ai_spend_nanodollars_by_login: UsageByLogin;
         web_searches_by_login: UsageByLogin;
         model_input_tokens_by_login: UsageByLogin;
+        model_cached_input_tokens_by_login: UsageByLogin;
         model_output_tokens_by_login: UsageByLogin;
+        embedding_tokens_by_login: UsageByLogin;
         transcriptions_by_login: UsageByLogin;
         day: CalendarDate;
         phone_messages_day: number;
@@ -247,7 +253,7 @@ export type NetworkTenantContracts = [
   Assert<
     Equal<
       MonthFeatureType,
-      "agent_seconds_month" | "web_searches_month" | "model_tokens_month" | "transcriptions_month" | "call_seconds_month" | "sms_month" | "viber_messages_month" | "whatsapp_messages_month" | "emails_month"
+      "agent_seconds_month" | "ai_spend_nanodollars_month" | "web_searches_month" | "transcriptions_month" | "call_seconds_month" | "sms_month" | "viber_messages_month" | "whatsapp_messages_month" | "emails_month"
     >
   >,
   Assert<Equal<DayFeatureType, "phone_messages_day">>,

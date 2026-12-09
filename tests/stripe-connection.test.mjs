@@ -25,7 +25,7 @@ function stripeOption(webhook = { type: "not_configured" }) {
     id: ids.paymentOption,
     tenant_id: TENANT_ID,
     key: "stripe",
-    blocks: [],
+    fields: [],
     status: "active",
     type: { type: "stripe", provider_id: PROVIDER_ID, provider_status: "active", provider_updated_at: 2, account_id: "acct_merchant", livemode: false, publishable_key: "pk_test_merchant", charges_enabled: true, account_checked_at: 2, webhook, saved_card_terms: savedCardTerms },
     created_at: 1,
@@ -52,7 +52,7 @@ test("Stripe is connected with the merchant's own keys under an app-picked id, e
   await api.saveStripeWebhookSecret({ tenant_id: TENANT_ID, id, expected_updated_at: 3, signing_secret: "whsec_next", previous_secret_expires_at: 1_700_000_000_000 });
   await api.replaceStripeKeys({ tenant_id: TENANT_ID, id, expected_updated_at: 4, restricted_key: "rk_test_next", publishable_key: "pk_test_next" });
   await api.refreshStripe({ tenant_id: TENANT_ID, id, expected_updated_at: 5 });
-  assert.deepEqual(await admin().tenant.paymentOption.createStripe({ tenant_id: TENANT_ID, provider_id: id, id: ids.paymentOption, key: "stripe", blocks: [], status: "active", saved_card_terms: savedCardTerms }), stripeOption());
+  assert.deepEqual(await admin().tenant.paymentOption.createStripe({ tenant_id: TENANT_ID, provider_id: id, id: ids.paymentOption, key: "stripe", fields: [], status: "active", saved_card_terms: savedCardTerms }), stripeOption());
   const base = `/v1/tenants/${TENANT_ID}/tenant-providers/stripe`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", base, { id, restricted_key: "rk_test_merchant", publishable_key: "pk_test_merchant" }],
@@ -60,7 +60,7 @@ test("Stripe is connected with the merchant's own keys under an app-picked id, e
     ["POST", `${base}/${id}/webhook-secret`, { expected_updated_at: 3, signing_secret: "whsec_next", previous_secret_expires_at: 1_700_000_000_000 }],
     ["POST", `${base}/${id}/replace-keys`, { expected_updated_at: 4, restricted_key: "rk_test_next", publishable_key: "pk_test_next" }],
     ["POST", `${base}/${id}/refresh`, { expected_updated_at: 5 }],
-    ["POST", `/v1/tenants/${TENANT_ID}/payment-options/stripe`, { provider_id: id, id: ids.paymentOption, key: "stripe", blocks: [], status: "active", saved_card_terms: savedCardTerms }],
+    ["POST", `/v1/tenants/${TENANT_ID}/payment-options/stripe`, { provider_id: id, id: ids.paymentOption, key: "stripe", fields: [], status: "active", saved_card_terms: savedCardTerms }],
   ]);
 });
 
@@ -108,7 +108,7 @@ test("Stripe steps keep the explicit tenant they were called with and refuse an 
       message: "The tenant provider id must be a canonical UUID v4 picked by the app",
     });
   }
-  const option = { tenant_id: TENANT_ID, provider_id: PROVIDER_ID, id: ids.paymentOption, key: "stripe", blocks: [], status: "active", saved_card_terms: savedCardTerms };
+  const option = { tenant_id: TENANT_ID, provider_id: PROVIDER_ID, id: ids.paymentOption, key: "stripe", fields: [], status: "active", saved_card_terms: savedCardTerms };
   for (const id of [undefined, "option/one", ids.paymentOption.toUpperCase()]) {
     await assert.rejects(async () => client.tenant.paymentOption.createStripe({ ...option, id }), {
       name: "TypeError",
@@ -131,9 +131,9 @@ test("editing Stripe wording sends its exact languages and version without chang
   result.type.saved_card_terms = changedTerms;
   const calls = recordFetch(context, () => result);
   const api = admin().tenant.paymentOption;
-  assert.deepEqual(await api.update({ tenant_id: TENANT_ID, id: ids.paymentOption, expected_updated_at: 7, blocks: [], status: "active", saved_card_terms: changedTerms }), result);
+  assert.deepEqual(await api.update({ tenant_id: TENANT_ID, id: ids.paymentOption, expected_updated_at: 7, fields: [], status: "active", saved_card_terms: changedTerms }), result);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["PUT", `/v1/tenants/${TENANT_ID}/payment-options/${ids.paymentOption}`, { expected_updated_at: 7, blocks: [], status: "active", saved_card_terms: changedTerms }],
+    ["PUT", `/v1/tenants/${TENANT_ID}/payment-options/${ids.paymentOption}`, { expected_updated_at: 7, fields: [], status: "active", saved_card_terms: changedTerms }],
   ]);
   assert.equal(result.type.saved_card_terms.en, undefined);
 });

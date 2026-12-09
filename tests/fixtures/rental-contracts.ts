@@ -30,7 +30,7 @@ import type {
   RentalStatus,
   RentalTerms,
 } from "arky-sdk";
-import type { Block, UserRental as PublicUserRental, Rental as PublicRental, RentalDetail as PublicDetail } from "arky-sdk/types";
+import type { Field, UserRental as PublicUserRental, Rental as PublicRental, RentalDetail as PublicDetail } from "arky-sdk/types";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -58,21 +58,21 @@ export type RentalContract = [
   Assert<Equal<UserRental, PublicUserRental>>,
   Assert<Equal<UserRental["product"], ProductReference | null>>,
   Assert<Equal<UserRental["product_key"], string>>,
-  Assert<Equal<keyof ProductReference, "id" | "key" | "blocks">>,
-  Assert<Equal<ProductReference["blocks"], Block[]>>,
+  Assert<Equal<keyof ProductReference, "id" | "key" | "fields">>,
+  Assert<Equal<ProductReference["fields"], Field[]>>,
   Assert<Missing<Rental, "product">>,
   Assert<Missing<RentalTerms, "product">>,
   Assert<Missing<Rental, "product_id" | "quantity" | "inventory_item_id">>,
   Assert<Equal<RentalStatus["type"], "waiting" | "active" | "ending_manual" | "ending_arky" | "closed_manual" | "closed_arky" | "withdrawn">>,
-  Assert<Equal<keyof Extract<RentalStatus, { type: "closed_manual" }>, "type" | "requested_at" | "actor" | "reason" | "return_due_at" | "closed_at">>,
+  Assert<Equal<keyof Extract<RentalStatus, { type: "closed_manual" }>, "type" | "requested_at" | "reason" | "return_due_at" | "closed_at">>,
   Assert<Equal<keyof Extract<RentalStatus, { type: "closed_arky" }>, "type" | "requested_at" | "cause" | "closed_at">>,
   Assert<Equal<Extract<RentalStatus, { type: "waiting" }>, { type: "waiting" }>>,
   Assert<Equal<keyof Withdrawn, "type" | "withdrawn_at">>,
   Assert<Equal<Withdrawn["withdrawn_at"], EpochMilliseconds>>,
   Assert<Equal<FindRentalsParams["status"], "waiting" | "active" | "ending" | "closed" | "withdrawn" | undefined>>,
-  Assert<Equal<keyof EndingManual, "type" | "requested_at" | "actor" | "reason" | "return_due_at">>,
+  Assert<Equal<keyof EndingManual, "type" | "requested_at" | "reason" | "return_due_at">>,
   Assert<Equal<EndingManual["return_due_at"], EpochMilliseconds | null>>,
-  Assert<Equal<EndingManual["actor"], Actor>>,
+  Assert<Missing<EndingManual, "actor">>,
   Assert<Equal<keyof EndingArky, "type" | "requested_at" | "cause">>,
   Assert<Equal<EndingArky["cause"], RentalEndCause>>,
   Assert<Equal<RentalEndCause, { type: "package_changed" } | { type: "purchase_cancelled" } | { type: "package_member_ended" }>>,

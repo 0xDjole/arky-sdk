@@ -27,7 +27,7 @@ const items = await readAllPages((cursor) =>
     cursor,
   }),
 );
-const italian = await client.content.entry.find({ tenant_id: tenantId, collection_id: "0f6a3c84-2d19-4e75-b8a1-5c9e7d3b2f60", limit: 20 }, { locale: "it" });
+const italian = await client.content.record.find({ tenant_id: tenantId, collection_id: "0f6a3c84-2d19-4e75-b8a1-5c9e7d3b2f60", limit: 20 }, { locale: "it" });
 
 const [item] = items;
 if (!item) throw new Error("The package lists no product");

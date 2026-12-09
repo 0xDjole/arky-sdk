@@ -1,4 +1,4 @@
-import { findBlock, formatPrice, getBlockTextValue } from "arky-sdk/client";
+import { findField, formatPrice, getFieldTextValue } from "arky-sdk/client";
 import { arky, buyer, shopPackage } from "./setup.js";
 
 const { items } = await arky.commerce.packageItem.find({
@@ -6,7 +6,7 @@ const { items } = await arky.commerce.packageItem.find({
   selection: { types: ["booking_service"] },
   limit: 20,
 });
-console.log(items.map((item) => getBlockTextValue(findBlock(item.content, "name"), "en")));
+console.log(items.map((item) => getFieldTextValue(findField(item.content, "name"), "en")));
 
 const calendar = arky.commerce.bookingCalendar({ buyer, package_id: shopPackage.id });
 calendar.state.subscribe((state) => console.log(state.loading, state.days.length, state.slots.length));

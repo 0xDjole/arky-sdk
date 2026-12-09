@@ -1,6 +1,6 @@
 import type { createAdmin } from "arky-sdk/admin";
 import type {
-  Block,
+  Field,
   CommerceParty,
   EmailContact,
   FulfillmentSource,
@@ -72,7 +72,7 @@ export type FulfillmentHistoryContract = [
   Assert<Equal<Parameters<Api["fulfillment"]["updateTracking"]>[0], UpdateFulfillmentTrackingParams>>,
   Assert<Equal<Parameters<Api["fulfillment"]["markDelivered"]>[0], MarkFulfillmentDeliveredParams>>,
   Assert<Equal<Awaited<ReturnType<Api["fulfillment"]["execute"]>>, Fulfillment>>,
-  Assert<Equal<keyof Fulfillment, "id" | "tenant_id" | "fulfillment_job_id" | "source" | "actor" | "lines" | "type" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof Fulfillment, "id" | "tenant_id" | "fulfillment_job_id" | "source" | "lines" | "type" | "created_at" | "updated_at">>,
   Assert<Equal<Fulfillment["source"], FulfillmentSource>>,
   Assert<Equal<FulfillmentSource, { type: "order_delivery"; buyer: CommerceParty } | { type: "rental_replacement" }>>,
   Assert<Equal<FulfillmentSource["type"], "order_delivery" | "rental_replacement">>,
@@ -139,8 +139,8 @@ export type FulfillmentJobContract = [
   Assert<Equal<keyof FindFulfillmentJobsParams, "tenant_id" | "order_ids" | "rental_id" | "tenant_location_id" | "hold" | "inventory_item_id" | "status" | "scheduled_from" | "scheduled_to" | "sort_field" | "sort_direction" | "limit" | "cursor">>,
   Assert<Equal<Parameters<Api["fulfillmentJob"]["get"]>[0], GetFulfillmentJobParams>>,
   Assert<Equal<Awaited<ReturnType<Api["fulfillmentJob"]["findItems"]>>, FulfillmentJobItem[]>>,
-  Assert<Equal<keyof FulfillmentJobItem, "fulfillment_job_line_id" | "order_number" | "product_key" | "product_blocks" | "variant_sku" | "variant_blocks" | "image" | "quantity" | "source">>,
-  Assert<Equal<FulfillmentJobItem["variant_blocks"], Block[]>>,
+  Assert<Equal<keyof FulfillmentJobItem, "fulfillment_job_line_id" | "order_number" | "product_key" | "product_fields" | "variant_sku" | "variant_fields" | "image" | "quantity" | "source">>,
+  Assert<Equal<FulfillmentJobItem["variant_fields"], Field[]>>,
   Assert<Equal<Parameters<Api["fulfillmentJob"]["getUnitSlots"]>[0], GetFulfillmentUnitSlotsParams>>,
   Assert<Equal<Awaited<ReturnType<Api["fulfillmentJob"]["getUnitSlots"]>>, FulfillmentUnitSlots>>,
   Assert<Equal<Parameters<Api["fulfillmentJob"]["execute"]>[0], ActOnFulfillmentJobParams>>,

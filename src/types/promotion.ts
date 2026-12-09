@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { Block } from "./block";
+import type { Field } from "./field";
 import type { Money, Schedule, SortDirection } from "./common";
 import type { PackageScheduleInput } from "./package";
 
@@ -65,7 +65,7 @@ export interface Promotion {
   id: string;
   tenant_id: string;
   key: string;
-  blocks: Block[];
+  fields: Field[];
   activation: PromotionActivation;
   conditions: PromotionCondition[];
   effects: PromotionEffect[];
@@ -85,7 +85,7 @@ export type PromotionWebhookPayload = Omit<Promotion, "uses">;
 export interface ClientPromotion {
   id: string;
   key: string;
-  blocks: Block[];
+  fields: Field[];
 }
 
 export interface GetClientPromotionParams {
@@ -118,7 +118,7 @@ export interface CreatePromotionParams {
   tenant_id: string;
   id: string;
   key: string;
-  blocks: Block[];
+  fields: Field[];
   activation: PromotionActivation;
   conditions: PromotionCondition[];
   effects: PromotionEffect[];
@@ -135,7 +135,7 @@ export interface UpdatePromotionParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
-  blocks: Block[];
+  fields: Field[];
   conditions: PromotionCondition[];
   effects: PromotionEffect[];
   stacking: PromotionStacking;

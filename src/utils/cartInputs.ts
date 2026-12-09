@@ -46,7 +46,7 @@ export function copyBookingAddOns(addOns: readonly CartBookingLineAddOnInput[]):
   return addOns.map((addOn) => ({
     add_on_id: requireId(addOn.add_on_id, "booking add-on"),
     resource: copyAddOnResource(addOn.resource),
-    ...(addOn.form_submission_id !== undefined ? { form_submission_id: addOn.form_submission_id } : {}),
+    ...(addOn.record_id !== undefined ? { record_id: addOn.record_id } : {}),
     add_ons: copyBookingAddOns(addOn.add_ons),
   }));
 }
@@ -94,7 +94,7 @@ export function clientCartProduct(item: CartProductLineItemInput): CartProductLi
     variant_id: item.variant_id,
     quantity: item.quantity,
     price: copyPackagePriceRef(item.price),
-    ...(item.form_submission_id !== undefined ? { form_submission_id: item.form_submission_id } : {}),
+    ...(item.record_id !== undefined ? { record_id: item.record_id } : {}),
   };
 }
 
@@ -118,7 +118,7 @@ export function clientCartBooking(item: CartBookingLineItemInput): CartBookingLi
     add_ons: copyBookingAddOns(item.add_ons),
     capacity_units: item.capacity_units,
     price: copyPackagePriceRef(item.price),
-    ...(item.form_submission_id !== undefined ? { form_submission_id: item.form_submission_id } : {}),
+    ...(item.record_id !== undefined ? { record_id: item.record_id } : {}),
     ...(item.session !== undefined ? { session: copyBookingLineSession(item.session) } : {}),
   };
 }
@@ -163,7 +163,7 @@ export function clientCartUpdateBody(
     ...(input.package_id !== undefined ? { package_id: input.package_id } : {}),
     ...(input.market_id !== undefined ? { market_id: input.market_id } : {}),
     ...(input.place_of_sale !== undefined ? { place_of_sale: input.place_of_sale } : {}),
-    ...(input.blocks !== undefined ? { blocks: input.blocks } : {}),
+    ...(input.fields !== undefined ? { fields: input.fields } : {}),
     ...(input.line_items !== undefined ? { line_items: clientCartLineItems(input.line_items) } : {}),
     ...(input.delivery_groups !== undefined ? { delivery_groups: input.delivery_groups } : {}),
     ...(input.billing_address !== undefined ? { billing_address: input.billing_address } : {}),

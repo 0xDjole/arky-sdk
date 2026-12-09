@@ -1,7 +1,7 @@
 import type { Days, Duration, EpochMilliseconds } from "./time";
-import type { Block, BlockQuery } from "./block";
+import type { Field, FieldQuery } from "./field";
 import type { CompanyPartyQuery, Currency, Money, Schedule, SortDirection, TaxMode } from "./common";
-import type { CategoryEntry, CategoryQuery } from "./content";
+import type { CategoryAssignment, CategoryQuery } from "./content";
 import type { CategoryCondition } from "./permission";
 import type { ProductReference } from "./product";
 import type { DocumentItem } from "./invoice";
@@ -92,7 +92,7 @@ export interface Package {
   id: string;
   tenant_id: string;
   key: string;
-  blocks: Block[];
+  fields: Field[];
   type: PackageType;
   fee_tax: PackageFeeTax;
   renewal: PackageRenewal;
@@ -257,7 +257,7 @@ export interface PackageAccess {
 export interface ClientPackageChoice {
   id: string;
   key: string;
-  blocks: Block[];
+  fields: Field[];
   type: PackageType;
   level: PackageAccessLevel;
 }
@@ -294,7 +294,7 @@ export interface ClientPackageRentalProduct {
 export interface ClientPackage {
   id: string;
   key: string;
-  blocks: Block[];
+  fields: Field[];
   type: PackageType;
   renewal: PackageRenewal;
   stay: PackageStay;
@@ -307,8 +307,8 @@ export interface ClientPackage {
 export interface PackageProductAlternative {
   variant_id: string;
   sku: string | null;
-  product_blocks: Block[];
-  variant_blocks: Block[];
+  product_fields: Field[];
+  variant_fields: Field[];
   available: boolean;
 }
 
@@ -380,7 +380,7 @@ export interface PackageItemSelection {
   types?: PackageItemRecordType[];
   text?: string;
   categories?: CategoryQuery[];
-  blocks?: BlockQuery[];
+  fields?: FieldQuery[];
   price?: PackageItemPriceFilter;
   price_basis?: PackageItemPriceBasis;
   sort?: PackageItemSort;
@@ -390,8 +390,8 @@ export interface PackageItemSelection {
 export interface PackageParentDefinition {
   key: string;
   slugs: Record<string, string>;
-  blocks: Block[];
-  categories: CategoryEntry[];
+  fields: Field[];
+  categories: CategoryAssignment[];
 }
 
 export type PackageChoiceLocations =
@@ -409,7 +409,7 @@ export type PackageChoicePlacement =
 
 export interface PackageChoiceDefinition {
   sku: string | null;
-  blocks: Block[];
+  fields: Field[];
   basis: PackageItemPriceBasis;
   placement: PackageChoicePlacement;
 }
@@ -593,7 +593,7 @@ export interface CreatePackageParams {
   tenant_id: string;
   id: string;
   key: string;
-  blocks: Block[];
+  fields: Field[];
   type: PackageType;
   fee_tax: PackageFeeTax;
   renewal: PackageRenewal;
@@ -607,7 +607,7 @@ export interface UpdatePackageParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  blocks: Block[];
+  fields: Field[];
   type: PackageType;
   fee_tax: PackageFeeTax;
   renewal: PackageRenewal;

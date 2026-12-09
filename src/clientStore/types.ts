@@ -23,7 +23,7 @@ import type { BookingLineSession } from "../types/order";
 import type { CheckoutPaymentAction, ClientPayment, ClientPaymentMethodSetupStart } from "../types/payment";
 import type { PaymentOutcome } from "../utils/paymentOutcome";
 import type { AvailabilityResponse, ClientBookingService } from "../types/product";
-import type { Block } from "../types/block";
+import type { Field } from "../types/field";
 
 export type ArkyStoreConfig = ClientOptions & ClientContext;
 
@@ -210,7 +210,7 @@ export interface ArkyBookingSlot {
 export interface ArkyBookingCalendarResource {
   id: string;
   key: string;
-  blocks: Block[];
+  fields: Field[];
   timezone: string;
 }
 
@@ -257,7 +257,7 @@ export interface ArkyAddSlotToCartParams {
   slot: ArkyBookingSlot;
   id?: string;
   capacity_units?: number;
-  form_submission_id?: string | null;
+  record_id?: string | null;
   session?: BookingLineSession;
   add_ons?: CartBookingLineAddOnInput[];
 }

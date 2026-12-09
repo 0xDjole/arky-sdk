@@ -66,9 +66,13 @@ export type SimulatorElevenLabsOperation = "register_call" | "delete_conversatio
 
 export type SimulatorAnthropicOperation = "create_message" | "deliver_webhook";
 
+export type SimulatorOpenAiOperation = "create_response" | "create_embeddings" | "deliver_webhook";
+
 export type SimulatorCroatiaCisOperation = "submit_fiscal_receipt" | "deliver_webhook";
 
 export type SimulatorOfsCloudOperation = "issue_fiscal_invoice" | "look_up_fiscal_invoice" | "deliver_webhook";
+
+export type SimulatorInstagramOperation = "send_instagram" | "deliver_webhook";
 
 export type SimulatorPlannedOperation =
   | { provider: "stripe"; operation: SimulatorStripeOperation }
@@ -79,6 +83,8 @@ export type SimulatorPlannedOperation =
   | { provider: "croatia_cis"; operation: SimulatorCroatiaCisOperation }
   | { provider: "ofs_cloud"; operation: SimulatorOfsCloudOperation }
   | { provider: "anthropic"; operation: SimulatorAnthropicOperation }
+  | { provider: "open_ai"; operation: SimulatorOpenAiOperation }
+  | { provider: "instagram"; operation: SimulatorInstagramOperation }
   | { provider: "whats_app"; operation: "deliver_webhook" }
   | { provider: "viber"; operation: "deliver_webhook" };
 
@@ -200,41 +206,17 @@ export interface FindSimulatedCallConversationsParams {
   cursor?: string | null;
 }
 
-export type SimulatedAgentTool =
-  | "find-items"
-  | "find-slots"
-  | "find-locations"
-  | "find-entries"
-  | "find-orders"
-  | "read-identity"
-  | "save-identity"
-  | "save-entry"
-  | "book"
-  | "move"
-  | "cancel"
-  | "confirm-attendance"
-  | "order"
-  | "confirm"
-  | "request-callback"
-  | "transfer";
-
-export interface SimulatedSaidLine {
-  role: string;
-  message: string;
-}
-
-export interface SimulateToolCallParams {
+export interface SimulateCallTurnParams {
   tenant_id: string;
   conversation_id: string;
-  tool: SimulatedAgentTool;
-  parameters: Record<string, unknown>;
-  said: SimulatedSaidLine[];
+  message: string;
+  abort_after_chunks?: number;
 }
 
-export interface SimulatedToolCall {
-  tool: SimulatedAgentTool;
+export interface SimulatedCallTurn {
+  text: string;
   answered: number | null;
-  answer: unknown;
+  aborted: boolean;
 }
 
 export interface SimulatedTranscriptLine {

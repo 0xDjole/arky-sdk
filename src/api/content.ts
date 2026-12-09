@@ -4,26 +4,26 @@ import type { DeletedResponse, PaginatedResponse } from "../types/common";
 import type {
   Collection,
   CollectionCleanup,
+  ContentRecord,
   CreateCollectionParams,
-  CreateEntryParams,
+  CreateRecordParams,
   DeleteCollectionParams,
-  DeleteEntryParams,
-  Entry,
-  EntryFileLinkParams,
-  FindCollectionEntryPageParams,
+  DeleteRecordParams,
+  FindCollectionRecordPageParams,
   FindCollectionsParams,
-  FindEntriesParams,
+  FindRecordsParams,
   GetCollectionByKeyParams,
   GetCollectionCleanupParams,
   GetCollectionParams,
-  GetEntryByKeyParams,
-  GetEntryParams,
-  ImportEntriesParams,
-  ImportEntriesResult,
-  PrintEntryParams,
+  GetRecordByKeyParams,
+  GetRecordParams,
+  ImportRecordsParams,
+  ImportRecordsResult,
+  PrintRecordParams,
   PrivateFileLink,
+  RecordFileLinkParams,
   UpdateCollectionParams,
-  UpdateEntryParams,
+  UpdateRecordParams,
 } from "../types/content";
 import { requireId } from "../utils/ids";
 import { segment, tenantPath, tenantRecordPath } from "./paths";
@@ -45,8 +45,8 @@ export const createCollectionApi = (apiConfig: ApiConfig) => ({
     return apiConfig.httpClient.get<Collection>(tenantPath(params.tenant_id, `collections/by-key/${segment(params.key)}`), options);
   },
 
-  findEntries(params: FindCollectionEntryPageParams, options?: RequestOptions): Promise<PaginatedResponse<Entry>> {
-    return apiConfig.httpClient.get<PaginatedResponse<Entry>>(`${tenantRecordPath(params.tenant_id, "collections", params.id)}/entries`, {
+  findRecords(params: FindCollectionRecordPageParams, options?: RequestOptions): Promise<PaginatedResponse<ContentRecord>> {
+    return apiConfig.httpClient.get<PaginatedResponse<ContentRecord>>(`${tenantRecordPath(params.tenant_id, "collections", params.id)}/records`, {
       ...options,
       params: { identity_id: params.identity_id, status: params.status, limit: params.limit, cursor: params.cursor },
     });
@@ -78,54 +78,54 @@ export const createCollectionApi = (apiConfig: ApiConfig) => ({
   },
 });
 
-export const createEntryApi = (apiConfig: ApiConfig) => ({
-  find(params: FindEntriesParams, options?: RequestOptions): Promise<PaginatedResponse<Entry>> {
+export const createRecordApi = (apiConfig: ApiConfig) => ({
+  find(params: FindRecordsParams, options?: RequestOptions): Promise<PaginatedResponse<ContentRecord>> {
     const { tenant_id, ...query } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<Entry>>(tenantPath(tenant_id, "entries"), { ...options, params: query });
+    return apiConfig.httpClient.get<PaginatedResponse<ContentRecord>>(tenantPath(tenant_id, "records"), { ...options, params: query });
   },
 
-  get(params: GetEntryParams, options?: RequestOptions): Promise<Entry> {
-    return apiConfig.httpClient.get<Entry>(tenantRecordPath(params.tenant_id, "entries", params.id), options);
+  get(params: GetRecordParams, options?: RequestOptions): Promise<ContentRecord> {
+    return apiConfig.httpClient.get<ContentRecord>(tenantRecordPath(params.tenant_id, "records", params.id), options);
   },
 
-  getByKey(params: GetEntryByKeyParams, options?: RequestOptions): Promise<Entry> {
-    return apiConfig.httpClient.get<Entry>(tenantPath(params.tenant_id, `entries/by-key/${segment(params.key)}`), {
+  getByKey(params: GetRecordByKeyParams, options?: RequestOptions): Promise<ContentRecord> {
+    return apiConfig.httpClient.get<ContentRecord>(tenantPath(params.tenant_id, `records/by-key/${segment(params.key)}`), {
       ...options,
       params: { collection_id: params.collection_id },
     });
   },
 
-  create(params: CreateEntryParams, options?: RequestOptions): Promise<Entry> {
-    requireId(params.id, "entry");
+  create(params: CreateRecordParams, options?: RequestOptions): Promise<ContentRecord> {
+    requireId(params.id, "record");
     const { tenant_id, ...body } = params;
-    return apiConfig.httpClient.post<Entry>(tenantPath(tenant_id, "entries"), body, options);
+    return apiConfig.httpClient.post<ContentRecord>(tenantPath(tenant_id, "records"), body, options);
   },
 
-  import(params: ImportEntriesParams, options?: RequestOptions): Promise<ImportEntriesResult> {
-    for (const row of params.rows) requireId(row.id, "entry");
+  import(params: ImportRecordsParams, options?: RequestOptions): Promise<ImportRecordsResult> {
+    for (const row of params.rows) requireId(row.id, "record");
     const { tenant_id, ...body } = params;
-    return apiConfig.httpClient.post<ImportEntriesResult>(tenantPath(tenant_id, "entries/import"), body, options);
+    return apiConfig.httpClient.post<ImportRecordsResult>(tenantPath(tenant_id, "records/import"), body, options);
   },
 
-  update(params: UpdateEntryParams, options?: RequestOptions): Promise<Entry> {
+  update(params: UpdateRecordParams, options?: RequestOptions): Promise<ContentRecord> {
     const { tenant_id, id, ...body } = params;
-    return apiConfig.httpClient.put<Entry>(tenantRecordPath(tenant_id, "entries", id), body, options);
+    return apiConfig.httpClient.put<ContentRecord>(tenantRecordPath(tenant_id, "records", id), body, options);
   },
 
-  delete(params: DeleteEntryParams, options?: RequestOptions): Promise<DeletedResponse> {
-    return apiConfig.httpClient.delete<DeletedResponse>(tenantRecordPath(params.tenant_id, "entries", params.id), {
+  delete(params: DeleteRecordParams, options?: RequestOptions): Promise<DeletedResponse> {
+    return apiConfig.httpClient.delete<DeletedResponse>(tenantRecordPath(params.tenant_id, "records", params.id), {
       ...options,
       params: { expected_updated_at: params.expected_updated_at },
     });
   },
 
-  print(params: PrintEntryParams, options?: RequestOptions): Promise<Entry> {
-    return apiConfig.httpClient.post<Entry>(`${tenantRecordPath(params.tenant_id, "entries", params.id)}/print`, undefined, options);
+  print(params: PrintRecordParams, options?: RequestOptions): Promise<ContentRecord> {
+    return apiConfig.httpClient.post<ContentRecord>(`${tenantRecordPath(params.tenant_id, "records", params.id)}/print`, undefined, options);
   },
 
-  fileLink(params: EntryFileLinkParams, options?: RequestOptions): Promise<PrivateFileLink> {
+  fileLink(params: RecordFileLinkParams, options?: RequestOptions): Promise<PrivateFileLink> {
     return apiConfig.httpClient.get<PrivateFileLink>(
-      `${tenantRecordPath(params.tenant_id, "entries", params.id)}/files/${segment(requireId(params.media_id, "media"))}`,
+      `${tenantRecordPath(params.tenant_id, "records", params.id)}/files/${segment(requireId(params.media_id, "media"))}`,
       { ...options, params: { variant: params.variant } },
     );
   },

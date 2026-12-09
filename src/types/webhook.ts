@@ -1,4 +1,4 @@
-import type { MessageCollections, MessageForms, MessageKeys } from "./notification";
+import type { MessageCollections, MessageKeys } from "./notification";
 import type { Order, OrderBookingLineItem, OrderPackageLineItem, OrderProductLineItem, OrderRentalUseLineItem } from "./order";
 import type { ClientSeller } from "./client";
 
@@ -164,8 +164,6 @@ export type TenantField =
   | "languages"
   | "type"
   | "status"
-  | "roles"
-  | "standard_roles"
   | "seller"
   | "invoicing"
   | "fulfillment"
@@ -202,12 +200,9 @@ export type WebhookEvent =
   | { type: "collection.created"; collections: MessageKeys }
   | { type: "collection.updated"; collections: MessageCollections }
   | { type: "collection.deleted"; collections: MessageCollections }
-  | { type: "entry.created"; collections: MessageCollections; entries: MessageKeys }
-  | { type: "entry.updated"; collections: MessageCollections; entries: MessageKeys }
-  | { type: "entry.deleted"; collections: MessageCollections; entries: MessageKeys }
-  | { type: "form_submission.created"; forms: MessageForms }
-  | { type: "form_submission.stage_changed"; forms: MessageForms }
-  | { type: "form_submission.deleted"; forms: MessageForms }
+  | { type: "record.created"; collections: MessageCollections; records: MessageKeys }
+  | { type: "record.updated"; collections: MessageCollections; records: MessageKeys }
+  | { type: "record.deleted"; collections: MessageCollections; records: MessageKeys }
   | { type: WebhookUnitEventType };
 
 export type WebhookEventName = WebhookEvent["type"];

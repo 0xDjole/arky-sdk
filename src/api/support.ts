@@ -8,6 +8,7 @@ import type { PaginatedResponse } from "../types/common";
 import type {
   AddConversationParticipantParams,
   Agent,
+  AgentStreamDoneData,
   AgentStreamEvent,
   AssignConversationParams,
   CallListItem,
@@ -20,11 +21,11 @@ import type {
   ClientConversationReply,
   ClientFindConversationMessagesParams,
   ClientFindConversationsParams,
-  ClientGetConversationAttachmentLinkParams,
+  ClientGetConversationMediaLinkParams,
   ClientGetConversationMessageParams,
   ClientGetConversationParams,
   Conversation,
-  ConversationAttachmentLink,
+  ConversationMediaLink,
   ConversationMessage,
   ConversationReply,
   CreateAgentParams,
@@ -40,7 +41,7 @@ import type {
   FindPhonePostsParams,
   GetAgentParams,
   GetCallParams,
-  GetConversationAttachmentLinkParams,
+  GetConversationMediaLinkParams,
   GetConversationMessageParams,
   GetConversationParams,
   GetInboxParams,
@@ -55,19 +56,22 @@ import type {
   ResolveConversationParams,
   SelectConversationReplyEmailParams,
   SendConversationMessageParams,
-  SendConversationPhoneMessageParams,
+  SendConversationSmsParams,
   SendIdentityPhoneMessageParams,
   SetAgentStatusParams,
+  SnoozeConversationParams,
   StartChatConversationParams,
   StartConversationParams,
   StartEmailConversationParams,
   StreamConversationMessageParams,
   SubmitAgentFeedbackParams,
   UpdateAgentParams,
+  UpdateConversationDetailsParams,
   UpdateInboxParams,
 } from "../types/support";
 import type {
   ElevenLabsCallProviderEvent,
+  InstagramProviderEvent,
   TwilioCallProviderEvent,
   TwilioSmsProviderEvent,
   TwilioSmsReceivedProviderEvent,
@@ -79,7 +83,6 @@ import { requireId } from "../utils/ids";
 import { isValidKey } from "../utils/keyValidation";
 import { isRecord } from "../utils/record";
 import { clientTenantPath, clientTenantRecordPath, segment, tenantPath, tenantRecordPath } from "./paths";
-import { createConversationNoteApi } from "./note";
 
 function messageWithFiles(part: string, message: Record<string, unknown>, files: File[] | undefined): Record<string, unknown> | FormData {
   if (files === undefined || files.length === 0) return message;
@@ -129,7 +132,7 @@ async function postConversationStream(
   onEvent: ((event: AgentStreamEvent) => void) | undefined,
   options: RequestOptions | undefined,
   retried = false,
-): Promise<ClientConversationReply> {
+): Promise<AgentStreamDoneData> {
   const fullUrl = `${apiConfig.apiUrl}${path}`;
   const headers: Record<string, string> = {
     ...(options?.headers ?? {}),
@@ -218,18 +221,19 @@ async function postConversationStream(
   const reader = res.body.getReader();
   const decoder = new TextDecoder("utf-8");
   let buffer = "";
-  let finalReply: ClientConversationReply | null = null;
+  let finalReply: AgentStreamDoneData | null = null;
 
   const processBlock = (block: string) => {
     const parsed = parseSseChunk(block);
     if (!parsed) return;
     onEvent?.(parsed);
     if (parsed.event === "done") {
-      finalReply = parsed.reply;
+      const { event: _event, ...payload } = parsed;
+      finalReply = payload as AgentStreamDoneData;
     } else if (parsed.event === "error") {
       const err = new ArkyApiError({
         message: parsed.message,
-        code: parsed.code,
+        code: "AGENT.STREAM_FAILED",
         statusCode: 400,
         method: "POST",
         url: fullUrl,
@@ -353,13 +357,13 @@ export function createClientSupportApi(
         );
       },
 
-      async getAttachmentLink(
-        params: ClientGetConversationAttachmentLinkParams,
+      async getMessageMediaLink(
+        params: ClientGetConversationMediaLinkParams,
         options?: RequestOptions,
-      ): Promise<ConversationAttachmentLink> {
+      ): Promise<ConversationMediaLink> {
         await ensureSession(params.tenant_id);
-        return httpClient.get<ConversationAttachmentLink>(
-          `${conversationPath(params.tenant_id, params.conversation_id)}/messages/${segment(params.message_id)}/attachments/${segment(params.sha256)}`,
+        return httpClient.get<ConversationMediaLink>(
+          `${conversationPath(params.tenant_id, params.conversation_id)}/messages/${segment(params.message_id)}/media/${segment(requireId(params.media_id, "media"))}`,
           options,
         );
       },
@@ -416,6 +420,7 @@ export function createClientSupportApi(
             {
               id,
               input: params.input,
+              ...(params.media_ids !== undefined ? { media_ids: params.media_ids } : {}),
               ...(params.prompt_message_id !== undefined ? { prompt_message_id: params.prompt_message_id } : {}),
             },
             options,
@@ -433,6 +438,7 @@ export function createClientSupportApi(
             tenant_id: params.tenant_id,
             conversation_id: params.conversation_id,
             input: params.input,
+            media_ids: params.media_ids ?? null,
             prompt_message_id: params.prompt_message_id ?? null,
           },
           appId: () => flows.appId("conversation message"),
@@ -442,7 +448,7 @@ export function createClientSupportApi(
         });
       },
 
-      async streamMessage(params: StreamConversationMessageParams, options?: RequestOptions): Promise<ClientConversationReply> {
+      async streamMessage(params: StreamConversationMessageParams, options?: RequestOptions): Promise<AgentStreamDoneData> {
         if (params.id !== undefined) {
           requireId(params.id, "conversation message");
         }
@@ -453,8 +459,7 @@ export function createClientSupportApi(
           `${conversationPath(params.tenant_id, params.conversation_id)}/messages/stream`,
           {
             id,
-            input: params.input,
-            ...(params.prompt_message_id !== undefined ? { prompt_message_id: params.prompt_message_id } : {}),
+            text: params.text,
           },
           params.onEvent,
           options,
@@ -578,12 +583,12 @@ export function createAdminSupportApi(apiConfig: ApiConfig) {
         );
       },
 
-      getAttachmentLink(
-        params: GetConversationAttachmentLinkParams,
+      getMessageMediaLink(
+        params: GetConversationMediaLinkParams,
         options?: RequestOptions,
-      ): Promise<ConversationAttachmentLink> {
-        return apiConfig.httpClient.get<ConversationAttachmentLink>(
-          `${conversationPath(params.tenant_id, params.conversation_id)}/messages/${segment(params.message_id)}/attachments/${segment(params.sha256)}`,
+      ): Promise<ConversationMediaLink> {
+        return apiConfig.httpClient.get<ConversationMediaLink>(
+          `${conversationPath(params.tenant_id, params.conversation_id)}/messages/${segment(params.message_id)}/media/${segment(requireId(params.media_id, "media"))}`,
           options,
         );
       },
@@ -629,16 +634,33 @@ export function createAdminSupportApi(apiConfig: ApiConfig) {
         );
       },
 
-      sendPhoneMessage(params: SendConversationPhoneMessageParams, options?: RequestOptions): Promise<ConversationReply> {
+      updateDetails(params: UpdateConversationDetailsParams, options?: RequestOptions): Promise<Conversation> {
+        const { tenant_id, conversation_id, ...body } = params;
+        return apiConfig.httpClient.put<Conversation>(
+          conversationPath(tenant_id, conversation_id),
+          body,
+          options,
+        );
+      },
+
+      sendSms(params: SendConversationSmsParams, options?: RequestOptions): Promise<ConversationReply> {
         requireId(params.id, "conversation message");
         return apiConfig.httpClient.post<ConversationReply>(
-          `${conversationPath(params.tenant_id, params.conversation_id)}/phone-messages`,
+          `${conversationPath(params.tenant_id, params.conversation_id)}/sms`,
           {
             id: params.id,
             newest_message_sequence: params.newest_message_sequence,
             text: params.text,
             resolve: params.resolve ?? false,
           },
+          options,
+        );
+      },
+
+      snooze(params: SnoozeConversationParams, options?: RequestOptions): Promise<Conversation> {
+        return apiConfig.httpClient.post<Conversation>(
+          `${conversationPath(params.tenant_id, params.conversation_id)}/snooze`,
+          { until: params.until },
           options,
         );
       },
@@ -711,8 +733,6 @@ export function createAdminSupportApi(apiConfig: ApiConfig) {
           options,
         );
       },
-
-      notes: createConversationNoteApi(apiConfig),
     },
 
     call: {
@@ -722,7 +742,7 @@ export function createAdminSupportApi(apiConfig: ApiConfig) {
           params: {
             outcomes: params.outcomes,
             waiting_callback: params.waiting_callback,
-            phone_number_id: params.phone_number_id,
+            provider_id: params.provider_id,
             query: params.query,
             limit: params.limit,
             cursor: params.cursor,
@@ -813,6 +833,26 @@ export function createAdminSupportApi(apiConfig: ApiConfig) {
       resolve(params: ResolveCallPostParams, options?: RequestOptions): Promise<WhatsAppProviderEvent> {
         return apiConfig.httpClient.post<WhatsAppProviderEvent>(
           `${tenantRecordPath(params.tenant_id, "provider-events/whatsapp", params.id)}/resolve`,
+          callPostResolution(params),
+          options,
+        );
+      },
+    },
+
+    instagramPost: {
+      find(
+        params: FindPhonePostsParams,
+        options?: RequestOptions,
+      ): Promise<PaginatedResponse<InstagramProviderEvent>> {
+        return apiConfig.httpClient.get<PaginatedResponse<InstagramProviderEvent>>(
+          tenantPath(params.tenant_id, "provider-events/instagram"),
+          { ...options, params: phonePostsQuery(params) },
+        );
+      },
+
+      resolve(params: ResolveCallPostParams, options?: RequestOptions): Promise<InstagramProviderEvent> {
+        return apiConfig.httpClient.post<InstagramProviderEvent>(
+          `${tenantRecordPath(params.tenant_id, "provider-events/instagram", params.id)}/resolve`,
           callPostResolution(params),
           options,
         );

@@ -1,4 +1,4 @@
-import { findBlock, getBlockTextValue } from "arky-sdk/client";
+import { findField, getFieldTextValue } from "arky-sdk/client";
 import { arky, buyer, shopPackage } from "./setup.js";
 
 export const cart = arky.commerce.cart({ buyer, package_id: shopPackage.id });
@@ -32,7 +32,7 @@ const rows = quote.lines.flatMap((quoted) => {
   return [
     {
       line_item_id: quoted.line_item_id,
-      name: getBlockTextValue(findBlock(quoted.product, "name"), "en"),
+      name: getFieldTextValue(findField(quoted.product, "name"), "en"),
       sku: quoted.snapshot.variant_sku,
       quantity: quoted.quantity,
     },

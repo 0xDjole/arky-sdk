@@ -18,12 +18,12 @@ import type {
   BookingHours,
   Cart,
   IdentityRead,
-  DateBlock,
-  DateTimeBlock,
   DaySlots,
+  DeliveryStatus,
   ExperimentResults,
+  Field,
+  FieldType,
   FindOrdersParams,
-  FormAnswer,
   GetAvailabilityParams,
   Money,
   Order,
@@ -51,7 +51,8 @@ void [date, utilityDate, wireNumber];
 type Assert<T extends true> = T;
 type Checked<T> = NonNullable<T> extends EpochMilliseconds ? true : false;
 type Unchecked<T> = number extends T ? true : false;
-type DeliveredStatus = Extract<Extract<Fulfillment["type"], { type: "delivery" }>["status"], { type: "delivered" }>;
+type DateFieldValue = Extract<FieldType, { type: "date" }>;
+type DateTimeFieldValue = Extract<FieldType, { type: "date_time" }>;
 
 export type ContractChecks = [
   Assert<number extends EpochMilliseconds ? false : true>,
@@ -66,15 +67,14 @@ export type ContractChecks = [
   Assert<Checked<Cart["updated_at"]>>,
   Assert<Checked<Order["created_at"]>>,
   Assert<Checked<Order["line_items"][number]["created_at"]>>,
-  Assert<Checked<DeliveredStatus["delivered_at"]>>,
+  Assert<Checked<Extract<DeliveryStatus, { type: "delivered" }>["delivered_at"]>>,
   Assert<Checked<TimeRange["from"]>>,
   Assert<Checked<TimeRange["to"]>>,
   Assert<Checked<GetAvailabilityParams["from"]>>,
   Assert<Checked<FindOrdersParams["created_at_from"]>>,
   Assert<Checked<ExperimentResults["freshness_at"]>>,
   Assert<Checked<Extract<TenantPlan["end"], { type: "at" }>["at"]>>,
-  Assert<Checked<DateTimeBlock["value"]>>,
-  Assert<Checked<Extract<FormAnswer, { type: "date_time" }>["value"]>>,
+  Assert<Checked<DateTimeFieldValue["value"]>>,
   Assert<Checked<Extract<Order["line_items"][number], { type: "booking" }>["interval"]["from"]>>,
   Assert<Unchecked<Extract<PackageItemPrice["compare_at"], { type: "amount" }>["amount"]>>,
   Assert<Checked<PackageItemPrice["created_at"]>>,
@@ -83,9 +83,8 @@ export type ContractChecks = [
   Assert<Unchecked<Extract<PackageItemPriceChange["compare_at"], { type: "amount" }>["amount"]>>,
   Assert<number extends PackageItemPriceChange["starts_at"] ? false : true>,
   Assert<Unchecked<Money["amount"]>>,
-  Assert<NonNullable<DateBlock["value"]> extends CalendarDate ? true : false>,
-  Assert<NonNullable<DateBlock["value"]> extends EpochMilliseconds ? false : true>,
-  Assert<Extract<FormAnswer, { type: "date" }>["value"] extends CalendarDate ? true : false>,
+  Assert<DateFieldValue["value"] extends CalendarDate ? true : false>,
+  Assert<DateFieldValue["value"] extends EpochMilliseconds ? false : true>,
   Assert<DaySlots["date"] extends CalendarDate ? true : false>,
   Assert<keyof BookingHours["date_overrides"] extends string ? true : false>,
   Assert<number extends Order["created_at"] ? false : true>,
@@ -93,6 +92,6 @@ export type ContractChecks = [
 ];
 
 const checkedRange: TimeRange = { from: instant, to: epochMilliseconds(instant + 1) };
-const checkedDateBlock: DateBlock = { id: "date", key: "date", type: "date", value: "2024-01-02" };
-const checkedMomentBlock: DateTimeBlock = { id: "moment", key: "moment", type: "date_time", value: instant };
-void [checkedRange, checkedDateBlock, checkedMomentBlock];
+const checkedDateField: Field = { id: "date", key: "date", type: { type: "date", value: "2024-01-02" } };
+const checkedMomentField: Field = { id: "moment", key: "moment", type: { type: "date_time", value: instant } };
+void [checkedRange, checkedDateField, checkedMomentField];

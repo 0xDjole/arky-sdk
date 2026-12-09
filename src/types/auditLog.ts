@@ -30,10 +30,8 @@ export type AuditSubjectType =
   | "conversation"
   | "conversation_message"
   | "collection"
-  | "entry"
-  | "note"
+  | "record"
   | "media"
-  | "form_submission"
   | "category"
   | "identity"
   | "cart"
@@ -63,7 +61,6 @@ export type AuditSubjectType =
   | "email_layout"
   | "inbox"
   | "agent"
-  | "form"
   | "sales_channel"
   | "zone"
   | "tax_category"
@@ -79,13 +76,7 @@ export type AuditSubjectType =
   | "layout"
   | "layout_element";
 
-export type AuditNoteOwner =
-  | { type: "identity"; identity_id: string }
-  | { type: "company"; company_id: string };
-
 export type AuditCollectionAudit = { type: "none" } | { type: "reads" } | { type: "writes" } | { type: "reads_and_writes" };
-
-export type AuditFormAudit = { type: "none" } | { type: "reads" } | { type: "writes" } | { type: "reads_and_writes" };
 
 export type AuditConfirmationMethod = { type: "phone_code" } | { type: "phone_link" } | { type: "email_code" } | { type: "email_link" };
 
@@ -154,32 +145,20 @@ export type AuditAction =
   | { action: "collection_updated"; collection_id: string }
   | { action: "collection_deleted"; collection_id: string }
   | { action: "collection_audit_changed"; collection_id: string; from: AuditCollectionAudit; to: AuditCollectionAudit }
-  | { action: "entry_read"; collection_id: string; entry_id: string; identity_ids: string[] }
-  | { action: "entry_file_read"; collection_id: string; entry_id: string; media_id: string; identity_ids: string[] }
-  | { action: "entry_created"; collection_id: string; entry_id: string; identity_ids: string[] }
-  | { action: "entry_updated"; collection_id: string; entry_id: string; identity_ids: string[] }
-  | { action: "entry_deleted"; collection_id: string; entry_id: string; identity_ids: string[] }
-  | { action: "entry_printed"; collection_id: string; entry_id: string; identity_ids: string[] }
-  | { action: "entry_finalized"; collection_id: string; entry_id: string; identity_ids: string[] }
-  | { action: "entry_withdrawn"; collection_id: string; entry_id: string; identity_ids: string[] }
-  | { action: "entry_shared"; collection_id: string; entry_id: string; target_tenant_id: string; target_entry_id: string; identity_ids: string[] }
-  | { action: "entry_identity_deleted"; collection_id: string; entry_id: string; identity_id: string }
-  | { action: "entry_identity_erased"; collection_id: string; entry_id: string; identity_id: string }
-  | { action: "entry_identity_merged"; collection_id: string; entry_id: string; identity_id: string; target_identity_id: string }
+  | { action: "record_read"; collection_id: string; record_id: string; identity_ids: string[] }
+  | { action: "record_file_read"; collection_id: string; record_id: string; media_id: string; identity_ids: string[] }
+  | { action: "record_created"; collection_id: string; record_id: string; identity_ids: string[] }
+  | { action: "record_updated"; collection_id: string; record_id: string; identity_ids: string[] }
+  | { action: "record_deleted"; collection_id: string; record_id: string; identity_ids: string[] }
+  | { action: "record_printed"; collection_id: string; record_id: string; identity_ids: string[] }
+  | { action: "record_finalized"; collection_id: string; record_id: string; identity_ids: string[] }
+  | { action: "record_withdrawn"; collection_id: string; record_id: string; identity_ids: string[] }
+  | { action: "record_shared"; collection_id: string; record_id: string; target_tenant_id: string; target_record_id: string; identity_ids: string[] }
+  | { action: "record_identity_deleted"; collection_id: string; record_id: string; identity_id: string }
+  | { action: "record_identity_erased"; collection_id: string; record_id: string; identity_id: string }
+  | { action: "record_identity_merged"; collection_id: string; record_id: string; identity_id: string; target_identity_id: string }
   | { action: "transcription_started"; identity_ids: string[] }
   | { action: "text_written"; identity_ids: string[] }
-  | { action: "note_created"; note_id: string; owner: AuditNoteOwner }
-  | { action: "note_updated"; note_id: string; owner: AuditNoteOwner }
-  | { action: "note_deleted"; note_id: string; owner: AuditNoteOwner }
-  | { action: "note_list_read"; owner: AuditNoteOwner }
-  | { action: "form_submission_created"; form_id: string; form_submission_id: string; identity_id: string }
-  | { action: "form_submission_updated"; form_id: string; form_submission_id: string; identity_id: string }
-  | { action: "form_submission_finalized"; form_id: string; form_submission_id: string; identity_id: string }
-  | { action: "form_submission_withdrawn"; form_id: string; form_submission_id: string; identity_id: string }
-  | { action: "form_submission_stage_changed"; form_id: string; form_submission_id: string; identity_id: string }
-  | { action: "form_submission_deleted"; form_id: string; form_submission_id: string; identity_id: string }
-  | { action: "form_submission_file_read"; form_id: string; form_submission_id: string; identity_id: string; sha256: string }
-  | { action: "form_submission_read"; form_id: string; form_submission_id: string; identity_id: string }
   | { action: "category_created"; category_id: string }
   | { action: "category_updated"; category_id: string }
   | { action: "category_deleted"; category_id: string }
@@ -322,10 +301,6 @@ export type AuditAction =
   | { action: "agent_created"; agent_id: string }
   | { action: "agent_updated"; agent_id: string }
   | { action: "agent_deleted"; agent_id: string }
-  | { action: "form_created"; form_id: string }
-  | { action: "form_updated"; form_id: string }
-  | { action: "form_deleted"; form_id: string }
-  | { action: "form_audit_changed"; form_id: string; from: AuditFormAudit; to: AuditFormAudit }
   | { action: "sales_channel_created"; sales_channel_id: string }
   | { action: "sales_channel_updated"; sales_channel_id: string }
   | { action: "sales_channel_deleted"; sales_channel_id: string }

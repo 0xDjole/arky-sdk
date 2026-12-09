@@ -57,7 +57,7 @@ import type {
   IdentityStatusDetail,
   IdentityStatusReview,
   IdentityAddress,
-  CategoryEntry,
+  CategoryAssignment,
   ClientMe,
   RemovedResponse,
   ClientLogoutResult,
@@ -65,8 +65,9 @@ import type {
   EmailAddress,
   MessageRule,
   MessageRulePreview,
-  FormAnswerInput,
-  FormValues,
+  Field,
+  ClientRecord,
+  ClientCreateRecordParams,
   MonriConfirmation,
   OutgoingMessage,
   OutgoingMessageSummary,
@@ -90,17 +91,14 @@ import type {
   SendBroadcastTestParams,
   TestTenantMessageRuleParams,
   ClientCheckoutAcceptance,
-  ClientFormSubmission,
   ClientOptions,
   ClientSetup,
   TenantUsageSummary,
-  SubmitFormParams,
-  SubmitFormRequest,
   VerifyClientSignInCodeParams,
   PermissionAction,
 } from "arky-sdk";
 import type * as Public from "arky-sdk/types";
-export type { BlockContracts } from "./block-contracts.js";
+export type { FieldContracts } from "./field-contracts.js";
 import type { MembershipContracts } from "./membership-contracts.js";
 import type { PackageContracts } from "./package-contracts.js";
 import type { PriceContracts } from "./price-contracts.js";
@@ -132,13 +130,12 @@ export const messageRuleTest: Promise<OutgoingMessage> = admin.notification.mess
 export const broadcastTest: Promise<OutgoingMessage> = admin.broadcast.test({ tenant_id, id: "broadcast", outgoing_message_id: "8a6d4f2b-9c1e-4e57-b3a8-1f6c9e2d4b70", language: "en" });
 export const usage: Promise<TenantUsageSummary> = admin.tenant.usage.get({ tenant_id });
 export const setup: Promise<ClientSetup> = storefront.getSetup({ tenant_id });
-export const formAnswers: FormAnswerInput[] = [{ type: "text", question_id: "q", key: "name", value: "Ana" }];
-export const formValues: FormValues = { name: "Ana", phone: null, notes: undefined, colors: ["red"] };
+export const sampleFields: Field[] = [{ id: "q", key: "name", type: { type: "text", value: "Ana" } }];
 export const createdAt = epochMilliseconds(1);
 export const confirmedChannel: Promise<ClientMe> = tenant.identity.verifyChannel({ channel: { type: "email", email: "second@example.test" }, code: "123456" });
 
 export type AdminSurfaceContracts = [
-  Assert<Equal<keyof Admin, "carrier" | "me" | "auth" | "networkTenant" | "platform" | "tenant" | "notification" | "broadcast" | "support" | "media" | "category" | "layout" | "content" | "forms" | "companies" | "identities" | "actions" | "experiments" | "counts" | "commerce" | "transcription" | "writtenText" | "session" | "actAs" | "setActAs" | "getAccessToken" | "isAuthenticated" | "sessionStorageUnavailable" | "onAuthStateChanged" | "logout">>,
+  Assert<Equal<keyof Admin, "carrier" | "me" | "auth" | "networkTenant" | "platform" | "tenant" | "notification" | "broadcast" | "support" | "media" | "category" | "layout" | "content" | "companies" | "identities" | "actions" | "experiments" | "counts" | "commerce" | "transcription" | "writtenText" | "session" | "actAs" | "setActAs" | "getAccessToken" | "isAuthenticated" | "sessionStorageUnavailable" | "onAuthStateChanged" | "logout">>,
   Assert<Equal<ReturnType<Admin["getAccessToken"]>, string | null>>,
   Assert<Missing<Admin, "automation">>,
   Assert<Missing<Admin, "campaign">>,
@@ -159,7 +156,7 @@ export type AdminSurfaceContracts = [
   Assert<Equal<Awaited<ReturnType<Admin["broadcast"]["fields"]>>, BroadcastFields>>,
   Assert<Equal<BroadcastFields, { email: BroadcastWordingFields; phone: BroadcastWordingFields }>>,
   Assert<Equal<BroadcastWordingFields, { allowed_fields: string[]; list_fields: string[] }>>,
-  Assert<Equal<keyof Admin["support"], "inbox" | "agent" | "conversation" | "call" | "twilioPost" | "elevenLabsPost" | "viberPost" | "whatsAppPost">>,
+  Assert<Equal<keyof Admin["support"], "inbox" | "agent" | "conversation" | "call" | "twilioPost" | "elevenLabsPost" | "viberPost" | "whatsAppPost" | "instagramPost">>,
   Assert<Equal<keyof Admin["transcription"], "create">>,
   Assert<Equal<keyof Admin["writtenText"], "create">>,
   Assert<Missing<Admin["tenant"], "storefrontClient">>,
@@ -233,11 +230,11 @@ export type AdminSurfaceContracts = [
   Assert<Equal<IdentityRead["status"], IdentityStatus>>,
   Assert<Equal<Extract<IdentityStatus, { type: "suspended" }>, { type: "suspended"; at: Public.EpochMilliseconds }>>,
   Assert<Equal<IdentityStatusReview["status"], IdentityStatusDetail>>,
-  Assert<Equal<Extract<IdentityStatusDetail, { type: "suspended" }>, { type: "suspended"; actor: Public.Actor; at: Public.EpochMilliseconds; reason: string }>>,
+  Assert<Equal<Extract<IdentityStatusDetail, { type: "suspended" }>, { type: "suspended"; at: Public.EpochMilliseconds; reason: string }>>,
   Assert<Equal<IdentityRead["channels"], IdentityChannel[]>>,
   Assert<Missing<IdentityRead, "type">>,
   Assert<Equal<IdentityRead["access"], PermissionAction>>,
-  Assert<Missing<OwnIdentity, "access" | "private_blocks" | "status">>,
+  Assert<Missing<OwnIdentity, "access" | "private_fields" | "status">>,
   Assert<Equal<IdentityChannel["type"], "email" | "phone" | "unverified_email" | "unverified_phone">>,
   Assert<Equal<keyof Extract<IdentityChannel, { type: "email" }>, "type" | "email" | "language" | "since" | "last_used_at">>,
   Assert<Equal<keyof Extract<IdentityChannel, { type: "phone" }>, "type" | "number" | "language" | "since" | "last_used_at" | "alerts">>,
@@ -308,10 +305,9 @@ export type ClientSurfaceContracts = [
   Assert<OptionalField<RequestClientSignInCodeParams, "session_id">>,
   Assert<RequiredField<RequestClientSignInCodeParams, "channel">>,
   Assert<Equal<RequestClientSignInCodeParams["channel"], ChallengeChannel>>,
-  Assert<Equal<keyof SubmitFormParams, "tenant_id" | "id" | "language" | "booking_resource_id" | "status" | "challenge_token">>,
-  Assert<Equal<keyof SubmitFormRequest, "tenant_id" | "form_id" | "questions_updated_at" | "id" | "language" | "answers" | "booking_resource_id" | "status" | "challenge_token">>,
-  Assert<Equal<Answer<Client["forms"]["submit"]>, ClientFormSubmission>>,
-  Assert<Equal<keyof ClientFormSubmission, "id" | "form_id" | "booking_resource_id" | "status" | "language" | "answers" | "stage_id" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof ClientCreateRecordParams, "tenant_id" | "id" | "collection_id" | "key" | "fields" | "status" | "language" | "challenge_token">>,
+  Assert<Answer<Client["content"]["record"]["create"]> extends ClientRecord ? true : false>,
+  Assert<Equal<keyof ClientRecord, "id" | "tenant_id" | "collection_id" | "key" | "fields" | "status" | "created_at" | "updated_at">>,
   Assert<Equal<keyof NonNullable<Parameters<Client["tenant"]["location"]["find"]>[0]>, "tenant_id" | "key" | "sort_field" | "sort_direction" | "limit" | "cursor">>,
   Assert<Equal<Parameters<ReturnType<Tenant["commerce"]["cart"]>["checkout"]>[0], ArkyCartCheckoutParams>>,
   Assert<Equal<Answer<ReturnType<Tenant["commerce"]["cart"]>["checkout"]>, ClientCheckoutAcceptance>>,

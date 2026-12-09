@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { Actor, SortDirection } from "./common";
+import type { SortDirection } from "./common";
 
 export type InventoryTracking =
   | { type: "tracked" }
@@ -64,16 +64,16 @@ export type InventoryMovementTracking =
 export type InventoryQuantity = { type: "on_hand" } | { type: "unavailable" };
 
 export type InventoryMovementReason =
-  | { type: "receiving"; actor: Actor; reference: string | null }
-  | { type: "written_off"; actor: Actor; reason: string }
-  | { type: "adjustment"; actor: Actor; quantity: InventoryQuantity; note: string }
-  | { type: "damage"; actor: Actor; quantity: InventoryQuantity; reference: string | null }
+  | { type: "receiving"; reference: string | null }
+  | { type: "written_off"; reason: string }
+  | { type: "adjustment"; quantity: InventoryQuantity; note: string }
+  | { type: "damage"; quantity: InventoryQuantity; reference: string | null }
   | { type: "dispatched" }
-  | { type: "return_restock"; return_id: string; actor: Actor }
-  | { type: "set_aside"; actor: Actor; note: string }
-  | { type: "made_available"; actor: Actor; note: string }
-  | { type: "moved_out"; actor: Actor; to_tenant_location_id: string }
-  | { type: "moved_in"; actor: Actor; from_tenant_location_id: string };
+  | { type: "return_restock"; return_id: string }
+  | { type: "set_aside"; note: string }
+  | { type: "made_available"; note: string }
+  | { type: "moved_out"; to_tenant_location_id: string }
+  | { type: "moved_in"; from_tenant_location_id: string };
 
 export interface InventoryMovement {
   id: string;
@@ -110,7 +110,6 @@ export type InventoryUnitStatus =
   | {
       type: "written_off_at_warehouse";
       tenant_location_id: string;
-      actor: Actor;
       reason: string;
       written_off_at: EpochMilliseconds;
     }
@@ -118,7 +117,6 @@ export type InventoryUnitStatus =
       type: "written_off_on_rental";
       rental_id: string;
       fulfillment_id: string;
-      actor: Actor;
       reason: string;
       written_off_at: EpochMilliseconds;
     }
@@ -126,7 +124,6 @@ export type InventoryUnitStatus =
       type: "written_off_at_return";
       return_id: string;
       tenant_location_id: string;
-      actor: Actor;
       reason: string;
       written_off_at: EpochMilliseconds;
     };

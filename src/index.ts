@@ -83,10 +83,9 @@ import {
   createCompanyLocationApi,
   createCompanyIdentityRolesApi,
 } from "./api/company";
-import { createCollectionApi, createEntryApi } from "./api/content";
+import { createCollectionApi, createRecordApi } from "./api/content";
 import { createIdentitiesApi, createIdentityRecoveryApi } from "./api/identities";
 import { createExperimentsApi } from "./api/experiments";
-import { createFormsApi } from "./api/forms";
 import {
   createFulfillmentApi,
   createFulfillmentJobApi,
@@ -101,12 +100,6 @@ import { createLayoutApi } from "./api/layout";
 import { createCountryApi, createLocationApi } from "./api/location";
 import { createMarketApi } from "./api/market";
 import { createMediaApi } from "./api/media";
-import {
-  createCompanyNoteApi,
-  createUserNoteApi,
-  createFormSubmissionNoteApi,
-  createOrderNoteApi,
-} from "./api/note";
 import {
   createEmailAddressApi,
   createEmailLayoutApi,
@@ -165,7 +158,6 @@ import { createClientNetworkApi } from "./api/clientNetwork";
 
 export * from "./types";
 export type { AdminLogoutResult } from "./services/adminSession";
-export type { RecordNoteApi } from "./api/note";
 export type { FindAdminRentalReturnOptionsParams } from "./api/return";
 export { COMMON_ACTION_KEYS } from "./api/client";
 export type {
@@ -196,19 +188,19 @@ export type { PaymentOutcome } from "./utils/paymentOutcome";
 export { disputeWithdrawnAmount, paymentAmounts, refundAmounts } from "./utils/paymentAmounts";
 export type { PaymentAmounts, PaymentRefundView } from "./utils/paymentAmounts";
 export {
-  blockContent,
-  collectBlockReferences,
-  findBlock,
-  formatBlockValue,
-  getBlockContentValue,
-  getBlockLabel,
-  getBlockTextValue,
-  getBlockValue,
-  getBlockValues,
+  fieldContent,
+  collectFieldReferences,
+  findField,
+  formatFieldValue,
+  getFieldContentValue,
+  getFieldLabel,
+  getFieldTextValue,
+  getFieldValue,
+  getFieldValues,
   getImageUrl,
   selectLocalizedText,
-} from "./utils/blocks";
-export type { BlockReferences } from "./utils/blocks";
+} from "./utils/fields";
+export type { FieldReferences } from "./utils/fields";
 export {
   convertToMajor,
   convertToMinor,
@@ -220,7 +212,6 @@ export {
   getCurrencySymbol,
   getPriceAmount,
 } from "./utils/price";
-export { buildFormAnswers, formValuesFromAnswers } from "./utils/formAnswers";
 export { mountCheckoutAction, mountPaymentMethodSetup } from "./checkout";
 export { isSimulatedPayment, simulatePayment } from "./paymentSimulator";
 export type { PaymentSimulation, SimulatePaymentOptions, SimulatePaymentParams } from "./paymentSimulator";
@@ -228,7 +219,7 @@ export { CheckoutFlowError, initialize } from "./clientStore";
 export type * from "./clientStore";
 export type { AdminSessionStorage, CarriedSignIn, ParentSession, SessionCarrier } from "./services/clientTypes";
 
-export const SDK_VERSION = "0.27.0";
+export const SDK_VERSION = "0.28.0";
 
 export interface AdminSession {
   id: string;
@@ -430,23 +421,17 @@ function createAdminClient(config: CreateAdminConfig) {
     layout: createLayoutApi(apiConfig),
     content: {
       collection: createCollectionApi(apiConfig),
-      entry: createEntryApi(apiConfig),
-    },
-    forms: {
-      ...createFormsApi(apiConfig),
-      notes: createFormSubmissionNoteApi(apiConfig),
+      record: createRecordApi(apiConfig),
     },
     companies: {
       ...createCompanyApi(apiConfig),
       location: createCompanyLocationApi(apiConfig),
       identityRoles: createCompanyIdentityRolesApi(apiConfig),
-      notes: createCompanyNoteApi(apiConfig),
     },
     identities: {
       ...createIdentitiesApi(apiConfig),
       verifyRecovery: createIdentityRecoveryApi(authHttpClient).verify,
       suppression: createSuppressionApi(apiConfig),
-      notes: createUserNoteApi(apiConfig),
     },
     actions: createActionsApi(apiConfig),
     experiments: createExperimentsApi(apiConfig),
@@ -470,7 +455,6 @@ function createAdminClient(config: CreateAdminConfig) {
       cart: createCartApi(apiConfig),
       order: {
         ...createOrderApi(apiConfig),
-        notes: createOrderNoteApi(apiConfig),
         invoice: createInvoiceApi(apiConfig),
         fiscalReceipt: createFiscalReceiptApi(apiConfig),
       },
@@ -1357,7 +1341,6 @@ function createClientCore(suppliedOptions: ClientOptions) {
     category: clientApi.category,
     media: clientApi.media,
     content: clientApi.content,
-    forms: clientApi.forms,
     commerce: clientApi.commerce,
     companies: clientApi.companies,
     delegates: createTenantDelegatesApi(httpClient),
