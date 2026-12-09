@@ -63,7 +63,6 @@ test("a company location order keeps its buyer, purchase order number, tax regis
   assert.deepEqual(order.source, {
     type: "manual",
     cart_id: companyLocationOrder.source.cart_id,
-    actor: { type: "session", identity_id: ids.member, session_id: "3b5d7f91-2c4e-4a68-8b0d-6f1e3a5c7d92" },
     identity: { type: "existing_unconfirmed" },
   });
   assert.deepEqual(order.collection.approval, { type: "manual", reason: "One-time Net30 for the location" });
@@ -214,7 +213,7 @@ test("visit steps, a new length and this-one-and-after changes each name the lin
 });
 
 test("an order read keeps each booking line's branch, add-ons, changes and the visit's marks as sent", async (context) => {
-  const mark = { actor: { type: "session", identity_id: ids.member, session_id: ids.session }, at: 1_800_000_100_000 };
+  const mark = { at: 1_800_000_100_000 };
   const addOn = {
     add_on_id: "4a6c8e0b-2d4f-4b6a-8c0e-2a4c6e8a0b2d",
     booking_offering_id: ids.otherLine,
@@ -227,9 +226,9 @@ test("an order read keeps each booking line's branch, add-ons, changes and the v
     price: { type: "free" },
     form_submission_id: null,
     add_ons: [],
-    status: { type: "taken_off", actor: mark.actor, at: 1_800_000_300_000 },
+    status: { type: "taken_off", at: 1_800_000_300_000 },
   };
-  const change = { type: { type: "add_on_added", add_on_id: addOn.add_on_id }, actor: mark.actor, at: 1_800_000_050_000 };
+  const change = { type: { type: "add_on_added", add_on_id: addOn.add_on_id }, at: 1_800_000_050_000 };
   const visit = {
     ...orderBookingItems(retained)[0],
     add_ons: [addOn],

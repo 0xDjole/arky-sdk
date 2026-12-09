@@ -396,6 +396,7 @@ export interface AgentOrderLine {
   package_item_id: string;
   price_id: string;
   quantity: number;
+  record_id: string | null;
 }
 
 export type AgentOrderDestination =

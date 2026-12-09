@@ -139,7 +139,6 @@ export const companyLocationOrder = {
   source: {
     type: "manual",
     cart_id: "9f1b6e23-e2ea-4ab9-a1b7-eaaf550ddf41",
-    actor: { type: "session", identity_id: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f", session_id: "3b5d7f91-2c4e-4a68-8b0d-6f1e3a5c7d92" },
     identity: { type: "existing_unconfirmed" },
   },
   buyer: {

@@ -35,7 +35,7 @@ function media(id = mediaId, type = "public") {
     file_name: "asset.png",
     type: type === "public"
       ? { type: "public", generation_id: "generation", alt: {}, content }
-      : { type: "private", actor: { type: "api_token", identity_id: "0f4c7a29-5e13-4d86-b2a7-6c9e1f3d5b80", api_token_id: "3e8a1c57-9b24-4d60-8f13-5c7e2a9d0b46" }, content },
+      : { type: "private", identity_id: "0f4c7a29-5e13-4d86-b2a7-6c9e1f3d5b80", content },
     status: { type: "active" },
     created_at: 1,
     updated_at: 1,

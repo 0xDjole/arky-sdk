@@ -442,7 +442,7 @@ export type SupportContracts = [
   Assert<Missing<Agent, "actions" | "sales_channel_id" | "market_id" | "package_id" | "place_of_sale">>,
   Assert<Equal<CallVoice, { type: "eleven_labs"; provider_id: string; voice_id: string }>>,
   Assert<Equal<Extract<AgentCommand, { type: "order" }>, { type: "order"; line_items: AgentOrderLine[]; destination: AgentOrderDestination; presentation_digest: string; target: AgentTarget }>>,
-  Assert<Equal<AgentOrderLine, { package_item_id: string; price_id: string; quantity: number }>>,
+  Assert<Equal<AgentOrderLine, { package_item_id: string; price_id: string; quantity: number; record_id: string | null }>>,
   Assert<Equal<AgentOrderDestination, { type: "delivery"; address: PostalAddress; shipping_method_id: string } | { type: "pickup"; shipping_method_id: string }>>,
   Assert<Equal<Extract<AgentProposalState, { type: "ordered" }>, { type: "ordered"; confirmation: AgentConfirmation; order_id: string; at: EpochMilliseconds }>>,
   Assert<Equal<Parameters<AdminMedia["speak"]>[0], SpeakMediaParams>>,

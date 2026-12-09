@@ -216,7 +216,7 @@ import {
   clientCartProduct,
   clientCartUpdateBody,
 } from "../utils/cartInputs";
-import { ArkyError } from "../types/apiError";
+import { ArkyApiError, ArkyError } from "../types/apiError";
 import { requireId } from "../utils/ids";
 import { requireTenantId } from "../utils/tenantTarget";
 import { createClientCompanyApi } from "./company";
@@ -509,7 +509,16 @@ export const createClientApi = (
       return items;
     },
 
-    create(params: ClientCreateMediaParams, options?: RequestOptions): Promise<Media> {
+    async create(params: ClientCreateMediaParams, options?: RequestOptions): Promise<Media> {
+      try {
+        await lifecycle.ensureVisitorSession(params.tenant_id, { type: "create_record" });
+      } catch (error) {
+        if (error instanceof ArkyApiError && error.code === "ANONYMOUS_SESSION.NOT_ALLOWED") {
+          await lifecycle.ensureVisitorSession(params.tenant_id, { type: "start_conversation" });
+        } else {
+          throw error;
+        }
+      }
       const formData = new FormData();
       formData.append("file", params.file);
       return httpClient.put<Media>(

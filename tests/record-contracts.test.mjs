@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { File } from "node:buffer";
 import test from "node:test";
 
 import { createAdmin } from "../dist/admin.js";
@@ -13,6 +14,8 @@ import {
   SessionStorage,
   signedInStorage,
   storefrontIdentity,
+  visitorSession,
+  visitorToken,
 } from "./helpers/arky-fixtures.mjs";
 
 const collectionId = "65b1c04a-e82f-42d6-9173-54fd2e29a860";
@@ -179,4 +182,52 @@ test("the tenant's audit log is read by record, collection or member", async (co
     assert.equal(calls.at(-1).path, `/v1/tenants/${ids.tenant}/audit-logs`);
     assert.deepEqual(calls.at(-1).query, { ...target, limit: "100", cursor: "kept" });
   }
+});
+
+test("client media.create opens a visitor session before PUT, falling back to start_conversation if create_record is disallowed", async (context) => {
+  const uploadedMedia = {
+    id: mediaId,
+    tenant_id: ids.tenant,
+    file_name: "upload.pdf",
+    type: { type: "private", identity_id: ids.user, content: { type: "pdf", original: { size_bytes: 4, sha256: "a".repeat(64) } } },
+    status: { type: "active" },
+    created_at: 1,
+    updated_at: 1,
+  };
+  const anonymousPath = `/v1/tenants/${ids.tenant}/auth/anonymous`;
+  const mediaPath = `/v1/client/tenants/${ids.tenant}/media/${mediaId}`;
+
+  const directCalls = recordFetch(context, (call) => call.path === anonymousPath ? visitorSession(ids.user, ids.session) : uploadedMedia);
+  const directClient = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: new SessionStorage() });
+  const file = new File(["data"], "upload.pdf", { type: "application/pdf" });
+  assert.deepEqual(await directClient.media.create({ tenant_id: ids.tenant, id: mediaId, file }), uploadedMedia);
+  assert.deepEqual(directCalls.map((call) => [call.method, call.path, call.body instanceof FormData ? "FormData" : call.body]), [
+    ["POST", anonymousPath, { action: { type: "create_record" } }],
+    ["PUT", mediaPath, "FormData"],
+  ]);
+  assert.equal(directCalls[1].headers.get("authorization"), `Bearer ${visitorToken}`);
+
+  const chatCalls = recordFetch(context, (call) => {
+    if (call.path === anonymousPath && call.body?.action?.type === "create_record") {
+      return errorResponse(403, "ANONYMOUS_SESSION.NOT_ALLOWED", "Chat only");
+    }
+    if (call.path === anonymousPath && call.body?.action?.type === "start_conversation") {
+      return visitorSession(ids.user, ids.session);
+    }
+    return uploadedMedia;
+  });
+  const chatClient = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: new SessionStorage() });
+  assert.deepEqual(await chatClient.media.create({ tenant_id: ids.tenant, id: mediaId, file }), uploadedMedia);
+  assert.deepEqual(chatCalls.map((call) => [call.method, call.path, call.body instanceof FormData ? "FormData" : call.body]), [
+    ["POST", anonymousPath, { action: { type: "create_record" } }],
+    ["POST", anonymousPath, { action: { type: "start_conversation" } }],
+    ["PUT", mediaPath, "FormData"],
+  ]);
+  assert.equal(chatCalls[2].headers.get("authorization"), `Bearer ${visitorToken}`);
+
+  const signedInCalls = recordFetch(context, () => uploadedMedia);
+  const signedInClient = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: signedInStorage() });
+  assert.deepEqual(await signedInClient.media.create({ tenant_id: ids.tenant, id: mediaId, file }), uploadedMedia);
+  assert.deepEqual(signedInCalls.map((call) => [call.method, call.path]), [["PUT", mediaPath]]);
+  assert.equal(signedInCalls[0].headers.get("authorization"), `Bearer ${accessToken}`);
 });

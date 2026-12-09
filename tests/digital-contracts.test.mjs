@@ -43,7 +43,7 @@ test("Admin digital variants carry their private media ids, and a digital file i
   };
   const media = {
     id: mediaId, tenant_id: tenantId, file_name: "guide.pdf",
-    type: { type: "private", actor: { type: "api_token", identity_id: ids.member, api_token_id: ids.credit }, content: { type: "pdf", original: { size_bytes: 9, sha256: "b".repeat(64) } } },
+    type: { type: "private", identity_id: ids.member, content: { type: "pdf", original: { size_bytes: 9, sha256: "b".repeat(64) } } },
     status: { type: "active" }, created_at: 3, updated_at: 3,
   };
   const responses = [variant, media];

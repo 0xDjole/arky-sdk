@@ -88,7 +88,7 @@ for (const surface of ["admin", "client", "initialized"]) {
   test(`${surface} replays the same saved-method identity and exact wording without a registry lookup`, async (context) => {
     const method = {
       id: methodId,
-      consent: { actor: { type: "session", identity_id: ids.user, session_id: ids.session }, accepted_at: 7, language, terms },
+      consent: { accepted_at: 7, language, terms },
     };
     const calls = recordFetch(context, () => method);
     const api = surfaceApi(surface);

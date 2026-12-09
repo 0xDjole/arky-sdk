@@ -634,7 +634,7 @@ test("a zero total placed with a card to save sends the payment option, and plac
       tenant_id: ids.tenant,
       party: { type: "identity", identity_id: ids.user },
       payment_option_id: ids.paymentOption,
-      consent: { actor: { type: "session", identity_id: ids.user, session_id: ids.session }, accepted_at: 1, language: "en", terms: "Save my card for renewals" },
+      consent: { accepted_at: 1, language: "en", terms: "Save my card for renewals" },
       type: { type: "stripe", setup: { type: "dedicated" }, status: { type: "requested" } },
       created_at: 1,
       updated_at: 1,
