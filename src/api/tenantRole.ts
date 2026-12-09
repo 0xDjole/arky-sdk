@@ -2,18 +2,24 @@ import type { ApiConfig } from "../services/clientTypes";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
-  CreateAssistantIdentityRolesParams,
+  AgentIdentityRoles,
+  CreateAgentIdentityRolesParams,
+  CreateDefaultRoleGrantParams,
   CreateTenantRoleParams,
-  DeleteAssistantIdentityRolesParams,
+  DefaultRoleGrant,
+  DeleteAgentIdentityRolesParams,
+  DeleteDefaultRoleGrantParams,
   DeleteTenantRoleParams,
-  FindAssistantIdentityRolesParams,
+  FindAgentIdentityRolesParams,
+  FindDefaultRoleGrantsParams,
   FindParentRolesParams,
   FindTenantRolesParams,
-  GetAssistantIdentityRolesParams,
+  GetAgentIdentityRolesParams,
+  GetDefaultRoleGrantParams,
   GetTenantRoleParams,
-  AssistantIdentityRoles,
   TenantRole,
-  UpdateAssistantIdentityRolesParams,
+  UpdateAgentIdentityRolesParams,
+  UpdateDefaultRoleGrantParams,
   UpdateTenantRoleParams,
 } from "../types/tenantRole";
 import { requireId } from "../utils/ids";
@@ -58,36 +64,68 @@ export const createParentRoleApi = (apiConfig: ApiConfig) => ({
   },
 });
 
-export const createAssistantIdentityRolesApi = (apiConfig: ApiConfig) => ({
-  find(params: FindAssistantIdentityRolesParams, options?: RequestOptions): Promise<PaginatedResponse<AssistantIdentityRoles>> {
+export const createDefaultRoleGrantApi = (apiConfig: ApiConfig) => ({
+  find(params: FindDefaultRoleGrantsParams, options?: RequestOptions): Promise<PaginatedResponse<DefaultRoleGrant>> {
     const { tenant_id, ...query } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<AssistantIdentityRoles>>(tenantPath(tenant_id, "assistant-identity-roles"), {
+    return apiConfig.httpClient.get<PaginatedResponse<DefaultRoleGrant>>(tenantPath(tenant_id, "default-role-grants"), {
       ...options,
       params: query,
     });
   },
 
-  get(params: GetAssistantIdentityRolesParams, options?: RequestOptions): Promise<AssistantIdentityRoles> {
-    return apiConfig.httpClient.get<AssistantIdentityRoles>(
-      tenantRecordPath(params.tenant_id, "assistant-identity-roles", params.id),
+  get(params: GetDefaultRoleGrantParams, options?: RequestOptions): Promise<DefaultRoleGrant> {
+    return apiConfig.httpClient.get<DefaultRoleGrant>(tenantRecordPath(params.tenant_id, "default-role-grants", params.id), options);
+  },
+
+  create(params: CreateDefaultRoleGrantParams, options?: RequestOptions): Promise<DefaultRoleGrant> {
+    requireId(params.id, "default role grant");
+    const { tenant_id, ...body } = params;
+    return apiConfig.httpClient.post<DefaultRoleGrant>(tenantPath(tenant_id, "default-role-grants"), body, options);
+  },
+
+  update(params: UpdateDefaultRoleGrantParams, options?: RequestOptions): Promise<DefaultRoleGrant> {
+    const { tenant_id, id, ...body } = params;
+    return apiConfig.httpClient.put<DefaultRoleGrant>(tenantRecordPath(tenant_id, "default-role-grants", id), body, options);
+  },
+
+  delete(params: DeleteDefaultRoleGrantParams, options?: RequestOptions): Promise<{ deleted: true }> {
+    return apiConfig.httpClient.delete<{ deleted: true }>(tenantRecordPath(params.tenant_id, "default-role-grants", params.id), {
+      ...options,
+      params: { expected_updated_at: params.expected_updated_at },
+    });
+  },
+});
+
+export const createAgentIdentityRolesApi = (apiConfig: ApiConfig) => ({
+  find(params: FindAgentIdentityRolesParams, options?: RequestOptions): Promise<PaginatedResponse<AgentIdentityRoles>> {
+    const { tenant_id, ...query } = params;
+    return apiConfig.httpClient.get<PaginatedResponse<AgentIdentityRoles>>(tenantPath(tenant_id, "agent-identity-roles"), {
+      ...options,
+      params: query,
+    });
+  },
+
+  get(params: GetAgentIdentityRolesParams, options?: RequestOptions): Promise<AgentIdentityRoles> {
+    return apiConfig.httpClient.get<AgentIdentityRoles>(
+      tenantRecordPath(params.tenant_id, "agent-identity-roles", params.id),
       options,
     );
   },
 
-  create(params: CreateAssistantIdentityRolesParams, options?: RequestOptions): Promise<AssistantIdentityRoles> {
-    requireId(params.id, "assistant identity roles");
+  create(params: CreateAgentIdentityRolesParams, options?: RequestOptions): Promise<AgentIdentityRoles> {
+    requireId(params.id, "agent identity roles");
     const { tenant_id, ...body } = params;
-    return apiConfig.httpClient.post<AssistantIdentityRoles>(tenantPath(tenant_id, "assistant-identity-roles"), body, options);
+    return apiConfig.httpClient.post<AgentIdentityRoles>(tenantPath(tenant_id, "agent-identity-roles"), body, options);
   },
 
-  update(params: UpdateAssistantIdentityRolesParams, options?: RequestOptions): Promise<AssistantIdentityRoles> {
+  update(params: UpdateAgentIdentityRolesParams, options?: RequestOptions): Promise<AgentIdentityRoles> {
     const { tenant_id, id, ...body } = params;
-    return apiConfig.httpClient.put<AssistantIdentityRoles>(tenantRecordPath(tenant_id, "assistant-identity-roles", id), body, options);
+    return apiConfig.httpClient.put<AgentIdentityRoles>(tenantRecordPath(tenant_id, "agent-identity-roles", id), body, options);
   },
 
-  delete(params: DeleteAssistantIdentityRolesParams, options?: RequestOptions): Promise<{ deleted: true }> {
+  delete(params: DeleteAgentIdentityRolesParams, options?: RequestOptions): Promise<{ deleted: true }> {
     return apiConfig.httpClient.delete<{ deleted: true }>(
-      tenantRecordPath(params.tenant_id, "assistant-identity-roles", params.id),
+      tenantRecordPath(params.tenant_id, "agent-identity-roles", params.id),
       { ...options, params: { expected_updated_at: params.expected_updated_at } },
     );
   },

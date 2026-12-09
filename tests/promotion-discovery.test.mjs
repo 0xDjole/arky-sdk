@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAdmin } from "../dist/admin.js";
-import { createStorefront } from "../dist/storefront.js";
+import { createClient } from "../dist/client.js";
 import { apiUrl, fixedIdFactories, storefrontIdentity, recordFetch, visitorStorage } from "./helpers/arky-fixtures.mjs";
 
 const tenant = "75669224-5b13-4994-a4a7-98b0d3d90d89";
 const id = "52718a47-c06b-49aa-b3a7-1ac29f9756a3";
 const codeId = "d31aa72d-5d0e-4b7f-b757-aab89c610d27";
 
-function eshop() {
-  return createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop;
+function commerce() {
+  return createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce;
 }
 
 test("promotion discovery keeps scoped filters, the opaque continuation and exact reads by key or code", async (context) => {
@@ -25,7 +25,7 @@ test("promotion discovery keeps scoped filters, the opaque continuation and exac
     Response.json({ message: "Not found", error: "GENERAL.NOT_FOUND", status_code: 404, validation_errors: [] }, { status: 404 }),
   ];
   const calls = recordFetch(context, () => replies.shift());
-  const api = eshop();
+  const api = commerce();
   const policyQuery = { tenant_id: tenant, key: policy.key, status: "active", limit: 20 };
   const first = await api.promotion.find(policyQuery);
   assert.deepEqual(first, { items: [], cursor });
@@ -72,8 +72,8 @@ test("a promotion is created under the app-picked id and may target whole catego
     status: { type: "active" },
   };
   const { activation: _activation, ...editable } = create;
-  await eshop().promotion.create({ tenant_id: tenant, ...create });
-  await eshop().promotion.update({ tenant_id: tenant, ...editable, expected_updated_at: 2, limit: { type: "limited", max_uses: 200 }, buyer_limit: { type: "unlimited" }, stacking: { type: "stop_after" }, schedule: { type: "always" } });
+  await commerce().promotion.create({ tenant_id: tenant, ...create });
+  await commerce().promotion.update({ tenant_id: tenant, ...editable, expected_updated_at: 2, limit: { type: "limited", max_uses: 200 }, buyer_limit: { type: "unlimited" }, stacking: { type: "stop_after" }, schedule: { type: "always" } });
   const { id: _id, ...updateBody } = { ...editable, expected_updated_at: 2, limit: { type: "limited", max_uses: 200 }, buyer_limit: { type: "unlimited" }, stacking: { type: "stop_after" }, schedule: { type: "always" } };
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${tenant}/promotions`, create],
@@ -84,7 +84,7 @@ test("a promotion is created under the app-picked id and may target whole catego
   assert.deepEqual(calls[0].body.buyer_limit, { type: "limited", max_uses: 1 });
   assert.deepEqual(calls[1].body.buyer_limit, { type: "unlimited" });
   assert.ok(calls.every((call) => !("max_uses_per_user" in call.body)));
-  await assert.rejects(async () => eshop().promotion.create({ tenant_id: tenant, ...create, id: "warm-drinks" }), {
+  await assert.rejects(async () => commerce().promotion.create({ tenant_id: tenant, ...create, id: "warm-drinks" }), {
     name: "TypeError",
     message: "The promotion id must be a canonical UUID v4 picked by the app",
   });
@@ -109,7 +109,7 @@ test("an item quantity condition sends its target and both bounds, with an open 
     schedule: { type: "always" },
     status: { type: "active" },
   };
-  await eshop().promotion.create({ tenant_id: tenant, ...create });
+  await commerce().promotion.create({ tenant_id: tenant, ...create });
   assert.equal(calls.length, 1);
   assert.deepEqual(calls[0].body, create);
   assert.deepEqual(calls[0].body.conditions[1], { type: "item_quantity", target: { type: "categories", category_ids: ["kitchen"] }, min_quantity: 3, max_quantity: null });
@@ -117,13 +117,13 @@ test("an item quantity condition sends its target and both bounds, with an open 
 
 test("a promotion code is created under the app-picked id and edited by version", async (context) => {
   const calls = recordFetch(context, () => ({ id: codeId }));
-  await eshop().promotionCode.create({ tenant_id: tenant, id: codeId, promotion_id: id, code: "WINTER_10", limit: { type: "limited", max_uses: 100 }, status: { type: "active" } });
-  await eshop().promotionCode.update({ tenant_id: tenant, id: codeId, expected_updated_at: 3, code: "WINTER_10", limit: { type: "limited", max_uses: 200 }, status: { type: "archived" } });
+  await commerce().promotionCode.create({ tenant_id: tenant, id: codeId, promotion_id: id, code: "WINTER_10", limit: { type: "limited", max_uses: 100 }, status: { type: "active" } });
+  await commerce().promotionCode.update({ tenant_id: tenant, id: codeId, expected_updated_at: 3, code: "WINTER_10", limit: { type: "limited", max_uses: 200 }, status: { type: "archived" } });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${tenant}/promotion-codes`, { id: codeId, promotion_id: id, code: "WINTER_10", limit: { type: "limited", max_uses: 100 }, status: { type: "active" } }],
     ["PUT", `/v1/tenants/${tenant}/promotion-codes/${codeId}`, { expected_updated_at: 3, code: "WINTER_10", limit: { type: "limited", max_uses: 200 }, status: { type: "archived" } }],
   ]);
-  await assert.rejects(async () => eshop().promotionCode.create({ tenant_id: tenant, id: "WINTER_10", promotion_id: id, code: "WINTER_10", limit: { type: "unlimited" }, status: { type: "active" } }), TypeError);
+  await assert.rejects(async () => commerce().promotionCode.create({ tenant_id: tenant, id: "WINTER_10", promotion_id: id, code: "WINTER_10", limit: { type: "unlimited" }, status: { type: "active" } }), TypeError);
   assert.equal(calls.length, 2);
 });
 
@@ -135,11 +135,11 @@ test("a batch of promotion codes goes in one call under the promotion, each code
   ];
   const created = codes.map((code) => ({ ...code, tenant_id: tenant, promotion_id: id, uses: 0 }));
   const calls = recordFetch(context, () => created);
-  assert.deepEqual(await eshop().promotionCode.createBatch({ tenant_id: tenant, promotion_id: id, codes }), created);
+  assert.deepEqual(await commerce().promotionCode.createBatch({ tenant_id: tenant, promotion_id: id, codes }), created);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${tenant}/promotions/${id}/codes/batch`, { codes }],
   ]);
-  await assert.rejects(async () => eshop().promotionCode.createBatch({ tenant_id: tenant, promotion_id: id, codes: [{ ...codes[0], id: "SPRING-A1" }] }), TypeError);
+  await assert.rejects(async () => commerce().promotionCode.createBatch({ tenant_id: tenant, promotion_id: id, codes: [{ ...codes[0], id: "SPRING-A1" }] }), TypeError);
   assert.equal(calls.length, 1);
 });
 
@@ -154,7 +154,7 @@ test("fixed promotion transports currency alternatives, explicit item scope and 
     stacking: { type: "continue" }, priority: 1, limit: { type: "unlimited" }, buyer_limit: { type: "unlimited" },
     schedule: { type: "always" }, status: { type: "active" },
   };
-  await eshop().promotion.create(params);
+  await commerce().promotion.create(params);
   const { tenant_id, ...body } = params;
   assert.deepEqual(calls[0].body, body);
   assert.deepEqual(calls[0].body.activation, { type: "codes" });
@@ -163,31 +163,33 @@ test("fixed promotion transports currency alternatives, explicit item scope and 
   assert.deepEqual(params.effects[0].amounts, [{ amount: 10, currency: "eur" }, { amount: 20, currency: "bam" }]);
 });
 
-test("a storefront reads a promotion's key and blocks by id with one request and no conditions or counters", async (context) => {
+test("a client reads a promotion's key and blocks by id with one request and no conditions or counters", async (context) => {
   const shown = { id, key: "winter-sale", blocks: [{ id: "8e2c4a61-7b39-4d05-9f1a-3c6e8b0d2f47", key: "headline", type: "text", value: "Winter sale" }] };
   const calls = recordFetch(context, () => shown);
-  const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "bs", sessionStorage: visitorStorage() });
-  assert.deepEqual(await storefront.eshop.promotion.get({ id }), shown);
-  await storefront.eshop.promotion.get({ id: "promotion/one" });
+  const client = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  const tenant_id = storefrontIdentity.tenantId;
+  const clientBase = `/v1/client/tenants/${tenant_id}`;
+  assert.deepEqual(await client.commerce.promotion.get({ tenant_id, id }), shown);
+  await client.commerce.promotion.get({ tenant_id, id: "promotion/one" });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
-    ["GET", `/v1/storefront/promotions/${id}`, null],
-    ["GET", "/v1/storefront/promotions/promotion%2Fone", null],
+    ["GET", `${clientBase}/promotions/${id}`, null],
+    ["GET", `${clientBase}/promotions/promotion%2Fone`, null],
   ]);
   for (const call of calls) {
-    assert.equal(call.headers.get("x-arky-tenant-id"), storefrontIdentity.tenantId);
-    assert.equal(call.headers.get("x-arky-sales-channel-id"), storefrontIdentity.salesChannelId);
-    assert.equal(call.headers.get("x-arky-locale"), "bs");
+    assert.equal(call.headers.get("x-arky-tenant-id"), null);
+    assert.equal(call.headers.get("x-arky-sales-channel-id"), null);
+    assert.equal(call.headers.get("x-arky-locale"), null);
   }
-  assert.deepEqual(Object.keys(storefront.eshop.promotion), ["get"]);
+  assert.deepEqual(Object.keys(client.commerce.promotion), ["get"]);
 });
 
 test("promotion conditions name their lists as identity_ids, market_ids and the like, and promotions and codes are read by ids alone", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
   const users = { type: "identity", identity_ids: ["0e2a4c6e-8b1d-4f3a-9c5e-7d9b1f3a5c7e"] };
   const markets = { type: "market", market_ids: ["1f3b5d7f-9c2e-4a4b-8d6f-8e0a2c4e6a8b"] };
-  await eshop().promotion.update({ tenant_id: tenant, id, expected_updated_at: 4, conditions: [users, markets] });
-  await eshop().promotion.find({ tenant_id: tenant, ids: [id] });
-  await eshop().promotionCode.find({ tenant_id: tenant, ids: [codeId] });
+  await commerce().promotion.update({ tenant_id: tenant, id, expected_updated_at: 4, conditions: [users, markets] });
+  await commerce().promotion.find({ tenant_id: tenant, ids: [id] });
+  await commerce().promotionCode.find({ tenant_id: tenant, ids: [codeId] });
   assert.deepEqual(calls[0].body.conditions, [users, markets]);
   assert.deepEqual(calls.slice(1).map(({ method, path, query }) => [method, path, query]), [
     ["GET", `/v1/tenants/${tenant}/promotions`, { ids: JSON.stringify([id]) }],

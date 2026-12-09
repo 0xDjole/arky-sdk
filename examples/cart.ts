@@ -1,15 +1,15 @@
-import { findBlock, getBlockTextValue } from "arky-sdk/storefront";
+import { findBlock, getBlockTextValue } from "arky-sdk/client";
 import { arky, buyer, shopPackage } from "./setup.js";
 
-export const cart = arky.eshop.cart({ buyer, package_id: shopPackage.id });
+export const cart = arky.commerce.cart({ buyer, package_id: shopPackage.id });
 
 cart.item_count.subscribe((count) => console.log("items in the cart", count));
 cart.status.subscribe((status) => {
   if (status.error) console.log("show the CMS text for", status.error.code);
 });
 
-const product = await arky.eshop.product.get({ slug: "classic", package_id: shopPackage.id });
-const { items: choices } = await arky.eshop.packageItem.findPrices({ package_item_id: product.package_item_id, package_id: shopPackage.id });
+const product = await arky.commerce.product.get({ slug: "classic", package_id: shopPackage.id });
+const { items: choices } = await arky.commerce.packageItem.findPrices({ package_item_id: product.package_item_id, package_id: shopPackage.id });
 const [choice] = choices;
 
 await cart.ensure();

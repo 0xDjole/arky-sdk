@@ -28,7 +28,6 @@ import type {
   StartIdentityRecoveryParams,
   UnblockTenantIdentityParams,
   UpdateIdentityParams,
-  VerifyIdentityBirthDateParams,
   VerifyIdentityRecoveryParams,
 } from "../types/user";
 import type { PrivateFileLink } from "../types/content";
@@ -121,14 +120,6 @@ export const createIdentitiesApi = (apiConfig: ApiConfig) => {
         expected_updated_at: params.expected_updated_at,
         contact: params.channel,
       }, options);
-    },
-
-    verifyBirthDate(params: VerifyIdentityBirthDateParams, options?: RequestOptions): Promise<IdentityRead> {
-      return apiConfig.httpClient.put<IdentityRead>(
-        `${identityPath(params.tenant_id, params.identity_id)}/birth-date`,
-        { expected_updated_at: params.expected_updated_at, date: params.date },
-        options,
-      );
     },
 
     removeChannel(params: RemoveIdentityChannelParams, options?: RequestOptions): Promise<IdentityRead> {

@@ -1,6 +1,6 @@
 import { epochMilliseconds } from "arky-sdk";
 import type { createAdmin } from "arky-sdk/admin";
-import type { createStorefront } from "arky-sdk/storefront";
+import type { createClient } from "arky-sdk/client";
 import type {
   Days,
   Duration,
@@ -25,7 +25,7 @@ import type {
   PackagePriceRef,
   PackageAutomaticItemType,
   PackageMemberCard,
-  StorefrontPackageItemTermsType,
+  ClientPackageItemTermsType,
   When,
   PackageMember,
   PackageMemberAcceptedTerms,
@@ -58,21 +58,21 @@ import type {
   PackageMinimumCounts,
   PackageMinimumScope,
   SkipNextPackageMemberRenewalParams,
-  StorefrontSkipNextPackageMemberRenewalParams,
+  ClientSkipNextPackageMemberRenewalParams,
   ProductReference,
-  StorefrontPackage,
-  StorefrontPackageItemTerms,
-  StorefrontPackageRentalProduct,
-  StorefrontSwitchPackageMemberParams,
-  StorefrontChangePackageMemberTermsParams,
+  ClientPackage,
+  ClientPackageItemTerms,
+  ClientPackageRentalProduct,
+  ClientSwitchPackageMemberParams,
+  ClientChangePackageMemberTermsParams,
   SwitchPackageMemberParams,
   UpdatePackageParams,
   TimeRange,
   AcceptedPrice,
 } from "arky-sdk";
-import type { StorefrontPackageItemTerms as PublicItemTerms } from "arky-sdk/types";
-import type { StorefrontPackageItemTerms as StorefrontItemTerms } from "arky-sdk/storefront";
-import type { StorefrontPackageItemTerms as AdminItemTerms } from "arky-sdk/admin";
+import type { ClientPackageItemTerms as PublicItemTerms } from "arky-sdk/types";
+import type { ClientPackageItemTerms as ClientItemTerms } from "arky-sdk/client";
+import type { ClientPackageItemTerms as AdminItemTerms } from "arky-sdk/admin";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -80,10 +80,10 @@ type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 type OptionalField<T, K extends keyof T> = {} extends Pick<T, K> ? true : false;
 type Assignable<A, B> = A extends B ? true : false;
-type AdminEshop = ReturnType<typeof createAdmin>["eshop"];
+type AdminEshop = ReturnType<typeof createAdmin>["commerce"];
 type AdminMembers = AdminEshop["packageMember"];
-type BuyerMembers = ReturnType<typeof createStorefront>["eshop"]["packageMember"];
-type BuyerPackages = ReturnType<typeof createStorefront>["eshop"]["package"];
+type BuyerMembers = ReturnType<typeof createClient>["commerce"]["packageMember"];
+type BuyerPackages = ReturnType<typeof createClient>["commerce"]["package"];
 type Every = Extract<PackageRenewal, { type: "every" }>;
 type EveryMember = Extract<PackageMemberRenewal, { type: "every" }>;
 type NeverMember = Extract<PackageMemberRenewal, { type: "never" }>;
@@ -136,20 +136,20 @@ export type AutomaticItemContract = [
   Assert<Equal<keyof CreatePackageParams, "tenant_id" | "id" | "key" | "blocks" | "type" | "fee_tax" | "renewal" | "stay" | "schedule" | "status" | "items">>,
   Assert<Equal<keyof UpdatePackageParams, "tenant_id" | "id" | "expected_updated_at" | "blocks" | "type" | "fee_tax" | "renewal" | "stay" | "schedule" | "status" | "items">>,
   Assert<Equal<keyof PackageItem, "id" | "tenant_id" | "package_id" | "type" | "position" | "created_at" | "updated_at">>,
-  Assert<Equal<StorefrontPackage["items"], StorefrontPackageItemTerms[]>>,
-  Assert<Equal<keyof StorefrontPackageItemTerms, "id" | "type">>,
-  Assert<Equal<StorefrontPackageItemTerms["type"], StorefrontPackageItemTermsType>>,
-  Assert<Equal<StorefrontPackageItemTermsType["type"], PackageAutomaticItemType["type"]>>,
-  Assert<Missing<Extract<StorefrontPackageItemTermsType, { type: "get_product" }>, "allocation_weight">>,
-  Assert<Equal<PublicItemTerms, StorefrontPackageItemTerms>>,
-  Assert<Equal<StorefrontItemTerms, StorefrontPackageItemTerms>>,
-  Assert<Equal<AdminItemTerms, StorefrontPackageItemTerms>>,
-  Assert<Equal<Awaited<ReturnType<BuyerPackages["get"]>>, StorefrontPackage>>,
-  Assert<Equal<StorefrontPackage["rental_products"], StorefrontPackageRentalProduct[]>>,
-  Assert<RequiredField<StorefrontPackage, "rental_products">>,
-  Assert<Equal<keyof StorefrontPackageRentalProduct, "package_item_id" | "product">>,
-  Assert<Equal<StorefrontPackageRentalProduct["package_item_id"], string>>,
-  Assert<Equal<StorefrontPackageRentalProduct["product"], ProductReference | null>>,
+  Assert<Equal<ClientPackage["items"], ClientPackageItemTerms[]>>,
+  Assert<Equal<keyof ClientPackageItemTerms, "id" | "type">>,
+  Assert<Equal<ClientPackageItemTerms["type"], ClientPackageItemTermsType>>,
+  Assert<Equal<ClientPackageItemTermsType["type"], PackageAutomaticItemType["type"]>>,
+  Assert<Missing<Extract<ClientPackageItemTermsType, { type: "get_product" }>, "allocation_weight">>,
+  Assert<Equal<PublicItemTerms, ClientPackageItemTerms>>,
+  Assert<Equal<ClientItemTerms, ClientPackageItemTerms>>,
+  Assert<Equal<AdminItemTerms, ClientPackageItemTerms>>,
+  Assert<Equal<Awaited<ReturnType<BuyerPackages["get"]>>, ClientPackage>>,
+  Assert<Equal<ClientPackage["rental_products"], ClientPackageRentalProduct[]>>,
+  Assert<RequiredField<ClientPackage, "rental_products">>,
+  Assert<Equal<keyof ClientPackageRentalProduct, "package_item_id" | "product">>,
+  Assert<Equal<ClientPackageRentalProduct["package_item_id"], string>>,
+  Assert<Equal<ClientPackageRentalProduct["product"], ProductReference | null>>,
   Assert<Missing<Package, "rental_products">>,
   Assert<Equal<PackageSelfSnapshot["items"], PackageSelfSnapshotItem[]>>,
   Assert<Equal<keyof Extract<PackageSelfSnapshotItem, { type: "get_product" }>, "type" | "package_item_id" | "variant_id" | "quantity" | "delivery">>,
@@ -189,9 +189,9 @@ export type MemberChangeContract = [
   Assert<RequiredField<PausePackageMemberParams, "resumes">>,
   Assert<Equal<PausePackageMemberParams["resumes"], When>>,
   Assert<Equal<Parameters<AdminMembers["skipNext"]>[0], SkipNextPackageMemberRenewalParams>>,
-  Assert<Equal<Parameters<BuyerMembers["skipNext"]>[0], StorefrontSkipNextPackageMemberRenewalParams>>,
+  Assert<Equal<Parameters<BuyerMembers["skipNext"]>[0], ClientSkipNextPackageMemberRenewalParams>>,
   Assert<Equal<keyof SkipNextPackageMemberRenewalParams, "tenant_id" | "id" | "expected_updated_at" | "occurrence_index">>,
-  Assert<Equal<keyof StorefrontSkipNextPackageMemberRenewalParams, "id" | "expected_updated_at" | "occurrence_index">>,
+  Assert<Equal<keyof ClientSkipNextPackageMemberRenewalParams, "tenant_id" | "id" | "expected_updated_at" | "occurrence_index">>,
   Assert<Equal<Awaited<ReturnType<AdminMembers["cancel"]>>, PackageMember>>,
   Assert<Equal<Awaited<ReturnType<BuyerMembers["cancel"]>>, PackageMemberSelf>>,
   Assert<Equal<Awaited<ReturnType<AdminMembers["getCalendar"]>>, PackageMemberCalendar>>,
@@ -199,9 +199,9 @@ export type MemberChangeContract = [
   Assert<Equal<Awaited<ReturnType<AdminMembers["switch"]>>, PackageMemberChange>>,
   Assert<Equal<Awaited<ReturnType<BuyerMembers["switch"]>>, PackageMemberChangeSelf>>,
   Assert<Equal<Parameters<AdminMembers["reviewSwitch"]>[0], SwitchPackageMemberParams>>,
-  Assert<Equal<Parameters<BuyerMembers["switch"]>[0], StorefrontSwitchPackageMemberParams>>,
+  Assert<Equal<Parameters<BuyerMembers["switch"]>[0], ClientSwitchPackageMemberParams>>,
   Assert<Equal<Parameters<AdminMembers["reviewTerms"]>[0], ChangePackageMemberTermsParams>>,
-  Assert<Equal<Parameters<BuyerMembers["changeTerms"]>[0], StorefrontChangePackageMemberTermsParams>>,
+  Assert<Equal<Parameters<BuyerMembers["changeTerms"]>[0], ClientChangePackageMemberTermsParams>>,
   Assert<Equal<ChangePackageMemberTermsParams["terms"], PackageMemberAcceptedTermsBody>>,
   Assert<Equal<PackageMemberAcceptedTermsBody["billing_address"], PostalAddress | null>>,
   Assert<Equal<PackageMemberAcceptedTerms["package"], PackageMemberPackage>>,
@@ -209,37 +209,37 @@ export type MemberChangeContract = [
   Assert<Equal<PackageMemberPackage["price"], AcceptedPrice>>,
   Assert<Equal<PackageMemberSelfAcceptedTerms["package"], PackageMemberSelfPackage>>,
   Assert<Equal<keyof Extract<PackageMemberSelfPackageItem, { type: "rent_product" }>, "type" | "package_item_id" | "variant_id" | "quantity">>,
-  Assert<Missing<StorefrontChangePackageMemberTermsParams, "package" | "terms" | "tenant_id">>,
-  Assert<RequiredField<StorefrontChangePackageMemberTermsParams, "billing_address">>,
+  Assert<Missing<ClientChangePackageMemberTermsParams, "package" | "terms">>,
+  Assert<RequiredField<ClientChangePackageMemberTermsParams, "billing_address">>,
   Assert<RequiredField<SwitchPackageMemberParams, "choices">>,
   Assert<Equal<SwitchPackageMemberParams["choices"], PackageProductChoice[]>>,
   Assert<Equal<keyof PackageMemberChange, "package_member" | "created" | "withdrawn">>,
   Assert<Equal<PackageMemberChange["created"], PackageMemberTerms | null>>,
   Assert<RequiredField<SwitchPackageMemberParams, "price">>,
-  Assert<RequiredField<StorefrontSwitchPackageMemberParams, "price">>,
+  Assert<RequiredField<ClientSwitchPackageMemberParams, "price">>,
   Assert<Equal<SwitchPackageMemberParams["price"], PackagePriceRef>>,
   Assert<Missing<SwitchPackageMemberParams, "rentals">>,
-  Assert<Missing<StorefrontSwitchPackageMemberParams, "tenant_id" | "rentals">>,
+  Assert<Missing<ClientSwitchPackageMemberParams, "rentals">>,
   Assert<RequiredField<SwitchPackageMemberParams, "deliveries">>,
-  Assert<RequiredField<StorefrontSwitchPackageMemberParams, "deliveries">>,
+  Assert<RequiredField<ClientSwitchPackageMemberParams, "deliveries">>,
   Assert<Equal<SwitchPackageMemberParams["deliveries"], PackageDeliveryTerms[]>>,
-  Assert<Equal<StorefrontSwitchPackageMemberParams["deliveries"], PackageDeliveryTerms[]>>,
+  Assert<Equal<ClientSwitchPackageMemberParams["deliveries"], PackageDeliveryTerms[]>>,
   Assert<Equal<PackageMemberSchedule["type"], "never" | "every">>,
   Assert<Missing<AdminMembers, "control" | "calendarOptions" | "changeCalendar" | "changePaymentMethod" | "changePlan">>,
-  Assert<Missing<BuyerMembers, "control" | "calendarOptions" | "changeCalendar" | "changePaymentMethod" | "changePlan" | "revoke" | "scheduleEnd">>,
+  Assert<Missing<BuyerMembers, "control" | "calendarOptions" | "changeCalendar" | "changePaymentMethod" | "changePlan" | "revoke">>,
 ];
 
 export type TermsContract = [
   Assert<RequiredField<PackageMemberAcceptedTerms, "quantity">>,
   Assert<Equal<keyof PackageMemberAcceptedTerms, "package" | "quantity" | "deliveries" | "billing_address" | "purchase_order">>,
-  Assert<Equal<keyof StorefrontChangePackageMemberTermsParams, "id" | "expected_updated_at" | "quantity" | "choices" | "deliveries" | "billing_address" | "purchase_order" | "reason">>,
+  Assert<Equal<keyof ClientChangePackageMemberTermsParams, "tenant_id" | "id" | "expected_updated_at" | "quantity" | "choices" | "deliveries" | "billing_address" | "purchase_order" | "reason">>,
   Assert<Equal<PackageMemberAcceptedTerms["purchase_order"], { type: "none" } | { type: "number"; number: string }>>,
   Assert<RequiredField<PackageMemberAcceptedTerms, "purchase_order">>,
   Assert<Equal<PackageMemberAcceptedTerms["billing_address"], { type: "none" } | { type: "address"; address: PostalAddress }>>,
-  Assert<Equal<StorefrontChangePackageMemberTermsParams["purchase_order"], { type: "none" } | { type: "number"; number: string }>>,
-  Assert<RequiredField<StorefrontChangePackageMemberTermsParams, "purchase_order">>,
-  Assert<Equal<StorefrontChangePackageMemberTermsParams["billing_address"], PostalAddress | null>>,
-  Assert<Equal<StorefrontChangePackageMemberTermsParams["choices"], PackageProductChoice[]>>,
+  Assert<Equal<ClientChangePackageMemberTermsParams["purchase_order"], { type: "none" } | { type: "number"; number: string }>>,
+  Assert<RequiredField<ClientChangePackageMemberTermsParams, "purchase_order">>,
+  Assert<Equal<ClientChangePackageMemberTermsParams["billing_address"], PostalAddress | null>>,
+  Assert<Equal<ClientChangePackageMemberTermsParams["choices"], PackageProductChoice[]>>,
   Assert<Equal<PackageProductChoice, { package_item_id: string; variant_id: string }>>,
 ];
 
@@ -258,7 +258,7 @@ const monthly: PackageRenewal = {
 };
 const yearly: PackageStay = { type: "at_least", length: { interval: "year", interval_count: 1 }, then: { type: "renew_once" } };
 const rental: PackageAutomaticItemType = { type: "rent_product", variant_id: "variant", quantity: 1, tax_category_id: "tax", allocation_weight: 0 };
-const terms: StorefrontPackageItemTerms = { id: "item", type: { type: "rent_product", variant_id: "variant", quantity: 1, tax_category_id: "tax" } };
+const terms: ClientPackageItemTerms = { id: "item", type: { type: "rent_product", variant_id: "variant", quantity: 1, tax_category_id: "tax" } };
 const renewing: PackageMemberRenewal = {
   type: "every",
   next_occurrence_index: 2,

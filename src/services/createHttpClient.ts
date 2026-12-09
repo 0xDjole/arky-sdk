@@ -9,24 +9,8 @@ function sessionEnded(message: string): ArkyApiError {
   return new ArkyApiError({ message, code: "GENERAL.UNAUTHENTICATED", statusCode: 401 });
 }
 
-function omitStorefrontRouting(value: unknown): unknown {
-  if (!isRecord(value)) return value;
-  const prototype = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) return value;
-  const result = { ...value };
-  delete result.tenant_id;
-  delete result.market;
-  return result;
-}
-
-function isValidationError(
-  value: unknown,
-): value is ServerError["validationErrors"][number] {
-  return (
-    isRecord(value) &&
-    typeof value.field === "string" &&
-    typeof value.error === "string"
-  );
+function isValidationError(value: unknown): value is { field: string; error: string } {
+  return isRecord(value) && typeof value.field === "string" && typeof value.error === "string";
 }
 
 function arkyRefusal(payload: unknown, statusCode: number): ServerError | null {
@@ -37,6 +21,8 @@ function arkyRefusal(payload: unknown, statusCode: number): ServerError | null {
     : [];
   return { message: payload.message, error: payload.error, statusCode, validationErrors };
 }
+
+export { arkyRefusal };
 
 export function reportHookFailure(error: unknown): void {
   console.error("An Arky request hook failed", error);
@@ -71,12 +57,8 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
     retried = false,
     answer: "json" | "html" = "json",
   ): Promise<T> {
-    if (!cfg.storefrontMode && (options?.locale !== undefined || options?.market !== undefined)) {
-      throw new TypeError("A per-call locale or market is a storefront request option");
-    }
-
-    if (cfg.storefrontMode) {
-      body = omitStorefrontRouting(body);
+    if (!cfg.clientMode && (options?.locale !== undefined || options?.market !== undefined)) {
+      throw new TypeError("A per-call locale or market is a client request option");
     }
 
     const forcedHeaders =
@@ -87,7 +69,7 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
     const protectedHeaderNames = new Set(
       Object.keys(forcedHeaders).map((name) => name.toLowerCase()),
     );
-    if (cfg.storefrontMode) protectedHeaderNames.add("authorization");
+    if (cfg.clientMode) protectedHeaderNames.add("authorization");
     for (const name of Object.keys(callerHeaders)) {
       if (protectedHeaderNames.has(name.toLowerCase())) {
         delete callerHeaders[name];
@@ -110,9 +92,7 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
       if (actingFor) headers["X-Arky-Act-As"] = actingFor;
     }
 
-    const requestParams = cfg.storefrontMode
-      ? (omitStorefrontRouting(options?.params) as QueryParams | undefined)
-      : options?.params;
+    const requestParams = options?.params as QueryParams | undefined;
     const finalPath = requestParams
       ? path + buildQueryString(requestParams)
       : path;

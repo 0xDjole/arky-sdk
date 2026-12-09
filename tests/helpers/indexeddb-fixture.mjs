@@ -46,6 +46,16 @@ class FakeTransaction {
         });
         return request;
       },
+      getAll: () => {
+        const request = { result: undefined, onsuccess: null, onerror: null };
+        later(() => {
+          if (this.aborted) return;
+          request.result = [...values.values()].map((item) => structuredClone(item));
+          request.onsuccess?.();
+          complete();
+        });
+        return request;
+      },
       put: (value) => {
         const request = { result: undefined, onsuccess: null, onerror: null };
         later(() => {

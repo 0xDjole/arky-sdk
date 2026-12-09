@@ -1,1 +1,1 @@
-export type { AdminRequestOptions, RequestOptions, StorefrontRequestOptions } from "./httpClient";
+export type { AdminRequestOptions, RequestOptions, ClientRequestOptions } from "./httpClient";

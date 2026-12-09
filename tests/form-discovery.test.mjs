@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { File } from "node:buffer";
 import test from "node:test";
 import { createAdmin } from "../dist/admin.js";
-import { buildFormAnswers, FormAnswerError, initialize } from "../dist/storefront.js";
+import { buildFormAnswers, FormAnswerError, initialize } from "../dist/client.js";
 import { apiUrl, errorResponse, fixedIdFactories, ids, storefrontIdentity, recordFetch, visitorStorage } from "./helpers/arky-fixtures.mjs";
 
 const TENANT_ID = "a8c41e2f-6d95-4b07-83f1-0e5d7a9c2b36";
@@ -119,8 +119,8 @@ test("storefront submit with the loaded form keeps the caller's id and answers a
     language: "en",
     answers: [{ question_id: "q-answer", key: "answer", type: "text", value: "kept" }],
   });
-  assert.equal(calls[1].path, `/v1/storefront/forms/${FORM_ID}/submissions`);
-  assert.equal(calls[1].headers.get("x-arky-locale"), "en");
+  assert.equal(calls[1].path, `/v1/client/tenants/${storefrontIdentity.tenantId}/forms/${FORM_ID}/submissions`);
+  assert.equal(calls[1].headers.has("x-arky-locale"), false);
   assert.equal(calls[1].headers.get("content-type"), null);
 });
 
@@ -135,7 +135,7 @@ test("a submission against a form that changed since it loaded is refused as FOR
   });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].method, "POST");
-  assert.equal(calls[0].path, `/v1/storefront/forms/${FORM_ID}/submissions`);
+  assert.equal(calls[0].path, `/v1/client/tenants/${storefrontIdentity.tenantId}/forms/${FORM_ID}/submissions`);
   assert.equal(submissionOf(calls[0]).questions_updated_at, 7);
 });
 
@@ -163,9 +163,9 @@ test("a storefront form names the challenge its visitor must pass, and the chall
   await store.forms.submit({ id: SUBMISSION_ID, form: loaded, language: "en", values: { answer: "kept" }, challenge_token: "turnstile-token" });
   await store.forms.submit({ id: SUBMISSION_ID, form: loaded, language: "en", values: { answer: "kept" } });
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
-    ["GET", "/v1/storefront/forms/by-key/intake"],
-    ["POST", `/v1/storefront/forms/${FORM_ID}/submissions`],
-    ["POST", `/v1/storefront/forms/${FORM_ID}/submissions`],
+    ["GET", `/v1/client/tenants/${storefrontIdentity.tenantId}/forms/by-key/intake`],
+    ["POST", `/v1/client/tenants/${storefrontIdentity.tenantId}/forms/${FORM_ID}/submissions`],
+    ["POST", `/v1/client/tenants/${storefrontIdentity.tenantId}/forms/${FORM_ID}/submissions`],
   ]);
   assert.deepEqual(submissionOf(calls[1]), {
     id: SUBMISSION_ID,

@@ -1,10 +1,19 @@
 import type { ApiConfig } from "../services/clientTypes";
 import type { HttpClient } from "../types/httpClient";
 import type { BookingResource, CreateOwnBookingResourceParams, UpdateOwnBookingResourceParams } from "../types/product";
+import type { PrivateFileLink } from "../types/content";
 import type { BookingResourceScheduleRow, FindOwnBookingResourceBookingsParams } from "../types/order";
 import type { RequestOptions } from "../types/api";
 import type { DeletedResponse, PaginatedResponse } from "../types/common";
-import type { FindOwnBookingsParams, Identity, IdentityBooking, SetAlertPhoneParams, UpdateIdentityProfileParams } from "../types/user";
+import type {
+  FindOwnBookingsParams,
+  GetOwnIdentityFileParams,
+  Identity,
+  IdentityBooking,
+  OwnIdentity,
+  SetAlertPhoneParams,
+  UpdateIdentityProfileParams,
+} from "../types/user";
 import type {
   ApiToken,
   ApiTokenCreated,
@@ -87,18 +96,33 @@ export const createIdentityMeApi = (apiConfig: ApiConfig) => ({
 
   bookings: createOwnBookingsApi(apiConfig.httpClient),
 
-  getMe(options?: RequestOptions): Promise<Identity> {
-    return apiConfig.httpClient.get<Identity>(mePath, options);
+  getMe(options?: RequestOptions): Promise<OwnIdentity> {
+    return apiConfig.httpClient.get<OwnIdentity>(mePath, options);
   },
 
-  delete(options?: RequestOptions): Promise<Identity> {
-    return apiConfig.httpClient.delete<Identity>(mePath, options);
+  getTenants(options?: RequestOptions): Promise<string[]> {
+    return apiConfig.httpClient.get<string[]>(`${mePath}/tenants`, options);
   },
 
-  updateProfile(params: UpdateIdentityProfileParams, options?: RequestOptions): Promise<Identity> {
-    return apiConfig.httpClient.patch<Identity>(
+  getFile(params: GetOwnIdentityFileParams, options?: RequestOptions): Promise<PrivateFileLink> {
+    return apiConfig.httpClient.get<PrivateFileLink>(
+      `${mePath}/files/${segment(requireId(params.media_id, "media"))}`,
+      { ...options, params: { variant: params.variant } },
+    );
+  },
+
+  delete(options?: RequestOptions): Promise<OwnIdentity> {
+    return apiConfig.httpClient.delete<OwnIdentity>(mePath, options);
+  },
+
+  updateProfile(params: UpdateIdentityProfileParams, options?: RequestOptions): Promise<OwnIdentity> {
+    return apiConfig.httpClient.patch<OwnIdentity>(
       mePath,
-      { blocks: params.blocks, birth_date: params.birth_date, expected_updated_at: params.expected_updated_at },
+      {
+        expected_updated_at: params.expected_updated_at,
+        ...(params.categories !== undefined ? { categories: params.categories } : {}),
+        ...(params.addresses !== undefined ? { addresses: params.addresses } : {}),
+      },
       options,
     );
   },
@@ -131,7 +155,7 @@ export const createIdentityMeApi = (apiConfig: ApiConfig) => ({
         {
           id: requireId(params.id, "API token"),
           name: params.name,
-          scope: params.scope,
+          standard_tenants: params.standard_tenants,
           expiry: params.expiry,
         },
         options,

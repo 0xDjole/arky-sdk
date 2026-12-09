@@ -13,15 +13,13 @@ import type {
   RefreshSessionParams,
   RegisterSessionPushParams,
   RequestSignInCodeParams,
-  SessionScope,
   SignInCodeSent,
   SignInStep,
   VerifySignInCodeParams,
 } from "../types/session";
 
-function scopePath(scope: SessionScope, step: "code" | "verify" | "pin"): string {
-  if (scope.type === "platform") return `/v1/platform/auth/${step}`;
-  return `/v1/tenants/${requireTenantId(scope.tenant_id)}/auth/${step}`;
+function authPath(tenantId: string, step: "code" | "verify" | "pin"): string {
+  return `/v1/tenants/${requireTenantId(tenantId)}/auth/${step}`;
 }
 
 function provedChannel(channel: RequestSignInCodeParams["channel"]): ProvedChannel {
@@ -61,7 +59,7 @@ export const createAuthApi = (
     async requestCode(params: RequestSignInCodeParams, options?: RequestOptions): Promise<SignInCodeSent> {
       const sessionId = requireId(params.session_id, "sign-in session");
       const result = await apiConfig.httpClient.post<SignInCodeSent>(
-        scopePath(params.scope, "code"),
+        authPath(params.tenant_id, "code"),
         { session_id: sessionId, channel: params.channel, sms_only: params.sms_only },
         options,
       );
@@ -73,8 +71,8 @@ export const createAuthApi = (
       const expectedSessionId = apiConfig.authStorage.getTokens()?.id;
       const sessionId = requireId(params.session_id, "sign-in session");
       const result = await apiConfig.httpClient.post<SignInStep>(
-        scopePath(params.scope, "verify"),
-        { session_id: sessionId, code: params.code, birth_date: params.birth_date },
+        authPath(params.tenant_id, "verify"),
+        { session_id: sessionId, code: params.code },
         options,
       );
       if (result.type === "signed_in") keepSignedIn(result.token, expectedSessionId, sessionId);
@@ -85,7 +83,7 @@ export const createAuthApi = (
       const expectedSessionId = apiConfig.authStorage.getTokens()?.id;
       const sessionId = requireId(params.session_id, "sign-in session");
       const token = await apiConfig.httpClient.post<AuthToken>(
-        scopePath(params.scope, "pin"),
+        authPath(params.tenant_id, "pin"),
         { session_id: sessionId, pin: params.pin },
         options,
       );

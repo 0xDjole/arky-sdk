@@ -1,5 +1,5 @@
 import type { createAdmin } from "arky-sdk/admin";
-import type { createStorefront } from "arky-sdk/storefront";
+import type { createClient } from "arky-sdk/client";
 import type {
   Cart,
   CartOffer,
@@ -21,11 +21,11 @@ import type {
   OutgoingMessage,
   OutgoingMessageSummary,
   PaginatedResponse,
-  StorefrontGetMinimumProgressParams,
+  ClientGetMinimumProgressParams,
   CommerceParty,
   WebhookUnacknowledgedReason,
   SendCartOfferParams,
-  StorefrontReorderParams,
+  ClientReorderParams,
   WithdrawCartOfferParams,
 } from "arky-sdk";
 
@@ -34,7 +34,7 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ?
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 type Admin = ReturnType<typeof createAdmin>;
-type Shop = ReturnType<typeof createStorefront>;
+type Shop = ReturnType<typeof createClient>;
 
 export type PartnerNotificationContracts = [
   Assert<Equal<Awaited<ReturnType<Admin["forms"]["changeSubmissionStage"]>>, FormSubmission>>,
@@ -69,11 +69,11 @@ export type PartnerNotificationContracts = [
   Assert<Equal<Extract<EmailDeliveryReport, { type: "suppressed" }>, { type: "suppressed"; reason: string; at: EpochMilliseconds }>>,
   Assert<Equal<Extract<OutgoingMessageStatus, { type: "webhook_unacknowledged" }>["reason"], WebhookUnacknowledgedReason>>,
   Assert<Equal<WebhookUnacknowledgedReason, { type: "webhook_unavailable" } | { type: "tenant_closing" } | { type: "tenant_unavailable" } | { type: "refused"; message: string } | { type: "no_acknowledgement"; last_reason: string }>>,
-  Assert<Equal<Parameters<Admin["eshop"]["minimumProgress"]["get"]>[0], GetMinimumProgressParams>>,
-  Assert<Equal<Awaited<ReturnType<Admin["eshop"]["minimumProgress"]["get"]>>, MinimumProgress>>,
-  Assert<Equal<Parameters<Shop["eshop"]["minimumProgress"]["get"]>[0], StorefrontGetMinimumProgressParams>>,
-  Assert<Equal<Awaited<ReturnType<Shop["eshop"]["minimumProgress"]["get"]>>, MinimumProgress>>,
-  Assert<Equal<StorefrontGetMinimumProgressParams, { identity_id: string; company_id?: never; company_location_id?: never } | { identity_id?: never; company_id: string; company_location_id?: never } | { identity_id?: never; company_id?: never; company_location_id: string }>>,
+  Assert<Equal<Parameters<Admin["commerce"]["minimumProgress"]["get"]>[0], GetMinimumProgressParams>>,
+  Assert<Equal<Awaited<ReturnType<Admin["commerce"]["minimumProgress"]["get"]>>, MinimumProgress>>,
+  Assert<Equal<Parameters<Shop["commerce"]["minimumProgress"]["get"]>[0], ClientGetMinimumProgressParams>>,
+  Assert<Equal<Awaited<ReturnType<Shop["commerce"]["minimumProgress"]["get"]>>, MinimumProgress>>,
+  Assert<Equal<ClientGetMinimumProgressParams, { tenant_id: string; identity_id: string; company_id?: never; company_location_id?: never } | { tenant_id: string; identity_id?: never; company_id: string; company_location_id?: never } | { tenant_id: string; identity_id?: never; company_id?: never; company_location_id: string }>>,
   Assert<Equal<MinimumProgress["party"], CommerceParty>>,
   Assert<Equal<keyof MinimumProgressMonth, "month" | "timezone" | "starts_at" | "ends_at" | "package_member_id" | "progress">>,
   Assert<Equal<MinimumProgressMonth["month"], CalendarMonth>>,
@@ -83,17 +83,17 @@ export type PartnerNotificationContracts = [
   Assert<Missing<Shop["companies"], "minimumProgress">>,
   Assert<Equal<Cart["offer"], CartOffer>>,
   Assert<Equal<CartOffer["type"], "none" | "reviewed" | "sent">>,
-  Assert<Equal<Awaited<ReturnType<Admin["eshop"]["cart"]["offer"]["create"]>>, Cart>>,
-  Assert<Equal<Parameters<Admin["eshop"]["cart"]["offer"]["create"]>[0], CreateCartOfferParams>>,
-  Assert<Equal<Parameters<Admin["eshop"]["cart"]["offer"]["send"]>[0], SendCartOfferParams>>,
-  Assert<Equal<Parameters<Admin["eshop"]["cart"]["offer"]["withdraw"]>[0], WithdrawCartOfferParams>>,
+  Assert<Equal<Awaited<ReturnType<Admin["commerce"]["cart"]["offer"]["create"]>>, Cart>>,
+  Assert<Equal<Parameters<Admin["commerce"]["cart"]["offer"]["create"]>[0], CreateCartOfferParams>>,
+  Assert<Equal<Parameters<Admin["commerce"]["cart"]["offer"]["send"]>[0], SendCartOfferParams>>,
+  Assert<Equal<Parameters<Admin["commerce"]["cart"]["offer"]["withdraw"]>[0], WithdrawCartOfferParams>>,
   Assert<RequiredField<CreateCartOfferParams, "presentation_digest">>,
   Assert<RequiredField<CreateCartOfferParams, "language">>,
   Assert<Equal<CreateCartOfferParams["supersedes_cart_id"], string | null>>,
   Assert<Equal<CreateCartOfferParams["contact"], EmailContact>>,
   Assert<Missing<SendCartOfferParams, "email" | "language">>,
-  Assert<Missing<Admin["eshop"]["cart"], "reviewFirstOrderTerms" | "sealFirstOrderTerms" | "withdrawFirstOrderTerms">>,
+  Assert<Missing<Admin["commerce"]["cart"], "reviewFirstOrderTerms" | "sealFirstOrderTerms" | "withdrawFirstOrderTerms">>,
   Assert<Missing<Cart, "first_order_terms" | "repeat_order_source">>,
-  Assert<Missing<Shop["eshop"]["cart"], "repeat">>,
-  Assert<Equal<keyof StorefrontReorderParams, "id" | "order_id" | "buyer" | "package_id" | "place_of_sale">>,
+  Assert<Missing<Shop["commerce"]["cart"], "repeat">>,
+  Assert<Equal<keyof ClientReorderParams, "tenant_id" | "sales_channel_id" | "market_id" | "language" | "id" | "order_id" | "buyer" | "package_id" | "place_of_sale">>,
 ];

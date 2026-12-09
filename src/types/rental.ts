@@ -190,13 +190,13 @@ interface FindUserRentalsPage {
   cursor?: string | null;
 }
 
-export type FindUserRentalsParams = FindUserRentalsPage &
-  (
+export type FindUserRentalsParams = FindUserRentalsPage & { tenant_id: string } & (
     | { package_member_ids: string[]; company_id?: string; company_location_id?: string }
     | { package_member_ids?: string[]; company_id: string; company_location_id?: string }
     | { package_member_ids?: string[]; company_id?: string; company_location_id: string }
   );
 
 export interface GetUserRentalParams {
+  tenant_id: string;
   id: string;
 }

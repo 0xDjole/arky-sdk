@@ -11,7 +11,8 @@ const baseUrl = "https://api.example.test";
 const tenantId = "a7349ac4-b21a-46f5-b706-a9fa32f13f6b";
 const mediaId = "2b3026cf-a495-46a6-b34e-1514d80b0b0b";
 const otherMediaId = "6d1f8a42-3c95-4e07-b2a8-9c4e1d7f3b60";
-const storageKey = `arky:media-create:v3:${encodeURIComponent(tenantId)}`;
+const storageKey = `arky:media-create:v4:${encodeURIComponent(tenantId)}:${mediaId}`;
+const otherStorageKey = `arky:media-create:v4:${encodeURIComponent(tenantId)}:${otherMediaId}`;
 
 function installBrowserState(context) {
   const indexedDB = new MemoryIndexedDbFactory();
@@ -63,7 +64,7 @@ test("a media create keeps the exact file under its app-picked id after a lost r
   assert.equal(raw.requestJson.includes("source_url"), false);
   assert.equal(JSON.parse(raw.requestJson).media_id, mediaId);
 
-  const recovered = await readPendingMediaCreate(tenantId);
+  const recovered = await readPendingMediaCreate(tenantId, mediaId);
   assert.equal(recovered.tenant_id, tenantId);
   assert.equal(recovered.id, mediaId);
   assert.equal(recovered.file.name, "asset.png");
@@ -78,7 +79,7 @@ test("a media create keeps the exact file under its app-picked id after a lost r
   const replayed = replays[0].body.get("file");
   assert.equal(replayed.name, "asset.png");
   assert.deepEqual([...new Uint8Array(await replayed.arrayBuffer())], [1, 2, 3, 4]);
-  assert.equal(await readPendingMediaCreate(tenantId), null);
+  assert.equal(await readPendingMediaCreate(tenantId, mediaId), null);
 });
 
 test("a URL import keeps its source only in IndexedDB and clears it once the exact read finds the media", async (context) => {
@@ -103,31 +104,37 @@ test("a refused create clears the saved request, so the next create with another
     return refuse ? errorResponse(422, "MEDIA.INVALID_INPUT", "The file isn't an image") : media(otherMediaId);
   });
   await assert.rejects(admin().media.create({ tenant_id: tenantId, id: mediaId, file: asset([1]), type: "public" }), (error) => error.statusCode === 422);
-  assert.equal(await readPendingMediaCreate(tenantId), null);
+  assert.equal(await readPendingMediaCreate(tenantId, mediaId), null);
   refuse = false;
   assert.deepEqual(await admin().media.create({ tenant_id: tenantId, id: otherMediaId, file: asset([2]), type: "public" }), media(otherMediaId));
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
     ["PUT", `/v1/tenants/${tenantId}/media/${mediaId}`],
     ["PUT", `/v1/tenants/${tenantId}/media/${otherMediaId}`],
   ]);
-  assert.equal(await readPendingMediaCreate(tenantId), null);
+  assert.equal(await readPendingMediaCreate(tenantId, otherMediaId), null);
 });
 
-test("a different file can't start while an unclear create is still saved", async (context) => {
+test("a different file can't start under the same id while an unclear create is still saved, while another media id runs independently", async (context) => {
   installBrowserState(context);
   let puts = 0;
+  let failPut = true;
   recordFetch(context, (call) => {
-    if (call.method === "PUT") {
+    if (call.method === "PUT" && failPut) {
       puts += 1;
       throw new TypeError("response connection was lost");
+    }
+    if (call.method === "PUT") {
+      puts += 1;
+      return media(otherMediaId);
     }
     return errorResponse(404, "MEDIA.NOT_FOUND", "Not found");
   });
   await assert.rejects(admin().media.create({ tenant_id: tenantId, id: mediaId, file: asset([1]), type: "public" }), /connection was lost/);
   await assert.rejects(admin().media.create({ tenant_id: tenantId, id: mediaId, file: asset([2]), type: "public" }), /still keeps a different unresolved request/);
-  await assert.rejects(admin().media.create({ tenant_id: tenantId, id: otherMediaId, file: asset([1]), type: "public" }), /still keeps a different unresolved request/);
-  assert.equal(puts, 1);
-  assert.notEqual(await readPendingMediaCreate(tenantId), null);
+  failPut = false;
+  assert.deepEqual(await admin().media.create({ tenant_id: tenantId, id: otherMediaId, file: asset([2]), type: "public" }), media(otherMediaId));
+  assert.equal(puts, 2);
+  assert.notEqual(await readPendingMediaCreate(tenantId, mediaId), null);
 });
 
 test("a_pending_media_create_can_be_discarded", async (context) => {
@@ -135,24 +142,24 @@ test("a_pending_media_create_can_be_discarded", async (context) => {
   let lose = true;
   const calls = recordFetch(context, (call) => {
     if (call.method === "PUT" && lose) throw new TypeError("response connection was lost");
-    if (call.method === "PUT") return media(otherMediaId);
+    if (call.method === "PUT") return media(mediaId);
     return errorResponse(404, "MEDIA.NOT_FOUND", "Not found");
   });
   await assert.rejects(admin().media.create({ tenant_id: tenantId, id: mediaId, file: asset([1]), type: "public" }), /connection was lost/);
-  await assert.rejects(admin().media.create({ tenant_id: tenantId, id: otherMediaId, file: asset([2]), type: "public" }), /still keeps a different unresolved request/);
-  await discardPendingMediaCreate(tenantId);
-  assert.equal(await readPendingMediaCreate(tenantId), null);
+  await assert.rejects(admin().media.create({ tenant_id: tenantId, id: mediaId, file: asset([2]), type: "public" }), /still keeps a different unresolved request/);
+  await discardPendingMediaCreate(tenantId, mediaId);
+  assert.equal(await readPendingMediaCreate(tenantId, mediaId), null);
   assert.equal(indexedDB.peek("arky-durable-requests-v1", "media-create", storageKey), null);
   lose = false;
-  assert.deepEqual(await admin().media.create({ tenant_id: tenantId, id: otherMediaId, file: asset([2]), type: "public" }), media(otherMediaId));
-  indexedDB.databases.get("arky-durable-requests-v1").tenants.get("media-create").set(storageKey, { storageKey, requestJson: "{", blob: null });
-  await assert.rejects(admin().media.create({ tenant_id: tenantId, id: mediaId, file: asset([3]), type: "public" }), (error) => error instanceof DurableRequestError && error.code === "storage");
-  await assert.rejects(readPendingMediaCreate(tenantId), (error) => error instanceof DurableRequestError && error.code === "storage");
-  await discardPendingMediaCreate(tenantId);
-  assert.equal(await readPendingMediaCreate(tenantId), null);
+  assert.deepEqual(await admin().media.create({ tenant_id: tenantId, id: mediaId, file: asset([2]), type: "public" }), media(mediaId));
+  indexedDB.databases.get("arky-durable-requests-v1").tenants.get("media-create").set(otherStorageKey, { storageKey: otherStorageKey, requestJson: "{", blob: null });
+  await assert.rejects(admin().media.create({ tenant_id: tenantId, id: otherMediaId, file: asset([3]), type: "public" }), (error) => error instanceof DurableRequestError && error.code === "storage");
+  await assert.rejects(readPendingMediaCreate(tenantId, otherMediaId), (error) => error instanceof DurableRequestError && error.code === "storage");
+  await discardPendingMediaCreate(tenantId, otherMediaId);
+  assert.equal(await readPendingMediaCreate(tenantId, otherMediaId), null);
   assert.deepEqual(calls.filter((call) => call.method === "PUT").map((call) => call.path), [
     `/v1/tenants/${tenantId}/media/${mediaId}`,
-    `/v1/tenants/${tenantId}/media/${otherMediaId}`,
+    `/v1/tenants/${tenantId}/media/${mediaId}`,
   ]);
 });
 

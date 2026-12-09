@@ -61,7 +61,7 @@ export type ReturnType =
 export type ReturnRequester =
   | { type: "arky" }
   | { type: "identity"; identity_id: string }
-  | { type: "manual"; actor: Actor };
+  | { type: "tenant"; actor: Actor };
 
 export type ReturnDestination =
   | { type: "undecided" }
@@ -69,7 +69,7 @@ export type ReturnDestination =
 
 export type ReturnCancellation =
   | { type: "buyer"; cancelled_at: EpochMilliseconds }
-  | { type: "manual"; actor: Actor; cancelled_at: EpochMilliseconds };
+  | { type: "tenant"; actor: Actor; cancelled_at: EpochMilliseconds };
 
 export type ReturnStatus =
   | { type: "requested"; destination: ReturnDestination }
@@ -78,16 +78,16 @@ export type ReturnStatus =
   | { type: "closed"; closed_at: EpochMilliseconds; tenant_location_id: string }
   | { type: "cancelled"; cancellation: ReturnCancellation };
 
-export type StorefrontReturnCancellation =
+export type ClientReturnCancellation =
   | { type: "buyer"; cancelled_at: EpochMilliseconds }
-  | { type: "manual"; cancelled_at: EpochMilliseconds };
+  | { type: "tenant"; cancelled_at: EpochMilliseconds };
 
-export type StorefrontReturnStatus =
+export type ClientReturnStatus =
   | { type: "requested"; destination: ReturnDestination }
   | { type: "declined"; declined_at: EpochMilliseconds; reason: string }
   | { type: "open"; tenant_location_id: string }
   | { type: "closed"; closed_at: EpochMilliseconds; tenant_location_id: string }
-  | { type: "cancelled"; cancellation: StorefrontReturnCancellation };
+  | { type: "cancelled"; cancellation: ClientReturnCancellation };
 
 export interface Return {
   id: string;
@@ -113,60 +113,60 @@ export interface ReturnListItem extends Return {
   order_number: string | null;
 }
 
-export type StorefrontReturnDisposition = { type: "restocked" } | { type: "not_restocked" };
+export type ClientReturnDisposition = { type: "restocked" } | { type: "not_restocked" };
 
-export interface StorefrontReturnItemDecision {
+export interface ClientReturnItemDecision {
   quantity: number;
-  disposition: StorefrontReturnDisposition;
+  disposition: ClientReturnDisposition;
   decided_at: EpochMilliseconds;
 }
 
-export interface StorefrontReturnItem {
+export interface ClientReturnItem {
   inventory_item_id: string;
   quantity: number;
   received: number;
   missing: number;
-  decisions: StorefrontReturnItemDecision[];
+  decisions: ClientReturnItemDecision[];
 }
 
-export interface StorefrontOrderReturnLine {
+export interface ClientOrderReturnLine {
   id: string;
   order_product_line_item_id: string;
   unit_spans: UnitSpan[];
   reason: ReturnReason;
   note: string | null;
-  items: StorefrontReturnItem[];
+  items: ClientReturnItem[];
 }
 
-export interface StorefrontRentalReturnLine {
+export interface ClientRentalReturnLine {
   id: string;
   inventory_unit_id: string;
   reason: RentalReturnReason;
   note: string | null;
-  items: StorefrontReturnItem[];
+  items: ClientReturnItem[];
 }
 
-export type StorefrontReturnType =
-  | { type: "order"; order_id: string; lines: StorefrontOrderReturnLine[] }
-  | { type: "rental"; rental_id: string; lines: StorefrontRentalReturnLine[] };
+export type ClientReturnType =
+  | { type: "order"; order_id: string; lines: ClientOrderReturnLine[] }
+  | { type: "rental"; rental_id: string; lines: ClientRentalReturnLine[] };
 
-export type StorefrontReturnRequester =
+export type ClientReturnRequester =
   | { type: "arky" }
   | { type: "identity"; identity_id: string }
-  | { type: "manual" };
+  | { type: "tenant" };
 
-export interface StorefrontReturn {
+export interface ClientReturn {
   id: string;
   tenant_id: string;
-  type: StorefrontReturnType;
-  requester: StorefrontReturnRequester;
+  type: ClientReturnType;
+  requester: ClientReturnRequester;
   trackings: Tracking[];
-  status: StorefrontReturnStatus;
+  status: ClientReturnStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface StorefrontReturnDetail extends StorefrontReturn {
+export interface ClientReturnDetail extends ClientReturn {
   products: ReturnLineProduct[];
 }
 
@@ -306,32 +306,38 @@ export interface FindRentalReturnOptionsParams {
   cursor?: string | null;
 }
 
-export interface StorefrontCreateReturnParams {
+export interface ClientCreateReturnParams {
+  tenant_id: string;
   id: string;
   type: ReturnTypeRequest;
   destination: ReturnDestination;
 }
 
-export interface StorefrontGetReturnParams {
+export interface ClientGetReturnParams {
+  tenant_id: string;
   id: string;
 }
 
-export interface StorefrontCancelReturnParams {
+export interface ClientCancelReturnParams {
+  tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface StorefrontUpdateReturnTrackingsParams {
+export interface ClientUpdateReturnTrackingsParams {
+  tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   trackings: Tracking[];
 }
 
-export interface StorefrontGetOrderReturnOptionsParams {
+export interface ClientGetOrderReturnOptionsParams {
+  tenant_id: string;
   order_id: string;
 }
 
-export interface StorefrontFindReturnsParams {
+export interface ClientFindReturnsParams {
+  tenant_id: string;
   order_id?: string;
   rental_id?: string;
   limit?: number;

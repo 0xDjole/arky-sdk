@@ -14,7 +14,7 @@ function admin() {
 test("a Network tenant's staff assign a store its plan as a package member whose target names the store, and read the store's plan members by the store", async (context) => {
   const member = { id: ids.packageMember, tenant_id: ids.network, package_id: ids.plan, target: { type: "tenant_plan", target_tenant_id: tenantId } };
   const calls = recordFetch(context, (call) => call.method === "GET" ? { items: [member], cursor: null } : member);
-  const api = admin().eshop.packageMember;
+  const api = admin().commerce.packageMember;
   const plan = {
     tenant_id: ids.network,
     id: ids.packageMember,

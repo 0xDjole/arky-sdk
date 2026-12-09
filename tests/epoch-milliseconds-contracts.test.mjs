@@ -2,13 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createAdmin } from "../dist/admin.js";
-import { buildFormAnswers, createStorefront } from "../dist/storefront.js";
+import { buildFormAnswers, createClient } from "../dist/client.js";
 import { MemoryStorage, QueuedLockManager } from "./helpers/durable-request-fixtures.mjs";
 import { fixedIdFactories } from "./helpers/arky-fixtures.mjs";
 
 const knownInstant = 1_704_164_645_678;
 const apiUrl = "https://api.time-contract.test";
-const storefrontIdentity = { tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" };
 const adminKey = `arky_admin_session:${apiUrl}`;
 const tenantId = "8e2c6a14-3f97-4b05-9d1e-7a4c0b8f2e63";
 const sessionId = "2a9d4f71-6c3b-4e85-b0f7-1d8e5c3a9b26";
@@ -58,7 +57,7 @@ function refreshedSession(now) {
 
 function userSession(instant) {
   return {
-    version: 8,
+    version: 9,
     session: {
       type: "anonymous",
       session: {
@@ -69,11 +68,12 @@ function userSession(instant) {
       },
       identity: {
         id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
+        tenant_id: tenantId,
         key: { type: "none" },
-        type: { type: "tenant", tenant_id: tenantId, addresses: [], categories: [] },
         channels: [],
         pin: { type: "none" },
-        blocks: [],
+        addresses: [],
+        categories: [],
         created_at: instant,
         updated_at: instant,
       },
@@ -83,7 +83,8 @@ function userSession(instant) {
 
 function userKey() {
   let key;
-  createStorefront(storefrontIdentity, { ...fixedIdFactories,
+  createClient({
+    ...fixedIdFactories,
     apiUrl,
     sessionStorage: {
       getItem(value) { key = value; return null; },
@@ -91,7 +92,7 @@ function userKey() {
       removeItem() {},
     },
   });
-  assert.match(key, /^arky_identity_session:v8:/);
+  assert.match(key, /^arky_identity_session:v9:/);
   return key;
 }
 
@@ -100,13 +101,13 @@ test("auth cutover ignores old-unit namespaces without changing durable effect r
   browserStorage(context, storage);
   storage.seed("arky_admin_session", JSON.stringify(adminSession()));
   storage.seed("arky_admin_session:v2", JSON.stringify({ version: 2, session: adminSession() }));
-  storage.seed(userKey().replace(":v8:", ":v7:"), JSON.stringify({ ...userSession(1_700_000_000), version: 7 }));
+  storage.seed(userKey().replace(":v9:", ":v8:"), JSON.stringify({ ...userSession(1_700_000_000), version: 8 }));
   const durableKey = "arky:cart-checkout:v6:pending-request";
   storage.seed(durableKey, JSON.stringify({ requestId: "frozen-id", payload: { amount: 200 } }));
   const before = [...storage.values];
   context.mock.method(globalThis, "fetch", () => { throw new Error("No network during initialization"); });
   const admin = createAdmin({ apiUrl: apiUrl });
-  const user = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: storage });
+  const user = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: storage });
   assert.equal(admin.session, null);
   assert.equal(user.session, null);
   assert.deepEqual([...storage.values], before);
@@ -119,8 +120,8 @@ test("new auth storage preserves signed and early-epoch milliseconds without gue
   for (const instant of [-1, 0, 1, 1_700_000_000, knownInstant]) {
     const record = userSession(instant);
     storage.seed(key, JSON.stringify(record));
-    const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: storage });
-    assert.equal(storefront.session.identity.created_at, instant);
+    const client = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: storage });
+    assert.equal(client.session.identity.created_at, instant);
     assert.equal(JSON.parse(storage.getItem(key)).session.session.expires_at, instant);
   }
 });
@@ -131,13 +132,13 @@ test("new auth storage rejects wrong envelopes and non-integer or unsafe instant
   const key = userKey();
   for (const instant of [0.5, -0.5, Number.MAX_SAFE_INTEGER + 1, "1704164645678", null]) {
     storage.seed(key, JSON.stringify(userSession(instant)));
-    assert.equal(createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: storage }).session, null);
+    assert.equal(createClient({ ...fixedIdFactories, apiUrl, sessionStorage: storage }).session, null);
   }
   for (const version of [undefined, 1, 2, 3, 4]) {
     storage.seed(adminKey, JSON.stringify({ version, session: adminSession() }));
     storage.seed(key, JSON.stringify({ ...userSession(knownInstant), version }));
     assert.equal(createAdmin({ apiUrl: apiUrl }).session, null);
-    assert.equal(createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: storage }).session, null);
+    assert.equal(createClient({ ...fixedIdFactories, apiUrl, sessionStorage: storage }).session, null);
   }
   for (const id of [undefined, "", "session-time", sessionId.toUpperCase()]) {
     storage.seed(adminKey, JSON.stringify({ ...adminSession(), id }));

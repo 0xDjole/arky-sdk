@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAdmin, createStorefront } from "../dist/index.js";
+import { createAdmin, createClient } from "../dist/index.js";
 import { fixedIdFactories, SessionStorage } from "./helpers/arky-fixtures.mjs";
 
 const TENANT_ID = "4b6e2a91-0c5d-4f37-8a2e-1d9c7b3f5e08";
 const CATEGORY_ID = "1f3b5d7e-9a2c-4e6b-8d0f-2a4c6e8b0d1f";
-const storefrontIdentity = { tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" };
+const clientTenantId = "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19";
 
 test("Category discovery keeps native filters and paged children across both clients", async (context) => {
   const calls = [];
@@ -14,9 +14,7 @@ test("Category discovery keeps native filters and paged children across both cli
     return new Response(JSON.stringify({ items: [], cursor: "category:+/=" }), { headers: { "content-type": "application/json" } });
   });
   const admin = createAdmin({ apiUrl: "https://category.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories,
-    apiUrl: "https://category.test", market: "market-contract", sessionStorage: new SessionStorage(),
-  });
+  const client = createClient({ ...fixedIdFactories, apiUrl: "https://category.test", sessionStorage: new SessionStorage() });
   const filters = { parent_id: "parent", ids: ["first", "second"], key: "topics", status: "active", query: "topics", limit: 1, sort_field: "key", sort_direction: "asc", created_at_from: 0, created_at_to: 2 };
   const page = await admin.category.find({ tenant_id: TENANT_ID, ...filters });
   assert.deepEqual(page, { items: [], cursor: "category:+/=" });
@@ -28,17 +26,17 @@ test("Category discovery keeps native filters and paged children across both cli
     assert.equal(calls[0].url.searchParams.get(key), String(value));
   }
   assert.equal(calls[1].url.searchParams.get("cursor"), page.cursor);
-  for (const [client, target] of [[admin, { tenant_id: TENANT_ID }], [storefront, {}]]) {
-    const children = await client.category.findChildren({ ...target, id: "parent", limit: 1 });
+  for (const [api, tenantId] of [[admin, TENANT_ID], [client, clientTenantId]]) {
+    const children = await api.category.findChildren({ tenant_id: tenantId, id: "parent", limit: 1 });
     assert.deepEqual(children, { items: [], cursor: "category:+/=" });
-    await client.category.findChildren({ ...target, id: "parent", limit: 1, cursor: children.cursor });
+    await api.category.findChildren({ tenant_id: tenantId, id: "parent", limit: 1, cursor: children.cursor });
     assert.equal(calls.at(-1).url.searchParams.get("cursor"), children.cursor);
     assert.equal(calls.at(-1).url.searchParams.get("limit"), "1");
     assert.equal(calls.at(-1).url.searchParams.has("id"), false);
     assert.equal(calls.at(-1).url.searchParams.has("tenant_id"), false);
   }
   assert.equal(calls[2].url.pathname, `/v1/tenants/${TENANT_ID}/categories/parent/children`);
-  assert.equal(calls[4].url.pathname, "/v1/storefront/categories/parent/children");
+  assert.equal(calls[4].url.pathname, `/v1/client/tenants/${clientTenantId}/categories/parent/children`);
   assert.ok(calls.every((call) => call.method === "GET" && call.body === undefined));
 });
 
@@ -70,25 +68,25 @@ test("Category writes carry the app-picked id, tagged statuses and the version, 
   assert.equal(calls.length, 3);
 });
 
-test("storefront category reads go by id or by slug and kind on the plain route and by key and kind only through by-key", async (context) => {
+test("client category reads go by id or by slug and kind on the plain route and by key and kind only through by-key", async (context) => {
   const calls = [];
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ url: new URL(url), headers: new Headers(init.headers) });
     return new Response(JSON.stringify({ id: CATEGORY_ID }), { headers: { "content-type": "application/json" } });
   });
-  const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl: "https://category.test", locale: "bs" });
-  await storefront.category.get({ id: CATEGORY_ID });
-  await storefront.category.get({ slug: "teme/sve", type: "product" });
-  await storefront.category.getByKey({ type: "product", key: "topics" });
-  await storefront.category.getByKey({ type: "standard_tenant", key: "a/b c" });
+  const client = createClient({ ...fixedIdFactories, apiUrl: "https://category.test" });
+  await client.category.get({ tenant_id: clientTenantId, id: CATEGORY_ID });
+  await client.category.get({ tenant_id: clientTenantId, slug: "teme/sve", type: "product" });
+  await client.category.getByKey({ tenant_id: clientTenantId, type: "product", key: "topics" });
+  await client.category.getByKey({ tenant_id: clientTenantId, type: "standard_tenant", key: "a/b c" });
   assert.deepEqual(calls.map((call) => call.url.pathname + call.url.search), [
-    `/v1/storefront/categories/${CATEGORY_ID}`,
-    "/v1/storefront/categories/teme%2Fsve?type=product",
-    "/v1/storefront/categories/by-key/topics?type=product",
-    "/v1/storefront/categories/by-key/a%2Fb%20c?type=standard_tenant",
+    `/v1/client/tenants/${clientTenantId}/categories/${CATEGORY_ID}`,
+    `/v1/client/tenants/${clientTenantId}/categories/teme%2Fsve?type=product`,
+    `/v1/client/tenants/${clientTenantId}/categories/by-key/topics?type=product`,
+    `/v1/client/tenants/${clientTenantId}/categories/by-key/a%2Fb%20c?type=standard_tenant`,
   ]);
-  for (const call of calls) assert.equal(call.headers.get("x-arky-locale"), "bs");
-  assert.throws(() => storefront.category.get({ key: "topics" }), /id or its slug; a key is read with getByKey/);
+  for (const call of calls) assert.equal(call.headers.get("x-arky-locale"), null);
+  assert.throws(() => client.category.get({ tenant_id: clientTenantId, key: "topics" }), /id or its slug; a key is read with getByKey/);
   assert.equal(calls.length, 4);
 });
 
@@ -98,9 +96,9 @@ test("a missing category on the plain route is a 404 and the SDK does not retry 
     calls.push(new URL(url).pathname);
     return new Response(JSON.stringify({ message: "Category not found", error: "CATEGORY.NOT_FOUND", status_code: 404 }), { status: 404, headers: { "content-type": "application/json" } });
   });
-  const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl: "https://category.test", locale: "bs" });
-  await assert.rejects(storefront.category.get({ slug: "topics", type: "product" }), (error) => error.statusCode === 404 && error.code === "CATEGORY.NOT_FOUND");
-  assert.deepEqual(calls, ["/v1/storefront/categories/topics"]);
+  const client = createClient({ ...fixedIdFactories, apiUrl: "https://category.test" });
+  await assert.rejects(client.category.get({ tenant_id: clientTenantId, slug: "topics", type: "product" }), (error) => error.statusCode === 404 && error.code === "CATEGORY.NOT_FOUND");
+  assert.deepEqual(calls, [`/v1/client/tenants/${clientTenantId}/categories/topics`]);
 });
 
 test("category answers on a record name each schema field by its id, never by its key", async (context) => {
@@ -121,7 +119,7 @@ test("category answers on a record name each schema field by its id, never by it
       { type: "geo_location", field_id: "f-origin", value: { lat: 43.8563, lon: 18.4131 } },
     ],
   }];
-  await admin.eshop.product.update({ tenant_id: TENANT_ID, id: productId, expected_updated_at: 1, categories });
+  await admin.commerce.product.update({ tenant_id: TENANT_ID, id: productId, expected_updated_at: 1, categories });
   await admin.identities.update({ tenant_id: TENANT_ID, id: productId, expected_updated_at: 2, categories });
   assert.deepEqual(calls.map(({ method, url, body }) => [method, url.pathname, body]), [
     ["PUT", `/v1/tenants/${TENANT_ID}/products/${productId}`, { expected_updated_at: 1, categories }],

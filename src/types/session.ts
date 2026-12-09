@@ -1,4 +1,4 @@
-import type { CalendarDate, EpochMilliseconds } from "./time";
+import type { EpochMilliseconds } from "./time";
 
 export type ChallengeChannel =
   | { type: "email"; email: string; language: string }
@@ -10,10 +10,6 @@ export type RecoveryAction =
   | { type: "reset_pin" }
   | { type: "remove_email"; email: string }
   | { type: "remove_phone"; number: string };
-
-export type SessionScope =
-  | { type: "platform" }
-  | { type: "tenant"; tenant_id: string };
 
 export type SessionPin = { type: "not_verified" } | { type: "verified"; at: EpochMilliseconds };
 
@@ -65,7 +61,7 @@ export type SessionStatus =
 
 export interface Session {
   id: string;
-  scope: SessionScope;
+  tenant_id: string;
   state: SessionState;
   user_agent: string | null;
   status: SessionStatus;
@@ -109,21 +105,20 @@ export interface ChannelCodeSent {
 }
 
 export interface RequestSignInCodeParams {
-  scope: SessionScope;
+  tenant_id: string;
   session_id: string;
   channel: ChallengeChannel;
   sms_only?: boolean;
 }
 
 export interface VerifySignInCodeParams {
-  scope: SessionScope;
+  tenant_id: string;
   session_id: string;
   code: string;
-  birth_date?: CalendarDate;
 }
 
 export interface EnterSignInPinParams {
-  scope: SessionScope;
+  tenant_id: string;
   session_id: string;
   pin: string;
 }
@@ -144,8 +139,6 @@ export type SignInRefusalCode =
   | "SIGN_IN.PIN_NOT_SET"
   | "SIGN_IN.PIN_ALREADY_SET"
   | "SIGN_IN.UNAVAILABLE"
-  | "SIGN_IN.BIRTH_DATE_REQUIRED"
-  | "SIGN_IN.AGE_BELOW_MINIMUM"
   | "SESSION.PIN_REQUIRED"
   | "SESSION.SCOPE_REQUIRED"
   | "ANONYMOUS_SESSION.NOT_ALLOWED"
@@ -153,17 +146,14 @@ export type SignInRefusalCode =
 
 export type ApiTokenStandardTenants = { type: "none" } | { type: "all" } | { type: "ids"; tenant_ids: string[] };
 
-export type ApiTokenScope =
-  | { type: "platform" }
-  | { type: "tenant"; tenant_id: string; standard_tenants: ApiTokenStandardTenants };
-
 export type ApiTokenExpiry = { type: "never" } | { type: "at"; expires_at: EpochMilliseconds };
 
 export type TokenStatus = { type: "active" } | { type: "revoked"; at: EpochMilliseconds };
 
 export interface ApiToken {
   id: string;
-  scope: ApiTokenScope;
+  tenant_id: string;
+  standard_tenants: ApiTokenStandardTenants;
   identity_id: string;
   name: string;
   token_hint: string;
@@ -182,7 +172,7 @@ export type ApiTokenRefusalCode = "API_TOKEN.LIMIT" | "API_TOKEN.REVOKED" | "API
 export interface CreateApiTokenParams {
   id: string;
   name: string;
-  scope: ApiTokenScope;
+  standard_tenants: ApiTokenStandardTenants;
   expiry: ApiTokenExpiry;
 }
 

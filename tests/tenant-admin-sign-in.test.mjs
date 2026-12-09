@@ -9,32 +9,30 @@ const sessionId = "6f1d3b85-2c47-4e90-a8b3-5d7f9e1c3a62";
 const otherSessionId = "9a2c4e61-8b3d-4f07-b5e9-1c6d8f0a2b74";
 const channel = { type: "email", email: "owner@example.test", language: "bs" };
 
-test("a sign-in code is asked for at the scope's own auth route under the app's sign-in session id", async (context) => {
+test("a sign-in code is asked for at the tenant's auth route under the app's sign-in session id", async (context) => {
   const calls = recordFetch(context, (call) => ({ session_id: call.body.session_id, code_expires_at: 900 }));
   const auth = createAdmin({ apiUrl: baseUrl }).auth;
   assert.deepEqual(
-    await auth.requestCode({ scope: { type: "tenant", tenant_id: tenantId }, session_id: sessionId, channel }),
+    await auth.requestCode({ tenant_id: tenantId, session_id: sessionId, channel }),
     { session_id: sessionId, code_expires_at: 900 },
   );
-  await auth.requestCode({ scope: { type: "tenant", tenant_id: ids.network }, session_id: otherSessionId, channel });
-  await auth.requestCode({ scope: { type: "platform" }, session_id: otherSessionId, channel });
+  await auth.requestCode({ tenant_id: ids.network, session_id: otherSessionId, channel });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${tenantId}/auth/code`, { session_id: sessionId, channel }],
     ["POST", `/v1/tenants/${ids.network}/auth/code`, { session_id: otherSessionId, channel }],
-    ["POST", "/v1/platform/auth/code", { session_id: otherSessionId, channel }],
   ]);
   await assert.rejects(
-    async () => auth.requestCode({ scope: { type: "tenant", tenant_id: "tenant" }, session_id: sessionId, channel }),
+    async () => auth.requestCode({ tenant_id: "tenant", session_id: sessionId, channel }),
     { name: "TypeError", message: "A Tenant target must be an explicit canonical UUID-v4" },
   );
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 2);
 });
 
 test("a code request without the app's canonical sign-in session id is refused before any request", async (context) => {
   const calls = recordFetch(context, (call) => ({ session_id: call.body.session_id, code_expires_at: 900 }));
   const auth = createAdmin({ apiUrl: baseUrl }).auth;
   for (const session_id of [undefined, "pending", sessionId.toUpperCase(), "00000000-0000-1000-8000-000000000000"]) {
-    await assert.rejects(async () => auth.requestCode({ scope: { type: "platform" }, session_id, channel }), {
+    await assert.rejects(async () => auth.requestCode({ tenant_id: tenantId, session_id, channel }), {
       name: "TypeError",
       message: "The sign-in session id must be a canonical UUID v4 picked by the app",
     });
@@ -43,7 +41,6 @@ test("a code request without the app's canonical sign-in session id is refused b
 });
 
 test("a verified code that needs the PIN keeps nobody signed in until the PIN signs the session in", async (context) => {
-  const scope = { type: "tenant", tenant_id: tenantId };
   const calls = recordFetch(context, (call) => {
     if (call.path.endsWith("/auth/code")) return { session_id: call.body.session_id, code_expires_at: 900 };
     if (call.path.endsWith("/auth/verify")) {
@@ -53,11 +50,11 @@ test("a verified code that needs the PIN keeps nobody signed in until the PIN si
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
   const admin = createAdmin({ apiUrl: baseUrl });
-  await admin.auth.requestCode({ scope, session_id: sessionId, channel });
-  const step = await admin.auth.verify({ scope, session_id: sessionId, code: "123456" });
+  await admin.auth.requestCode({ tenant_id: tenantId, session_id: sessionId, channel });
+  const step = await admin.auth.verify({ tenant_id: tenantId, session_id: sessionId, code: "123456" });
   assert.equal(step.type, "pin_needed");
   assert.equal(admin.session, null);
-  const token = await admin.auth.enterPin({ scope, session_id: sessionId, pin: "4821" });
+  const token = await admin.auth.enterPin({ tenant_id: tenantId, session_id: sessionId, pin: "4821" });
   assert.equal(token.id, sessionId);
   assert.deepEqual(admin.session, { id: sessionId, identity_id: ids.member, signed_in_with: { type: "email", email: channel.email } });
   assert.deepEqual(calls.slice(1).map(({ path, body }) => [path, body]), [
@@ -67,7 +64,6 @@ test("a verified code that needs the PIN keeps nobody signed in until the PIN si
 });
 
 test("a person without a PIN chooses one at the same PIN route, whose answer is the signed-in token", async (context) => {
-  const scope = { type: "platform" };
   const calls = recordFetch(context, (call) => {
     if (call.path.endsWith("/auth/verify")) {
       return { type: "pin_needed", session_id: call.body.session_id, pin: { type: "choose" }, expires_at: 1_900_000_000_000 };
@@ -76,19 +72,18 @@ test("a person without a PIN chooses one at the same PIN route, whose answer is 
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
   const admin = createAdmin({ apiUrl: baseUrl });
-  const step = await admin.auth.verify({ scope, session_id: sessionId, code: "123456" });
+  const step = await admin.auth.verify({ tenant_id: tenantId, session_id: sessionId, code: "123456" });
   assert.deepEqual(step.pin, { type: "choose" });
   assert.equal(admin.session, null);
-  assert.deepEqual(await admin.auth.enterPin({ scope, session_id: sessionId, pin: "4821" }), authToken(ids.member, sessionId));
+  assert.deepEqual(await admin.auth.enterPin({ tenant_id: tenantId, session_id: sessionId, pin: "4821" }), authToken(ids.member, sessionId));
   assert.equal(admin.session.id, sessionId);
   assert.deepEqual(calls.map(({ path, body }) => [path, body]), [
-    ["/v1/platform/auth/verify", { session_id: sessionId, code: "123456" }],
-    ["/v1/platform/auth/pin", { session_id: sessionId, pin: "4821" }],
+    [`/v1/tenants/${tenantId}/auth/verify`, { session_id: sessionId, code: "123456" }],
+    [`/v1/tenants/${tenantId}/auth/pin`, { session_id: sessionId, pin: "4821" }],
   ]);
 });
 
 test("a PIN answer that names another session is refused and signs nobody in", async (context) => {
-  const scope = { type: "platform" };
   recordFetch(context, (call) => {
     if (call.path.endsWith("/auth/verify")) {
       return { type: "pin_needed", session_id: call.body.session_id, pin: { type: "enter" }, expires_at: 1_900_000_000_000 };
@@ -96,8 +91,8 @@ test("a PIN answer that names another session is refused and signs nobody in", a
     return authToken(ids.member, otherSessionId);
   });
   const admin = createAdmin({ apiUrl: baseUrl });
-  await admin.auth.verify({ scope, session_id: sessionId, code: "123456" });
-  await assert.rejects(admin.auth.enterPin({ scope, session_id: sessionId, pin: "4821" }), (error) => error.code === "answer_mismatch");
+  await admin.auth.verify({ tenant_id: tenantId, session_id: sessionId, code: "123456" });
+  await assert.rejects(admin.auth.enterPin({ tenant_id: tenantId, session_id: sessionId, pin: "4821" }), (error) => error.code === "answer_mismatch");
   assert.equal(admin.session, null);
 });
 
@@ -105,7 +100,7 @@ test("opening one's own store sends the sign-in at the Network tenant, names the
   const tenant = { id: tenantId, key: "northwind", type: { type: "standard", network_tenant_id: ids.network, identity_id: ids.member, domains: [], categories: [] } };
   const calls = recordFetch(context, (call) => call.path.endsWith("/auth/verify") ? { type: "signed_in", token: authToken(ids.member, call.body.session_id) } : tenant);
   const admin = createAdmin({ apiUrl: baseUrl });
-  await admin.auth.verify({ scope: { type: "tenant", tenant_id: ids.network }, session_id: sessionId, code: "123456" });
+  await admin.auth.verify({ tenant_id: ids.network, session_id: sessionId, code: "123456" });
   const params = {
     id: tenantId,
     type: { type: "standard", network_tenant_id: ids.network, owner: { type: "caller" } },
@@ -133,7 +128,7 @@ test("a refused code request keeps the Server's code", async (context) => {
   for (const code of ["SIGN_IN.UNAVAILABLE", "SIGN_IN.CODE_RECENT", "SIGN_IN.NOT_ALLOWED", "IDENTITY_CHANNEL.LIMIT"]) {
     recordFetch(context, () => errorResponse(409, code, "Refused"));
     await assert.rejects(
-      createAdmin({ apiUrl: baseUrl }).auth.requestCode({ scope: { type: "platform" }, session_id: sessionId, channel }),
+      createAdmin({ apiUrl: baseUrl }).auth.requestCode({ tenant_id: tenantId, session_id: sessionId, channel }),
       (error) => error.code === code && error.statusCode === 409,
     );
     context.mock.restoreAll();
@@ -144,7 +139,7 @@ test("a wrong code keeps the Server's refusal and signs nobody in", async (conte
   recordFetch(context, () => errorResponse(409, "SIGN_IN.CODE_INVALID", "The code is wrong"));
   const admin = createAdmin({ apiUrl: baseUrl });
   await assert.rejects(
-    admin.auth.verify({ scope: { type: "platform" }, session_id: sessionId, code: "000000" }),
+    admin.auth.verify({ tenant_id: tenantId, session_id: sessionId, code: "000000" }),
     (error) => error.code === "SIGN_IN.CODE_INVALID" && error.statusCode === 409,
   );
   assert.equal(admin.session, null);
@@ -160,7 +155,7 @@ test("the signed-in session reads itself, takes its PIN, changes it and proves c
     return session;
   });
   const admin = createAdmin({ apiUrl: baseUrl });
-  await admin.auth.verify({ scope, session_id: sessionId, code: "123456" });
+  await admin.auth.verify({ tenant_id: tenantId, session_id: sessionId, code: "123456" });
   const auth = admin.auth;
   assert.deepEqual(await auth.getSession(), session);
   assert.deepEqual(await auth.enterSessionPin({ pin: "4821" }), session);

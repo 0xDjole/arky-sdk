@@ -1,5 +1,6 @@
-import type { Block } from "./block";
-import type { CalendarDate, EpochMilliseconds } from "./time";
+import type { EpochMilliseconds } from "./time";
+import type { CategoryEntry } from "./content";
+import type { ChallengeChannel, ProvedChannel } from "./session";
 import type { IdentityRolesStatus, ListedIdentity } from "./tenantRole";
 import type { Identity } from "./user";
 
@@ -47,8 +48,18 @@ export interface DelegateIdentityCreated {
 
 export interface CreateDelegateIdentityParams {
   id: string;
-  blocks: Block[];
-  birth_date?: CalendarDate | null;
+  categories?: CategoryEntry[];
+}
+
+export interface HandoverDelegateChannelParams {
+  identity_id: string;
+  channel: ChallengeChannel;
+}
+
+export interface VerifyDelegateHandoverChannelParams {
+  identity_id: string;
+  channel: ProvedChannel;
+  code: string;
 }
 
 export interface FindDelegatesParams {

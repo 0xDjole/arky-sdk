@@ -1,12 +1,12 @@
 import type { RequestOptions } from "../types/httpClient";
 import type {
-  StorefrontCart,
   CartBuyer,
-  StorefrontCreatedCart,
-  StorefrontReorderedCart,
-  StorefrontCreateCartParams,
-  StorefrontCurrentCartParams,
-  StorefrontReorderParams,
+  ClientCart,
+  ClientCreateCartParams,
+  ClientCreatedCart,
+  ClientCurrentCartParams,
+  ClientReorderParams,
+  ClientReorderedCart,
 } from "../types/cart";
 import type { CartSelectionContext, CartSelectionTransport, SelectedCart } from "../types/cartSelection";
 import { CartError } from "../types/cartSelection";
@@ -17,7 +17,7 @@ import { withCartMutation } from "./cartCheckout";
 type SelectionStorage = NonNullable<CartSelectionContext["storage"]>;
 
 interface FollowedCart {
-  cart: StorefrontCart | null;
+  cart: ClientCart | null;
   chain: string[];
 }
 
@@ -30,11 +30,11 @@ export function cartBuyerKey(buyer: CartBuyer | undefined): string {
   return `${buyer.type}:${buyer.company_id}`;
 }
 
-export function cartScopeKey(scope: StorefrontCurrentCartParams, market: string | null): string {
+export function cartScopeKey(scope: ClientCurrentCartParams, market: string | null): string {
   return `${cartBuyerKey(scope.buyer)}|${scope.package_id}|${market ?? ""}`;
 }
 
-function sameBuyer(cart: StorefrontCart, buyer: CartBuyer | undefined): boolean {
+function sameBuyer(cart: ClientCart, buyer: CartBuyer | undefined): boolean {
   if (!buyer) return true;
   if (buyer.type === "company_location_selection" && cart.buyer.type === "company_location") return true;
   return cartBuyerKey(cart.buyer) === cartBuyerKey(buyer);
@@ -107,7 +107,7 @@ export function createCartSelection(
     return identityId;
   }
 
-  function selectionKey(identityId: string, params: StorefrontCurrentCartParams): string {
+  function selectionKey(identityId: string, params: ClientCurrentCartParams): string {
     requireId(params?.package_id, "package");
     return [
       "arky:selected-cart:v3",
@@ -124,7 +124,7 @@ export function createCartSelection(
   }
 
   function tokenKey(cartId: string): string {
-    return ["arky:cart-token:v1", context.namespace, encodeURIComponent(cartId)].join(":");
+    return ["arky:cart-token:v1", context.tokenNamespace ?? context.namespace, encodeURIComponent(cartId)].join(":");
   }
 
   function token(cartId: string): string | null {
@@ -138,7 +138,7 @@ export function createCartSelection(
     }
   }
 
-  function otherCart(cart: StorefrontCart, identityId: string | null, params: StorefrontCurrentCartParams): CartError | null {
+  function otherCart(cart: ClientCart, identityId: string | null, params: ClientCurrentCartParams): CartError | null {
     if (!cart || typeof cart.id !== "string" || cart.identity_id !== identityId || !sameBuyer(cart, params.buyer)) {
       return new CartError("other_cart", "The cart does not belong to this user and buyer");
     }
@@ -148,23 +148,23 @@ export function createCartSelection(
     return null;
   }
 
-  function assertCart(cart: StorefrontCart, identityId: string | null, params: StorefrontCurrentCartParams): void {
+  function assertCart(cart: ClientCart, identityId: string | null, params: ClientCurrentCartParams): void {
     const refusal = otherCart(cart, identityId, params);
     if (refusal) throw refusal;
   }
 
-  function assertMarket(cart: StorefrontCart, marketId: string): void {
-    if (cart.market_id !== marketId) {
+  function assertMarket(cart: ClientCart, marketId: string | null): void {
+    if (marketId && cart.market_id !== marketId) {
       throw new CartError("other_cart", "The cart is in a different market");
     }
   }
 
-  function usable(cart: StorefrontCart, identityId: string, params: StorefrontCurrentCartParams, marketId: string): boolean {
+  function usable(cart: ClientCart, identityId: string, params: ClientCurrentCartParams, marketId: string | null): boolean {
     return (
       cart.identity_id === identityId &&
       sameBuyer(cart, params.buyer) &&
       cart.package_id === params.package_id &&
-      cart.market_id === marketId &&
+      (marketId === null || cart.market_id === marketId) &&
       !closedStatuses.includes(cart.status.type)
     );
   }
@@ -188,7 +188,7 @@ export function createCartSelection(
     }
   }
 
-  function releaseSignIn(storage: SelectionStorage, identityId: string, params: StorefrontCurrentCartParams): void {
+  function releaseSignIn(storage: SelectionStorage, identityId: string, params: ClientCurrentCartParams): void {
     try {
       const signedInFrom = readSignIn(storage.getItem(signInKey(identityId)));
       if (!signedInFrom || signedInFrom === identityId) return;
@@ -213,8 +213,8 @@ export function createCartSelection(
     return from !== null && from !== identityId ? from : null;
   }
 
-  async function read(id: string, options?: RequestOptions): Promise<StorefrontCart | null> {
-    let cart: StorefrontCart;
+  async function read(id: string, options?: RequestOptions): Promise<ClientCart | null> {
+    let cart: ClientCart;
     try {
       cart = await transport.get({ id, token: token(id) }, options);
     } catch (error) {
@@ -227,9 +227,9 @@ export function createCartSelection(
     return cart;
   }
 
-  async function follow(start: StorefrontCart, options?: RequestOptions): Promise<FollowedCart> {
+  async function follow(start: ClientCart, options?: RequestOptions): Promise<FollowedCart> {
     const chain = [start.id];
-    let cart: StorefrontCart | null = start;
+    let cart: ClientCart | null = start;
     for (let hop = 0; hop < maxMergedHops && cart; hop += 1) {
       const status = cart.status;
       if (status.type !== "merged") return { cart, chain };
@@ -245,10 +245,10 @@ export function createCartSelection(
   async function followSignIn(
     storage: SelectionStorage,
     identityId: string,
-    params: StorefrontCurrentCartParams,
+    params: ClientCurrentCartParams,
     key: string,
     options?: RequestOptions,
-  ): Promise<StorefrontCart | null> {
+  ): Promise<ClientCart | null> {
     const signedInFrom = readSignIn(storage.getItem(signInKey(identityId)));
     if (!signedInFrom || signedInFrom === identityId) return null;
     const guestKey = selectionKey(signedInFrom, params);
@@ -272,7 +272,7 @@ export function createCartSelection(
     return null;
   }
 
-  async function current(params: StorefrontCurrentCartParams, options?: RequestOptions): Promise<StorefrontCart | null> {
+  async function current(params: ClientCurrentCartParams, options?: RequestOptions): Promise<ClientCart | null> {
     const storage = requireStorage();
     const identityId = requireIdentityId();
     const key = selectionKey(identityId, params);
@@ -311,8 +311,8 @@ export function createCartSelection(
     storage: SelectionStorage,
     key: string,
     identityId: string,
-    params: StorefrontCurrentCartParams,
-    created: StorefrontCreatedCart,
+    params: ClientCurrentCartParams,
+    created: ClientCreatedCart,
   ): void {
     try {
       if (created.type === "created") storage.setItem(tokenKey(created.cart.id), created.recovery_token);
@@ -326,7 +326,10 @@ export function createCartSelection(
     releaseSignIn(storage, identityId, params);
   }
 
-  async function create(params: StorefrontCreateCartParams, options?: RequestOptions): Promise<StorefrontCreatedCart> {
+  async function create(
+    params: Omit<ClientCreateCartParams, "tenant_id" | "sales_channel_id">,
+    options?: RequestOptions,
+  ): Promise<ClientCreatedCart> {
     requireId(params.id, "cart");
     refusePerCallMarket(options);
     const storage = requireStorage();
@@ -334,8 +337,8 @@ export function createCartSelection(
     const selected = { buyer: params.buyer, package_id: params.package_id };
     const key = selectionKey(identityId, selected);
     return withCartMutation(checkoutScopes(), { type: "new_cart", slot: cartScopeKey(selected, context.market()) }, async () => {
-      const marketId = await context.marketId();
-      const created = await transport.create({ ...params, market_id: marketId }, options);
+      const marketId = params.market_id ?? (await context.marketId());
+      const created = await transport.create({ ...params, ...(marketId ? { market_id: marketId } : {}) }, options);
       if (!created || !created.cart || created.cart.id !== params.id) {
         throw new CartError("answer_mismatch", "Cart creation returned a different cart");
       }
@@ -346,7 +349,10 @@ export function createCartSelection(
     });
   }
 
-  async function reorder(params: StorefrontReorderParams, options?: RequestOptions): Promise<StorefrontReorderedCart> {
+  async function reorder(
+    params: Omit<ClientReorderParams, "tenant_id" | "sales_channel_id">,
+    options?: RequestOptions,
+  ): Promise<ClientReorderedCart> {
     requireId(params.id, "cart");
     refusePerCallMarket(options);
     const storage = requireStorage();
@@ -354,8 +360,8 @@ export function createCartSelection(
     const selected = { buyer: params.buyer, package_id: params.package_id };
     const key = selectionKey(identityId, selected);
     return withCartMutation(checkoutScopes(), { type: "new_cart", slot: cartScopeKey(selected, context.market()) }, async () => {
-      const marketId = await context.marketId();
-      const reordered = await transport.reorder({ ...params, market_id: marketId }, options);
+      const marketId = params.market_id ?? (await context.marketId());
+      const reordered = await transport.reorder({ ...params, ...(marketId ? { market_id: marketId } : {}) }, options);
       const created = reordered?.cart;
       if (!created || !created.cart || created.cart.id !== params.id) {
         throw new CartError("answer_mismatch", "The reorder returned a different cart");
@@ -367,7 +373,7 @@ export function createCartSelection(
     });
   }
 
-  function forget(params: StorefrontCurrentCartParams): void {
+  function forget(params: ClientCurrentCartParams): void {
     const storage = context.storage;
     if (!storage) return;
     const identityId = requireIdentityId();

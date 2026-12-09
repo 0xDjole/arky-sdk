@@ -8,11 +8,11 @@ import {
   ArkyError,
   ArkyNetworkError,
   CartPresentationChangedError,
-  createStorefront,
+  createClient,
   isArkyApiError,
   isDefiniteRefusal,
   refusalClearsKeptRequest,
-} from "../dist/storefront.js";
+} from "../dist/client.js";
 import { refusalClearsKeptRequest as rootRefusalClearsKeptRequest } from "../dist/index.js";
 import { refusalClearsKeptRequest as utilsRefusalClearsKeptRequest } from "../dist/utils.js";
 import {
@@ -20,15 +20,15 @@ import {
   checkoutRequest,
   errorResponse,
   idFactories,
+  ids,
   jsonResponse,
-  storefrontIdentity,
   quoteRecord,
   recordFetch,
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
 
-function storefront() {
-  return createStorefront(storefrontIdentity, { ...idFactories, apiUrl, locale: "en", sessionStorage: visitorStorage() });
+function client() {
+  return createClient({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
 }
 
 test("a refused request throws an ArkyApiError with the Server's code, status and message, and carries no request id", async (context) => {
@@ -39,7 +39,7 @@ test("a refused request throws an ArkyApiError with the Server's code, status an
     response.headers.set("x-request-id", "request-7");
     return response;
   });
-  const error = await storefront().user.getMe().catch((caught) => caught);
+  const error = await client().identity.getMe({ tenant_id: ids.tenant }).catch((caught) => caught);
   assert.ok(error instanceof ArkyApiError);
   assert.ok(error instanceof RootApiError);
   assert.ok(error instanceof AdminApiError);
@@ -53,7 +53,7 @@ test("a refused request throws an ArkyApiError with the Server's code, status an
   assert.deepEqual(error.validationErrors, [{ field: "email", error: "GENERAL.INVALID_EMAIL" }]);
   assert.equal("requestId" in error, false);
   assert.equal(error.method, "GET");
-  assert.equal(error.url, `${apiUrl}/v1/storefront/identities/me`);
+  assert.equal(error.url, `${apiUrl}/v1/client/tenants/${ids.tenant}/identities/me`);
   assert.equal(error.response.error, "GENERAL.VALIDATION_FAILED");
   assert.equal(isDefiniteRefusal(error), true);
 });
@@ -62,7 +62,7 @@ test("network failures are ArkyNetworkErrors with a code, not ArkyApiErrors, and
   recordFetch(context, () => {
     throw new TypeError("socket closed");
   });
-  const error = await storefront().user.getMe().catch((caught) => caught);
+  const error = await client().identity.getMe({ tenant_id: ids.tenant }).catch((caught) => caught);
   assert.equal(error.name, "NetworkError");
   assert.ok(error instanceof ArkyNetworkError);
   assert.ok(error instanceof ArkyError);
@@ -105,14 +105,14 @@ test("a changed checkout presentation is an ArkyApiError that carries the new qu
   recordFetch(context, () =>
     jsonResponse({ message: "Review", error: "COMMERCE.PRESENTATION_CHANGED", status_code: 409, validation_errors: [], quote }, 409),
   );
-  const error = await storefront().eshop.cart.checkout(checkoutRequest()).catch((caught) => caught);
+  const error = await client().commerce.cart.checkout({ tenant_id: ids.tenant, language: "en", ...checkoutRequest() }).catch((caught) => caught);
   assert.ok(error instanceof CartPresentationChangedError);
   assert.ok(error instanceof ArkyApiError);
   assert.equal(error.name, "CartPresentationChangedError");
   assert.equal(error.code, "COMMERCE.PRESENTATION_CHANGED");
   assert.equal(error.statusCode, 409);
   assert.deepEqual(error.quote, quote);
-  assert.equal(error.url, `${apiUrl}/v1/storefront/carts/accept`);
+  assert.equal(error.url, `${apiUrl}/v1/client/tenants/${ids.tenant}/carts/accept`);
   assert.equal(isDefiniteRefusal(error), true);
   assert.equal(new ArkyApiError({ message: "x", code: "GENERAL.CONFLICT", statusCode: 409 }) instanceof CartPresentationChangedError, false);
 });

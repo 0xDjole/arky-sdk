@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { toE164 } from "../dist/utils.js";
-import { toE164 as storefrontToE164 } from "../dist/storefront.js";
+import { toE164 as storefrontToE164 } from "../dist/client.js";
 
 const number = (value) => ({ type: "number", number: value });
 

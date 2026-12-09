@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createStorefront } from "../dist/storefront.js";
+import { createClient } from "../dist/client.js";
 import {
   accessToken,
   authToken,
@@ -11,32 +11,32 @@ import {
   SessionStorage,
   signedInEmail,
   signedInMe,
-  storefrontIdentity,
   visitorSession,
   visitorToken,
 } from "./helpers/arky-fixtures.mjs";
 
 const apiUrl = "https://storefront-sign-in.test";
 const authBase = `/v1/tenants/${ids.tenant}/auth`;
+const mePath = `/v1/client/tenants/${ids.tenant}/identities/me`;
 const channel = { type: "email", email: signedInEmail, language: "en" };
 
-function storefront(storage = new SessionStorage()) {
-  return createStorefront(storefrontIdentity, { apiUrl, sessionStorage: storage, ...idFactories });
+function clientFor(storage = new SessionStorage()) {
+  return createClient({ apiUrl, sessionStorage: storage, ...idFactories });
 }
 
 test("a visitor's anonymous session is opened once, for the action that needs it, and kept for later calls", async (context) => {
   const calls = recordFetch(context, (call) =>
     call.path === `${authBase}/anonymous` ? visitorSession(ids.user, ids.session) : errorResponse(404, "GENERAL.NOT_FOUND", "Not found"),
   );
-  const client = storefront();
+  const client = clientFor();
   assert.equal(client.hasSession, false);
-  await client.user.ensureSession({ type: "submit_form" });
-  await client.user.ensureSession({ type: "checkout" });
+  await client.identity.ensureSession(ids.tenant, { type: "submit_form" });
+  await client.identity.ensureSession(ids.tenant, { type: "checkout" });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `${authBase}/anonymous`, { action: { type: "submit_form" } }],
   ]);
   assert.deepEqual(client.session, { type: "anonymous", id: ids.session, identity_id: ids.user, identity: null });
-  assert.equal(client.user.visitorToken, visitorToken);
+  assert.equal(client.identity.visitorToken, visitorToken);
   assert.equal(client.isAuthenticated, false);
 });
 
@@ -47,21 +47,21 @@ test("a sign-in sends the code under the session id the app picks, then the PIN,
       return { type: "pin_needed", session_id: call.body.session_id, pin: { type: "choose" }, expires_at: 1_900_000_000_000 };
     }
     if (call.path === `${authBase}/pin`) return authToken(ids.user, call.body.session_id);
-    if (call.path === "/v1/storefront/identities/me") return signedInMe(ids.user, ids.otherSession);
+    if (call.path === mePath) return signedInMe(ids.user, ids.otherSession);
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
-  const client = storefront();
-  assert.deepEqual(await client.user.requestCode({ channel }), { session_id: ids.otherSession, code_expires_at: 900 });
-  const step = await client.user.verify({ code: "123456" });
+  const client = clientFor();
+  assert.deepEqual(await client.identity.requestCode({ tenant_id: ids.tenant, channel }), { session_id: ids.otherSession, code_expires_at: 900 });
+  const step = await client.identity.verify({ tenant_id: ids.tenant, code: "123456" });
   assert.deepEqual(step.pin, { type: "choose" });
   assert.equal(client.isAuthenticated, false);
-  const token = await client.user.enterPin({ pin: "4821" });
+  const token = await client.identity.enterPin({ tenant_id: ids.tenant, pin: "4821" });
   assert.equal(token.id, ids.otherSession);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `${authBase}/code`, { session_id: ids.otherSession, channel }],
     ["POST", `${authBase}/verify`, { session_id: ids.otherSession, code: "123456" }],
     ["POST", `${authBase}/pin`, { session_id: ids.otherSession, pin: "4821" }],
-    ["GET", "/v1/storefront/identities/me", null],
+    ["GET", mePath, null],
   ]);
   assert.equal(calls.at(-1).headers.get("authorization"), `Bearer ${accessToken}`);
   assert.equal(client.isAuthenticated, true);
@@ -75,10 +75,10 @@ test("asking again for the same phone resends under the pending sign-in id, and 
     call.path === `${authBase}/code` ? { session_id: call.body.session_id, code_expires_at: 900 } : errorResponse(404, "GENERAL.NOT_FOUND", "Not found"),
   );
   const sessionIds = [ids.otherSession, ids.session];
-  const client = createStorefront(storefrontIdentity, { apiUrl, sessionStorage: new SessionStorage(), ...idFactories, createSessionId: () => sessionIds.shift() });
-  await client.user.requestCode({ channel: phone });
-  await client.user.requestCode({ channel: phone });
-  assert.deepEqual(await client.user.requestCode({ channel: phone, sms_only: true }), { session_id: ids.session, code_expires_at: 900 });
+  const client = createClient({ apiUrl, sessionStorage: new SessionStorage(), ...idFactories, createSessionId: () => sessionIds.shift() });
+  await client.identity.requestCode({ tenant_id: ids.tenant, channel: phone });
+  await client.identity.requestCode({ tenant_id: ids.tenant, channel: phone });
+  assert.deepEqual(await client.identity.requestCode({ tenant_id: ids.tenant, channel: phone, sms_only: true }), { session_id: ids.session, code_expires_at: 900 });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `${authBase}/code`, { session_id: ids.otherSession, channel: phone }],
     ["POST", `${authBase}/code`, { session_id: ids.otherSession, channel: phone }],
@@ -90,12 +90,12 @@ test("a code that signs in without a PIN keeps the session at once", async (cont
   recordFetch(context, (call) => {
     if (call.path === `${authBase}/code`) return { session_id: call.body.session_id, code_expires_at: 900 };
     if (call.path === `${authBase}/verify`) return { type: "signed_in", token: authToken(ids.user, call.body.session_id) };
-    if (call.path === "/v1/storefront/identities/me") return signedInMe(ids.user, ids.otherSession);
+    if (call.path === mePath) return signedInMe(ids.user, ids.otherSession);
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
-  const client = storefront();
-  await client.user.requestCode({ channel });
-  const step = await client.user.verify({ code: "123456" });
+  const client = clientFor();
+  await client.identity.requestCode({ tenant_id: ids.tenant, channel });
+  const step = await client.identity.verify({ tenant_id: ids.tenant, code: "123456" });
   assert.equal(step.type, "signed_in");
   assert.equal(client.session.type, "signed_in");
   assert.equal(client.session.id, ids.otherSession);
@@ -109,9 +109,9 @@ test("a PIN answer that names another session is refused and signs nobody in", a
     }
     return authToken(ids.user, ids.session);
   });
-  const client = storefront();
-  await client.user.requestCode({ channel });
-  await client.user.verify({ code: "123456" });
-  await assert.rejects(client.user.enterPin({ pin: "4821" }), (error) => error.code === "answer_mismatch");
+  const client = clientFor();
+  await client.identity.requestCode({ tenant_id: ids.tenant, channel });
+  await client.identity.verify({ tenant_id: ids.tenant, code: "123456" });
+  await assert.rejects(client.identity.enterPin({ tenant_id: ids.tenant, pin: "4821" }), (error) => error.code === "answer_mismatch");
   assert.equal(client.isAuthenticated, false);
 });

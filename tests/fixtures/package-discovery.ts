@@ -18,9 +18,9 @@ import type {
   PackageMemberListItem,
   PackageMemberPackageSelf,
   PackageMemberSelfListItem,
-  StorefrontPackageItemPrice,
+  ClientPackageItemPrice,
 } from "arky-sdk/types";
-import type { createStorefront } from "arky-sdk/storefront";
+import type { createClient } from "arky-sdk/client";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -32,12 +32,12 @@ const packages: FindPackagesParams = { tenant_id, package_offering_id: "offering
 const offerings: FindPackageOfferingsParams = { tenant_id, key: "club", sort_field: "updated_at", limit: 20 };
 const members: FindPackageMembersParams = { tenant_id, package_id: "package", company_location_id: "location", status: "active", limit: 20 };
 const key: GetPackageByKeyParams = { tenant_id, key: "members" };
-void admin.eshop.package.find(packages);
-void admin.eshop.packageOffering.find(offerings);
-void admin.eshop.packageMember.find(members);
-const shopPackage: Promise<PackageDetail> = admin.eshop.package.getByKey(key);
-const offering: Promise<PackageOffering> = admin.eshop.packageOffering.getByKey(key);
-const assigned: Promise<PackageMember> = admin.eshop.packageMember.assign({
+void admin.commerce.package.find(packages);
+void admin.commerce.packageOffering.find(offerings);
+void admin.commerce.packageMember.find(members);
+const shopPackage: Promise<PackageDetail> = admin.commerce.package.getByKey(key);
+const offering: Promise<PackageOffering> = admin.commerce.packageOffering.getByKey(key);
+const assigned: Promise<PackageMember> = admin.commerce.packageMember.assign({
   tenant_id,
   id: "e245588f-0542-4bb3-97c8-23de326627d1",
   package_id: "package",
@@ -59,19 +59,19 @@ export type PackageDiscoveryContracts = [
   Assert<RequiredField<AssignPackageMemberParams, "access_end">>,
   Assert<Equal<AssignPackageMemberParams["subject"], CommerceParty>>,
   Assert<Equal<CommerceParty, { type: "identity"; identity_id: string } | { type: "company"; company_id: string } | { type: "company_location"; company_location_id: string }>>,
-  Assert<Equal<Awaited<ReturnType<typeof admin.eshop.package.delete>>, Package>>,
-  Assert<Equal<Awaited<ReturnType<typeof admin.eshop.packageOffering.delete>>, DeletedResponse>>,
-  Assert<Equal<Awaited<ReturnType<typeof admin.eshop.packageMember.assign>>, PackageMember>>,
-  Assert<Equal<Awaited<ReturnType<typeof admin.eshop.packageMember.find>>["items"][number], PackageMemberListItem>>,
+  Assert<Equal<Awaited<ReturnType<typeof admin.commerce.package.delete>>, Package>>,
+  Assert<Equal<Awaited<ReturnType<typeof admin.commerce.packageOffering.delete>>, DeletedResponse>>,
+  Assert<Equal<Awaited<ReturnType<typeof admin.commerce.packageMember.assign>>, PackageMember>>,
+  Assert<Equal<Awaited<ReturnType<typeof admin.commerce.packageMember.find>>["items"][number], PackageMemberListItem>>,
   Assert<Equal<PackageMemberListItem["first_order_id"], string | null>>,
-  Assert<Equal<Awaited<ReturnType<typeof admin.eshop.packageMember.findCurrent>>["items"][number], PackageMemberCurrent>>,
-  Assert<Equal<Parameters<typeof admin.eshop.packageMember.findOrders>[0]["sort_direction"], "asc" | "desc" | undefined>>,
-  Assert<Equal<Awaited<ReturnType<typeof admin.eshop.package.findByIds>>["items"][number], PackageDetail>>,
-  Assert<Equal<Awaited<ReturnType<Shop["eshop"]["packageMember"]["find"]>>["items"][number], PackageMemberSelfListItem>>,
+  Assert<Equal<Awaited<ReturnType<typeof admin.commerce.packageMember.findCurrent>>["items"][number], PackageMemberCurrent>>,
+  Assert<Equal<Parameters<typeof admin.commerce.packageMember.findOrders>[0]["sort_direction"], "asc" | "desc" | undefined>>,
+  Assert<Equal<Awaited<ReturnType<typeof admin.commerce.package.findByIds>>["items"][number], PackageDetail>>,
+  Assert<Equal<Awaited<ReturnType<Shop["commerce"]["packageMember"]["find"]>>["items"][number], PackageMemberSelfListItem>>,
   Assert<Equal<PackageMemberSelfListItem["package"], PackageMemberPackageSelf>>,
-  Assert<Equal<Awaited<ReturnType<Shop["eshop"]["package"]["getItemsProductChoices"]>>, PackageItemsProductChoices>>,
-  Assert<Equal<StorefrontPackageItemPrice["content"]["placement"], PackageChoicePlacement>>,
+  Assert<Equal<Awaited<ReturnType<Shop["commerce"]["package"]["getItemsProductChoices"]>>, PackageItemsProductChoices>>,
+  Assert<Equal<ClientPackageItemPrice["content"]["placement"], PackageChoicePlacement>>,
   Assert<Equal<Extract<PackageChoicePlacement, { type: "booking" }>["resources"], { type: "category"; category_id: string } | { type: "ids"; booking_resource_ids: string[] }>>,
 ];
 
-type Shop = ReturnType<typeof createStorefront>;
+type Shop = ReturnType<typeof createClient>;

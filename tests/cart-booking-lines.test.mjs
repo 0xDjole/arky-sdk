@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createStorefront, initialize } from "../dist/storefront.js";
+import { initialize } from "../dist/client.js";
 import {
   apiUrl,
   cartRecord,
@@ -13,6 +13,7 @@ import {
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
 
+const clientBase = `/v1/client/tenants/${ids.tenant}`;
 const doctorOffering = "6a1f2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b";
 const roomOffering = "7b2a3c4d-5e6f-4a71-9b8c-0d1e2f3a4b5c";
 const roomAddOn = "8c3b4d5e-6f7a-4b82-8c9d-1e2f3a4b5c6d";
@@ -64,14 +65,14 @@ function visitInput() {
 }
 
 function storefront() {
-  return createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  return initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).client;
 }
 
-test("a storefront booking line names its branch, its resource and its add-ons, nested add-ons included", async (context) => {
+test("a client booking line names its branch, its resource and its add-ons, nested add-ons included", async (context) => {
   const calls = recordFetch(context, () => cartRecord({ updated_at: 1_700_000_000_002, line_items: [visit] }));
   const client = storefront();
-  await client.eshop.cart.addBooking({ id: ids.cart, expected_updated_at: 1_700_000_000_002, booking: { ...visitInput(), booking_type: { type: "main" } } });
-  assert.deepEqual(calls.map((call) => [call.method, call.path]), [["POST", `/v1/storefront/carts/${ids.cart}/booking-items`]]);
+  await client.commerce.cart.addBooking({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1_700_000_000_002, booking: { ...visitInput(), booking_type: { type: "main" } } });
+  assert.deepEqual(calls.map((call) => [call.method, call.path]), [["POST", `${clientBase}/carts/${ids.cart}/booking-items`]]);
   assert.deepEqual(calls[0].body.booking, visitInput(), "an old booking_type never reaches the wire");
   assert.equal("booking_type" in calls[0].body.booking, false);
 });
@@ -88,7 +89,7 @@ test("a booking line without its branch, its resource or its add-on list is refu
     { ...input, add_ons: [{ add_on_id: "room", resource: { type: "any" }, add_ons: [] }] },
     { ...input, add_ons: [{ add_on_id: roomAddOn, resource: { type: "chosen" }, add_ons: [] }] },
   ]) {
-    await assert.rejects(async () => client.eshop.cart.addBooking({ id: ids.cart, expected_updated_at: 1, booking }), TypeError);
+    await assert.rejects(async () => client.commerce.cart.addBooking({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, booking }), TypeError);
   }
   assert.equal(calls.length, 0);
 });
@@ -96,16 +97,16 @@ test("a booking line without its branch, its resource or its add-on list is refu
 test("a store cart with a booking and its add-ons saves them unchanged when it saves the cart's lines again", async (context) => {
   const lines = [coffee, visit];
   const calls = recordFetch(context, (call) => {
-    if (call.method === "POST" && call.path === "/v1/storefront/carts") {
+    if (call.method === "POST" && call.path === `${clientBase}/carts`) {
       return { type: "created", cart: cartRecord({ id: call.body.id, line_items: lines }), recovery_token: "token" };
     }
-    if (call.method === "PUT" && call.path === `/v1/storefront/carts/${ids.cart}`) {
+    if (call.method === "PUT" && call.path === `${clientBase}/carts/${ids.cart}`) {
       return cartRecord({ updated_at: 1_700_000_000_002, line_items: lines.map((line) => (line.id === coffee.id ? { ...line, quantity: 2 } : line)) });
     }
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "en", market: "hrv", sessionStorage: visitorStorage() });
-  const cart = store.eshop.cart({ buyer: { type: "identity" }, package_id: ids.package });
+  const cart = store.commerce.cart({ buyer: { type: "identity" }, package_id: ids.package });
   await cart.create({ id: ids.cart });
   await cart.setProductQuantity({ line_item_id: coffee.id, quantity: 2 });
   const saved = calls.find((call) => call.method === "PUT");

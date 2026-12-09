@@ -85,13 +85,13 @@ export const createBookingServiceApi = (apiConfig: ApiConfig) => ({
   create(params: CreateBookingServiceParams, options?: RequestOptions): Promise<BookingService> {
     requireId(params.id, "booking service");
     const { tenant_id } = params;
-    const body = { id: params.id, key: params.key, slugs: params.slugs, blocks: params.blocks, categories: params.categories, status: params.status, length: params.length, slot_interval: params.slot_interval, booking_window: params.booking_window, self_changes: params.self_changes, age: params.age, tax_category_id: params.tax_category_id, document_item: params.document_item };
+    const body = { id: params.id, key: params.key, slugs: params.slugs, blocks: params.blocks, categories: params.categories, status: params.status, length: params.length, slot_interval: params.slot_interval, booking_window: params.booking_window, self_changes: params.self_changes, conditions: params.conditions, form_id: params.form_id, tax_category_id: params.tax_category_id, document_item: params.document_item };
     return apiConfig.httpClient.post<BookingService>(tenantPath(tenant_id, "booking-services"), body, options);
   },
 
   update(params: UpdateBookingServiceParams, options?: RequestOptions): Promise<BookingService> {
     const { tenant_id, id } = params;
-    const body = { key: params.key, slugs: params.slugs, blocks: params.blocks, categories: params.categories, status: params.status, length: params.length, slot_interval: params.slot_interval, booking_window: params.booking_window, self_changes: params.self_changes, age: params.age, tax_category_id: params.tax_category_id, document_item: params.document_item, expected_updated_at: params.expected_updated_at };
+    const body = { key: params.key, slugs: params.slugs, blocks: params.blocks, categories: params.categories, status: params.status, length: params.length, slot_interval: params.slot_interval, booking_window: params.booking_window, self_changes: params.self_changes, conditions: params.conditions, form_id: params.form_id, tax_category_id: params.tax_category_id, document_item: params.document_item, expected_updated_at: params.expected_updated_at };
     return apiConfig.httpClient.put<BookingService>(tenantRecordPath(tenant_id, "booking-services", id), body, options);
   },
 

@@ -12,7 +12,7 @@ for (const definition of [
   { path: ["tenant", "salesChannel"], route: "sales-channels", filters: { key: "web" } },
   { path: ["tenant", "zone"], route: "zones", filters: { market_id: marketId } },
   { path: ["tenant", "taxCategory"], route: "tax-categories", filters: { key: "reduced" } },
-  { path: ["eshop", "package"], route: "packages", filters: { market_id: marketId } },
+  { path: ["commerce", "package"], route: "packages", filters: { market_id: marketId } },
 ]) {
   test(`${definition.route} keep the empty-page continuation and the exact tenant and filters`, async (context) => {
     const calls = recordFetch(context, (_call, count) => count === 1 ? { items: [], cursor } : { items: [{ id, tenant_id: selectedTenantId }], cursor: null });

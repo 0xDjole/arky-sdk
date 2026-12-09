@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAdmin } from "../dist/admin.js";
-import { createStorefront, initialize } from "../dist/storefront.js";
-import { fixedIdFactories, idFactories } from "./helpers/arky-fixtures.mjs";
+import { createClient, initialize } from "../dist/client.js";
+import { fixedIdFactories, idFactories, ids } from "./helpers/arky-fixtures.mjs";
 
 const tenantId = "3b21b61d-7162-414c-a73a-888ccbc57c3e";
 const otherTenantId = "7f3a7a66-3403-4112-b5e5-d004a62d00b0";
@@ -106,7 +106,7 @@ for (const definition of definitions) {
       });
     });
     const client = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-    const api = client.eshop[definition.owner];
+    const api = client.commerce[definition.owner];
     assert.deepEqual(await api.create({ tenant_id: otherTenantId, id, ...definition.create }), record);
     if (definition.update) {
       assert.deepEqual(await api.update({ tenant_id: otherTenantId, id, expected_updated_at: now, ...definition.update }), record);
@@ -163,7 +163,7 @@ for (const definition of definitions) {
 test("price lists, assortments and separate price roots are gone from the Admin client", () => {
   const client = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   for (const removed of ["priceList", "assortment", "assortmentItem", "price"]) {
-    assert.equal(removed in client.eshop, false);
+    assert.equal(removed in client.commerce, false);
   }
 });
 
@@ -175,26 +175,26 @@ test("one item's price for one choice is read by its exact choice route", async 
     return new Response(JSON.stringify(price), { status: 200, headers: { "content-type": "application/json" } });
   });
   const client = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  assert.deepEqual(await client.eshop.packageItemPrice.getByChoice({ tenant_id: tenantId, package_item_id: packageId, sellable }), price);
+  assert.deepEqual(await client.commerce.packageItemPrice.getByChoice({ tenant_id: tenantId, package_item_id: packageId, sellable }), price);
   assert.deepEqual(
     calls.map(({ url, method, body }) => [method, url.pathname, Object.fromEntries(url.searchParams), body]),
     [["GET", `/v1/tenants/${tenantId}/package-item-prices/by-choice`, { package_item_id: packageId, sellable: JSON.stringify(sellable) }, null]],
   );
   assert.equal(calls[0].headers.get("authorization"), "Bearer arky_api_ttttttttttttttttttttttttttttttttttttttttttA");
   for (const invented of [undefined, "retail", packageId.toUpperCase()]) {
-    await assert.rejects(async () => client.eshop.packageItemPrice.getByChoice({ tenant_id: tenantId, package_item_id: invented, sellable }), TypeError);
+    await assert.rejects(async () => client.commerce.packageItemPrice.getByChoice({ tenant_id: tenantId, package_item_id: invented, sellable }), TypeError);
   }
   assert.equal(calls.length, 1);
 });
 
-test("package management is not attached to the storefront acquisition API", () => {
-  const storefront = createStorefront({ tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" }, idFactories);
+test("package management is not attached to the client acquisition API", () => {
+  const client = createClient(idFactories);
   for (const { owner } of definitions) {
-    assert.equal(owner in storefront, false);
-    if (owner !== "package" && owner !== "packageItem") assert.equal(owner in storefront.eshop, false);
+    assert.equal(owner in client, false);
+    if (owner !== "package" && owner !== "packageItem") assert.equal(owner in client.commerce, false);
   }
-  assert.deepEqual(Object.keys(storefront.eshop.package), ["find", "get", "getByKey", "getItemsProductChoices", "getProductChoices", "joinFree"]);
-  assert.deepEqual(Object.keys(storefront.eshop.packageItem), ["find", "getByParent", "findPrices"]);
+  assert.deepEqual(Object.keys(client.commerce.package), ["find", "get", "getByKey", "getItemsProductChoices", "getProductChoices", "joinFree"]);
+  assert.deepEqual(Object.keys(client.commerce.packageItem), ["find", "getByParent", "findPrices"]);
 });
 
 test("buyer package reads use their exact routes and return the server answer", async (context) => {
@@ -202,7 +202,7 @@ test("buyer package reads use their exact routes and return the server answer", 
   const companyId = "1e8d4f2a-6c37-4b95-a0d1-7f3e5c9b2a68";
   const locationId = "6b2f9d4c-1a85-4e73-9c06-2d8f4a7e1b35";
   const shopPackage = { id, tenant_id: tenantId, key: "partner-ba", blocks: [], renewal: { type: "never" }, stay: { type: "any_time" }, minimum: { type: "none" }, schedule: { type: "always" }, status: { type: "active" }, created_at: now, updated_at: now };
-  const storefrontPackages = [
+  const clientPackages = [
     { id, key: "partner-ba", blocks: [{ id: "name", key: "name", type: "localized_text", value: { en: "Partner Bosnia" } }], level: { type: "buy" } },
     { id: otherTenantId, key: "public", blocks: [], level: { type: "see_prices" } },
   ];
@@ -210,37 +210,43 @@ test("buyer package reads use their exact routes and return the server answer", 
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     const parsed = new URL(url);
     calls.push({ url: parsed, method: init.method ?? "GET", headers: new Headers(init.headers), body: init.body ?? null });
-    const body = parsed.pathname.startsWith("/v1/storefront/") ? storefrontPackages : [shopPackage];
+    const body = parsed.pathname.startsWith("/v1/client/")
+      ? (parsed.pathname.includes("/markets/by-key/") ? { id: marketId, key: "us", currency: "usd", tax_mode: "exclusive", payment_option_ids: [] } : clientPackages)
+      : [shopPackage];
     return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
   });
   const admin = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const user = { tenant_id: tenantId, market_id: marketId, sales_channel_id: channelId, identity_id: identityId };
-  assert.deepEqual(await admin.eshop.package.findPurchasable(user), [shopPackage]);
-  assert.deepEqual(await admin.eshop.package.findPurchasable({ ...user, company_location_id: locationId }), [shopPackage]);
-  assert.deepEqual(await admin.eshop.package.findPurchasable({ ...user, company_id: companyId }), [shopPackage]);
+  assert.deepEqual(await admin.commerce.package.findPurchasable(user), [shopPackage]);
+  assert.deepEqual(await admin.commerce.package.findPurchasable({ ...user, company_location_id: locationId }), [shopPackage]);
+  assert.deepEqual(await admin.commerce.package.findPurchasable({ ...user, company_id: companyId }), [shopPackage]);
   const storefrontIdentity = { tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" };
-  const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl: "https://api.example.test", market: "us" });
-  assert.deepEqual(await storefront.eshop.package.find(), storefrontPackages);
-  assert.deepEqual(await storefront.eshop.package.find({ company_location_id: locationId }), storefrontPackages);
-  assert.deepEqual(await storefront.eshop.package.find({ company_id: companyId }), storefrontPackages);
+  const clientBase = `/v1/client/tenants/${storefrontIdentity.tenantId}`;
+  const client = createClient({ ...fixedIdFactories, apiUrl: "https://api.example.test" });
+  const scope = { tenant_id: storefrontIdentity.tenantId, sales_channel_id: storefrontIdentity.salesChannelId, market_id: marketId };
+  assert.deepEqual(await client.commerce.package.find(scope), clientPackages);
+  assert.deepEqual(await client.commerce.package.find({ ...scope, company_location_id: locationId }), clientPackages);
+  assert.deepEqual(await client.commerce.package.find({ ...scope, company_id: companyId }), clientPackages);
   const facade = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl: "https://api.example.test", market: "us" });
-  assert.deepEqual(await facade.eshop.package.find(), storefrontPackages);
+  await facade.tenant.market.getCurrent();
+  assert.deepEqual(await facade.commerce.package.find(), clientPackages);
   assert.deepEqual(
     calls.map(({ url, method, body }) => [method, url.pathname, Object.fromEntries(url.searchParams), body]),
     [
       ["GET", `/v1/tenants/${tenantId}/packages/purchasable`, { market_id: marketId, sales_channel_id: channelId, identity_id: identityId }, null],
       ["GET", `/v1/tenants/${tenantId}/packages/purchasable`, { market_id: marketId, sales_channel_id: channelId, identity_id: identityId, company_location_id: locationId }, null],
       ["GET", `/v1/tenants/${tenantId}/packages/purchasable`, { market_id: marketId, sales_channel_id: channelId, identity_id: identityId, company_id: companyId }, null],
-      ["GET", "/v1/storefront/packages", {}, null],
-      ["GET", "/v1/storefront/packages", { company_location_id: locationId }, null],
-      ["GET", "/v1/storefront/packages", { company_id: companyId }, null],
-      ["GET", "/v1/storefront/packages", {}, null],
+      ["GET", `${clientBase}/packages`, { sales_channel_id: storefrontIdentity.salesChannelId, market_id: marketId }, null],
+      ["GET", `${clientBase}/packages`, { sales_channel_id: storefrontIdentity.salesChannelId, market_id: marketId, company_location_id: locationId }, null],
+      ["GET", `${clientBase}/packages`, { sales_channel_id: storefrontIdentity.salesChannelId, market_id: marketId, company_id: companyId }, null],
+      ["GET", `${clientBase}/markets/by-key/us`, {}, null],
+      ["GET", `${clientBase}/packages`, { sales_channel_id: storefrontIdentity.salesChannelId, market_id: marketId }, null],
     ],
   );
   for (const call of calls.slice(3)) {
-    assert.equal(call.headers.get("x-arky-tenant-id"), storefrontIdentity.tenantId);
-    assert.equal(call.headers.get("x-arky-sales-channel-id"), storefrontIdentity.salesChannelId);
-    assert.equal(call.headers.get("x-arky-market"), "us");
+    assert.equal(call.headers.get("x-arky-tenant-id"), null);
+    assert.equal(call.headers.get("x-arky-sales-channel-id"), null);
+    assert.equal(call.headers.get("x-arky-market"), null);
     assert.equal(call.headers.has("x-arky-sales-channel"), false);
   }
 });
@@ -262,28 +268,28 @@ test("package copy and batch writes post their exact bodies with app-picked crea
   });
   const client = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const markets = { source_market_id: marketId, target_market_id: otherTenantId };
-  assert.deepEqual(await client.eshop.package.copy({ tenant_id: tenantId, id: packageId, source_package_id: id, ...markets }), copyResult);
-  assert.deepEqual(await client.eshop.package.copy({ tenant_id: tenantId, id: packageId, source_package_id: id, ...markets, cursor: copyResult.cursor }), finished);
+  assert.deepEqual(await client.commerce.package.copy({ tenant_id: tenantId, id: packageId, source_package_id: id, ...markets }), copyResult);
+  assert.deepEqual(await client.commerce.package.copy({ tenant_id: tenantId, id: packageId, source_package_id: id, ...markets, cursor: copyResult.cursor }), finished);
   const priceOperations = [
     { type: "create", id, package_item_id: id, sellable, amount: 990, compare_at: { type: "none" }, changes: [], schedule: { type: "scheduled", starts_at: now, ends_at: now + 1 }, status: { type: "active" } },
     { type: "update", id: otherTenantId, expected_updated_at: now, amount: 1000, compare_at: { type: "none" }, changes: [{ starts_at: now + 3_600_000, amount: 900, compare_at: { type: "amount", amount: 1000 } }], schedule: { type: "always" }, status: { type: "active" } },
     { type: "delete", id: packageId, expected_updated_at: now },
   ];
-  assert.deepEqual(await client.eshop.packageItemPrice.batch({ tenant_id: tenantId, operations: priceOperations }), [price]);
+  assert.deepEqual(await client.commerce.packageItemPrice.batch({ tenant_id: tenantId, operations: priceOperations }), [price]);
   const itemOperations = [
     { type: "create", id, package_id: packageId, market_id: marketId, item: { type: "product", product_id: id } },
     { type: "update", id: otherTenantId, expected_updated_at: now, position: 2 },
     { type: "delete", id: packageId, expected_updated_at: now },
   ];
-  assert.deepEqual(await client.eshop.packageItem.batch({ tenant_id: tenantId, operations: itemOperations }), [item]);
+  assert.deepEqual(await client.commerce.packageItem.batch({ tenant_id: tenantId, operations: itemOperations }), [item]);
   assert.deepEqual(calls.map(({ url, method, body }) => [method, url.pathname, body]), [
     ["POST", `/v1/tenants/${tenantId}/packages/${packageId}/copy`, { source_package_id: id, ...markets, cursor: null }],
     ["POST", `/v1/tenants/${tenantId}/packages/${packageId}/copy`, { source_package_id: id, ...markets, cursor: "copy-next" }],
     ["POST", `/v1/tenants/${tenantId}/package-item-prices/batch`, { operations: priceOperations }],
     ["POST", `/v1/tenants/${tenantId}/package-items/batch`, { operations: itemOperations }],
   ]);
-  await assert.rejects(async () => client.eshop.packageItemPrice.batch({ tenant_id: tenantId, operations: [{ ...priceOperations[0], id: "price-1" }] }), TypeError);
-  await assert.rejects(async () => client.eshop.packageItem.batch({ tenant_id: tenantId, operations: [{ ...itemOperations[0], id: undefined }] }), TypeError);
+  await assert.rejects(async () => client.commerce.packageItemPrice.batch({ tenant_id: tenantId, operations: [{ ...priceOperations[0], id: "price-1" }] }), TypeError);
+  await assert.rejects(async () => client.commerce.packageItem.batch({ tenant_id: tenantId, operations: [{ ...itemOperations[0], id: undefined }] }), TypeError);
   assert.equal(calls.length, 4);
 });
 
@@ -302,14 +308,14 @@ test("one package save carries its automatic item operations, and an item's crea
     { action: "update", id: otherTenantId, expected_updated_at: now, type: automatic },
     { action: "delete", id: tenantId, expected_updated_at: now },
   ];
-  assert.deepEqual(await client.eshop.package.create({ tenant_id: tenantId, id, key: "club", ...fields, items: operations }), detail);
-  assert.deepEqual(await client.eshop.package.update({ tenant_id: tenantId, id, expected_updated_at: now, ...fields, items: operations }), detail);
+  assert.deepEqual(await client.commerce.package.create({ tenant_id: tenantId, id, key: "club", ...fields, items: operations }), detail);
+  assert.deepEqual(await client.commerce.package.update({ tenant_id: tenantId, id, expected_updated_at: now, ...fields, items: operations }), detail);
   assert.deepEqual(calls.map(({ url, method, body }) => [method, url.pathname, body]), [
     ["POST", `/v1/tenants/${tenantId}/packages`, { id, key: "club", ...fields, items: operations }],
     ["PUT", `/v1/tenants/${tenantId}/packages/${id}`, { expected_updated_at: now, ...fields, items: operations }],
   ]);
-  await assert.rejects(async () => client.eshop.package.create({ tenant_id: tenantId, id, key: "club", ...fields, items: [{ action: "create", id: "item-1", type: automatic }] }), TypeError);
-  await assert.rejects(async () => client.eshop.package.update({ tenant_id: tenantId, id, expected_updated_at: now, ...fields, items: [{ action: "create", id: undefined, type: automatic }] }), TypeError);
+  await assert.rejects(async () => client.commerce.package.create({ tenant_id: tenantId, id, key: "club", ...fields, items: [{ action: "create", id: "item-1", type: automatic }] }), TypeError);
+  await assert.rejects(async () => client.commerce.package.update({ tenant_id: tenantId, id, expected_updated_at: now, ...fields, items: [{ action: "create", id: undefined, type: automatic }] }), TypeError);
   assert.equal(calls.length, 2);
 });
 
@@ -322,7 +328,7 @@ test("archiving or scheduling all of an item's prices posts its one command with
   });
   const client = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const command = { expected_updated_at: now, status: { type: "archived" }, schedule: { type: "always" } };
-  assert.deepEqual(await client.eshop.packageItem.setAllPrices({ tenant_id: tenantId, id, ...command }), item);
+  assert.deepEqual(await client.commerce.packageItem.setAllPrices({ tenant_id: tenantId, id, ...command }), item);
   assert.deepEqual(calls.map(({ url, method, body }) => [method, url.pathname, body]), [
     ["POST", `/v1/tenants/${tenantId}/package-items/${id}/prices/all`, command],
   ]);
@@ -336,7 +342,7 @@ test("a price page names an item or a sellable and answers items and a cursor, w
     return new Response(JSON.stringify(page), { status: 200, headers: { "content-type": "application/json" } });
   });
   const client = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  assert.deepEqual(await client.eshop.packageItemPrice.find({ tenant_id: tenantId, sellable, status: "archived", limit: 10 }), page);
+  assert.deepEqual(await client.commerce.packageItemPrice.find({ tenant_id: tenantId, sellable, status: "archived", limit: 10 }), page);
   assert.deepEqual(Object.fromEntries(calls[0].searchParams), { sellable: JSON.stringify(sellable), status: "archived", limit: "10" });
 });
 
@@ -353,16 +359,16 @@ test("a plan is listed together with its one price, and the price id is the app'
   });
   const client = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const item = { type: "package", package_id: planId, price };
-  assert.deepEqual(await client.eshop.packageItem.create({ tenant_id: tenantId, id, package_id: packageId, market_id: marketId, item }), plan);
-  assert.deepEqual(await client.eshop.packageItem.batch({ tenant_id: tenantId, operations: [{ type: "create", id, package_id: packageId, market_id: marketId, item }] }), [plan]);
+  assert.deepEqual(await client.commerce.packageItem.create({ tenant_id: tenantId, id, package_id: packageId, market_id: marketId, item }), plan);
+  assert.deepEqual(await client.commerce.packageItem.batch({ tenant_id: tenantId, operations: [{ type: "create", id, package_id: packageId, market_id: marketId, item }] }), [plan]);
   assert.deepEqual(calls.map(({ url, method, body }) => [method, url.pathname, body]), [
     ["POST", `/v1/tenants/${tenantId}/package-items`, { id, package_id: packageId, market_id: marketId, item }],
     ["POST", `/v1/tenants/${tenantId}/package-items/batch`, { operations: [{ type: "create", id, package_id: packageId, market_id: marketId, item }] }],
   ]);
   for (const invented of [undefined, "price-1", priceId.toUpperCase()]) {
     const unpicked = { ...item, price: { ...price, id: invented } };
-    await assert.rejects(async () => client.eshop.packageItem.create({ tenant_id: tenantId, id, package_id: packageId, market_id: marketId, item: unpicked }), TypeError);
-    await assert.rejects(async () => client.eshop.packageItem.batch({ tenant_id: tenantId, operations: [{ type: "create", id, package_id: packageId, market_id: marketId, item: unpicked }] }), TypeError);
+    await assert.rejects(async () => client.commerce.packageItem.create({ tenant_id: tenantId, id, package_id: packageId, market_id: marketId, item: unpicked }), TypeError);
+    await assert.rejects(async () => client.commerce.packageItem.batch({ tenant_id: tenantId, operations: [{ type: "create", id, package_id: packageId, market_id: marketId, item: unpicked }] }), TypeError);
   }
   assert.equal(calls.length, 2);
   assert.equal("prices" in plan.type, false);

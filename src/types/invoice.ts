@@ -1,5 +1,5 @@
 import type { CalendarDate, EpochMilliseconds } from "./time";
-import type { Currency, PostalAddress, PostalAddressInput, TaxRate, UnitSpan } from "./common";
+import type { Currency, OptionalAddress, PostalAddress, PostalAddressInput, TaxRate, UnitSpan } from "./common";
 
 export type DocumentItem =
   | { type: "none" }
@@ -42,7 +42,7 @@ export type InvoicePurchaseOrder =
   | { type: "number"; number: string };
 
 export type InvoiceBuyer =
-  | { type: "person"; name: string; address: PostalAddress }
+  | { type: "identity"; name: string; address: OptionalAddress }
   | { type: "company"; name: string; address: PostalAddress; tax: InvoiceBuyerTax; purchase_order: InvoicePurchaseOrder }
   | {
       type: "company_location";
@@ -157,7 +157,7 @@ export interface CorrectedInvoice {
   issued_on: CalendarDate;
 }
 
-export type CreditNoteSource = "cancellation" | "return" | "manual" | "add_on_taken_off" | "arky";
+export type CreditNoteSource = "cancellation" | "return" | "tenant" | "add_on_taken_off" | "arky";
 
 export type OutsideInvoiceDocument =
   | { type: "link"; url: string }
@@ -234,7 +234,7 @@ export interface Invoice {
 
 export type InvoiceBuyerInput =
   | { type: "order" }
-  | { type: "person"; name: string; address: PostalAddressInput }
+  | { type: "identity"; name: string; address: OptionalAddress }
   | { type: "company"; name: string; address: PostalAddressInput; tax: InvoiceBuyerTax; purchase_order: InvoicePurchaseOrder }
   | {
       type: "company_location";
@@ -416,6 +416,17 @@ export interface TenantSeller {
   invoice_footer: OptionalText;
   updated_at: EpochMilliseconds;
 }
+
+export type TenantSellerState =
+  | { type: "none" }
+  | {
+      type: "seller";
+      name: string;
+      address: PostalAddress;
+      tax: TenantSellerTax;
+      bank_account: TenantSellerBankAccount;
+      invoice_footer: OptionalText;
+    };
 
 export interface GetTenantSellerParams {
   tenant_id: string;

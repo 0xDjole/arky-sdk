@@ -40,12 +40,13 @@ test('Identity exact-ID batches preserve request order without adding discovery 
   let request;
   const user = id => ({
     id,
+    tenant_id: TENANT_ID,
     key: { type: 'none' },
-    type: { type: 'tenant', tenant_id: TENANT_ID, addresses: [], categories: [] },
+    addresses: [],
+    categories: [],
     status: { type: 'active' },
     channels: [],
     pin: { type: 'none' },
-    blocks: [],
     created_at: 1_700_000_000_000,
     updated_at: 1_700_000_000_000,
     access: 'read',
@@ -63,7 +64,7 @@ test('Identity exact-ID batches preserve request order without adding discovery 
   for (const field of ['tenant_id', 'query', 'sort_field', 'limit', 'cursor']) assert.equal(request.searchParams.has(field), false);
 });
 
-test('A list row names each of its identity channels as a verified or unverified contact, and its identity says which kind it is', async context => {
+test('A list row names each of its identity channels as a verified or unverified contact, and its identity carries tenant_id directly', async context => {
   const channels = [
     { type: 'unverified_phone', number: '+38761111111', language: 'bs' },
     { type: 'phone', number: '+38761222222', language: 'bs', since: 1, last_used_at: 2 },
@@ -78,12 +79,13 @@ test('A list row names each of its identity channels as a verified or unverified
     items: [{
       user: {
         id: FIRST_ID,
+        tenant_id: TENANT_ID,
         key: { type: 'none' },
-        type: { type: 'tenant', tenant_id: TENANT_ID, addresses: [], categories: [] },
+        addresses: [],
+        categories: [],
         status: { type: 'suspended', at: 4 },
         channels,
         pin: { type: 'set', since: 1 },
-        blocks: [],
         created_at: 1,
         updated_at: 4,
         access: 'read',
@@ -102,7 +104,9 @@ test('A list row names each of its identity channels as a verified or unverified
   const page = await api.find({ tenant_id: TENANT_ID });
   assert.deepEqual(page.items[0].contacts, contacts);
   assert.deepEqual(page.items[0].user.channels, channels);
-  assert.equal(page.items[0].user.type.type, 'tenant');
+  assert.equal(page.items[0].user.tenant_id, TENANT_ID);
+  assert.equal('type' in page.items[0].user, false);
+  assert.equal('blocks' in page.items[0].user, false);
   assert.equal('identity' in page.items[0], false);
   assert.equal('logins' in page.items[0], false);
   assert.deepEqual(page.items[0].contacts.map((contact) => contact.address.type), ['phone', 'phone', 'email']);

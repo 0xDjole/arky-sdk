@@ -1,25 +1,27 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAdmin } from "../dist/admin.js";
-import { createStorefront, initialize } from "../dist/storefront.js";
+import { createClient, initialize } from "../dist/client.js";
 import { apiUrl, fixedIdFactories, ids, storefrontIdentity, recordFetch, visitorStorage } from "./helpers/arky-fixtures.mjs";
 
-test("a buyer cannot cancel a product line from the storefront: the route is gone and only staff cancel product items", () => {
+const clientBase = `/v1/client/tenants/${storefrontIdentity.tenantId}`;
+
+test("a buyer cannot cancel a product line from the client: the route is gone and only staff cancel product items", () => {
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  const client = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  assert.equal("cancelProductItem" in store.eshop.order, false);
-  assert.equal("cancelProductItem" in client.eshop.order, false);
-  assert.equal(typeof store.eshop.order.cancelBookingItem, "function");
-  assert.equal(typeof createAdmin({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.order.cancelProductItem, "function");
+  const client = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  assert.equal("cancelProductItem" in store.commerce.order, false);
+  assert.equal("cancelProductItem" in client.commerce.order, false);
+  assert.equal(typeof store.commerce.order.cancelBookingItem, "function");
+  assert.equal(typeof createAdmin({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce.order.cancelProductItem, "function");
 });
 
 test("a buyer's booking cancellation sends the app-picked credit id and the order version only", async (context) => {
   const calls = recordFetch(context, () => ({ id: ids.order }));
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  await store.eshop.order.cancelBookingItem({ order_id: ids.order, order_booking_item_id: ids.line, credit_id: ids.credit, expected_updated_at: 7 });
+  await store.commerce.order.cancelBookingItem({ order_id: ids.order, order_booking_item_id: ids.line, credit_id: ids.credit, expected_updated_at: 7 });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/storefront/orders/${ids.order}/booking-items/${ids.line}/cancel`, { credit_id: ids.credit, expected_updated_at: 7 }],
+    ["POST", `${clientBase}/orders/${ids.order}/booking-items/${ids.line}/cancel`, { credit_id: ids.credit, expected_updated_at: 7 }],
   ]);
-  await assert.rejects(store.eshop.order.cancelBookingItem({ order_id: ids.order, order_booking_item_id: ids.line, credit_id: "credit", expected_updated_at: 7 }), TypeError);
+  await assert.rejects(store.commerce.order.cancelBookingItem({ order_id: ids.order, order_booking_item_id: ids.line, credit_id: "credit", expected_updated_at: 7 }), TypeError);
   assert.equal(calls.length, 1);
 });

@@ -100,7 +100,7 @@ export const createBroadcastApi = (apiConfig: ApiConfig) => {
   };
 };
 
-export const createStorefrontBroadcastApi = (httpClient: HttpClient) => ({
+export const createClientBroadcastApi = (httpClient: HttpClient) => ({
   unsubscribe(params: UnsubscribeBroadcastParams, options?: RequestOptions): Promise<BroadcastUnsubscribeResponse> {
     return httpClient.post<BroadcastUnsubscribeResponse>(
       "/v1/broadcasts/unsubscribe",

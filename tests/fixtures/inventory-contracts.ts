@@ -15,7 +15,7 @@ import type {
 type True<T extends true> = T;
 type Same<A, B> = [A] extends [B] ? [B] extends [A] ? true : false : false;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
-type Api = ReturnType<typeof createAdmin>["eshop"];
+type Api = ReturnType<typeof createAdmin>["commerce"];
 
 export type InventoryContracts = [
   True<Same<InventoryLevel, PublicLevel>>,

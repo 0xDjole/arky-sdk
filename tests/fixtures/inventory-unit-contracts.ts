@@ -17,8 +17,8 @@ type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
-type Api = ReturnType<typeof createAdmin>["eshop"]["inventoryUnit"];
-type WorkApi = ReturnType<typeof createAdmin>["eshop"]["fulfillmentJob"];
+type Api = ReturnType<typeof createAdmin>["commerce"]["inventoryUnit"];
+type WorkApi = ReturnType<typeof createAdmin>["commerce"]["fulfillmentJob"];
 
 export type UnitContract = [
   Assert<Equal<Awaited<ReturnType<WorkApi["getUnitSlots"]>>, FulfillmentUnitSlots>>,

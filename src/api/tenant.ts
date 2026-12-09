@@ -3,6 +3,7 @@ import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
   AddTenantDomainParams,
+  ArchiveTenantParams,
   CreateTenantParams,
   FindTenantsParams,
   FindTestTenantsByLiveTenantsParams,
@@ -10,8 +11,6 @@ import type {
   GetTenantParams,
   GetTenantPlanParams,
   GetTenantUsageParams,
-  ReplaceStandardRolesParams,
-  ReplaceTenantRolesParams,
   RequestTenantDeletionParams,
   ResumeTenantParams,
   SetDomainSubdomainsParams,
@@ -63,26 +62,18 @@ export const createTenantApi = (apiConfig: ApiConfig) => ({
     return apiConfig.httpClient.get<TenantRead>(`/v1/tenants/${requireTenantId(params.id)}`, options);
   },
 
-  replaceRoles(params: ReplaceTenantRolesParams, options?: RequestOptions): Promise<Tenant> {
-    return apiConfig.httpClient.put<Tenant>(
-      tenantPath(params.tenant_id, "roles"),
-      { expected_updated_at: params.expected_updated_at, roles: params.roles },
-      options,
-    );
-  },
-
-  replaceStandardRoles(params: ReplaceStandardRolesParams, options?: RequestOptions): Promise<Tenant> {
-    return apiConfig.httpClient.put<Tenant>(
-      tenantPath(params.tenant_id, "standard-roles"),
-      { expected_updated_at: params.expected_updated_at, standard_roles: params.standard_roles },
-      options,
-    );
-  },
-
   setStandardTenantCategories(params: SetStandardTenantCategoriesParams, options?: RequestOptions): Promise<Tenant> {
     return apiConfig.httpClient.put<Tenant>(
       tenantPath(params.tenant_id, "standard-tenant-categories"),
       { expected_updated_at: params.expected_updated_at, categories: params.categories },
+      options,
+    );
+  },
+
+  archive(params: ArchiveTenantParams, options?: RequestOptions): Promise<Tenant> {
+    return apiConfig.httpClient.post<Tenant>(
+      tenantPath(params.tenant_id, "archive"),
+      { expected_updated_at: params.expected_updated_at },
       options,
     );
   },

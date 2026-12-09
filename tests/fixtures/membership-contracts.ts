@@ -22,26 +22,26 @@ import type {
   PackageOffering,
   PackageStatus,
   PackageRenewal,
-  GetStorefrontPackageParams,
+  GetClientPackageParams,
   PackageMinimum,
   PackageStay,
   PackageSummary,
-  StorefrontPackage,
-  StorefrontPackageItemTerms,
-  StorefrontPackageItemTermsType,
-  StorefrontPackageOffering,
+  ClientPackage,
+  ClientPackageItemTerms,
+  ClientPackageItemTermsType,
+  ClientPackageOffering,
 } from "arky-sdk";
 import type * as Public from "arky-sdk/types";
 import type { createAdmin } from "arky-sdk/admin";
-import type { StorefrontClient } from "arky-sdk/storefront";
+import type { ArkyClient } from "arky-sdk/client";
 
 type Expect<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
-type Eshop = ReturnType<typeof createAdmin>["eshop"];
+type Eshop = ReturnType<typeof createAdmin>["commerce"];
 
 export type MembershipContracts = [
-  Expect<Missing<GetStorefrontPackageParams, "subscription_offering_id" | "package_offering_id" | "include_price">>,
+  Expect<Missing<GetClientPackageParams, "subscription_offering_id" | "package_offering_id" | "include_price">>,
   Expect<Equal<PackageStatus["type"], "draft" | "active" | "closed" | "archived" | "deleting">>,
   Expect<Equal<keyof Package, "id" | "tenant_id" | "key" | "blocks" | "type" | "fee_tax" | "renewal" | "stay" | "schedule" | "status" | "created_at" | "updated_at">>,
   Expect<Equal<Package["renewal"], PackageRenewal>>,
@@ -55,8 +55,8 @@ export type MembershipContracts = [
   Expect<Missing<Package, "communication" | "join_policy" | "name" | "title" | "subscription_offering_id">>,
   Expect<Equal<keyof PackageOffering, "id" | "tenant_id" | "key" | "blocks" | "package_ids" | "created_at" | "updated_at">>,
   Expect<Missing<PackageOffering, "transitions">>,
-  Expect<Equal<keyof StorefrontPackageOffering, "id" | "key" | "blocks" | "package_ids">>,
-  Expect<Equal<StorefrontPackageOffering["package_ids"], string[]>>,
+  Expect<Equal<keyof ClientPackageOffering, "id" | "key" | "blocks" | "package_ids">>,
+  Expect<Equal<ClientPackageOffering["package_ids"], string[]>>,
   Expect<Equal<keyof PackageMember, "id" | "tenant_id" | "package_id" | "subject" | "target" | "renewal" | "status" | "terms" | "created_at" | "updated_at">>,
   Expect<Equal<Extract<PackageMember["renewal"], { type: "never" }>["sessions_used"], PackageMemberSessions[]>>,
   Expect<Equal<Extract<PackageMember["renewal"], { type: "every" }>["sessions_used"], PackageMemberPeriodSessions[]>>,
@@ -89,22 +89,22 @@ export type MembershipContracts = [
   Expect<Equal<keyof Eshop["packageOffering"], "find" | "get" | "getByKey" | "create" | "update" | "delete">>,
   Expect<Missing<Eshop["packageMember"], "add" | "remove" | "delete" | "update">>,
   Expect<Missing<Eshop, "subscription" | "subscriptionPlan" | "subscriptionOffering">>,
-  Expect<Missing<StorefrontClient, "packages" | "subscription_plans" | "subscription_offerings">>,
-  Expect<Equal<keyof StorefrontClient["eshop"]["package"], "find" | "get" | "getByKey" | "getItemsProductChoices" | "getProductChoices" | "joinFree">>,
-  Expect<Equal<StorefrontPackage["package_item_id"], string>>,
-  Expect<Equal<StorefrontPackage["package_offering_id"], string | null>>,
-  Expect<Missing<StorefrontPackage, "price">>,
-  Expect<Equal<keyof StorefrontClient["eshop"]["packageOffering"], "get" | "getByKey">>,
-  Expect<Equal<Awaited<ReturnType<StorefrontClient["eshop"]["package"]["get"]>>, StorefrontPackage>>,
-  Expect<Equal<Awaited<ReturnType<StorefrontClient["eshop"]["packageOffering"]["get"]>>, StorefrontPackageOffering>>,
-  Expect<Equal<StorefrontPackage["items"], StorefrontPackageItemTerms[]>>,
-  Expect<Equal<keyof StorefrontPackageItemTerms, "id" | "type">>,
-  Expect<Equal<StorefrontPackageItemTerms["type"], StorefrontPackageItemTermsType>>,
-  Expect<Missing<StorefrontPackageItemTerms, "allocation_weight">>,
+  Expect<Missing<ArkyClient, "packages" | "subscription_plans" | "subscription_offerings">>,
+  Expect<Equal<keyof ArkyClient["commerce"]["package"], "find" | "get" | "getByKey" | "getItemsProductChoices" | "getProductChoices" | "joinFree">>,
+  Expect<Equal<ClientPackage["package_item_id"], string>>,
+  Expect<Equal<ClientPackage["package_offering_id"], string | null>>,
+  Expect<Missing<ClientPackage, "price">>,
+  Expect<Equal<keyof ArkyClient["commerce"]["packageOffering"], "get" | "getByKey">>,
+  Expect<Equal<Awaited<ReturnType<ArkyClient["commerce"]["package"]["get"]>>, ClientPackage>>,
+  Expect<Equal<Awaited<ReturnType<ArkyClient["commerce"]["packageOffering"]["get"]>>, ClientPackageOffering>>,
+  Expect<Equal<ClientPackage["items"], ClientPackageItemTerms[]>>,
+  Expect<Equal<keyof ClientPackageItemTerms, "id" | "type">>,
+  Expect<Equal<ClientPackageItemTerms["type"], ClientPackageItemTermsType>>,
+  Expect<Missing<ClientPackageItemTerms, "allocation_weight">>,
   Expect<Equal<Extract<PackageAutomaticItemType, { type: "rent_product" }>["allocation_weight"], number>>,
-  Expect<Equal<Public.StorefrontPackageItemTerms, StorefrontPackageItemTerms>>,
-  Expect<Missing<StorefrontPackage, "purchase_allowed">>,
-  Expect<Equal<Extract<keyof StorefrontPackage, "status" | "tenant_id">, never>>,
+  Expect<Equal<Public.ClientPackageItemTerms, ClientPackageItemTerms>>,
+  Expect<Missing<ClientPackage, "purchase_allowed">>,
+  Expect<Equal<Extract<keyof ClientPackage, "status" | "tenant_id">, never>>,
   Expect<Equal<BookingServiceStatus["type"], "draft" | "active" | "archived" | "deleting">>,
   Expect<Equal<BookingResourceStatus["type"], "draft" | "active" | "archived" | "deleting">>,
   Expect<Equal<BookingOfferingStatus["type"], "draft" | "active" | "archived" | "deleting">>,

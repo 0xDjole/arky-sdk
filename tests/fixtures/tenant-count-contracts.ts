@@ -38,7 +38,7 @@ export type TenantCountContracts = [
   Assert<Equal<TenantStatusCountSegments["identities_by_verification"], "anonymous" | "verified">>,
   Assert<Equal<"users_by_link" extends TenantStatusCountType ? true : false, false>>,
   Assert<Equal<TenantStatusCountSegments["open_shipments_by_type"], "fulfillment_job" | "fulfillment">>,
-  Assert<Equal<TenantStatusCountSegments["conversations_by_status"], "flow" | "waiting_for_tenant" | "resolved">>,
+  Assert<Equal<TenantStatusCountSegments["conversations_by_status"], "flow" | "agent" | "waiting_for_tenant" | "resolved">>,
   Assert<Equal<Segment<"conversations_by_status">, TenantStatusCountSegments["conversations_by_status"]>>,
   Assert<Equal<Segment<"open_recurring_package_members_by_status">, TenantStatusCountSegments["open_recurring_package_members_by_status"]>>,
   Assert<Equal<Segment<"open_rentals_by_status">, TenantStatusCountSegments["open_rentals_by_status"]>>,

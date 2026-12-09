@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAdmin } from "../dist/admin.js";
-import { createStorefront } from "../dist/storefront.js";
+import { createClient } from "../dist/client.js";
 import {
   authToken,
   errorResponse,
@@ -10,7 +10,6 @@ import {
   recordFetch,
   signedInStorage,
   signedInMe,
-  storefrontIdentity,
   userRecord,
 } from "./helpers/arky-fixtures.mjs";
 
@@ -21,7 +20,6 @@ const delegateId = "8b1e5d73-4a29-4f06-b3c8-7e2d9a0f5c41";
 const roleId = "4c9e2a71-6b35-4d08-8f1e-3a7d5c9b2e60";
 const networkBase = `/v1/tenants/${ids.network}/delegates`;
 const tenantBase = `/v1/tenants/${ids.tenant}/delegates`;
-const networkTenant = { tenantId: ids.network, salesChannelId: ids.otherChannel };
 
 class MemoryStorage {
   constructor() {
@@ -54,17 +52,17 @@ async function signedInNetwork(context, respond) {
   const calls = recordFetch(context, (call) => {
     if (call.path === `/v1/tenants/${ids.network}/auth/code`) return { session_id: call.body.session_id, code_expires_at: 900 };
     if (call.path === `/v1/tenants/${ids.network}/auth/verify`) return { type: "signed_in", token: authToken(ids.user, call.body.session_id) };
-    if (call.path === "/v1/storefront/identities/me" && call.headers.get("x-arky-act-as") === null) return signedInMe(ids.user, sessionId);
+    if (call.path === `/v1/client/tenants/${ids.network}/identities/me` && call.headers.get("x-arky-act-as") === null) return signedInMe(ids.user, sessionId);
     return respond(call);
   });
-  const client = createStorefront(networkTenant, { apiUrl, sessionStorage: new MemoryStorage(), ...idFactories });
-  await client.user.requestCode({ session_id: sessionId, channel: { type: "phone", number: "+38761222333", language: "bs" } });
-  await client.user.verify({ code: "123456" });
+  const client = createClient({ apiUrl, sessionStorage: new MemoryStorage(), ...idFactories });
+  await client.identity.requestCode({ tenant_id: ids.network, session_id: sessionId, channel: { type: "phone", number: "+38761222333", language: "bs" } });
+  await client.identity.verify({ tenant_id: ids.network, code: "123456" });
   return { client, calls };
 }
 
 test("a parent signed in at the Network tenant makes a child, invites a caregiver and manages delegates at the Network tenant's delegate routes", async (context) => {
-  const blocks = [{ id: ids.picked, key: "first_name", type: "text", value: "Lea" }];
+  const categories = [];
   const { client, calls } = await signedInNetwork(context, (call) => {
     if (call.path === `${networkBase}/identities`) return { identity: userRecord(childId), delegate: delegateRow() };
     if (call.method === "GET") return { items: [{ identity: null, delegate: delegateRow() }], cursor: null };
@@ -72,21 +70,21 @@ test("a parent signed in at the Network tenant makes a child, invites a caregive
     return delegateRow();
   });
   const before = calls.length;
-  const created = await client.delegates.createIdentity({ id: childId, blocks });
+  const created = await client.delegates.createIdentity({ tenant_id: ids.network, id: childId, categories });
   assert.equal(created.delegate.identity_id, childId);
-  await client.delegates.find({ limit: 20 });
-  await client.delegates.get({ identity_id: childId });
+  await client.delegates.find({ tenant_id: ids.network, limit: 20 });
+  await client.delegates.get({ tenant_id: ids.network, identity_id: childId });
   const invite = { type: "phone", number: "+38761444555", language: "bs" };
-  await client.delegates.invite({ identity_id: childId, id: delegateId, invite, role_ids: [roleId] });
-  await client.delegates.resendInvite({ id: delegateId, expected_updated_at: 1 });
-  await client.delegates.findInvites();
-  await client.delegates.acceptInvite({ id: delegateId, expected_updated_at: 1 });
-  await client.delegates.setStatus({ id: delegateId, expected_updated_at: 2, status: { type: "disabled" } });
-  assert.deepEqual(await client.delegates.delete({ id: delegateId, expected_updated_at: 3 }), { deleted: true });
+  await client.delegates.invite({ tenant_id: ids.network, identity_id: childId, id: delegateId, invite, role_ids: [roleId] });
+  await client.delegates.resendInvite({ tenant_id: ids.network, id: delegateId, expected_updated_at: 1 });
+  await client.delegates.findInvites({ tenant_id: ids.network });
+  await client.delegates.acceptInvite({ tenant_id: ids.network, id: delegateId, expected_updated_at: 1 });
+  await client.delegates.setStatus({ tenant_id: ids.network, id: delegateId, expected_updated_at: 2, status: { type: "disabled" } });
+  assert.deepEqual(await client.delegates.delete({ tenant_id: ids.network, id: delegateId, expected_updated_at: 3 }), { deleted: true });
   assert.deepEqual(
     calls.slice(before).map(({ method, path, query, body }) => [method, path, query, body]),
     [
-      ["POST", `${networkBase}/identities`, {}, { id: childId, blocks }],
+      ["POST", `${networkBase}/identities`, {}, { id: childId, categories }],
       ["GET", networkBase, { limit: "20" }, null],
       ["GET", `${networkBase}/identities/${childId}`, {}, null],
       ["POST", `${networkBase}/identities/${childId}`, {}, { id: delegateId, invite, role_ids: [roleId] }],
@@ -97,7 +95,7 @@ test("a parent signed in at the Network tenant makes a child, invites a caregive
       ["DELETE", `${networkBase}/${delegateId}`, { expected_updated_at: "3" }, null],
     ],
   );
-  await assert.rejects(async () => client.delegates.createIdentity({ id: "child", blocks }), {
+  await assert.rejects(async () => client.delegates.createIdentity({ tenant_id: ids.network, id: "child", categories }), {
     name: "TypeError",
     message: "The identity id must be a canonical UUID v4 picked by the app",
   });
@@ -111,20 +109,20 @@ test("acting for a child sends x-arky-act-as on the signed-in requests until it 
   const before = calls.length;
   client.setActAs(childId);
   assert.equal(client.actAs, childId);
-  assert.equal((await client.user.getMe()).user.id, childId);
+  assert.equal((await client.identity.getMe({ tenant_id: ids.network })).user.id, childId);
   client.setActAs(null);
-  assert.equal((await client.user.getMe()).user.id, ids.user);
+  assert.equal((await client.identity.getMe({ tenant_id: ids.network })).user.id, ids.user);
   client.setActAs(childId);
-  await client.user.logout();
+  await client.identity.logout();
   assert.equal(client.actAs, null);
   const sent = calls.slice(before).map((call) => [call.path, call.headers.get("x-arky-act-as")]);
   assert.deepEqual(sent, [
-    ["/v1/storefront/identities/me", childId],
-    ["/v1/storefront/identities/me", null],
+    [`/v1/client/tenants/${ids.network}/identities/me`, childId],
+    [`/v1/client/tenants/${ids.network}/identities/me`, null],
     ["/v1/auth/logout", null],
   ]);
   assert.throws(() => client.setActAs(childId), (error) => error.code === "no_session");
-  assert.throws(() => createStorefront(networkTenant, { apiUrl, sessionStorage: new MemoryStorage(), ...idFactories }).setActAs("child"), (error) => error.code === "no_session");
+  assert.throws(() => createClient({ apiUrl, sessionStorage: new MemoryStorage(), ...idFactories }).setActAs("child"), (error) => error.code === "no_session");
 });
 
 test("reception's admin client reaches the delegates of the Network tenant's people and a tenant's own by tenant id, and an API token never acts for anyone", async (context) => {
@@ -152,21 +150,21 @@ test("reception's admin client reaches the delegates of the Network tenant's peo
 test("a storefront acting for a child reads the child and keeps the parent's own session identity", async (context) => {
   const childMe = { ...signedInMe(ids.user, ids.session), user: userRecord(childId) };
   const calls = recordFetch(context, (call) => {
-    if (call.path === "/v1/storefront/identities/me") return call.headers.get("x-arky-act-as") === childId ? childMe : signedInMe(ids.user, ids.session);
+    if (call.path === `/v1/client/tenants/${ids.tenant}/identities/me`) return call.headers.get("x-arky-act-as") === childId ? childMe : signedInMe(ids.user, ids.session);
     if (call.path === `${tenantBase}/identities`) return { identity: userRecord(childId), delegate: delegateRow() };
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
-  const storefront = createStorefront(storefrontIdentity, { apiUrl, sessionStorage: signedInStorage(), ...idFactories });
-  await storefront.delegates.createIdentity({ id: childId, blocks: [] });
-  storefront.setActAs(childId);
-  const read = await storefront.user.getMe();
+  const client = createClient({ apiUrl, sessionStorage: signedInStorage(), ...idFactories });
+  await client.delegates.createIdentity({ tenant_id: ids.tenant, id: childId, addresses: [] });
+  client.setActAs(childId);
+  const read = await client.identity.getMe({ tenant_id: ids.tenant });
   assert.equal(read.user.id, childId);
-  assert.equal(storefront.session.identity.id, ids.user);
-  storefront.setActAs(null);
-  await storefront.user.getMe();
+  assert.equal(client.session.identity.id, ids.user);
+  client.setActAs(null);
+  await client.identity.getMe({ tenant_id: ids.tenant });
   assert.deepEqual(calls.map((call) => [call.path, call.headers.get("x-arky-act-as")]), [
     [`${tenantBase}/identities`, null],
-    ["/v1/storefront/identities/me", childId],
-    ["/v1/storefront/identities/me", null],
+    [`/v1/client/tenants/${ids.tenant}/identities/me`, childId],
+    [`/v1/client/tenants/${ids.tenant}/identities/me`, null],
   ]);
 });

@@ -1,4 +1,4 @@
-import { createAdmin, createStorefront } from "arky-sdk";
+import { createAdmin, createClient } from "arky-sdk";
 import type {
   CreatePaymentRefundParams,
   FindOrderFinancialSummariesParams,
@@ -49,7 +49,7 @@ type Equal<A, B> =
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 type Admin = ReturnType<typeof createAdmin>;
-type Storefront = ReturnType<typeof createStorefront>;
+type Client = ReturnType<typeof createClient>;
 
 const tenant_id = "d2a64f1b-8c37-4e59-b0a1-6f3e9c7d2b84";
 const payments: FindPaymentsParams = {
@@ -66,9 +66,9 @@ const client = createAdmin({
   apiUrl: "https://example.test",
   apiToken: "arky_mt_ttttttttttttttttttttttttttttttttttttttttttA",
 });
-void client.eshop.payment.find(payments);
-void client.eshop.order.findPayments({ tenant_id, order_id: "order" });
-void client.eshop.order.getPayment({
+void client.commerce.payment.find(payments);
+void client.commerce.order.findPayments({ tenant_id, order_id: "order" });
+void client.commerce.order.getPayment({
   tenant_id,
   order_id: "order",
   payment_id: "payment",
@@ -82,25 +82,25 @@ const concerns: OrderFinancialConcern[] = [
 void concerns;
 
 export type FinancialContracts = [
-  Assert<Missing<Admin["eshop"], "refund">>,
-  Assert<Missing<Admin["eshop"], "dispute">>,
+  Assert<Missing<Admin["commerce"], "refund">>,
+  Assert<Missing<Admin["commerce"], "dispute">>,
   Assert<
     Equal<
-      keyof Parameters<Storefront["eshop"]["order"]["findPayments"]>[0],
-      "order_id"
+      keyof Parameters<Client["commerce"]["order"]["findPayments"]>[0],
+      "tenant_id" | "order_id"
     >
   >,
   Assert<
     Equal<
-      keyof Parameters<Storefront["eshop"]["order"]["getPayment"]>[0],
-      "order_id" | "payment_id"
+      keyof Parameters<Client["commerce"]["order"]["getPayment"]>[0],
+      "tenant_id" | "order_id" | "payment_id"
     >
   >,
   Assert<Equal<NonNullable<FindPaymentsParams["status"]>, PaymentStatusName>>,
   Assert<Equal<FindPaymentsParams["order_ids"], string[] | undefined>>,
   Assert<Missing<FindPaymentsParams, "order_id">>,
   Assert<Equal<FindPaymentsParams["method"], "cash" | "card" | "bank_transfer" | "other" | undefined>>,
-  Assert<Equal<Awaited<ReturnType<Admin["eshop"]["order"]["findPayments"]>>, Payment[]>>,
+  Assert<Equal<Awaited<ReturnType<Admin["commerce"]["order"]["findPayments"]>>, Payment[]>>,
   Assert<RequiredField<Payment, "status">>,
   Assert<Missing<Payment, "status_revision">>,
   Assert<Equal<Payment["status"], PaymentStatusName>>,
@@ -162,27 +162,27 @@ export type FinancialContracts = [
   Assert<Equal<PaymentHold["status"], PaymentHoldStatus>>,
   Assert<Equal<PaymentHoldStatus["type"], "open" | "resolved">>,
   Assert<RequiredField<PaymentHold, "id">>,
-  Assert<Equal<Parameters<Admin["eshop"]["payment"]["void"]>[0], VoidPaymentParams>>,
-  Assert<Equal<Awaited<ReturnType<Admin["eshop"]["payment"]["void"]>>, Payment>>,
+  Assert<Equal<Parameters<Admin["commerce"]["payment"]["void"]>[0], VoidPaymentParams>>,
+  Assert<Equal<Awaited<ReturnType<Admin["commerce"]["payment"]["void"]>>, Payment>>,
   Assert<Equal<keyof VoidPaymentParams, "tenant_id" | "payment_id" | "expected_updated_at" | "reason">>,
-  Assert<Equal<Parameters<Admin["eshop"]["payment"]["record"]>[0], RecordPaymentsParams>>,
-  Assert<Equal<Awaited<ReturnType<Admin["eshop"]["payment"]["record"]>>, RecordedPayments>>,
+  Assert<Equal<Parameters<Admin["commerce"]["payment"]["record"]>[0], RecordPaymentsParams>>,
+  Assert<Equal<Awaited<ReturnType<Admin["commerce"]["payment"]["record"]>>, RecordedPayments>>,
   Assert<Equal<RecordedPayments, { payments: Payment[]; fiscal_receipts: FiscalReceipt[] }>>,
   Assert<Equal<keyof RecordPaymentsParams, "tenant_id" | "order_id" | "fiscal_device_id" | "payments" | "cashier_name">>,
   Assert<Equal<RecordPaymentsParams["cashier_name"], string | null | undefined>>,
   Assert<Equal<RecordPaymentsParams["fiscal_device_id"], string | null>>,
   Assert<RequiredField<RecordPaymentsParams, "fiscal_device_id">>,
   Assert<Equal<RecordPaymentPart, { id: string; payment_option_id: string; money: Money; method: RecordedMethod; reference: string | null }>>,
-  Assert<Equal<Parameters<Admin["eshop"]["payment"]["allocateRefund"]>[0], AllocatePaymentRefundParams>>,
+  Assert<Equal<Parameters<Admin["commerce"]["payment"]["allocateRefund"]>[0], AllocatePaymentRefundParams>>,
   Assert<Equal<keyof AllocatePaymentRefundParams, "tenant_id" | "payment_id" | "refund_id" | "expected_updated_at" | "application" | "cashier_name">>,
   Assert<Equal<AllocatePaymentRefundParams["application"], RefundApplication>>,
   Assert<Missing<AllocatePaymentRefundParams, "allocations">>,
-  Assert<Missing<Admin["eshop"]["payment"], "createManual" | "recordCollection" | "voidCollection" | "cancel">>,
+  Assert<Missing<Admin["commerce"]["payment"], "createManual" | "recordCollection" | "voidCollection" | "cancel">>,
   Assert<RequiredField<CreatePaymentRefundParams, "notify_buyer">>,
   Assert<Equal<CreatePaymentRefundParams["notify_buyer"], boolean>>,
   Assert<
     Equal<
-      Parameters<Admin["eshop"]["payment"]["recordRefundReceipt"]>[0],
+      Parameters<Admin["commerce"]["payment"]["recordRefundReceipt"]>[0],
       RecordRefundReceiptParams
     >
   >,
@@ -208,13 +208,13 @@ export type FinancialContracts = [
   Assert<RequiredField<VoidPaymentParams, "expected_updated_at">>,
   Assert<
     Equal<
-      Awaited<ReturnType<Admin["eshop"]["order"]["getFinancialSummary"]>>,
+      Awaited<ReturnType<Admin["commerce"]["order"]["getFinancialSummary"]>>,
       OrderFinancialSummary
     >
   >,
   Assert<
     Equal<
-      Parameters<Admin["eshop"]["order"]["findFinancialSummaries"]>[0],
+      Parameters<Admin["commerce"]["order"]["findFinancialSummaries"]>[0],
       FindOrderFinancialSummariesParams
     >
   >,
@@ -222,7 +222,7 @@ export type FinancialContracts = [
   Assert<Equal<FindOrderFinancialSummariesParams["order_ids"], string[]>>,
   Assert<
     Equal<
-      Awaited<ReturnType<Admin["eshop"]["order"]["findFinancialSummaries"]>>,
+      Awaited<ReturnType<Admin["commerce"]["order"]["findFinancialSummaries"]>>,
       OrderFinancialSummaryOfOrder[]
     >
   >,

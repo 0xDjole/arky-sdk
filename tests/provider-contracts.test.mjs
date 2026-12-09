@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createAdmin } from "../dist/admin.js";
-import { createStorefront } from "../dist/storefront.js";
+import { createClient } from "../dist/client.js";
 import { apiUrl, errorResponse, fixedIdFactories, ids, storefrontIdentity, recordFetch, visitorStorage, visitorToken } from "./helpers/arky-fixtures.mjs";
 
 const tenantId = "5d1e8b24-9c63-4a07-b2f5-8e3a6c0d9f41";
@@ -17,7 +17,7 @@ const application = {
 };
 
 function payments() {
-  return createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.payment;
+  return createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce.payment;
 }
 
 test("payment discovery keeps native filters and its continuation on the named tenant, and an Order's payments are read through the Order", async (context) => {
@@ -25,7 +25,7 @@ test("payment discovery keeps native filters and its continuation on the named t
   const filters = { status: "unknown", type: "monri_checkout", on_hold: true, updated_at_from: 5, sort_field: "updated_at", sort_direction: "asc", limit: 10, cursor: "next" };
   await payments().find({ tenant_id: tenantId, ...filters, order_id: ids.order });
   await payments().get({ tenant_id: otherTenantId, id: paymentId });
-  const orders = createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.order;
+  const orders = createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce.order;
   assert.deepEqual(await orders.findPayments({ tenant_id: tenantId, order_id: ids.order }), []);
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
     ["GET", `/v1/tenants/${tenantId}/payments`],
@@ -49,7 +49,7 @@ test("refunds live inside their payment: create, record receipts, cancel and res
   const calls = recordFetch(context, () => ({ id: paymentId }));
   const api = payments();
   for (const removed of ["refund", "capture", "dispute"]) {
-    assert.equal(removed in createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop, false, removed);
+    assert.equal(removed in createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce, false, removed);
   }
   await api.createRefund({ tenant_id: tenantId, payment_id: paymentId, id: refundId, money, reason: "buyer_request", application, notify_buyer: true });
   await api.recordRefundReceipt({ tenant_id: tenantId, payment_id: paymentId, refund_id: refundId, expected_updated_at: 2, receipt: { type: "sent", reference: "SEPA-1", method: { type: "bank_transfer" } } });
@@ -139,16 +139,17 @@ test("a refund made in Monri's back office is recorded under the app's refund id
   assert.equal(calls.length, 1);
 });
 
-test("a buyer reads their own order's payments through storefront routes", async (context) => {
+test("a buyer reads their own order's payments through client routes", async (context) => {
   const calls = recordFetch(context, (call) => call.path.endsWith("/payments") ? [] : { id: paymentId });
-  const orders = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).eshop.order;
-  await orders.findPayments({ order_id: ids.order });
-  await orders.getPayment({ order_id: ids.order, payment_id: paymentId });
-  await orders.resumePayment({ order_id: ids.order });
+  const orders = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).commerce.order;
+  await orders.findPayments({ tenant_id: storefrontIdentity.tenantId, order_id: ids.order });
+  await orders.getPayment({ tenant_id: storefrontIdentity.tenantId, order_id: ids.order, payment_id: paymentId });
+  await orders.resumePayment({ tenant_id: storefrontIdentity.tenantId, order_id: ids.order });
+  const clientBase = `/v1/client/tenants/${storefrontIdentity.tenantId}`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["GET", `/v1/storefront/orders/${ids.order}/payments`, null],
-    ["GET", `/v1/storefront/orders/${ids.order}/payments/${paymentId}`, null],
-    ["POST", `/v1/storefront/orders/${ids.order}/payment-action`, null],
+    ["GET", `${clientBase}/orders/${ids.order}/payments`, null],
+    ["GET", `${clientBase}/orders/${ids.order}/payments/${paymentId}`, null],
+    ["POST", `${clientBase}/orders/${ids.order}/payment-action`, null],
   ]);
   for (const call of calls) assert.equal(call.headers.get("authorization"), `Bearer ${visitorToken}`);
 });

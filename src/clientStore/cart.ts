@@ -1,7 +1,7 @@
 import { atom, computed, map, type ReadableAtom } from "nanostores";
 import type { RequestOptions } from "../types/api";
 import type {
-  StorefrontCart,
+  ClientCart,
   CartBookingLineAddOn,
   CartBookingLineAddOnInput,
   CartBuyer,
@@ -9,21 +9,22 @@ import type {
   CartDeliveryGroup,
   CartLineItemInput,
   CartProductLineItem,
-  StorefrontCartQuote,
-  StorefrontCheckoutAcceptance,
+  ClientCartQuote,
+  ClientCheckoutAcceptance,
   PackageDeliveryOffers,
-  StorefrontQuoteLine,
+  ClientQuoteLine,
   QuotePromotionCode,
-  StorefrontCheckoutCartInput,
-  StorefrontCartLineItem,
-  StorefrontPackageStart,
+  ClientCheckoutCartInput,
+  ClientCartLineItem,
+  ClientPackageStart,
 } from "../types/cart";
 import type { PackageStart } from "../types/packageMember";
 import { cartBookingItems, cartPackageItems, cartProductItems } from "../types/cart";
 import { CartError } from "../types/cartSelection";
 import { ArkyApiError, ArkyNetworkError, errorInfo } from "../types/apiError";
 import type { CompanyPartyQuery } from "../types/common";
-import type { StorefrontCheckoutCartRequest, StorefrontClient } from "../index";
+import type { ClientCheckoutCartRequest } from "../api/client";
+import type { ArkyClient } from "../index";
 import { cartBuyerKey } from "../services/cartSelection";
 import { copyBookingLineResource, copyBookingLineSession } from "../utils/cartInputs";
 import { DurableRequestError, isDefiniteRefusal } from "../utils/durableRequest";
@@ -52,12 +53,16 @@ import type {
 
 export interface CartScope {
   identityId: string;
+  marketId?: string;
   isCurrent(): boolean;
   assertCurrent(): void;
 }
 
 export interface CartStoreContext {
-  client: StorefrontClient;
+  client: ArkyClient;
+  tenantId: string;
+  salesChannelId: string;
+  marketId(): string | undefined;
   locale: ReadableAtom<string>;
   requireLocale(): string;
   beginCartOperation(): Promise<CartScope>;
@@ -82,18 +87,25 @@ function storeContextOnly(options?: RequestOptions): RequestOptions | undefined 
   return options;
 }
 
-function quoteBody(id: string, params: ArkyCartQuoteParams): { id: string; contact_email?: string; contact_phone?: string } {
+function quoteBody(
+  tenantId: string,
+  id: string,
+  language: string,
+  params: ArkyCartQuoteParams,
+): { tenant_id: string; id: string; language: string; contact_email?: string; contact_phone?: string } {
   if (Object.keys(params).some((key) => key !== "contact_email" && key !== "contact_phone")) {
     throw new TypeError("A store cart quote takes { contact_email, contact_phone }; request options come second");
   }
   return {
+    tenant_id: tenantId,
     id,
+    language,
     ...(params.contact_email !== undefined ? { contact_email: params.contact_email } : {}),
     ...(params.contact_phone !== undefined ? { contact_phone: params.contact_phone } : {}),
   };
 }
 
-function packageStartInput(start: StorefrontPackageStart): PackageStart {
+function packageStartInput(start: ClientPackageStart): PackageStart {
   if (start.type === "amend") {
     throw new CartError("not_ready", "The cart holds a tenant team's amendment, which only the tenant team changes");
   }
@@ -117,7 +129,7 @@ function buyerFitsScope(buyer: CartBuyer, scope: CartBuyer | undefined): boolean
   return cartBuyerKey(buyer) === cartBuyerKey(scope);
 }
 
-function cartLineInput(line: StorefrontCartLineItem): CartLineItemInput {
+function cartLineInput(line: ClientCartLineItem): CartLineItemInput {
   switch (line.type) {
     case "product":
       return {
@@ -177,7 +189,7 @@ export function buyerParty(buyer: CartBuyer | undefined): CompanyPartyQuery {
 }
 
 export function deliveryGroupsFor(
-  cart: StorefrontCart,
+  cart: ClientCart,
   profileByLine: ReadonlyMap<string, string>,
   destination: CartDeliveryDestination,
   appId: () => string,
@@ -216,9 +228,9 @@ export function deliveryGroupsFor(
 }
 
 export function createCartStore(context: CartStoreContext, scope: ArkyCartScope) {
-  const { client } = context;
-  const cart = atom<StorefrontCart | null>(null);
-  const quote = atom<StorefrontCartQuote | null>(null);
+  const { client, tenantId, salesChannelId } = context;
+  const cart = atom<ClientCart | null>(null);
+  const quote = atom<ClientCartQuote | null>(null);
   const cart_status = map<ArkyCartStatus>({ ...idleStatus });
   const product_items = computed(cart, (value) => cartProductItems(value));
   const booking_items = computed(cart, (value) => cartBookingItems(value));
@@ -246,7 +258,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     reset();
   }
 
-  function applyCart(operation: CartScope, value: StorefrontCart, revision: number): StorefrontCart {
+  function applyCart(operation: CartScope, value: ClientCart, revision: number): ClientCart {
     operation.assertCurrent();
     if (value.identity_id !== operation.identityId) throw new CartError("other_cart", "The cart belongs to another user");
     if (revision === cartRevision) {
@@ -256,7 +268,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     return value;
   }
 
-  function requireCart(): StorefrontCart {
+  function requireCart(): ClientCart {
     const value = cart.get();
     if (!value) throw new CartError("no_cart", "Load or create the cart first");
     return value;
@@ -270,7 +282,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     if (error instanceof DurableRequestError && revision === cartRevision) cartRevision = revision - 1;
   }
 
-  async function runCartWrite(operation: (current: StorefrontCart) => Promise<StorefrontCart>): Promise<StorefrontCart> {
+  async function runCartWrite(operation: (current: ClientCart) => Promise<ClientCart>): Promise<ClientCart> {
     const started = await context.beginCartOperation();
     refuseWhileWriting();
     const current = requireCart();
@@ -297,7 +309,16 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     }
   }
 
-  async function load(): Promise<StorefrontCart | null> {
+  function currentScope(marketId: string | undefined) {
+    return {
+      tenant_id: tenantId,
+      sales_channel_id: salesChannelId,
+      ...(marketId !== undefined ? { market_id: marketId } : {}),
+      ...scope,
+    };
+  }
+
+  async function load(): Promise<ClientCart | null> {
     context.assertMarket();
     if (!client.hasSession) return null;
     const started = await context.beginCartOperation();
@@ -305,7 +326,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     cart_status.setKey("loading", true);
     cart_status.setKey("error", null);
     try {
-      const value = await client.eshop.cart.getCurrent(scope);
+      const value = await client.commerce.cart.getCurrent(currentScope(started.marketId));
       started.assertCurrent();
       if (revision !== cartRevision) return cart.get();
       if (!value) {
@@ -322,14 +343,19 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     }
   }
 
-  async function create(params: ArkyCartCreateParams = {}): Promise<StorefrontCart> {
+  async function create(params: ArkyCartCreateParams = {}): Promise<ClientCart> {
     const started = await context.beginCartOperation();
     refuseWhileWriting();
     const id = params.id ?? (pendingCartId ??= context.appId("cart"));
     writing = true;
     const revision = ++cartRevision;
     try {
-      const created = await client.eshop.cart.create({
+      const language = context.locale.get() || undefined;
+      const created = await client.commerce.cart.create({
+        tenant_id: tenantId,
+        sales_channel_id: salesChannelId,
+        ...(started.marketId !== undefined ? { market_id: started.marketId } : {}),
+        ...(language !== undefined ? { language } : {}),
         id,
         buyer: scope.buyer ?? { type: "identity" },
         package_id: scope.package_id,
@@ -346,43 +372,51 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     }
   }
 
-  async function ensure(): Promise<StorefrontCart> {
+  async function ensure(): Promise<ClientCart> {
     const current = cart.get();
     if (current) return current;
     const loaded = await load();
     return loaded ?? create();
   }
 
-  function version(current: StorefrontCart) {
-    return { id: current.id, expected_updated_at: current.updated_at };
+  function version(current: ClientCart) {
+    const marketId = context.marketId();
+    return {
+      tenant_id: tenantId,
+      id: current.id,
+      expected_updated_at: current.updated_at,
+      ...(marketId !== undefined ? { market_id: marketId } : {}),
+    };
   }
 
-  function addProduct(params: ArkyAddProductParams): Promise<StorefrontCart> {
+  function addProduct(params: ArkyAddProductParams): Promise<ClientCart> {
     return runCartWrite((current) =>
-      client.eshop.cart.addProduct({ ...version(current), product: { ...params, id: params.id ?? context.appId("cart line") } }),
+      client.commerce.cart.addProduct({ ...version(current), product: { ...params, id: params.id ?? context.appId("cart line") } }),
     );
   }
 
-  function addBooking(params: ArkyAddBookingParams): Promise<StorefrontCart> {
+  function addBooking(params: ArkyAddBookingParams): Promise<ClientCart> {
     return runCartWrite((current) =>
-      client.eshop.cart.addBooking({ ...version(current), booking: { ...params, id: params.id ?? context.appId("cart line") } }),
+      client.commerce.cart.addBooking({ ...version(current), booking: { ...params, id: params.id ?? context.appId("cart line") } }),
     );
   }
 
-  function addPackage(params: ArkyAddPackageParams): Promise<StorefrontCart> {
+  function addPackage(params: ArkyAddPackageParams): Promise<ClientCart> {
     return runCartWrite((current) =>
-      client.eshop.cart.addPackage({
+      client.commerce.cart.addPackage({
         ...version(current),
         package: { ...params, id: params.id ?? context.appId("cart line") },
       }),
     );
   }
 
-  function removeItem(params: ArkyRemoveItemParams): Promise<StorefrontCart> {
-    return runCartWrite((current) => client.eshop.cart.removeItem({ ...version(current), line_item_id: params.line_item_id }));
+  function removeItem(params: ArkyRemoveItemParams): Promise<ClientCart> {
+    return runCartWrite((current) =>
+      client.commerce.cart.removeItem({ ...version(current), line_item_id: params.line_item_id }),
+    );
   }
 
-  function setProductQuantity(params: ArkySetProductQuantityParams): Promise<StorefrontCart> {
+  function setProductQuantity(params: ArkySetProductQuantityParams): Promise<ClientCart> {
     const { line_item_id: lineItemId, quantity } = params;
     return runCartWrite((current) => {
       if (!Number.isInteger(quantity) || quantity < 1) throw new TypeError("A cart quantity is a whole number of at least 1");
@@ -405,7 +439,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
               ),
             }))
           : undefined;
-      return client.eshop.cart.update({
+      return client.commerce.cart.update({
         ...version(current),
         line_items: lineItems,
         ...(deliveryGroups ? { delivery_groups: deliveryGroups } : {}),
@@ -413,11 +447,13 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     });
   }
 
-  function setDeliveryGroups(params: ArkySetDeliveryGroupsParams): Promise<StorefrontCart> {
-    return runCartWrite((current) => client.eshop.cart.update({ ...version(current), delivery_groups: params.delivery_groups }));
+  function setDeliveryGroups(params: ArkySetDeliveryGroupsParams): Promise<ClientCart> {
+    return runCartWrite((current) =>
+      client.commerce.cart.update({ ...version(current), delivery_groups: params.delivery_groups }),
+    );
   }
 
-  function shippingProfiles(lines: StorefrontQuoteLine[]): Map<string, string> {
+  function shippingProfiles(lines: ClientQuoteLine[]): Map<string, string> {
     const profileByLine = new Map<string, string>();
     for (const line of lines) {
       if (line.type !== "product" || line.snapshot.fulfillment.type !== "physical") continue;
@@ -427,12 +463,15 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     return profileByLine;
   }
 
-  async function shipTo(params: ArkyShipToParams, options?: RequestOptions): Promise<StorefrontCart> {
+  async function shipTo(params: ArkyShipToParams, options?: RequestOptions): Promise<ClientCart> {
     const { destination, ...quoteParams } = params;
     const started = await context.beginCartOperation();
     const current = requireCart();
-    context.requireLocale();
-    const quoted = await client.eshop.cart.quote(quoteBody(current.id, quoteParams), storeContextOnly(options));
+    const language = context.requireLocale();
+    const quoted = await client.commerce.cart.quote(
+      quoteBody(tenantId, current.id, language, quoteParams),
+      storeContextOnly(options),
+    );
     started.assertCurrent();
     if (quoted.cart_id !== current.id) throw new CartError("answer_mismatch", "The quote answered another cart");
     const profileByLine = shippingProfiles(quoted.lines);
@@ -441,38 +480,42 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
       if (latest.id !== current.id || latest.updated_at !== current.updated_at) {
         throw new CartError("context_changed", "The cart changed while its deliveries were prepared; ship it again");
       }
-      return client.eshop.cart.update({ ...version(latest), delivery_groups: groups });
+      return client.commerce.cart.update({ ...version(latest), delivery_groups: groups });
     });
   }
 
-  function setBillingAddress(params: ArkySetBillingAddressParams): Promise<StorefrontCart> {
-    return runCartWrite((current) => client.eshop.cart.update({ ...version(current), billing_address: params.billing_address }));
-  }
-
-  async function setBuyer(params: ArkySetBuyerParams): Promise<StorefrontCart> {
-    if (!buyerFitsScope(params.buyer, scope.buyer)) {
-      throw new CartError("not_ready", "This cart store keeps its own buyer's cart; take another buyer's cart from eshop.cart({ buyer })");
-    }
-    return runCartWrite((current) => client.eshop.cart.update({ ...version(current), buyer: params.buyer }));
-  }
-
-  function setPlaceOfSale(params: ArkySetPlaceOfSaleParams): Promise<StorefrontCart> {
-    return runCartWrite((current) => client.eshop.cart.update({ ...version(current), place_of_sale: params.place_of_sale }));
-  }
-
-  function setPromotionCodes(params: ArkySetPromotionCodesParams): Promise<StorefrontCart> {
-    return runCartWrite((current) => client.eshop.cart.update({ ...version(current), promotion_codes: params.promotion_codes }));
-  }
-
-  function selectShippingMethod(params: ArkySelectShippingMethodParams): Promise<StorefrontCart> {
+  function setBillingAddress(params: ArkySetBillingAddressParams): Promise<ClientCart> {
     return runCartWrite((current) =>
-      client.eshop.cart.selectShippingMethod({ ...version(current), shipping_method_id: params.shipping_method_id }),
+      client.commerce.cart.update({ ...version(current), billing_address: params.billing_address }),
     );
   }
 
-  function setFutureDeliveries(params: ArkySetFutureDeliveriesParams): Promise<StorefrontCart> {
+  async function setBuyer(params: ArkySetBuyerParams): Promise<ClientCart> {
+    if (!buyerFitsScope(params.buyer, scope.buyer)) {
+      throw new CartError("not_ready", "This cart store keeps its own buyer's cart; take another buyer's cart from commerce.cart({ buyer })");
+    }
+    return runCartWrite((current) => client.commerce.cart.update({ ...version(current), buyer: params.buyer }));
+  }
+
+  function setPlaceOfSale(params: ArkySetPlaceOfSaleParams): Promise<ClientCart> {
+    return runCartWrite((current) => client.commerce.cart.update({ ...version(current), place_of_sale: params.place_of_sale }));
+  }
+
+  function setPromotionCodes(params: ArkySetPromotionCodesParams): Promise<ClientCart> {
     return runCartWrite((current) =>
-      client.eshop.cart.setFutureDeliveries({ ...version(current), packages: params.packages }),
+      client.commerce.cart.update({ ...version(current), promotion_codes: params.promotion_codes }),
+    );
+  }
+
+  function selectShippingMethod(params: ArkySelectShippingMethodParams): Promise<ClientCart> {
+    return runCartWrite((current) =>
+      client.commerce.cart.selectShippingMethod({ ...version(current), shipping_method_id: params.shipping_method_id }),
+    );
+  }
+
+  function setFutureDeliveries(params: ArkySetFutureDeliveriesParams): Promise<ClientCart> {
+    return runCartWrite((current) =>
+      client.commerce.cart.setFutureDeliveries({ ...version(current), packages: params.packages }),
     );
   }
 
@@ -482,20 +525,20 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
   ): Promise<PackageDeliveryOffers[]> {
     const started = await context.beginCartOperation();
     const current = requireCart();
-    context.requireLocale();
-    const result = await client.eshop.cart.quoteFutureDeliveries(
-      { id: current.id, packages: params.packages },
+    const language = context.requireLocale();
+    const result = await client.commerce.cart.quoteFutureDeliveries(
+      { tenant_id: tenantId, id: current.id, language, packages: params.packages },
       storeContextOnly(options),
     );
     started.assertCurrent();
     return result;
   }
 
-  function clear(): Promise<StorefrontCart> {
-    return runCartWrite((current) => client.eshop.cart.clear(version(current)));
+  function clear(): Promise<ClientCart> {
+    return runCartWrite((current) => client.commerce.cart.clear(version(current)));
   }
 
-  async function fetchQuote(params: ArkyCartQuoteParams = {}, options?: RequestOptions): Promise<StorefrontCartQuote> {
+  async function fetchQuote(params: ArkyCartQuoteParams = {}, options?: RequestOptions): Promise<ClientCartQuote> {
     const started = await context.beginCartOperation();
     const current = requireCart();
     const language = context.requireLocale();
@@ -503,7 +546,10 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     cart_status.setKey("fetching_quote", true);
     cart_status.setKey("quote_error", null);
     try {
-      const value = await client.eshop.cart.quote(quoteBody(current.id, params), storeContextOnly(options));
+      const value = await client.commerce.cart.quote(
+        quoteBody(tenantId, current.id, language, params),
+        storeContextOnly(options),
+      );
       started.assertCurrent();
       if (revision !== cartRevision || value.cart_id !== current.id || language !== context.locale.get()) {
         throw new CartError("context_changed", "The cart or the language changed while quoting; quote the current cart");
@@ -521,7 +567,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     }
   }
 
-  function checkoutRequest(params: ArkyCartCheckoutParams): StorefrontCheckoutCartRequest {
+  function checkoutRequest(params: ArkyCartCheckoutParams, marketId: string | undefined): ClientCheckoutCartRequest {
     const current = requireCart();
     const reviewed = quote.get();
     if (!reviewed || reviewed.cart_id !== current.id) throw new CartError("not_ready", "Quote the cart before checkout");
@@ -529,11 +575,15 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     if ((params.order_id === undefined) !== (params.order_token === undefined)) {
       throw new TypeError("A checkout names both its order_id and order_token, or neither so the app's factories pick them");
     }
+    const language = context.locale.get() || undefined;
     return {
+      tenant_id: tenantId,
       ...(params.order_id !== undefined ? { order_id: params.order_id, order_token: params.order_token } : {}),
       cart_id: current.id,
       expected_updated_at: current.updated_at,
       presentation_digest: reviewed.presentation_digest,
+      ...(language !== undefined ? { language } : {}),
+      ...(marketId !== undefined ? { market_id: marketId } : {}),
       contact_email: params.contact_email,
       ...(params.contact_phone !== undefined ? { contact_phone: params.contact_phone } : {}),
       ...(params.contact_name !== undefined ? { contact_name: params.contact_name } : {}),
@@ -542,21 +592,26 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     };
   }
 
-  function finishCheckout(cartId: string, result: StorefrontCheckoutAcceptance, clearAfter: boolean): StorefrontCheckoutAcceptance {
+  function finishCheckout(
+    cartId: string,
+    result: ClientCheckoutAcceptance,
+    clearAfter: boolean,
+    marketId: string | undefined,
+  ): ClientCheckoutAcceptance {
     if (clearAfter && cart.get()?.id === cartId) {
-      client.eshop.cart.forget(scope);
+      client.commerce.cart.forget(currentScope(marketId));
       reset();
     }
     return result;
   }
 
-  async function runCheckout<T>(operation: () => Promise<T>): Promise<T> {
+  async function runCheckout<T>(operation: (started: CartScope) => Promise<T>): Promise<T> {
     const started = await context.beginCartOperation();
     if (cart_status.get().processing_checkout) throw new CartError("busy", "A checkout is already running");
     cart_status.setKey("processing_checkout", true);
     cart_status.setKey("error", null);
     try {
-      const value = await operation();
+      const value = await operation(started);
       started.assertCurrent();
       return value;
     } catch (error) {
@@ -567,18 +622,18 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     }
   }
 
-  function checkout(params: ArkyCartCheckoutParams): Promise<StorefrontCheckoutAcceptance> {
-    return runCheckout(async () => {
-      const request = checkoutRequest(params);
-      const result = await client.eshop.cart.checkout(request);
-      return finishCheckout(request.cart_id, result, params.clear_after_checkout !== false);
+  function checkout(params: ArkyCartCheckoutParams): Promise<ClientCheckoutAcceptance> {
+    return runCheckout(async (started) => {
+      const request = checkoutRequest(params, started.marketId);
+      const result = await client.commerce.cart.checkout(request);
+      return finishCheckout(request.cart_id, result, params.clear_after_checkout !== false, started.marketId);
     });
   }
 
-  function retainCheckout(params: ArkyCartCheckoutParams): Promise<StorefrontCheckoutCartInput> {
-    return runCheckout(() => {
-      const request = checkoutRequest(params);
-      return client.eshop.cart.retainCheckout({
+  function retainCheckout(params: ArkyCartCheckoutParams): Promise<ClientCheckoutCartInput> {
+    return runCheckout((started) => {
+      const request = checkoutRequest(params, started.marketId);
+      return client.commerce.cart.retainCheckout({
         ...request,
         order_id: request.order_id ?? context.appId("order"),
         order_token: request.order_token ?? context.appOrderToken(),
@@ -586,17 +641,27 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     });
   }
 
-  async function pendingCheckout(): Promise<StorefrontCheckoutCartInput | null> {
+  async function pendingCheckout(): Promise<ClientCheckoutCartInput | null> {
     context.assertMarket();
-    return client.eshop.cart.pendingCheckout({ scope });
+    const marketId = context.marketId();
+    return client.commerce.cart.pendingCheckout({
+      tenant_id: tenantId,
+      ...(marketId !== undefined ? { market_id: marketId } : {}),
+      scope,
+    });
   }
 
-  function recoverCheckout(): Promise<StorefrontCheckoutAcceptance | null> {
-    return runCheckout(async () => {
-      const pending = await client.eshop.cart.pendingCheckout({ scope });
+  function recoverCheckout(): Promise<ClientCheckoutAcceptance | null> {
+    return runCheckout(async (started) => {
+      const kept = {
+        tenant_id: tenantId,
+        ...(started.marketId !== undefined ? { market_id: started.marketId } : {}),
+        scope,
+      };
+      const pending = await client.commerce.cart.pendingCheckout(kept);
       if (!pending) return null;
-      const result = await client.eshop.cart.recoverCheckout({ scope });
-      return result ? finishCheckout(pending.cart_id, result, true) : null;
+      const result = await client.commerce.cart.recoverCheckout(kept);
+      return result ? finishCheckout(pending.cart_id, result, true, started.marketId) : null;
     });
   }
 

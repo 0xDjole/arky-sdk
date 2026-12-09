@@ -1,6 +1,6 @@
 import { MonriCheckoutError, mountCheckoutAction } from "arky-sdk";
-import type { CardDetails, CheckoutPaymentAction, EmbeddedCheckoutMount, MonriBuyerDetails, MonriCardStatus, MonriCardToken, MonriComponentsAction, MountCheckoutActionParams, MountPaymentMethodSetupParams, SimulatorTexts, StorefrontMonriCardStatus } from "arky-sdk";
-import { mountCheckoutAction as mountStorefront } from "arky-sdk/storefront";
+import type { CardDetails, CheckoutPaymentAction, EmbeddedCheckoutMount, MonriBuyerDetails, MonriCardStatus, MonriCardToken, MonriComponentsAction, MountCheckoutActionParams, MountPaymentMethodSetupParams, SimulatorTexts, ClientMonriCardStatus } from "arky-sdk";
+import { mountCheckoutAction as mountClient } from "arky-sdk/client";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -17,14 +17,14 @@ export type MonriCheckoutContracts = [
   Assert<Equal<keyof MonriBuyerDetails, "full_name" | "address" | "city" | "zip" | "phone" | "country" | "email">>,
   Assert<Missing<MonriMount, "checkout">>,
   Assert<Missing<StripeMount, "confirm">>,
-  Assert<Equal<typeof mountCheckoutAction, typeof mountStorefront>>,
+  Assert<Equal<typeof mountCheckoutAction, typeof mountClient>>,
   Assert<Equal<Parameters<typeof mountCheckoutAction>, [MountCheckoutActionParams]>>,
   Assert<Equal<MountCheckoutActionParams["payment_id"], string | null | undefined>>,
   Assert<Equal<MountCheckoutActionParams["element"], string | HTMLElement>>,
   Assert<Equal<NonNullable<MountCheckoutActionParams["onValidationError"]>, (error: MonriCheckoutError | null) => void>>,
   Assert<Equal<MonriCheckoutError["code"], "invalid_action" | "unavailable" | "invalid_card" | "invalid_details" | "already_submitted" | "unknown_result">>,
-  Assert<Missing<Extract<StorefrontMonriCardStatus, { type: "ready" }>, "token">>,
-  Assert<Equal<Extract<StorefrontMonriCardStatus, { type: "ready" }>, { type: "ready"; details: CardDetails }>>,
+  Assert<Missing<Extract<ClientMonriCardStatus, { type: "ready" }>, "token">>,
+  Assert<Equal<Extract<ClientMonriCardStatus, { type: "ready" }>, { type: "ready"; details: CardDetails }>>,
   Assert<Equal<Extract<MonriCardStatus, { type: "ready" }>["token"], MonriCardToken>>,
   Assert<Equal<MountCheckoutActionParams["simulator_texts"], SimulatorTexts | undefined>>,
   Assert<Equal<MountPaymentMethodSetupParams["simulator_texts"], SimulatorTexts | undefined>>,

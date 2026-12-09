@@ -1,5 +1,5 @@
-import type { createStorefront, initialize } from "arky-sdk/storefront";
-import { ArkyApiError, CartPresentationChangedError, CheckoutFlowError, PackageJoinError } from "arky-sdk/storefront";
+import type { createClient, initialize } from "arky-sdk/client";
+import { ArkyApiError, CartPresentationChangedError, CheckoutFlowError, PackageJoinError } from "arky-sdk/client";
 import { ArkyApiError as AdminApiError } from "arky-sdk/admin";
 import type {
   ArkyBookingCalendar,
@@ -18,12 +18,12 @@ import type {
   BroadcastUnsubscribeResponse,
   JoinFreePackageParams,
   JoinNewsletterParams,
-  StorefrontPaymentMethodSetupStart,
+  ClientPaymentMethodSetupStart,
   UnsubscribeBroadcastParams,
-  StorefrontCollection,
+  ClientCollection,
   ContentBlocks,
   EmailContact,
-  StorefrontEntry,
+  ClientEntry,
   JoinFreePackageResult,
   LoadedContent,
   Media,
@@ -41,7 +41,7 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ?
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type OptionalField<T, K extends keyof T> = {} extends Pick<T, K> ? true : false;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
-type Storefront = ReturnType<typeof createStorefront>;
+type Client = ReturnType<typeof createClient>;
 type Tenant = ReturnType<typeof initialize>;
 type Answer<F extends (...args: never[]) => unknown> = Awaited<ReturnType<F>>;
 
@@ -50,7 +50,7 @@ const sameClass: AdminApiError = apiError;
 const flowError = new CheckoutFlowError("refused", "Refused", apiError);
 const joinError = new PackageJoinError("not_free", "Not free");
 
-export type StorefrontFlowContracts = [
+export type ClientFlowContracts = [
   Assert<Equal<typeof sameClass.code, string>>,
   Assert<Equal<typeof apiError.statusCode, number>>,
   Assert<Missing<ArkyApiError, "requestId">>,
@@ -62,51 +62,51 @@ export type StorefrontFlowContracts = [
   Assert<Equal<typeof joinError.code, "sign_in_required" | "email_mismatch" | "not_free" | "sign_up_used" | "sign_up_expired">>,
   Assert<OptionalField<RequestOptions, "locale">>,
   Assert<OptionalField<RequestOptions, "market">>,
-  Assert<OptionalField<Parameters<Storefront["forms"]["submit"]>[0], "id">>,
-  Assert<OptionalField<Parameters<Storefront["user"]["requestCode"]>[0], "session_id">>,
-  Assert<RequiredField<Parameters<Storefront["user"]["requestCode"]>[0], "channel">>,
+  Assert<OptionalField<Parameters<Client["forms"]["submit"]>[0], "id">>,
+  Assert<OptionalField<Parameters<Client["identity"]["requestCode"]>[0], "session_id">>,
+  Assert<RequiredField<Parameters<Client["identity"]["requestCode"]>[0], "channel">>,
   Assert<Equal<ArkyCheckoutState["contact_email"], EmailContact | null>>,
   Assert<Equal<ArkyCheckoutState["contact_name"], { type: "none" } | { type: "name"; first_name: string; last_name: string }>>,
   Assert<RequiredField<ArkySetContactParams, "contact_email">>,
   Assert<OptionalField<ArkySetContactParams, "contact_name">>,
   Assert<Equal<ArkySetContactParams["contact_name"], { type: "none" } | { type: "name"; first_name: string; last_name: string } | undefined>>,
   Assert<Equal<ArkyPlacedCheckout["payment_method_id"], string | null>>,
-  Assert<Equal<ArkyPlacedCheckout["payment_method_setup"], StorefrontPaymentMethodSetupStart | null>>,
+  Assert<Equal<ArkyPlacedCheckout["payment_method_setup"], ClientPaymentMethodSetupStart | null>>,
   Assert<RequiredField<ArkyPlacedCheckout, "payment_method_setup">>,
   Assert<RequiredField<JoinFreePackageParams, "language">>,
   Assert<Equal<JoinFreePackageParams["language"], string>>,
   Assert<RequiredField<JoinNewsletterParams, "language">>,
-  Assert<Equal<Parameters<Storefront["eshop"]["package"]["joinFree"]>[0], JoinFreePackageParams>>,
-  Assert<Equal<Parameters<Storefront["newsletter"]["join"]>[0], JoinNewsletterParams>>,
-  Assert<Equal<keyof Storefront["broadcast"], "unsubscribe">>,
-  Assert<Equal<Parameters<Storefront["broadcast"]["unsubscribe"]>[0], UnsubscribeBroadcastParams>>,
+  Assert<Equal<Parameters<Tenant["commerce"]["package"]["joinFree"]>[0], JoinFreePackageParams>>,
+  Assert<Equal<Parameters<Tenant["newsletter"]["join"]>[0], JoinNewsletterParams>>,
+  Assert<Equal<keyof Client["broadcast"], "unsubscribe">>,
+  Assert<Equal<Parameters<Client["broadcast"]["unsubscribe"]>[0], UnsubscribeBroadcastParams>>,
   Assert<Equal<UnsubscribeBroadcastParams, { token: string }>>,
-  Assert<Equal<Answer<Storefront["broadcast"]["unsubscribe"]>, BroadcastUnsubscribeResponse>>,
+  Assert<Equal<Answer<Client["broadcast"]["unsubscribe"]>, BroadcastUnsubscribeResponse>>,
   Assert<Equal<BroadcastUnsubscribeResponse, { result: "unsubscribed" }>>,
-  Assert<Equal<Tenant["broadcast"], Storefront["broadcast"]>>,
-  Assert<RequiredField<Parameters<Storefront["newsletter"]["requestCode"]>[0], "contact">>,
-  Assert<OptionalField<Parameters<Storefront["support"]["conversation"]["start"]>[0], "id">>,
-  Assert<OptionalField<Parameters<Storefront["support"]["conversation"]["sendMessage"]>[0], "id">>,
+  Assert<Equal<Tenant["broadcast"], Client["broadcast"]>>,
+  Assert<RequiredField<Parameters<Client["newsletter"]["requestCode"]>[0], "contact">>,
+  Assert<OptionalField<Parameters<Client["support"]["conversation"]["start"]>[0], "id">>,
+  Assert<OptionalField<Parameters<Client["support"]["conversation"]["sendMessage"]>[0], "id">>,
   Assert<Missing<Tenant["forms"], "submitByKey">>,
-  Assert<Equal<Answer<Storefront["eshop"]["order"]["fromLink"]>, OrderFromLink>>,
-  Assert<Equal<ReturnType<Storefront["eshop"]["order"]["retainedToken"]>, string | null>>,
-  Assert<Equal<Answer<Storefront["eshop"]["package"]["joinFree"]>, JoinFreePackageResult>>,
-  Assert<Equal<Answer<Storefront["newsletter"]["requestCode"]>, RequestNewsletterCodeResult>>,
-  Assert<Missing<Storefront["newsletter"], "sendCode">>,
-  Assert<Equal<Answer<Storefront["newsletter"]["join"]>, JoinFreePackageResult>>,
-  Assert<Equal<Tenant["newsletter"], Storefront["newsletter"]>>,
-  Assert<Equal<Answer<Tenant["content"]["load"]>, LoadedContent<StorefrontCollection> | LoadedContent<StorefrontEntry>>>,
-  Assert<Equal<Answer<Tenant["content"]["loadEntries"]>, PaginatedResponse<LoadedContent<StorefrontEntry>>>>,
+  Assert<Equal<Answer<Client["commerce"]["order"]["fromLink"]>, OrderFromLink>>,
+  Assert<Equal<ReturnType<Client["commerce"]["order"]["retainedToken"]>, string | null>>,
+  Assert<Equal<Answer<Client["commerce"]["package"]["joinFree"]>, JoinFreePackageResult>>,
+  Assert<Equal<Answer<Tenant["newsletter"]["requestCode"]>, RequestNewsletterCodeResult>>,
+  Assert<Missing<Client["newsletter"], "sendCode">>,
+  Assert<Equal<Answer<Client["newsletter"]["join"]>, JoinFreePackageResult>>,
+  Assert<Equal<Awaited<ReturnType<Tenant["newsletter"]["requestCode"]>>, Awaited<ReturnType<Client["newsletter"]["requestCode"]>>>>,
+  Assert<Equal<Answer<Tenant["content"]["load"]>, LoadedContent<ClientCollection> | LoadedContent<ClientEntry>>>,
+  Assert<Equal<Answer<Tenant["content"]["loadEntries"]>, PaginatedResponse<LoadedContent<ClientEntry>>>>,
   Assert<Equal<Parameters<Tenant["content"]["loadEntries"]>[0]["cursor"], string | null | undefined>>,
-  Assert<Equal<ReturnType<LoadedContent<StorefrontEntry>["media"]>, Media | null>>,
+  Assert<Equal<ReturnType<LoadedContent<ClientEntry>["media"]>, Media | null>>,
   Assert<Equal<ReturnType<ContentBlocks["object"]>, ContentBlocks | null>>,
-  Assert<Equal<ReturnType<Tenant["eshop"]["cart"]>, ArkyCartStore>>,
-  Assert<Missing<Tenant["eshop"], "carts">>,
+  Assert<Equal<ReturnType<Tenant["commerce"]["cart"]>, ArkyCartStore>>,
+  Assert<Missing<Tenant["commerce"], "carts">>,
   Assert<Equal<ArkyCheckoutState["step"], ArkyCheckoutStep>>,
   Assert<Equal<ArkyCheckoutStep, "cart" | "details" | "shipping" | "payment" | "paying" | "placed">>,
   Assert<Equal<ArkyCheckoutState["outcome"], PaymentOutcome | null>>,
   Assert<Equal<PaymentOutcome, "paid" | "awaiting" | "unconfirmed" | "failed">>,
-  Assert<Missing<Storefront, "withContext">>,
+  Assert<Missing<Client, "withContext">>,
   Assert<Missing<Tenant, "withContext">>,
   Assert<Missing<ArkyCartStore, "last_order">>,
   Assert<Missing<Tenant, "allowed_payment_option_ids">>,
@@ -118,6 +118,6 @@ export type StorefrontFlowContracts = [
   Assert<Equal<ArkyCheckoutPlaceParams["payment_method_terms"], string | undefined>>,
   Assert<Equal<Parameters<ArkyBookingCalendar["select"]>[0], { booking_service_id: string; tenant_location_id: string }>>,
   Assert<Equal<ArkyBookingCalendarState["tenant_location_id"], string | null>>,
-  Assert<Equal<Answer<Storefront["user"]["ensureSession"]>, void>>,
-  Assert<Equal<Answer<Storefront["tenant"]["market"]["getCurrent"]>, Answer<Storefront["tenant"]["market"]["getByKey"]>>>,
+  Assert<Equal<Answer<Client["identity"]["ensureSession"]>, void>>,
+  Assert<Equal<Answer<Tenant["tenant"]["market"]["getCurrent"]>, Answer<Client["tenant"]["market"]["getByKey"]>>>,
 ];

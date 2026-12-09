@@ -2,8 +2,8 @@ import type { CalendarDate, CalendarMonth, EpochMilliseconds } from "./time";
 import type { Actor } from "./common";
 
 export type ActionOrigin =
-  | { type: "storefront"; session_id: string }
-  | { type: "manual"; actor: Actor }
+  | { type: "client"; session_id: string }
+  | { type: "tenant"; actor: Actor }
   | { type: "arky" };
 
 export type ActionType =
@@ -51,6 +51,7 @@ export interface FindActionsParams {
 }
 
 export interface TrackActionParams {
+  tenant_id: string;
   id?: string;
   key: string;
   data?: Record<string, unknown>;

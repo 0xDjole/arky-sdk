@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { execFileSync } from "node:child_process";
 import * as sdk from "../dist/index.js";
-import * as storefront from "../dist/storefront.js";
+import * as storefront from "../dist/client.js";
 
 test("the browser checkout surface exposes one mount helper for payments, one for card setup, and typed Monri errors", () => {
   for (const entrypoint of [sdk, storefront]) {
@@ -21,7 +21,7 @@ test("mounting a no-op payment action performs no provider or DOM work, and Monr
 });
 
 test("browser entrypoints load provider scripts only when a checkout is explicitly mounted, with the merchant's own keys", () => {
-  for (const entry of ["index", "storefront"]) {
+  for (const entry of ["index", "client"]) {
     execFileSync(process.execPath, ["--input-type=module", "-e", `
       import assert from "node:assert/strict";
       let scripts = 0;
@@ -108,7 +108,7 @@ test("a saved-card confirmation confirms the exact payment with the saved card, 
     assert.equal(completed, 1);
     await assert.rejects(mount.confirm(), (error) => error.code === "declined");
     assert.equal(completed, 1);
-  `, new URL("../dist/storefront.js", import.meta.url).href], {
+  `, new URL("../dist/client.js", import.meta.url).href], {
     timeout: 10_000,
     stdio: "pipe",
   });

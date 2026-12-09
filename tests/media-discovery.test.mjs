@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createAdmin } from '../dist/admin.js';
-import { createStorefront } from '../dist/storefront.js';
+import { createClient } from '../dist/client.js';
 import { fixedIdFactories } from './helpers/arky-fixtures.mjs';
 
 const TENANT_ID = '3f8b6d21-c7a4-4e09-9d15-7b2e0a4c6f18';
@@ -32,42 +32,45 @@ test('Media discovery preserves combined filters, ordering and empty-page contin
   }
 });
 
-test('Storefront Media reference batches remain exact and preserve request order', async context => {
+test('Client Media reference batches remain exact and preserve request order', async context => {
+  const tenantId = "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19";
   const calls = [];
   const roots = [{ id: 'second' }, { id: 'first' }];
   context.mock.method(globalThis, 'fetch', async (url, init = {}) => {
     calls.push({ url: new URL(url), method: init.method });
     return new Response(JSON.stringify(roots), { headers: { 'content-type': 'application/json' } });
   });
-  const api = createStorefront({ tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" }, { ...fixedIdFactories, apiUrl: 'https://media.test' });
-  assert.deepEqual(await api.media.find({ ids: ['second', 'first'] }), roots);
+  const api = createClient({ ...fixedIdFactories, apiUrl: 'https://media.test' });
+  assert.deepEqual(await api.media.find({ tenant_id: tenantId, ids: ['second', 'first'] }), roots);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].url.pathname, '/v1/storefront/media');
+  assert.equal(calls[0].url.pathname, `/v1/client/tenants/${tenantId}/media`);
   assert.equal(calls[0].method, 'GET');
   assert.deepEqual(JSON.parse(calls[0].url.searchParams.get('ids')), ['second', 'first']);
   for (const field of ['query', 'cursor', 'sort_field', 'tenant_id']) assert.equal(calls[0].url.searchParams.has(field), false);
 });
 
-test('Storefront media.find takes any number of ids and reads them 100 at a time', async context => {
+test('Client media.find takes any number of ids and reads them 100 at a time', async context => {
+  const tenantId = "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19";
   const asked = [];
   context.mock.method(globalThis, 'fetch', async (url) => {
     const ids = JSON.parse(new URL(url).searchParams.get('ids'));
     asked.push(ids);
     return new Response(JSON.stringify(ids.map((id) => ({ id }))), { headers: { 'content-type': 'application/json' } });
   });
-  const api = createStorefront({ tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" }, { ...fixedIdFactories, apiUrl: 'https://media.test' });
+  const api = createClient({ ...fixedIdFactories, apiUrl: 'https://media.test' });
   const ids = Array.from({ length: 205 }, (_, index) => `media-${index}`);
-  assert.deepEqual(await api.media.find({ ids }), ids.map((id) => ({ id })));
+  assert.deepEqual(await api.media.find({ tenant_id: tenantId, ids }), ids.map((id) => ({ id })));
   assert.deepEqual(asked.map((batch) => batch.length), [100, 100, 5]);
   assert.deepEqual(asked.flat(), ids);
 });
 
-test('Storefront media.find refuses an answer that is not a list or names a file it did not ask for', async context => {
+test('Client media.find refuses an answer that is not a list or names a file it did not ask for', async context => {
+  const tenantId = "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19";
   const answers = [{ items: [{ id: 'asked' }] }, [{ id: 'asked' }, { id: 'other' }]];
   context.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify(answers.shift()), { headers: { 'content-type': 'application/json' } }));
-  const api = createStorefront({ tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" }, { ...fixedIdFactories, apiUrl: 'https://media.test' });
-  await assert.rejects(api.media.find({ ids: ['asked'] }), { code: 'answer_mismatch', message: 'The media read did not answer a list' });
-  await assert.rejects(api.media.find({ ids: ['asked'] }), { code: 'answer_mismatch', message: 'The media read answered a file it was not asked for' });
+  const api = createClient({ ...fixedIdFactories, apiUrl: 'https://media.test' });
+  await assert.rejects(api.media.find({ tenant_id: tenantId, ids: ['asked'] }), { code: 'answer_mismatch', message: 'The media read did not answer a list' });
+  await assert.rejects(api.media.find({ tenant_id: tenantId, ids: ['asked'] }), { code: 'answer_mismatch', message: 'The media read answered a file it was not asked for' });
 });
 
 test('A spoken prompt is made under the app-picked media id with its login and voice, and voices are listed for one login', async context => {

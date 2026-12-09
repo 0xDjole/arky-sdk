@@ -5,14 +5,18 @@ export type PermissionFilterOperation =
   | "less_than"
   | "less_than_or_equal";
 
-export type PermissionParentRoleFilter =
+export type PermissionRoleFilter =
   | { type: "roles"; role_ids: string[] }
-  | { type: "on_identity"; filters: PermissionParentIdentityFilter[] };
+  | { type: "role_keys"; keys: string[] };
 
-export type PermissionTenantRoleFilter =
+export type PermissionDelegateGrantFilter =
   | { type: "roles"; role_ids: string[] }
   | { type: "role_keys"; keys: string[] }
   | { type: "on_identity"; filters: PermissionIdentityFilter[] };
+
+export type PermissionParentDelegateGrantFilter =
+  | { type: "roles"; role_ids: string[] }
+  | { type: "on_identity"; filters: PermissionParentIdentityFilter[] };
 
 export type PermissionStandardTenantRoleFilter =
   | { type: "tenants"; tenant_ids: string[] }
@@ -70,6 +74,7 @@ export type PermissionCollectionFilter =
 export type PermissionFormFilter =
   | { type: "ids"; form_ids: string[] }
   | { type: "keys"; keys: string[] }
+  | { type: "on_resources"; booking_resource_ids: string[] }
   | { type: "identity"; filter: PermissionIdentityFilter };
 
 export type PermissionSubmitFormFilter =
@@ -77,20 +82,14 @@ export type PermissionSubmitFormFilter =
   | { type: "keys"; keys: string[] };
 
 export type PermissionConversationFilter =
-  | { type: "in_desks"; desk_ids: string[] }
-  | { type: "in_desk_keys"; keys: string[] }
+  | { type: "in_inboxes"; inbox_ids: string[] }
+  | { type: "in_inbox_keys"; keys: string[] }
   | { type: "identity"; filter: PermissionIdentityFilter };
 
 export type PermissionStartConversationFilter =
-  | { type: "ids"; desk_ids: string[] }
+  | { type: "ids"; inbox_ids: string[] }
   | { type: "keys"; keys: string[] };
 
 export type PermissionCallFilter =
   | { type: "on_phone_numbers"; phone_number_ids: string[] }
   | { type: "identity"; filter: PermissionIdentityFilter };
-
-export type PermissionCompanyLocationFilter = { type: "at_locations"; company_location_ids: string[] };
-
-export type PermissionCompanyScopeFilter =
-  | { type: "at_locations"; company_location_ids: string[] }
-  | { type: "own" };

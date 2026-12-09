@@ -68,7 +68,7 @@ export const createMediaApi = (apiConfig: ApiConfig) => {
       requireId(params.id, "media");
       requireMediaType(params.type);
       if (oneContext()) return send(params, options);
-      const storageKey = mediaCreateStorageKey(tenantId);
+      const storageKey = mediaCreateStorageKey(tenantId, params.id);
       return withDurableRequestLock(storageKey, mediaCreateLabel, async () => {
         const pending = await getOrCreatePendingMediaCreate(tenantId, params);
         let result: Media;

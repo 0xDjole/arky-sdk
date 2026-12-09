@@ -124,16 +124,20 @@ export interface IssueCartChallengeParams {
   language: string;
 }
 
-export interface StorefrontPrecheckCartParams {
+export interface ClientPrecheckCartParams {
+  tenant_id: string;
   id: string;
   token?: string | null;
+  market_id?: string;
   phone: string | null;
   email: string | null;
 }
 
-export interface StorefrontReviewCartParams {
+export interface ClientReviewCartParams {
+  tenant_id: string;
   id: string;
   token?: string | null;
+  market_id?: string;
   expected_updated_at: EpochMilliseconds;
   presentation_digest: string;
   language: string;
@@ -141,28 +145,34 @@ export interface StorefrontReviewCartParams {
   email: string | null;
 }
 
-export interface StorefrontIssueCartChallengeParams {
+export interface ClientIssueCartChallengeParams {
+  tenant_id: string;
   id: string;
   token?: string | null;
+  market_id?: string;
   confirmation_id: string;
   method: CheckoutChallengeMethod;
   language: string;
 }
 
-export interface StorefrontProveCartCodeParams {
+export interface ClientProveCartCodeParams {
+  tenant_id: string;
   id: string;
   token?: string | null;
+  market_id?: string;
   confirmation_id: string;
   code: string;
   continuation: string | null;
 }
 
-export interface StorefrontPreviewCartLinkParams {
+export interface ClientPreviewCartLinkParams {
+  tenant_id: string;
   token: string;
   language: string;
 }
 
-export interface StorefrontAcceptCartLinkParams {
+export interface ClientAcceptCartLinkParams {
+  tenant_id: string;
   token: string;
   continuation: string | null;
   order_id: string;

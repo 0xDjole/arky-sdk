@@ -1,4 +1,4 @@
-import { ArkyApiError, FormAnswerError } from "arky-sdk/storefront";
+import { ArkyApiError, FormAnswerError } from "arky-sdk/client";
 import { arky } from "./setup.js";
 
 const form = await arky.forms.getByKey({ key: "contact" });

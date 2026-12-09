@@ -4,23 +4,23 @@ import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
   CancelPaymentMethodSetupParams,
+  ClientCancelPaymentMethodSetupParams,
+  ClientFindPaymentMethodsParams,
+  ClientGetPaymentMethodParams,
+  ClientPaymentMethod,
+  ClientPaymentMethodSetupStart,
+  ClientRequestPaymentMethodSetupParams,
+  ClientRevokePaymentMethodParams,
   FindPaymentMethodsParams,
   GetPaymentMethodParams,
   PaymentMethod,
   PaymentMethodSetupStart,
   RequestPaymentMethodSetupParams,
   RevokePaymentMethodParams,
-  StorefrontCancelPaymentMethodSetupParams,
-  StorefrontFindPaymentMethodsParams,
-  StorefrontGetPaymentMethodParams,
-  StorefrontPaymentMethod,
-  StorefrontPaymentMethodSetupStart,
-  StorefrontRequestPaymentMethodSetupParams,
-  StorefrontRevokePaymentMethodParams,
 } from "../types/payment";
 import type { EpochMilliseconds } from "../types/time";
 import { requireId } from "../utils/ids";
-import { segment, tenantPath } from "./paths";
+import { clientTenantPath, segment, tenantPath } from "./paths";
 
 function paymentMethodRoutes<Method, SetupStart>(httpClient: HttpClient, base: string) {
   const methodPath = (id: string) => `${base}/${segment(id)}`;
@@ -101,14 +101,15 @@ export const createPaymentMethodApi = (apiConfig: ApiConfig) => {
   };
 };
 
-export const createStorefrontPaymentMethodApi = (httpClient: HttpClient) => {
-  const routes = paymentMethodRoutes<StorefrontPaymentMethod, StorefrontPaymentMethodSetupStart>(
-    httpClient,
-    "/v1/storefront/payment-methods",
-  );
+export const createClientPaymentMethodApi = (httpClient: HttpClient) => {
+  const routes = (tenantId: string) =>
+    paymentMethodRoutes<ClientPaymentMethod, ClientPaymentMethodSetupStart>(
+      httpClient,
+      clientTenantPath(tenantId, "payment-methods"),
+    );
   return {
-    find(params: StorefrontFindPaymentMethodsParams = {}, options?: RequestOptions): Promise<PaginatedResponse<StorefrontPaymentMethod>> {
-      return routes.find({
+    find(params: ClientFindPaymentMethodsParams, options?: RequestOptions): Promise<PaginatedResponse<ClientPaymentMethod>> {
+      return routes(params.tenant_id).find({
         identity_id: params.identity_id,
         company_id: params.company_id,
         company_location_id: params.company_location_id,
@@ -116,23 +117,24 @@ export const createStorefrontPaymentMethodApi = (httpClient: HttpClient) => {
         cursor: params.cursor,
       }, options);
     },
-    get(params: StorefrontGetPaymentMethodParams, options?: RequestOptions): Promise<StorefrontPaymentMethod> {
-      return routes.get(params.id, options);
+    get(params: ClientGetPaymentMethodParams, options?: RequestOptions): Promise<ClientPaymentMethod> {
+      return routes(params.tenant_id).get(params.id, options);
     },
-    requestSetup(params: StorefrontRequestPaymentMethodSetupParams, options?: RequestOptions): Promise<StorefrontPaymentMethod> {
-      return routes.requestSetup(params, options);
+    requestSetup(params: ClientRequestPaymentMethodSetupParams, options?: RequestOptions): Promise<ClientPaymentMethod> {
+      const { tenant_id, ...body } = params;
+      return routes(tenant_id).requestSetup(body, options);
     },
-    startSetup(params: StorefrontGetPaymentMethodParams, options?: RequestOptions): Promise<StorefrontPaymentMethodSetupStart> {
-      return routes.startSetup(params.id, options);
+    startSetup(params: ClientGetPaymentMethodParams, options?: RequestOptions): Promise<ClientPaymentMethodSetupStart> {
+      return routes(params.tenant_id).startSetup(params.id, options);
     },
-    completeSetup(params: StorefrontGetPaymentMethodParams, options?: RequestOptions): Promise<StorefrontPaymentMethod> {
-      return routes.completeSetup(params.id, options);
+    completeSetup(params: ClientGetPaymentMethodParams, options?: RequestOptions): Promise<ClientPaymentMethod> {
+      return routes(params.tenant_id).completeSetup(params.id, options);
     },
-    cancelSetup(params: StorefrontCancelPaymentMethodSetupParams, options?: RequestOptions): Promise<StorefrontPaymentMethod> {
-      return routes.cancelSetup(params.id, params.expected_updated_at, options);
+    cancelSetup(params: ClientCancelPaymentMethodSetupParams, options?: RequestOptions): Promise<ClientPaymentMethod> {
+      return routes(params.tenant_id).cancelSetup(params.id, params.expected_updated_at, options);
     },
-    revoke(params: StorefrontRevokePaymentMethodParams, options?: RequestOptions): Promise<StorefrontPaymentMethod> {
-      return routes.revoke(params.id, params.expected_updated_at, options);
+    revoke(params: ClientRevokePaymentMethodParams, options?: RequestOptions): Promise<ClientPaymentMethod> {
+      return routes(params.tenant_id).revoke(params.id, params.expected_updated_at, options);
     },
   };
 };

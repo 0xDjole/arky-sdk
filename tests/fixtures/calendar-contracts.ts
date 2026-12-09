@@ -22,16 +22,16 @@ import type {
   QuoteBookingLine,
   QuoteBookingPlan,
   ResizeOrderBookingItemParams,
-  StorefrontBookingAttendance,
-  StorefrontOrderBookingLineItem,
+  ClientBookingAttendance,
+  ClientOrderBookingLineItem,
   TakeOffOrderBookingAddOnParams,
   TimeRange,
   UpdateBookingOfferingParams,
   UpdateOrderBookingItemParams,
   VisitMark,
   OptionalVisitMark,
-  StorefrontVisitMark,
-  StorefrontOptionalVisitMark,
+  ClientVisitMark,
+  ClientOptionalVisitMark,
   VisitStep,
 } from "arky-sdk";
 import type { createAdmin } from "arky-sdk/admin";
@@ -40,11 +40,11 @@ type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 type Missing<T, K extends PropertyKey> = Extract<K, keyof T> extends never ? true : false;
-type OrderApi = ReturnType<typeof createAdmin>["eshop"]["order"];
+type OrderApi = ReturnType<typeof createAdmin>["commerce"]["order"];
 
 export type CalendarContracts = [
   Assert<Missing<OrderBookingLineItem, "booking_type" | "reschedules">>,
-  Assert<Missing<StorefrontOrderBookingLineItem, "booking_type" | "reschedules">>,
+  Assert<Missing<ClientOrderBookingLineItem, "booking_type" | "reschedules">>,
   Assert<Missing<CartBookingLineItem, "booking_type">>,
   Assert<Missing<CartBookingLineItemInput, "booking_type">>,
   Assert<Missing<QuoteBookingLine, "booking_type">>,
@@ -76,10 +76,10 @@ export type CalendarContracts = [
     >
   >,
   Assert<Equal<Extract<OrderBookingAttendance, { type: "no_show" }>, { type: "no_show"; marked: VisitMark }>>,
-  Assert<Equal<StorefrontBookingAttendance["type"], "upcoming" | "waiting" | "in_progress" | "attended" | "no_show">>,
+  Assert<Equal<ClientBookingAttendance["type"], "upcoming" | "waiting" | "in_progress" | "attended" | "no_show">>,
   Assert<Equal<OptionalVisitMark, { type: "none" } | { type: "marked"; actor: VisitMark["actor"]; at: VisitMark["at"] }>>,
-  Assert<Equal<StorefrontOptionalVisitMark, { type: "none" } | { type: "marked"; at: StorefrontVisitMark["at"] }>>,
-  Assert<Equal<Extract<StorefrontBookingAttendance, { type: "attended" }>, { type: "attended"; arrived: StorefrontOptionalVisitMark; started: StorefrontOptionalVisitMark; finished: StorefrontVisitMark }>>,
+  Assert<Equal<ClientOptionalVisitMark, { type: "none" } | { type: "marked"; at: ClientVisitMark["at"] }>>,
+  Assert<Equal<Extract<ClientBookingAttendance, { type: "attended" }>, { type: "attended"; arrived: ClientOptionalVisitMark; started: ClientOptionalVisitMark; finished: ClientVisitMark }>>,
   Assert<Equal<VisitStep, "upcoming" | "waiting" | "in_progress" | "attended" | "no_show">>,
   Assert<Equal<Extract<OrderBookingStatusFilter, "waiting" | "in_progress">, "waiting" | "in_progress">>,
   Assert<Equal<Extract<QuoteBookingAvailability, { type: "history" }>, { type: "history"; plan: QuoteBookingPlan }>>,
@@ -115,8 +115,11 @@ export type CalendarContracts = [
       { action: "order_booking_line_item_reminder_requested"; order_id: string; order_booking_line_item_id: string; message_rule_id: string }
     >
   >,
-  Assert<Equal<Extract<AuditAction, { action: "all_standard_tenants_identity_roles_created" }>, { action: "all_standard_tenants_identity_roles_created"; identity_roles_id: string }>>,
-  Assert<Equal<Extract<AuditAction, { action: "identity_blocked" }>, { action: "identity_blocked"; identity_id: string; reason: string }>>,
+  Assert<Equal<Extract<AuditAction, { action: "tenant_role_grant_created" }>, { action: "tenant_role_grant_created"; role_grant_id: string; identity_id: string | null }>>,
+  Assert<Equal<Extract<AuditAction, { action: "identity_suspended" }>, { action: "identity_suspended"; identity_id: string; reason: string }>>,
+  Assert<Equal<Extract<AuditAction, { action: "api_token_created" }>, { action: "api_token_created"; identity_id: string; api_token_id: string }>>,
+  Assert<Equal<Extract<AuditAction, { action: "entry_shared" }>, { action: "entry_shared"; collection_id: string; entry_id: string; target_tenant_id: string; target_entry_id: string; identity_ids: string[] }>>,
+  Assert<Equal<Extract<AuditAction, { action: "company_role_grant_created" }>, { action: "company_role_grant_created"; company_id: string; role_grant_id: string; identity_id: string | null }>>,
   Assert<Equal<Extract<AuditAction, { action: "tenant_plan_charge_settled" | "tenant_subscription_created" | "digital_asset_created" }>, never>>,
   Assert<Equal<Extract<AuditAction, { action: "fiscal_receipt_delivery_requested" }>, { action: "fiscal_receipt_delivery_requested"; fiscal_receipt_id: string }>>,
   Assert<Equal<Extract<AuditAction, { action: "order_receipt_resend_requested" }>, { action: "order_receipt_resend_requested"; order_id: string }>>,
@@ -128,7 +131,8 @@ export type CalendarContracts = [
   >,
   Assert<Equal<Extract<AuditAction, { action: "identity_merged" }>, { action: "identity_merged"; identity_id: string; source_identity_id: string }>>,
   Assert<Equal<Extract<AuditAction, { action: "tenant_wiped" }>, { action: "tenant_wiped" }>>,
-  Assert<Equal<Extract<AuditSubjectType, "all_standard_tenants_identity_roles">, "all_standard_tenants_identity_roles">>,
+  Assert<Equal<Extract<AuditSubjectType, "default_role_grant" | "tenant_role_grant" | "agent_role_grant" | "company_role_grant" | "api_token">, "default_role_grant" | "tenant_role_grant" | "agent_role_grant" | "company_role_grant" | "api_token">>,
+  Assert<Equal<Extract<AuditSubjectType, "all_standard_tenants_identity_roles" | "tenant_identity_roles" | "company_identity_roles">, never>>,
   Assert<Equal<Extract<AuditSubjectType, "tenant_plan_charge" | "tenant_subscription" | "digital_asset">, never>>,
-  Assert<Equal<Extract<AuditSubjectType, "desk" | "support_flow" | "support_assistant">, "desk">>,
+  Assert<Equal<Extract<AuditSubjectType, "inbox" | "agent">, "inbox" | "agent">>,
 ];

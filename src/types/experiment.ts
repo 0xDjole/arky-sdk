@@ -93,9 +93,11 @@ export interface FindExperimentsParams {
 }
 
 export interface UseExperimentParams {
+  tenant_id: string;
   key: string;
 }
 
 export interface UseExperimentsParams {
+  tenant_id: string;
   keys: string[];
 }

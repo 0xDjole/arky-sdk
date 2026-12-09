@@ -1,8 +1,8 @@
 import type { Days, EpochMilliseconds } from "./time";
 import type { Block } from "./block";
 import type { EmailContact, OptionalAddress, PostalAddress, PostalAddressInput, SortDirection } from "./common";
-import type { CompanyPermission, PermissionAction } from "./permission";
-import type { IdentityRolesStatus } from "./tenantRole";
+import type { PermissionAction, RolePermission } from "./permission";
+import type { CompanyGrantLocations, IdentityRolesStatus } from "./tenantRole";
 
 export type CompanyStatus =
   | { type: "active" }
@@ -28,22 +28,22 @@ export type BuyerTax =
   | { type: "reverse_charge"; registration: TaxRegistration }
   | { type: "exempt"; reason: string; registrations: TaxRegistration[] };
 
-export type StorefrontTaxRegistrationStatus =
+export type ClientTaxRegistrationStatus =
   | { type: "unverified" }
   | { type: "verified"; verified_at: EpochMilliseconds }
   | { type: "rejected"; rejected_at: EpochMilliseconds };
 
-export interface StorefrontTaxRegistration {
+export interface ClientTaxRegistration {
   country: string;
   region: string | null;
   identifier: string;
-  status: StorefrontTaxRegistrationStatus;
+  status: ClientTaxRegistrationStatus;
 }
 
-export type StorefrontBuyerTax =
-  | { type: "standard"; registrations: StorefrontTaxRegistration[] }
-  | { type: "reverse_charge"; registration: StorefrontTaxRegistration }
-  | { type: "exempt"; reason: string; registrations: StorefrontTaxRegistration[] };
+export type ClientBuyerTax =
+  | { type: "standard"; registrations: ClientTaxRegistration[] }
+  | { type: "reverse_charge"; registration: ClientTaxRegistration }
+  | { type: "exempt"; reason: string; registrations: ClientTaxRegistration[] };
 
 export interface SetCompanyTaxParams {
   tenant_id: string;
@@ -76,12 +76,12 @@ export interface CompanyPurchasingPolicyInput {
   purchase_order_number_required: boolean;
 }
 
-export interface StorefrontCompany {
+export interface ClientCompany {
   id: string;
   tenant_id: string;
   name: string;
   contact: EmailContact | null;
-  tax: StorefrontBuyerTax;
+  tax: ClientBuyerTax;
   purchasing: CompanyPurchasingPolicy;
   status: CompanyStatus;
   access: PermissionAction;
@@ -112,14 +112,14 @@ export type CompanyLocationStatus =
 
 export type CompanyLocationEditableStatus = CompanyLocationStatus;
 
-export interface StorefrontCompanyLocation {
+export interface ClientCompanyLocation {
   id: string;
   tenant_id: string;
   company_id: string;
   name: string;
   contact: EmailContact | null;
   shipping_address: PostalAddress | null;
-  tax: StorefrontBuyerTax;
+  tax: ClientBuyerTax;
   purchasing: CompanyPurchasingPolicy;
   fulfillment: CompanyLocationFulfillment;
   status: CompanyLocationStatus;
@@ -144,45 +144,38 @@ export interface CompanyLocation {
   updated_at: EpochMilliseconds;
 }
 
-export interface CompanyRole {
-  id: string;
-  tenant_id: string;
-  company_id: string;
-  key: string;
-  permissions: CompanyPermission[];
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
-}
-
 export interface CompanyIdentityRoles {
   id: string;
   tenant_id: string;
   company_id: string;
   role_ids: string[];
+  locations: CompanyGrantLocations;
   status: IdentityRolesStatus;
   access: PermissionAction;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface StorefrontCompanyIdentityRoles {
+export interface ClientCompanyIdentityRoles {
   id: string;
   tenant_id: string;
   company_id: string;
   role_ids: string[];
+  locations: CompanyGrantLocations;
   status: IdentityRolesStatus;
   access: PermissionAction;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export type StorefrontAccessCompany =
-  | ({ type: "company" } & StorefrontCompany)
+export type ClientAccessCompany =
+  | ({ type: "company" } & ClientCompany)
   | { type: "locations"; id: string; name: string; status: CompanyStatus };
 
 export interface CompanyUserAccess {
-  company: StorefrontAccessCompany;
-  permissions: CompanyPermission[];
+  company: ClientAccessCompany;
+  locations: CompanyGrantLocations;
+  permissions: RolePermission[];
 }
 
 export interface CreateCompanyParams {
@@ -351,21 +344,25 @@ export interface FindCompanyLocationsByIdsParams {
 
 export type FindCompanyLocationsParams = FindCompanyLocationsByCompanyParams | FindCompanyLocationsByIdsParams;
 
-export interface StorefrontFindCompanyLocationsParams {
+export interface ClientFindCompanyLocationsParams {
+  tenant_id: string;
   company_id?: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface StorefrontGetCompanyLocationParams {
+export interface ClientGetCompanyLocationParams {
+  tenant_id: string;
   id: string;
 }
 
-export interface StorefrontGetCompanyAccessParams {
+export interface ClientGetCompanyAccessParams {
+  tenant_id: string;
   id: string;
 }
 
-export interface StorefrontUpdateCompanyParams {
+export interface ClientUpdateCompanyParams {
+  tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   name: string;
@@ -373,7 +370,8 @@ export interface StorefrontUpdateCompanyParams {
   billing_address: PostalAddressInput | null;
 }
 
-export interface StorefrontCreateCompanyLocationParams {
+export interface ClientCreateCompanyLocationParams {
+  tenant_id: string;
   id: string;
   company_id: string;
   name: string;
@@ -384,7 +382,8 @@ export interface StorefrontCreateCompanyLocationParams {
   blocks: [];
 }
 
-export interface StorefrontUpdateCompanyLocationParams {
+export interface ClientUpdateCompanyLocationParams {
+  tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   name: string;
@@ -394,46 +393,10 @@ export interface StorefrontUpdateCompanyLocationParams {
   status: CompanyLocationEditableStatus;
 }
 
-export interface StorefrontDeleteCompanyLocationParams {
+export interface ClientDeleteCompanyLocationParams {
+  tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-}
-
-export interface CreateCompanyRoleParams {
-  tenant_id: string;
-  id: string;
-  company_id: string;
-  key: string;
-  permissions: CompanyPermission[];
-}
-
-export interface GetCompanyRoleParams {
-  tenant_id: string;
-  id: string;
-  company_id: string;
-}
-
-export interface UpdateCompanyRoleParams {
-  tenant_id: string;
-  id: string;
-  company_id: string;
-  expected_updated_at: EpochMilliseconds;
-  permissions: CompanyPermission[];
-}
-
-export interface DeleteCompanyRoleParams {
-  tenant_id: string;
-  id: string;
-  company_id: string;
-  expected_updated_at: EpochMilliseconds;
-}
-
-export interface FindCompanyRolesParams {
-  tenant_id: string;
-  company_id: string;
-  key?: string;
-  limit?: number;
-  cursor?: string | null;
 }
 
 export type CompanyIdentityRolesInvite =
@@ -448,6 +411,7 @@ export interface CreateCompanyIdentityRolesParams {
   company_id: string;
   invite: CompanyIdentityRolesInvite;
   role_ids: string[];
+  locations: CompanyGrantLocations;
 }
 
 export interface GetCompanyIdentityRolesParams {
@@ -460,6 +424,7 @@ export interface UpdateCompanyIdentityRolesParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   role_ids: string[];
+  locations: CompanyGrantLocations;
   status?: { type: "active" } | { type: "disabled" };
 }
 
@@ -502,38 +467,46 @@ export type FindCompanyIdentityRolesParams =
   | FindCompanyIdentityRolesByIdentityParams
   | FindCompanyIdentityRolesByEmailParams;
 
-export interface StorefrontFindCompanyIdentityRolesParams {
+export interface ClientFindCompanyIdentityRolesParams {
+  tenant_id: string;
   company_id?: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface StorefrontCreateCompanyIdentityRolesParams {
+export interface ClientCreateCompanyIdentityRolesParams {
+  tenant_id: string;
   id: string;
   company_id: string;
   invite: CompanyIdentityRolesInvite;
   role_ids: string[];
+  locations: CompanyGrantLocations;
 }
 
-export interface StorefrontUpdateCompanyIdentityRolesParams {
+export interface ClientUpdateCompanyIdentityRolesParams {
+  tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   role_ids: string[];
+  locations: CompanyGrantLocations;
   status?: { type: "active" } | { type: "disabled" };
 }
 
-export interface StorefrontDeleteCompanyIdentityRolesParams {
+export interface ClientDeleteCompanyIdentityRolesParams {
+  tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface StorefrontResendCompanyInviteParams {
+export interface ClientResendCompanyInviteParams {
+  tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface StorefrontFindCompanyRolesParams {
-  company_id: string;
+export interface ClientFindCompanyAssignableRolesParams {
+  tenant_id: string;
+  id: string;
   key?: string;
   limit?: number;
   cursor?: string | null;

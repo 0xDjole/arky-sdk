@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAdmin } from "../dist/admin.js";
-import { createStorefront } from "../dist/storefront.js";
+import { createClient } from "../dist/client.js";
 import { fixedIdFactories, SessionStorage } from "./helpers/arky-fixtures.mjs";
 
 const TENANT_ID = "7a3f9e21-5c84-4d06-b2e9-0f1d6c8a4b73";
@@ -103,7 +103,7 @@ test("Entry discovery preserves Block predicates, native ordering and opaque con
   };
   for (const [client, target] of [
     [admin(), { tenant_id: TENANT_ID, status: "active" }],
-    [createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl: "https://entry.test", locale: "en", market: "market-contract", sessionStorage: new SessionStorage() }), {}],
+    [createClient({ ...fixedIdFactories, apiUrl: "https://entry.test", sessionStorage: new SessionStorage() }), { tenant_id: storefrontIdentity.tenantId }],
   ]) {
     const page = await client.content.entry.find({ ...target, ...filters });
     assert.deepEqual(page, { items: [], cursor: "entry:+/=" });
@@ -124,10 +124,10 @@ test("Entry discovery preserves Block predicates, native ordering and opaque con
   }
   assert.equal(calls[0].url.pathname, `/v1/tenants/${TENANT_ID}/entries`);
   assert.equal(calls[0].url.searchParams.get("status"), "active");
-  assert.equal(calls[2].url.pathname, "/v1/storefront/entries");
+  assert.equal(calls[2].url.pathname, `/v1/client/tenants/${storefrontIdentity.tenantId}/entries`);
 });
 
-test("an entry is read by its key or its slug within its collection, and the site's slug read names the language only as X-Arky-Locale", async (context) => {
+test("an entry is read by its key or its slug within its collection without x-arky routing headers", async (context) => {
   const calls = [];
   const slug = { type: "slug", id: "b1b1b1b1-0000-4000-8000-000000000001", key: "slug", value: { bs: "vodic", en: "guide" } };
   const entry = { id: ENTRY_ID, tenant_id: TENANT_ID, collection_id: COLLECTION_ID, key: "guide", blocks: [slug], created_at: 1, updated_at: 1 };
@@ -135,19 +135,21 @@ test("an entry is read by its key or its slug within its collection, and the sit
     calls.push({ url: new URL(url), headers: new Headers(init.headers) });
     return new Response(JSON.stringify(entry), { headers: { "content-type": "application/json" } });
   });
-  const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl: "https://entry.test", locale: "bs", sessionStorage: new SessionStorage() });
-  assert.deepEqual(await storefront.content.entry.getBySlug({ collection_id: COLLECTION_ID, slug: "vodic" }), entry);
-  assert.deepEqual(await storefront.content.entry.getByKey({ collection_id: COLLECTION_ID, key: "guide" }), entry);
+  const client = createClient({ ...fixedIdFactories, apiUrl: "https://entry.test", sessionStorage: new SessionStorage() });
+  assert.deepEqual(await client.content.entry.getBySlug({ tenant_id: storefrontIdentity.tenantId, collection_id: COLLECTION_ID, slug: "vodic" }), entry);
+  assert.deepEqual(await client.content.entry.getByKey({ tenant_id: storefrontIdentity.tenantId, collection_id: COLLECTION_ID, key: "guide" }), entry);
   assert.deepEqual(await admin().content.entry.getByKey({ tenant_id: TENANT_ID, collection_id: COLLECTION_ID, key: "guide" }), entry);
   assert.deepEqual(calls.map(({ url }) => [url.pathname, Object.fromEntries(url.searchParams)]), [
-    ["/v1/storefront/entries/by-slug/vodic", { collection_id: COLLECTION_ID }],
-    ["/v1/storefront/entries/by-key/guide", { collection_id: COLLECTION_ID }],
+    [`/v1/client/tenants/${storefrontIdentity.tenantId}/entries/by-slug/vodic`, { collection_id: COLLECTION_ID }],
+    [`/v1/client/tenants/${storefrontIdentity.tenantId}/entries/by-key/guide`, { collection_id: COLLECTION_ID }],
     [`/v1/tenants/${TENANT_ID}/entries/by-key/guide`, { collection_id: COLLECTION_ID }],
   ]);
-  assert.equal(calls[0].headers.get("x-arky-locale"), "bs");
-  assert.equal(calls[2].headers.has("x-arky-locale"), false);
+  for (const call of calls) {
+    assert.equal(call.headers.has("x-arky-locale"), false);
+    assert.equal(call.headers.has("x-arky-tenant-id"), false);
+  }
   for (const collection_id of [undefined, "guides"]) {
-    await assert.rejects(async () => storefront.content.entry.getBySlug({ collection_id, slug: "vodic" }), TypeError);
+    await assert.rejects(async () => client.content.entry.getBySlug({ tenant_id: storefrontIdentity.tenantId, collection_id, slug: "vodic" }), TypeError);
   }
   assert.equal(calls.length, 3);
 });

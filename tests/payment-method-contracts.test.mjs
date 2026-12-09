@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAdmin } from "../dist/admin.js";
-import { createStorefront, initialize } from "../dist/storefront.js";
+import { createClient, initialize } from "../dist/client.js";
 import { apiUrl, errorResponse, idFactories, ids, storefrontIdentity, recordFetch, visitorStorage, visitorToken } from "./helpers/arky-fixtures.mjs";
 
 const TENANT_ID = "9e4c7a21-3b58-4f06-8d1a-6c2e0b9f5a37";
@@ -15,20 +15,24 @@ const parties = [
 ];
 
 function surfaceApi(surface) {
-  if (surface === "admin") return createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.paymentMethod;
-  const make = surface === "initialized" ? initialize : createStorefront;
-  return make(storefrontIdentity, { ...idFactories, apiUrl, sessionStorage: visitorStorage() }).eshop.paymentMethod;
+  if (surface === "admin") return createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce.paymentMethod;
+  if (surface === "initialized") return initialize(storefrontIdentity, { ...idFactories, apiUrl, sessionStorage: visitorStorage() }).commerce.paymentMethod;
+  return createClient({ ...idFactories, apiUrl, sessionStorage: visitorStorage() }).commerce.paymentMethod;
 }
 
 function base(surface) {
-  return surface === "admin" ? `/v1/tenants/${TENANT_ID}/payment-methods` : "/v1/storefront/payment-methods";
+  return surface === "admin"
+    ? `/v1/tenants/${TENANT_ID}/payment-methods`
+    : `/v1/client/tenants/${storefrontIdentity.tenantId}/payment-methods`;
 }
 
 function target(surface) {
-  return surface === "admin" ? { tenant_id: TENANT_ID } : {};
+  if (surface === "admin") return { tenant_id: TENANT_ID };
+  if (surface === "client") return { tenant_id: storefrontIdentity.tenantId };
+  return {};
 }
 
-for (const surface of ["admin", "storefront", "initialized"]) {
+for (const surface of ["admin", "client", "initialized"]) {
   test(`${surface} saved-method setup keeps the party, the app-picked id and the explicit consent`, async (context) => {
     const calls = recordFetch(context, () => ({ id: methodId }));
     const api = surfaceApi(surface);
@@ -45,8 +49,8 @@ for (const surface of ["admin", "storefront", "initialized"]) {
       assert.deepEqual(call.body, { id: methodId, party: parties[index], payment_option_id: ids.paymentOption, language, terms, accept_storage_and_off_session_use: true });
       if (surface !== "admin") {
         assert.equal(call.headers.get("authorization"), `Bearer ${visitorToken}`);
-        assert.equal(call.headers.get("x-arky-tenant-id"), storefrontIdentity.tenantId);
-    assert.equal(call.headers.get("x-arky-sales-channel-id"), storefrontIdentity.salesChannelId);
+        assert.equal(call.headers.get("x-arky-tenant-id"), null);
+        assert.equal(call.headers.get("x-arky-sales-channel-id"), null);
       }
     });
     for (const id of [undefined, "card", methodId.toUpperCase()]) {
@@ -114,7 +118,7 @@ for (const surface of ["admin", "storefront", "initialized"]) {
   });
 }
 
-test("storefront setup exposes each option's own saved-card wording and preserves a missing language", async (context) => {
+test("client setup exposes each option's own saved-card wording and preserves a missing language", async (context) => {
   const setup = {
     name: "Tenant",
     timezone: "Europe/Sarajevo",
@@ -126,26 +130,28 @@ test("storefront setup exposes each option's own saved-card wording and preserve
     ],
   };
   const calls = recordFetch(context, () => setup);
-  const api = createStorefront(storefrontIdentity, { ...idFactories, apiUrl, sessionStorage: visitorStorage() });
-  const read = await api.getSetup();
+  const api = createClient({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
+  const read = await api.getSetup({ tenant_id: storefrontIdentity.tenantId });
   assert.deepEqual(read, setup);
   assert.equal(read.payment_options[0].saved_card_terms.bs, terms);
   assert.equal(read.payment_options[0].saved_card_terms.en, undefined);
   assert.equal(read.payment_options[1].saved_card_terms.bs, undefined);
   assert.equal(read.payment_options[2].saved_card_terms, null);
-  assert.deepEqual(calls.map(({ method, path }) => [method, path]), [["GET", "/v1/storefront"]]);
+  assert.deepEqual(calls.map(({ method, path }) => [method, path]), [["GET", `/v1/client/tenants/${storefrontIdentity.tenantId}`]]);
 });
 
-test("a storefront card list names exactly the user, company or location it lists and never a payment option", async (context) => {
+test("a client card list names exactly the user, company or location it lists and never a payment option", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
-  const api = surfaceApi("storefront");
-  await api.find({ identity_id: ids.user });
-  await api.find({ company_id: ids.company, limit: 10 });
-  await api.find();
+  const api = surfaceApi("client");
+  const tenant_id = storefrontIdentity.tenantId;
+  await api.find({ tenant_id, identity_id: ids.user });
+  await api.find({ tenant_id, company_id: ids.company, limit: 10 });
+  await api.find({ tenant_id });
+  const clientBase = `/v1/client/tenants/${tenant_id}/payment-methods`;
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
-    ["GET", "/v1/storefront/payment-methods", { identity_id: ids.user }],
-    ["GET", "/v1/storefront/payment-methods", { company_id: ids.company, limit: "10" }],
-    ["GET", "/v1/storefront/payment-methods", {}],
+    ["GET", clientBase, { identity_id: ids.user }],
+    ["GET", clientBase, { company_id: ids.company, limit: "10" }],
+    ["GET", clientBase, {}],
   ]);
   for (const call of calls) assert.equal("payment_option_id" in call.query, false);
 });

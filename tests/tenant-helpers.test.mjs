@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createStorefront, initialize, latestPayment, paginate, paymentOutcome, readAllPages } from "../dist/storefront.js";
+import { createClient, initialize, latestPayment, paginate, paymentOutcome, readAllPages } from "../dist/client.js";
 import { paginate as utilsPaginate } from "../dist/utils.js";
 import { MemoryStorage } from "./helpers/durable-request-fixtures.mjs";
 import {
@@ -19,8 +19,8 @@ import {
 const orderToken = `arky_ot_${"T".repeat(42)}A`;
 const otherOrderToken = `arky_ot_${"U".repeat(42)}A`;
 
-function storefront() {
-  return createStorefront(storefrontIdentity, { ...idFactories, apiUrl, locale: "en", sessionStorage: visitorStorage() });
+function client() {
+  return createClient({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
 }
 
 function page(items, cursor) {
@@ -57,12 +57,12 @@ test("paginate reads every page once and refuses cursors that don't advance", as
 test("a short or empty page that still has a cursor is not the end: paging goes on until the cursor is null", async (context) => {
   const pages = [page([], "rows-50"), page([], "rows-100"), page([placedOrder({ id: ids.order })], "rows-150"), page([], null)];
   const calls = recordFetch(context, (call) => pages[Number(call.query.cursor?.split("-")[1] ?? 0) / 50]);
-  const orderApi = storefront().eshop.order;
-  const read = (cursor) => orderApi.find({ updated_at_from: 1_700_000_000_000, limit: 10, ...(cursor ? { cursor } : {}) });
+  const orderApi = client().commerce.order;
+  const read = (cursor) => orderApi.find({ tenant_id: ids.tenant, updated_at_from: 1_700_000_000_000, limit: 10, ...(cursor ? { cursor } : {}) });
   const orders = await readAllPages(read);
   assert.deepEqual(orders.map((order) => order.id), [ids.order]);
   assert.deepEqual(calls.map((call) => call.query.cursor ?? null), [null, "rows-50", "rows-100", "rows-150"]);
-  assert.ok(calls.every((call) => call.path === "/v1/storefront/orders" && call.query.updated_at_from === "1700000000000"));
+  assert.ok(calls.every((call) => call.path === `/v1/client/tenants/${ids.tenant}/orders` && call.query.updated_at_from === "1700000000000"));
 });
 
 function payment(type, status, overrides = {}) {
@@ -111,9 +111,10 @@ test("paymentOutcome maps every payment status to paid, awaiting, unconfirmed or
 test("order.fromLink reads the order with the link's token, keeps the token and hands back the link without it", async (context) => {
   const storage = new MemoryStorage();
   installGlobal(context, "localStorage", storage);
-  const calls = recordFetch(context, (call) => (call.path === `/v1/storefront/orders/${ids.order}` ? placedOrder() : errorResponse(404, "GENERAL.NOT_FOUND", "Missing")));
-  const client = storefront();
-  const opened = await client.eshop.order.fromLink({
+  const calls = recordFetch(context, (call) => (call.path === `/v1/client/tenants/${ids.tenant}/orders/${ids.order}` ? placedOrder() : errorResponse(404, "GENERAL.NOT_FOUND", "Missing")));
+  const api = client();
+  const opened = await api.commerce.order.fromLink({
+    tenant_id: ids.tenant,
     id: ids.order,
     url: `https://shop.example.test/order/${ids.order}?lang=en#order_token=${orderToken}&tab=items`,
   });
@@ -121,23 +122,23 @@ test("order.fromLink reads the order with the link's token, keeps the token and 
   assert.equal(opened.url, `https://shop.example.test/order/${ids.order}?lang=en#tab=items`);
   assert.equal(calls[0].headers.get("x-arky-order-token"), orderToken);
   assert.equal(opened.order_token, orderToken);
-  assert.equal(client.eshop.order.retainedToken({ order_id: ids.order }), orderToken);
+  assert.equal(api.commerce.order.retainedToken({ tenant_id: ids.tenant, order_id: ids.order }), orderToken);
 
-  const again = await client.eshop.order.fromLink({ id: ids.order, url: `https://shop.example.test/order/${ids.order}` });
+  const again = await api.commerce.order.fromLink({ tenant_id: ids.tenant, id: ids.order, url: `https://shop.example.test/order/${ids.order}` });
   assert.equal(again.url, `https://shop.example.test/order/${ids.order}`);
   assert.equal(again.order_token, orderToken);
   assert.equal(calls[1].headers.get("x-arky-order-token"), orderToken);
 
-  await client.eshop.order.fromLink({ id: ids.order, url: `https://shop.example.test/order#order_token=${otherOrderToken}` });
-  assert.equal(client.eshop.order.retainedToken({ order_id: ids.order }), otherOrderToken);
+  await api.commerce.order.fromLink({ tenant_id: ids.tenant, id: ids.order, url: `https://shop.example.test/order#order_token=${otherOrderToken}` });
+  assert.equal(api.commerce.order.retainedToken({ tenant_id: ids.tenant, order_id: ids.order }), otherOrderToken);
 
-  await assert.rejects(client.eshop.order.fromLink({ id: ids.order, url: "https://shop.example.test/#order_token=nope" }), (error) => error.name === "ArkyError" && error.code === "invalid_link");
+  await assert.rejects(api.commerce.order.fromLink({ tenant_id: ids.tenant, id: ids.order, url: "https://shop.example.test/#order_token=nope" }), (error) => error.name === "ArkyError" && error.code === "invalid_link");
   await assert.rejects(
-    client.eshop.order.fromLink({ id: ids.order, url: `https://shop.example.test/#order_token=${orderToken}&order_token=${orderToken}` }),
+    api.commerce.order.fromLink({ tenant_id: ids.tenant, id: ids.order, url: `https://shop.example.test/#order_token=${orderToken}&order_token=${orderToken}` }),
     /invalid order token/,
   );
-  await assert.rejects(client.eshop.order.fromLink({ id: ids.otherOrder, url: `https://shop.example.test/#order_token=${orderToken}` }), /Missing/);
-  assert.equal(client.eshop.order.retainedToken({ order_id: ids.otherOrder }), null);
+  await assert.rejects(api.commerce.order.fromLink({ tenant_id: ids.tenant, id: ids.otherOrder, url: `https://shop.example.test/#order_token=${orderToken}` }), /Missing/);
+  assert.equal(api.commerce.order.retainedToken({ tenant_id: ids.tenant, order_id: ids.otherOrder }), null);
   assert.equal(calls.length, 4);
 });
 
@@ -183,15 +184,15 @@ test("content.load resolves block media in batches of 100 and reads blocks in th
     ],
   };
   const calls = recordFetch(context, (call) => {
-    if (call.path === "/v1/storefront/collections/by-key/website") return collection;
-    if (call.path === "/v1/storefront/media") return JSON.parse(call.query.ids).map(media);
+    if (call.path === `/v1/client/tenants/${ids.tenant}/collections/by-key/website`) return collection;
+    if (call.path === `/v1/client/tenants/${ids.tenant}/media`) return JSON.parse(call.query.ids).map(media);
     throw new Error(`Unexpected request ${call.path}`);
   });
   const store = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "it", sessionStorage: visitorStorage() });
   const site = await store.content.load({ collection: { key: "website" } }, { locale: "en" });
-  const mediaReads = calls.filter((call) => call.path === "/v1/storefront/media");
+  const mediaReads = calls.filter((call) => call.path === `/v1/client/tenants/${ids.tenant}/media`);
   assert.deepEqual(mediaReads.map((call) => JSON.parse(call.query.ids).length), [100, 50]);
-  assert.ok(calls.every((call) => call.headers.get("x-arky-locale") === "en"));
+  assert.ok(calls.every((call) => !call.headers.has("x-arky-locale")));
   assert.equal(site.record.key, "website");
   assert.equal(site.locale, "en");
   assert.equal(site.media("hero").id, mediaId(0));
@@ -209,45 +210,45 @@ test("content.load resolves block media in batches of 100 and reads blocks in th
 test("content.load and loadEntries never swallow a failed read", async (context) => {
   let failMedia = true;
   recordFetch(context, (call) => {
-    if (call.path === "/v1/storefront/entries") {
+    if (call.path === `/v1/client/tenants/${ids.tenant}/entries`) {
       return call.query.cursor
         ? { items: [{ id: ids.otherLine, key: "two", blocks: [], collection_id: ids.form, tenant_id: ids.tenant, created_at: 1, updated_at: 1 }], cursor: null }
         : { items: [{ id: ids.line, key: "one", blocks: [{ id: mediaId(1), key: "cover", type: "media", value: mediaId(1) }], collection_id: ids.form, tenant_id: ids.tenant, created_at: 1, updated_at: 1 }], cursor: "next" };
     }
-    if (call.path === "/v1/storefront/media") return failMedia ? errorResponse(503, "GENERAL.UNAVAILABLE", "Media is down") : JSON.parse(call.query.ids).map(media);
-    if (call.path === "/v1/storefront/collections/by-key/broken") return errorResponse(500, "GENERAL.INTERNAL", "Boom");
-    if (call.path === "/v1/storefront/entries/by-key/absent") return errorResponse(404, "ENTRY.NOT_FOUND", "Entry not found");
+    if (call.path === `/v1/client/tenants/${ids.tenant}/media`) return failMedia ? errorResponse(503, "GENERAL.UNAVAILABLE", "Media is down") : JSON.parse(call.query.ids).map(media);
+    if (call.path === `/v1/client/tenants/${ids.tenant}/collections/by-key/broken`) return errorResponse(500, "GENERAL.INTERNAL", "Boom");
+    if (call.path === `/v1/client/tenants/${ids.tenant}/entries/by-key/absent`) return errorResponse(404, "ENTRY.NOT_FOUND", "Entry not found");
     throw new Error(`Unexpected request ${call.path}`);
   });
-  const client = storefront();
-  await assert.rejects(client.content.load({ collection: { key: "broken" } }), /Boom/);
-  await assert.rejects(client.content.loadEntries({ collection_id: ids.form }), /Media is down/);
+  const api = client();
+  await assert.rejects(api.content.load({ tenant_id: ids.tenant, collection: { key: "broken" } }, { locale: "en" }), /Boom/);
+  await assert.rejects(api.content.loadEntries({ tenant_id: ids.tenant, collection_id: ids.form }, { locale: "en" }), /Media is down/);
   failMedia = false;
-  const first = await client.content.loadEntries({ collection_id: ids.form, limit: 1 });
+  const first = await api.content.loadEntries({ tenant_id: ids.tenant, collection_id: ids.form, limit: 1 }, { locale: "en" });
   assert.deepEqual(first.items.map((entry) => entry.record.key), ["one"]);
   assert.equal(first.items[0].media("cover").id, mediaId(1));
   assert.equal(first.cursor, "next");
-  const second = await client.content.loadEntries({ collection_id: ids.form, limit: 1, cursor: first.cursor });
+  const second = await api.content.loadEntries({ tenant_id: ids.tenant, collection_id: ids.form, limit: 1, cursor: first.cursor }, { locale: "en" });
   assert.deepEqual(second.items.map((entry) => entry.record.key), ["two"]);
   assert.equal(second.cursor, null);
-  await assert.rejects(client.content.load({ entry: { collection_id: ids.form, key: "absent" } }), { code: "ENTRY.NOT_FOUND", statusCode: 404 });
+  await assert.rejects(api.content.load({ tenant_id: ids.tenant, entry: { collection_id: ids.form, key: "absent" } }, { locale: "en" }), { code: "ENTRY.NOT_FOUND", statusCode: 404 });
 });
 
 test("content.loadEntries reads one page of entries and their media, never the whole collection", async (context) => {
   const calls = recordFetch(context, (call) => {
-    if (call.path === "/v1/storefront/entries") {
+    if (call.path === `/v1/client/tenants/${ids.tenant}/entries`) {
       const item = (index) => ({ id: `00000000-0000-4000-a000-${String(index).padStart(12, "0")}`, key: `entry-${index}`, blocks: [{ id: mediaId(index), key: "cover", type: "media", value: mediaId(index) }], collection_id: ids.form, tenant_id: ids.tenant, created_at: 1, updated_at: 1 });
       return { items: [item(1), item(2)], cursor: "page-2" };
     }
-    if (call.path === "/v1/storefront/media") return JSON.parse(call.query.ids).map(media);
+    if (call.path === `/v1/client/tenants/${ids.tenant}/media`) return JSON.parse(call.query.ids).map(media);
     throw new Error(`Unexpected request ${call.path}`);
   });
-  const page = await storefront().content.loadEntries({ collection_id: ids.form, limit: 2 });
+  const page = await client().content.loadEntries({ tenant_id: ids.tenant, collection_id: ids.form, limit: 2 }, { locale: "en" });
   assert.deepEqual(page.items.map((entry) => entry.record.key), ["entry-1", "entry-2"]);
   assert.equal(page.cursor, "page-2");
   assert.deepEqual(calls.map((call) => [call.path, call.query.limit ?? null, call.query.cursor ?? null]), [
-    ["/v1/storefront/entries", "2", null],
-    ["/v1/storefront/media", null, null],
+    [`/v1/client/tenants/${ids.tenant}/entries`, "2", null],
+    [`/v1/client/tenants/${ids.tenant}/media`, null, null],
   ]);
-  await assert.rejects(storefront().content.loadEntries({ collection_id: ids.form, cursor: "page-2" }), (error) => error.code === "answer_mismatch");
+  await assert.rejects(client().content.loadEntries({ tenant_id: ids.tenant, collection_id: ids.form, cursor: "page-2" }, { locale: "en" }), (error) => error.code === "answer_mismatch");
 });

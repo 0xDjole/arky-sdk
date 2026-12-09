@@ -159,7 +159,7 @@ export type FiscalReceiptWireContracts = [
   Assert<Equal<FiscalAgentClaim["buyer_present"], boolean>>,
 ];
 
-type ReceiptApi = Admin["eshop"]["order"]["fiscalReceipt"];
+type ReceiptApi = Admin["commerce"]["order"]["fiscalReceipt"];
 
 export type FiscalReceiptListContracts = [
   Assert<Equal<FindFiscalReceiptsParams, FindTenantFiscalReceiptsParams | FindFiscalReceiptsByOrdersParams>>,

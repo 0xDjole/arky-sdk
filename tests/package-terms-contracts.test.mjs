@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAdmin } from "../dist/admin.js";
-import { createStorefront } from "../dist/storefront.js";
+import { createClient } from "../dist/client.js";
 import {
   apiUrl,
   fixedIdFactories,
@@ -11,6 +11,8 @@ import {
   visitorStorage,
   visitorToken,
 } from "./helpers/arky-fixtures.mjs";
+
+const clientBase = `/v1/client/tenants/${storefrontIdentity.tenantId}`;
 
 const memberId = "0d4b8c62-3a75-4f0e-9a52-3e2bb2a3d5f1";
 const memberPackageId = "7e3a9c51-2b84-4d6f-a0c7-5e1d3b9f2a68";
@@ -37,7 +39,7 @@ test("staff own-terms review and acceptance retain quantity, each frozen product
     withdrawn: null,
   };
   const calls = recordFetch(context, () => result);
-  const api = createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop
+  const api = createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce
     .packageMember;
   const terms = {
     package: {
@@ -100,12 +102,13 @@ test("buyer own-terms sends only editable accepted fields and preserves the exac
     withdrawn: null,
   };
   const calls = recordFetch(context, () => result);
-  const api = createStorefront(storefrontIdentity, {
+  const api = createClient({
     apiUrl,
     sessionStorage: visitorStorage(),
     ...fixedIdFactories,
-  }).eshop.packageMember;
+  }).commerce.packageMember;
   const input = {
+    tenant_id: storefrontIdentity.tenantId,
     id: memberId,
     expected_updated_at: version,
     quantity: 3,
@@ -116,7 +119,7 @@ test("buyer own-terms sends only editable accepted fields and preserves the exac
     reason: "Change the chosen product",
   };
   const before = structuredClone(input);
-  const { id: _id, ...body } = input;
+  const { tenant_id: _tenant, id: _id, ...body } = input;
   for (const [method, route] of [
     ["reviewTerms", "review-terms"],
     ["changeTerms", "change-terms"],
@@ -124,7 +127,7 @@ test("buyer own-terms sends only editable accepted fields and preserves the exac
     assert.deepEqual(await api[method](input), result);
     assert.equal(
       calls.at(-1).path,
-      `/v1/storefront/package-members/${memberId}/${route}`,
+      `${clientBase}/package-members/${memberId}/${route}`,
     );
     assert.deepEqual(calls.at(-1).body, body);
     assert.equal(
@@ -148,15 +151,15 @@ test("buyer current terms reads the canonical member response with authenticatio
     head_terms_id: null,
   };
   const calls = recordFetch(context, () => result);
-  const api = createStorefront(storefrontIdentity, {
+  const api = createClient({
     apiUrl,
     sessionStorage: visitorStorage(),
     ...fixedIdFactories,
-  }).eshop.packageMember;
-  assert.deepEqual(await api.getCurrent({ id: memberId }), result);
+  }).commerce.packageMember;
+  assert.deepEqual(await api.getCurrent({ tenant_id: storefrontIdentity.tenantId, id: memberId }), result);
   assert.equal(
     calls[0].path,
-    `/v1/storefront/package-members/${memberId}/current`,
+    `${clientBase}/package-members/${memberId}/current`,
   );
   assert.equal(calls[0].method, "GET");
   assert.equal(calls[0].headers.get("authorization"), `Bearer ${visitorToken}`);
@@ -186,40 +189,46 @@ test("sale and accepted Product choices keep exact package and current member te
     ],
   };
   const calls = recordFetch(context, () => result);
-  const api = createStorefront(storefrontIdentity, {
+  const api = createClient({
     apiUrl,
     sessionStorage: visitorStorage(),
     ...fixedIdFactories,
   });
   const sale = {
+    tenant_id: storefrontIdentity.tenantId,
+    sales_channel_id: storefrontIdentity.salesChannelId,
+    market_id: ids.market,
     id: memberPackageId,
     package_item_id: item,
     package_id: ids.package,
     quantity: 3,
   };
   const member = {
+    tenant_id: storefrontIdentity.tenantId,
     id: memberId,
     package_item_id: item,
     expected_updated_at: version,
     terms_id: termsId,
   };
   const before = structuredClone({ sale, member });
-  assert.deepEqual(await api.eshop.package.getProductChoices(sale), result);
+  assert.deepEqual(await api.commerce.package.getProductChoices(sale), result);
   assert.equal(
     calls[0].path,
-    `/v1/storefront/packages/${memberPackageId}/product-choices/${item}`,
+    `${clientBase}/packages/${memberPackageId}/product-choices/${item}`,
   );
   assert.deepEqual(calls[0].query, {
+    sales_channel_id: storefrontIdentity.salesChannelId,
+    market_id: ids.market,
     package_id: ids.package,
     quantity: "3",
   });
   assert.deepEqual(
-    await api.eshop.packageMember.getProductChoices(member),
+    await api.commerce.packageMember.getProductChoices(member),
     result,
   );
   assert.equal(
     calls[1].path,
-    `/v1/storefront/package-members/${memberId}/product-choices/${item}`,
+    `${clientBase}/package-members/${memberId}/product-choices/${item}`,
   );
   assert.deepEqual(calls[1].query, {
     expected_updated_at: String(version),
@@ -262,12 +271,13 @@ test("member delivery options preserve proposed terms and exact authenticated ve
     offers: [],
   };
   const calls = recordFetch(context, () => result);
-  const api = createStorefront(storefrontIdentity, {
+  const api = createClient({
     apiUrl,
     sessionStorage: visitorStorage(),
     ...fixedIdFactories,
-  }).eshop.packageMember;
+  }).commerce.packageMember;
   const input = {
+    tenant_id: storefrontIdentity.tenantId,
     id: memberId,
     expected_updated_at: version,
     terms_id,
@@ -281,10 +291,10 @@ test("member delivery options preserve proposed terms and exact authenticated ve
   };
   const before = structuredClone(input);
   assert.deepEqual(await api.getDeliveryOptions(input), result);
-  const { id: _id, delivery_id: _delivery, ...body } = input;
+  const { tenant_id: _tenant, id: _id, delivery_id: _delivery, ...body } = input;
   assert.equal(
     calls[0].path,
-    `/v1/storefront/package-members/${memberId}/delivery-options/${delivery_id}`,
+    `${clientBase}/package-members/${memberId}/delivery-options/${delivery_id}`,
   );
   assert.equal(calls[0].method, "POST");
   assert.equal(calls[0].headers.get("authorization"), `Bearer ${visitorToken}`);
@@ -340,12 +350,13 @@ test("a switch's new delivery lists its rates through the switch delivery option
     ],
   };
   const calls = recordFetch(context, () => result);
-  const api = createStorefront(storefrontIdentity, {
+  const api = createClient({
     apiUrl,
     sessionStorage: visitorStorage(),
     ...fixedIdFactories,
-  }).eshop.packageMember;
+  }).commerce.packageMember;
   const input = {
+    tenant_id: storefrontIdentity.tenantId,
     id: memberId,
     delivery_id,
     expected_updated_at: version,
@@ -358,10 +369,10 @@ test("a switch's new delivery lists its rates through the switch delivery option
   };
   const before = structuredClone(input);
   assert.deepEqual(await api.getSwitchDeliveryOptions(input), result);
-  const { id: _id, delivery_id: _delivery, ...body } = input;
+  const { tenant_id: _tenant, id: _id, delivery_id: _delivery, ...body } = input;
   assert.equal(
     calls[0].path,
-    `/v1/storefront/package-members/${memberId}/switch-delivery-options/${delivery_id}`,
+    `${clientBase}/package-members/${memberId}/switch-delivery-options/${delivery_id}`,
   );
   assert.equal(calls[0].method, "POST");
   assert.equal(calls[0].headers.get("authorization"), `Bearer ${visitorToken}`);
@@ -373,7 +384,7 @@ test("a switch's new delivery lists its rates through the switch delivery option
   const chosen = { ...asked, shipping_method_id: offer.shipping_method_id, base_fee: offer.base_fee };
   const { terms_id: _terms, language: _language, delivery_id: _asked, ...move } = input;
   await api.reviewSwitch({ ...move, deliveries: [chosen], reason: "Add the print edition" });
-  assert.equal(calls[1].path, `/v1/storefront/package-members/${memberId}/review-switch`);
+  assert.equal(calls[1].path, `${clientBase}/package-members/${memberId}/review-switch`);
   assert.deepEqual(calls[1].body, {
     expected_updated_at: version,
     to_package_id: printPackageId,

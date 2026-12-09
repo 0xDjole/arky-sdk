@@ -2,12 +2,12 @@ import type { RequestOptions } from "../types/httpClient";
 import type { Block } from "../types/block";
 import type { PaginatedResponse } from "../types/common";
 import type {
-  StorefrontCollection,
-  StorefrontEntry,
+  ClientCollection,
+  ClientEntry,
   Media,
-  StorefrontFindEntriesParams,
-  StorefrontFindEntryBySlugParams,
-  StorefrontGetEntryByKeyParams,
+  ClientFindEntriesParams,
+  ClientFindEntryBySlugParams,
+  ClientGetEntryByKeyParams,
 } from "../types/content";
 import type {
   ContentBlocks,
@@ -21,11 +21,11 @@ import { ArkyError } from "../types/apiError";
 import { collectBlockReferences, selectLocalizedText } from "../utils/blocks";
 
 export interface ContentReads {
-  getCollection(params: LoadContentCollectionParams, options?: RequestOptions): Promise<StorefrontCollection>;
-  getEntry(params: { id: string }, options?: RequestOptions): Promise<StorefrontEntry>;
-  getEntryByKey(params: StorefrontGetEntryByKeyParams, options?: RequestOptions): Promise<StorefrontEntry>;
-  getEntryBySlug(params: StorefrontFindEntryBySlugParams, options?: RequestOptions): Promise<StorefrontEntry>;
-  findEntries(params: StorefrontFindEntriesParams, options?: RequestOptions): Promise<PaginatedResponse<StorefrontEntry>>;
+  getCollection(params: LoadContentCollectionParams, options?: RequestOptions): Promise<ClientCollection>;
+  getEntry(params: { id: string }, options?: RequestOptions): Promise<ClientEntry>;
+  getEntryByKey(params: Omit<ClientGetEntryByKeyParams, "tenant_id">, options?: RequestOptions): Promise<ClientEntry>;
+  getEntryBySlug(params: Omit<ClientFindEntryBySlugParams, "tenant_id">, options?: RequestOptions): Promise<ClientEntry>;
+  findEntries(params: ClientFindEntriesParams extends infer E ? (E extends unknown ? Omit<E, "tenant_id"> : never) : never, options?: RequestOptions): Promise<PaginatedResponse<ClientEntry>>;
   findMedia(params: { ids: string[] }, options?: RequestOptions): Promise<Media[]>;
 }
 
@@ -77,11 +77,11 @@ async function readMedia(
   return media;
 }
 
-function loaded<T extends StorefrontCollection | StorefrontEntry>(record: T, locale: string, mediaById: Readonly<Record<string, Media>>): LoadedContent<T> {
+function loaded<T extends ClientCollection | ClientEntry>(record: T, locale: string, mediaById: Readonly<Record<string, Media>>): LoadedContent<T> {
   return { ...contentBlocks(record.blocks, locale, mediaById), record, media_by_id: mediaById };
 }
 
-async function readEntry(reads: ContentReads, params: LoadContentEntryParams, options?: RequestOptions): Promise<StorefrontEntry> {
+async function readEntry(reads: ContentReads, params: LoadContentEntryParams, options?: RequestOptions): Promise<ClientEntry> {
   if ("id" in params) return reads.getEntry({ id: params.id }, options);
   if ("slug" in params) return reads.getEntryBySlug({ collection_id: params.collection_id, slug: params.slug }, options);
   return reads.getEntryByKey({ collection_id: params.collection_id, key: params.key }, options);
@@ -92,7 +92,7 @@ export async function loadContent(
   params: LoadContentParams,
   locale: string,
   options?: RequestOptions,
-): Promise<LoadedContent<StorefrontCollection> | LoadedContent<StorefrontEntry>> {
+): Promise<LoadedContent<ClientCollection> | LoadedContent<ClientEntry>> {
   if ("collection" in params) {
     const collection = await reads.getCollection(params.collection, options);
     return loaded(collection, locale, await readMedia(reads, [collection], options));
@@ -103,10 +103,10 @@ export async function loadContent(
 
 export async function loadContentEntries(
   reads: ContentReads,
-  params: LoadContentEntriesParams,
+  params: Omit<LoadContentEntriesParams, "tenant_id">,
   locale: string,
   options?: RequestOptions,
-): Promise<PaginatedResponse<LoadedContent<StorefrontEntry>>> {
+): Promise<PaginatedResponse<LoadedContent<ClientEntry>>> {
   const page = await reads.findEntries(params, options);
   if (!page || !Array.isArray(page.items)) throw new ArkyError("answer_mismatch", "The entry read did not answer a page");
   if (params.cursor && page.cursor === params.cursor) throw new ArkyError("answer_mismatch", "The entry page cursor did not advance");

@@ -9,17 +9,23 @@ export interface ApiConfig {
   authStorage: AuthStorage;
 }
 
-export interface StorefrontApiConfig {
+export interface ClientApiConfig {
   httpClient: HttpClient;
   ownHttpClient: HttpClient;
   publicHttpClient: HttpClient;
   apiUrl: string;
-  tenantId: string;
-  salesChannelId: string;
   authStorage: AuthStorage;
+  actAs?: () => string | null;
+  refreshAuth?: (context: {
+    hadAuthorization: boolean;
+    authorizationToken: string | null;
+    path: string;
+    response: { status: number; data: unknown };
+  }) => Promise<boolean>;
+  onRefused?: (error: import("../types/apiError").ArkyApiError) => void;
 }
 
-export interface StorefrontFlowContext {
+export interface ClientFlowContext {
   appId(label: string): string;
   appOrderToken(): string;
   pendingKey(flow: string, target: string): string;

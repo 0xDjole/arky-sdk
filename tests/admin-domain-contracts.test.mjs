@@ -32,8 +32,8 @@ test('removed Tenant feature APIs are absent and Tenant code login names its Ten
   for (const removed of ['adminDomain', 'branding', 'commerce', 'userWorkspace', 'marketZone', 'marketPaymentOption', 'paymentTerms']) {
     assert.equal(removed in admin.tenant, false, removed);
   }
-  const pending = await admin.auth.requestCode({ scope: { type: 'tenant', tenant_id: TENANT_ID }, session_id: SESSION_ID, channel: { type: 'email', email: 'invited@example.test', language: 'en' } });
-  const session = await admin.auth.verify({ scope: { type: 'tenant', tenant_id: TENANT_ID }, session_id: pending.session_id, code: '123456' });
+  const pending = await admin.auth.requestCode({ tenant_id: TENANT_ID, session_id: SESSION_ID, channel: { type: 'email', email: 'invited@example.test', language: 'en' } });
+  const session = await admin.auth.verify({ tenant_id: TENANT_ID, session_id: pending.session_id, code: '123456' });
   assert.equal(session.type, 'signed_in');
   assert.deepEqual(admin.session, { id: SESSION_ID, identity_id: IDENTITY_ID, signed_in_with: { type: 'email', email: 'invited@example.test' } });
   assert.deepEqual(calls, [
@@ -41,7 +41,7 @@ test('removed Tenant feature APIs are absent and Tenant code login names its Ten
     { path: `/v1/tenants/${TENANT_ID}/auth/verify`, method: 'POST', body: { session_id: SESSION_ID, code: '123456' } },
   ]);
   for (const tenantId of ['', 'tenant/one', TENANT_ID.toUpperCase()]) {
-    await assert.rejects(() => admin.auth.requestCode({ scope: { type: 'tenant', tenant_id: tenantId }, session_id: SESSION_ID, channel: { type: 'email', email: 'invited@example.test', language: 'en' } }), TypeError);
+    await assert.rejects(() => admin.auth.requestCode({ tenant_id: tenantId, session_id: SESSION_ID, channel: { type: 'email', email: 'invited@example.test', language: 'en' } }), TypeError);
   }
   assert.equal(calls.length, 2);
 });
@@ -68,7 +68,7 @@ test('retained Sessions keep their exact credentials through refresh and a malfo
   };
   const storageKey = 'arky_admin_session:https://api.example.test';
   const admin = createAdmin({ apiUrl: 'https://api.example.test' });
-  await admin.auth.verify({ scope: { type: 'tenant', tenant_id: TENANT_ID }, session_id: SESSION_ID, code: '123456' });
+  await admin.auth.verify({ tenant_id: TENANT_ID, session_id: SESSION_ID, code: '123456' });
   assert.deepEqual(admin.session, { id: SESSION_ID, identity_id: IDENTITY_ID, signed_in_with: undefined });
   assert.deepEqual(JSON.parse(storage.getItem(storageKey)), {
     id: SESSION_ID, identity_id: IDENTITY_ID, access_token: 'access-1', refresh_token: 'refresh-1',
@@ -196,10 +196,10 @@ test('a rejected refresh cannot clear a different member login completed while i
     return Response.json({ type: 'signed_in', token: issued(now, verifies, verifies === 1 ? SESSION_ID : OTHER_SESSION_ID) });
   });
   const admin = createAdmin({ apiUrl: 'https://api.refresh-race.test' });
-  await admin.auth.verify({ scope: { type: 'tenant', tenant_id: TENANT_ID }, session_id: SESSION_ID, code: '123456' });
+  await admin.auth.verify({ tenant_id: TENANT_ID, session_id: SESSION_ID, code: '123456' });
   const refresh = assert.rejects(admin.auth.refresh({ refresh_token: 'refresh-1' }));
   await started;
-  await admin.auth.verify({ scope: { type: 'tenant', tenant_id: TENANT_ID }, session_id: OTHER_SESSION_ID, code: '654321' });
+  await admin.auth.verify({ tenant_id: TENANT_ID, session_id: OTHER_SESSION_ID, code: '654321' });
   refuseRefresh(Response.json({ message: 'Unauthorized', error: 'GENERAL.UNAUTHORIZED', status_code: 403 }, { status: 403 }));
   await refresh;
   assert.equal(admin.session.id, OTHER_SESSION_ID);
@@ -435,9 +435,8 @@ test('an Admin client on a phone, with neither Web Locks nor a document, keeps i
   const admin = createAdmin({ apiUrl: 'https://api.example.test' });
   const seen = [];
   admin.onAuthStateChanged((session) => seen.push(session));
-  const scope = { type: 'tenant', tenant_id: TENANT_ID };
-  await admin.auth.requestCode({ scope, session_id: SESSION_ID, channel: { type: 'email', email: 'doctor@example.test', language: 'bs' } });
-  await admin.auth.verify({ scope, session_id: SESSION_ID, code: '123456' });
+  await admin.auth.requestCode({ tenant_id: TENANT_ID, session_id: SESSION_ID, channel: { type: 'email', email: 'doctor@example.test', language: 'bs' } });
+  await admin.auth.verify({ tenant_id: TENANT_ID, session_id: SESSION_ID, code: '123456' });
   await Promise.all([admin.tenant.find({ limit: 10 }), admin.tenant.find({ limit: 10 })]);
   assert.equal(calls.filter((call) => call.path === '/v1/auth/refresh').length, 1);
   assert.deepEqual(
@@ -449,7 +448,7 @@ test('an Admin client on a phone, with neither Web Locks nor a document, keeps i
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(seen.at(-1), { id: SESSION_ID, identity_id: IDENTITY_ID, signed_in_with: { type: 'email', email: 'doctor@example.test' } });
   ended = true;
-  await assert.rejects(admin.tenant.find({ limit: 10 }), (error) => error.name === 'ArkyError' && error.code === 'refresh_failed');
+  await assert.rejects(admin.tenant.find({ limit: 10 }), (error) => error.name === 'ApiError' && error.statusCode === 401 && error.code === 'GENERAL.UNAUTHENTICATED');
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(admin.session, null);
   assert.equal(seen.at(-1), null);
@@ -468,8 +467,8 @@ test('getAccessToken answers the member token, the signed-in session access toke
   assert.equal(createAdmin({ apiUrl: 'https://api.example.test', apiToken: token }).getAccessToken(), token);
   const admin = createAdmin({ apiUrl: 'https://api.example.test' });
   assert.equal(admin.getAccessToken(), null);
-  const pending = await admin.auth.requestCode({ scope: { type: 'tenant', tenant_id: TENANT_ID }, session_id: SESSION_ID, channel: { type: 'email', email: 'invited@example.test', language: 'en' } });
-  await admin.auth.verify({ scope: { type: 'tenant', tenant_id: TENANT_ID }, session_id: pending.session_id, code: '123456' });
+  const pending = await admin.auth.requestCode({ tenant_id: TENANT_ID, session_id: SESSION_ID, channel: { type: 'email', email: 'invited@example.test', language: 'en' } });
+  await admin.auth.verify({ tenant_id: TENANT_ID, session_id: pending.session_id, code: '123456' });
   assert.equal(admin.getAccessToken(), 'access-1');
 });
 

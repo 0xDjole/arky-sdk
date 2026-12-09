@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ArkyApiError, ArkyNetworkError, createAdmin, createFiscalDeviceAgent } from "../dist/admin.js";
-import { createStorefront } from "../dist/storefront.js";
+import { createClient } from "../dist/client.js";
 import { apiUrl as storefrontApiUrl, errorResponse, factoryOrderToken, fixedIdFactories, ids, recordFetch, storefrontIdentity, visitorStorage } from "./helpers/arky-fixtures.mjs";
 
 const tenantId = "4f2a9c61-7e3b-4d85-a0c9-1b6e8d3f5a27";
@@ -127,7 +127,7 @@ test("fiscal receipts are listed for several Orders or the open ones, read, copi
     if (call.path.endsWith("/correction")) return [receipt(), receipt()];
     return receipt();
   });
-  const api = admin().eshop.order.fiscalReceipt;
+  const api = admin().commerce.order.fiscalReceipt;
   assert.deepEqual(await api.find({ tenant_id: tenantId, order_ids: [ids.order, ids.otherOrder] }), { items: [receipt()], cursor: null });
   await api.find({ tenant_id: tenantId, open: true, limit: 50, cursor: "next" });
   assert.deepEqual(await api.get({ tenant_id: tenantId, fiscal_receipt_id: receiptId }), receipt());
@@ -160,7 +160,7 @@ test("fiscal receipts are listed for several Orders or the open ones, read, copi
 
 test("the receipts an order owes now are issued on the order's issue route, naming only the desk device", async (context) => {
   const calls = recordFetch(context, () => [receipt()]);
-  const api = admin().eshop.order.fiscalReceipt;
+  const api = admin().commerce.order.fiscalReceipt;
   assert.deepEqual(await api.issue({ tenant_id: tenantId, order_id: ids.order, fiscal_device_id: deviceId }), [receipt()]);
   await api.issue({ tenant_id: tenantId, order_id: "order/a", fiscal_device_id: deviceId });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
@@ -288,7 +288,7 @@ test("a Croatian receipt is read with what it froze when it was made: the seller
   const business = croatian(receiptId, { type: "business", oib: "98765432106" }, "Ana Kovač", "card");
   const consumer = croatian(copyId, { type: "consumer" }, "Online", "other");
   const calls = recordFetch(context, (call) => (call.method === "GET" && call.path.endsWith("/fiscal-receipts") ? { items: [consumer, business], cursor: null } : business));
-  const api = admin().eshop.order.fiscalReceipt;
+  const api = admin().commerce.order.fiscalReceipt;
   const read = await api.get({ tenant_id: tenantId, fiscal_receipt_id: receiptId });
   assert.deepEqual(read, business);
   assert.deepEqual([read.document.seller, read.document.cashier, read.document.payment_method, read.document.buyer], [seller, "Ana Kovač", "card", { type: "business", oib: "98765432106" }]);
@@ -306,22 +306,22 @@ test("a buyer's order carries its fiscal receipts as light copies, oldest first,
     { id: correctionId, type: "final", document: { type: "tax_core", state: { type: "requested" } }, created_at: 5 },
   ];
   const order = { id: ids.order, number: "1001", tenant_id: ids.tenant, invoices: [], receipts, credits: [], created_at: 1, updated_at: 5 };
-  const calls = recordFetch(context, (call) => (call.path === "/v1/storefront/orders" ? { items: [order], cursor: null } : order));
-  const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl: storefrontApiUrl, sessionStorage: visitorStorage() });
-  const read = await storefront.eshop.order.get({ id: ids.order }, { order_token: factoryOrderToken });
+  const calls = recordFetch(context, (call) => (call.path.endsWith("/orders") ? { items: [order], cursor: null } : order));
+  const client = createClient({ ...fixedIdFactories, apiUrl: storefrontApiUrl, sessionStorage: visitorStorage() });
+  const read = await client.commerce.order.get({ tenant_id: storefrontIdentity.tenantId, id: ids.order }, { order_token: factoryOrderToken });
   assert.deepEqual(read, order);
   assert.deepEqual(read.receipts.map((copy) => [copy.type, copy.document.type, copy.document.state.type]), [
     ["advance", "tax_core", "done"],
     ["advance_settle", "tax_core", "done_on_other_device"],
     ["final", "tax_core", "requested"],
   ]);
-  assert.deepEqual((await storefront.eshop.order.find()).items[0].receipts, receipts);
+  assert.deepEqual((await client.commerce.order.find({ tenant_id: storefrontIdentity.tenantId })).items[0].receipts, receipts);
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
-    ["GET", `/v1/storefront/orders/${ids.order}`],
-    ["GET", "/v1/storefront/orders"],
+    ["GET", `/v1/client/tenants/${storefrontIdentity.tenantId}/orders/${ids.order}`],
+    ["GET", `/v1/client/tenants/${storefrontIdentity.tenantId}/orders`],
   ]);
   assert.equal(calls[0].headers.get("x-arky-order-token"), factoryOrderToken);
-  for (const call of calls) assert.equal(call.headers.get("x-arky-tenant-id"), storefrontIdentity.tenantId);
+  for (const call of calls) assert.equal(call.headers.get("x-arky-tenant-id"), null);
 });
 
 test("a restore holds a device until the owner releases it: the held device reads held_after_restore, is listed by that status and is released by version", async (context) => {
@@ -379,7 +379,7 @@ test("an advance receipt is read with the chain its first advance recorded: the 
   const visit = advance(receiptId, { type: "target", target: { type: "booking", line_item_id: ids.line } });
   const goods = advance(copyId, { type: "goods" });
   const calls = recordFetch(context, (call) => (call.method === "GET" && call.path.endsWith("/fiscal-receipts") ? { items: [visit, goods], cursor: null } : visit));
-  const api = admin().eshop.order.fiscalReceipt;
+  const api = admin().commerce.order.fiscalReceipt;
   assert.deepEqual((await api.get({ tenant_id: tenantId, fiscal_receipt_id: receiptId })).type.chain, { type: "target", target: { type: "booking", line_item_id: ids.line } });
   const page = await api.find({ tenant_id: tenantId, order_ids: [ids.order] });
   assert.deepEqual(page.items.map((item) => [item.type.type, item.type.chain, item.print]), [
@@ -406,7 +406,7 @@ test("hand-path receipts read in the states Arky answers: TaxCore done on anothe
   const taxcore = receipt({ type: "done_on_other_device", invoice_number: "AB12CD34-AB12CD34-17", issued_at: 5, actor });
   const answers = [taxcore, ...states.map(printer)];
   const calls = recordFetch(context, () => answers.shift());
-  const api = admin().eshop.order.fiscalReceipt;
+  const api = admin().commerce.order.fiscalReceipt;
   assert.deepEqual((await api.get({ tenant_id: tenantId, fiscal_receipt_id: receiptId })).document.state, { type: "done_on_other_device", invoice_number: "AB12CD34-AB12CD34-17", issued_at: 5, actor });
   const read = [];
   for (let index = 0; index < states.length; index++) read.push((await api.get({ tenant_id: tenantId, fiscal_receipt_id: receiptId })).document.state);
@@ -420,7 +420,7 @@ test("a settle on the other hand path ends with HAND_PATH_MISMATCH, and a held d
     errorResponse(409, "FISCAL_RECEIPT.DEVICE_HELD", "The fiscal device is held after a restore until the owner releases it"),
   ];
   const calls = recordFetch(context, () => answers.shift());
-  await assert.rejects(admin().eshop.order.fiscalReceipt.settle({ tenant_id: tenantId, fiscal_receipt_id: receiptId, outcome: { type: "issued_on_other_device", number: "BLOCK-17", issued_at: 5 } }), (error) => error instanceof ArkyApiError && error.statusCode === 409 && error.code === "FISCAL_RECEIPT.HAND_PATH_MISMATCH");
+  await assert.rejects(admin().commerce.order.fiscalReceipt.settle({ tenant_id: tenantId, fiscal_receipt_id: receiptId, outcome: { type: "issued_on_other_device", number: "BLOCK-17", issued_at: 5 } }), (error) => error instanceof ArkyApiError && error.statusCode === 409 && error.code === "FISCAL_RECEIPT.HAND_PATH_MISMATCH");
   const agent = createFiscalDeviceAgent({ apiUrl, tenantId, token: deviceToken });
   await assert.rejects(agent.claim({ fiscal_receipt_id: receiptId }), (error) => error instanceof ArkyApiError && error.statusCode === 409 && error.code === "FISCAL_RECEIPT.DEVICE_HELD");
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
@@ -510,8 +510,8 @@ test("a buyer's order carries the hand-path receipt copies a printer and TaxCore
   ];
   const order = { id: ids.order, number: "1001", tenant_id: ids.tenant, invoices: [], receipts, credits: [], created_at: 1, updated_at: 6 };
   recordFetch(context, () => order);
-  const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl: storefrontApiUrl, sessionStorage: visitorStorage() });
-  const read = await storefront.eshop.order.get({ id: ids.order }, { order_token: factoryOrderToken });
+  const client = createClient({ ...fixedIdFactories, apiUrl: storefrontApiUrl, sessionStorage: visitorStorage() });
+  const read = await client.commerce.order.get({ tenant_id: storefrontIdentity.tenantId, id: ids.order }, { order_token: factoryOrderToken });
   assert.deepEqual(read.receipts, receipts);
   assert.deepEqual(read.receipts.map((copy) => copy.document.state.type), ["written_by_hand", "done_after_hand", "done_on_other_device", "done_on_other_device"]);
 });
@@ -521,7 +521,7 @@ test("a Croatian receipt past its clearance deadline is delivered once more by h
   const receiptId = "3e5a7c9b-1d2f-4b6a-8c0e-2f4a6c8e0b1d";
   const receipt = { id: receiptId, status: { type: "done" } };
   const calls = recordFetch(context, () => receipt);
-  assert.deepEqual(await admin().eshop.order.fiscalReceipt.deliver({ tenant_id: tenantId, fiscal_receipt_id: receiptId }), receipt);
+  assert.deepEqual(await admin().commerce.order.fiscalReceipt.deliver({ tenant_id: tenantId, fiscal_receipt_id: receiptId }), receipt);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${tenantId}/fiscal-receipts/${receiptId}/deliver`, {}],
   ]);
@@ -535,7 +535,7 @@ test("the tenant's receipts are listed within a creation-time range, never by th
     if (call.path.endsWith("/issue")) return [done];
     return triesEnded;
   });
-  const api = admin().eshop.order.fiscalReceipt;
+  const api = admin().commerce.order.fiscalReceipt;
   const page = await api.find({ tenant_id: tenantId, created_at_from: 1, created_at_to: 5, limit: 2 });
   assert.deepEqual(page.items.map((item) => item.deliverable), [true, false]);
   await api.find({ tenant_id: tenantId, open: true, created_at_from: 1 });

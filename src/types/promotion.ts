@@ -82,13 +82,14 @@ export interface Promotion {
 
 export type PromotionWebhookPayload = Omit<Promotion, "uses">;
 
-export interface StorefrontPromotion {
+export interface ClientPromotion {
   id: string;
   key: string;
   blocks: Block[];
 }
 
-export interface GetStorefrontPromotionParams {
+export interface GetClientPromotionParams {
+  tenant_id: string;
   id: string;
 }
 

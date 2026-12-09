@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAdmin } from "../dist/admin.js";
-import { createStorefront } from "../dist/storefront.js";
+import { createClient } from "../dist/client.js";
 import {
   tenantAccessCovers,
   tenantAccessHolds,
@@ -19,7 +19,7 @@ const identityId = "a35bc883-e98c-4fa9-94a2-8cbb7c3ac755";
 const roleId = "5b7e2c94-1d38-4f60-a9e5-3c8d0f2b6a17";
 const locationA = "0d4f8b26-7a13-4c95-b2e8-6f1a3d9c5e70";
 const locationB = "9e3a6c10-4b27-4d8f-a5c1-2e7b9d0f3a64";
-const assistantId = "7d1b3f59-6a24-4c8e-9b07-5e3a1c9d2f48";
+const agentId = "7d1b3f59-6a24-4c8e-9b07-5e3a1c9d2f48";
 const roleAccess = (role_id, permissions) => ({ role_id, tenant_id: tenantId, source: { type: "identity_roles" }, permissions });
 const accessOf = (...permissions) => ({ owner: false, roles: [roleAccess(roleId, permissions)] });
 const atBranches = (ids) => [{ type: "at_locations", tenant_location_ids: ids }];
@@ -149,29 +149,29 @@ test("a Standard tenant reads the roles its Network tenant shares with it, a pag
   assert.equal("networkRole" in admin.tenant, false);
 });
 
-test("an assistant's identity roles name the assistant and its roles, and are listed, read, re-roled and deleted with their version", async (context) => {
+test("an agent's identity roles name the agent and its roles, and are listed, read, re-roled and deleted with their version", async (context) => {
   const membershipId = "4c8e0a26-9b13-4f57-a2d9-6e1b3c5d7f80";
-  const membership = { id: membershipId, tenant_id: tenantId, assistant_id: assistantId, role_ids: [roleId], created_at: 1, updated_at: 2 };
+  const membership = { id: membershipId, tenant_id: tenantId, agent_id: agentId, role_ids: [roleId], created_at: 1, updated_at: 2 };
   const calls = recordFetch(context, (call) => call.method === "DELETE"
     ? { deleted: true }
-    : call.method === "GET" && call.path.endsWith("/assistant-identity-roles") ? { items: [membership], cursor: null } : membership);
+    : call.method === "GET" && call.path.endsWith("/agent-identity-roles") ? { items: [membership], cursor: null } : membership);
   const admin = createAdmin({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  const memberships = admin.tenant.assistantIdentityRoles;
-  assert.deepEqual(await memberships.create({ tenant_id: tenantId, id: membershipId, assistant_id: assistantId, role_ids: [roleId] }), membership);
-  assert.deepEqual(await memberships.find({ tenant_id: tenantId, assistant_id: assistantId, limit: 1 }), { items: [membership], cursor: null });
+  const memberships = admin.tenant.agentIdentityRoles;
+  assert.deepEqual(await memberships.create({ tenant_id: tenantId, id: membershipId, agent_id: agentId, role_ids: [roleId] }), membership);
+  assert.deepEqual(await memberships.find({ tenant_id: tenantId, agent_id: agentId, limit: 1 }), { items: [membership], cursor: null });
   assert.deepEqual(await memberships.get({ tenant_id: tenantId, id: membershipId }), membership);
   assert.deepEqual(await memberships.update({ tenant_id: tenantId, id: membershipId, expected_updated_at: 2, role_ids: [] }), membership);
   assert.deepEqual(await memberships.delete({ tenant_id: tenantId, id: membershipId, expected_updated_at: 3 }), { deleted: true });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `/v1/tenants/${tenantId}/assistant-identity-roles`, {}, { id: membershipId, assistant_id: assistantId, role_ids: [roleId] }],
-    ["GET", `/v1/tenants/${tenantId}/assistant-identity-roles`, { assistant_id: assistantId, limit: "1" }, null],
-    ["GET", `/v1/tenants/${tenantId}/assistant-identity-roles/${membershipId}`, {}, null],
-    ["PUT", `/v1/tenants/${tenantId}/assistant-identity-roles/${membershipId}`, {}, { expected_updated_at: 2, role_ids: [] }],
-    ["DELETE", `/v1/tenants/${tenantId}/assistant-identity-roles/${membershipId}`, { expected_updated_at: "3" }, null],
+    ["POST", `/v1/tenants/${tenantId}/agent-identity-roles`, {}, { id: membershipId, agent_id: agentId, role_ids: [roleId] }],
+    ["GET", `/v1/tenants/${tenantId}/agent-identity-roles`, { agent_id: agentId, limit: "1" }, null],
+    ["GET", `/v1/tenants/${tenantId}/agent-identity-roles/${membershipId}`, {}, null],
+    ["PUT", `/v1/tenants/${tenantId}/agent-identity-roles/${membershipId}`, {}, { expected_updated_at: 2, role_ids: [] }],
+    ["DELETE", `/v1/tenants/${tenantId}/agent-identity-roles/${membershipId}`, { expected_updated_at: "3" }, null],
   ]);
-  await assert.rejects(async () => memberships.create({ tenant_id: tenantId, id: "front-desk", assistant_id: assistantId, role_ids: [] }), {
+  await assert.rejects(async () => memberships.create({ tenant_id: tenantId, id: "front-desk", agent_id: agentId, role_ids: [] }), {
     name: "TypeError",
-    message: "The assistant identity roles id must be a canonical UUID v4 picked by the app",
+    message: "The agent identity roles id must be a canonical UUID v4 picked by the app",
   });
   assert.equal(calls.length, 5);
 });
@@ -196,7 +196,7 @@ test("a tenant has no owner transfer, and members are paused and resumed by stat
   await assert.rejects(async () => admin.tenant.identityRoles.changeStatus({ tenant_id: tenantId, id: identityId.toUpperCase(), expected_updated_at: 6, status: { type: "active" } }), { name: "TypeError", message: "The identity roles id must be a canonical UUID v4 picked by the app" });
   await assert.rejects(async () => admin.tenant.identityRoles.delete({ tenant_id: tenantId, id: "slug" }), TypeError);
   assert.equal(calls.length, 2);
-  assert.equal("transferOwnership" in createStorefront({ tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" }, { ...fixedIdFactories, apiUrl: baseUrl }), false);
+  assert.equal("transferOwnership" in createClient({ ...fixedIdFactories, apiUrl: baseUrl }), false);
   assert.equal("buildHook" in admin.tenant, false);
 });
 
@@ -210,16 +210,16 @@ test("a role and an API token give orders, payments and identities read-only or 
   const tokenId = "6a1c3e85-7b29-4d04-9f6e-2c8a0d4b6e13";
   const standardTenants = { type: "ids", tenant_ids: [tenantId] };
   const calls = recordFetch(context, (call) => call.path.endsWith("/tokens")
-    ? { type: "secret_created", token: { id: tokenId, scope: { type: "tenant", tenant_id: parentTenantId, standard_tenants: standardTenants }, expiry: { type: "never" } }, value: `arky_api_${"v".repeat(42)}A` }
+    ? { type: "secret_created", token: { id: tokenId, tenant_id: parentTenantId, standard_tenants: standardTenants, expiry: { type: "never" } }, value: `arky_api_${"v".repeat(42)}A` }
     : { id: roleId, tenant_id: tenantId, key: "bookkeeping", permissions, created_at: 1, updated_at: 1 });
   const admin = createAdmin({ apiUrl: baseUrl });
   await admin.tenant.role.create({ tenant_id: tenantId, id: roleId, key: "bookkeeping", permissions });
-  await admin.me.token.create({ id: tokenId, name: "Reports", scope: { type: "tenant", tenant_id: parentTenantId, standard_tenants: standardTenants }, expiry: { type: "never" } });
-  await admin.me.token.create({ id: tokenId, name: "Reports", scope: { type: "tenant", tenant_id: parentTenantId, standard_tenants: standardTenants }, expiry: { type: "at", expires_at: 1_900_000_000_000 } });
+  await admin.me.token.create({ id: tokenId, name: "Reports", standard_tenants: standardTenants, expiry: { type: "never" } });
+  await admin.me.token.create({ id: tokenId, name: "Reports", standard_tenants: standardTenants, expiry: { type: "at", expires_at: 1_900_000_000_000 } });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${tenantId}/roles`, { id: roleId, key: "bookkeeping", permissions }],
-    ["POST", "/v1/identities/me/tokens", { id: tokenId, name: "Reports", scope: { type: "tenant", tenant_id: parentTenantId, standard_tenants: standardTenants }, expiry: { type: "never" } }],
-    ["POST", "/v1/identities/me/tokens", { id: tokenId, name: "Reports", scope: { type: "tenant", tenant_id: parentTenantId, standard_tenants: standardTenants }, expiry: { type: "at", expires_at: 1_900_000_000_000 } }],
+    ["POST", "/v1/identities/me/tokens", { id: tokenId, name: "Reports", standard_tenants: standardTenants, expiry: { type: "never" } }],
+    ["POST", "/v1/identities/me/tokens", { id: tokenId, name: "Reports", standard_tenants: standardTenants, expiry: { type: "at", expires_at: 1_900_000_000_000 } }],
   ]);
 });
 
@@ -319,11 +319,11 @@ test("tenant access helpers follow the Server's tenant-wide and area checks", ()
   assert.equal(tenantAccessHolds(nurse, "identities_deny"), true);
 
   const reception = accessOf(
-    { type: "conversations", action: "write", filters: [{ type: "in_desks", desk_ids: [resourceId] }] },
+    { type: "conversations", action: "write", filters: [{ type: "in_inboxes", inbox_ids: [resourceId] }] },
     { type: "transcription" },
   );
   assert.equal(tenantAccessHolds(reception, "conversations"), true);
-  assert.equal(tenantAccessReads(reception, "conversations"), false, "a desk filter reaches only that desk's conversations");
+  assert.equal(tenantAccessReads(reception, "conversations"), false, "an inbox filter reaches only that inbox's conversations");
   assert.equal(tenantAccessPermits(reception, "transcription"), true);
   assert.equal(tenantAccessHolds(nurse, "transcription"), false);
 
@@ -336,11 +336,35 @@ test("tenant access helpers follow the Server's tenant-wide and area checks", ()
   }
   assert.equal(tenantAccessCovers(admin, "inventory", locationB), true);
   assert.deepEqual(tenantAccessLocations(admin, "inventory"), { type: "all" });
-  assert.equal(tenantAccessHolds(admin, "calls"), false);
-  assert.equal(tenantAccessReads(admin, "calls"), false);
-  assert.equal(tenantAccessPermits(admin, "calls"), false);
-  assert.equal(tenantAccessHolds(admin, "identities_deny"), false);
-  assert.equal(tenantAccessHolds(admin, "receive_bookings"), false);
+  for (const excluded of [
+    "calls",
+    "identities_deny",
+    "receive_bookings",
+    "create_identity",
+    "network_tenants",
+    "own_categories",
+    "parent_role_grants",
+    "parent_delegates",
+    "standard_tenant_role_grants",
+    "company_admin",
+    "company_role_grants",
+    "company_orders",
+  ]) {
+    assert.equal(tenantAccessHolds(admin, excluded), false, excluded);
+    assert.equal(tenantAccessReads(admin, excluded), false, excluded);
+    assert.equal(tenantAccessPermits(admin, excluded), false, excluded);
+  }
+  const grantManager = accessOf(
+    { type: "role_grants", filters: [{ type: "role_keys", keys: ["cashier"] }] },
+    { type: "delegates", filters: [{ type: "on_identity", filters: [] }] },
+    { type: "parent_role_grants", filters: [{ type: "roles", role_ids: [otherRoleId] }] },
+    { type: "parent_delegates", filters: [] },
+    { type: "company_role_grants" },
+  );
+  assert.equal(tenantAccessPermits(grantManager, "parent_delegates"), true);
+  assert.equal(tenantAccessPermits(grantManager, "company_role_grants"), true);
+  assert.equal(tenantAccessReads(grantManager, "role_grants"), false);
+  assert.equal(tenantAccessHolds(grantManager, "delegates"), true);
   const adminWithCalls = { ...admin, roles: [...admin.roles, roleAccess(otherRoleId, [{ type: "calls", filters: [] }])] };
   assert.equal(tenantAccessReads(adminWithCalls, "calls"), true);
   assert.equal(tenantAccessPermits(adminWithCalls, "calls"), true);

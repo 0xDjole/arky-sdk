@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createAdmin } from "../dist/admin.js";
-import { createStorefront, initialize } from "../dist/storefront.js";
+import { createClient, initialize } from "../dist/client.js";
 import {
   apiUrl,
   cartRecord,
@@ -16,8 +16,10 @@ import {
   visitorToken,
 } from "./helpers/arky-fixtures.mjs";
 
-function storefront() {
-  return createStorefront(storefrontIdentity, { ...idFactories, apiUrl, locale: "en", market: "bih", sessionStorage: visitorStorage() });
+const clientBase = `/v1/client/tenants/${ids.tenant}`;
+
+function client() {
+  return createClient({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
 }
 
 test("a_token_client_reports_no_session_changes", async (context) => {
@@ -28,92 +30,96 @@ test("a_token_client_reports_no_session_changes", async (context) => {
   installGlobal(context, "window", browser);
   const calls = recordFetch(context, () => ({ id: ids.member }));
   const apiToken = `arky_api_${"a".repeat(42)}A`;
-  const client = createAdmin({ apiUrl, apiToken });
+  const admin = createAdmin({ apiUrl, apiToken });
   const sessions = [];
-  const unsubscribe = client.onAuthStateChanged((session) => sessions.push(session));
+  const unsubscribe = admin.onAuthStateChanged((session) => sessions.push(session));
   await Promise.resolve();
   storage.removeItem(storageKey);
   browser.dispatchEvent(Object.assign(new Event("storage"), { storageArea: storage, key: storageKey }));
   browser.dispatchEvent(Object.assign(new Event("arky-admin-session-changed"), { detail: storageKey }));
-  await client.me.getMe();
-  assert.equal(client.session, null);
-  assert.equal(client.isAuthenticated, true);
+  await admin.me.getMe();
+  assert.equal(admin.session, null);
+  assert.equal(admin.isAuthenticated, true);
   assert.deepEqual(sessions, []);
   assert.equal(calls[0].headers.get("authorization"), `Bearer ${apiToken}`);
   unsubscribe();
 });
 
-test("a per-call locale and market change one request's headers on the same session", async (context) => {
-  const calls = recordFetch(context, (call) => (call.path === "/v1/storefront/identities/me" ? { user: {}, session: {} } : { items: [], cursor: null }));
-  const client = storefront();
-  await client.eshop.packageItem.find({ package_id: ids.package, limit: 1 }, { locale: "it" });
-  await client.eshop.packageItem.find({ package_id: ids.package, limit: 1 }, { locale: "it", market: "ita" });
-  await client.content.entry.find({ collection_id: ids.form, limit: 1 });
-  assert.deepEqual(
-    calls.map((call) => [call.headers.get("x-arky-locale"), call.headers.get("x-arky-market")]),
-    [
-      ["it", "bih"],
-      ["it", "ita"],
-      ["en", "bih"],
-    ],
-  );
-  assert.equal(client.getLocale(), "en");
-  assert.equal(client.getMarket(), "bih");
+test("stateless client sends zero routing headers and does not expose getLocale or getMarket", async (context) => {
+  const calls = recordFetch(context, () => ({ items: [], cursor: null }));
+  const api = client();
+  for (const removed of ["getLocale", "getMarket", "setLocale", "setMarket"]) {
+    assert.equal(removed in api, false, removed);
+  }
+  await api.commerce.packageItem.find({ tenant_id: ids.tenant, sales_channel_id: ids.channel, market_id: ids.market, package_id: ids.package, limit: 1 });
+  await api.content.entry.find({ tenant_id: ids.tenant, collection_id: ids.form, limit: 1 });
+  for (const call of calls) {
+    assert.equal(call.headers.get("x-arky-locale"), null);
+    assert.equal(call.headers.get("x-arky-market"), null);
+    assert.equal(call.headers.get("x-arky-tenant-id"), null);
+    assert.equal(call.headers.get("x-arky-sales-channel-id"), null);
+  }
   assert.equal(calls.some((call) => call.path.endsWith("/user/identify")), false);
 });
 
-test("per-call context is checked, refused on cart calls and refused by Admin", async (context) => {
+test("per-call locale and market options are refused by Admin and emit no routing headers on client", async (context) => {
   const calls = recordFetch(context, () => cartRecord());
-  const client = storefront();
-  await assert.rejects(client.eshop.packageItem.find({ package_id: ids.package }, { locale: "  " }), /per-call locale/);
-  await assert.rejects(client.eshop.packageItem.find({ package_id: ids.package }, { market: "Not A Key" }), /market/);
-  await assert.rejects(client.eshop.cart.get({ id: ids.cart }, { market: "ita" }), /storefront's market/);
-  await assert.rejects(
-    client.eshop.cart.create({ id: ids.cart, buyer: { type: "identity" }, package_id: ids.package }, { market: "ita" }),
-    /storefront's market/,
-  );
-  const cart = await client.eshop.cart.get({ id: ids.cart }, { locale: "it" });
+  const api = client();
+  const cart = await api.commerce.cart.get({ tenant_id: ids.tenant, id: ids.cart }, { locale: "it" });
   assert.equal(cart.id, ids.cart);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].headers.get("x-arky-locale"), "it");
+  assert.equal(calls[0].path, `${clientBase}/carts/${ids.cart}`);
+  assert.equal(calls[0].headers.get("x-arky-locale"), null);
   assert.equal(calls[0].headers.get("authorization"), `Bearer ${visitorToken}`);
   const admin = createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  await assert.rejects(admin.me.getMe({ locale: "it" }), /storefront request option/);
+  await assert.rejects(admin.me.getMe({ locale: "it" }), /client request option/);
   assert.equal(calls.length, 1);
 });
 
-test("the tenant has no withContext: content in another language is a per-call locale", async (context) => {
-  const calls = recordFetch(context, () => ({ items: [], cursor: null }));
-  const store = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "it", sessionStorage: visitorStorage() });
+test("the initialized client preserves getLocale and getMarket and uses per-call locale on content.load", async (context) => {
+  const entry = {
+    id: ids.form,
+    collection_id: ids.form,
+    key: "home",
+    blocks: [{ type: "localized_text", id: ids.line, key: "title", value: { en: "Home", it: "Casa" } }],
+    created_at: 1,
+    updated_at: 1,
+  };
+  const calls = recordFetch(context, () => entry);
+  const store = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "it", market: "bih", sessionStorage: visitorStorage() });
   assert.equal("withContext" in store, false);
   assert.equal("withContext" in store.client, false);
-  await store.content.entry.find({ collection_id: ids.form, limit: 1 }, { locale: "en" });
-  assert.equal(calls[0].headers.get("x-arky-locale"), "en");
   assert.equal(store.getLocale(), "it");
-  const cart = store.eshop.cart({ buyer: { type: "identity" }, package_id: ids.package });
+  assert.equal(store.getMarket(), "bih");
+  const loaded = await store.content.load({ entry: { id: ids.form } }, { locale: "en" });
+  assert.equal(loaded.text("title"), "Home");
+  assert.equal(calls[0].headers.get("x-arky-locale"), null);
+  assert.equal(store.getLocale(), "it");
+  assert.equal(store.getMarket(), "bih");
+  const cart = store.commerce.cart({ buyer: { type: "identity" }, package_id: ids.package });
   cart.cart.set(cartRecord());
   await assert.rejects(cart.quote({}, { locale: "en" }), /store's locale and market/);
   await assert.rejects(cart.quote({ locale: "en" }), /request options come second/);
   assert.equal(calls.length, 1);
 });
 
-test("a_failed_storefront_logout_reports_unconfirmed", async (context) => {
+test("a_failed_client_logout_reports_unconfirmed", async (context) => {
   let answer = () => {
     throw new TypeError("Lost response");
   };
   const calls = recordFetch(context, () => answer());
-  const lost = storefront();
-  assert.deepEqual(await lost.user.logout(), { type: "unconfirmed", session_id: ids.session });
+  const lost = client();
+  assert.deepEqual(await lost.identity.logout(), { type: "unconfirmed", session_id: ids.session });
   assert.equal(lost.session, null);
   for (const [status, error] of [[503, "GENERAL.SERVICE_UNAVAILABLE"], [401, "GENERAL.UNAUTHENTICATED"]]) {
     answer = () => Response.json({ message: "Refused", error, status_code: status, validation_errors: [] }, { status });
-    const refused = storefront();
-    assert.deepEqual(await refused.user.logout(), { type: "unconfirmed", session_id: ids.session }, String(status));
+    const refused = client();
+    assert.deepEqual(await refused.identity.logout(), { type: "unconfirmed", session_id: ids.session }, String(status));
     assert.equal(refused.session, null, String(status));
   }
   answer = () => true;
-  const confirmed = storefront();
-  assert.deepEqual(await confirmed.user.logout(), { type: "revoked", session_id: ids.session });
-  assert.deepEqual(await confirmed.user.logout(), { type: "local_only" });
+  const confirmed = client();
+  assert.deepEqual(await confirmed.identity.logout(), { type: "revoked", session_id: ids.session });
+  assert.deepEqual(await confirmed.identity.logout(), { type: "local_only" });
   assert.deepEqual(calls.map((call) => call.path), Array(4).fill("/v1/auth/logout"));
 });

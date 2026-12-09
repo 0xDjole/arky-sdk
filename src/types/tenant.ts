@@ -1,7 +1,7 @@
 import type { CalendarDate, CalendarMonth, EpochMilliseconds } from "./time";
 import type { Currency, PostalAddressInput, SortDirection, TaxMode, When } from "./common";
-import type { TenantInvoicing } from "./invoice";
-import type { RoleGrant } from "./permission";
+import type { TenantFulfillmentRouting } from "./fulfillment";
+import type { TenantInvoicing, TenantSellerState } from "./invoice";
 import type { CategoryEntry } from "./content";
 
 export type TenantDomainStatus =
@@ -15,22 +15,55 @@ export interface TenantDomain {
 
 export type StandardSubdomains = { type: "off" } | { type: "enabled"; reserved_keys: string[] };
 
+export type NetworkTenantDomainStatus =
+  | { type: "pending"; txt_token: string }
+  | { type: "active"; verified_at: EpochMilliseconds; subdomains: StandardSubdomains };
+
 export interface NetworkTenantDomain {
   domain: string;
-  status: TenantDomainStatus;
-  subdomains: StandardSubdomains;
+  status: NetworkTenantDomainStatus;
 }
 
+export type NetworkTenantStatus =
+  | { type: "active" }
+  | { type: "deleting" };
+
+export type StandardTenantStatus =
+  | { type: "active" }
+  | { type: "suspended"; reason: string; at: EpochMilliseconds }
+  | { type: "archived"; at: EpochMilliseconds }
+  | { type: "wiping" }
+  | { type: "wiping_suspended"; reason: string; at: EpochMilliseconds }
+  | { type: "deleting" };
+
+export type TestTenantStatus =
+  | { type: "active" }
+  | { type: "wiping" }
+  | { type: "deleting" };
+
 export type TenantType =
-  | { type: "network"; identity_id: string; domains: NetworkTenantDomain[]; standard_roles: RoleGrant[] }
+  | { type: "isolated_network"; identity_id: string; status: NetworkTenantStatus; domains: NetworkTenantDomain[] }
+  | { type: "shared_network"; identity_id: string; status: NetworkTenantStatus; domains: NetworkTenantDomain[] }
   | {
       type: "standard";
       network_tenant_id: string;
       identity_id: string;
+      status: StandardTenantStatus;
       domains: TenantDomain[];
       categories: CategoryEntry[];
+      seller: TenantSellerState;
+      invoicing: TenantInvoicing;
+      fulfillment: TenantFulfillmentRouting;
     }
-  | { type: "test"; tenant_id: string };
+  | {
+      type: "standard_test";
+      network_tenant_id: string;
+      standard_tenant_id: string;
+      status: TestTenantStatus;
+      seller: TenantSellerState;
+      invoicing: TenantInvoicing;
+      fulfillment: TenantFulfillmentRouting;
+    };
 
 export type TenantTypeName = TenantType["type"];
 
@@ -51,22 +84,12 @@ export interface SetDomainSubdomainsParams {
   subdomains: StandardSubdomains;
 }
 
-export type TenantStatus =
-  | { type: "active" }
-  | { type: "suspended"; reason: string; at: EpochMilliseconds }
-  | { type: "wiping" }
-  | { type: "wiping_suspended"; reason: string; at: EpochMilliseconds }
-  | { type: "deleting" };
-
 export interface Tenant {
   id: string;
   key: string;
   timezone: string;
   languages: string[];
   type: TenantType;
-  status: TenantStatus;
-  roles: RoleGrant[];
-  invoicing: TenantInvoicing;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -90,13 +113,15 @@ export type FeatureType =
   | "email_and_phone_rules"
   | "forms"
   | "webhooks"
-  | "support_flows"
+  | "inboxes"
+  | "agents"
   | "broadcasts"
   | "test_tenants"
   | "tenant_locations";
 
 export type MonthFeatureType =
-  | "assistant_seconds_month"
+  | "agent_seconds_month"
+  | "web_searches_month"
   | "model_tokens_month"
   | "transcriptions_month"
   | "call_seconds_month"
@@ -139,7 +164,7 @@ export type CreateTenantOwner =
 
 export type CreateTenantType =
   | { type: "standard"; network_tenant_id: string; owner: CreateTenantOwner; initial_package_id?: string }
-  | { type: "test"; tenant_id: string };
+  | { type: "standard_test"; standard_tenant_id: string };
 
 export interface CreateTenantMarketInput {
   id: string;
@@ -181,6 +206,7 @@ export interface CreateNetworkTenantResend {
 
 export interface CreateNetworkTenantParams {
   id: string;
+  type: "isolated_network" | "shared_network";
   key: string;
   timezone: string;
   languages: string[];
@@ -205,22 +231,15 @@ export interface UpdateTenantParams {
   languages?: string[];
 }
 
-export interface ReplaceTenantRolesParams {
-  tenant_id: string;
-  expected_updated_at: EpochMilliseconds;
-  roles: RoleGrant[];
-}
-
-export interface ReplaceStandardRolesParams {
-  tenant_id: string;
-  expected_updated_at: EpochMilliseconds;
-  standard_roles: RoleGrant[];
-}
-
 export interface SetStandardTenantCategoriesParams {
   tenant_id: string;
   expected_updated_at: EpochMilliseconds;
   categories: CategoryEntry[];
+}
+
+export interface ArchiveTenantParams {
+  tenant_id: string;
+  expected_updated_at: EpochMilliseconds;
 }
 
 export interface GetTenantParams {
@@ -229,7 +248,7 @@ export interface GetTenantParams {
 
 export type TenantSearchType = TenantTypeName;
 
-export type TenantSearchStatus = "active" | "suspended" | "wiping" | "wiping_suspended" | "deleting";
+export type TenantSearchStatus = "active" | "suspended" | "archived" | "wiping" | "wiping_suspended" | "deleting";
 
 export interface FindTenantsParams {
   query?: string;
@@ -248,7 +267,8 @@ export interface StandardTenantCounts {
 
 export interface StandardTenantUsage {
   month: CalendarMonth;
-  assistant_seconds: number;
+  agent_seconds: number;
+  web_searches: number;
   model_input_tokens: number;
   model_output_tokens: number;
   transcriptions: number;
@@ -275,7 +295,8 @@ export interface FindStandardTenantsParams {
 }
 
 export type StandardTenantUsageField =
-  | "assistant_seconds"
+  | "agent_seconds"
+  | "web_searches"
   | "model_input_tokens"
   | "model_output_tokens"
   | "transcriptions"
@@ -326,7 +347,8 @@ export interface StandardTenantMonthUsage {
   whatsapp_messages_by_login: UsageByLogin;
   emails_by_login: UsageByLogin;
   call_seconds_by_login: UsageByLogin;
-  assistant_seconds_by_login: UsageByLogin;
+  agent_seconds_by_login: UsageByLogin;
+  web_searches_by_login: UsageByLogin;
   model_input_tokens_by_login: UsageByLogin;
   model_output_tokens_by_login: UsageByLogin;
   transcriptions_by_login: UsageByLogin;

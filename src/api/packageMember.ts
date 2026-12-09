@@ -2,15 +2,15 @@ import type { ApiConfig } from "../services/clientTypes";
 import type { HttpClient } from "../types/httpClient";
 import type { RequestOptions } from "../types/api";
 import type { DeletedResponse, PaginatedResponse } from "../types/common";
-import type { Order, StorefrontOrder } from "../types/order";
+import type { Order, ClientOrder } from "../types/order";
 import type {
-  GetStorefrontPackageByKeyParams,
-  GetStorefrontPackageParams,
-  GetStorefrontPackageItemsProductChoicesParams,
-  GetStorefrontPackageProductChoicesParams,
+  ClientPackage,
+  GetClientPackageByKeyParams,
+  GetClientPackageItemsProductChoicesParams,
+  GetClientPackageParams,
+  GetClientPackageProductChoicesParams,
   PackageItemsProductChoices,
   PackageProductChoices,
-  StorefrontPackage,
 } from "../types/package";
 import type {
   AssignPackageMemberParams,
@@ -30,8 +30,6 @@ import type {
   FindPackageMemberTermsPurchaseOrdersParams,
   GetPackageOfferingByKeyParams,
   GetPackageOfferingParams,
-  GetStorefrontPackageOfferingByKeyParams,
-  GetStorefrontPackageOfferingParams,
   PackageMember,
   PackageMemberActionParams,
   PackageMemberCalendar,
@@ -60,29 +58,32 @@ import type {
   SchedulePackageMemberEndParams,
   SelectPackageMemberPaymentMethodParams,
   SkipNextPackageMemberRenewalParams,
-  StorefrontChangePackageMemberTermsParams,
-  StorefrontFindPackageMemberOrdersParams,
-  StorefrontFindPackageMembersParams,
-  StorefrontGetPackageMemberDeliveryOptionsParams,
-  StorefrontGetPackageMemberParams,
-  StorefrontGetPackageMemberProductChoicesParams,
-  StorefrontFindPackageMemberHistoryParams,
-  StorefrontGetPackageMemberTermsParams,
-  StorefrontGetPackageMemberSwitchDeliveryOptionsParams,
-  StorefrontPackageMemberActionParams,
-  StorefrontPackageOffering,
-  StorefrontPausePackageMemberParams,
-  StorefrontSelectPackageMemberPaymentMethodParams,
-  StorefrontSkipNextPackageMemberRenewalParams,
-  StorefrontSwitchPackageMemberParams,
-  StorefrontWithdrawPackageMemberTermsParams,
+  ClientChangePackageMemberTermsParams,
+  ClientFindPackageMemberHistoryParams,
+  ClientFindPackageMemberOrdersParams,
+  ClientFindPackageMembersParams,
+  ClientGetPackageMemberDeliveryOptionsParams,
+  ClientGetPackageMemberParams,
+  ClientGetPackageMemberProductChoicesParams,
+  ClientGetPackageMemberSwitchDeliveryOptionsParams,
+  ClientGetPackageMemberTermsParams,
+  ClientPackageMemberActionParams,
+  ClientPackageOffering,
+  ClientPausePackageMemberParams,
+  ClientSchedulePackageMemberEndParams,
+  ClientSelectPackageMemberPaymentMethodParams,
+  ClientSkipNextPackageMemberRenewalParams,
+  ClientSwitchPackageMemberParams,
+  ClientWithdrawPackageMemberTermsParams,
+  GetClientPackageOfferingByKeyParams,
+  GetClientPackageOfferingParams,
   SwitchPackageMemberParams,
   TransferPackageMemberMinimumParams,
   UpdatePackageOfferingParams,
   WithdrawPackageMemberTermsParams,
 } from "../types/packageMember";
 import { requireId } from "../utils/ids";
-import { segment, storefrontBase, tenantPath, tenantRecordPath } from "./paths";
+import { clientTenantPath, clientTenantRecordPath, segment, tenantPath, tenantRecordPath } from "./paths";
 
 export const createPackageOfferingApi = (apiConfig: ApiConfig) => ({
   find(
@@ -443,31 +444,31 @@ export const createPackageMemberApi = (apiConfig: ApiConfig) => {
   };
 };
 
-export function createStorefrontPackageApi(
+export function createClientPackageApi(
   httpClient: HttpClient,
-  ensureVisitorSession: () => Promise<void>,
+  ensureVisitorSession: (tenantId: string) => Promise<void>,
 ) {
-  const memberPath = (id: string) =>
-    `${storefrontBase}/package-members/${segment(id)}`;
+  const memberPath = (tenantId: string, id: string) =>
+    clientTenantRecordPath(tenantId, "package-members", id);
   const action = async <T>(
-    params: StorefrontPackageMemberActionParams,
+    params: ClientPackageMemberActionParams,
     verb: string,
     options?: RequestOptions,
   ) => {
-    await ensureVisitorSession();
-    const { id, ...body } = params;
-    return httpClient.post<T>(`${memberPath(id)}/${verb}`, body, options);
+    await ensureVisitorSession(params.tenant_id);
+    const { tenant_id, id, ...body } = params;
+    return httpClient.post<T>(`${memberPath(tenant_id, id)}/${verb}`, body, options);
   };
 
   return {
     package: {
       get(
-        params: GetStorefrontPackageParams,
+        params: GetClientPackageParams,
         options?: RequestOptions,
-      ): Promise<StorefrontPackage> {
-        const { id, ...query } = params;
-        return httpClient.get<StorefrontPackage>(
-          `${storefrontBase}/packages/${segment(id)}`,
+      ): Promise<ClientPackage> {
+        const { tenant_id, id, ...query } = params;
+        return httpClient.get<ClientPackage>(
+          clientTenantPath(tenant_id, `packages/${segment(id)}`),
           {
             ...options,
             params: query,
@@ -476,12 +477,12 @@ export function createStorefrontPackageApi(
       },
 
       getByKey(
-        params: GetStorefrontPackageByKeyParams,
+        params: GetClientPackageByKeyParams,
         options?: RequestOptions,
-      ): Promise<StorefrontPackage> {
-        const { key, ...query } = params;
-        return httpClient.get<StorefrontPackage>(
-          `${storefrontBase}/packages/${segment(key)}`,
+      ): Promise<ClientPackage> {
+        const { tenant_id, key, ...query } = params;
+        return httpClient.get<ClientPackage>(
+          clientTenantPath(tenant_id, `packages/${segment(key)}`),
           {
             ...options,
             params: query,
@@ -490,37 +491,43 @@ export function createStorefrontPackageApi(
       },
 
       getItemsProductChoices(
-        params: GetStorefrontPackageItemsProductChoicesParams,
+        params: GetClientPackageItemsProductChoicesParams,
         options?: RequestOptions,
       ): Promise<PackageItemsProductChoices> {
         const identifier = "id" in params ? params.id : params.key;
         if (!identifier) throw new TypeError("Product choices name their package by id or by key");
         const query = {
+          sales_channel_id: params.sales_channel_id,
+          market_id: params.market_id,
+          language: params.language,
           package_id: params.package_id,
           company_id: params.company_id,
           company_location_id: params.company_location_id,
           quantity: params.quantity,
         };
         return httpClient.get<PackageItemsProductChoices>(
-          `${storefrontBase}/packages/${segment(identifier)}/product-choices`,
+          clientTenantPath(params.tenant_id, `packages/${segment(identifier)}/product-choices`),
           { ...options, params: query },
         );
       },
 
       getProductChoices(
-        params: GetStorefrontPackageProductChoicesParams,
+        params: GetClientPackageProductChoicesParams,
         options?: RequestOptions,
       ): Promise<PackageProductChoices> {
         const identifier = "id" in params ? params.id : params.key;
         if (!identifier) throw new TypeError("Product choices name their package by id or by key");
         const query = {
+          sales_channel_id: params.sales_channel_id,
+          market_id: params.market_id,
+          language: params.language,
           package_id: params.package_id,
           company_id: params.company_id,
           company_location_id: params.company_location_id,
           quantity: params.quantity,
         };
         return httpClient.get<PackageProductChoices>(
-          `${storefrontBase}/packages/${segment(identifier)}/product-choices/${segment(params.package_item_id)}`,
+          clientTenantPath(params.tenant_id, `packages/${segment(identifier)}/product-choices/${segment(params.package_item_id)}`),
           { ...options, params: query },
         );
       },
@@ -528,23 +535,23 @@ export function createStorefrontPackageApi(
 
     packageOffering: {
       get(
-        params: GetStorefrontPackageOfferingParams,
+        params: GetClientPackageOfferingParams,
         options?: RequestOptions,
-      ): Promise<StorefrontPackageOffering> {
-        const { id, ...query } = params;
-        return httpClient.get<StorefrontPackageOffering>(
-          `${storefrontBase}/package-offerings/${segment(id)}`,
+      ): Promise<ClientPackageOffering> {
+        const { tenant_id, id, ...query } = params;
+        return httpClient.get<ClientPackageOffering>(
+          clientTenantPath(tenant_id, `package-offerings/${segment(id)}`),
           { ...options, params: query },
         );
       },
 
       getByKey(
-        params: GetStorefrontPackageOfferingByKeyParams,
+        params: GetClientPackageOfferingByKeyParams,
         options?: RequestOptions,
-      ): Promise<StorefrontPackageOffering> {
-        const { key, ...query } = params;
-        return httpClient.get<StorefrontPackageOffering>(
-          `${storefrontBase}/package-offerings/${segment(key)}`,
+      ): Promise<ClientPackageOffering> {
+        const { tenant_id, key, ...query } = params;
+        return httpClient.get<ClientPackageOffering>(
+          clientTenantPath(tenant_id, `package-offerings/${segment(key)}`),
           { ...options, params: query },
         );
       },
@@ -552,129 +559,137 @@ export function createStorefrontPackageApi(
 
     packageMember: {
       async find(
-        params: StorefrontFindPackageMembersParams = {},
+        params: ClientFindPackageMembersParams,
         options?: RequestOptions,
       ): Promise<PaginatedResponse<PackageMemberSelfListItem>> {
-        await ensureVisitorSession();
+        await ensureVisitorSession(params.tenant_id);
+        const { tenant_id, ...query } = params;
         return httpClient.get<PaginatedResponse<PackageMemberSelfListItem>>(
-          `${storefrontBase}/package-members`,
+          clientTenantPath(tenant_id, "package-members"),
           {
             ...options,
-            params,
+            params: query,
           },
         );
       },
 
       async get(
-        params: StorefrontGetPackageMemberParams,
+        params: ClientGetPackageMemberParams,
         options?: RequestOptions,
       ): Promise<PackageMemberDetailSelf> {
-        await ensureVisitorSession();
+        await ensureVisitorSession(params.tenant_id);
         return httpClient.get<PackageMemberDetailSelf>(
-          memberPath(params.id),
+          memberPath(params.tenant_id, params.id),
           options,
         );
       },
 
       async getCurrent(
-        params: StorefrontGetPackageMemberParams,
+        params: ClientGetPackageMemberParams,
         options?: RequestOptions,
       ): Promise<PackageMemberCurrentSelf> {
-        await ensureVisitorSession();
+        await ensureVisitorSession(params.tenant_id);
         return httpClient.get<PackageMemberCurrentSelf>(
-          `${memberPath(params.id)}/current`,
+          `${memberPath(params.tenant_id, params.id)}/current`,
           options,
         );
       },
 
       async getProductChoices(
-        params: StorefrontGetPackageMemberProductChoicesParams,
+        params: ClientGetPackageMemberProductChoicesParams,
         options?: RequestOptions,
       ): Promise<PackageMemberProductChoices> {
-        await ensureVisitorSession();
-        const { id, package_item_id, ...query } = params;
+        await ensureVisitorSession(params.tenant_id);
+        const { tenant_id, id, package_item_id, ...query } = params;
         return httpClient.get<PackageMemberProductChoices>(
-          `${memberPath(id)}/product-choices/${segment(package_item_id)}`,
+          `${memberPath(tenant_id, id)}/product-choices/${segment(package_item_id)}`,
           { ...options, params: query },
         );
       },
 
       async findHistory(
-        params: StorefrontFindPackageMemberHistoryParams,
+        params: ClientFindPackageMemberHistoryParams,
         options?: RequestOptions,
       ): Promise<PaginatedResponse<PackageMemberHistorySelf>> {
-        await ensureVisitorSession();
-        const { id, ...query } = params;
-        return httpClient.get<PaginatedResponse<PackageMemberHistorySelf>>(`${memberPath(id)}/history`, {
+        await ensureVisitorSession(params.tenant_id);
+        const { tenant_id, id, ...query } = params;
+        return httpClient.get<PaginatedResponse<PackageMemberHistorySelf>>(`${memberPath(tenant_id, id)}/history`, {
           ...options,
           params: query,
         });
       },
 
       async getTerms(
-        params: StorefrontGetPackageMemberTermsParams,
+        params: ClientGetPackageMemberTermsParams,
         options?: RequestOptions,
       ): Promise<PackageMemberTermsDetailSelf> {
-        await ensureVisitorSession();
+        await ensureVisitorSession(params.tenant_id);
         return httpClient.get<PackageMemberTermsDetailSelf>(
-          `${memberPath(params.package_member_id)}/terms/${segment(params.terms_id)}`,
+          `${memberPath(params.tenant_id, params.package_member_id)}/terms/${segment(params.terms_id)}`,
           options,
         );
       },
 
       async findOrders(
-        params: StorefrontFindPackageMemberOrdersParams,
+        params: ClientFindPackageMemberOrdersParams,
         options?: RequestOptions,
-      ): Promise<PaginatedResponse<StorefrontOrder>> {
-        await ensureVisitorSession();
-        const { id, ...query } = params;
-        return httpClient.get<PaginatedResponse<StorefrontOrder>>(
-          `${memberPath(id)}/orders`,
+      ): Promise<PaginatedResponse<ClientOrder>> {
+        await ensureVisitorSession(params.tenant_id);
+        const { tenant_id, id, ...query } = params;
+        return httpClient.get<PaginatedResponse<ClientOrder>>(
+          `${memberPath(tenant_id, id)}/orders`,
           { ...options, params: query },
         );
       },
 
       async getCalendar(
-        params: StorefrontGetPackageMemberParams,
+        params: ClientGetPackageMemberParams,
         options?: RequestOptions,
       ): Promise<PackageMemberCalendarSelf> {
-        await ensureVisitorSession();
+        await ensureVisitorSession(params.tenant_id);
         return httpClient.get<PackageMemberCalendarSelf>(
-          `${memberPath(params.id)}/calendar`,
+          `${memberPath(params.tenant_id, params.id)}/calendar`,
           options,
         );
       },
 
       cancel(
-        params: StorefrontPackageMemberActionParams,
+        params: ClientPackageMemberActionParams,
         options?: RequestOptions,
       ): Promise<PackageMemberSelf> {
         return action<PackageMemberSelf>(params, "cancel", options);
       },
 
+      scheduleEnd(
+        params: ClientSchedulePackageMemberEndParams,
+        options?: RequestOptions,
+      ): Promise<PackageMemberSelf> {
+        return action<PackageMemberSelf>(params, "schedule-end", options);
+      },
+
       pause(
-        params: StorefrontPausePackageMemberParams,
+        params: ClientPausePackageMemberParams,
         options?: RequestOptions,
       ): Promise<PackageMemberSelf> {
         return action<PackageMemberSelf>(params, "pause", options);
       },
 
       resume(
-        params: StorefrontPackageMemberActionParams,
+        params: ClientPackageMemberActionParams,
         options?: RequestOptions,
       ): Promise<PackageMemberSelf> {
         return action<PackageMemberSelf>(params, "resume", options);
       },
 
       skipNext(
-        params: StorefrontSkipNextPackageMemberRenewalParams,
+        params: ClientSkipNextPackageMemberRenewalParams,
         options?: RequestOptions,
       ): Promise<PackageMemberSelf> {
         return action<PackageMemberSelf>(params, "skip-next", options);
       },
 
       selectPaymentMethod(
-        params: StorefrontSelectPackageMemberPaymentMethodParams,
+        params: ClientSelectPackageMemberPaymentMethodParams,
         options?: RequestOptions,
       ): Promise<PackageMemberSelf> {
         return action<PackageMemberSelf>(
@@ -685,7 +700,7 @@ export function createStorefrontPackageApi(
       },
 
       reviewSwitch(
-        params: StorefrontSwitchPackageMemberParams,
+        params: ClientSwitchPackageMemberParams,
         options?: RequestOptions,
       ): Promise<PackageMemberChangeSelf> {
         return action<PackageMemberChangeSelf>(
@@ -696,40 +711,40 @@ export function createStorefrontPackageApi(
       },
 
       switch(
-        params: StorefrontSwitchPackageMemberParams,
+        params: ClientSwitchPackageMemberParams,
         options?: RequestOptions,
       ): Promise<PackageMemberChangeSelf> {
         return action<PackageMemberChangeSelf>(params, "switch", options);
       },
 
       async getDeliveryOptions(
-        params: StorefrontGetPackageMemberDeliveryOptionsParams,
+        params: ClientGetPackageMemberDeliveryOptionsParams,
         options?: RequestOptions,
       ): Promise<PackageMemberDeliveryOptions> {
-        await ensureVisitorSession();
-        const { id, delivery_id, ...body } = params;
+        await ensureVisitorSession(params.tenant_id);
+        const { tenant_id, id, delivery_id, ...body } = params;
         return httpClient.post<PackageMemberDeliveryOptions>(
-          `${memberPath(id)}/delivery-options/${segment(delivery_id)}`,
+          `${memberPath(tenant_id, id)}/delivery-options/${segment(delivery_id)}`,
           body,
           options,
         );
       },
 
       async getSwitchDeliveryOptions(
-        params: StorefrontGetPackageMemberSwitchDeliveryOptionsParams,
+        params: ClientGetPackageMemberSwitchDeliveryOptionsParams,
         options?: RequestOptions,
       ): Promise<PackageMemberDeliveryOptions> {
-        await ensureVisitorSession();
-        const { id, delivery_id, ...body } = params;
+        await ensureVisitorSession(params.tenant_id);
+        const { tenant_id, id, delivery_id, ...body } = params;
         return httpClient.post<PackageMemberDeliveryOptions>(
-          `${memberPath(id)}/switch-delivery-options/${segment(delivery_id)}`,
+          `${memberPath(tenant_id, id)}/switch-delivery-options/${segment(delivery_id)}`,
           body,
           options,
         );
       },
 
       reviewTerms(
-        params: StorefrontChangePackageMemberTermsParams,
+        params: ClientChangePackageMemberTermsParams,
         options?: RequestOptions,
       ): Promise<PackageMemberChangeSelf> {
         return action<PackageMemberChangeSelf>(
@@ -740,7 +755,7 @@ export function createStorefrontPackageApi(
       },
 
       changeTerms(
-        params: StorefrontChangePackageMemberTermsParams,
+        params: ClientChangePackageMemberTermsParams,
         options?: RequestOptions,
       ): Promise<PackageMemberChangeSelf> {
         return action<PackageMemberChangeSelf>(
@@ -751,7 +766,7 @@ export function createStorefrontPackageApi(
       },
 
       withdrawTerms(
-        params: StorefrontWithdrawPackageMemberTermsParams,
+        params: ClientWithdrawPackageMemberTermsParams,
         options?: RequestOptions,
       ): Promise<PackageMemberChangeSelf> {
         return action<PackageMemberChangeSelf>(

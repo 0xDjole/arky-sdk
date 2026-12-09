@@ -8,7 +8,7 @@ import {
   orderRentalUseItems,
 } from "../dist/index.js";
 import { companyLocationOrder, retainedOrder as retained } from "./fixtures/retained-order.mjs";
-import { createStorefront } from "../dist/storefront.js";
+import { createClient } from "../dist/client.js";
 import { accessToken, apiUrl as storefrontApiUrl, errorResponse, factoryOrderToken, fixedIdFactories, ids, recordFetch, signedInStorage, storefrontIdentity } from "./helpers/arky-fixtures.mjs";
 
 const baseUrl = "https://api.example.test";
@@ -21,7 +21,7 @@ function client() {
 
 test("an order read keeps its storefront source, the placed snapshot and every line family as sent", async (context) => {
   const calls = recordFetch(context, () => retained);
-  const order = await client().eshop.order.get({ tenant_id: tenantId, id: retained.id });
+  const order = await client().commerce.order.get({ tenant_id: tenantId, id: retained.id });
   assert.deepEqual(order, retained);
   assert.deepEqual(order.source, { type: "storefront", cart_id: retained.source.cart_id, session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63", identity: { type: "existing_confirmed" } });
   assert.deepEqual(order.line_items.map((line) => line.type), ["product", "booking", "package"]);
@@ -52,7 +52,7 @@ test("an order read keeps its storefront source, the placed snapshot and every l
 
 test("a company location order keeps its buyer, purchase order number, tax registrations, account placement and on-account approval", async (context) => {
   const calls = recordFetch(context, () => companyLocationOrder);
-  const order = await client().eshop.order.get({ tenant_id: tenantId, id: companyLocationOrder.id });
+  const order = await client().commerce.order.get({ tenant_id: tenantId, id: companyLocationOrder.id });
   assert.deepEqual(order, companyLocationOrder);
   assert.deepEqual(order.buyer, {
     type: "company_location",
@@ -77,19 +77,19 @@ test("cancelling a whole order sends its exact version and notification choice t
   const calls = recordFetch(context, () => retained);
   const api = client();
   assert.equal("setTenantId" in api, false);
-  for (const removed of ["cancelPending"]) assert.equal(removed in api.eshop.order, false, removed);
-  assert.deepEqual(await api.eshop.order.cancel({ tenant_id: otherTenantId, order_id: "order/a?b", expected_updated_at: 7, notify_user: false }, { signal }), retained);
+  for (const removed of ["cancelPending"]) assert.equal(removed in api.commerce.order, false, removed);
+  assert.deepEqual(await api.commerce.order.cancel({ tenant_id: otherTenantId, order_id: "order/a?b", expected_updated_at: 7, notify_user: false }, { signal }), retained);
   assert.deepEqual(calls.map(({ method, href, body }) => [method, href, body]), [
     ["POST", `${baseUrl}/v1/tenants/${otherTenantId}/orders/order%2Fa%3Fb/cancel`, { expected_updated_at: 7, notify_user: false }],
   ]);
   assert.equal(calls[0].signal, signal);
-  await assert.rejects(async () => api.eshop.order.cancel({ tenant_id: "tenant/one", order_id: retained.id, expected_updated_at: 7, notify_user: false }), TypeError);
+  await assert.rejects(async () => api.commerce.order.cancel({ tenant_id: "tenant/one", order_id: retained.id, expected_updated_at: 7, notify_user: false }), TypeError);
   assert.equal(calls.length, 1);
 });
 
 test("booking attendance, access revocation and a receipt resend each name the line, the desk device or the app-picked id", async (context) => {
   const calls = recordFetch(context, (call) => call.path.endsWith("/resend-receipt") ? { id: ids.credit } : retained);
-  const api = client().eshop.order;
+  const api = client().commerce.order;
   const lineId = "19f4bc18-4259-46b8-b5ef-3579d1dac971";
   const deskDevice = "2d7f9b14-6c38-4a05-9e21-8b4c0f6a3d57";
   for (const removed of ["completeBookingItem", "attendBookingItem", "markBookingItemNoShow", "markBookingItemWaiting", "startBookingItem"]) assert.equal(removed in api, false, removed);
@@ -114,7 +114,7 @@ test("booking attendance, access revocation and a receipt resend each name the l
 test("a refused order change is propagated once, without a retry or a replacement request", async (context) => {
   for (const status of [403, 409, 422]) {
     const calls = recordFetch(context, () => errorResponse(status, "ORDER.REFUSED", "Lifecycle denied"));
-    await assert.rejects(client().eshop.order.cancel({ tenant_id: tenantId, order_id: retained.id, expected_updated_at: 1, notify_user: true }), (error) => error.statusCode === status && error.code === "ORDER.REFUSED");
+    await assert.rejects(client().commerce.order.cancel({ tenant_id: tenantId, order_id: retained.id, expected_updated_at: 1, notify_user: true }), (error) => error.statusCode === status && error.code === "ORDER.REFUSED");
     assert.equal(calls.length, 1);
     context.mock.restoreAll();
   }
@@ -122,7 +122,7 @@ test("a refused order change is propagated once, without a retry or a replacemen
 
 test("contact, blocks, delivery address and sold booking changes carry the exact current Order version", async (context) => {
   const calls = recordFetch(context, () => retained);
-  const api = client().eshop.order;
+  const api = client().commerce.order;
   const contact = { name: { type: "name", first_name: "New", last_name: "Contact" }, email: { type: "email", email: "updated@example.test", language: "bs" }, phone: null };
   const blocks = [{ key: "note", type: "text", value: "Accepted gift note" }];
   const delivery = ids.otherLine;
@@ -155,7 +155,7 @@ test("order history retains the actual newly shipped rental quantity", async (co
     money: retained.line_items[0].money_runs[0].money,
   }] };
   recordFetch(context, () => response);
-  const order = await client().eshop.order.get({ tenant_id: tenantId, id: retained.id });
+  const order = await client().commerce.order.get({ tenant_id: tenantId, id: retained.id });
   assert.deepEqual(order.delivery_groups[0].rentals, [rental]);
   assert.equal("rental_ids" in order.delivery_groups[0], false);
 });
@@ -163,14 +163,14 @@ test("order history retains the actual newly shipped rental quantity", async (co
 test("a booking is answered by staff with the Order version, by the buyer with the visit's start, and by a reminder link with its token alone", async (context) => {
   const answered = { order_id: retained.id, order_booking_item_id: ids.line, starts_at: 1_800_000_000_000, response: { type: "coming", at: 2 } };
   const calls = recordFetch(context, (call) => call.path.endsWith("/booking-response") ? answered : retained);
-  await client().eshop.order.answerBookingItem({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: ids.line, expected_updated_at: 14, answer: "change_requested" });
-  const shop = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl: storefrontApiUrl, sessionStorage: signedInStorage() });
-  await shop.eshop.order.answerBookingItem({ order_id: retained.id, order_booking_item_id: ids.line, starts_at: 1_800_000_000_000, answer: "coming" }, { order_token: factoryOrderToken });
-  assert.deepEqual(await shop.eshop.order.answerBookingByLink({ token: "v1.booking/answer+token=", answer: "coming" }), answered);
+  await client().commerce.order.answerBookingItem({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: ids.line, expected_updated_at: 14, answer: "change_requested" });
+  const shop = createClient({ ...fixedIdFactories, apiUrl: storefrontApiUrl, sessionStorage: signedInStorage() });
+  await shop.commerce.order.answerBookingItem({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: ids.line, starts_at: 1_800_000_000_000, answer: "coming" }, { order_token: factoryOrderToken });
+  assert.deepEqual(await shop.commerce.order.answerBookingByLink({ tenant_id: tenantId, token: "v1.booking/answer+token=", answer: "coming" }), answered);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${tenantId}/orders/${retained.id}/booking-items/${ids.line}/response`, { expected_updated_at: 14, answer: "change_requested" }],
-    ["POST", `/v1/storefront/orders/${retained.id}/booking-items/${ids.line}/response`, { starts_at: 1_800_000_000_000, answer: "coming" }],
-    ["POST", "/v1/storefront/orders/booking-response", { token: "v1.booking/answer+token=", answer: "coming" }],
+    ["POST", `/v1/client/tenants/${tenantId}/orders/${retained.id}/booking-items/${ids.line}/response`, { starts_at: 1_800_000_000_000, answer: "coming" }],
+    ["POST", `/v1/client/tenants/${tenantId}/orders/booking-response`, { token: "v1.booking/answer+token=", answer: "coming" }],
   ]);
   assert.equal(calls[1].headers.get("authorization"), `Bearer ${accessToken}`);
   assert.equal(calls[1].headers.get("x-arky-order-token"), factoryOrderToken);
@@ -180,7 +180,7 @@ test("a booking is answered by staff with the Order version, by the buyer with t
 
 test("visit steps, a new length and this-one-and-after changes each name the line and the order version, and only supply steps name a desk device", async (context) => {
   const calls = recordFetch(context, () => retained);
-  const api = client().eshop.order;
+  const api = client().commerce.order;
   const line = ids.line;
   const deskDevice = "2d7f9b14-6c38-4a05-9e21-8b4c0f6a3d57";
   for (const [step, version] of [["waiting", 3], ["in_progress", 4], ["upcoming", 10]]) {
@@ -238,7 +238,7 @@ test("an order read keeps each booking line's branch, add-ons, changes and the v
   };
   const response = { ...retained, line_items: [...retained.line_items.filter((line) => line.type !== "booking"), visit] };
   recordFetch(context, () => response);
-  const order = await client().eshop.order.get({ tenant_id: tenantId, id: retained.id });
+  const order = await client().commerce.order.get({ tenant_id: tenantId, id: retained.id });
   const [first] = orderBookingItems(order);
   assert.equal("booking_type" in first, false);
   assert.equal(first.tenant_location_id, visit.tenant_location_id);

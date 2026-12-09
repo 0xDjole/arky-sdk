@@ -200,14 +200,14 @@ export interface FindSimulatedCallConversationsParams {
   cursor?: string | null;
 }
 
-export type SimulatedAssistantTool =
+export type SimulatedAgentTool =
   | "find-items"
   | "find-slots"
   | "find-locations"
   | "find-entries"
   | "find-orders"
-  | "read-user"
-  | "save-user"
+  | "read-identity"
+  | "save-identity"
   | "save-entry"
   | "book"
   | "move"
@@ -226,13 +226,13 @@ export interface SimulatedSaidLine {
 export interface SimulateToolCallParams {
   tenant_id: string;
   conversation_id: string;
-  tool: SimulatedAssistantTool;
+  tool: SimulatedAgentTool;
   parameters: Record<string, unknown>;
   said: SimulatedSaidLine[];
 }
 
 export interface SimulatedToolCall {
-  tool: SimulatedAssistantTool;
+  tool: SimulatedAgentTool;
   answered: number | null;
   answer: unknown;
 }

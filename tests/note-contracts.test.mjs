@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAdmin } from "../dist/admin.js";
-import { createStorefront } from "../dist/storefront.js";
+import { createClient } from "../dist/client.js";
 import { fixedIdFactories } from "./helpers/arky-fixtures.mjs";
 
 const baseUrl = "https://api.notes.test";
@@ -24,7 +24,7 @@ function note(target) {
 }
 
 for (const [label, owner, key, segment, target] of [
-  ["order", (admin) => admin.eshop.order.notes, "order_id", "orders", { type: "order", order_id: recordId }],
+  ["order", (admin) => admin.commerce.order.notes, "order_id", "orders", { type: "order", order_id: recordId }],
   ["identity", (admin) => admin.identities.notes, "identity_id", "identities", { type: "identity", identity_id: recordId }],
   ["company", (admin) => admin.companies.notes, "company_id", "companies", { type: "company", company_id: recordId }],
 ]) {
@@ -81,8 +81,8 @@ test("submission and conversation notes are Note records, and a stage change car
   for (const removed of ["setSubmissionCompany", "assignSubmission"]) assert.equal(removed in forms, false, removed);
 });
 
-test("notes are staff-only and absent from the storefront client", () => {
-  const storefront = createStorefront({ tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" }, { ...fixedIdFactories, apiUrl: baseUrl });
-  assert.equal("notes" in storefront.eshop.order, false);
-  assert.equal("notes" in storefront.companies, false);
+test("notes are staff-only and absent from the client SDK", () => {
+  const client = createClient({ ...fixedIdFactories, apiUrl: baseUrl });
+  assert.equal("notes" in client.commerce.order, false);
+  assert.equal("notes" in client.companies, false);
 });

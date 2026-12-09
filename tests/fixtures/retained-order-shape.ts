@@ -38,9 +38,10 @@ export const typedRetainedOrder: Order = {
   number: "1001",
   tenant_id: "e4c8a2f6-1b73-4d95-a0e7-5f2c9b6d3a18",
   source: {
-    type: "storefront",
+    type: "client",
     cart_id: "9f1b6e23-e2ea-4ab9-a1b7-eaaf550ddf41",
     session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63",
+    acting: { type: "self_only" },
     identity: { type: "existing_confirmed" },
   },
   identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
@@ -145,7 +146,7 @@ export const typedCompanyLocationOrder: Order = {
   id: "c7d4b584-c4c3-4bfd-9c16-9d2c359e10d9",
   number: "1002",
   source: {
-    type: "manual",
+    type: "tenant",
     cart_id: "9f1b6e23-e2ea-4ab9-a1b7-eaaf550ddf41",
     actor: { type: "session", identity_id: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f", session_id: "2b7d4f91-6c38-4e05-a9d2-1f8e3c6b0a47" },
     identity: { type: "existing_confirmed" },

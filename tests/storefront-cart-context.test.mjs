@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { initialize } from "../dist/storefront.js";
+import { initialize } from "../dist/client.js";
 import { ExclusiveLockManager, MemoryStorage } from "./helpers/durable-request-fixtures.mjs";
 import {
   apiUrl,
@@ -10,6 +10,7 @@ import {
   fixedIdFactories,
   ids,
   installGlobal,
+  marketRecord,
   storefrontIdentity,
   quoteRecord,
   recordFetch,
@@ -48,7 +49,7 @@ const scope = { buyer: userBuyer, package_id: ids.package };
 
 function storeWithCart(options = {}) {
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "en", market: "market-a", sessionStorage: visitorStorage(), ...options });
-  const cart = store.eshop.cart(scope);
+  const cart = store.commerce.cart(scope);
   cart.cart.set(cartRecord({ line_items: [productLine] }));
   return { store, cart };
 }
@@ -72,9 +73,9 @@ test("the tenant saves delivery groups exactly as given, with the loaded cart's 
   await cart.setDeliveryGroups({ delivery_groups: [] });
   await cart.setBillingAddress({ billing_address: null });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["PUT", `/v1/storefront/carts/${ids.cart}`, { expected_updated_at: 1_700_000_000_001, delivery_groups: [group] }],
-    ["PUT", `/v1/storefront/carts/${ids.cart}`, { expected_updated_at: 1_700_000_000_002, delivery_groups: [] }],
-    ["PUT", `/v1/storefront/carts/${ids.cart}`, { expected_updated_at: 1_700_000_000_003, billing_address: null }],
+    ["PUT", `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`, { expected_updated_at: 1_700_000_000_001, market_id: ids.market, delivery_groups: [group] }],
+    ["PUT", `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`, { expected_updated_at: 1_700_000_000_002, market_id: ids.market, delivery_groups: [] }],
+    ["PUT", `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`, { expected_updated_at: 1_700_000_000_003, market_id: ids.market, billing_address: null }],
   ]);
 });
 
@@ -104,28 +105,31 @@ test("promotion codes come from the reviewed quote with each code's state, drop 
   await cart.setPromotionCodes({ promotion_codes: [] });
   const puts = calls.filter((call) => call.method === "PUT");
   assert.equal(Object.hasOwn(puts[0].body, "promotion_codes"), false);
-  assert.deepEqual(puts[1].body, { expected_updated_at: 1_700_000_000_002, promotion_codes: [] });
+  assert.deepEqual(puts[1].body, { expected_updated_at: 1_700_000_000_002, market_id: ids.market, promotion_codes: [] });
   const quotes = calls.filter((call) => call.path.endsWith("/quote"));
-  assert.deepEqual(quotes.map((call) => [call.body, call.headers.get("x-arky-locale")]), [[{}, "en"], [{}, "de"]]);
+  assert.deepEqual(quotes.map((call) => [call.body, call.headers.has("x-arky-locale")]), [[{ language: "en" }, false], [{ language: "de" }, false]]);
 });
 
 test("a market change clears the selected cart view, and a late read for the old market can't reset the new load", async (context) => {
+  const otherMarketId = "d28e4a91-7b3c-4f06-9a5d-3e1c8b0f2d74";
   const reads = new Map([[ids.cart, gate()], [ids.otherCart, gate()]]);
   const calls = recordFetch(context, async (call) => {
-    if (call.method === "POST") {
+    if (call.path.endsWith("/markets/by-key/market-a")) return marketRecord("market-a");
+    if (call.path.endsWith("/markets/by-key/market-b")) return { ...marketRecord("market-b"), id: otherMarketId };
+    if (call.path === `/v1/client/tenants/${ids.tenant}/carts`) {
       const id = call.body.id;
-      return { type: "created", cart: cartRecord({ id, package_id: ids.package }), recovery_token: `token-${id}` };
+      return { type: "created", cart: cartRecord({ id, package_id: ids.package, market_id: call.body.market_id }), recovery_token: `token-${id}` };
     }
     const id = call.path.split("/").at(-1);
     reads.get(id).enter();
     await reads.get(id).waiting;
-    return cartRecord({ id });
-  });
+    return cartRecord({ id, market_id: id === ids.otherCart ? otherMarketId : ids.market });
+  }, { answerMarkets: false });
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "en", market: "market-a", sessionStorage: visitorStorage() });
-  const cart = store.eshop.cart(scope);
+  const cart = store.commerce.cart(scope);
   await cart.create({ id: ids.cart });
   store.setContext({ market: "market-b" });
-  const otherMarket = store.eshop.cart(scope);
+  const otherMarket = store.commerce.cart(scope);
   assert.notEqual(otherMarket, cart);
   await otherMarket.create({ id: ids.otherCart });
   store.setContext({ market: "market-a" });
@@ -145,11 +149,15 @@ test("a market change clears the selected cart view, and a late read for the old
   assert.equal((await second).id, ids.otherCart);
   assert.equal(otherMarket.cart.get().id, ids.otherCart);
   assert.equal(otherMarket.status.get().loading, false);
-  assert.deepEqual(calls.map((call) => [call.method, call.path, call.headers.get("x-arky-market")]), [
-    ["POST", "/v1/storefront/carts", "market-a"],
-    ["POST", "/v1/storefront/carts", "market-b"],
-    ["GET", `/v1/storefront/carts/${ids.cart}`, "market-a"],
-    ["GET", `/v1/storefront/carts/${ids.otherCart}`, "market-b"],
+  assert.deepEqual(calls.map((call) => [call.method, call.path, call.body?.market_id ?? null, call.headers.has("x-arky-market")]), [
+    ["GET", `/v1/client/tenants/${ids.tenant}/markets/by-key/market-a`, null, false],
+    ["POST", `/v1/client/tenants/${ids.tenant}/carts`, ids.market, false],
+    ["GET", `/v1/client/tenants/${ids.tenant}/markets/by-key/market-b`, null, false],
+    ["POST", `/v1/client/tenants/${ids.tenant}/carts`, otherMarketId, false],
+    ["GET", `/v1/client/tenants/${ids.tenant}/markets/by-key/market-a`, null, false],
+    ["GET", `/v1/client/tenants/${ids.tenant}/carts/${ids.cart}`, null, false],
+    ["GET", `/v1/client/tenants/${ids.tenant}/markets/by-key/market-b`, null, false],
+    ["GET", `/v1/client/tenants/${ids.tenant}/carts/${ids.otherCart}`, null, false],
   ]);
 });
 
@@ -175,7 +183,7 @@ for (const change of ["buyer", "language"]) {
     const pending = cart.quote();
     const rejected = assert.rejects(pending, change === "buyer" ? /changed during the cart operation/ : /language changed while quoting/);
     await quote.started;
-    if (change === "buyer") await store.user.openAnonymous({ type: "checkout" });
+    if (change === "buyer") await store.identity.openAnonymous({ type: "checkout" });
     else store.setContext({ locale: "de" });
     quote.release();
     await rejected;
@@ -200,24 +208,24 @@ test("a buyer or market change leaves an unresolved checkout request byte for by
   installGlobal(context, "navigator", { locks: new ExclusiveLockManager() });
   const calls = recordFetch(context, (call) => {
     if (call.path === `/v1/tenants/${ids.tenant}/auth/anonymous`) return otherBuyer();
-    assert.equal(call.path, "/v1/storefront/carts/accept");
+    assert.equal(call.path, "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
     throw new TypeError("response lost");
   });
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "en", market: "market-a", sessionStorage: visitorStorage() });
-  const scoped = store.eshop.cart(scope);
+  const scoped = store.commerce.cart(scope);
   const request = checkoutRequest();
-  await store.client.eshop.cart.retainCheckout({ ...request, scope });
-  await assert.rejects(store.client.eshop.cart.recoverCheckout({ scope }), /response lost/);
-  const pending = await scoped.pendingCheckout();
+  await store.client.commerce.cart.retainCheckout({ tenant_id: ids.tenant, ...request, scope });
+  await assert.rejects(store.client.commerce.cart.recoverCheckout({ tenant_id: ids.tenant, scope }), /response lost/);
+  const pending = await store.client.commerce.cart.pendingCheckout({ tenant_id: ids.tenant, scope });
   assert.deepEqual(pending, request);
-  const key = `arky:cart-checkout:v6:${encodeURIComponent(`storefront:${apiUrl}:${storefrontIdentity.tenantId}:${storefrontIdentity.salesChannelId}:${ids.user}`)}:${encodeURIComponent(`identity|${ids.package}|market-a`)}`;
+  const key = `arky:cart-checkout:v6:${encodeURIComponent(`client:${apiUrl}:${storefrontIdentity.tenantId}:${ids.user}`)}:${encodeURIComponent(`identity|${ids.package}|`)}`;
   const retained = durable.getItem(key);
   assert.ok(retained);
   store.setContext({ market: "market-b" });
-  await store.user.openAnonymous({ type: "checkout" });
+  await store.identity.openAnonymous({ type: "checkout" });
   assert.equal(scoped.cart.get(), null);
   assert.equal(durable.getItem(key), retained);
-  assert.equal(await store.eshop.cart(scope).pendingCheckout(), null);
+  assert.equal(await store.commerce.cart(scope).pendingCheckout(), null);
   store.setContext({ market: "market-a" });
   assert.equal(await scoped.pendingCheckout(), null);
   assert.equal(durable.getItem(key), retained);

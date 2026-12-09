@@ -1,58 +1,71 @@
-import type { ApiConfig, StorefrontFlowContext } from "../services/clientTypes";
+import type { ApiConfig, ClientApiConfig, ClientFlowContext } from "../services/clientTypes";
+import { arkyRefusal } from "../services/createHttpClient";
 import { runDurableCreate } from "../services/durableCreate";
+import { ArkyApiError, ArkyNetworkError } from "../types/apiError";
 import type { HttpClient } from "../types/httpClient";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
   AddConversationParticipantParams,
+  Agent,
+  AgentStreamEvent,
   AssignConversationParams,
   CallListItem,
   CallRecordingLink,
   ChangeConversationChatVisibilityParams,
+  ClientAgentProposalParams,
+  ClientConversation,
+  ClientConversationListItem,
+  ClientConversationMessage,
+  ClientConversationReply,
+  ClientFindConversationMessagesParams,
+  ClientFindConversationsParams,
+  ClientGetConversationAttachmentLinkParams,
+  ClientGetConversationMessageParams,
+  ClientGetConversationParams,
   Conversation,
   ConversationAttachmentLink,
   ConversationMessage,
   ConversationReply,
-  CreateDeskParams,
-  DeleteDeskParams,
-  Desk,
-  DeskAssistantParams,
+  CreateAgentParams,
+  CreateInboxParams,
+  DeleteAgentParams,
+  DeleteInboxParams,
+  FindAgentsParams,
+  FindCallPostsParams,
   FindCallsParams,
   FindConversationMessagesParams,
   FindConversationsParams,
-  FindDesksParams,
+  FindInboxesParams,
+  FindPhonePostsParams,
+  GetAgentParams,
   GetCallParams,
   GetConversationAttachmentLinkParams,
   GetConversationMessageParams,
   GetConversationParams,
-  GetDeskParams,
-  HandBackToAssistantParams,
+  GetInboxParams,
+  HandBackToAgentParams,
+  Inbox,
+  MarkClientConversationReadParams,
   MarkConversationReadParams,
-  MarkStorefrontConversationReadParams,
   RemoveConversationParticipantParams,
   ReopenConversationParams,
   ReplyConversationParams,
+  ResolveCallPostParams,
   ResolveConversationParams,
   SelectConversationReplyEmailParams,
   SendConversationMessageParams,
-  SendConversationSmsParams,
-  SendUserSmsParams,
-  StartConversationParams,
+  SendConversationPhoneMessageParams,
+  SendIdentityPhoneMessageParams,
+  SetAgentStatusParams,
   StartChatConversationParams,
+  StartConversationParams,
   StartEmailConversationParams,
-  StorefrontAssistantProposalParams,
-  StorefrontConversation,
-  StorefrontConversationListItem,
-  StorefrontConversationMessage,
-  StorefrontConversationReply,
-  StorefrontFindConversationMessagesParams,
-  StorefrontFindConversationsParams,
-  StorefrontGetConversationAttachmentLinkParams,
-  StorefrontGetConversationMessageParams,
-  StorefrontGetConversationParams,
-  UpdateDeskParams,
+  StreamConversationMessageParams,
+  SubmitAgentFeedbackParams,
+  UpdateAgentParams,
+  UpdateInboxParams,
 } from "../types/support";
-import type { FindCallPostsParams, FindPhonePostsParams, ResolveCallPostParams } from "../types/support";
 import type {
   ElevenLabsCallProviderEvent,
   TwilioCallProviderEvent,
@@ -63,9 +76,10 @@ import type {
   WhatsAppReceivedProviderEvent,
 } from "../types/payment";
 import { requireId } from "../utils/ids";
-import { segment, tenantPath, tenantRecordPath } from "./paths";
-import { createConversationNoteApi } from "./note";
 import { isValidKey } from "../utils/keyValidation";
+import { isRecord } from "../utils/record";
+import { clientTenantPath, clientTenantRecordPath, segment, tenantPath, tenantRecordPath } from "./paths";
+import { createConversationNoteApi } from "./note";
 
 function messageWithFiles(part: string, message: Record<string, unknown>, files: File[] | undefined): Record<string, unknown> | FormData {
   if (files === undefined || files.length === 0) return message;
@@ -79,39 +93,211 @@ function messageWithFiles(part: string, message: Record<string, unknown>, files:
   return formData;
 }
 
-export function createStorefrontSupportApi(
-  httpClient: HttpClient,
-  ensureSession: () => Promise<void>,
-  flows: StorefrontFlowContext,
+function isAgentStreamEvent(value: unknown): value is AgentStreamEvent {
+  if (!isRecord(value) || typeof value.event !== "string") return false;
+  return value.event === "tool" || value.event === "delta" || value.event === "done" || value.event === "error";
+}
+
+function parseSseChunk(block: string): AgentStreamEvent | null {
+  let eventName = "";
+  const dataLines: string[] = [];
+  for (const rawLine of block.split(/\r?\n/)) {
+    if (!rawLine || rawLine.startsWith(":")) continue;
+    const colon = rawLine.indexOf(":");
+    const field = colon === -1 ? rawLine : rawLine.slice(0, colon);
+    let value = colon === -1 ? "" : rawLine.slice(colon + 1);
+    if (value.startsWith(" ")) value = value.slice(1);
+    if (field === "event") eventName = value;
+    else if (field === "data") dataLines.push(value);
+  }
+  if (dataLines.length === 0) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(dataLines.join("\n"));
+  } catch {
+    return null;
+  }
+  if (!isRecord(parsed)) return null;
+  const candidate = typeof parsed.event === "string" ? parsed : eventName ? { ...parsed, event: eventName } : parsed;
+  return isAgentStreamEvent(candidate) ? candidate : null;
+}
+
+async function postConversationStream(
+  apiConfig: ClientApiConfig,
+  path: string,
+  body: Record<string, unknown>,
+  onEvent: ((event: AgentStreamEvent) => void) | undefined,
+  options: RequestOptions | undefined,
+  retried = false,
+): Promise<ClientConversationReply> {
+  const fullUrl = `${apiConfig.apiUrl}${path}`;
+  const headers: Record<string, string> = {
+    ...(options?.headers ?? {}),
+    Accept: "text/event-stream",
+    "Content-Type": "application/json",
+  };
+  const tokens = apiConfig.authStorage.getTokens();
+  let hadAuthorization = false;
+  let authorizationToken: string | null = null;
+  if (tokens?.access_token) {
+    headers["Authorization"] = `Bearer ${tokens.access_token}`;
+    hadAuthorization = true;
+    authorizationToken = tokens.access_token;
+    const actingFor = apiConfig.actAs?.() ?? null;
+    if (actingFor) headers["X-Arky-Act-As"] = actingFor;
+  } else {
+    delete headers["Authorization"];
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(fullUrl, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      signal: options?.signal,
+    });
+  } catch (error) {
+    const aborted = options?.signal?.aborted || (error instanceof Error && error.name === "AbortError");
+    throw new ArkyNetworkError(aborted ? "aborted" : "network", error instanceof Error ? error.message : "Network request failed", {
+      method: "POST",
+      url: fullUrl,
+    });
+  }
+
+  if (!res.ok) {
+    let data: unknown = {};
+    const contentType = res.headers.get("content-type");
+    if (contentType?.includes("application/json")) {
+      try {
+        data = await res.json();
+      } catch {
+        data = {};
+      }
+    }
+    if (res.status === 401 && !retried && apiConfig.refreshAuth) {
+      const recovered = await apiConfig.refreshAuth({
+        hadAuthorization,
+        authorizationToken,
+        path,
+        response: { status: res.status, data },
+      });
+      if (recovered) {
+        return postConversationStream(apiConfig, path, body, onEvent, options, true);
+      }
+    }
+    const refusal = arkyRefusal(data, res.status);
+    if (!refusal) {
+      throw new ArkyNetworkError("unreadable_answer", "The refused answer carries no Arky refusal", {
+        method: "POST",
+        url: fullUrl,
+        statusCode: res.status,
+      });
+    }
+    const err = new ArkyApiError({
+      message: refusal.message,
+      code: refusal.error,
+      response: data,
+      statusCode: refusal.statusCode,
+      validationErrors: refusal.validationErrors,
+      method: "POST",
+      url: fullUrl,
+    });
+    apiConfig.onRefused?.(err);
+    throw err;
+  }
+
+  if (!res.body) {
+    throw new ArkyNetworkError("unreadable_answer", "Arky answered without a readable event stream", {
+      method: "POST",
+      url: fullUrl,
+      statusCode: res.status,
+    });
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+  let finalReply: ClientConversationReply | null = null;
+
+  const processBlock = (block: string) => {
+    const parsed = parseSseChunk(block);
+    if (!parsed) return;
+    onEvent?.(parsed);
+    if (parsed.event === "done") {
+      finalReply = parsed.reply;
+    } else if (parsed.event === "error") {
+      const err = new ArkyApiError({
+        message: parsed.message,
+        code: parsed.code,
+        statusCode: 400,
+        method: "POST",
+        url: fullUrl,
+      });
+      apiConfig.onRefused?.(err);
+      throw err;
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split(/\r?\n\r?\n/);
+    buffer = parts.pop() ?? "";
+    for (const part of parts) {
+      if (part.trim()) processBlock(part);
+    }
+  }
+  buffer += decoder.decode();
+  if (buffer.trim()) {
+    processBlock(buffer);
+  }
+
+  if (finalReply === null) {
+    throw new ArkyNetworkError("unreadable_answer", "Arky closed the stream before finishing the reply", {
+      method: "POST",
+      url: fullUrl,
+      statusCode: res.status,
+    });
+  }
+  return finalReply;
+}
+
+export function createClientSupportApi(
+  apiConfig: ClientApiConfig,
+  ensureSession: (tenantId: string) => Promise<void>,
+  flows: ClientFlowContext,
 ) {
-  const base = "/v1/storefront/conversations";
-  const conversationPath = (id: string) => `${base}/${segment(id)}`;
-  const proposalPath = (conversationId: string, messageId: string, proposalId: string) =>
-    `${conversationPath(conversationId)}/messages/${segment(messageId)}/proposals/${segment(proposalId)}`;
+  const { httpClient } = apiConfig;
+  const basePath = (tenantId: string) => clientTenantPath(tenantId, "conversations");
+  const conversationPath = (tenantId: string, id: string) => clientTenantRecordPath(tenantId, "conversations", id);
+  const proposalPath = (tenantId: string, conversationId: string, messageId: string, proposalId: string) =>
+    `${conversationPath(tenantId, conversationId)}/messages/${segment(messageId)}/proposals/${segment(proposalId)}`;
 
   return {
     conversation: {
-      async start(params: StartConversationParams, options?: RequestOptions): Promise<StorefrontConversationReply> {
-        if (typeof params.desk_key !== "string" || !isValidKey(params.desk_key)) {
-          throw new TypeError("A chat starts at a desk: pass its desk_key, an exact key");
+      async start(params: StartConversationParams, options?: RequestOptions): Promise<ClientConversationReply> {
+        if (typeof params.inbox_key !== "string" || !isValidKey(params.inbox_key)) {
+          throw new TypeError("A chat starts at an inbox: pass its inbox_key, an exact key");
         }
         const subject = params.subject ?? "";
         const send = (id: string) =>
-          httpClient.post<StorefrontConversationReply>(
-            base,
-            { id, language: params.language, desk_key: params.desk_key, subject },
+          httpClient.post<ClientConversationReply>(
+            basePath(params.tenant_id),
+            { id, language: params.language, inbox_key: params.inbox_key, subject },
             options,
           );
         if (params.id !== undefined) {
           requireId(params.id, "conversation");
-          await ensureSession();
+          await ensureSession(params.tenant_id);
           return send(params.id);
         }
-        await ensureSession();
+        await ensureSession(params.tenant_id);
         return runDurableCreate({
-          key: flows.pendingKey("conversation", params.desk_key),
+          key: flows.pendingKey("conversation", `${params.tenant_id}:${params.inbox_key}`),
           label: "support conversation",
-          input: { language: params.language, desk_key: params.desk_key, subject },
+          input: { tenant_id: params.tenant_id, language: params.language, inbox_key: params.inbox_key, subject },
           appId: () => flows.appId("conversation"),
           send,
           confirms: (reply, id) => reply.conversation.id === id,
@@ -119,97 +305,114 @@ export function createStorefrontSupportApi(
       },
 
       async find(
-        params: StorefrontFindConversationsParams = {},
+        params: ClientFindConversationsParams,
         options?: RequestOptions,
-      ): Promise<PaginatedResponse<StorefrontConversationListItem>> {
-        await ensureSession();
-        return httpClient.get<PaginatedResponse<StorefrontConversationListItem>>(base, { ...options, params });
+      ): Promise<PaginatedResponse<ClientConversationListItem>> {
+        const { tenant_id, ...query } = params;
+        await ensureSession(tenant_id);
+        return httpClient.get<PaginatedResponse<ClientConversationListItem>>(basePath(tenant_id), { ...options, params: query });
       },
 
       async findAll(
-        params: StorefrontFindConversationsParams = {},
+        params: ClientFindConversationsParams,
         options?: RequestOptions,
-      ): Promise<PaginatedResponse<StorefrontConversationListItem>> {
-        await ensureSession();
-        return httpClient.get<PaginatedResponse<StorefrontConversationListItem>>(`${base}/all`, { ...options, params });
-      },
-
-      async get(params: StorefrontGetConversationParams, options?: RequestOptions): Promise<StorefrontConversation> {
-        await ensureSession();
-        return httpClient.get<StorefrontConversation>(conversationPath(params.id), options);
-      },
-
-      async findMessages(
-        params: StorefrontFindConversationMessagesParams,
-        options?: RequestOptions,
-      ): Promise<PaginatedResponse<StorefrontConversationMessage>> {
-        await ensureSession();
-        const { conversation_id, ...query } = params;
-        return httpClient.get<PaginatedResponse<StorefrontConversationMessage>>(`${conversationPath(conversation_id)}/messages`, {
+      ): Promise<PaginatedResponse<ClientConversationListItem>> {
+        const { tenant_id, ...query } = params;
+        await ensureSession(tenant_id);
+        return httpClient.get<PaginatedResponse<ClientConversationListItem>>(`${basePath(tenant_id)}/all`, {
           ...options,
           params: query,
         });
       },
 
-      async getMessage(
-        params: StorefrontGetConversationMessageParams,
+      async get(params: ClientGetConversationParams, options?: RequestOptions): Promise<ClientConversation> {
+        await ensureSession(params.tenant_id);
+        return httpClient.get<ClientConversation>(conversationPath(params.tenant_id, params.id), options);
+      },
+
+      async findMessages(
+        params: ClientFindConversationMessagesParams,
         options?: RequestOptions,
-      ): Promise<StorefrontConversationMessage> {
-        await ensureSession();
-        return httpClient.get<StorefrontConversationMessage>(
-          `${conversationPath(params.conversation_id)}/messages/${segment(params.message_id)}`,
+      ): Promise<PaginatedResponse<ClientConversationMessage>> {
+        const { tenant_id, conversation_id, ...query } = params;
+        await ensureSession(tenant_id);
+        return httpClient.get<PaginatedResponse<ClientConversationMessage>>(
+          `${conversationPath(tenant_id, conversation_id)}/messages`,
+          { ...options, params: query },
+        );
+      },
+
+      async getMessage(
+        params: ClientGetConversationMessageParams,
+        options?: RequestOptions,
+      ): Promise<ClientConversationMessage> {
+        await ensureSession(params.tenant_id);
+        return httpClient.get<ClientConversationMessage>(
+          `${conversationPath(params.tenant_id, params.conversation_id)}/messages/${segment(params.message_id)}`,
           options,
         );
       },
 
       async getAttachmentLink(
-        params: StorefrontGetConversationAttachmentLinkParams,
+        params: ClientGetConversationAttachmentLinkParams,
         options?: RequestOptions,
       ): Promise<ConversationAttachmentLink> {
-        await ensureSession();
+        await ensureSession(params.tenant_id);
         return httpClient.get<ConversationAttachmentLink>(
-          `${conversationPath(params.conversation_id)}/messages/${segment(params.message_id)}/attachments/${segment(params.sha256)}`,
+          `${conversationPath(params.tenant_id, params.conversation_id)}/messages/${segment(params.message_id)}/attachments/${segment(params.sha256)}`,
           options,
         );
       },
 
-      async markRead(params: MarkStorefrontConversationReadParams, options?: RequestOptions): Promise<StorefrontConversation> {
-        await ensureSession();
-        return httpClient.post<StorefrontConversation>(
-          `${conversationPath(params.conversation_id)}/read`,
+      async markRead(params: MarkClientConversationReadParams, options?: RequestOptions): Promise<ClientConversation> {
+        await ensureSession(params.tenant_id);
+        return httpClient.post<ClientConversation>(
+          `${conversationPath(params.tenant_id, params.conversation_id)}/read`,
           { sequence: params.sequence },
           options,
         );
       },
 
       async confirmProposal(
-        params: StorefrontAssistantProposalParams,
+        params: ClientAgentProposalParams,
         options?: RequestOptions,
-      ): Promise<StorefrontConversationMessage> {
-        await ensureSession();
-        return httpClient.post<StorefrontConversationMessage>(
-          `${proposalPath(params.conversation_id, params.message_id, params.proposal_id)}/confirm`,
+      ): Promise<ClientConversationMessage> {
+        await ensureSession(params.tenant_id);
+        return httpClient.post<ClientConversationMessage>(
+          `${proposalPath(params.tenant_id, params.conversation_id, params.message_id, params.proposal_id)}/confirm`,
           undefined,
           options,
         );
       },
 
       async declineProposal(
-        params: StorefrontAssistantProposalParams,
+        params: ClientAgentProposalParams,
         options?: RequestOptions,
-      ): Promise<StorefrontConversationMessage> {
-        await ensureSession();
-        return httpClient.post<StorefrontConversationMessage>(
-          `${proposalPath(params.conversation_id, params.message_id, params.proposal_id)}/decline`,
+      ): Promise<ClientConversationMessage> {
+        await ensureSession(params.tenant_id);
+        return httpClient.post<ClientConversationMessage>(
+          `${proposalPath(params.tenant_id, params.conversation_id, params.message_id, params.proposal_id)}/decline`,
           undefined,
           options,
         );
       },
 
-      async sendMessage(params: SendConversationMessageParams, options?: RequestOptions): Promise<StorefrontConversationReply> {
+      async submitFeedback(params: SubmitAgentFeedbackParams, options?: RequestOptions): Promise<void> {
+        await ensureSession(params.tenant_id);
+        return httpClient.post<void>(
+          `${conversationPath(params.tenant_id, params.conversation_id)}/messages/${segment(params.message_id)}/feedback`,
+          {
+            helpful: params.rating === "helpful",
+            ...(params.comment !== undefined ? { comment: params.comment } : {}),
+          },
+          options,
+        );
+      },
+
+      async sendMessage(params: SendConversationMessageParams, options?: RequestOptions): Promise<ClientConversationReply> {
         const send = (id: string) =>
-          httpClient.post<StorefrontConversationReply>(
-            `${conversationPath(params.conversation_id)}/messages`,
+          httpClient.post<ClientConversationReply>(
+            `${conversationPath(params.tenant_id, params.conversation_id)}/messages`,
             {
               id,
               input: params.input,
@@ -219,19 +422,43 @@ export function createStorefrontSupportApi(
           );
         if (params.id !== undefined) {
           requireId(params.id, "conversation message");
-          await ensureSession();
+          await ensureSession(params.tenant_id);
           return send(params.id);
         }
-        await ensureSession();
+        await ensureSession(params.tenant_id);
         return runDurableCreate({
-          key: flows.pendingKey("conversation-message", params.conversation_id),
+          key: flows.pendingKey("conversation-message", `${params.tenant_id}:${params.conversation_id}`),
           label: "support message",
-          input: { conversation_id: params.conversation_id, input: params.input, prompt_message_id: params.prompt_message_id ?? null },
+          input: {
+            tenant_id: params.tenant_id,
+            conversation_id: params.conversation_id,
+            input: params.input,
+            prompt_message_id: params.prompt_message_id ?? null,
+          },
           appId: () => flows.appId("conversation message"),
           send,
           confirms: (reply, id) =>
             reply.conversation.id === params.conversation_id && reply.messages.some((message) => message.id === id),
         });
+      },
+
+      async streamMessage(params: StreamConversationMessageParams, options?: RequestOptions): Promise<ClientConversationReply> {
+        if (params.id !== undefined) {
+          requireId(params.id, "conversation message");
+        }
+        await ensureSession(params.tenant_id);
+        const id = params.id ?? flows.appId("conversation message");
+        return postConversationStream(
+          apiConfig,
+          `${conversationPath(params.tenant_id, params.conversation_id)}/messages/stream`,
+          {
+            id,
+            input: params.input,
+            ...(params.prompt_message_id !== undefined ? { prompt_message_id: params.prompt_message_id } : {}),
+          },
+          params.onEvent,
+          options,
+        );
       },
     },
   };
@@ -239,49 +466,77 @@ export function createStorefrontSupportApi(
 
 export function createAdminSupportApi(apiConfig: ApiConfig) {
   const conversationPath = (tenantId: string, id: string) => tenantRecordPath(tenantId, "conversations", id);
-  const deskAssistantPath = (params: DeskAssistantParams) =>
-    `${tenantRecordPath(params.tenant_id, "desks", params.desk_id)}/assistants/${segment(params.assistant_id)}`;
 
   return {
-    desk: {
-      find(params: FindDesksParams, options?: RequestOptions): Promise<PaginatedResponse<Desk>> {
+    inbox: {
+      find(params: FindInboxesParams, options?: RequestOptions): Promise<PaginatedResponse<Inbox>> {
         const { tenant_id, ...query } = params;
-        return apiConfig.httpClient.get<PaginatedResponse<Desk>>(tenantPath(tenant_id, "desks"), {
+        return apiConfig.httpClient.get<PaginatedResponse<Inbox>>(tenantPath(tenant_id, "inboxes"), {
           ...options,
           params: query,
         });
       },
 
-      get(params: GetDeskParams, options?: RequestOptions): Promise<Desk> {
-        return apiConfig.httpClient.get<Desk>(tenantRecordPath(params.tenant_id, "desks", params.id), options);
+      get(params: GetInboxParams, options?: RequestOptions): Promise<Inbox> {
+        return apiConfig.httpClient.get<Inbox>(tenantRecordPath(params.tenant_id, "inboxes", params.id), options);
       },
 
-      create(params: CreateDeskParams, options?: RequestOptions): Promise<Desk> {
-        requireId(params.id, "desk");
-        for (const assistantId of Object.keys(params.assistants)) requireId(assistantId, "desk assistant");
+      create(params: CreateInboxParams, options?: RequestOptions): Promise<Inbox> {
+        requireId(params.id, "inbox");
         const { tenant_id, ...body } = params;
-        return apiConfig.httpClient.post<Desk>(tenantPath(tenant_id, "desks"), body, options);
+        return apiConfig.httpClient.post<Inbox>(tenantPath(tenant_id, "inboxes"), body, options);
       },
 
-      update(params: UpdateDeskParams, options?: RequestOptions): Promise<Desk> {
-        for (const assistantId of Object.keys(params.assistants)) requireId(assistantId, "desk assistant");
+      update(params: UpdateInboxParams, options?: RequestOptions): Promise<Inbox> {
         const { tenant_id, id, ...body } = params;
-        return apiConfig.httpClient.put<Desk>(tenantRecordPath(tenant_id, "desks", id), body, options);
+        return apiConfig.httpClient.put<Inbox>(tenantRecordPath(tenant_id, "inboxes", id), body, options);
       },
 
-      delete(params: DeleteDeskParams, options?: RequestOptions): Promise<{ deleted: boolean }> {
+      delete(params: DeleteInboxParams, options?: RequestOptions): Promise<{ deleted: boolean }> {
         return apiConfig.httpClient.delete<{ deleted: boolean }>(
-          tenantRecordPath(params.tenant_id, "desks", params.id),
+          tenantRecordPath(params.tenant_id, "inboxes", params.id),
           { ...options, params: { expected_updated_at: params.expected_updated_at } },
         );
       },
+    },
 
-      pauseAssistant(params: DeskAssistantParams, options?: RequestOptions): Promise<Desk> {
-        return apiConfig.httpClient.post<Desk>(`${deskAssistantPath(params)}/pause`, undefined, options);
+    agent: {
+      find(params: FindAgentsParams, options?: RequestOptions): Promise<PaginatedResponse<Agent>> {
+        const { tenant_id, ...query } = params;
+        return apiConfig.httpClient.get<PaginatedResponse<Agent>>(tenantPath(tenant_id, "agents"), {
+          ...options,
+          params: query,
+        });
       },
 
-      resumeAssistant(params: DeskAssistantParams, options?: RequestOptions): Promise<Desk> {
-        return apiConfig.httpClient.post<Desk>(`${deskAssistantPath(params)}/resume`, undefined, options);
+      get(params: GetAgentParams, options?: RequestOptions): Promise<Agent> {
+        return apiConfig.httpClient.get<Agent>(tenantRecordPath(params.tenant_id, "agents", params.id), options);
+      },
+
+      create(params: CreateAgentParams, options?: RequestOptions): Promise<Agent> {
+        requireId(params.id, "agent");
+        const { tenant_id, ...body } = params;
+        return apiConfig.httpClient.post<Agent>(tenantPath(tenant_id, "agents"), body, options);
+      },
+
+      update(params: UpdateAgentParams, options?: RequestOptions): Promise<Agent> {
+        const { tenant_id, id, ...body } = params;
+        return apiConfig.httpClient.put<Agent>(tenantRecordPath(tenant_id, "agents", id), body, options);
+      },
+
+      setStatus(params: SetAgentStatusParams, options?: RequestOptions): Promise<Agent> {
+        return apiConfig.httpClient.post<Agent>(
+          `${tenantRecordPath(params.tenant_id, "agents", params.id)}/status`,
+          { expected_updated_at: params.expected_updated_at, status: params.status },
+          options,
+        );
+      },
+
+      delete(params: DeleteAgentParams, options?: RequestOptions): Promise<{ deleted: boolean }> {
+        return apiConfig.httpClient.delete<{ deleted: boolean }>(
+          tenantRecordPath(params.tenant_id, "agents", params.id),
+          { ...options, params: { expected_updated_at: params.expected_updated_at } },
+        );
       },
     },
 
@@ -292,6 +547,7 @@ export function createAdminSupportApi(apiConfig: ApiConfig) {
         const { tenant_id, ...body } = params;
         return apiConfig.httpClient.post<ConversationReply>(tenantPath(tenant_id, "conversations"), body, options);
       },
+
       find(params: FindConversationsParams, options?: RequestOptions): Promise<PaginatedResponse<Conversation>> {
         const { tenant_id, ...query } = params;
         return apiConfig.httpClient.get<PaginatedResponse<Conversation>>(tenantPath(tenant_id, "conversations"), {
@@ -373,10 +629,10 @@ export function createAdminSupportApi(apiConfig: ApiConfig) {
         );
       },
 
-      sendSms(params: SendConversationSmsParams, options?: RequestOptions): Promise<ConversationReply> {
+      sendPhoneMessage(params: SendConversationPhoneMessageParams, options?: RequestOptions): Promise<ConversationReply> {
         requireId(params.id, "conversation message");
         return apiConfig.httpClient.post<ConversationReply>(
-          `${conversationPath(params.tenant_id, params.conversation_id)}/sms`,
+          `${conversationPath(params.tenant_id, params.conversation_id)}/phone-messages`,
           {
             id: params.id,
             newest_message_sequence: params.newest_message_sequence,
@@ -387,11 +643,11 @@ export function createAdminSupportApi(apiConfig: ApiConfig) {
         );
       },
 
-      sendUserSms(params: SendUserSmsParams, options?: RequestOptions): Promise<ConversationReply> {
+      sendIdentityPhoneMessage(params: SendIdentityPhoneMessageParams, options?: RequestOptions): Promise<ConversationReply> {
         requireId(params.id, "conversation message");
         return apiConfig.httpClient.post<ConversationReply>(
           `${tenantRecordPath(params.tenant_id, "identities", params.identity_id)}/sms`,
-          { id: params.id, desk_id: params.desk_id, text: params.text, resolve: params.resolve ?? false },
+          { id: params.id, inbox_id: params.inbox_id, text: params.text, resolve: params.resolve ?? false },
           options,
         );
       },
@@ -448,10 +704,10 @@ export function createAdminSupportApi(apiConfig: ApiConfig) {
         );
       },
 
-      handBackToAssistant(params: HandBackToAssistantParams, options?: RequestOptions): Promise<Conversation> {
+      handBackToAgent(params: HandBackToAgentParams, options?: RequestOptions): Promise<Conversation> {
         return apiConfig.httpClient.post<Conversation>(
           `${conversationPath(params.tenant_id, params.conversation_id)}/hand-back`,
-          { assistant_id: params.assistant_id },
+          { agent_id: params.agent_id },
           options,
         );
       },
@@ -544,7 +800,10 @@ export function createAdminSupportApi(apiConfig: ApiConfig) {
     },
 
     whatsAppPost: {
-      find(params: FindPhonePostsParams, options?: RequestOptions): Promise<PaginatedResponse<WhatsAppProviderEvent | WhatsAppReceivedProviderEvent>> {
+      find(
+        params: FindPhonePostsParams,
+        options?: RequestOptions,
+      ): Promise<PaginatedResponse<WhatsAppProviderEvent | WhatsAppReceivedProviderEvent>> {
         return apiConfig.httpClient.get<PaginatedResponse<WhatsAppProviderEvent | WhatsAppReceivedProviderEvent>>(
           tenantPath(params.tenant_id, "provider-events/whatsapp"),
           { ...options, params: phonePostsQuery(params) },

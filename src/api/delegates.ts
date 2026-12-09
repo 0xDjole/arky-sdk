@@ -1,5 +1,5 @@
 import { requireId } from "../utils/ids";
-import { segment } from "./paths";
+import { segment, tenantPath } from "./paths";
 import type { RequestOptions } from "../types/api";
 import type { DeletedResponse, PaginatedResponse } from "../types/common";
 import type { HttpClient } from "../types/httpClient";
@@ -7,17 +7,21 @@ import type {
   AcceptDelegateInviteParams,
   CreateDelegateIdentityParams,
   DelegateIdentityCreated,
+  DeleteDelegateParams,
   FindDelegateInvitesParams,
   FindDelegatesParams,
   GetIdentityDelegatesParams,
+  HandoverDelegateChannelParams,
   IdentityDelegate,
   InviteDelegateParams,
   ListedIdentityDelegate,
-  DeleteDelegateParams,
   ResendDelegateInviteParams,
   SetDelegateStatusParams,
   TenantDelegateParams,
+  VerifyDelegateHandoverChannelParams,
 } from "../types/delegate";
+import type { ChannelCodeSent } from "../types/session";
+import type { Identity } from "../types/user";
 
 function delegatesAt(httpClient: HttpClient, base: string) {
   return {
@@ -26,8 +30,7 @@ function delegatesAt(httpClient: HttpClient, base: string) {
         `${base}/identities`,
         {
           id: requireId(params.id, "identity"),
-          blocks: params.blocks,
-          ...(params.birth_date !== undefined ? { birth_date: params.birth_date } : {}),
+          ...(params.categories !== undefined ? { categories: params.categories } : {}),
         },
         options,
       );
@@ -98,6 +101,22 @@ function delegatesAt(httpClient: HttpClient, base: string) {
         params: { expected_updated_at: params.expected_updated_at },
       });
     },
+
+    handoverChannel(params: HandoverDelegateChannelParams, options?: RequestOptions): Promise<ChannelCodeSent> {
+      return httpClient.post<ChannelCodeSent>(
+        `${base}/identities/${segment(requireId(params.identity_id, "identity"))}/handover/code`,
+        { channel: params.channel },
+        options,
+      );
+    },
+
+    verifyHandoverChannel(params: VerifyDelegateHandoverChannelParams, options?: RequestOptions): Promise<Identity> {
+      return httpClient.post<Identity>(
+        `${base}/identities/${segment(requireId(params.identity_id, "identity"))}/handover/verify`,
+        { channel: params.channel, code: params.code },
+        options,
+      );
+    },
   };
 }
 
@@ -106,7 +125,7 @@ export function createDelegatesApi(httpClient: HttpClient, base: string) {
 }
 
 function tenantDelegates(httpClient: HttpClient, tenantId: string) {
-  return delegatesAt(httpClient, `/v1/tenants/${segment(requireId(tenantId, "tenant"))}/delegates`);
+  return delegatesAt(httpClient, tenantPath(tenantId, "delegates"));
 }
 
 export function createTenantDelegatesApi(httpClient: HttpClient) {
@@ -163,6 +182,20 @@ export function createTenantDelegatesApi(httpClient: HttpClient) {
 
     delete(params: TenantDelegateParams<DeleteDelegateParams>, options?: RequestOptions): Promise<DeletedResponse> {
       return tenantDelegates(httpClient, params.tenant_id).delete(params, options);
+    },
+
+    handoverChannel(
+      params: TenantDelegateParams<HandoverDelegateChannelParams>,
+      options?: RequestOptions,
+    ): Promise<ChannelCodeSent> {
+      return tenantDelegates(httpClient, params.tenant_id).handoverChannel(params, options);
+    },
+
+    verifyHandoverChannel(
+      params: TenantDelegateParams<VerifyDelegateHandoverChannelParams>,
+      options?: RequestOptions,
+    ): Promise<Identity> {
+      return tenantDelegates(httpClient, params.tenant_id).verifyHandoverChannel(params, options);
     },
   };
 }

@@ -1,6 +1,6 @@
 import { epochMilliseconds } from "arky-sdk";
 import type { createAdmin } from "arky-sdk/admin";
-import type { createStorefront } from "arky-sdk/storefront";
+import type { createClient } from "arky-sdk/client";
 import type {
   ActOnRentalParams,
   UserRental,
@@ -36,9 +36,9 @@ type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
-type Admin = ReturnType<typeof createAdmin>["eshop"];
+type Admin = ReturnType<typeof createAdmin>["commerce"];
 type RentalApi = Admin["rental"];
-type BuyerRentals = ReturnType<typeof createStorefront>["eshop"]["rental"];
+type BuyerRentals = ReturnType<typeof createClient>["commerce"]["rental"];
 type Action<T extends RentalCommand["type"]> = Extract<RentalCommand, { type: T }>;
 type EndingManual = Extract<RentalStatus, { type: "ending_manual" }>;
 type EndingArky = Extract<RentalStatus, { type: "ending_arky" }>;
@@ -100,8 +100,8 @@ export type RentalContract = [
   Assert<Equal<Parameters<BuyerRentals["find"]>[0], FindUserRentalsParams>>,
   Assert<Equal<FindUserRentalsParams["package_member_ids"], string[] | undefined>>,
   Assert<Equal<{ limit: number } extends FindUserRentalsParams ? true : false, false>>,
-  Assert<Equal<{ company_location_id: string; limit: number } extends FindUserRentalsParams ? true : false, true>>,
-  Assert<Equal<{ package_member_ids: string[] } extends FindUserRentalsParams ? true : false, true>>,
+  Assert<Equal<{ tenant_id: string; company_location_id: string; limit: number } extends FindUserRentalsParams ? true : false, true>>,
+  Assert<Equal<{ tenant_id: string; package_member_ids: string[] } extends FindUserRentalsParams ? true : false, true>>,
   Assert<Missing<FindUserRentalsParams, "subscription_id">>,
   Assert<Equal<Awaited<ReturnType<BuyerRentals["get"]>>, UserRental>>,
   Assert<Equal<UserRentalStatus["type"], "waiting" | "active" | "ending" | "closed" | "withdrawn">>,

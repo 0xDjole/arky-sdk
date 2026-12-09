@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { ScheduledResultTimeoutError as AdminTimeoutError } from "../dist/admin.js";
-import { ScheduledResultTimeoutError as StorefrontTimeoutError } from "../dist/storefront.js";
+import { ScheduledResultTimeoutError as StorefrontTimeoutError } from "../dist/client.js";
 import { pollScheduledResult, ScheduledResultTimeoutError } from "../dist/utils.js";
 
 const settled = (result) => result.status === "answered";

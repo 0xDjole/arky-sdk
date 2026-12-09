@@ -1,5 +1,5 @@
 import type { StripeCardConfirmationAction, StripeEmbeddedCheckoutAction } from "./types/embeddedCheckout";
-import type { CheckoutPaymentAction, MonriComponentsAction, StorefrontPaymentMethodSetupStart, PaymentRunsOn } from "./types/payment";
+import type { CheckoutPaymentAction, ClientPaymentMethodSetupStart, MonriComponentsAction, PaymentRunsOn } from "./types/payment";
 import { ArkyError } from "./types/apiError";
 
 export type PaymentSimulation =
@@ -10,7 +10,7 @@ export type PaymentSimulation =
       outcome: "complete" | "decline";
     }
   | { type: "monri"; action: MonriComponentsAction; outcome: "complete" | "decline" }
-  | { type: "card_setup"; setup: StorefrontPaymentMethodSetupStart; outcome: "complete" | "cancel" | "decline" };
+  | { type: "card_setup"; setup: ClientPaymentMethodSetupStart; outcome: "complete" | "cancel" | "decline" };
 
 export interface SimulatePaymentParams {
   simulation: PaymentSimulation;
@@ -27,7 +27,7 @@ interface SimulatorRequest {
 
 const notSimulated = "This payment isn't run by Arky's provider simulator";
 
-export function isSimulatedPayment(value: CheckoutPaymentAction | StorefrontPaymentMethodSetupStart): boolean {
+export function isSimulatedPayment(value: CheckoutPaymentAction | ClientPaymentMethodSetupStart): boolean {
   return "runs_on" in value && value.runs_on.type === "simulator";
 }
 

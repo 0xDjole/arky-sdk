@@ -1,5 +1,6 @@
 import { createAdmin, epochMilliseconds, initialize } from "arky-sdk";
 import type {
+  Acting,
   Actor,
   AuditAction,
   SessionAuthentication,
@@ -28,17 +29,18 @@ import type {
   FormSubmissionSource,
   FormSubmissionStage,
   FormSubmissionStageChange,
+  FormValues,
   FormValuesInput,
   GetFormByKeyParams,
   GetFormParams,
-  GetStorefrontFormByKeyParams,
-  GetStorefrontFormParams,
+  GetClientFormByKeyParams,
+  GetClientFormParams,
   Note,
   NoteTarget,
   PaginatedResponse,
-  StorefrontChallenge,
-  StorefrontForm,
-  StorefrontFormSubmission,
+  ClientFormChallenge,
+  ClientForm,
+  ClientFormSubmission,
   SubmitFormParams,
   SubmitFormRequest,
   UpdateFormParams,
@@ -53,6 +55,7 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ?
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 type OptionalField<T, K extends keyof T> = {} extends Pick<T, K> ? true : false;
+type WithoutTenant<T> = T extends unknown ? Omit<T, "tenant_id"> : never;
 type FormsApi = ReturnType<typeof createAdmin>["forms"];
 type TenantForms = ReturnType<typeof initialize>["forms"];
 
@@ -119,17 +122,17 @@ const noteEdit: Promise<Note> = api.notes.update({ tenant_id, form_id, form_subm
 
 declare const shown: Form;
 const storefront = initialize({ tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" }, { createSessionId: () => "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14", createId: () => "5c0e7a92-3b14-4d68-9f2a-1e7c4b9d0a36", createOrderToken: () => `arky_ot_${"F".repeat(42)}A` });
-const valuesSubmission: SubmitFormParams = { id, form: shown, language: "en", values: { answer: "Kept", topic: [], files: [brief] } };
-const answered: Promise<StorefrontFormSubmission> = storefront.forms.submit(valuesSubmission);
-const raw: SubmitFormParams = { form_id, questions_updated_at: epochMilliseconds(4), id, language: "en", answers: [{ type: "select_many", question_id: "q-topic", key: "topic", option_keys: ["sales"] }] };
-const rawAnswered: Promise<StorefrontFormSubmission> = storefront.forms.submit(raw);
-const loaded: Promise<StorefrontForm> = storefront.forms.getByKey({ key: "intake" });
-const loadedById: Promise<StorefrontForm> = storefront.forms.get({ id: form_id });
+const valuesSubmission: Extract<Parameters<TenantForms["submit"]>[0], { values: FormValues }> = { id, form: shown, language: "en", values: { answer: "Kept", topic: [], files: [brief] } };
+const answered: Promise<ClientFormSubmission> = storefront.forms.submit(valuesSubmission);
+const raw: WithoutTenant<Extract<SubmitFormParams, { answers: FormAnswerInput[] }>> = { form_id, questions_updated_at: epochMilliseconds(4), id, language: "en", answers: [{ type: "select_many", question_id: "q-topic", key: "topic", option_keys: ["sales"] }] };
+const rawAnswered: Promise<ClientFormSubmission> = storefront.forms.submit(raw);
+const loaded: Promise<ClientForm> = storefront.forms.getByKey({ key: "intake" });
+const loadedById: Promise<ClientForm> = storefront.forms.get({ id: form_id });
 
 declare const submission: FormSubmission;
 declare const savedNote: Note;
 const source: FormSubmissionSource = submission.source;
-const sessionId: string | null = submission.source.type === "storefront" ? submission.source.session_id : null;
+const sessionId: string | null = submission.source.type === "client" ? submission.source.session_id : null;
 const stageId: string | null = submission.stage.type === "at" ? submission.stage.stage_id : null;
 const changedAt: EpochMilliseconds = submission.stage_history[0].changed_at;
 const formKey: string = submission.snapshot.form_key;
@@ -138,18 +141,18 @@ const submissionNoteTarget: NoteTarget = { type: "form_submission", form_submiss
 const stageChangeNoteTarget: NoteTarget = { type: "form_submission_stage_change", form_submission_id: id, changed_at: changedAt };
 
 export type FormContracts = [
-  Assert<Equal<keyof StorefrontForm, "id" | "key" | "questions" | "questions_updated_at" | "status" | "challenge">>,
-  Assert<Equal<StorefrontForm["challenge"], StorefrontChallenge>>,
-  Assert<Equal<StorefrontChallenge, { type: "none" } | { type: "turnstile"; site_key: string }>>,
+  Assert<Equal<keyof ClientForm, "id" | "key" | "questions" | "questions_updated_at" | "status" | "challenge">>,
+  Assert<Equal<ClientForm["challenge"], ClientFormChallenge>>,
+  Assert<Equal<ClientFormChallenge, { type: "none" } | { type: "turnstile"; site_key: string }>>,
   Assert<OptionalField<SubmitFormParams, "challenge_token">>,
   Assert<Equal<SubmitFormParams["challenge_token"], string | undefined>>,
   Assert<Equal<SubmitFormRequest["challenge_token"], string | undefined>>,
-  Assert<Equal<RecoverFormSubmissionParams, { form_id: string; challenge_token?: string }>>,
+  Assert<Equal<RecoverFormSubmissionParams, { tenant_id: string; form_id: string; challenge_token?: string }>>,
   Assert<Missing<KeptFormSubmission, "challenge_token">>,
   Assert<Missing<RetainFormSubmissionParams, "challenge_token">>,
   Assert<Equal<FormChallengeRefusalCode, "FORM_SUBMISSION.CHALLENGE_REQUIRED" | "FORM_SUBMISSION.CHALLENGE_REFUSED">>,
-  Assert<Equal<Awaited<ReturnType<TenantForms["getByKey"]>>, StorefrontForm>>,
-  Assert<Equal<Awaited<ReturnType<TenantForms["get"]>>, StorefrontForm>>,
+  Assert<Equal<Awaited<ReturnType<TenantForms["getByKey"]>>, ClientForm>>,
+  Assert<Equal<Awaited<ReturnType<TenantForms["get"]>>, ClientForm>>,
   Assert<Missing<FormsApi, "findByIds" | "getSubmissions" | "getPresentation" | "permanentlyDelete" | "updateSubmission" | "processSubmission">>,
   Assert<Missing<FormsApi, "createSubmissionNote" | "findSubmissionNotes" | "updateSubmissionNote" | "deleteSubmissionNote">>,
   Assert<Missing<FormsApi, "assignSubmission" | "setSubmissionCompany">>,
@@ -165,7 +168,7 @@ export type FormContracts = [
   Assert<Equal<FormSubmission["email_contact"], EmailContact | null>>,
   Assert<Missing<FormSubmission, "company_id" | "assignee_identity_id">>,
   Assert<Missing<FindFormSubmissionsParams, "company_id" | "assignee_identity_id">>,
-  Assert<Missing<StorefrontFormSubmission, "email_contact">>,
+  Assert<Missing<ClientFormSubmission, "email_contact">>,
   Assert<Equal<Parameters<FormsApi["find"]>[0], FindFormsParams>>,
   Assert<Equal<Awaited<ReturnType<FormsApi["find"]>>, PaginatedResponse<Form>>>,
   Assert<Equal<Awaited<ReturnType<FormsApi["findSubmissions"]>>, PaginatedResponse<FormSubmission>>>,
@@ -173,13 +176,13 @@ export type FormContracts = [
   Assert<Equal<Awaited<ReturnType<FormsApi["notes"]["create"]>>, Note>>,
   Assert<Equal<Parameters<FormsApi["getByKey"]>[0], GetFormByKeyParams>>,
   Assert<Equal<keyof GetFormParams, "tenant_id" | "id">>,
-  Assert<Equal<Parameters<TenantForms["submit"]>[0], SubmitFormParams>>,
-  Assert<Equal<Awaited<ReturnType<TenantForms["submit"]>>, StorefrontFormSubmission>>,
+  Assert<Equal<Parameters<TenantForms["submit"]>[0], WithoutTenant<SubmitFormParams>>>,
+  Assert<Equal<Awaited<ReturnType<TenantForms["submit"]>>, ClientFormSubmission>>,
   Assert<Missing<TenantForms, "submitByKey" | "state">>,
-  Assert<Equal<Parameters<TenantForms["get"]>[0], GetStorefrontFormParams>>,
-  Assert<Equal<Parameters<TenantForms["getByKey"]>[0], GetStorefrontFormByKeyParams>>,
-  Assert<Equal<GetStorefrontFormParams, { id: string }>>,
-  Assert<Equal<keyof GetStorefrontFormByKeyParams, "key">>,
+  Assert<Equal<Parameters<TenantForms["get"]>[0], Omit<GetClientFormParams, "tenant_id">>>,
+  Assert<Equal<Parameters<TenantForms["getByKey"]>[0], Omit<GetClientFormByKeyParams, "tenant_id">>>,
+  Assert<Equal<GetClientFormParams, { tenant_id: string; id: string }>>,
+  Assert<Equal<keyof GetClientFormByKeyParams, "tenant_id" | "key">>,
   Assert<OptionalField<SubmitFormParams, "id">>,
   Assert<RequiredField<FormValuesInput, "form">>,
   Assert<RequiredField<FormValuesInput, "values">>,
@@ -193,7 +196,7 @@ export type FormContracts = [
   Assert<Equal<keyof FormSubmissionSnapshot, "form_key" | "questions" | "options">>,
   Assert<Equal<FormSubmissionSnapshot["options"], FormOptionSnapshot[]>>,
   Assert<Equal<keyof FormOptionSnapshot, "question_id" | "option_key" | "label">>,
-  Assert<Missing<SubmitFormRequest, "tenant_id" | "locale" | "presentation_digest" | "fields">>,
+  Assert<Missing<SubmitFormRequest, "locale" | "presentation_digest" | "fields">>,
   Assert<Missing<FormValuesInput, "presentation">>,
   Assert<RequiredField<CreateFormParams, "id">>,
   Assert<Equal<CreateFormParams["stages"], FormStage[] | undefined>>,
@@ -205,22 +208,22 @@ export type FormContracts = [
   Assert<RequiredField<ChangeFormSubmissionStageParams, "expected_stage">>,
   Assert<Equal<ChangeFormSubmissionStageParams["expected_stage"], FormSubmissionStage>>,
   Assert<RequiredField<ChangeFormSubmissionStageParams, "note">>,
-  Assert<Equal<FormStatus["type"], "active" | "draft" | "closed">>,
+  Assert<Equal<FormStatus["type"], "active" | "draft" | "closed" | "deleting">>,
   Assert<Equal<NonNullable<FindFormsParams["status"]>, FormStatus["type"]>>,
   Assert<Missing<FindFormsParams, "type">>,
-  Assert<Equal<NonNullable<UpdateFormParams["status"]>, FormStatus>>,
+  Assert<Equal<NonNullable<UpdateFormParams["status"]>, Exclude<FormStatus, { type: "deleting" }>>>,
   Assert<Equal<NonNullable<FindFormSubmissionsParams["sort_field"]>, "created_at">>,
   Assert<Equal<NonNullable<FindFormSubmissionsParams["select"]>[number], { question_id: string; option_keys: string[] }>>,
   Assert<Equal<Extract<FormAnswerInput, { type: "file" }>["files"], File[]>>,
   Assert<Equal<keyof Extract<FormAnswer, { type: "file" }>["files"][number], "file_name" | "format" | "size_bytes" | "sha256">>,
   Assert<Equal<Extract<FormQuestion, { type: "file" }>["max_files"], number>>,
   Assert<Missing<Form, "schema" | "locale" | "presentation_digest">>,
-  Assert<Equal<keyof StorefrontFormSubmission, "id" | "form_id" | "language" | "answers" | "stage_id" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof ClientFormSubmission, "id" | "form_id" | "booking_resource_id" | "status" | "language" | "answers" | "stage_id" | "created_at" | "updated_at">>,
   Assert<Missing<FormSubmission, "user_session_id" | "accepted_request" | "fields">>,
-  Assert<Equal<FormSubmissionSource["type"], "storefront" | "manual">>,
-  Assert<Equal<keyof Extract<FormSubmissionSource, { type: "storefront" }>, "type" | "session_id" | "authentication" | "acting">>,
-  Assert<Equal<Extract<FormSubmissionSource, { type: "storefront" }>["acting"], { type: "self_only" } | { type: "delegate"; delegate_identity_id: string }>>,
-  Assert<Equal<Extract<FormSubmissionSource, { type: "manual" }>, { type: "manual"; actor: Actor }>>,
+  Assert<Equal<FormSubmissionSource["type"], "client" | "agent" | "tenant">>,
+  Assert<Equal<keyof Extract<FormSubmissionSource, { type: "client" }>, "type" | "session_id" | "authentication" | "acting">>,
+  Assert<Equal<Extract<FormSubmissionSource, { type: "client" }>["acting"], Acting>>,
+  Assert<Equal<Extract<FormSubmissionSource, { type: "tenant" }>, { type: "tenant"; actor: Actor }>>,
   Assert<Equal<FormSubmission["access"], PermissionAction>>,
   Assert<Equal<Extract<NoteTarget, { type: "form_submission" }>, { type: "form_submission"; form_submission_id: string }>>,
   Assert<Equal<Extract<NoteTarget, { type: "form_submission_stage_change" }>, { type: "form_submission_stage_change"; form_submission_id: string; changed_at: EpochMilliseconds }>>,
@@ -232,12 +235,13 @@ export type FormContracts = [
   Assert<Missing<CreateFormParams, "type">>,
   Assert<Missing<UpdateFormParams, "type">>,
   Assert<Equal<Extract<RolePermission, { type: "forms" }>, { type: "forms"; action: PermissionAction; filters: PermissionFormFilter[] }>>,
-  Assert<Equal<PermissionFormFilter["type"], "ids" | "keys" | "identity">>,
-  Assert<Equal<Extract<AuditAction, { action: "form_submission_file_read" }>, { action: "form_submission_file_read"; form_submission_id: string; identity_id: string; sha256: string }>>,
-  Assert<Equal<Extract<AuditAction, { action: "form_submission_read" }>, { action: "form_submission_read"; form_id: string; form_submission_id: string; identity_ids: string[] }>>,
+  Assert<Equal<PermissionFormFilter["type"], "ids" | "keys" | "on_resources" | "identity">>,
+  Assert<Equal<Extract<AuditAction, { action: "form_submission_file_read" }>, { action: "form_submission_file_read"; form_id: string; form_submission_id: string; identity_id: string; sha256: string }>>,
+  Assert<Equal<Extract<AuditAction, { action: "form_submission_read" }>, { action: "form_submission_read"; form_id: string; form_submission_id: string; identity_id: string }>>,
+  Assert<Equal<Extract<AuditAction, { action: "form_submission_finalized" }>, { action: "form_submission_finalized"; form_id: string; form_submission_id: string; identity_id: string }>>,
   Assert<Equal<Extract<AuditAction, { action: "form_submission_list_read" }>, never>>,
   Assert<Equal<SessionAuthentication, { type: "anonymous" } | { type: "signed_in"; at: EpochMilliseconds }>>,
-  Assert<Equal<Extract<FormSubmissionSource, { type: "storefront" }>["authentication"], SessionAuthentication>>,
+  Assert<Equal<Extract<FormSubmissionSource, { type: "client" }>["authentication"], SessionAuthentication>>,
 ];
 
 void [page, read, readById, created, edited, submissions, staffCreated, staged, deleted, noted, notes, noteEdit, audited,

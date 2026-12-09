@@ -4,7 +4,7 @@ import type { Actor, Currency, SortDirection, UnitSpan } from "./common";
 export type OrderCreditSource =
   | { type: "cancellation"; actor: Actor }
   | { type: "return"; return_id: string; actor: Actor }
-  | { type: "manual"; actor: Actor; reason: string }
+  | { type: "tenant"; actor: Actor; reason: string }
   | { type: "add_on_taken_off"; actor: Actor; booked_add_on_id: string }
   | { type: "arky" };
 
@@ -85,23 +85,23 @@ export interface OrderCredit {
   total: number;
 }
 
-export type StorefrontOrderCreditSource =
+export type ClientOrderCreditSource =
   | { type: "cancellation" }
   | { type: "return"; return_id: string }
-  | { type: "manual" }
+  | { type: "tenant" }
   | { type: "add_on_taken_off"; booked_add_on_id: string }
   | { type: "arky" };
 
-export type StorefrontOrderCreditStatus =
+export type ClientOrderCreditStatus =
   | { type: "active" }
   | { type: "voided"; voided_at: EpochMilliseconds };
 
-export interface StorefrontOrderCredit {
+export interface ClientOrderCredit {
   id: string;
   tenant_id: string;
   order_id: string;
-  source: StorefrontOrderCreditSource;
-  status: StorefrontOrderCreditStatus;
+  source: ClientOrderCreditSource;
+  status: ClientOrderCreditStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
   currency: Currency;

@@ -1,7 +1,8 @@
 import type { Days, Duration, EpochMilliseconds } from "./time";
 import type { Block, BlockQuery } from "./block";
-import type { AgeRule, CompanyPartyQuery, Currency, Money, Schedule, SortDirection, TaxMode } from "./common";
+import type { CompanyPartyQuery, Currency, Money, Schedule, SortDirection, TaxMode } from "./common";
 import type { CategoryEntry, CategoryQuery } from "./content";
+import type { CategoryCondition } from "./permission";
 import type { ProductReference } from "./product";
 import type { DocumentItem } from "./invoice";
 import type { PlanFeatures } from "./tenant";
@@ -78,7 +79,7 @@ export type PackageStatus =
 export type PackageEditableStatus = Exclude<PackageStatus, { type: "deleting" }>;
 
 export type PackageType =
-  | { type: "commerce"; minimum: PackageMinimum; age: AgeRule }
+  | { type: "commerce"; minimum: PackageMinimum; conditions: CategoryCondition[] }
   | { type: "tenant_plan"; features: PlanFeatures };
 
 export type PackageTypeName = PackageType["type"];
@@ -253,7 +254,7 @@ export interface PackageAccess {
   created_at: EpochMilliseconds;
 }
 
-export interface StorefrontPackageChoice {
+export interface ClientPackageChoice {
   id: string;
   key: string;
   blocks: Block[];
@@ -261,7 +262,7 @@ export interface StorefrontPackageChoice {
   level: PackageAccessLevel;
 }
 
-export type StorefrontPackageItemTermsType =
+export type ClientPackageItemTermsType =
   | {
       type: "get_product";
       variant_ids: string[];
@@ -280,25 +281,25 @@ export type StorefrontPackageItemTermsType =
       sessions: number;
     };
 
-export interface StorefrontPackageItemTerms {
+export interface ClientPackageItemTerms {
   id: string;
-  type: StorefrontPackageItemTermsType;
+  type: ClientPackageItemTermsType;
 }
 
-export interface StorefrontPackageRentalProduct {
+export interface ClientPackageRentalProduct {
   package_item_id: string;
   product: ProductReference | null;
 }
 
-export interface StorefrontPackage {
+export interface ClientPackage {
   id: string;
   key: string;
   blocks: Block[];
   type: PackageType;
   renewal: PackageRenewal;
   stay: PackageStay;
-  items: StorefrontPackageItemTerms[];
-  rental_products: StorefrontPackageRentalProduct[];
+  items: ClientPackageItemTerms[];
+  rental_products: ClientPackageRentalProduct[];
   package_item_id: string;
   package_offering_id: string | null;
 }
@@ -340,6 +341,10 @@ export interface PackageCopyResult {
 }
 
 export type PackageContext = CompanyPartyQuery & {
+  tenant_id: string;
+  sales_channel_id: string;
+  market_id?: string;
+  language?: string;
   package_id: string;
 };
 
@@ -347,7 +352,7 @@ export type PackageReadOptions = PackageContext & {
   include_price?: boolean;
 };
 
-export interface StorefrontPrice {
+export interface ClientPrice {
   package_id: string;
   package_item_id: string;
   price_id: string;
@@ -416,7 +421,7 @@ export interface PackageItemPriceSummary {
   price_count: number;
 }
 
-export interface StorefrontPackageItem {
+export interface ClientPackageItem {
   package_item_id: string;
   package_id: string;
   market_id: string;
@@ -429,7 +434,7 @@ export interface StorefrontPackageItem {
   price_id: string | null;
 }
 
-export interface StorefrontPackageItemDetails {
+export interface ClientPackageItemDetails {
   package_item_id: string;
   package_id: string;
   market_id: string;
@@ -439,46 +444,51 @@ export interface StorefrontPackageItemDetails {
   access: PackageAccessLevel;
 }
 
-export interface StorefrontPackageItemPrice {
+export interface ClientPackageItemPrice {
   price_id: string;
   sellable: SellableRef;
   content: PackageChoiceDefinition;
-  price: StorefrontPrice | null;
+  price: ClientPrice | null;
 }
 
-export type FindStorefrontPackageItemsParams = PackageReadOptions & {
+export type FindClientPackageItemsParams = PackageReadOptions & {
   selection?: PackageItemSelection;
   limit?: number;
   cursor?: string | null;
 };
 
-export type GetStorefrontPackageItemByParentParams = PackageContext & {
+export type GetClientPackageItemByParentParams = PackageContext & {
   item: PackageItemRef;
 };
 
-export type FindStorefrontPackageItemPricesParams = PackageReadOptions & {
+export type FindClientPackageItemPricesParams = PackageReadOptions & {
   package_item_id: string;
   limit?: number;
   cursor?: string | null;
 };
 
-export type FindStorefrontPackagesParams = CompanyPartyQuery;
+export type FindClientPackagesParams = CompanyPartyQuery & {
+  tenant_id: string;
+  sales_channel_id: string;
+  market_id?: string;
+  language?: string;
+};
 
-export type GetStorefrontPackageParams = PackageContext & {
+export type GetClientPackageParams = PackageContext & {
   id: string;
 };
 
-export type GetStorefrontPackageByKeyParams = PackageContext & {
+export type GetClientPackageByKeyParams = PackageContext & {
   key: string;
 };
 
-export type GetStorefrontPackageProductChoicesParams = PackageContext &
+export type GetClientPackageProductChoicesParams = PackageContext &
   ({ id: string } | { key: string }) & {
     package_item_id: string;
     quantity: number;
   };
 
-export type GetStorefrontPackageItemsProductChoicesParams = PackageContext &
+export type GetClientPackageItemsProductChoicesParams = PackageContext &
   ({ id: string } | { key: string }) & {
     quantity: number;
   };

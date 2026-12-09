@@ -20,7 +20,7 @@ type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type Admin = ReturnType<typeof createAdmin>;
-type OrderNotes = Admin["eshop"]["order"]["notes"];
+type OrderNotes = Admin["commerce"]["order"]["notes"];
 type UserNotes = Admin["identities"]["notes"];
 type CompanyNotes = Admin["companies"]["notes"];
 type SubmissionNotes = Admin["forms"]["notes"];

@@ -85,7 +85,7 @@ export type PaymentOptionType =
 
 export type PaymentOptionTypeName = PaymentOptionType["type"];
 
-export type StorefrontPaymentOptionType = "cash_on_delivery" | "manual" | "stripe" | "monri";
+export type ClientPaymentOptionType = "cash_on_delivery" | "manual" | "stripe" | "monri";
 
 export type PaymentOptionStatus = "active" | "disabled";
 
@@ -100,11 +100,11 @@ export interface PaymentOption {
   updated_at: EpochMilliseconds;
 }
 
-export interface StorefrontPaymentOption {
+export interface ClientPaymentOption {
   id: string;
   key: string;
   blocks: Block[];
-  type: StorefrontPaymentOptionType;
+  type: ClientPaymentOptionType;
   saved_card_terms: LocalizedMarkdown | null;
 }
 
@@ -208,35 +208,35 @@ export interface PaymentMethodSetupStart {
   runs_on: PaymentRunsOn;
 }
 
-export interface StorefrontPaymentMethod {
+export interface ClientPaymentMethod {
   id: string;
   tenant_id: string;
   party: CommerceParty;
   payment_option_id: string;
-  consent: StorefrontPaymentMethodConsent;
-  type: StorefrontPaymentMethodType;
+  consent: ClientPaymentMethodConsent;
+  type: ClientPaymentMethodType;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface StorefrontPaymentMethodConsent {
+export interface ClientPaymentMethodConsent {
   accepted_at: EpochMilliseconds;
   language: string;
   terms: string;
 }
 
-export type StorefrontPaymentMethodType =
-  | ({ type: "stripe" } & StorefrontStripeCard)
-  | ({ type: "monri" } & StorefrontMonriCard);
+export type ClientPaymentMethodType =
+  | ({ type: "stripe" } & ClientStripeCard)
+  | ({ type: "monri" } & ClientMonriCard);
 
-export type StorefrontCardRemoval = { type: "revoked" } | { type: "detached_at_stripe" };
+export type ClientCardRemoval = { type: "revoked" } | { type: "detached_at_stripe" };
 
-export interface StorefrontStripeCard {
+export interface ClientStripeCard {
   setup: StripeCardSetup;
-  status: StorefrontStripeCardStatus;
+  status: ClientStripeCardStatus;
 }
 
-export type StorefrontStripeCardStatus =
+export type ClientStripeCardStatus =
   | { type: "requested" }
   | { type: "creating_customer" }
   | { type: "creating_setup"; stripe_customer_id: string }
@@ -255,22 +255,22 @@ export type StorefrontStripeCardStatus =
     }
   | { type: "failed" }
   | { type: "cancelled" }
-  | { type: "removed"; details: CardDetails; reason: StorefrontCardRemoval };
+  | { type: "removed"; details: CardDetails; reason: ClientCardRemoval };
 
-export interface StorefrontMonriCard {
+export interface ClientMonriCard {
   payment_id: string;
-  status: StorefrontMonriCardStatus;
+  status: ClientMonriCardStatus;
 }
 
-export type StorefrontMonriCardStatus =
+export type ClientMonriCardStatus =
   | { type: "requested" }
   | { type: "ready"; details: CardDetails }
   | { type: "failed" }
   | { type: "cancelled" }
-  | { type: "removed"; details: CardDetails; reason: StorefrontCardRemoval };
+  | { type: "removed"; details: CardDetails; reason: ClientCardRemoval };
 
-export interface StorefrontPaymentMethodSetupStart {
-  method: StorefrontPaymentMethod;
+export interface ClientPaymentMethodSetupStart {
+  method: ClientPaymentMethod;
   client_secret: string | null;
   publishable_key: string | null;
   runs_on: PaymentRunsOn;
@@ -300,7 +300,7 @@ export type RefundApplication =
   | { type: "commercial_credit"; allocations: RefundAllocation[] }
   | { type: "excess_collection"; reason: string };
 
-export type FiscalCashier = { type: "none" } | { type: "named"; name: string };
+export type FiscalCashier = { type: "none" } | { type: "named"; name: string; tax_id?: string | null };
 
 export interface RefundRequest {
   actor: Actor;
@@ -425,7 +425,7 @@ export type RecordedRefundMethod =
   | { type: "bank_transfer" }
   | { type: "other" };
 
-export type StorefrontRecordedRefundMethod =
+export type ClientRecordedRefundMethod =
   | { type: "cash" }
   | { type: "card" }
   | { type: "bank_transfer" }
@@ -643,36 +643,36 @@ export interface Payment {
   updated_at: EpochMilliseconds;
 }
 
-export interface StorefrontPayment {
+export interface ClientPayment {
   id: string;
   tenant_id: string;
   order_id: string;
   payment_option_id: string;
   payment_option_key: string;
   money: Money;
-  type: StorefrontPaymentType;
-  holds: StorefrontPaymentHold[];
+  type: ClientPaymentType;
+  holds: ClientPaymentHold[];
   status: PaymentStatusName;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export type StorefrontPaymentType =
-  | ({ type: "stripe_checkout" } & StorefrontStripeCheckoutPayment)
-  | ({ type: "stripe_card" } & StorefrontStripeCardPayment)
-  | ({ type: "monri_checkout" } & StorefrontMonriCheckoutPayment)
-  | ({ type: "monri_card" } & StorefrontMonriCardPayment)
-  | ({ type: "recorded" } & StorefrontRecordedPayment);
+export type ClientPaymentType =
+  | ({ type: "stripe_checkout" } & ClientStripeCheckoutPayment)
+  | ({ type: "stripe_card" } & ClientStripeCardPayment)
+  | ({ type: "monri_checkout" } & ClientMonriCheckoutPayment)
+  | ({ type: "monri_card" } & ClientMonriCardPayment)
+  | ({ type: "recorded" } & ClientRecordedPayment);
 
-export interface StorefrontStripeCheckoutPayment {
+export interface ClientStripeCheckoutPayment {
   return_url: string;
   expires_at: EpochMilliseconds;
-  status: StorefrontStripeCheckoutStatus;
-  refunds: StorefrontStripeRefund[];
+  status: ClientStripeCheckoutStatus;
+  refunds: ClientStripeRefund[];
   disputes: StripeDispute[];
 }
 
-export type StorefrontStripeCheckoutStatus =
+export type ClientStripeCheckoutStatus =
   | { type: "pending" }
   | { type: "creating" }
   | { type: "unknown" }
@@ -687,15 +687,15 @@ export type StorefrontStripeCheckoutStatus =
   | { type: "expired" }
   | { type: "failed" };
 
-export interface StorefrontStripeCardPayment {
+export interface ClientStripeCardPayment {
   payment_method: PackageMemberSelfCard;
   purpose: CardPaymentPurpose;
-  status: StorefrontStripeCardPaymentStatus;
-  refunds: StorefrontStripeRefund[];
+  status: ClientStripeCardPaymentStatus;
+  refunds: ClientStripeRefund[];
   disputes: StripeDispute[];
 }
 
-export type StorefrontStripeCardPaymentStatus =
+export type ClientStripeCardPaymentStatus =
   | { type: "pending" }
   | { type: "charging" }
   | { type: "unknown" }
@@ -712,67 +712,67 @@ export type StorefrontStripeCardPaymentStatus =
   | { type: "confirmed_made"; stripe_payment_intent_id: string }
   | { type: "confirmed_not_made" };
 
-export interface StorefrontMonriCheckoutPayment {
-  status: StorefrontMonriCheckoutStatus;
-  refunds: StorefrontMonriRefund[];
+export interface ClientMonriCheckoutPayment {
+  status: ClientMonriCheckoutStatus;
+  refunds: ClientMonriRefund[];
 }
 
-export type StorefrontMonriCheckoutStatus =
+export type ClientMonriCheckoutStatus =
   | { type: "pending" }
   | { type: "creating" }
   | { type: "unknown" }
   | { type: "open" }
-  | { type: "paid"; transaction: StorefrontMonriTransaction }
+  | { type: "paid"; transaction: ClientMonriTransaction }
   | { type: "failed" }
   | { type: "cancelled" }
   | { type: "confirmed_made"; transaction_id: string };
 
-export interface StorefrontOrderPayments {
+export interface ClientOrderPayments {
   order_id: string;
-  payments: StorefrontPayment[];
+  payments: ClientPayment[];
 }
 
-export interface StorefrontMonriTransaction {
+export interface ClientMonriTransaction {
   transaction_id: string;
   amount: number;
   created_at: EpochMilliseconds;
 }
 
-export interface StorefrontMonriCardPayment {
+export interface ClientMonriCardPayment {
   payment_method: PackageMemberSelfCard;
   purpose: CardPaymentPurpose;
-  status: StorefrontMonriCardPaymentStatus;
-  refunds: StorefrontMonriRefund[];
+  status: ClientMonriCardPaymentStatus;
+  refunds: ClientMonriRefund[];
 }
 
-export type StorefrontMonriCardPaymentStatus =
+export type ClientMonriCardPaymentStatus =
   | { type: "pending" }
   | { type: "charging" }
   | { type: "unknown" }
-  | { type: "paid"; transaction: StorefrontMonriTransaction }
-  | { type: "declined"; transaction: StorefrontMonriTransaction }
+  | { type: "paid"; transaction: ClientMonriTransaction }
+  | { type: "declined"; transaction: ClientMonriTransaction }
   | { type: "failed" }
   | { type: "confirmed_made"; transaction_id: string }
   | { type: "confirmed_not_made" };
 
-export interface StorefrontRecordedPayment {
+export interface ClientRecordedPayment {
   method: RecordedMethod;
-  status: StorefrontRecordedPaymentStatus;
-  refunds: StorefrontRecordedRefund[];
+  status: ClientRecordedPaymentStatus;
+  refunds: ClientRecordedRefund[];
 }
 
-export type StorefrontRecordedPaymentStatus =
+export type ClientRecordedPaymentStatus =
   | { type: "active" }
   | { type: "voided"; at: EpochMilliseconds };
 
-export interface StorefrontStripeRefund {
+export interface ClientStripeRefund {
   id: string;
   money: Money;
-  status: StorefrontStripeRefundStatus;
+  status: ClientStripeRefundStatus;
   created_at: EpochMilliseconds;
 }
 
-export type StorefrontStripeRefundStatus =
+export type ClientStripeRefundStatus =
   | { type: "requested" }
   | { type: "creating" }
   | { type: "unknown"; stripe_refund_id: string | null }
@@ -793,56 +793,56 @@ export type StorefrontStripeRefundStatus =
   | { type: "refused" }
   | { type: "not_sent" };
 
-export interface StorefrontMonriRefund {
+export interface ClientMonriRefund {
   id: string;
   money: Money;
-  status: StorefrontMonriRefundStatus;
+  status: ClientMonriRefundStatus;
   created_at: EpochMilliseconds;
 }
 
-export type StorefrontMonriRefundStatus =
+export type ClientMonriRefundStatus =
   | { type: "requested" }
   | { type: "sending" }
   | { type: "unknown" }
-  | { type: "succeeded"; transaction: StorefrontMonriTransaction }
-  | { type: "declined"; transaction: StorefrontMonriTransaction }
+  | { type: "succeeded"; transaction: ClientMonriTransaction }
+  | { type: "declined"; transaction: ClientMonriTransaction }
   | { type: "not_sent" }
   | { type: "confirmed_made"; transaction_id: string }
   | { type: "confirmed_not_made" };
 
-export interface StorefrontRecordedRefund {
+export interface ClientRecordedRefund {
   id: string;
   money: Money;
-  status: StorefrontRecordedRefundStatus;
+  status: ClientRecordedRefundStatus;
   created_at: EpochMilliseconds;
 }
 
-export interface StorefrontRecordedRefundSent {
+export interface ClientRecordedRefundSent {
   recorded_at: EpochMilliseconds;
-  method: StorefrontRecordedRefundMethod;
+  method: ClientRecordedRefundMethod;
 }
 
-export interface StorefrontRecordedRefundReturned {
+export interface ClientRecordedRefundReturned {
   recorded_at: EpochMilliseconds;
 }
 
-export type StorefrontRecordedRefundStatus =
+export type ClientRecordedRefundStatus =
   | { type: "requested" }
-  | { type: "sent"; sent: StorefrontRecordedRefundSent }
+  | { type: "sent"; sent: ClientRecordedRefundSent }
   | {
       type: "returned";
-      sent: StorefrontRecordedRefundSent;
-      returned: StorefrontRecordedRefundReturned;
+      sent: ClientRecordedRefundSent;
+      returned: ClientRecordedRefundReturned;
     }
   | { type: "cancelled" };
 
-export interface StorefrontPaymentHold {
+export interface ClientPaymentHold {
   id: string;
   opened_at: EpochMilliseconds;
-  status: StorefrontPaymentHoldStatus;
+  status: ClientPaymentHoldStatus;
 }
 
-export type StorefrontPaymentHoldStatus =
+export type ClientPaymentHoldStatus =
   | { type: "open" }
   | { type: "resolved"; at: EpochMilliseconds };
 
@@ -1178,16 +1178,19 @@ export interface RevokePaymentMethodParams {
   expected_updated_at: EpochMilliseconds;
 }
 
-export type StorefrontFindPaymentMethodsParams = CommercePartyQuery & {
+export type ClientFindPaymentMethodsParams = CommercePartyQuery & {
+  tenant_id: string;
   limit?: number;
   cursor?: string | null;
 };
 
-export interface StorefrontGetPaymentMethodParams {
+export interface ClientGetPaymentMethodParams {
+  tenant_id: string;
   id: string;
 }
 
-export interface StorefrontRequestPaymentMethodSetupParams {
+export interface ClientRequestPaymentMethodSetupParams {
+  tenant_id: string;
   id: string;
   party: CommerceParty;
   payment_option_id: string;
@@ -1196,12 +1199,14 @@ export interface StorefrontRequestPaymentMethodSetupParams {
   accept_storage_and_off_session_use: true;
 }
 
-export interface StorefrontCancelPaymentMethodSetupParams {
+export interface ClientCancelPaymentMethodSetupParams {
+  tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface StorefrontRevokePaymentMethodParams {
+export interface ClientRevokePaymentMethodParams {
+  tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }

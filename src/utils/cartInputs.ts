@@ -7,8 +7,8 @@ import type {
   CartLineItemInput,
   CartPackageLineItemInput,
   CartProductLineItemInput,
-  FindStorefrontCartOffersParams,
-  StorefrontUpdateCartParams,
+  ClientUpdateCartParams,
+  FindClientCartOffersParams,
 } from "../types/cart";
 import type { BookingLineSession } from "../types/order";
 import type { PackagePriceRef } from "../types/package";
@@ -53,7 +53,7 @@ export function copyBookingAddOns(addOns: readonly CartBookingLineAddOnInput[]):
 
 export function refusePerCallMarket(options?: RequestOptions): void {
   if (options?.market !== undefined) {
-    throw new TypeError("A cart call uses the storefront's market; change it with setContext({ market })");
+    throw new TypeError("A cart call uses the client market; pass market_id directly or change it with setContext({ market })");
   }
 }
 
@@ -69,7 +69,7 @@ export function cartTokenOptions(options?: RequestOptions, token?: string | null
   };
 }
 
-export function cartOffersQuery(input: FindStorefrontCartOffersParams): FindStorefrontCartOffersParams {
+export function cartOffersQuery(input: FindClientCartOffersParams): Omit<FindClientCartOffersParams, "tenant_id"> {
   const party =
     "company_id" in input && !("company_location_id" in input)
       ? { company_id: requireId(input.company_id, "company") }
@@ -87,7 +87,7 @@ export function cartOffersQuery(input: FindStorefrontCartOffersParams): FindStor
   };
 }
 
-export function storefrontCartProduct(item: CartProductLineItemInput): CartProductLineItemInput {
+export function clientCartProduct(item: CartProductLineItemInput): CartProductLineItemInput {
   requireId(item.id, "cart line");
   return {
     id: item.id,
@@ -107,7 +107,7 @@ export function copyBookingLineSession(session: BookingLineSession): BookingLine
   };
 }
 
-export function storefrontCartBooking(item: CartBookingLineItemInput): CartBookingLineItemInput {
+export function clientCartBooking(item: CartBookingLineItemInput): CartBookingLineItemInput {
   requireId(item.id, "cart line");
   return {
     id: item.id,
@@ -123,7 +123,7 @@ export function storefrontCartBooking(item: CartBookingLineItemInput): CartBooki
   };
 }
 
-export function storefrontCartPackage(item: CartPackageLineItemInput): CartPackageLineItemInput {
+export function clientCartPackage(item: CartPackageLineItemInput): CartPackageLineItemInput {
   requireId(item.id, "cart line");
   return {
     id: item.id,
@@ -139,24 +139,24 @@ export function storefrontCartPackage(item: CartPackageLineItemInput): CartPacka
   };
 }
 
-export function storefrontCartLineItems(items: readonly CartLineItemInput[]): CartLineItemInput[] {
+export function clientCartLineItems(items: readonly CartLineItemInput[]): CartLineItemInput[] {
   return items.map((item) => {
     switch (item.type) {
       case "product":
-        return { type: "product", ...storefrontCartProduct(item) };
+        return { type: "product", ...clientCartProduct(item) };
       case "booking":
-        return { type: "booking", ...storefrontCartBooking(item) };
+        return { type: "booking", ...clientCartBooking(item) };
       case "package":
-        return { type: "package", ...storefrontCartPackage(item) };
+        return { type: "package", ...clientCartPackage(item) };
       default:
         throw new TypeError("A cart line must be a product, a booking or a package");
     }
   });
 }
 
-export function storefrontCartUpdateBody(
-  input: StorefrontUpdateCartParams,
-): Omit<StorefrontUpdateCartParams, "id" | "token"> {
+export function clientCartUpdateBody(
+  input: Omit<ClientUpdateCartParams, "tenant_id">,
+): Omit<ClientUpdateCartParams, "tenant_id" | "id" | "token"> {
   return {
     expected_updated_at: input.expected_updated_at,
     ...(input.buyer !== undefined ? { buyer: input.buyer } : {}),
@@ -164,7 +164,7 @@ export function storefrontCartUpdateBody(
     ...(input.market_id !== undefined ? { market_id: input.market_id } : {}),
     ...(input.place_of_sale !== undefined ? { place_of_sale: input.place_of_sale } : {}),
     ...(input.blocks !== undefined ? { blocks: input.blocks } : {}),
-    ...(input.line_items !== undefined ? { line_items: storefrontCartLineItems(input.line_items) } : {}),
+    ...(input.line_items !== undefined ? { line_items: clientCartLineItems(input.line_items) } : {}),
     ...(input.delivery_groups !== undefined ? { delivery_groups: input.delivery_groups } : {}),
     ...(input.billing_address !== undefined ? { billing_address: input.billing_address } : {}),
     ...(input.promotion_codes !== undefined ? { promotion_codes: input.promotion_codes } : {}),

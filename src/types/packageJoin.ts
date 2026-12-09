@@ -32,6 +32,12 @@ export type JoinFreePackageParams = ({ id: string } | { key: string }) & {
   email?: string;
 };
 
+export type ClientJoinFreePackageParams = JoinFreePackageParams & {
+  tenant_id: string;
+  sales_channel_id: string;
+  market_id: string;
+};
+
 export type JoinFreePackageResult =
   | { type: "joined"; order_id: string }
   | { type: "already_member"; package_member_id: string };
@@ -40,9 +46,19 @@ export interface RequestNewsletterCodeParams {
   contact: EmailContact;
 }
 
+export interface ClientRequestNewsletterCodeParams extends RequestNewsletterCodeParams {
+  tenant_id: string;
+}
+
 export type RequestNewsletterCodeResult = { type: "code_sent" } | { type: "verified" };
 
 export type JoinNewsletterParams = JoinFreePackageParams & {
   email: string;
   code?: string;
+};
+
+export type ClientJoinNewsletterParams = JoinNewsletterParams & {
+  tenant_id: string;
+  sales_channel_id: string;
+  market_id: string;
 };

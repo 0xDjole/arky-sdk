@@ -7,10 +7,10 @@ import type {
   PaymentRefundView,
   RecordedRefund,
   RecordedRefundMethod,
-  StorefrontMonriRefund,
-  StorefrontPayment,
-  StorefrontRecordedRefund,
-  StorefrontStripeRefund,
+  ClientMonriRefund,
+  ClientPayment,
+  ClientRecordedRefund,
+  ClientStripeRefund,
   StripeDashboardRefund,
   StripePaymentRefund,
   StripeRefund,
@@ -26,7 +26,7 @@ type StaffRefundView =
   | { type: "recorded"; refund: RecordedRefund };
 
 declare const staffPayments: Payment[];
-declare const storefrontPayments: StorefrontPayment[];
+declare const storefrontPayments: ClientPayment[];
 declare const staffPayment: Payment;
 declare const staffView: StaffRefundView;
 declare const sentWithIdentityDocument: RecordedRefund & {
@@ -40,14 +40,14 @@ export const staffRefund: { refunded: number; pending: number } = refundAmounts(
 export const identityDocumentRefund: { refunded: number; pending: number } = utilsRefundAmounts({ type: "recorded", refund: sentWithIdentityDocument });
 
 export type PaymentAmountContracts = [
-  Assert<Equal<Parameters<typeof paymentAmounts>[0], readonly (Payment | StorefrontPayment)[]>>,
+  Assert<Equal<Parameters<typeof paymentAmounts>[0], readonly (Payment | ClientPayment)[]>>,
   Assert<Equal<Parameters<typeof refundAmounts>[0], PaymentRefundView>>,
   Assert<
     Equal<
       PaymentRefundView,
-      | { type: "stripe"; refund: StripePaymentRefund | StorefrontStripeRefund }
-      | { type: "monri"; refund: MonriRefund | StorefrontMonriRefund }
-      | { type: "recorded"; refund: RecordedRefund | StorefrontRecordedRefund }
+      | { type: "stripe"; refund: StripePaymentRefund | ClientStripeRefund }
+      | { type: "monri"; refund: MonriRefund | ClientMonriRefund }
+      | { type: "recorded"; refund: RecordedRefund | ClientRecordedRefund }
     >
   >,
   Assert<StaffRefundView extends PaymentRefundView ? true : false>,

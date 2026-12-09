@@ -1,6 +1,6 @@
 import type { Currency, Money } from "../types/common";
 import { CURRENCY_MINOR_UNITS } from "../types/common";
-import type { StorefrontPrice } from "../types/package";
+import type { ClientPrice } from "../types/package";
 
 export const SUPPORTED_TENANT_CURRENCIES = Object.freeze(Object.keys(CURRENCY_MINOR_UNITS) as Currency[]);
 
@@ -61,12 +61,12 @@ export function formatMoney(money: Money, locale: string): string {
   return formatMinor(money.amount, money.currency, locale);
 }
 
-export function getPriceAmount(price: StorefrontPrice | null | undefined): number | null {
+export function getPriceAmount(price: ClientPrice | null | undefined): number | null {
   if (!price || !Number.isSafeInteger(price.unit_price.amount) || price.unit_price.amount < 0) return null;
   return price.unit_price.amount;
 }
 
-export function formatPrice(price: StorefrontPrice | null | undefined, locale: string): string {
+export function formatPrice(price: ClientPrice | null | undefined, locale: string): string {
   const amount = getPriceAmount(price);
   if (amount === null || !price) return "";
   return formatMinor(amount, price.unit_price.currency, locale);

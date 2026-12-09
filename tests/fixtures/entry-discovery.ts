@@ -1,6 +1,6 @@
-import { createAdmin, createStorefront, type Collection, type Entry, type StorefrontCollection, type StorefrontEntry, type EpochMilliseconds, type FindCollectionEntriesParams,
-  type FindCollectionEntryPageParams, type FindEntriesByIdsParams, type FindEntriesParams, type UpdateEntryParams, type CreateEntryParams, type StorefrontFindCollectionEntriesParams,
-  type StorefrontFindEntriesByIdsParams, type StorefrontFindEntriesParams, type StorefrontFindEntryBySlugParams, type StorefrontGetEntryByKeyParams, type StorefrontEntryFileLinkParams,
+import { createAdmin, createClient, type Collection, type Entry, type ClientCollection, type ClientEntry, type EpochMilliseconds, type FindCollectionEntriesParams,
+  type FindCollectionEntryPageParams, type FindEntriesByIdsParams, type FindEntriesParams, type UpdateEntryParams, type CreateEntryParams, type ClientFindCollectionEntriesParams,
+  type ClientFindEntriesByIdsParams, type ClientFindEntriesParams, type ClientFindEntryBySlugParams, type ClientGetEntryByKeyParams, type ClientEntryFileLinkParams,
   type PrintEntryParams, type EntryFileLinkParams, type PrivateFileLink, type PermissionAction, type MediaImageSize, type EntryStatus, type AuditAction, type Actor, type EntryEditableStatus, type EntryCreateStatus } from "arky-sdk";
 
 type Assert<T extends true> = T;
@@ -11,45 +11,47 @@ type Answer<T> = T extends (...args: never[]) => Promise<infer R> ? R : never;
 
 const tenant_id = "7a3f9e21-5c84-4d06-b2e9-0f1d6c8a4b73";
 const api = createAdmin({ apiUrl: "https://entry.test" });
-const discovery = { collection_id: "collection", query: "heading",
+const clientDiscovery = { tenant_id, collection_id: "collection", query: "heading",
   sort_field: "key", sort_direction: "asc", limit: 1, cursor: null,
-  filters: [{ type: "text", key: "heading", values: ["Exact title"] }, { type: "identity", key: "patient", identity_ids: ["user"] }] } satisfies StorefrontFindEntriesParams;
-const query: FindEntriesParams = { tenant_id, status: "active", ...discovery };
+  filters: [{ type: "text", key: "heading", values: ["Exact title"] }, { type: "identity", key: "patient", identity_ids: ["user"] }] } satisfies ClientFindEntriesParams;
+const query: FindEntriesParams = { tenant_id, status: "active", collection_id: "collection", query: "heading",
+  sort_field: "key", sort_direction: "asc", limit: 1, cursor: null,
+  filters: [{ type: "text", key: "heading", values: ["Exact title"] }, { type: "identity", key: "patient", identity_ids: ["user"] }] };
 const page: Promise<{ items: Entry[]; cursor: string | null }> = api.content.entry.find(query);
 const adminByIds: Promise<{ items: Entry[]; cursor: string | null }> = api.content.entry.find({ tenant_id, ids: ["entry"] });
 const adminByKey: Promise<Entry> = api.content.entry.getByKey({ tenant_id, collection_id: "collection", key: "guide" });
 const onePerson: Promise<{ items: Entry[]; cursor: string | null }> = api.content.collection.findEntries({ tenant_id, id: "collection", identity_id: "user", limit: 10 });
 const drafts: Promise<{ items: Entry[]; cursor: string | null }> = api.content.collection.findEntries({ tenant_id, id: "collection", status: "draft" });
-const storefront = createStorefront({ tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" }, { apiUrl: "https://entry.test", market: "market-contract", createSessionId: () => "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14", createId: () => "5c0e7a92-3b14-4d68-9f2a-1e7c4b9d0a36", createOrderToken: () => `arky_ot_${"F".repeat(42)}A` });
-const cursor: Promise<string | null> = storefront.content.entry.find(discovery).then((result) => result.cursor);
-const bySlug: Promise<StorefrontEntry> = storefront.content.entry.getBySlug({ collection_id: "collection", slug: "guide" });
-const byKey: Promise<StorefrontEntry> = storefront.content.entry.getByKey({ collection_id: "collection", key: "guide" });
-const byIds: Promise<{ items: StorefrontEntry[]; cursor: string | null }> = storefront.content.entry.find({ ids: ["entry"] });
+const storefront = createClient({ apiUrl: "https://entry.test", createSessionId: () => "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14", createId: () => "5c0e7a92-3b14-4d68-9f2a-1e7c4b9d0a36", createOrderToken: () => `arky_ot_${"F".repeat(42)}A` });
+const cursor: Promise<string | null> = storefront.content.entry.find(clientDiscovery).then((result) => result.cursor);
+const bySlug: Promise<ClientEntry> = storefront.content.entry.getBySlug({ tenant_id, collection_id: "collection", slug: "guide" });
+const byKey: Promise<ClientEntry> = storefront.content.entry.getByKey({ tenant_id, collection_id: "collection", key: "guide" });
+const byIds: Promise<{ items: ClientEntry[]; cursor: string | null }> = storefront.content.entry.find({ tenant_id, ids: ["entry"] });
 void [page, adminByIds, adminByKey, onePerson, drafts, cursor, bySlug, byKey, byIds];
 
 type Admin = ReturnType<typeof createAdmin>;
-type Storefront = ReturnType<typeof createStorefront>;
+type Client = ReturnType<typeof createClient>;
 
 export type EntryDiscoveryContracts = [
   Assert<Equal<FindEntriesParams, FindCollectionEntriesParams | FindEntriesByIdsParams>>,
-  Assert<Equal<StorefrontFindEntriesParams, StorefrontFindCollectionEntriesParams | StorefrontFindEntriesByIdsParams>>,
+  Assert<Equal<ClientFindEntriesParams, ClientFindCollectionEntriesParams | ClientFindEntriesByIdsParams>>,
   Assert<RequiredField<FindCollectionEntriesParams, "collection_id">>,
-  Assert<RequiredField<StorefrontFindCollectionEntriesParams, "collection_id">>,
+  Assert<RequiredField<ClientFindCollectionEntriesParams, "collection_id">>,
   Assert<Missing<FindCollectionEntriesParams, "key" | "slug" | "language">>,
-  Assert<Missing<StorefrontFindCollectionEntriesParams, "key" | "slug" | "language" | "status">>,
+  Assert<Missing<ClientFindCollectionEntriesParams, "key" | "slug" | "language" | "status">>,
   Assert<Equal<keyof FindEntriesByIdsParams, "tenant_id" | "ids" | "limit" | "cursor">>,
-  Assert<Equal<keyof StorefrontFindEntriesByIdsParams, "ids" | "limit" | "cursor">>,
+  Assert<Equal<keyof ClientFindEntriesByIdsParams, "tenant_id" | "ids" | "limit" | "cursor">>,
   Assert<Equal<FindEntriesByIdsParams["cursor"], undefined>>,
-  Assert<Equal<StorefrontFindEntriesByIdsParams["cursor"], undefined>>,
-  Assert<Equal<StorefrontFindEntryBySlugParams, { collection_id: string; slug: string }>>,
-  Assert<Equal<StorefrontGetEntryByKeyParams, { collection_id: string; key: string }>>,
+  Assert<Equal<ClientFindEntriesByIdsParams["cursor"], undefined>>,
+  Assert<Equal<ClientFindEntryBySlugParams, { tenant_id: string; collection_id: string; slug: string }>>,
+  Assert<Equal<ClientGetEntryByKeyParams, { tenant_id: string; collection_id: string; key: string }>>,
   Assert<Equal<keyof FindCollectionEntryPageParams, "tenant_id" | "id" | "identity_id" | "status" | "limit" | "cursor">>,
   Assert<Equal<FindCollectionEntryPageParams["status"], EntryStatus["type"] | undefined>>,
   Assert<Equal<{ tenant_id: string; id: string; identity_id: string; status: "draft" } extends FindCollectionEntryPageParams ? true : false, false>>,
   Assert<Equal<keyof Admin["content"]["entry"], "find" | "get" | "getByKey" | "create" | "import" | "update" | "delete" | "print" | "fileLink">>,
-  Assert<Equal<keyof Storefront["content"]["entry"], "find" | "get" | "getByKey" | "getBySlug" | "fileLink">>,
+  Assert<Equal<keyof Client["content"]["entry"], "find" | "get" | "getByKey" | "getBySlug" | "fileLink" | "share">>,
   Assert<Missing<Admin["content"], "privateCollection" | "privateEntry">>,
-  Assert<Missing<Storefront, "userEntries">>,
+  Assert<Missing<Client, "userEntries">>,
   Assert<Equal<FindCollectionEntriesParams["sort_field"], "key" | "status" | "created_at" | "updated_at" | undefined>>,
   Assert<RequiredField<CreateEntryParams, "id">>,
   Assert<RequiredField<CreateEntryParams, "key">>,
@@ -68,23 +70,23 @@ export type EntryDiscoveryContracts = [
   Assert<RequiredField<UpdateEntryParams, "expected_updated_at">>,
   Assert<Missing<Collection, "type">>,
   Assert<Equal<Collection["access"], PermissionAction>>,
-  Assert<Missing<StorefrontCollection, "type" | "status" | "access">>,
+  Assert<Missing<ClientCollection, "type" | "status" | "access">>,
   Assert<Missing<Entry, "type" | "slugs">>,
   Assert<Equal<Entry["key"], string>>,
   Assert<Equal<Entry["access"], PermissionAction>>,
-  Assert<Missing<StorefrontEntry, "type" | "status" | "validation_errors" | "access">>,
-  Assert<Equal<StorefrontEntry["key"], string>>,
+  Assert<Missing<ClientEntry, "type" | "validation_errors" | "access">>,
+  Assert<Equal<ClientEntry["key"], string>>,
   Assert<Equal<PrintEntryParams, { tenant_id: string; id: string }>>,
   Assert<Equal<Answer<Admin["content"]["entry"]["print"]>, Entry>>,
   Assert<Equal<EntryFileLinkParams, { tenant_id: string; id: string; media_id: string; variant: MediaImageSize }>>,
-  Assert<Equal<StorefrontEntryFileLinkParams, { id: string; media_id: string; variant: MediaImageSize }>>,
+  Assert<Equal<ClientEntryFileLinkParams, { tenant_id: string; id: string; media_id: string; variant: MediaImageSize }>>,
   Assert<Equal<Answer<Admin["content"]["entry"]["fileLink"]>, PrivateFileLink>>,
-  Assert<Equal<Answer<Storefront["content"]["entry"]["fileLink"]>, PrivateFileLink>>,
+  Assert<Equal<Answer<Client["content"]["entry"]["fileLink"]>, PrivateFileLink>>,
   Assert<Equal<PrivateFileLink, { url: string; expires_at: EpochMilliseconds }>>,
   Assert<Equal<Extract<AuditAction, { action: "entry_printed" }>, { action: "entry_printed"; collection_id: string; entry_id: string; identity_ids: string[] }>>,
   Assert<Equal<Extract<AuditAction, { action: "transcription_started" }>, { action: "transcription_started"; identity_ids: string[] }>>,
   Assert<Equal<Extract<AuditAction, { action: "text_written" }>, { action: "text_written"; identity_ids: string[] }>>,
-  Assert<Equal<Extract<AuditAction, { action: "desk_created" | "desk_updated" | "desk_deleted" }>, { action: "desk_created"; desk_id: string } | { action: "desk_updated"; desk_id: string } | { action: "desk_deleted"; desk_id: string }>>,
+  Assert<Equal<Extract<AuditAction, { action: "inbox_created" | "inbox_updated" | "inbox_deleted" }>, { action: "inbox_created"; inbox_id: string } | { action: "inbox_updated"; inbox_id: string } | { action: "inbox_deleted"; inbox_id: string }>>,
   Assert<Equal<Extract<AuditAction["action"], `support_${string}`>, never>>,
   Assert<Equal<Extract<AuditAction, { action: "entry_file_read" }>, { action: "entry_file_read"; collection_id: string; entry_id: string; media_id: string; identity_ids: string[] }>>,
   Assert<Equal<Extract<AuditAction, { action: "entry_created" | "entry_updated" | "entry_deleted" }>["identity_ids"], string[]>>,

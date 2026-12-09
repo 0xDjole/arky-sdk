@@ -7,52 +7,47 @@ import type {
   CompanyUserAccess,
   CompanyLocation,
   CompanyIdentityRoles,
-  StorefrontCompanyIdentityRoles,
-  CompanyRole,
   CreateCompanyLocationParams,
   CreateCompanyIdentityRolesParams,
   ResendCompanyInviteParams,
   CreateCompanyParams,
-  CreateCompanyRoleParams,
   DeleteCompanyLocationParams,
   DeleteCompanyIdentityRolesParams,
   DeleteCompanyParams,
-  DeleteCompanyRoleParams,
   FindCompaniesParams,
   FindCompanyLocationsParams,
   FindCompanyIdentityRolesParams,
-  FindCompanyRolesParams,
   GetCompanyLocationParams,
   GetCompanyIdentityRolesParams,
   GetCompanyParams,
-  GetCompanyRoleParams,
   ReviewCompanyTaxRegistrationParams,
   SetCompanyLocationFulfillmentParams,
   SetCompanyPurchasingParams,
   SetCompanyTaxParams,
-  StorefrontCompany,
-  StorefrontCompanyLocation,
-  StorefrontCreateCompanyLocationParams,
-  StorefrontCreateCompanyIdentityRolesParams,
-  StorefrontDeleteCompanyLocationParams,
-  StorefrontDeleteCompanyIdentityRolesParams,
-  StorefrontFindCompanyLocationsParams,
-  StorefrontFindCompanyIdentityRolesParams,
-  StorefrontFindCompanyRolesParams,
-  StorefrontGetCompanyAccessParams,
-  StorefrontGetCompanyLocationParams,
-  StorefrontResendCompanyInviteParams,
-  StorefrontUpdateCompanyLocationParams,
-  StorefrontUpdateCompanyIdentityRolesParams,
-  StorefrontUpdateCompanyParams,
+  ClientCompany,
+  ClientCompanyIdentityRoles,
+  ClientCompanyLocation,
+  ClientCreateCompanyIdentityRolesParams,
+  ClientCreateCompanyLocationParams,
+  ClientDeleteCompanyIdentityRolesParams,
+  ClientDeleteCompanyLocationParams,
+  ClientFindCompanyAssignableRolesParams,
+  ClientFindCompanyIdentityRolesParams,
+  ClientFindCompanyLocationsParams,
+  ClientGetCompanyAccessParams,
+  ClientGetCompanyLocationParams,
+  ClientResendCompanyInviteParams,
+  ClientUpdateCompanyIdentityRolesParams,
+  ClientUpdateCompanyLocationParams,
+  ClientUpdateCompanyParams,
   SubmitCompanyTaxRegistrationParams,
   UpdateCompanyLocationParams,
   UpdateCompanyIdentityRolesParams,
   UpdateCompanyParams,
-  UpdateCompanyRoleParams,
 } from "../types/company";
+import type { TenantRole } from "../types/tenantRole";
 import { requireId } from "../utils/ids";
-import { segment, storefrontBase, tenantPath, tenantRecordPath } from "./paths";
+import { clientTenantPath, clientTenantRecordPath, segment, tenantPath, tenantRecordPath } from "./paths";
 
 function taxRegistrationRoutes<T>(apiConfig: ApiConfig, collection: string) {
   return {
@@ -154,41 +149,6 @@ export const createCompanyLocationApi = (apiConfig: ApiConfig) => {
   };
 };
 
-export const createCompanyRoleApi = (apiConfig: ApiConfig) => ({
-  find(params: FindCompanyRolesParams, options?: RequestOptions): Promise<PaginatedResponse<CompanyRole>> {
-    const { tenant_id, ...query } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<CompanyRole>>(tenantPath(tenant_id, "company-roles"), {
-      ...options,
-      params: query,
-    });
-  },
-
-  get(params: GetCompanyRoleParams, options?: RequestOptions): Promise<CompanyRole> {
-    return apiConfig.httpClient.get<CompanyRole>(tenantRecordPath(params.tenant_id, "company-roles", params.id), {
-      ...options,
-      params: { company_id: params.company_id },
-    });
-  },
-
-  create(params: CreateCompanyRoleParams, options?: RequestOptions): Promise<CompanyRole> {
-    requireId(params.id, "company role");
-    const { tenant_id, ...body } = params;
-    return apiConfig.httpClient.post<CompanyRole>(tenantPath(tenant_id, "company-roles"), body, options);
-  },
-
-  update(params: UpdateCompanyRoleParams, options?: RequestOptions): Promise<CompanyRole> {
-    const { tenant_id, id, ...body } = params;
-    return apiConfig.httpClient.put<CompanyRole>(tenantRecordPath(tenant_id, "company-roles", id), body, options);
-  },
-
-  delete(params: DeleteCompanyRoleParams, options?: RequestOptions): Promise<DeletedResponse> {
-    return apiConfig.httpClient.delete<DeletedResponse>(tenantRecordPath(params.tenant_id, "company-roles", params.id), {
-      ...options,
-      params: { company_id: params.company_id, expected_updated_at: params.expected_updated_at },
-    });
-  },
-});
-
 export const createCompanyIdentityRolesApi = (apiConfig: ApiConfig) => ({
   find(params: FindCompanyIdentityRolesParams, options?: RequestOptions): Promise<PaginatedResponse<CompanyIdentityRoles>> {
     const { tenant_id, ...query } = params;
@@ -229,51 +189,62 @@ export const createCompanyIdentityRolesApi = (apiConfig: ApiConfig) => ({
   },
 });
 
-export function createStorefrontCompanyApi(httpClient: HttpClient, ensureVisitorSession: () => Promise<void>) {
-  const locationPath = (id: string) => `${storefrontBase}/company-locations/${segment(id)}`;
-  const membershipPath = (id: string) => `${storefrontBase}/company-identity-roles/${segment(id)}`;
+export function createClientCompanyApi(httpClient: HttpClient, ensureVisitorSession: (tenantId: string) => Promise<void>) {
+  const locationPath = (tenantId: string, id: string) => clientTenantRecordPath(tenantId, "company-locations", id);
+  const membershipPath = (tenantId: string, id: string) => clientTenantRecordPath(tenantId, "company-identity-roles", id);
 
   return {
-    async getAccess(params: StorefrontGetCompanyAccessParams, options?: RequestOptions): Promise<CompanyUserAccess> {
-      await ensureVisitorSession();
-      return httpClient.get<CompanyUserAccess>(`${storefrontBase}/companies/${segment(params.id)}/access`, options);
+    async getAccess(params: ClientGetCompanyAccessParams, options?: RequestOptions): Promise<CompanyUserAccess> {
+      await ensureVisitorSession(params.tenant_id);
+      return httpClient.get<CompanyUserAccess>(clientTenantPath(params.tenant_id, `companies/${segment(params.id)}/access`), options);
     },
 
-    async update(params: StorefrontUpdateCompanyParams, options?: RequestOptions): Promise<StorefrontCompany> {
-      await ensureVisitorSession();
-      const { id, ...body } = params;
-      return httpClient.put<StorefrontCompany>(`${storefrontBase}/companies/${segment(id)}`, body, options);
+    async findRoles(params: ClientFindCompanyAssignableRolesParams, options?: RequestOptions): Promise<PaginatedResponse<TenantRole>> {
+      await ensureVisitorSession(params.tenant_id);
+      const { tenant_id, id, ...query } = params;
+      return httpClient.get<PaginatedResponse<TenantRole>>(clientTenantPath(tenant_id, `companies/${segment(id)}/roles`), {
+        ...options,
+        params: query,
+      });
+    },
+
+    async update(params: ClientUpdateCompanyParams, options?: RequestOptions): Promise<ClientCompany> {
+      await ensureVisitorSession(params.tenant_id);
+      const { tenant_id, id, ...body } = params;
+      return httpClient.put<ClientCompany>(clientTenantRecordPath(tenant_id, "companies", id), body, options);
     },
 
     location: {
       async find(
-        params: StorefrontFindCompanyLocationsParams = {},
+        params: ClientFindCompanyLocationsParams,
         options?: RequestOptions,
-      ): Promise<PaginatedResponse<StorefrontCompanyLocation>> {
-        await ensureVisitorSession();
-        return httpClient.get<PaginatedResponse<StorefrontCompanyLocation>>(`${storefrontBase}/company-locations`, { ...options, params });
+      ): Promise<PaginatedResponse<ClientCompanyLocation>> {
+        await ensureVisitorSession(params.tenant_id);
+        const { tenant_id, ...query } = params;
+        return httpClient.get<PaginatedResponse<ClientCompanyLocation>>(clientTenantPath(tenant_id, "company-locations"), { ...options, params: query });
       },
 
-      async get(params: StorefrontGetCompanyLocationParams, options?: RequestOptions): Promise<StorefrontCompanyLocation> {
-        await ensureVisitorSession();
-        return httpClient.get<StorefrontCompanyLocation>(locationPath(params.id), options);
+      async get(params: ClientGetCompanyLocationParams, options?: RequestOptions): Promise<ClientCompanyLocation> {
+        await ensureVisitorSession(params.tenant_id);
+        return httpClient.get<ClientCompanyLocation>(locationPath(params.tenant_id, params.id), options);
       },
 
-      async create(params: StorefrontCreateCompanyLocationParams, options?: RequestOptions): Promise<StorefrontCompanyLocation> {
+      async create(params: ClientCreateCompanyLocationParams, options?: RequestOptions): Promise<ClientCompanyLocation> {
         requireId(params.id, "company location");
-        await ensureVisitorSession();
-        return httpClient.post<StorefrontCompanyLocation>(`${storefrontBase}/company-locations`, params, options);
+        await ensureVisitorSession(params.tenant_id);
+        const { tenant_id, ...body } = params;
+        return httpClient.post<ClientCompanyLocation>(clientTenantPath(tenant_id, "company-locations"), body, options);
       },
 
-      async update(params: StorefrontUpdateCompanyLocationParams, options?: RequestOptions): Promise<StorefrontCompanyLocation> {
-        await ensureVisitorSession();
-        const { id, ...body } = params;
-        return httpClient.put<StorefrontCompanyLocation>(locationPath(id), body, options);
+      async update(params: ClientUpdateCompanyLocationParams, options?: RequestOptions): Promise<ClientCompanyLocation> {
+        await ensureVisitorSession(params.tenant_id);
+        const { tenant_id, id, ...body } = params;
+        return httpClient.put<ClientCompanyLocation>(locationPath(tenant_id, id), body, options);
       },
 
-      async delete(params: StorefrontDeleteCompanyLocationParams, options?: RequestOptions): Promise<DeletedResponse> {
-        await ensureVisitorSession();
-        return httpClient.delete<DeletedResponse>(locationPath(params.id), {
+      async delete(params: ClientDeleteCompanyLocationParams, options?: RequestOptions): Promise<DeletedResponse> {
+        await ensureVisitorSession(params.tenant_id);
+        return httpClient.delete<DeletedResponse>(locationPath(params.tenant_id, params.id), {
           ...options,
           params: { expected_updated_at: params.expected_updated_at },
         });
@@ -282,48 +253,44 @@ export function createStorefrontCompanyApi(httpClient: HttpClient, ensureVisitor
 
     identityRoles: {
       async find(
-        params: StorefrontFindCompanyIdentityRolesParams = {},
+        params: ClientFindCompanyIdentityRolesParams,
         options?: RequestOptions,
-      ): Promise<PaginatedResponse<StorefrontCompanyIdentityRoles>> {
-        await ensureVisitorSession();
-        return httpClient.get<PaginatedResponse<StorefrontCompanyIdentityRoles>>(`${storefrontBase}/company-identity-roles`, { ...options, params });
+      ): Promise<PaginatedResponse<ClientCompanyIdentityRoles>> {
+        await ensureVisitorSession(params.tenant_id);
+        const { tenant_id, ...query } = params;
+        return httpClient.get<PaginatedResponse<ClientCompanyIdentityRoles>>(clientTenantPath(tenant_id, "company-identity-roles"), { ...options, params: query });
       },
 
-      async create(params: StorefrontCreateCompanyIdentityRolesParams, options?: RequestOptions): Promise<StorefrontCompanyIdentityRoles> {
+      async create(params: ClientCreateCompanyIdentityRolesParams, options?: RequestOptions): Promise<ClientCompanyIdentityRoles> {
         requireId(params.id, "company identity roles");
-        await ensureVisitorSession();
-        return httpClient.post<StorefrontCompanyIdentityRoles>(`${storefrontBase}/company-identity-roles`, params, options);
+        await ensureVisitorSession(params.tenant_id);
+        const { tenant_id, ...body } = params;
+        return httpClient.post<ClientCompanyIdentityRoles>(clientTenantPath(tenant_id, "company-identity-roles"), body, options);
       },
 
-      async update(params: StorefrontUpdateCompanyIdentityRolesParams, options?: RequestOptions): Promise<StorefrontCompanyIdentityRoles> {
-        await ensureVisitorSession();
-        const { id, ...body } = params;
-        return httpClient.put<StorefrontCompanyIdentityRoles>(membershipPath(id), body, options);
+      async update(params: ClientUpdateCompanyIdentityRolesParams, options?: RequestOptions): Promise<ClientCompanyIdentityRoles> {
+        await ensureVisitorSession(params.tenant_id);
+        const { tenant_id, id, ...body } = params;
+        return httpClient.put<ClientCompanyIdentityRoles>(membershipPath(tenant_id, id), body, options);
       },
 
-      async delete(params: StorefrontDeleteCompanyIdentityRolesParams, options?: RequestOptions): Promise<DeletedResponse> {
-        await ensureVisitorSession();
-        return httpClient.delete<DeletedResponse>(membershipPath(params.id), {
+      async delete(params: ClientDeleteCompanyIdentityRolesParams, options?: RequestOptions): Promise<DeletedResponse> {
+        await ensureVisitorSession(params.tenant_id);
+        return httpClient.delete<DeletedResponse>(membershipPath(params.tenant_id, params.id), {
           ...options,
           params: { expected_updated_at: params.expected_updated_at },
         });
       },
 
-      async resendInvite(params: StorefrontResendCompanyInviteParams, options?: RequestOptions): Promise<StorefrontCompanyIdentityRoles> {
-        await ensureVisitorSession();
-        return httpClient.post<StorefrontCompanyIdentityRoles>(
-          `${membershipPath(params.id)}/resend-invite`,
+      async resendInvite(params: ClientResendCompanyInviteParams, options?: RequestOptions): Promise<ClientCompanyIdentityRoles> {
+        await ensureVisitorSession(params.tenant_id);
+        return httpClient.post<ClientCompanyIdentityRoles>(
+          `${membershipPath(params.tenant_id, params.id)}/resend-invite`,
           { expected_updated_at: params.expected_updated_at },
           options,
         );
       },
     },
 
-    role: {
-      async find(params: StorefrontFindCompanyRolesParams, options?: RequestOptions): Promise<PaginatedResponse<CompanyRole>> {
-        await ensureVisitorSession();
-        return httpClient.get<PaginatedResponse<CompanyRole>>(`${storefrontBase}/company-roles`, { ...options, params });
-      },
-    },
   };
 }

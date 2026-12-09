@@ -1,8 +1,8 @@
-import { findBlock, formatMinor, formatPrice, getBlockTextValue, getImageUrl } from "arky-sdk/storefront";
-import type { Media, StorefrontPackageItem } from "arky-sdk/storefront";
+import { findBlock, formatMinor, formatPrice, getBlockTextValue, getImageUrl } from "arky-sdk/client";
+import type { ClientPackageItem, Media } from "arky-sdk/client";
 import { arky, shopPackage } from "./setup.js";
 
-const page = await arky.eshop.packageItem.find({
+const page = await arky.commerce.packageItem.find({
   package_id: shopPackage.id,
   include_price: true,
   selection: { types: ["product"], text: "coffee" },
@@ -16,12 +16,12 @@ const imageIds = page.items.flatMap((item) => {
 const images = await arky.media.find({ ids: imageIds });
 const imageById = new Map<string, Media>(images.map((image) => [image.id, image]));
 
-function startingPrice(item: StorefrontPackageItem): string {
+function startingPrice(item: ClientPackageItem): string {
   const summary = item.price_summary;
   return summary && item.currency ? formatMinor(summary.min_amount, item.currency, "en") : "";
 }
 
-function productRow(item: StorefrontPackageItem) {
+function productRow(item: ClientPackageItem) {
   const image = findBlock(item.content, "image");
   return {
     name: getBlockTextValue(findBlock(item.content, "name"), "en"),
@@ -33,8 +33,8 @@ function productRow(item: StorefrontPackageItem) {
 
 console.log(page.items.map(productRow), page.cursor);
 
-const product = await arky.eshop.product.get({ slug: "classic", package_id: shopPackage.id });
-const { items: choices } = await arky.eshop.packageItem.findPrices({
+const product = await arky.commerce.product.get({ slug: "classic", package_id: shopPackage.id });
+const { items: choices } = await arky.commerce.packageItem.findPrices({
   package_item_id: product.package_item_id,
   package_id: shopPackage.id,
   include_price: true,

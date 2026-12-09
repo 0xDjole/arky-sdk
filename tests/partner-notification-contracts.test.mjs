@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAdmin } from "../dist/admin.js";
-import { createStorefront } from "../dist/storefront.js";
+import { createClient } from "../dist/client.js";
 import { apiUrl, errorResponse, fixedIdFactories, ids, storefrontIdentity, quoteRecord, recordFetch, visitorStorage, visitorToken } from "./helpers/arky-fixtures.mjs";
 
 const tenantId = "3b21b61d-7162-414c-a73a-888ccbc57c3e";
@@ -14,7 +14,7 @@ function admin() {
 
 test("a staff offer is made from the reviewed quote for the buyer's contact, sent with its expiry and note and withdrawn by version", async (context) => {
   const calls = recordFetch(context, () => ({ id: ids.cart }));
-  const offer = admin().eshop.cart.offer;
+  const offer = admin().commerce.cart.offer;
   const contact = { email: "buyer@example.test", language: "bs" };
   await offer.create({ tenant_id: tenantId, id: ids.cart, contact, expected_updated_at: 123, language: "bs", presentation_digest: "a".repeat(64), supersedes_cart_id: ids.otherCart });
   await offer.send({ tenant_id: tenantId, id: ids.cart, expected_updated_at: 124, expires_at: 1_900_000_000_000, note: "Prices hold for a week" });
@@ -25,14 +25,14 @@ test("a staff offer is made from the reviewed quote for the buyer's contact, sen
     ["POST", `${base}/offer/send`, { expected_updated_at: 124, expires_at: 1_900_000_000_000, note: "Prices hold for a week" }],
     ["POST", `${base}/offer/withdraw`, { expected_updated_at: 125 }],
   ]);
-  for (const removed of ["reviewFirstOrderTerms", "sealFirstOrderTerms", "withdrawFirstOrderTerms"]) assert.equal(removed in admin().eshop.cart, false, removed);
-  assert.equal("repeat" in createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl }).eshop.cart, false);
+  for (const removed of ["reviewFirstOrderTerms", "sealFirstOrderTerms", "withdrawFirstOrderTerms"]) assert.equal(removed in admin().commerce.cart, false, removed);
+  assert.equal("repeat" in createClient({ ...fixedIdFactories, apiUrl }).commerce.cart, false);
 });
 
 test("staff see an offer's codes-only quote before making it, with the cart version and the offer language", async (context) => {
   const quote = quoteRecord({ cart_id: ids.cart, language: "bs", promotion_codes: [{ promotion_code_id: "code", code: "PARTNER5", promotion_id: "promotion", state: "applied" }] });
   const calls = recordFetch(context, (call) => call.path.endsWith("/offer/quote") ? quote : errorResponse(409, "COMMERCE.PRESENTATION_CHANGED", "The quote moved"));
-  const offer = admin().eshop.cart.offer;
+  const offer = admin().commerce.cart.offer;
   assert.deepEqual(await offer.quote({ tenant_id: tenantId, id: ids.cart, expected_updated_at: 123, language: "bs" }), quote);
   await offer.quote({ tenant_id: tenantId, id: "cart/one", expected_updated_at: 124, language: "en" });
   await assert.rejects(offer.create({ tenant_id: tenantId, id: ids.cart, contact: { email: "buyer@example.test", language: "bs" }, expected_updated_at: 123, language: "bs", presentation_digest: "b".repeat(64), supersedes_cart_id: null }), (error) => error.statusCode === 409 && error.code === "COMMERCE.PRESENTATION_CHANGED");
@@ -77,21 +77,22 @@ test("minimum progress is read for exactly one user, company or company location
   const locationProgress = { party: { type: "company_location", company_location_id: ids.companyLocation }, state: { type: "unavailable", reason: "no_minimum" } };
   const companyProgress = { party: { type: "company", company_id: ids.company }, state: { type: "unavailable", reason: "per_location" } };
   const calls = recordFetch(context, (call) => "company_id" in call.query ? companyProgress : "identity_id" in call.query ? userProgress : locationProgress);
-  assert.deepEqual(await admin().eshop.minimumProgress.get({ tenant_id: tenantId, company_location_id: ids.companyLocation }), locationProgress);
-  assert.deepEqual(await admin().eshop.minimumProgress.get({ tenant_id: tenantId, company_id: ids.company }), companyProgress);
-  const read = await admin().eshop.minimumProgress.get({ tenant_id: tenantId, identity_id: ids.user });
+  assert.deepEqual(await admin().commerce.minimumProgress.get({ tenant_id: tenantId, company_location_id: ids.companyLocation }), locationProgress);
+  assert.deepEqual(await admin().commerce.minimumProgress.get({ tenant_id: tenantId, company_id: ids.company }), companyProgress);
+  const read = await admin().commerce.minimumProgress.get({ tenant_id: tenantId, identity_id: ids.user });
   assert.equal(read.state.current.month, "2026-11");
   assert.deepEqual(read.state.history.map((entry) => entry.month), ["2026-10"]);
   assert.equal("year" in read.state.current, false);
-  const shop = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  assert.deepEqual(await shop.eshop.minimumProgress.get({ company_id: ids.company }), companyProgress);
-  assert.deepEqual(await shop.eshop.minimumProgress.get({ company_location_id: ids.companyLocation }), locationProgress);
+  const shop = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  assert.deepEqual(await shop.commerce.minimumProgress.get({ tenant_id: storefrontIdentity.tenantId, company_id: ids.company }), companyProgress);
+  assert.deepEqual(await shop.commerce.minimumProgress.get({ tenant_id: storefrontIdentity.tenantId, company_location_id: ids.companyLocation }), locationProgress);
+  const clientBase = `/v1/client/tenants/${storefrontIdentity.tenantId}`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", `/v1/tenants/${tenantId}/minimum-progress`, { company_location_id: ids.companyLocation }, null],
     ["GET", `/v1/tenants/${tenantId}/minimum-progress`, { company_id: ids.company }, null],
     ["GET", `/v1/tenants/${tenantId}/minimum-progress`, { identity_id: ids.user }, null],
-    ["GET", "/v1/storefront/minimum-progress", { company_id: ids.company }, null],
-    ["GET", "/v1/storefront/minimum-progress", { company_location_id: ids.companyLocation }, null],
+    ["GET", `${clientBase}/minimum-progress`, { company_id: ids.company }, null],
+    ["GET", `${clientBase}/minimum-progress`, { company_location_id: ids.companyLocation }, null],
   ]);
   for (const call of calls.slice(3)) assert.equal(call.headers.get("authorization"), `Bearer ${visitorToken}`);
   assert.equal("minimumProgress" in admin().companies, false);

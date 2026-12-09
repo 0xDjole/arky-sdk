@@ -1,11 +1,11 @@
 import { isCheckoutContactName, isCheckoutContactPhone } from "../services/cartCheckout";
-import type { ContactName } from "../types/common";
+import type { ContactName, EmailContact } from "../types/common";
 import { atom, computed } from "nanostores";
 import type {
-  StorefrontCart,
+  ClientCart,
   CartDeliveryDestination,
-  StorefrontCartQuote,
-  StorefrontCheckoutAcceptance,
+  ClientCartQuote,
+  ClientCheckoutAcceptance,
   CheckoutPaymentChoice,
   CheckoutSavePaymentMethod,
   QuoteBlocker,
@@ -13,9 +13,8 @@ import type {
 import { ArkyApiError, ArkyError, ArkyNetworkError } from "../types/apiError";
 import { CartPresentationChangedError } from "../types/cartCheckout";
 import { CartError } from "../types/cartSelection";
-import type { EmailContact } from "../types/common";
-import type { StorefrontPayment } from "../types/payment";
-import type { StorefrontClient } from "../index";
+import type { ClientPayment } from "../types/payment";
+import type { ArkyClient } from "../index";
 import { DurableRequestError, isDefiniteRefusal } from "../utils/durableRequest";
 import { latestPayment, paymentOutcome } from "../utils/paymentOutcome";
 import type { CartScope, CartStore } from "./cart";
@@ -56,7 +55,8 @@ export class CheckoutFlowError extends ArkyError {
 }
 
 export interface CheckoutFlowContext {
-  client: StorefrontClient;
+  client: ArkyClient;
+  tenantId: string;
   loadSetup(): Promise<unknown>;
   beginCartOperation(): Promise<CartScope>;
   appId(label: string): string;
@@ -71,7 +71,7 @@ interface CheckoutLocal {
   payment_option_id: string | null;
   pending: ArkyCheckoutState["pending"];
   placed: ArkyPlacedCheckout | null;
-  payment: StorefrontPayment | null;
+  payment: ClientPayment | null;
   error: ArkyCheckoutState["error"];
 }
 
@@ -91,7 +91,8 @@ const blockerSteps: Record<QuoteBlocker["type"], BlockerStep> = {
   package_minimum_conflict: "cart",
   package_change_scheduled: "cart",
   package_change_refused: "cart",
-  age_rule_refused: "cart",
+  condition_refused: "cart",
+  form_required: "cart",
   payment_unavailable: "cart",
   purchase_order_number_required: "details",
   shipping_rate_unavailable: "shipping",
@@ -126,7 +127,7 @@ const initialLocal: CheckoutLocal = {
   error: null,
 };
 
-function stepOf(cart: StorefrontCart | null, quote: StorefrontCartQuote | null, local: CheckoutLocal): ArkyCheckoutStep {
+function stepOf(cart: ClientCart | null, quote: ClientCartQuote | null, local: CheckoutLocal): ArkyCheckoutStep {
   if (local.placed) return finished(local) ? "placed" : "paying";
   if (local.pending) return "paying";
   if (!cart || cart.line_items.length === 0) return "cart";
@@ -145,7 +146,7 @@ function finished(local: CheckoutLocal): boolean {
   return outcome !== null && placedOutcomes.includes(outcome);
 }
 
-function quoteSavesCard(quote: StorefrontCartQuote): boolean {
+function quoteSavesCard(quote: ClientCartQuote): boolean {
   return quote.lines.some((line) => line.type === "package" && line.saves_card);
 }
 
@@ -168,12 +169,12 @@ const cartFailures: Record<CartError["code"], ArkyCheckoutErrorCode> = {
   no_session: "not_ready",
 };
 
-function destinationOf(cart: StorefrontCart): CartDeliveryDestination | null {
+function destinationOf(cart: ClientCart): CartDeliveryDestination | null {
   return cart.delivery_groups[0]?.destination ?? null;
 }
 
 export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore) {
-  const { client } = context;
+  const { client, tenantId } = context;
   const local = atom<CheckoutLocal>({ ...initialLocal });
 
   function invalidate(): void {
@@ -256,7 +257,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
     return { contact_name: local.get().contact_name };
   }
 
-  async function quote(operation: CartScope): Promise<StorefrontCartQuote | null> {
+  async function quote(operation: CartScope): Promise<ClientCartQuote | null> {
     operation.assertCurrent();
     const current = cart.cart.get();
     if (!current || current.line_items.length === 0) {
@@ -274,14 +275,14 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
   }
 
   function orderToken(orderId: string) {
-    return { order_token: client.eshop.order.retainedToken({ order_id: orderId }) };
+    return { order_token: client.commerce.order.retainedToken({ tenant_id: tenantId, order_id: orderId }) };
   }
 
-  async function readPayment(operation: CartScope, placed: ArkyPlacedCheckout): Promise<StorefrontPayment | null> {
+  async function readPayment(operation: CartScope, placed: ArkyPlacedCheckout): Promise<ClientPayment | null> {
     operation.assertCurrent();
     if (placed.payment_id === null) return null;
-    const payment = await client.eshop.order.getPayment(
-      { order_id: placed.order_id, payment_id: placed.payment_id },
+    const payment = await client.commerce.order.getPayment(
+      { tenant_id: tenantId, order_id: placed.order_id, payment_id: placed.payment_id },
       orderToken(placed.order_id),
     );
     operation.assertCurrent();
@@ -291,7 +292,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
     return payment;
   }
 
-  async function accepted(operation: CartScope, result: StorefrontCheckoutAcceptance, orderId: string): Promise<ArkyCheckoutState> {
+  async function accepted(operation: CartScope, result: ClientCheckoutAcceptance, orderId: string): Promise<ArkyCheckoutState> {
     operation.assertCurrent();
     if (result.type !== "placed") {
       patch({ pending: null, placed: null, payment: null });
@@ -323,7 +324,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
     return pending;
   }
 
-  async function recoverKept(operation: CartScope): Promise<StorefrontCheckoutAcceptance | null> {
+  async function recoverKept(operation: CartScope): Promise<ClientCheckoutAcceptance | null> {
     operation.assertCurrent();
     try {
       const result = await cart.recoverCheckout();
@@ -335,7 +336,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
     }
   }
 
-  function savedCard(current: StorefrontCartQuote, params: ArkyCheckoutPlaceParams): CheckoutSavePaymentMethod {
+  function savedCard(current: ClientCartQuote, params: ArkyCheckoutPlaceParams): CheckoutSavePaymentMethod {
     const required = quoteSavesCard(current);
     if (required && params.save_payment_method === false) {
       throw new CheckoutFlowError("not_ready", "This order saves the buyer's card, as the quote's saves_card says; it can't be placed without it");
@@ -348,7 +349,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
     return { type: "save", terms: params.payment_method_terms as string };
   }
 
-  function paymentChoice(current: StorefrontCartQuote, params: ArkyCheckoutPlaceParams): CheckoutPaymentChoice {
+  function paymentChoice(current: ClientCartQuote, params: ArkyCheckoutPlaceParams): CheckoutPaymentChoice {
     const save = savedCard(current, params);
     if (current.totals.total === 0 && save.type === "dont_save") return { type: "free" };
     const paymentOptionId = local.get().payment_option_id;
@@ -529,7 +530,10 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
       return step(async (operation) => {
         const placed = local.get().placed;
         if (!placed) throw new CheckoutFlowError("not_ready", "No placed order waits for its payment");
-        const action = await client.eshop.order.resumePayment({ order_id: placed.order_id }, orderToken(placed.order_id));
+        const action = await client.commerce.order.resumePayment(
+          { tenant_id: tenantId, order_id: placed.order_id },
+          orderToken(placed.order_id),
+        );
         operation.assertCurrent();
         patch({ placed: { ...placed, payment_action: action } });
         if (action.type === "none") {
@@ -554,9 +558,12 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
 
     openOrder(params: ArkyOpenOrderParams): Promise<{ state: ArkyCheckoutState; url: string }> {
       return step(async (operation) => {
-        const opened = await client.eshop.order.fromLink({ id: params.order_id, url: params.url });
+        const opened = await client.commerce.order.fromLink({ tenant_id: tenantId, id: params.order_id, url: params.url });
         operation.assertCurrent();
-        const payments = await client.eshop.order.findPayments({ order_id: opened.order.id }, { order_token: opened.order_token });
+        const payments = await client.commerce.order.findPayments(
+          { tenant_id: tenantId, order_id: opened.order.id },
+          { order_token: opened.order_token },
+        );
         operation.assertCurrent();
         if (payments.some((payment) => payment.order_id !== opened.order.id)) {
           throw new CheckoutFlowError("interrupted", "The payment list answered another order");

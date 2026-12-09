@@ -1,17 +1,17 @@
 import type { RequestOptions, RequestSuccessContext } from "./httpClient";
-import type { StorefrontCartQuote, StorefrontCheckoutAcceptance, StorefrontCheckoutCartInput } from "./cart";
-import type { StorefrontOrder } from "./order";
+import type { ClientCartQuote, ClientCheckoutAcceptance, ClientCheckoutCartInput } from "./cart";
+import type { ClientOrder } from "./order";
 import { ArkyApiError, type ArkyApiErrorDetails } from "./apiError";
 
-export type CartCheckoutRequest = StorefrontCheckoutCartInput;
+export type CartCheckoutRequest = ClientCheckoutCartInput;
 
 export interface CartCheckoutTransport<Request> {
-  post(request: Request, options?: RequestOptions): Promise<StorefrontCheckoutAcceptance>;
-  getOrder(id: string, options?: RequestOptions): Promise<StorefrontOrder>;
+  post(request: Request, options?: RequestOptions): Promise<ClientCheckoutAcceptance>;
+  getOrder(id: string, options?: RequestOptions): Promise<ClientOrder>;
 }
 
 export interface CartCheckoutSubmission {
-  result: StorefrontCheckoutAcceptance;
+  result: ClientCheckoutAcceptance;
   success: RequestSuccessContext | undefined;
 }
 
@@ -26,7 +26,7 @@ export class CartPresentationChangedError extends ArkyApiError {
   }
 
   constructor(
-    readonly quote: StorefrontCartQuote,
+    readonly quote: ClientCartQuote,
     answer: Pick<ArkyApiErrorDetails, "response" | "method" | "url"> = {},
   ) {
     super({

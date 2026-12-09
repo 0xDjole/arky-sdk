@@ -2,7 +2,7 @@ import { isOrderToken, retainOrderToken } from "../utils/orderToken";
 import { reportHookFailure } from "./createHttpClient";
 import { oneContext } from "./sessionLock";
 import type { RequestOptions, RequestSuccessContext } from "../types/httpClient";
-import type { CheckoutSavePaymentMethod, StorefrontCartQuote, StorefrontCheckoutAcceptance } from "../types/cart";
+import type { CheckoutSavePaymentMethod, ClientCartQuote, ClientCheckoutAcceptance } from "../types/cart";
 import type { CartConfirmationProof } from "../types/checkoutPolicy";
 import type { CartCheckoutRequest, CartCheckoutSubmission, CartCheckoutTransport } from "../types/cartCheckout";
 import { CartPresentationChangedError } from "../types/cartCheckout";
@@ -171,7 +171,7 @@ function inSlot(scopes: readonly string[], key: string, slot: string | null): bo
   return scopes.some((scope) => key === slotKey(scope, slot));
 }
 
-function isCartQuote(value: unknown): value is StorefrontCartQuote {
+function isCartQuote(value: unknown): value is ClientCartQuote {
   return (
     isRecord(value) &&
     typeof value.presentation_digest === "string" &&
@@ -201,7 +201,7 @@ export function cartCheckoutPresentationChanged(error: unknown): unknown {
 export function finishCartCheckoutSubmission(
   submission: CartCheckoutSubmission,
   options?: RequestOptions,
-): StorefrontCheckoutAcceptance {
+): ClientCheckoutAcceptance {
   if (options?.onSuccess && submission.success) {
     const context = submission.success;
     Promise.resolve()
@@ -217,7 +217,7 @@ async function submit(
   options?: RequestOptions,
   onDefiniteRefusal?: () => void,
 ): Promise<CartCheckoutSubmission> {
-  let result: StorefrontCheckoutAcceptance;
+  let result: ClientCheckoutAcceptance;
   let success: RequestSuccessContext | undefined;
   try {
     result = await transport.post(request, {
@@ -280,7 +280,7 @@ export async function checkoutCart(
   input: CartCheckoutRequest,
   transport: CartCheckoutTransport<CartCheckoutRequest>,
   options?: RequestOptions,
-): Promise<StorefrontCheckoutAcceptance> {
+): Promise<ClientCheckoutAcceptance> {
   const request = cartCheckoutRequest(input);
   return finishCartCheckoutSubmission(await submit(request, transport, options), options);
 }
@@ -326,7 +326,7 @@ export async function checkoutCartWithAppIds(
   ids: CartCheckoutIds,
   transport: CartCheckoutTransport<CartCheckoutRequest>,
   options?: RequestOptions,
-): Promise<StorefrontCheckoutAcceptance> {
+): Promise<ClientCheckoutAcceptance> {
   const pending = await pendingCartCheckout(scopes, slot);
   if (pending && !sameCheckout(pending, draft)) {
     throw new DurableRequestError("pending", "Recover the unfinished cart checkout before starting another one");
@@ -357,7 +357,7 @@ export async function recoverCartCheckout(
   slot: string | null,
   transport: CartCheckoutTransport<CartCheckoutRequest>,
   options?: RequestOptions,
-): Promise<StorefrontCheckoutAcceptance | null> {
+): Promise<ClientCheckoutAcceptance | null> {
   if (oneContext()) return null;
   for (const scope of scopes) {
     const key = slotKey(scope, slot);

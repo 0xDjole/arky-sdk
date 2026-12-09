@@ -69,7 +69,7 @@ export type * from "./action";
 export type * from "./pageView";
 export type * from "./tenantCount";
 export { TYPED_ACTION_KEYS } from "./action";
-export type * from "./storefront";
+export type * from "./client";
 export type { MonriBuyerDetails, MonriCheckoutErrorCode } from "./monriCheckout";
 export { MonriCheckoutError } from "./monriCheckout";
 export type * from "./embeddedCheckout";

@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAdmin } from "../dist/admin.js";
-import { createStorefront } from "../dist/storefront.js";
+import { createClient } from "../dist/client.js";
 import { apiUrl, errorResponse, fixedIdFactories, ids, storefrontIdentity, recordFetch, visitorStorage, visitorToken } from "./helpers/arky-fixtures.mjs";
+
+const clientBase = `/v1/client/tenants/${storefrontIdentity.tenantId}`;
 
 const tenant = "56c82765-4f5a-47e9-bd6d-dba7c6354919";
 const otherTenant = "e5f1a9c3-7b24-4d68-a0e2-9c4b7d1f3e85";
@@ -15,7 +17,7 @@ const version = 1_700_000_000_000;
 const choices = [{ package_item_id: "dc78a8a7-27c3-47c2-8063-2f62c7f7a661", variant_id: ids.variant }];
 
 function members() {
-  return createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop.packageMember;
+  return createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce.packageMember;
 }
 
 function change(member = { id: memberId }) {
@@ -106,12 +108,12 @@ test("a member whose first Order has no place of sale reads blocked with place_o
   const calls = recordFetch(context, () => answers.shift());
   const api = members();
   assert.deepEqual((await api.get({ tenant_id: tenant, id: memberId })).status, { type: "blocked", cause: { type: "place_of_sale_required" }, blocked_at: 5 });
-  const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).eshop.packageMember;
-  assert.deepEqual((await storefront.get({ id: memberId })).status.cause, { type: "place_of_sale_required" });
+  const client = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).commerce.packageMember;
+  assert.deepEqual((await client.get({ tenant_id: storefrontIdentity.tenantId, id: memberId })).status.cause, { type: "place_of_sale_required" });
   await assert.rejects(api.resume({ tenant_id: tenant, id: memberId, expected_updated_at: version }), (error) => error.statusCode === 409 && error.code === "PACKAGE_MEMBER.PLACE_OF_SALE_REQUIRED");
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
     ["GET", `/v1/tenants/${tenant}/package-members/${memberId}`, null],
-    ["GET", `/v1/storefront/package-members/${memberId}`, null],
+    ["GET", `${clientBase}/package-members/${memberId}`, null],
     ["POST", `/v1/tenants/${tenant}/package-members/${memberId}/resume`, { expected_updated_at: version }],
   ]);
 });
@@ -179,7 +181,7 @@ test("staff read which member changes they may make, so the Admin shows only the
   assert.equal(calls.length, 1);
 });
 
-test("a buyer acts on and reads their own member through storefront routes and gets their own view back", async (context) => {
+test("a buyer acts on and reads their own member through client routes including scheduleEnd and gets their own view back", async (context) => {
   const self = { id: memberId, status: { type: "paused", cause: { type: "requested", resumes: { type: "never" } }, paused_at: 5 } };
   const detail = {
     member_terms: { id: termsId },
@@ -189,30 +191,33 @@ test("a buyer acts on and reads their own member through storefront routes and g
   const calls = recordFetch(context, (call) => {
     if (/\/(review-switch|switch|withdraw-terms)$/.test(call.path)) return change(self);
     if (call.path.endsWith("/calendar")) return { package_member: self, next: null, after_skip: null };
-    if (call.method === "GET" && (call.path.endsWith("/orders") || call.path === "/v1/storefront/package-members")) return { items: [], cursor: null };
+    if (call.method === "GET" && (call.path.endsWith("/orders") || call.path === `${clientBase}/package-members`)) return { items: [], cursor: null };
     if (call.path.includes("/terms/")) return detail;
     return self;
   });
-  const api = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).eshop.packageMember;
-  const switchTo = { id: memberId, expected_updated_at: version, to_package_id: memberPackageId, choices, price: { package_id: packageId, package_item_id: ids.packageItem, price_id: ids.price }, deliveries: [], reason: "Upgrade" };
-  assert.deepEqual(await api.pause({ id: memberId, expected_updated_at: 5, reason: "Travel", resumes: { type: "never" } }), self);
-  await api.resume({ id: memberId, expected_updated_at: 6 });
-  await api.cancel({ id: memberId, expected_updated_at: 7 });
-  await api.skipNext({ id: memberId, expected_updated_at: 8, occurrence_index: 3 });
-  await api.selectPaymentMethod({ id: memberId, expected_updated_at: 9, payment_method_id: methodId });
+  const tenant_id = storefrontIdentity.tenantId;
+  const api = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).commerce.packageMember;
+  const switchTo = { tenant_id, id: memberId, expected_updated_at: version, to_package_id: memberPackageId, choices, price: { package_id: packageId, package_item_id: ids.packageItem, price_id: ids.price }, deliveries: [], reason: "Upgrade" };
+  assert.deepEqual(await api.pause({ tenant_id, id: memberId, expected_updated_at: 5, reason: "Travel", resumes: { type: "never" } }), self);
+  await api.resume({ tenant_id, id: memberId, expected_updated_at: 6 });
+  await api.cancel({ tenant_id, id: memberId, expected_updated_at: 7 });
+  await api.scheduleEnd({ tenant_id, id: memberId, expected_updated_at: 7, end_at: 1_800_000_000_000, notify_user: false });
+  await api.skipNext({ tenant_id, id: memberId, expected_updated_at: 8, occurrence_index: 3 });
+  await api.selectPaymentMethod({ tenant_id, id: memberId, expected_updated_at: 9, payment_method_id: methodId });
   assert.deepEqual(await api.reviewSwitch(switchTo), change(self));
   await api.switch(switchTo);
-  await api.withdrawTerms({ id: memberId, expected_updated_at: 10, terms_id: termsId, reason: "Changed my mind" });
-  await api.getCalendar({ id: memberId });
-  await api.get({ id: memberId });
-  assert.deepEqual(await api.getTerms({ package_member_id: memberId, terms_id: termsId }), detail);
-  await api.findOrders({ id: memberId, limit: 5, cursor: "next" });
-  await api.find({ company_location_id: ids.companyLocation, status: "active", limit: 5 });
-  const base = `/v1/storefront/package-members/${memberId}`;
+  await api.withdrawTerms({ tenant_id, id: memberId, expected_updated_at: 10, terms_id: termsId, reason: "Changed my mind" });
+  await api.getCalendar({ tenant_id, id: memberId });
+  await api.get({ tenant_id, id: memberId });
+  assert.deepEqual(await api.getTerms({ tenant_id, package_member_id: memberId, terms_id: termsId }), detail);
+  await api.findOrders({ tenant_id, id: memberId, limit: 5, cursor: "next" });
+  await api.find({ tenant_id, company_location_id: ids.companyLocation, status: "active", limit: 5 });
+  const base = `${clientBase}/package-members/${memberId}`;
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.body]), [
     ["POST", `${base}/pause`, {}, { expected_updated_at: 5, reason: "Travel", resumes: { type: "never" } }],
     ["POST", `${base}/resume`, {}, { expected_updated_at: 6 }],
     ["POST", `${base}/cancel`, {}, { expected_updated_at: 7 }],
+    ["POST", `${base}/schedule-end`, {}, { expected_updated_at: 7, end_at: 1_800_000_000_000, notify_user: false }],
     ["POST", `${base}/skip-next`, {}, { expected_updated_at: 8, occurrence_index: 3 }],
     ["POST", `${base}/select-payment-method`, {}, { expected_updated_at: 9, payment_method_id: methodId }],
     ["POST", `${base}/review-switch`, {}, { expected_updated_at: version, to_package_id: memberPackageId, choices, price: { package_id: packageId, package_item_id: ids.packageItem, price_id: ids.price }, deliveries: [], reason: "Upgrade" }],
@@ -222,7 +227,7 @@ test("a buyer acts on and reads their own member through storefront routes and g
     ["GET", base, {}, null],
     ["GET", `${base}/terms/${termsId}`, {}, null],
     ["GET", `${base}/orders`, { limit: "5", cursor: "next" }, null],
-    ["GET", "/v1/storefront/package-members", { company_location_id: ids.companyLocation, status: "active", limit: "5" }, null],
+    ["GET", `${clientBase}/package-members`, { company_location_id: ids.companyLocation, status: "active", limit: "5" }, null],
   ]);
   for (const call of calls) {
     assert.equal(call.headers.get("authorization"), `Bearer ${visitorToken}`);
@@ -234,7 +239,7 @@ test("a buyer acts on and reads their own member through storefront routes and g
 
 test("staff read package members by ids or by renewal type, their current terms by ids, a member's Orders oldest first, and packages by ids", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
-  const admin = createAdmin({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop;
+  const admin = createAdmin({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce;
   await admin.packageMember.find({ tenant_id: ids.tenant, ids: [ids.packageMember] });
   await admin.packageMember.find({ tenant_id: ids.tenant, renewal_type: "every", limit: 20 });
   await admin.packageMember.findCurrent({ tenant_id: ids.tenant, ids: [ids.packageMember] });

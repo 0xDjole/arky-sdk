@@ -12,27 +12,20 @@ const tenant_id = 'a4219f3b-50b1-4a78-902b-d7264ae027a9';
 const network_tenant_id = '3b7e9d21-6c45-4f08-a1d3-9e2c5b7f4a16';
 const admin = createAdmin({ apiUrl: 'https://api.example.test' });
 const session_id = '6f1d3b85-2c47-4e90-a8b3-5d7f9e1c3a62';
-admin.auth.requestCode({ scope: { type: 'tenant', tenant_id }, session_id, channel: { type: 'email', email: 'invited@example.test', language: 'bs' } });
-admin.auth.requestCode({ scope: { type: 'tenant', tenant_id: network_tenant_id }, session_id, channel: { type: 'email', email: 'owner@example.test', language: 'bs' } });
-admin.auth.requestCode({ scope: { type: 'platform' }, session_id, channel: { type: 'email', email: 'operator@example.test', language: 'en' } });
-admin.auth.verify({ scope: { type: 'tenant', tenant_id }, session_id: 'pending', code: '123456' });
+admin.auth.requestCode({ tenant_id, session_id, channel: { type: 'email', email: 'invited@example.test', language: 'bs' } });
+admin.auth.requestCode({ tenant_id: network_tenant_id, session_id, channel: { type: 'email', email: 'owner@example.test', language: 'bs' } });
+admin.auth.verify({ tenant_id, session_id: 'pending', code: '123456' });
 
 export const tokenClient = createAdmin({ apiUrl: 'https://api.example.test', apiToken: 'arky_mt_ttttttttttttttttttttttttttttttttttttttttttA' });
-export const madeToken: Promise<Public.ApiTokenCreated> = admin.me.token.create({ id: '9c4e1a73-2b58-4d06-8f3a-7e1d5b9c2a64', name: 'CI', scope: { type: 'tenant', tenant_id: network_tenant_id, standard_tenants: { type: 'ids', tenant_ids: [tenant_id] } }, expiry: { type: 'never' } });
+export const madeToken: Promise<Public.ApiTokenCreated> = admin.me.token.create({ id: '9c4e1a73-2b58-4d06-8f3a-7e1d5b9c2a64', name: 'CI', standard_tenants: { type: 'ids', tenant_ids: [tenant_id] }, expiry: { type: 'never' } });
 
 export type AdminDomainContracts = [
-  Assert<Missing<Public.Identity, 'test_tenants' | 'access' | 'email'>>,
-  Assert<Equal<Public.Identity['type']['type'], 'platform' | 'tenant'>>,
+  Assert<Missing<Public.Identity, 'test_tenants' | 'access' | 'email' | 'type'>>,
   Assert<Equal<Extract<Public.SessionState, { type: 'signed_in' }>['signed_in_with'], Public.ProvedChannel>>,
-  Assert<Equal<Public.IdentityType, { type: 'platform' } | { type: 'tenant'; tenant_id: string; addresses: Public.IdentityAddress[]; categories: Public.CategoryEntry[] }>>,
-  Assert<Equal<Awaited<ReturnType<Admin['platform']['admin']['add']>>, Public.Identity>>,
-  Assert<Equal<Public.AddPlatformAdminParams, { id: string; email: string; language: string }>>,
-  Assert<Missing<Public.ApiToken, 'permissions'>>,
+  Assert<Missing<Public.ApiToken, 'permissions' | 'scope'>>,
   Assert<Missing<Admin['tenant'], 'apiKey'>>,
-  Assert<Missing<Admin['platform'], 'access'>>,
-  Assert<Equal<keyof Admin['platform']['admin'], 'find' | 'getOwn' | 'add' | 'invite' | 'acceptInvite'>>,
+  Assert<Missing<Admin['platform'], 'access' | 'admin'>>,
   Assert<Equal<keyof Admin['platform']['identity'], 'block' | 'unblock' | 'getStatus'>>,
-  Assert<Equal<Parameters<Admin['platform']['admin']['add']>[0], Public.AddPlatformAdminParams>>,
   Assert<Missing<Admin, 'network' | 'delegates'>>,
   Assert<Equal<keyof Admin['networkTenant'], 'create' | 'find'>>,
   Assert<Equal<Awaited<ReturnType<Admin['networkTenant']['find']>>, Public.PaginatedResponse<Public.Tenant>>>,
@@ -53,15 +46,14 @@ export type AdminDomainContracts = [
   Assert<Equal<Extract<Public.ApiTokenCreated, { value: string }>["type"], 'secret_created'>>,
   Assert<Equal<keyof Extract<Public.ApiTokenCreated, { type: 'secret_created' }>, 'type' | 'token' | 'value'>>,
   Assert<Equal<keyof Extract<Public.ApiTokenCreated, { type: 'existing' }>, 'type' | 'token'>>,
-  Assert<Equal<keyof Public.ApiToken, 'id' | 'scope' | 'identity_id' | 'name' | 'token_hint' | 'expiry' | 'status' | 'created_at' | 'updated_at'>>,
+  Assert<Equal<keyof Public.ApiToken, 'id' | 'tenant_id' | 'standard_tenants' | 'identity_id' | 'name' | 'token_hint' | 'expiry' | 'status' | 'created_at' | 'updated_at'>>,
   Assert<Equal<Public.ApiTokenStandardTenants, { type: 'none' } | { type: 'all' } | { type: 'ids'; tenant_ids: string[] }>>,
-  Assert<Equal<Public.ApiTokenScope, { type: 'platform' } | { type: 'tenant'; tenant_id: string; standard_tenants: Public.ApiTokenStandardTenants }>>,
   Assert<Equal<Public.ApiToken['status'], Public.TokenStatus>>,
   Assert<Equal<Public.TokenStatus, { type: 'active' } | { type: 'revoked'; at: Public.EpochMilliseconds }>>,
   Assert<Equal<Public.ApiToken['expiry'], Public.ApiTokenExpiry>>,
   Assert<Equal<Public.ApiTokenExpiry, { type: 'never' } | { type: 'at'; expires_at: Public.EpochMilliseconds }>>,
   Assert<Missing<Public.ApiToken, 'expires_at'>>,
-  Assert<Equal<Public.CreateApiTokenParams, { id: string; name: string; scope: Public.ApiTokenScope; expiry: Public.ApiTokenExpiry }>>,
+  Assert<Equal<Public.CreateApiTokenParams, { id: string; name: string; standard_tenants: Public.ApiTokenStandardTenants; expiry: Public.ApiTokenExpiry }>>,
   Assert<Equal<keyof Tokens, 'create' | 'find' | 'revoke' | 'delete'>>,
   Assert<Equal<Parameters<Tokens['create']>[0], Public.CreateApiTokenParams>>,
   Assert<Equal<Awaited<ReturnType<Tokens['create']>>, Public.ApiTokenCreated>>,
@@ -85,8 +77,7 @@ export type AdminDomainContracts = [
   Assert<Missing<CreateAdminConfig, 'tenantId'>>,
   Assert<Missing<CreateAdminConfig, 'market'>>,
   Assert<Missing<CreateAdminConfig, 'locale'>>,
-  Assert<Equal<RequestSignInCodeParams, { scope: Public.SessionScope; session_id: string; channel: Public.ChallengeChannel; sms_only?: boolean }>>,
-  Assert<Equal<Public.SessionScope, { type: 'platform' } | { type: 'tenant'; tenant_id: string }>>,
+  Assert<Equal<RequestSignInCodeParams, { tenant_id: string; session_id: string; channel: Public.ChallengeChannel; sms_only?: boolean }>>,
   Assert<Equal<Parameters<Admin['auth']['requestCode']>[0], RequestSignInCodeParams>>,
   Assert<Missing<Admin['tenant'], 'adminDomain'>>,
   Assert<Missing<Admin['tenant'], 'branding'>>,
@@ -100,7 +91,7 @@ export type AdminDomainContracts = [
   Assert<Missing<Public.Tenant, 'contact_email'>>,
   Assert<Missing<Public.Tenant, 'default_language'>>,
   Assert<Equal<Public.Tenant['languages'], string[]>>,
-  Assert<Equal<Public.Tenant['invoicing'], Public.TenantInvoicing>>,
+  Assert<Equal<Extract<Public.TenantType, { type: 'standard' }>['invoicing'], Public.TenantInvoicing>>,
   Assert<Equal<Extract<Public.CreateTenantType, { type: 'standard' }>['owner'], Public.CreateTenantOwner>>,
   Assert<Equal<Public.CreateTenantOwner, { type: 'caller' } | { type: 'email'; email: string; language: string } | { type: 'phone'; number: string; language: string }>>,
   Assert<Equal<Extract<Public.CreateTenantType, { type: 'standard' }>['initial_package_id'], string | undefined>>,

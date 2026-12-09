@@ -10,13 +10,14 @@ export type StoredSession =
   | { type: "signed_in"; token: AuthToken; signed_in_with: ProvedChannel; identity: OwnIdentity | null }
   | { type: "parent"; session_id: string; identity_id: string; identity: OwnIdentity | null };
 
-export type StorefrontSession =
+export type ClientSession =
   | { type: "anonymous"; id: string; identity_id: string; identity: OwnIdentity | null }
   | { type: "signed_in"; id: string; identity_id: string; identity: OwnIdentity | null; signed_in_with: ProvedChannel }
   | { type: "parent"; id: string; identity_id: string; identity: OwnIdentity | null };
 
-export function storefrontSessionStorageKey(apiUrl: string, tenantId: string, salesChannelId: string): string {
-  return `arky_identity_session:v8:${encodeURIComponent(apiUrl)}:${tenantId}:${salesChannelId}`;
+export function clientSessionStorageKey(apiUrl: string, tenantId?: string): string {
+  const base = `arky_identity_session:v9:${encodeURIComponent(apiUrl)}`;
+  return tenantId ? `${base}:${tenantId}` : base;
 }
 
 export function sameEmail(left: string, right: string): boolean {
@@ -33,11 +34,12 @@ function isStoredIdentity(value: unknown): value is OwnIdentity {
   return (
     isRecord(value) &&
     typeof value.id === "string" &&
+    typeof value.tenant_id === "string" &&
     isRecord(value.key) &&
-    isRecord(value.type) &&
     Array.isArray(value.channels) &&
     isRecord(value.pin) &&
-    Array.isArray(value.blocks) &&
+    Array.isArray(value.addresses) &&
+    Array.isArray(value.categories) &&
     isEpochMilliseconds(value.created_at) &&
     isEpochMilliseconds(value.updated_at)
   );
@@ -138,7 +140,7 @@ export function parseStoredSession(value: string | null): StoredSession | null {
   if (!value) return null;
   try {
     const parsed: unknown = JSON.parse(value);
-    if (!isRecord(parsed) || parsed.version !== 8) return null;
+    if (!isRecord(parsed) || parsed.version !== 9) return null;
     return storedSessionOf(parsed.session);
   } catch {
     return null;
@@ -146,10 +148,10 @@ export function parseStoredSession(value: string | null): StoredSession | null {
 }
 
 export function storedSessionText(current: StoredSession): string {
-  return JSON.stringify({ version: 8, session: current });
+  return JSON.stringify({ version: 9, session: current });
 }
 
-export function publicSession(current: StoredSession): StorefrontSession {
+export function publicSession(current: StoredSession): ClientSession {
   switch (current.type) {
     case "anonymous":
       return {

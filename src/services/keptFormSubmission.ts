@@ -5,8 +5,8 @@ import type {
   FormChallengeRefusalCode,
   KeptFormAnswer,
   KeptFormSubmission,
-  StorefrontFormSubmission,
 } from "../types/forms";
+import type { ClientFormSubmission } from "../types/forms";
 import type { EpochMilliseconds } from "../types/time";
 import {
   clearDurableRequest,
@@ -111,14 +111,14 @@ export async function pendingFormSubmission(key: string): Promise<KeptFormSubmis
 
 export async function recoverFormSubmission(
   key: string,
-  send: (kept: KeptFormSubmission, options?: RequestOptions) => Promise<StorefrontFormSubmission>,
+  send: (kept: KeptFormSubmission, options?: RequestOptions) => Promise<ClientFormSubmission>,
   options?: RequestOptions,
-): Promise<StorefrontFormSubmission | null> {
+): Promise<ClientFormSubmission | null> {
   return withDurableRequestLock(key, label, async () => {
     const saved = readDurableRequest(key, label);
     if (!saved) return null;
     const kept = keptSubmission(saved);
-    let submission: StorefrontFormSubmission;
+    let submission: ClientFormSubmission;
     try {
       submission = await send(kept, options);
     } catch (error) {

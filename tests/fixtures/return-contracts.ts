@@ -1,5 +1,5 @@
 import type { createAdmin } from "arky-sdk/admin";
-import type { createStorefront } from "arky-sdk/storefront";
+import type { createClient } from "arky-sdk/client";
 import type {
   ActOnReturnParams,
   CreateReturnParams,
@@ -28,9 +28,9 @@ import type {
   ReturnStatus,
   ReturnType as ArkyReturnType,
   ReturnTypeRequest,
-  StorefrontCreateReturnParams,
-  StorefrontFindReturnsParams,
-  StorefrontReturnDetail,
+  ClientCreateReturnParams,
+  ClientFindReturnsParams,
+  ClientReturnDetail,
 } from "arky-sdk";
 import type { Block, ProductReference, Return as PublicReturn, PaginatedResponse } from "arky-sdk/types";
 
@@ -38,8 +38,8 @@ type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
-type Api = ReturnType<typeof createAdmin>["eshop"]["return"];
-type StorefrontReturnApi = ReturnType<typeof createStorefront>["eshop"]["return"];
+type Api = ReturnType<typeof createAdmin>["commerce"]["return"];
+type ClientReturnApi = ReturnType<typeof createClient>["commerce"]["return"];
 
 export type ReturnContract = [
   Assert<Equal<Return, PublicReturn>>,
@@ -68,16 +68,16 @@ export type ReturnContract = [
   Assert<Missing<CreateReturnParams, "request_id" | "source" | "lines">>,
   Assert<Equal<keyof CreateReturnParams, "tenant_id" | "id" | "type" | "destination">>,
   Assert<Equal<CreateReturnParams["destination"], ReturnDestination>>,
-  Assert<Equal<keyof StorefrontCreateReturnParams, "id" | "type" | "destination">>,
-  Assert<Equal<StorefrontCreateReturnParams["destination"], ReturnDestination>>,
+  Assert<Equal<keyof ClientCreateReturnParams, "tenant_id" | "id" | "type" | "destination">>,
+  Assert<Equal<ClientCreateReturnParams["destination"], ReturnDestination>>,
   Assert<Equal<ReturnDestination, { type: "undecided" } | { type: "decided"; tenant_location_id: string }>>,
   Assert<Missing<CreateReturnParams, "destination_tenant_location_id">>,
   Assert<Equal<Extract<ReturnCommand, { type: "approve" }>, { type: "approve"; destination: ReturnDestination; notify_user: boolean }>>,
   Assert<Equal<Extract<ReturnCommand, { type: "decline" }>, { type: "decline"; reason: string; notify_user: boolean }>>,
-  Assert<Missing<StorefrontCreateReturnParams, "tenant_id">>,
-  Assert<Equal<Parameters<StorefrontReturnApi["create"]>[0], StorefrontCreateReturnParams>>,
-  Assert<Equal<NonNullable<Parameters<StorefrontReturnApi["find"]>[0]>, StorefrontFindReturnsParams>>,
-  Assert<Equal<Awaited<ReturnType<StorefrontReturnApi["getOrderOptions"]>>, OrderReturnOptions>>,
+  Assert<RequiredField<ClientCreateReturnParams, "tenant_id">>,
+  Assert<Equal<Parameters<ClientReturnApi["create"]>[0], ClientCreateReturnParams>>,
+  Assert<Equal<NonNullable<Parameters<ClientReturnApi["find"]>[0]>, ClientFindReturnsParams>>,
+  Assert<Equal<Awaited<ReturnType<ClientReturnApi["getOrderOptions"]>>, OrderReturnOptions>>,
   Assert<Equal<keyof FindReturnsParams, "tenant_id" | "order_id" | "rental_id" | "destination_tenant_location_id" | "status" | "limit" | "cursor" | "sort_field" | "sort_direction">>,
   Assert<Equal<keyof Api, "create" | "get" | "find" | "execute" | "credit" | "getDestinationOptions" | "getInspectionUnit" | "getOrderOptions" | "findRentalOptions">>,
   Assert<Equal<Parameters<Api["getDestinationOptions"]>[0], GetReturnParams>>,
@@ -102,7 +102,7 @@ export type ReturnContract = [
   Assert<Equal<RentalReturnLineRequest["reason"], RentalReturnReason>>,
   Assert<Missing<Return, "tracking">>,
   Assert<Equal<Awaited<ReturnType<Api["get"]>>, ReturnDetail>>,
-  Assert<Equal<Awaited<ReturnType<StorefrontReturnApi["get"]>>, StorefrontReturnDetail>>,
+  Assert<Equal<Awaited<ReturnType<ClientReturnApi["get"]>>, ClientReturnDetail>>,
   Assert<Equal<keyof ReturnDetail, keyof Return | "products">>,
   Assert<Equal<ReturnDetail["products"], ReturnLineProduct[]>>,
   Assert<Equal<ReturnLineProduct, { line_id: string; product: ProductReference | null }>>,

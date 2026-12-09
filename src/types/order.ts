@@ -1,5 +1,6 @@
 import type { EpochMilliseconds } from "./time";
 import type {
+  Acting,
   Actor,
   CompanyPartyQuery,
   ContactName,
@@ -23,7 +24,7 @@ import type { PackagePriceRef } from "./package";
 import type { AcceptedPrice, PackageOccurrence } from "./packageMember";
 import type { DocumentItem, Invoice, OutsideCreditNoteDocument, OutsideInvoiceDocument } from "./invoice";
 import type { ReminderResult } from "./notification";
-import type { OrderMoneyLeft, StorefrontOrderCredit } from "./orderCredit";
+import type { ClientOrderCredit, OrderMoneyLeft } from "./orderCredit";
 import type { ProductVariantMeasure } from "./product";
 import type { Block } from "./block";
 import type { PermissionAction } from "./permission";
@@ -44,17 +45,18 @@ export type OrderIdentity =
 export type OrderCaller = { type: "number"; number: string } | { type: "withheld" };
 
 export type OrderSource =
-  | { type: "storefront"; cart_id: string; session_id: string; identity: OrderIdentity }
-  | { type: "reorder"; cart_id: string; session_id: string; order_id: string }
-  | { type: "manual"; cart_id: string; actor: Actor; identity: OrderIdentity }
+  | { type: "client"; cart_id: string; session_id: string; acting: Acting; identity: OrderIdentity }
+  | { type: "reorder"; cart_id: string; session_id: string; order_id: string; acting: Acting }
+  | { type: "tenant"; cart_id: string; actor: Actor; identity: OrderIdentity }
   | {
-      type: "assistant_call";
+      type: "agent_call";
       cart_id: string;
+      agent_id: string;
       conversation_message_id: string;
       caller: OrderCaller;
       identity: OrderIdentity;
     }
-  | { type: "assistant_chat"; cart_id: string; conversation_message_id: string; identity: OrderIdentity }
+  | { type: "agent_chat"; cart_id: string; agent_id: string; conversation_message_id: string; identity: OrderIdentity }
   | { type: "renewal"; recovery: RenewalRecovery };
 
 export interface OrderContact {
@@ -323,7 +325,11 @@ export interface OrderBookingChange {
   at: EpochMilliseconds;
 }
 
-export type BookingResponder = { type: "link" } | { type: "actor"; actor: Actor };
+export type BookingResponder =
+  | { type: "link" }
+  | { type: "identity"; actor: Actor }
+  | { type: "agent"; agent_id: string; conversation_message_id: string }
+  | { type: "tenant"; actor: Actor };
 
 export type BookingResponse =
   | { type: "unanswered" }
@@ -530,17 +536,17 @@ export interface OrderDetail extends Order {
   money_left: OrderMoneyLeft;
 }
 
-export type StorefrontOrderSource =
-  | { type: "storefront"; cart_id: string }
+export type ClientOrderSource =
+  | { type: "client"; cart_id: string }
   | { type: "reorder"; cart_id: string; order_id: string }
-  | { type: "manual"; cart_id: string }
-  | { type: "assistant_call"; cart_id: string }
-  | { type: "assistant_chat"; cart_id: string }
+  | { type: "tenant"; cart_id: string }
+  | { type: "agent_call"; cart_id: string }
+  | { type: "agent_chat"; cart_id: string }
   | { type: "renewal"; recovery: RenewalRecovery };
 
-export type StorefrontOnAccountApproval = { type: "buyer_terms" } | { type: "manual" };
+export type ClientOnAccountApproval = { type: "buyer_terms" } | { type: "manual" };
 
-export type StorefrontOrderCollection =
+export type ClientOrderCollection =
   | { type: "free" }
   | { type: "payment_option"; payment_option_id: string }
   | { type: "package_member" }
@@ -549,14 +555,14 @@ export type StorefrontOrderCollection =
       payment_option_id: string;
       terms: PaymentTerms;
       due_at: EpochMilliseconds;
-      approval: StorefrontOnAccountApproval;
+      approval: ClientOnAccountApproval;
     };
 
-export interface StorefrontAccessRevocation {
+export interface ClientAccessRevocation {
   effective_at: EpochMilliseconds;
 }
 
-export type StorefrontOrderProductFulfillmentSnapshot =
+export type ClientOrderProductFulfillmentSnapshot =
   | { type: "none" }
   | {
       type: "physical";
@@ -566,20 +572,20 @@ export type StorefrontOrderProductFulfillmentSnapshot =
   | {
       type: "digital";
       content: OrderDigitalContent;
-      revocation: StorefrontAccessRevocation | null;
+      revocation: ClientAccessRevocation | null;
     };
 
-export interface StorefrontOrderProductSnapshot {
+export interface ClientOrderProductSnapshot {
   product_key: string;
   variant_sku: string | null;
   variant_blocks: Block[];
   price: OrderLinePrice;
-  fulfillment: StorefrontOrderProductFulfillmentSnapshot;
+  fulfillment: ClientOrderProductFulfillmentSnapshot;
   category_ids: string[];
   measure: ProductVariantMeasure;
 }
 
-export interface StorefrontOrderProductLineItem {
+export interface ClientOrderProductLineItem {
   id: string;
   origin: OrderLineItemOrigin;
   variant_id: string;
@@ -587,7 +593,7 @@ export interface StorefrontOrderProductLineItem {
   quantity: number;
   cancelled_units: UnitSpan[];
   form_submission_id: string | null;
-  snapshot: StorefrontOrderProductSnapshot;
+  snapshot: ClientOrderProductSnapshot;
   document_item: DocumentItem;
   status: OrderLineItemStatus;
   money_runs: ProductMoneyRun[];
@@ -595,44 +601,44 @@ export interface StorefrontOrderProductLineItem {
   updated_at: EpochMilliseconds;
 }
 
-export type StorefrontBookingResponse =
+export type ClientBookingResponse =
   | { type: "unanswered" }
   | { type: "coming"; at: EpochMilliseconds }
   | { type: "change_requested"; at: EpochMilliseconds };
 
-export interface StorefrontVisitMark {
+export interface ClientVisitMark {
   at: EpochMilliseconds;
 }
 
-export type StorefrontOptionalVisitMark = { type: "none" } | { type: "marked"; at: EpochMilliseconds };
+export type ClientOptionalVisitMark = { type: "none" } | { type: "marked"; at: EpochMilliseconds };
 
-export type StorefrontBookingAttendance =
-  | { type: "upcoming"; response: StorefrontBookingResponse }
-  | { type: "waiting"; arrived: StorefrontVisitMark }
-  | { type: "in_progress"; arrived: StorefrontVisitMark; started: StorefrontVisitMark }
+export type ClientBookingAttendance =
+  | { type: "upcoming"; response: ClientBookingResponse }
+  | { type: "waiting"; arrived: ClientVisitMark }
+  | { type: "in_progress"; arrived: ClientVisitMark; started: ClientVisitMark }
   | {
       type: "attended";
-      arrived: StorefrontOptionalVisitMark;
-      started: StorefrontOptionalVisitMark;
-      finished: StorefrontVisitMark;
+      arrived: ClientOptionalVisitMark;
+      started: ClientOptionalVisitMark;
+      finished: ClientVisitMark;
     }
-  | { type: "no_show"; marked: StorefrontVisitMark };
+  | { type: "no_show"; marked: ClientVisitMark };
 
 export interface BookingAnswerResult {
   order_id: string;
   order_booking_item_id: string;
   starts_at: EpochMilliseconds;
-  response: StorefrontBookingResponse;
+  response: ClientBookingResponse;
 }
 
-export type StorefrontOrderBookingLineStatus =
+export type ClientOrderBookingLineStatus =
   | { type: "pending"; expires_at: EpochMilliseconds }
-  | { type: "confirmed"; attendance: StorefrontBookingAttendance }
+  | { type: "confirmed"; attendance: ClientBookingAttendance }
   | { type: "cancelled"; reason: OrderCancellationReason };
 
-export type StorefrontBookingAddOnStatus = { type: "held" } | { type: "taken_off"; at: EpochMilliseconds };
+export type ClientBookingAddOnStatus = { type: "held" } | { type: "taken_off"; at: EpochMilliseconds };
 
-export interface StorefrontOrderBookingLineAddOn {
+export interface ClientOrderBookingLineAddOn {
   booked_add_on_id: string;
   add_on_id: string;
   booking_offering_id: string;
@@ -643,16 +649,16 @@ export interface StorefrontOrderBookingLineAddOn {
   interval: TimeRange;
   price: OrderBookingLineAddOnPrice;
   form_submission_id: string | null;
-  add_ons: StorefrontOrderBookingLineAddOn[];
-  status: StorefrontBookingAddOnStatus;
+  add_ons: ClientOrderBookingLineAddOn[];
+  status: ClientBookingAddOnStatus;
 }
 
-export interface StorefrontBookingChange {
+export interface ClientBookingChange {
   type: OrderBookingChangeType;
   at: EpochMilliseconds;
 }
 
-export interface StorefrontOrderBookingLineItem {
+export interface ClientOrderBookingLineItem {
   id: string;
   booking_offering_id: string;
   booking_service_id: string;
@@ -661,37 +667,37 @@ export interface StorefrontOrderBookingLineItem {
   interval: TimeRange;
   total_interval: TimeRange;
   capacity_intervals: TimeRange[];
-  add_ons: StorefrontOrderBookingLineAddOn[];
+  add_ons: ClientOrderBookingLineAddOn[];
   capacity_units: number;
   form_submission_id: string | null;
   snapshot: OrderBookingSnapshot;
-  status: StorefrontOrderBookingLineStatus;
-  changes: StorefrontBookingChange[];
+  status: ClientOrderBookingLineStatus;
+  changes: ClientBookingChange[];
   money: LineMoney;
   session: OrderBookingLineSession;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface StorefrontOrderPackageLineItem {
+export interface ClientOrderPackageLineItem {
   id: string;
   package_member_id: string;
   package_member_terms_id: string;
   package: OrderLinePackage;
   occurrence: PackageOccurrence;
   fee: OrderPackageFee;
-  revocation: StorefrontAccessRevocation | null;
+  revocation: ClientAccessRevocation | null;
   status: OrderLineItemStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface StorefrontOrderRentalUseLineItem {
+export interface ClientOrderRentalUseLineItem {
   id: string;
   rental_id: string;
   product_id: string;
   origin: OrderLineItemOrigin;
-  snapshot: StorefrontOrderProductSnapshot;
+  snapshot: ClientOrderProductSnapshot;
   quantity: number;
   status: OrderLineItemStatus;
   money: RentalUseMoney;
@@ -699,13 +705,13 @@ export interface StorefrontOrderRentalUseLineItem {
   updated_at: EpochMilliseconds;
 }
 
-export type StorefrontOrderLineItem =
-  | ({ type: "product" } & StorefrontOrderProductLineItem)
-  | ({ type: "booking" } & StorefrontOrderBookingLineItem)
-  | ({ type: "package" } & StorefrontOrderPackageLineItem)
-  | ({ type: "rental_use" } & StorefrontOrderRentalUseLineItem);
+export type ClientOrderLineItem =
+  | ({ type: "product" } & ClientOrderProductLineItem)
+  | ({ type: "booking" } & ClientOrderBookingLineItem)
+  | ({ type: "package" } & ClientOrderPackageLineItem)
+  | ({ type: "rental_use" } & ClientOrderRentalUseLineItem);
 
-export type StorefrontOrderInvoiceType =
+export type ClientOrderInvoiceType =
   | { type: "unissued_invoice"; reason: import("./invoice").UnissuedInvoiceReason }
   | { type: "invoice"; number: string; issued_at: EpochMilliseconds }
   | { type: "reversed_invoice"; number: string; issued_at: EpochMilliseconds }
@@ -714,13 +720,13 @@ export type StorefrontOrderInvoiceType =
   | { type: "outside_invoice"; number: string; document: OutsideInvoiceDocument }
   | { type: "outside_credit_note"; invoice_id: string; number: string; document: OutsideCreditNoteDocument };
 
-export interface StorefrontOrderInvoice {
+export interface ClientOrderInvoice {
   id: string;
-  type: StorefrontOrderInvoiceType;
+  type: ClientOrderInvoiceType;
   created_at: EpochMilliseconds;
 }
 
-export type StorefrontOrderReceiptType =
+export type ClientOrderReceiptType =
   | "sale"
   | "advance"
   | "next_advance"
@@ -732,7 +738,7 @@ export type StorefrontOrderReceiptType =
   | "correction"
   | "copy";
 
-export type StorefrontTaxCoreReceiptState =
+export type ClientTaxCoreReceiptState =
   | { type: "requested" }
   | { type: "sending" }
   | { type: "done"; invoice_number: string; verification_url: string }
@@ -741,7 +747,7 @@ export type StorefrontTaxCoreReceiptState =
   | { type: "unknown" }
   | { type: "confirmed_not_issued" };
 
-export type StorefrontFbihPrinterReceiptState =
+export type ClientFbihPrinterReceiptState =
   | { type: "requested" }
   | { type: "sending" }
   | { type: "done"; receipt_number: number }
@@ -754,7 +760,7 @@ export type StorefrontFbihPrinterReceiptState =
   | { type: "unknown" }
   | { type: "confirmed_not_issued" };
 
-export type StorefrontCroatiaReceiptState =
+export type ClientCroatiaReceiptState =
   | { type: "requested" }
   | { type: "sending" }
   | { type: "done"; jir: string }
@@ -762,27 +768,27 @@ export type StorefrontCroatiaReceiptState =
   | { type: "delivering" }
   | { type: "refused" };
 
-export type StorefrontOrderReceiptDocument =
-  | { type: "tax_core"; state: StorefrontTaxCoreReceiptState }
-  | { type: "fbih_printer"; state: StorefrontFbihPrinterReceiptState }
-  | { type: "croatia_cis"; number: string; state: StorefrontCroatiaReceiptState };
+export type ClientOrderReceiptDocument =
+  | { type: "tax_core"; state: ClientTaxCoreReceiptState }
+  | { type: "fbih_printer"; state: ClientFbihPrinterReceiptState }
+  | { type: "croatia_cis"; number: string; state: ClientCroatiaReceiptState };
 
-export interface StorefrontOrderReceipt {
+export interface ClientOrderReceipt {
   id: string;
-  type: StorefrontOrderReceiptType;
-  document: StorefrontOrderReceiptDocument;
+  type: ClientOrderReceiptType;
+  document: ClientOrderReceiptDocument;
   created_at: EpochMilliseconds;
 }
 
-export interface StorefrontOrder {
+export interface ClientOrder {
   id: string;
   blocks: Block[];
   number: string;
-  invoices: StorefrontOrderInvoice[];
-  receipts: StorefrontOrderReceipt[];
-  credits: StorefrontOrderCredit[];
+  invoices: ClientOrderInvoice[];
+  receipts: ClientOrderReceipt[];
+  credits: ClientOrderCredit[];
   tenant_id: string;
-  source: StorefrontOrderSource;
+  source: ClientOrderSource;
   identity_id: string;
   contact: OrderContact;
   buyer: OrderBuyer;
@@ -790,8 +796,8 @@ export interface StorefrontOrder {
   sales_channel_id: string;
   place_of_sale: PlaceOfSale;
   tax_mode: TaxMode;
-  collection: StorefrontOrderCollection;
-  line_items: StorefrontOrderLineItem[];
+  collection: ClientOrderCollection;
+  line_items: ClientOrderLineItem[];
   delivery_groups: OrderDeliveryGroup[];
   currency: Currency;
   promotions: OrderPromotion[];
@@ -861,7 +867,8 @@ export interface FindOrderProductsParams {
   ids: string[];
 }
 
-export interface StorefrontFindOrderProductsParams {
+export interface ClientFindOrderProductsParams {
+  tenant_id: string;
   order_id: string;
   ids: string[];
 }
@@ -1150,30 +1157,36 @@ export interface ResumeOrderPaymentParams {
   return_url?: string | null;
 }
 
-export type StorefrontFindOrdersParams = CompanyPartyQuery &
-  Omit<FindOrdersBySearchParams, "tenant_id" | "ids" | "identity_id" | "company_id" | "company_location_id" | "package_member_ids" | "delivery_steps">;
+export type ClientFindOrdersParams = CompanyPartyQuery & {
+  tenant_id: string;
+  sales_channel_id?: string;
+} & Omit<FindOrdersBySearchParams, "tenant_id" | "ids" | "identity_id" | "company_id" | "company_location_id" | "package_member_ids" | "delivery_steps">;
 
-export interface StorefrontGetOrderParams {
+export interface ClientGetOrderParams {
+  tenant_id: string;
   id: string;
 }
 
-export interface StorefrontDisputeOrderIdentityParams {
+export interface ClientDisputeOrderIdentityParams {
+  tenant_id: string;
   order_id: string;
 }
 
-export interface StorefrontCancelOrderBookingItemParams {
+export interface ClientCancelOrderBookingItemParams {
+  tenant_id: string;
   order_id: string;
   order_booking_item_id: string;
   credit_id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export type StorefrontRescheduleOrderBookingItemParams = Omit<
+export type ClientRescheduleOrderBookingItemParams = Omit<
   RescheduleOrderBookingItemParams,
-  "tenant_id" | "notify_user"
+  "notify_user"
 >;
 
-export interface StorefrontAnswerOrderBookingItemParams {
+export interface ClientAnswerOrderBookingItemParams {
+  tenant_id: string;
   order_id: string;
   order_booking_item_id: string;
   starts_at: EpochMilliseconds;
@@ -1181,38 +1194,46 @@ export interface StorefrontAnswerOrderBookingItemParams {
 }
 
 export interface AnswerBookingByLinkParams {
+  tenant_id: string;
   token: string;
   answer: BookingAnswer;
 }
 
-export interface StorefrontOrderPaymentParams {
+export interface ClientOrderPaymentParams {
+  tenant_id: string;
   order_id: string;
   payment_id: string;
 }
 
-export interface StorefrontOrderInvoiceParams {
+export interface ClientOrderInvoiceParams {
+  tenant_id: string;
   order_id: string;
   invoice_id: string;
 }
 
-export interface StorefrontFindOrderPaymentsParams {
+export interface ClientFindOrderPaymentsParams {
+  tenant_id: string;
   order_id: string;
 }
 
-export interface StorefrontFindOrdersPaymentsParams {
+export interface ClientFindOrdersPaymentsParams {
+  tenant_id: string;
   order_ids: string[];
 }
 
-export interface StorefrontResumeOrderPaymentParams {
+export interface ClientResumeOrderPaymentParams {
+  tenant_id: string;
   order_id: string;
   return_url?: string | null;
 }
 
-export interface StorefrontRetainedOrderTokenParams {
+export interface ClientRetainedOrderTokenParams {
+  tenant_id: string;
   order_id: string;
 }
 
-export interface StorefrontDownloadOrderAssetParams {
+export interface ClientDownloadOrderAssetParams {
+  tenant_id: string;
   order_id: string;
   line_item_id: string;
   media_id: string;
@@ -1236,7 +1257,7 @@ export type BookingResourceScheduleRow =
   | { type: "busy"; interval: TimeRange };
 
 export function orderLineItemsOfType<
-  L extends OrderLineItem | StorefrontOrderLineItem,
+  L extends OrderLineItem | ClientOrderLineItem,
   T extends OrderLineItemType,
 >(order: { line_items: readonly L[] } | null, type: T): Extract<L, { type: T }>[] {
   return (order?.line_items ?? []).filter(
@@ -1244,25 +1265,25 @@ export function orderLineItemsOfType<
   );
 }
 
-export function orderProductItems<L extends OrderLineItem | StorefrontOrderLineItem>(
+export function orderProductItems<L extends OrderLineItem | ClientOrderLineItem>(
   order: { line_items: readonly L[] } | null,
 ) {
   return orderLineItemsOfType(order, "product");
 }
 
-export function orderBookingItems<L extends OrderLineItem | StorefrontOrderLineItem>(
+export function orderBookingItems<L extends OrderLineItem | ClientOrderLineItem>(
   order: { line_items: readonly L[] } | null,
 ) {
   return orderLineItemsOfType(order, "booking");
 }
 
-export function orderPackageItems<L extends OrderLineItem | StorefrontOrderLineItem>(
+export function orderPackageItems<L extends OrderLineItem | ClientOrderLineItem>(
   order: { line_items: readonly L[] } | null,
 ) {
   return orderLineItemsOfType(order, "package");
 }
 
-export function orderRentalUseItems<L extends OrderLineItem | StorefrontOrderLineItem>(
+export function orderRentalUseItems<L extends OrderLineItem | ClientOrderLineItem>(
   order: { line_items: readonly L[] } | null,
 ) {
   return orderLineItemsOfType(order, "rental_use");

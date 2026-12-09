@@ -1,5 +1,5 @@
 import { createAdmin } from 'arky-sdk';
-import type { Actor, EpochMilliseconds, RecordedSuppressionStatus, SuppressionType, SuppressionTypeName, UnsubscribeCause, UnsubscribeRelease, UnsubscribeStatus, ChallengeChannel, IdentityChannel, IdentityContactAddress, IdentityContactStatus, IdentityContactSummary, IdentityExport, IdentityExportCut, IdentityOrderContact, IdentitySearchSnapshot, EmailContact, ExportIdentityParams, FindIdentitiesParams, ProvedChannel, BlockQuery, IdentityBlockAbsence, IdentityBlockFilter, CategoryEntry, CreateIdentityParams, IdentityRead, UpdateIdentityParams, IdentitySearchType, IdentityExportCompanyIdentityRoles, PermissionAction } from 'arky-sdk';
+import type { Actor, EpochMilliseconds, RecordedSuppressionStatus, SuppressionType, SuppressionTypeName, UnsubscribeCause, UnsubscribeRelease, UnsubscribeStatus, ChallengeChannel, IdentityChannel, IdentityContactAddress, IdentityContactStatus, IdentityContactSummary, IdentityExport, IdentityExportCut, IdentityOrderContact, IdentitySearchSnapshot, EmailContact, ExportIdentityParams, FindIdentitiesParams, ProvedChannel, BlockQuery, CategoryEntry, CreateIdentityParams, IdentityRead, UpdateIdentityParams, IdentitySearchType, IdentityExportCompanyIdentityRoles, PermissionAction } from 'arky-sdk';
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -25,12 +25,8 @@ export type UserDiscoveryContracts = [
   Assert<Equal<{ tenant_id: string; ids: string[]; sort_field: 'email' } extends FindIdentitiesParams ? true : false, false>>,
   Assert<Equal<{ tenant_id: string; ids: string[]; contact_email: string } extends FindIdentitiesParams ? true : false, false>>,
   Assert<Equal<{ tenant_id: string; ids: string[]; type: IdentitySearchType } extends FindIdentitiesParams ? true : false, true>>,
-  Assert<Equal<FindIdentitiesParams['filters'], IdentityBlockFilter[] | undefined>>,
-  Assert<Equal<IdentityBlockFilter, IdentityBlockAbsence | BlockQuery>>,
-  Assert<Equal<IdentityBlockAbsence, { type: 'absent'; key: string }>>,
-  Assert<Equal<FindIdentitiesParams['profile_filters'], (IdentityBlockAbsence | Extract<BlockQuery, { type: 'date' }>)[] | undefined>>,
-  Assert<Equal<{ tenant_id: string; profile_filters: Extract<BlockQuery, { type: 'text' }>[] } extends FindIdentitiesParams ? true : false, false>>,
-  Assert<Equal<{ tenant_id: string; contact_email: string; filters: BlockQuery[] } extends FindIdentitiesParams ? true : false, false>>,
+  Assert<Missing<FindIdentitiesParams, 'filters' | 'profile_filters'>>,
+  Assert<Equal<{ tenant_id: string; contact_email: string; query: string } extends FindIdentitiesParams ? true : false, false>>,
   Assert<Equal<FindIdentitiesParams['query'], string | undefined>>,
   Assert<Equal<FindIdentitiesParams['type'], IdentitySearchType | undefined>>,
   Assert<Equal<IdentitySearchType, 'anonymous' | 'verified'>>,
@@ -58,7 +54,7 @@ export type UserDiscoveryContracts = [
   Assert<Equal<keyof IdentityExportCompanyIdentityRoles, 'company_id' | 'company_name' | 'status' | 'role_ids' | 'created_at' | 'updated_at'>>,
   Assert<Missing<IdentityExport['entries'][number]['entry'], 'access' | 'validation_errors'>>,
   Assert<Equal<IdentityExportCut, { part: 'company_identity_roles' | 'booking_lines' | 'entries' | 'form_submissions' | 'conversations' | 'calls'; reason: 'grant' | 'size' }>>,
-  Assert<Equal<Extract<IdentityRead['type'], { type: 'tenant' }>['categories'], CategoryEntry[]>>,
+  Assert<Equal<IdentityRead['categories'], CategoryEntry[]>>,
   Assert<Equal<CreateIdentityParams['categories'], CategoryEntry[] | undefined>>,
   Assert<Equal<{} extends Pick<CreateIdentityParams, 'categories'> ? true : false, true>>,
   Assert<Equal<CreateIdentityParams['channels'], ChallengeChannel[] | undefined>>,
@@ -67,8 +63,8 @@ export type UserDiscoveryContracts = [
   Assert<Equal<FindIdentitiesParams['category_ids'], string[] | undefined>>,
   Assert<Equal<{ tenant_id: string; contact_email: string; category_ids: string[] } extends FindIdentitiesParams ? true : false, false>>,
   Assert<Equal<{ tenant_id: string; contact_number: string; category_ids: string[] } extends FindIdentitiesParams ? true : false, false>>,
-  Assert<Equal<UnsubscribeCause, { type: 'storefront'; session_id: string } | { type: 'unsubscribe_link'; broadcast_id: string } | { type: 'manual'; actor: Actor; note: string }>>,
-  Assert<Equal<UnsubscribeRelease, { type: 'storefront'; session_id: string } | { type: 'manual'; actor: Actor; note: string }>>,
+  Assert<Equal<UnsubscribeCause, { type: 'client'; session_id: string } | { type: 'unsubscribe_link'; broadcast_id: string } | { type: 'tenant'; actor: Actor; note: string }>>,
+  Assert<Equal<UnsubscribeRelease, { type: 'client'; session_id: string } | { type: 'tenant'; actor: Actor; note: string }>>,
   Assert<Equal<UnsubscribeStatus, { type: 'active'; cause: UnsubscribeCause; at: EpochMilliseconds } | { type: 'released'; release: UnsubscribeRelease; at: EpochMilliseconds }>>,
   Assert<Equal<SuppressionTypeName, 'email_unsubscribe' | 'email_block' | 'email_hard_bounce' | 'email_complaint' | 'phone_unsubscribe' | 'phone_block' | 'phone_opt_out'>>,
   Assert<Equal<Extract<SuppressionType, { type: 'phone_unsubscribe' }>, { type: 'phone_unsubscribe'; number: string; status: RecordedSuppressionStatus }>>,

@@ -1,6 +1,6 @@
 {
   "name": "arky-sdk",
-  "version": "0.26.156",
+  "version": "0.27.0",
   "description": "Official TypeScript SDK for Arky - website backend for custom frontends",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -37,14 +37,14 @@
         "default": "./dist/react.cjs"
       }
     },
-    "./storefront": {
+    "./client": {
       "import": {
-        "types": "./dist/storefront.d.ts",
-        "default": "./dist/storefront.js"
+        "types": "./dist/client.d.ts",
+        "default": "./dist/client.js"
       },
       "require": {
-        "types": "./dist/storefront.d.cts",
-        "default": "./dist/storefront.cjs"
+        "types": "./dist/client.d.cts",
+        "default": "./dist/client.cjs"
       }
     },
     "./utils": {

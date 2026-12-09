@@ -6,7 +6,7 @@ import {
 	getBlockContentValue,
 	getBlockTextValue,
 	selectLocalizedText,
-} from '../dist/storefront.js';
+} from '../dist/client.js';
 
 test('LocalizedText selects only the requested language', () => {
 	const translations = { en: 'Shirt', 'sr-Latn-BA': 'Košulja', ja: 'シャツ' };

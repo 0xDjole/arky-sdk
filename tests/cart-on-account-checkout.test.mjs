@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAdmin } from "../dist/index.js";
-import { createStorefront } from "../dist/storefront.js";
+import { createClient } from "../dist/client.js";
 import { MemoryStorage } from "./helpers/durable-request-fixtures.mjs";
 import {
   apiUrl,
@@ -40,7 +40,7 @@ test("Admin on-account checkout sends the reviewed cart, app-picked order id, la
   installGlobal(context, "localStorage", storage);
   const calls = recordFetch(context, () => placedAcceptance());
   const signal = new AbortController().signal;
-  assert.deepEqual(await admin().eshop.cart.checkoutOnAccount({ ...target, ...onAccount }, { signal, headers: { "X-Review": "on-account" } }), placedAcceptance());
+  assert.deepEqual(await admin().commerce.cart.checkoutOnAccount({ ...target, ...onAccount }, { signal, headers: { "X-Review": "on-account" } }), placedAcceptance());
   assert.equal(calls.length, 1);
   assert.equal(calls[0].method, "POST");
   assert.equal(calls[0].path, `/v1/tenants/${ids.tenant}/carts/accept-on-account`);
@@ -50,18 +50,18 @@ test("Admin on-account checkout sends the reviewed cart, app-picked order id, la
   assert.equal(calls[0].signal, signal);
   assert.equal(storage.length, 0);
   for (const order_id of [undefined, "", "order-1", ids.order.toUpperCase()]) {
-    await assert.rejects(async () => admin().eshop.cart.checkoutOnAccount({ ...target, ...onAccount, order_id }), TypeError);
+    await assert.rejects(async () => admin().commerce.cart.checkoutOnAccount({ ...target, ...onAccount, order_id }), TypeError);
   }
-  await assert.rejects(async () => admin().eshop.cart.checkoutOnAccount({ ...onAccount, tenant_id: "tenant/one" }), TypeError);
+  await assert.rejects(async () => admin().commerce.cart.checkoutOnAccount({ ...onAccount, tenant_id: "tenant/one" }), TypeError);
   assert.equal(calls.length, 1);
 });
 
 test("Admin checkouts carry the contact names staff typed, and leave them out when staff typed none", async (context) => {
   const calls = recordFetch(context, () => placedAcceptance());
   const names = { contact_name: { type: "name", first_name: "Ana", last_name: "Horvat" } };
-  await admin().eshop.cart.checkoutOnAccount({ ...target, ...onAccount, ...names });
-  await admin().eshop.cart.checkout({ ...target, ...checkoutRequest(), language: "en", contact_name: { type: "none" } });
-  await admin().eshop.cart.checkout({ ...target, ...checkoutRequest(), language: "en" });
+  await admin().commerce.cart.checkoutOnAccount({ ...target, ...onAccount, ...names });
+  await admin().commerce.cart.checkout({ ...target, ...checkoutRequest(), language: "en", contact_name: { type: "none" } });
+  await admin().commerce.cart.checkout({ ...target, ...checkoutRequest(), language: "en" });
   assert.deepEqual(calls.map(({ path, body }) => [path, body.contact_name]), [
     [`/v1/tenants/${ids.tenant}/carts/accept-on-account`, { type: "name", first_name: "Ana", last_name: "Horvat" }],
     [`/v1/tenants/${ids.tenant}/carts/accept`, { type: "none" }],
@@ -74,9 +74,9 @@ test("Admin checkouts carry the contact names staff typed, and leave them out wh
 test("Admin checkouts carry the buyer's proved confirmation when staff place a cart that asks for one", async (context) => {
   const calls = recordFetch(context, () => placedAcceptance());
   const confirmation = { confirmation_id: "5d7f9b1d-3f5a-4c8e-a0b2-6c8e0a2c4e1f", code: "123456", continuation: null };
-  await admin().eshop.cart.checkoutOnAccount({ ...target, ...onAccount, confirmation });
-  await admin().eshop.cart.checkout({ ...target, ...checkoutRequest(), language: "en", confirmation });
-  await admin().eshop.cart.checkout({ ...target, ...checkoutRequest(), language: "en" });
+  await admin().commerce.cart.checkoutOnAccount({ ...target, ...onAccount, confirmation });
+  await admin().commerce.cart.checkout({ ...target, ...checkoutRequest(), language: "en", confirmation });
+  await admin().commerce.cart.checkout({ ...target, ...checkoutRequest(), language: "en" });
   assert.deepEqual(calls.map(({ path, body }) => [path, body.confirmation]), [
     [`/v1/tenants/${ids.tenant}/carts/accept-on-account`, confirmation],
     [`/v1/tenants/${ids.tenant}/carts/accept`, confirmation],
@@ -88,12 +88,12 @@ test("Admin checkouts carry the buyer's proved confirmation when staff place a c
 test("an already_member answer is passed through unchanged for the Admin to show as finished", async (context) => {
   const answer = { type: "already_member", package_member_id: ids.packageMember };
   recordFetch(context, () => answer);
-  assert.deepEqual(await admin().eshop.cart.checkoutOnAccount({ ...target, ...onAccount }), answer);
-  assert.deepEqual(await admin().eshop.cart.checkout({ ...target, ...checkoutRequest(), language: "en" }), answer);
+  assert.deepEqual(await admin().commerce.cart.checkoutOnAccount({ ...target, ...onAccount }), answer);
+  assert.deepEqual(await admin().commerce.cart.checkout({ ...target, ...checkoutRequest(), language: "en" }), answer);
 });
 
 test("Admin keeps no browser retention for on-account or ordinary checkout", () => {
-  const cart = admin().eshop.cart;
+  const cart = admin().commerce.cart;
   for (const removed of [
     "retainCheckout", "pendingCheckout", "recoverCheckout",
     "retainOnAccountCheckout", "pendingOnAccountCheckout", "recoverOnAccountCheckout",
@@ -101,16 +101,16 @@ test("Admin keeps no browser retention for on-account or ordinary checkout", () 
   ]) assert.equal(removed in cart, false, removed);
 });
 
-test("the storefront has no on-account acceptance; a company location buyer pays on account through the checkout payment choice", async (context) => {
+test("the client has no on-account acceptance; a company location buyer pays on account through the checkout payment choice", async (context) => {
   const calls = recordFetch(context, (call) => call.method === "GET" ? placedOrder() : placedAcceptance());
-  const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "en", market: "bih", sessionStorage: visitorStorage() });
+  const client = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
   for (const removed of ["checkoutOnAccount", "retainOnAccountCheckout", "recoverOnAccountCheckout"]) {
-    assert.equal(removed in storefront.eshop.cart, false, removed);
+    assert.equal(removed in client.commerce.cart, false, removed);
   }
   const request = checkoutRequest({ payment: { type: "on_account", payment_option_id: ids.paymentOption } });
-  assert.deepEqual(await storefront.eshop.cart.checkout({ ...request, terms: { type: "net", term: 0 }, reason: "browser" }), placedAcceptance());
+  assert.deepEqual(await client.commerce.cart.checkout({ tenant_id: ids.tenant, ...request, terms: { type: "net", term: 0 }, reason: "browser" }), placedAcceptance());
   assert.deepEqual(calls[0].body, request);
-  assert.equal(calls[0].path, "/v1/storefront/carts/accept");
+  assert.equal(calls[0].path, `/v1/client/tenants/${ids.tenant}/carts/accept`);
 });
 
 test("company and location purchasing commands preserve the exact version and the full typed policy", async (context) => {

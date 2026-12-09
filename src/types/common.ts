@@ -113,7 +113,7 @@ export interface Money {
 export type Actor =
   | { type: "session"; identity_id: string; session_id: string }
   | { type: "api_token"; identity_id: string; api_token_id: string }
-  | { type: "assistant"; conversation_message_id: string }
+  | { type: "agent"; agent_id: string; conversation_message_id: string }
   | { type: "arky" };
 
 export type PlaceOfSale =
@@ -145,17 +145,6 @@ export type OptionalEmailContact = { type: "none" } | { type: "email"; email: st
 export type OptionalAddress = { type: "none" } | { type: "address"; address: PostalAddress };
 
 export type PurchaseOrder = { type: "none" } | { type: "number"; number: string };
-
-export type AgeRuleDelegateOverride = "allowed" | "forbidden";
-
-export type AgeBounds =
-  | { type: "min"; min: number }
-  | { type: "max"; max: number }
-  | { type: "between"; min: number; max: number };
-
-export type AgeRule =
-  | { type: "none" }
-  | { type: "years"; bounds: AgeBounds; delegate_override: AgeRuleDelegateOverride };
 
 export interface ProviderOperationClaim {
   id: string;

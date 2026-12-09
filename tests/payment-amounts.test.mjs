@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { disputeWithdrawnAmount, paymentAmounts, refundAmounts } from "../dist/storefront.js";
+import { disputeWithdrawnAmount, paymentAmounts, refundAmounts } from "../dist/client.js";
 import { paymentAmounts as utilsPaymentAmounts } from "../dist/utils.js";
 import { ids } from "./helpers/arky-fixtures.mjs";
 

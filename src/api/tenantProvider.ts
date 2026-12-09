@@ -6,15 +6,18 @@ import type {
   CheckResendSetupParams,
   ConnectAnthropicTenantProviderParams,
   ConnectArkyAnthropicTenantProviderParams,
+  ConnectArkyOpenAiTenantProviderParams,
   ConnectArkyPushTenantProviderParams,
   ConnectArkyTurnstileTenantProviderParams,
   ConnectArkyViberTenantProviderParams,
   ConnectArkyWhatsAppTenantProviderParams,
+  ConnectOpenAiTenantProviderParams,
   ConnectPushTenantProviderParams,
   ConnectTurnstileTenantProviderParams,
   ConnectViberTenantProviderParams,
   ConnectWhatsAppTenantProviderParams,
   ReplaceAnthropicKeyParams,
+  ReplaceOpenAiKeyParams,
   ReplacePushKeysParams,
   ReplaceTurnstileKeyParams,
   ReplaceViberKeysParams,
@@ -496,6 +499,32 @@ export const createTenantProviderApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.put<TenantProvider>(
         tenantPath(params.tenant_id, `${collection}/${segment(requireId(params.id, "tenant provider"))}/turnstile-key`),
         { expected_updated_at: params.expected_updated_at, secret_key: params.secret_key },
+        options,
+      );
+    },
+
+    connectOpenAi(params: ConnectOpenAiTenantProviderParams, options?: RequestOptions): Promise<TenantProvider> {
+      requireId(params.id, "tenant provider");
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/openai`),
+        { id: params.id, api_key: params.api_key },
+        options,
+      );
+    },
+
+    connectArkyOpenAi(params: ConnectArkyOpenAiTenantProviderParams, options?: RequestOptions): Promise<TenantProvider> {
+      requireId(params.id, "tenant provider");
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/arky-openai`),
+        { id: params.id },
+        options,
+      );
+    },
+
+    replaceOpenAiKey(params: ReplaceOpenAiKeyParams, options?: RequestOptions): Promise<TenantProvider> {
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/openai/${segment(requireId(params.id, "tenant provider"))}/replace-api-key`),
+        { expected_updated_at: params.expected_updated_at, api_key: params.api_key },
         options,
       );
     },

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createAdmin } from '../dist/admin.js';
-import * as storefront from '../dist/storefront.js';
+import * as storefront from '../dist/client.js';
 import * as utils from '../dist/utils.js';
 import { formatBlockValue } from '../dist/utils.js';
 

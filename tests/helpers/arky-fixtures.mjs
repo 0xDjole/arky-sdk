@@ -43,8 +43,10 @@ export const ids = {
   picked: "5c0e7a92-3b14-4d68-9f2a-1e7c4b9d0a36",
 };
 
-export const storefrontIdentity = { tenantId: ids.tenant, salesChannelId: ids.channel };
-export const otherStorefrontIdentity = { tenantId: ids.otherTenant, salesChannelId: ids.otherChannel };
+export const clientIdentity = { tenantId: ids.tenant, salesChannelId: ids.channel };
+export const otherClientIdentity = { tenantId: ids.otherTenant, salesChannelId: ids.otherChannel };
+export const storefrontIdentity = clientIdentity;
+export const otherStorefrontIdentity = otherClientIdentity;
 
 export const factoryOrderToken = `arky_ot_${"F".repeat(42)}A`;
 
@@ -99,7 +101,7 @@ export function recordFetch(context, respond, { answerMarkets = true } = {}) {
   context.mock.method(globalThis, "fetch", async (input, init = {}) => {
     const url = new URL(String(input));
     const headers = new Headers(init.headers);
-    if (answerMarkets && url.pathname.startsWith("/v1/storefront/markets/by-key/")) {
+    if (answerMarkets && url.pathname.startsWith("/v1/client/tenants/") && url.pathname.includes("/markets/by-key/")) {
       return jsonResponse(marketRecord(decodeURIComponent(url.pathname.split("/").at(-1))));
     }
     const call = {
@@ -122,11 +124,12 @@ export function recordFetch(context, respond, { answerMarkets = true } = {}) {
 export function userRecord(id = ids.user, overrides = {}) {
   return {
     id,
+    tenant_id: ids.tenant,
     key: { type: "none" },
-    type: { type: "tenant", tenant_id: ids.tenant, addresses: [], categories: [] },
     channels: [],
     pin: { type: "none" },
-    blocks: [],
+    addresses: [],
+    categories: [],
     created_at: 1_700_000_000_000,
     updated_at: 1_700_000_000_000,
     ...overrides,
@@ -198,14 +201,14 @@ export function signedInMe(identityId = ids.user, sessionId = ids.session, email
 
 export function storedVisitor(identityId = ids.user, sessionId = ids.session) {
   return JSON.stringify({
-    version: 8,
+    version: 9,
     session: { type: "anonymous", session: visitorSession(identityId, sessionId), identity: userRecord(identityId) },
   });
 }
 
 export function storedSignedIn(identityId = ids.user, sessionId = ids.session, email = signedInEmail) {
   return JSON.stringify({
-    version: 8,
+    version: 9,
     session: {
       type: "signed_in",
       token: authToken(identityId, sessionId),
@@ -259,7 +262,7 @@ export function cartRecord(overrides = {}) {
     package_id: ids.package,
     market_id: ids.market,
     status: { type: "active" },
-    origin: { type: "storefront", session_id: ids.session },
+    origin: { type: "client", session_id: ids.session },
     blocks: [],
     line_items: [],
     delivery_groups: [],
@@ -320,7 +323,7 @@ export function placedOrder(overrides = {}) {
     id: ids.order,
     number: "1001",
     tenant_id: ids.tenant,
-    source: { type: "storefront", cart_id: ids.cart },
+    source: { type: "client", cart_id: ids.cart },
     identity_id: ids.user,
     status: "confirmed",
     ...overrides,

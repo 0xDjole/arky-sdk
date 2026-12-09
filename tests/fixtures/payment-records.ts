@@ -31,7 +31,7 @@ import type {
   PaymentStatusName,
   PaymentVoid,
   PermissionAction,
-  StorefrontPayment,
+  ClientPayment,
 } from "arky-sdk";
 
 type Assert<T extends true> = T;
@@ -176,7 +176,7 @@ export type PaymentRecordContracts = [
   Assert<Equal<Payment["status"], PaymentStatusName>>,
   Assert<Equal<Payment["void"], PaymentVoid>>,
   Assert<Equal<Payment["access"], PermissionAction>>,
-  Assert<Missing<StorefrontPayment, "access">>,
+  Assert<Missing<ClientPayment, "access">>,
   Assert<Equal<PaymentVoid["type"], "available" | "not_recorded" | "voided" | "refunded" | "receipted">>,
   Assert<Equal<Extract<PaymentVoid, { type: "receipted" }>, { type: "receipted" }>>,
   Assert<Equal<"invoice_id" extends keyof Payment ? true : false, false>>,
@@ -288,7 +288,7 @@ export type PaymentRecordContracts = [
   >,
   Assert<Missing<RecordedRefundReturned, "method">>,
   Assert<Equal<RefundRequest["notify_buyer"], boolean>>,
-  Assert<Equal<RefundRequest["cashier"], { type: "none" } | { type: "named"; name: string }>>,
+  Assert<Equal<RefundRequest["cashier"], { type: "none" } | { type: "named"; name: string; tax_id?: string | null }>>,
   Assert<
     Equal<
       StripeCardPaymentStatus["type"],

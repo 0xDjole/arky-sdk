@@ -8,7 +8,7 @@ import {
 import {
   isSimulatedPayment as storefrontIsSimulatedPayment,
   simulatePayment as storefrontSimulatePayment,
-} from "arky-sdk/storefront";
+} from "arky-sdk/client";
 import type {
   Identity,
   CheckoutPaymentAction,
@@ -56,10 +56,10 @@ import type {
   FinishSimulatedCallConversationParams,
   GetSimulatedCallParams,
   SimulateToolCallParams,
-  SimulatedAssistantTool,
+  SimulatedAgentTool,
   SimulatedSaidLine,
   SimulatedTranscriptLine,
-  AssistantToolType,
+  AgentToolType,
   SimulatedCall,
   SimulatedCallAudio,
   SimulatedCallConversation,
@@ -82,14 +82,14 @@ import type {
   TenantParentLoginType,
   TenantType,
   CreateTenantType,
-  StorefrontPaymentMethodSetupStart,
-  StorefrontPaymentOption,
-  StorefrontPaymentOptionType,
+  ClientPaymentMethodSetupStart,
+  ClientPaymentOption,
+  ClientPaymentOptionType,
   StripeConnection,
   StripeEmbeddedCheckoutAction,
   StripeCardConfirmationAction,
 } from "arky-sdk";
-import type { PaymentSimulation, SimulatePaymentParams } from "arky-sdk/storefront";
+import type { PaymentSimulation, SimulatePaymentParams } from "arky-sdk/client";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -103,8 +103,8 @@ type StripeAction = Extract<CheckoutPaymentAction, { type: "stripe_embedded_chec
 type SimulatorMount = Extract<EmbeddedCheckoutMount, { type: "simulator" }>;
 
 export type TestTenantContracts = [
-  Assert<Equal<TenantType["type"], "network" | "standard" | "test">>,
-  Assert<Equal<Extract<TenantType, { type: "test" }>, { type: "test"; tenant_id: string }>>,
+  Assert<Equal<TenantType["type"], "isolated_network" | "shared_network" | "standard" | "standard_test">>,
+  Assert<Equal<Extract<TenantType, { type: "standard_test" }>["standard_tenant_id"], string>>,
   Assert<Equal<Tenant["type"], TenantType>>,
   Assert<Equal<CreateTenantParams["type"], CreateTenantType>>,
   Assert<RequiredField<CreateTenantParams, "type">>,
@@ -116,7 +116,7 @@ export type TestTenantContracts = [
   Assert<Equal<StripeCardConfirmationAction["runs_on"], PaymentRunsOn>>,
   Assert<Equal<MonriComponentsAction["runs_on"], PaymentRunsOn>>,
   Assert<Equal<PaymentMethodSetupStart["runs_on"], PaymentRunsOn>>,
-  Assert<Equal<Parameters<typeof isSimulatedPayment>[0], CheckoutPaymentAction | StorefrontPaymentMethodSetupStart>>,
+  Assert<Equal<Parameters<typeof isSimulatedPayment>[0], CheckoutPaymentAction | ClientPaymentMethodSetupStart>>,
   Assert<Equal<ReturnType<typeof isSimulatedPayment>, boolean>>,
   Assert<Equal<typeof isSimulatedPayment, typeof storefrontIsSimulatedPayment>>,
   Assert<Equal<typeof simulatePayment, typeof storefrontSimulatePayment>>,
@@ -128,7 +128,7 @@ export type TestTenantContracts = [
   Assert<Equal<Extract<PaymentSimulation, { type: "stripe_payment_intent" }>["outcome"], "complete" | "decline">>,
   Assert<Equal<Extract<PaymentSimulation, { type: "monri" }>["action"], MonriComponentsAction>>,
   Assert<Equal<Extract<PaymentSimulation, { type: "monri" }>["outcome"], "complete" | "decline">>,
-  Assert<Equal<Extract<PaymentSimulation, { type: "card_setup" }>["setup"], StorefrontPaymentMethodSetupStart>>,
+  Assert<Equal<Extract<PaymentSimulation, { type: "card_setup" }>["setup"], ClientPaymentMethodSetupStart>>,
   Assert<Equal<Extract<PaymentSimulation, { type: "card_setup" }>["outcome"], "complete" | "cancel" | "decline">>,
   Assert<Missing<Extract<PaymentSimulation, { type: "monri" }>, "payment_id" | "attempt_id">>,
   Assert<Equal<keyof SimulatePaymentParams, "simulation">>,
@@ -141,8 +141,8 @@ export type TestTenantContracts = [
   Assert<Equal<Extract<PaymentOptionType, { type: "arky_monri" }>["environment"], MonriConnection["environment"]>>,
   Assert<Missing<StripeConnection, "host" | "mode" | "base_url">>,
   Assert<Missing<MonriConnection, "host" | "mode" | "base_url">>,
-  Assert<Equal<StorefrontPaymentOptionType, "cash_on_delivery" | "manual" | "stripe" | "monri">>,
-  Assert<Equal<StorefrontPaymentOption["type"], StorefrontPaymentOptionType>>,
+  Assert<Equal<ClientPaymentOptionType, "cash_on_delivery" | "manual" | "stripe" | "monri">>,
+  Assert<Equal<ClientPaymentOption["type"], ClientPaymentOptionType>>,
 
   Assert<Missing<PaymentOptions, "arkyStripe" | "arkyMonri">>,
   Assert<Equal<Parameters<Providers["connectArkyStripe"]>[0], ConnectArkyStripeTenantProviderParams>>,
@@ -172,7 +172,7 @@ export type TestTenantContracts = [
   Assert<Equal<ArkyElevenLabsSetup["type"], "waiting" | "ready" | "failed">>,
   Assert<Equal<Extract<ElevenLabsSetup, { type: "ready" }>, { type: "ready"; agent_id: string; tools: ElevenLabsTools; at: EpochMilliseconds }>>,
   Assert<Equal<Extract<ArkyElevenLabsSetup, { type: "ready" }>, { type: "ready"; agent_id: string; tools: ArkyElevenLabsTools; at: EpochMilliseconds }>>,
-  Assert<Equal<ElevenLabsTools, { confirm: string; transfer: string; request_callback: string; optional: Partial<Record<AssistantToolType, string>> }>>,
+  Assert<Equal<ElevenLabsTools, { confirm: string; transfer: string; request_callback: string; optional: Partial<Record<AgentToolType, string>> }>>,
   Assert<Equal<ArkyElevenLabsTools, ElevenLabsTools>>,
   Assert<Equal<Parameters<Providers["connectArkyTwilio"]>[0], ConnectArkyTwilioTenantProviderParams>>,
   Assert<Equal<ConnectArkyTwilioTenantProviderParams, { tenant_id: string; id: string }>>,
@@ -241,15 +241,15 @@ export type TestTenantContracts = [
   Assert<Equal<SimulatedCallConversation["status"], "in-progress" | "done" | "deleted">>,
   Assert<Equal<Parameters<Simulator["calls"]["callTool"]>[0], SimulateToolCallParams>>,
   Assert<Equal<keyof SimulateToolCallParams, "tenant_id" | "conversation_id" | "tool" | "parameters" | "said">>,
-  Assert<Equal<SimulatedAssistantTool,
-    | "find-items" | "find-slots" | "find-locations" | "find-entries" | "find-orders" | "read-user" | "save-user"
+  Assert<Equal<SimulatedAgentTool,
+    | "find-items" | "find-slots" | "find-locations" | "find-entries" | "find-orders" | "read-identity" | "save-identity"
     | "save-entry" | "book" | "move" | "cancel" | "confirm-attendance" | "order"
     | "confirm" | "request-callback" | "transfer">>,
   Assert<Equal<SimulateToolCallParams["said"], SimulatedSaidLine[]>>,
   Assert<Equal<SimulatedSaidLine, { role: string; message: string }>>,
   Assert<Equal<SimulatedTranscriptLine, { role: "agent" | "user"; message: string; time_in_call_secs: number }>>,
   Assert<Equal<Awaited<ReturnType<Simulator["calls"]["callTool"]>>, SimulatedToolCall>>,
-  Assert<Equal<SimulatedToolCall, { tool: SimulatedAssistantTool; answered: number | null; answer: unknown }>>,
+  Assert<Equal<SimulatedToolCall, { tool: SimulatedAgentTool; answered: number | null; answer: unknown }>>,
   Assert<Equal<Parameters<Simulator["calls"]["finishConversation"]>[0], FinishSimulatedCallConversationParams>>,
   Assert<Equal<FinishSimulatedCallConversationParams["transcript"][number]["role"], "agent" | "user">>,
   Assert<Equal<Awaited<ReturnType<Simulator["calls"]["finishConversation"]>>, SimulatedCallConversation>>,

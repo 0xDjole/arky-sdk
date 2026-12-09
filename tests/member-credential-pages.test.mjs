@@ -93,7 +93,7 @@ test("an API token is made under the app's id with its scope, shown once, revoke
   const value = `arky_api_${"V".repeat(42)}A`;
   const token = {
     id: tokenId, identity_id: loginIdentityId, name: "CI",
-    token_hint: value.slice(0, 16), scope: { type: "tenant", tenant_id: loginNetworkTenantId, standard_tenants: { type: "ids", tenant_ids: [tenantId] } },
+    token_hint: value.slice(0, 16), tenant_id: loginNetworkTenantId, standard_tenants: { type: "ids", tenant_ids: [tenantId] },
     expiry: { type: "never" }, status: { type: "active" }, created_at: 1, updated_at: 1,
   };
   const revoked = { ...token, status: { type: "revoked", at: 2 }, updated_at: 2 };
@@ -107,7 +107,7 @@ test("an API token is made under the app's id with its scope, shown once, revoke
     return new Response(JSON.stringify(answer), { status: 200, headers: { "content-type": "application/json" } });
   });
   const api = createAdmin({ apiUrl: "https://credentials.test" }).me.token;
-  const request = { id: tokenId, name: "CI", scope: token.scope, expiry: { type: "never" } };
+  const request = { id: tokenId, name: "CI", standard_tenants: token.standard_tenants, expiry: { type: "never" } };
   assert.deepEqual(await api.create(request), { type: "secret_created", token, value });
   assert.deepEqual(await api.create(request), { type: "existing", token });
   assert.deepEqual(await api.revoke({ id: tokenId, expected_updated_at: 1 }), revoked);
@@ -123,7 +123,7 @@ test("an API token is made under the app's id with its scope, shown once, revoke
   }
   assert.equal(calls.length, 4);
   await api.create({ ...request, expiry: { type: "at", expires_at: 1_900_000_000_000 } });
-  assert.deepEqual(calls[4].body, { id: tokenId, name: "CI", scope: token.scope, expiry: { type: "at", expires_at: 1_900_000_000_000 } });
+  assert.deepEqual(calls[4].body, { id: tokenId, name: "CI", standard_tenants: token.standard_tenants, expiry: { type: "at", expires_at: 1_900_000_000_000 } });
   assert.equal("update" in api, false);
 });
 
@@ -143,7 +143,7 @@ test("Admin logout revokes the exact persisted server Session with its current a
   const storage = installWindow(context);
   const calls = recordFetch(context, (call) => call.url.endsWith("/v1/auth/logout") ? [200, true] : [200, signedIn(issuedCredentials())]);
   const admin = createAdmin({ apiUrl: logoutBaseUrl });
-  await admin.auth.verify({ scope: { type: "tenant", tenant_id: loginTenantId }, session_id: loginSessionId, code: "123456" });
+  await admin.auth.verify({ tenant_id: loginTenantId, session_id: loginSessionId, code: "123456" });
   const persisted = JSON.parse(storage.getItem(logoutStorageKey));
   assert.equal(persisted.id, loginSessionId);
   assert.deepEqual(Object.keys(persisted).sort(), ["access_token", "id", "identity_id", "refresh_token"]);
@@ -250,7 +250,7 @@ test("ending one of the identity's own sessions answers that session as Arky rev
   const storage = installWindow(context);
   const ended = {
     id: laterSessionId,
-    scope: { type: "tenant", tenant_id: loginTenantId },
+    tenant_id: loginTenantId,
     state: {
       type: "signed_in",
       identity_id: loginIdentityId,
@@ -282,17 +282,18 @@ test("account deletion returns the accepted deleting identity", async (context) 
   const identity = {
     id: loginIdentityId,
     key: { type: "none" },
-    type: { type: "tenant", tenant_id: loginNetworkTenantId, addresses: [], categories: [] },
+    tenant_id: loginNetworkTenantId,
+    addresses: [],
+    categories: [],
     status: { type: "deleting" },
     channels: [{ type: "email", email: "operator@example.test", language: "en", since: 1, last_used_at: 1 }],
     pin: { type: "set", since: 1 },
-    blocks: [],
     created_at: 1,
     updated_at: 2,
   };
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? [202, identity] : [200, signedIn(issuedCredentials())]);
   const admin = createAdmin({ apiUrl: logoutBaseUrl });
-  await admin.auth.verify({ scope: { type: "tenant", tenant_id: loginNetworkTenantId }, session_id: loginSessionId, code: "123456" });
+  await admin.auth.verify({ tenant_id: loginNetworkTenantId, session_id: loginSessionId, code: "123456" });
   assert.deepEqual(await admin.me.delete(), identity);
   assert.deepEqual(calls.at(-1), { url: `${logoutBaseUrl}/v1/identities/me`, method: "DELETE", authorization: "Bearer access-current", body: undefined });
 });

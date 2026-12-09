@@ -1,9 +1,9 @@
-import type { ContactName } from "../types/common";
+import type { ContactName, EmailContact, PlaceOfSale, PostalAddress } from "../types/common";
 import type { EpochMilliseconds } from "../types/time";
-import type { StorefrontOptions } from "../index";
+import type { ClientContext, ClientOptions } from "../index";
 import type { ArkyErrorInfo } from "../types/apiError";
 import type {
-  StorefrontCart,
+  ClientCart,
   CartBookingLineAddOnInput,
   CartBookingLineItemInput,
   CartBuyer,
@@ -12,23 +12,22 @@ import type {
   CartPackageDeliveries,
   CartPackageLineItemInput,
   CartProductLineItemInput,
-  StorefrontCartQuote,
+  ClientCartQuote,
   CheckoutPaymentChoice,
   PackageDeliveryChoices,
-  StorefrontCheckoutCartInput,
-  StorefrontCurrentCartParams,
+  ClientCheckoutCartInput,
+  ClientCurrentCartParams,
 } from "../types/cart";
-import type { PackagePriceRef, StorefrontPackageItemPrice, StorefrontPrice } from "../types/package";
+import type { PackagePriceRef, ClientPackageItemPrice, ClientPrice } from "../types/package";
 import type { BookingLineSession } from "../types/order";
-import type { EmailContact, PlaceOfSale, PostalAddress } from "../types/common";
-import type { CheckoutPaymentAction, StorefrontPayment, StorefrontPaymentMethodSetupStart } from "../types/payment";
+import type { CheckoutPaymentAction, ClientPayment, ClientPaymentMethodSetupStart } from "../types/payment";
 import type { PaymentOutcome } from "../utils/paymentOutcome";
-import type { AvailabilityResponse, StorefrontBookingService } from "../types/product";
+import type { AvailabilityResponse, ClientBookingService } from "../types/product";
 import type { Block } from "../types/block";
 
-export type ArkyStoreConfig = StorefrontOptions;
+export type ArkyStoreConfig = ClientOptions & ClientContext;
 
-export type ArkyCartScope = StorefrontCurrentCartParams;
+export type ArkyCartScope = ClientCurrentCartParams;
 
 export interface ArkyCartStatus {
   loading: boolean;
@@ -120,7 +119,7 @@ export interface ArkyPlacedCheckout {
   payment_id: string | null;
   payment_action: CheckoutPaymentAction;
   payment_method_id: string | null;
-  payment_method_setup: StorefrontPaymentMethodSetupStart | null;
+  payment_method_setup: ClientPaymentMethodSetupStart | null;
 }
 
 export type ArkyCheckoutErrorCode =
@@ -136,17 +135,17 @@ export type ArkyCheckoutErrorCode =
 export interface ArkyCheckoutState {
   step: ArkyCheckoutStep;
   busy: boolean;
-  cart: StorefrontCart | null;
-  quote: StorefrontCartQuote | null;
+  cart: ClientCart | null;
+  quote: ClientCartQuote | null;
   contact_email: EmailContact | null;
   contact_phone: string | null;
   contact_name: ContactName;
   destination: CartDeliveryDestination | null;
   billing_address: PostalAddress | null;
   payment_option_id: string | null;
-  pending: StorefrontCheckoutCartInput | null;
+  pending: ClientCheckoutCartInput | null;
   placed: ArkyPlacedCheckout | null;
-  payment: StorefrontPayment | null;
+  payment: ClientPayment | null;
   outcome: PaymentOutcome | null;
   error: { code: ArkyCheckoutErrorCode; message: string } | null;
 }
@@ -199,7 +198,7 @@ export interface ArkyBookingSlot {
   booking_resource_id: string;
   booking_offering_id: string;
   price_ref: PackagePriceRef;
-  price: StorefrontPrice | null;
+  price: ClientPrice | null;
   from: EpochMilliseconds;
   to: EpochMilliseconds;
   timezone: string;
@@ -216,9 +215,9 @@ export interface ArkyBookingCalendarResource {
 }
 
 export interface ArkyBookingCalendarState {
-  booking_service: StorefrontBookingService | null;
+  booking_service: ClientBookingService | null;
   tenant_location_id: string | null;
-  booking_choices: StorefrontPackageItemPrice[];
+  booking_choices: ClientPackageItemPrice[];
   booking_choices_cursor: string | null;
   booking_resources: ArkyBookingCalendarResource[];
   selected_booking_resource_id: string | null;

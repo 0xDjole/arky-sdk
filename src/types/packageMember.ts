@@ -99,7 +99,7 @@ export interface PackageOffering {
   updated_at: EpochMilliseconds;
 }
 
-export interface StorefrontPackageOffering {
+export interface ClientPackageOffering {
   id: string;
   key: string;
   blocks: Block[];
@@ -728,7 +728,7 @@ export interface ChangePackageMemberTermsParams extends PackageMemberActionParam
   reason: string;
 }
 
-export interface StorefrontChangePackageMemberTermsParams extends StorefrontPackageMemberActionParams {
+export interface ClientChangePackageMemberTermsParams extends ClientPackageMemberActionParams {
   quantity: number;
   choices: PackageProductChoice[];
   deliveries: PackageDeliveryTerms[];
@@ -737,8 +737,8 @@ export interface StorefrontChangePackageMemberTermsParams extends StorefrontPack
   reason: string;
 }
 
-export interface StorefrontGetPackageMemberDeliveryOptionsParams extends Omit<
-  StorefrontChangePackageMemberTermsParams,
+export interface ClientGetPackageMemberDeliveryOptionsParams extends Omit<
+  ClientChangePackageMemberTermsParams,
   "reason"
 > {
   terms_id: string;
@@ -746,8 +746,8 @@ export interface StorefrontGetPackageMemberDeliveryOptionsParams extends Omit<
   language: string;
 }
 
-export interface StorefrontGetPackageMemberSwitchDeliveryOptionsParams extends Omit<
-  StorefrontSwitchPackageMemberParams,
+export interface ClientGetPackageMemberSwitchDeliveryOptionsParams extends Omit<
+  ClientSwitchPackageMemberParams,
   "reason"
 > {
   terms_id: string;
@@ -765,7 +765,7 @@ export interface PackageMemberDeliveryOptions {
   offers: PackageDeliveryRateOffer[];
 }
 
-export interface StorefrontGetPackageMemberProductChoicesParams extends StorefrontPackageMemberActionParams {
+export interface ClientGetPackageMemberProductChoicesParams extends ClientPackageMemberActionParams {
   package_item_id: string;
   terms_id: string;
 }
@@ -793,67 +793,61 @@ export interface TransferPackageMemberMinimumParams {
   reason: string;
 }
 
-export type GetStorefrontPackageOfferingParams = PackageContext & {
+export type GetClientPackageOfferingParams = PackageContext & {
   id: string;
 };
 
-export type GetStorefrontPackageOfferingByKeyParams = PackageContext & {
+export type GetClientPackageOfferingByKeyParams = PackageContext & {
   key: string;
 };
 
-export type StorefrontFindPackageMembersParams = CompanyPartyQuery & {
+export type ClientFindPackageMembersParams = CompanyPartyQuery & {
+  tenant_id: string;
   status?: PackageMemberStatusName;
   limit?: number;
   cursor?: string | null;
 };
 
-export interface StorefrontGetPackageMemberParams {
+export interface ClientGetPackageMemberParams {
+  tenant_id: string;
   id: string;
 }
 
-export interface StorefrontGetPackageMemberTermsParams {
+export interface ClientGetPackageMemberTermsParams {
+  tenant_id: string;
   package_member_id: string;
   terms_id: string;
 }
 
-export interface StorefrontFindPackageMemberHistoryParams {
+export interface ClientFindPackageMemberHistoryParams {
+  tenant_id: string;
   id: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface StorefrontFindPackageMemberOrdersParams {
+export interface ClientFindPackageMemberOrdersParams {
+  tenant_id: string;
   id: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export type StorefrontPackageMemberActionParams = Omit<
-  PackageMemberActionParams,
-  "tenant_id"
->;
+export type ClientPackageMemberActionParams = PackageMemberActionParams;
 
-export type StorefrontPausePackageMemberParams = Omit<
-  PausePackageMemberParams,
-  "tenant_id"
->;
+export type ClientCancelPackageMemberParams = CancelPackageMemberParams;
 
-export type StorefrontSkipNextPackageMemberRenewalParams = Omit<
-  SkipNextPackageMemberRenewalParams,
-  "tenant_id"
->;
+export type ClientSchedulePackageMemberEndParams = SchedulePackageMemberEndParams;
 
-export type StorefrontSelectPackageMemberPaymentMethodParams = Omit<
-  SelectPackageMemberPaymentMethodParams,
-  "tenant_id"
->;
+export type ClientPausePackageMemberParams = PausePackageMemberParams;
 
-export type StorefrontSwitchPackageMemberParams = Omit<
-  SwitchPackageMemberParams,
-  "tenant_id"
->;
+export type ClientSkipNextPackageMemberRenewalParams = SkipNextPackageMemberRenewalParams;
 
-export type StorefrontWithdrawPackageMemberTermsParams = Omit<
+export type ClientSelectPackageMemberPaymentMethodParams = SelectPackageMemberPaymentMethodParams;
+
+export type ClientSwitchPackageMemberParams = SwitchPackageMemberParams;
+
+export type ClientWithdrawPackageMemberTermsParams = Omit<
   WithdrawPackageMemberTermsParams,
-  "tenant_id" | "cashier_name"
+  "cashier_name"
 >;

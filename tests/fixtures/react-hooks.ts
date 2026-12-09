@@ -4,16 +4,17 @@ import type {
   AdminRequestOptions,
   CartQuote,
   IdentityRead,
-  StorefrontMe,
+  OwnIdentity,
+  ClientMe,
   IdentitySearchSnapshot,
   PaginatedResponse,
   RequestOptions,
   Tenant,
-  StorefrontOrder,
-  StorefrontSetup,
+  ClientOrder,
+  ClientSetup,
 } from "arky-sdk";
 import type { AdminClient } from "arky-sdk/admin";
-import type { StorefrontClient } from "arky-sdk/storefront";
+import type { ArkyClient } from "arky-sdk/client";
 import { ARKY_METHOD_TYPES, ARKY_METHODS_WITHOUT_PARAMS, createArkyReact } from "arky-sdk/react";
 import type { ArkyHooks, ArkyKeyRequest, ArkyMethodType, ArkyParams, ArkyProviderProps } from "arky-sdk/react";
 
@@ -42,10 +43,10 @@ type QueryRequest<F extends (...args: never[]) => unknown> = NonNullable<Paramet
 type MutationRequest<F extends (...args: never[]) => unknown> = NonNullable<Parameters<F>[0]>["request"];
 
 export const adminHooks = createArkyReact<AdminClient>();
-export const storefrontHooks = createArkyReact<StorefrontClient>();
+export const storefrontHooks = createArkyReact<ArkyClient>();
 
 declare const arky: ArkyHooks<AdminClient>;
-declare const shop: ArkyHooks<StorefrontClient>;
+declare const shop: ArkyHooks<ArkyClient>;
 const tenant_id = "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19";
 const id = "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58";
 const order_token = `arky_ot_${"F".repeat(42)}A`;
@@ -56,25 +57,25 @@ export function useHookContracts() {
   const user = useSuspenseQuery(arky.identities.get.query({ tenant_id, id }));
   const me = useQuery(arky.me.getMe.query());
   const tenants = useQuery(arky.tenant.find.query());
-  const quote = useQuery(arky.eshop.cart.quote.query({ tenant_id, id, language: "en" }));
-  const setup = useQuery(shop.getSetup.query());
-  const shopper = useQuery(shop.user.getMe.query());
-  const order = useQuery(shop.eshop.order.get.query({ id }, { request: { order_token } }));
+  const quote = useQuery(arky.commerce.cart.quote.query({ tenant_id, id, language: "en" }));
+  const setup = useQuery(shop.getSetup.query({ tenant_id }));
+  const shopper = useQuery(shop.identity.getMe.query({ tenant_id }));
+  const order = useQuery(shop.commerce.order.get.query({ tenant_id, id }, { request: { order_token } }));
   const countries = useQuery(shop.tenant.country.find.query(undefined, { request: { locale: "bs" } }));
   const save = useMutation(arky.identities.update.mutation({
-    invalidates: [arky.eshop.order.key(), arky.identities.get.key({ tenant_id, id })],
+    invalidates: [arky.commerce.order.key(), arky.identities.get.key({ tenant_id, id })],
     onSuccess: (data, variables) => [data.id, variables.tenant_id],
     request: { headers: { "x-request-label": "save" } },
   }));
-  const resume = useMutation(shop.eshop.order.resumePayment.mutation({ request: { order_token } }));
+  const resume = useMutation(shop.commerce.order.resumePayment.mutation({ request: { order_token } }));
   const logout = useMutation(arky.logout.mutation());
-  const anonymous = useMutation(shop.user.openAnonymous.mutation());
+  const anonymous = useMutation(shop.identity.openAnonymous.mutation());
   logout.mutate();
-  anonymous.mutate({ type: "checkout" });
+  anonymous.mutate({ tenant_id, action: { type: "checkout" } });
   const queryClient = new QueryClient();
   queryClient.setQueryData(arky.identities.get.key({ tenant_id, id }), (old) => old);
   const cached = queryClient.getQueryData(arky.identities.get.key({ tenant_id, id }));
-  const orderKey = shop.eshop.order.get.key({ id }, { order_token });
+  const orderKey = shop.commerce.order.get.key({ tenant_id, id }, { order_token });
   return { users, count, user, me, tenants, quote, setup, shopper, order, countries, save, resume, logout, anonymous, cached, orderKey };
 }
 
@@ -84,27 +85,27 @@ export type ReactHookContracts = [
   Assert<Equal<keyof typeof adminHooks, "ArkyProvider" | "useArky">>,
   Assert<Equal<Parameters<typeof adminHooks.ArkyProvider>[0], ArkyProviderProps<AdminClient>>>,
   Assert<Equal<ReturnType<typeof adminHooks.useArky>, ArkyHooks<AdminClient>>>,
-  Assert<Equal<ReturnType<typeof storefrontHooks.useArky>, ArkyHooks<StorefrontClient>>>,
+  Assert<Equal<ReturnType<typeof storefrontHooks.useArky>, ArkyHooks<ArkyClient>>>,
   Assert<Equal<ArkyProviderProps<AdminClient>["queryClient"], QueryClient>>,
   Assert<Equal<(typeof ARKY_METHOD_TYPES)[keyof typeof ARKY_METHOD_TYPES], ArkyMethodType>>,
   Assert<Equal<ArkyMethodType, "read" | "write">>,
   Assert<Equal<PathsWithoutParams<AdminClient>, Extract<ListedWithoutParams, MethodPaths<AdminClient>>>>,
-  Assert<Equal<PathsWithoutParams<StorefrontClient>, Extract<ListedWithoutParams, MethodPaths<StorefrontClient>>>>,
-  Assert<Equal<ListedWithoutParams, PathsWithoutParams<AdminClient> | PathsWithoutParams<StorefrontClient>>>,
+  Assert<Equal<PathsWithoutParams<ArkyClient>, Extract<ListedWithoutParams, MethodPaths<ArkyClient>>>>,
+  Assert<Equal<ListedWithoutParams, PathsWithoutParams<AdminClient> | PathsWithoutParams<ArkyClient>>>,
   Assert<Equal<Used["users"]["data"], PaginatedResponse<IdentitySearchSnapshot> | undefined>>,
   Assert<Equal<Used["count"]["data"], number | undefined>>,
   Assert<Equal<Used["user"]["data"], IdentityRead>>,
-  Assert<Equal<Used["me"]["data"], Identity | undefined>>,
+  Assert<Equal<Used["me"]["data"], OwnIdentity | undefined>>,
   Assert<Equal<Used["tenants"]["data"], PaginatedResponse<Tenant> | undefined>>,
   Assert<Equal<Used["quote"]["data"], CartQuote | undefined>>,
-  Assert<Equal<Used["setup"]["data"], StorefrontSetup | undefined>>,
-  Assert<Equal<Used["shopper"]["data"], StorefrontMe | null | undefined>>,
-  Assert<Equal<Used["order"]["data"], StorefrontOrder | undefined>>,
+  Assert<Equal<Used["setup"]["data"], ClientSetup | undefined>>,
+  Assert<Equal<Used["shopper"]["data"], ClientMe | null | undefined>>,
+  Assert<Equal<Used["order"]["data"], ClientOrder | undefined>>,
   Assert<Equal<Used["cached"], IdentityRead | undefined>>,
   Assert<Equal<Variables<Used["save"]["mutate"]>, Parameters<AdminClient["identities"]["update"]>[0]>>,
   Assert<Equal<Awaited<ReturnType<Used["save"]["mutateAsync"]>>, IdentityRead>>,
-  Assert<Equal<NonNullable<QueryRequest<typeof shop.eshop.order.get.query>>, Omit<RequestOptions, "signal">>>,
-  Assert<Missing<NonNullable<QueryRequest<typeof shop.eshop.order.get.query>>, "signal">>,
+  Assert<Equal<NonNullable<QueryRequest<typeof shop.commerce.order.get.query>>, Omit<RequestOptions, "signal">>>,
+  Assert<Missing<NonNullable<QueryRequest<typeof shop.commerce.order.get.query>>, "signal">>,
   Assert<Equal<NonNullable<QueryRequest<typeof arky.me.getMe.query>>, Omit<AdminRequestOptions, "signal">>>,
   Assert<Equal<NonNullable<QueryRequest<typeof arky.identities.find.query>>, Omit<AdminRequestOptions, "signal">>>,
   Assert<Missing<NonNullable<QueryRequest<typeof arky.identities.find.query>>, "locale" | "market" | "order_token">>,
@@ -114,15 +115,15 @@ export type ReactHookContracts = [
   Assert<Equal<QueryRequest<typeof shop.forms.pendingSubmission.query>, undefined>>,
   Assert<Equal<NonNullable<MutationRequest<typeof arky.identities.update.mutation>>, AdminRequestOptions>>,
   Assert<Equal<NonNullable<MutationRequest<typeof arky.me.delete.mutation>>, AdminRequestOptions>>,
-  Assert<Equal<NonNullable<MutationRequest<typeof shop.eshop.order.resumePayment.mutation>>, RequestOptions>>,
+  Assert<Equal<NonNullable<MutationRequest<typeof shop.commerce.order.resumePayment.mutation>>, RequestOptions>>,
   Assert<Equal<MutationRequest<typeof arky.logout.mutation>, undefined>>,
-  Assert<Equal<MutationRequest<typeof shop.user.openAnonymous.mutation>, undefined>>,
+  Assert<Equal<NonNullable<MutationRequest<typeof shop.identity.openAnonymous.mutation>>, RequestOptions>>,
   Assert<Equal<Extract<Used["orderKey"], { length: 6 }>[5], ArkyKeyRequest>>,
-  Assert<Equal<Used["orderKey"][4], Parameters<StorefrontClient["eshop"]["order"]["get"]>[0]>>,
+  Assert<Equal<Used["orderKey"][4], Parameters<ArkyClient["commerce"]["order"]["get"]>[0]>>,
   Assert<Equal<ArkyKeyRequest, { order_token?: string; locale?: string; market?: string; act_as?: string }>>,
   Assert<Equal<ReturnType<typeof arky.key>, readonly ["arky"]>>,
   Assert<Equal<ReturnType<typeof arky.identities.key>, readonly ["arky", "identities"]>>,
-  Assert<Equal<ReturnType<typeof arky.eshop.order.notes.key>, readonly ["arky", "eshop", "order", "notes"]>>,
+  Assert<Equal<ReturnType<typeof arky.commerce.order.notes.key>, readonly ["arky", "commerce", "order", "notes"]>>,
   Assert<Equal<ReturnType<typeof arky.identities.find.query>["queryKey"][3], Parameters<AdminClient["identities"]["find"]>[0]>>,
   Assert<Equal<Parameters<typeof arky.me.getMe.query>[0], undefined>>,
   Assert<Equal<Parameters<typeof arky.tenant.find.query>[0], Parameters<AdminClient["tenant"]["find"]>[0]>>,
@@ -130,10 +131,10 @@ export type ReactHookContracts = [
   Assert<Missing<typeof shop, "session" | "hasSession" | "isAuthenticated" | "sessionStorageUnavailable">>,
   Assert<Missing<typeof arky.identities.find, "mutation">>,
   Assert<Missing<typeof arky.identities.update, "query" | "key">>,
-  Assert<Missing<typeof arky.eshop.cart.quote, "mutation">>,
-  Assert<Missing<typeof arky.eshop.packageMember.reviewSwitch, "mutation">>,
+  Assert<Missing<typeof arky.commerce.cart.quote, "mutation">>,
+  Assert<Missing<typeof arky.commerce.packageMember.reviewSwitch, "mutation">>,
   Assert<Missing<typeof arky.companies.reviewTaxRegistration, "query" | "key">>,
   Assert<Missing<typeof arky.tenant.provider.checkStripeSetup, "mutation">>,
-  Assert<Missing<typeof shop.eshop.order.fromLink, "mutation">>,
-  Assert<Missing<typeof shop.user.verify, "query" | "key">>,
+  Assert<Missing<typeof shop.commerce.order.fromLink, "mutation">>,
+  Assert<Missing<typeof shop.identity.verify, "query" | "key">>,
 ];

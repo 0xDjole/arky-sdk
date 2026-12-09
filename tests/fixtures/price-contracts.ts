@@ -10,11 +10,11 @@ import type {
   FindPackageItemPricesParams,
   ProductVariant,
   BookingOffering,
-  StorefrontProduct,
-  StorefrontProductVariant,
-  StorefrontBookingOffering,
-  StorefrontBookingService,
-  StorefrontPrice,
+  ClientProduct,
+  ClientProductVariant,
+  ClientBookingOffering,
+  ClientBookingService,
+  ClientPrice,
   CreateProductVariantParams,
   CreateBookingOfferingParams,
   OrderProductSnapshot,
@@ -39,7 +39,7 @@ type True<T extends true> = T;
 type False<T extends false> = T;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
-type Eshop = ReturnType<typeof createAdmin>["eshop"];
+type Eshop = ReturnType<typeof createAdmin>["commerce"];
 type PriceApi = Eshop["packageItemPrice"];
 
 export type PriceContracts = [
@@ -123,32 +123,32 @@ export type PriceContracts = [
   False<"prices" extends keyof BookingOffering ? true : false>,
   False<"prices" extends keyof CreateProductVariantParams ? true : false>,
   False<"prices" extends keyof CreateBookingOfferingParams ? true : false>,
-  False<"status" extends keyof StorefrontProduct ? true : false>,
-  False<"price" extends keyof StorefrontProduct ? true : false>,
-  False<"price" extends keyof StorefrontBookingService ? true : false>,
-  True<Same<StorefrontProduct["package_item_id"], string>>,
-  True<Same<StorefrontBookingService["package_item_id"], string>>,
-  True<Same<StorefrontProductVariant["package_item_id"], string>>,
-  True<Same<StorefrontBookingOffering["package_item_id"], string>>,
+  False<"status" extends keyof ClientProduct ? true : false>,
+  False<"price" extends keyof ClientProduct ? true : false>,
+  False<"price" extends keyof ClientBookingService ? true : false>,
+  True<Same<ClientProduct["package_item_id"], string>>,
+  True<Same<ClientBookingService["package_item_id"], string>>,
+  True<Same<ClientProductVariant["package_item_id"], string>>,
+  True<Same<ClientBookingOffering["package_item_id"], string>>,
   True<
-    StorefrontProductVariant["price"] extends StorefrontPrice | null
+    ClientProductVariant["price"] extends ClientPrice | null
       ? true
       : false
   >,
   True<
-    StorefrontBookingOffering["price"] extends StorefrontPrice | null
+    ClientBookingOffering["price"] extends ClientPrice | null
       ? true
       : false
   >,
   False<
-    "purchase_allowed" extends keyof StorefrontProductVariant ? true : false
+    "purchase_allowed" extends keyof ClientProductVariant ? true : false
   >,
-  False<"purchase_allowed" extends keyof StorefrontProduct ? true : false>,
+  False<"purchase_allowed" extends keyof ClientProduct ? true : false>,
   False<
-    "purchase_allowed" extends keyof StorefrontBookingOffering ? true : false
+    "purchase_allowed" extends keyof ClientBookingOffering ? true : false
   >,
-  False<"source" extends keyof StorefrontPrice ? true : false>,
-  True<RequiredField<StorefrontPrice, "price_id">>,
+  False<"source" extends keyof ClientPrice ? true : false>,
+  True<RequiredField<ClientPrice, "price_id">>,
   True<Same<OrderProductSnapshot["price"], OrderLinePrice>>,
   True<Same<OrderBookingSnapshot["price"], AcceptedPrice>>,
   True<Same<AcceptedPrice["type"], "listed" | "offer">>,

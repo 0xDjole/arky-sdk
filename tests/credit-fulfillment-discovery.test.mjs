@@ -10,12 +10,12 @@ const cursor = "opaque:page/+=binding";
 for (const definition of [
   {
     name: "order credits",
-    find: (admin, query) => admin.eshop.order.credit.find(query), limit: 25,
+    find: (admin, query) => admin.commerce.order.credit.find(query), limit: 25,
     pathname: `/v1/tenants/${selectedTenantId}/credits`, scope: { order_id: orderId },
   },
   {
     name: "fulfillment jobs",
-    find: (admin, query) => admin.eshop.fulfillmentJob.find(query), limit: 100,
+    find: (admin, query) => admin.commerce.fulfillmentJob.find(query), limit: 100,
     pathname: `/v1/tenants/${selectedTenantId}/fulfillment-jobs`, scope: { order_id: orderId },
   },
 ]) {
@@ -49,7 +49,7 @@ test("tenant-wide credit history needs no order, lists by last change, and credi
     return new Response(JSON.stringify(init.method === "GET" ? { items: [], cursor: null } : { id: creditId }), { status: 200, headers: { "content-type": "application/json" } });
   });
   const admin = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  await admin.eshop.order.credit.find({ tenant_id: selectedTenantId, sort_field: "updated_at", sort_direction: "desc", limit: 10 });
+  await admin.commerce.order.credit.find({ tenant_id: selectedTenantId, sort_field: "updated_at", sort_direction: "desc", limit: 10 });
   const create = {
     id: creditId,
     reason: "Damaged in transit",
@@ -59,9 +59,9 @@ test("tenant-wide credit history needs no order, lists by last change, and credi
     ],
     fiscal_device_id: "2d7f9b14-6c38-4a05-9e21-8b4c0f6a3d57",
   };
-  await admin.eshop.order.credit.create({ tenant_id: selectedTenantId, order_id: orderId, ...create });
-  await admin.eshop.order.credit.get({ tenant_id: selectedTenantId, order_id: orderId, credit_id: creditId });
-  await admin.eshop.order.credit.void({ tenant_id: selectedTenantId, order_id: orderId, credit_id: creditId, expected_updated_at: 5, reason: "Credit entered by mistake" });
+  await admin.commerce.order.credit.create({ tenant_id: selectedTenantId, order_id: orderId, ...create });
+  await admin.commerce.order.credit.get({ tenant_id: selectedTenantId, order_id: orderId, credit_id: creditId });
+  await admin.commerce.order.credit.void({ tenant_id: selectedTenantId, order_id: orderId, credit_id: creditId, expected_updated_at: 5, reason: "Credit entered by mistake" });
   assert.deepEqual(calls.map(({ method, url, body }) => [method, url.pathname, url.search, body]), [
     ["GET", `/v1/tenants/${selectedTenantId}/credits`, "?sort_field=updated_at&sort_direction=desc&limit=10", null],
     ["POST", `/v1/tenants/${selectedTenantId}/orders/${orderId}/credits`, "", create],
@@ -70,11 +70,11 @@ test("tenant-wide credit history needs no order, lists by last change, and credi
   ]);
   assert.deepEqual(calls[1].body.targets[0], { target: { type: "delivery", delivery_group_id: "4d2b8f61-9c37-4a05-b1e8-6f3a0c7d5e92" }, amount: { type: "part", subtotal_reduction: 500 } });
   assert.deepEqual(calls[1].body.targets[1].amount, { type: "remaining" });
-  await admin.eshop.order.credit.create({ tenant_id: selectedTenantId, order_id: orderId, id: creditId, reason: "Goodwill", targets: [], fiscal_device_id: null });
+  await admin.commerce.order.credit.create({ tenant_id: selectedTenantId, order_id: orderId, id: creditId, reason: "Goodwill", targets: [], fiscal_device_id: null });
   assert.deepEqual(calls[4].body, { id: creditId, reason: "Goodwill", targets: [], fiscal_device_id: null });
-  await assert.rejects(async () => admin.eshop.order.credit.create({ tenant_id: selectedTenantId, order_id: orderId, ...create, id: "credit-1" }), TypeError);
+  await assert.rejects(async () => admin.commerce.order.credit.create({ tenant_id: selectedTenantId, order_id: orderId, ...create, id: "credit-1" }), TypeError);
   assert.equal(calls.length, 5);
-  assert.equal("orderCredit" in admin.eshop, false);
+  assert.equal("orderCredit" in admin.commerce, false);
 });
 
 test("the staff order read carries the money left to credit and refund, as the credit and refund writes count it", async (context) => {
@@ -92,8 +92,8 @@ test("the staff order read carries the money left to credit and refund, as the c
     return new Response(JSON.stringify(answers[calls.length - 1]), { status: 200, headers: { "content-type": "application/json" } });
   });
   const admin = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  assert.deepEqual((await admin.eshop.order.get({ tenant_id: selectedTenantId, id: orderId })).money_left, shown);
-  assert.deepEqual((await admin.eshop.order.get({ tenant_id: selectedTenantId, id: orderId })).money_left, { type: "not_shown" });
+  assert.deepEqual((await admin.commerce.order.get({ tenant_id: selectedTenantId, id: orderId })).money_left, shown);
+  assert.deepEqual((await admin.commerce.order.get({ tenant_id: selectedTenantId, id: orderId })).money_left, { type: "not_shown" });
   assert.deepEqual(calls.map(({ method, url }) => [method, url.pathname, url.search]), [
     ["GET", `/v1/tenants/${selectedTenantId}/orders/${orderId}`, ""],
     ["GET", `/v1/tenants/${selectedTenantId}/orders/${orderId}`, ""],

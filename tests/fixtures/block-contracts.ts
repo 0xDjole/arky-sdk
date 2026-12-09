@@ -1,6 +1,6 @@
 import type { Block, BlockQuery, GeoLocationBlock, GeoLocationValue, LocalizedMarkdownBlock, LocalizedSlugs, LocalizedText, LocalizedTextBlock, ObjectBlock, SlugBlock, IdentityBlock, IdentityFieldDelete } from "arky-sdk";
 import type { Block as PublicBlock, LocalizedTextBlock as PublicLocalizedTextBlock, BlockSchemaType, BlockType } from "arky-sdk/types";
-import { selectLocalizedText } from "arky-sdk/storefront";
+import { selectLocalizedText } from "arky-sdk/client";
 
 type AssertTrue<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;

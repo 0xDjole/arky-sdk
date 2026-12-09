@@ -35,6 +35,11 @@ export interface RoutingRule {
   status: RoutingRuleStatus;
 }
 
+export interface TenantFulfillmentRouting {
+  rules: RoutingRule[];
+  otherwise: RoutingTarget;
+}
+
 export interface FulfillmentRouting {
   tenant_id: string;
   rules: RoutingRule[];
@@ -81,7 +86,7 @@ export type FulfillmentAssignmentSource =
   | { type: "served_from" }
   | { type: "routing_rule"; rule_id: string }
   | { type: "otherwise" }
-  | { type: "manual"; actor: Actor };
+  | { type: "tenant"; actor: Actor };
 
 export type FulfillmentJobMethod =
   | {
@@ -96,7 +101,7 @@ export type FulfillmentHoldReason =
   | { type: "awaiting_payment" }
   | { type: "awaiting_location_choice" }
   | { type: "out_of_stock" }
-  | { type: "manual"; actor: Actor; note: string }
+  | { type: "tenant"; actor: Actor; note: string }
   | { type: "handed_back"; actor: Actor; note: string };
 
 export interface FulfillmentHold {
@@ -386,6 +391,7 @@ export interface UserOrderFulfillment {
 }
 
 export interface FindUserOrderFulfillmentsParams {
+  tenant_id: string;
   order_id: string;
   limit?: number;
   cursor?: string | null;
@@ -433,9 +439,9 @@ export interface MinimumProgress {
   state: MinimumProgressState;
 }
 
-export type StorefrontGetMinimumProgressParams =
-  | { identity_id: string; company_id?: never; company_location_id?: never }
-  | { identity_id?: never; company_id: string; company_location_id?: never }
-  | { identity_id?: never; company_id?: never; company_location_id: string };
+export type ClientGetMinimumProgressParams =
+  | { tenant_id: string; identity_id: string; company_id?: never; company_location_id?: never }
+  | { tenant_id: string; identity_id?: never; company_id: string; company_location_id?: never }
+  | { tenant_id: string; identity_id?: never; company_id?: never; company_location_id: string };
 
-export type GetMinimumProgressParams = StorefrontGetMinimumProgressParams & { tenant_id: string };
+export type GetMinimumProgressParams = ClientGetMinimumProgressParams;

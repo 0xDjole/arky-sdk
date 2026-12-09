@@ -1,21 +1,21 @@
 import type { RequestOptions } from "../types/httpClient";
 import { ArkyError } from "../types/apiError";
 import type {
-  FindStorefrontPackageItemPricesParams,
-  GetStorefrontPackageByKeyParams,
-  GetStorefrontPackageParams,
+  ClientPackage,
+  ClientPackageItemPrice,
+  FindClientPackageItemPricesParams,
+  GetClientPackageByKeyParams,
+  GetClientPackageParams,
   PackagePriceRef,
-  StorefrontPackage,
-  StorefrontPackageItemPrice,
 } from "../types/package";
 import type { EmailContact, PaginatedResponse } from "../types/common";
 import type {
-  StorefrontCart,
-  StorefrontCartQuote,
-  StorefrontCheckoutAcceptance,
-  StorefrontCreatedCart,
-  StorefrontAddCartPackageParams,
-  StorefrontCreateCartParams,
+  ClientAddCartPackageParams,
+  ClientCart,
+  ClientCartQuote,
+  ClientCheckoutAcceptance,
+  ClientCreateCartParams,
+  ClientCreatedCart,
 } from "../types/cart";
 import type { CartCheckoutRequest } from "../types/cartCheckout";
 import {
@@ -23,7 +23,7 @@ import {
   type JoinFreePackageParams,
   type JoinFreePackageResult,
 } from "../types/packageJoin";
-import type { StorefrontOrder } from "../types/order";
+import type { ClientOrder } from "../types/order";
 import {
   clearDurableRequest,
   DurableRequestError,
@@ -38,6 +38,8 @@ import { isCanonicalId, requireId } from "../utils/ids";
 import { isOrderToken } from "../utils/orderToken";
 import { isRecord } from "../utils/record";
 
+export type FreeJoinParamsWithoutScope<T> = T extends unknown ? Omit<T, "tenant_id" | "sales_channel_id"> : never;
+
 export interface FreeJoinDeps {
   verifiedContact(): EmailContact | null;
   confirmedEmail(email: string): EmailContact | null;
@@ -47,18 +49,18 @@ export interface FreeJoinDeps {
   retainToken(orderId: string, token: string): void;
   marketId(): Promise<string>;
   getPackage(
-    params: GetStorefrontPackageParams | GetStorefrontPackageByKeyParams,
+    params: FreeJoinParamsWithoutScope<GetClientPackageParams> | FreeJoinParamsWithoutScope<GetClientPackageByKeyParams>,
     options?: RequestOptions,
-  ): Promise<StorefrontPackage>;
+  ): Promise<ClientPackage>;
   findPrices(
-    params: FindStorefrontPackageItemPricesParams,
+    params: FreeJoinParamsWithoutScope<FindClientPackageItemPricesParams>,
     options?: RequestOptions,
-  ): Promise<PaginatedResponse<StorefrontPackageItemPrice>>;
-  createCart(params: StorefrontCreateCartParams & { market_id: string }, options?: RequestOptions): Promise<StorefrontCreatedCart>;
-  addPackageLine(params: StorefrontAddCartPackageParams, options?: RequestOptions): Promise<StorefrontCart>;
-  quote(params: { id: string }, options?: RequestOptions): Promise<StorefrontCartQuote>;
-  accept(request: CartCheckoutRequest, options?: RequestOptions): Promise<StorefrontCheckoutAcceptance>;
-  getOrder(id: string, orderToken: string, options?: RequestOptions): Promise<StorefrontOrder>;
+  ): Promise<PaginatedResponse<ClientPackageItemPrice>>;
+  createCart(params: FreeJoinParamsWithoutScope<ClientCreateCartParams> & { market_id: string }, options?: RequestOptions): Promise<ClientCreatedCart>;
+  addPackageLine(params: Omit<ClientAddCartPackageParams, "tenant_id">, options?: RequestOptions): Promise<ClientCart>;
+  quote(params: { id: string }, options?: RequestOptions): Promise<ClientCartQuote>;
+  accept(request: CartCheckoutRequest, options?: RequestOptions): Promise<ClientCheckoutAcceptance>;
+  getOrder(id: string, orderToken: string, options?: RequestOptions): Promise<ClientOrder>;
 }
 
 interface FreeJoinRequest {
@@ -102,13 +104,13 @@ function savedJoin(request: DurableRequest): FreeJoinRequest {
 
 async function packagePrice(
   deps: FreeJoinDeps,
-  joined: StorefrontPackage,
+  joined: ClientPackage,
   shopPackageId: string,
   options?: RequestOptions,
-): Promise<StorefrontPackageItemPrice> {
+): Promise<ClientPackageItemPrice> {
   let cursor: string | null = null;
   do {
-    const page: PaginatedResponse<StorefrontPackageItemPrice> = await deps.findPrices(
+    const page: PaginatedResponse<ClientPackageItemPrice> = await deps.findPrices(
       {
         package_item_id: joined.package_item_id,
         package_id: shopPackageId,

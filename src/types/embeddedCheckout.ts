@@ -1,5 +1,5 @@
 import type { StripeEmbeddedCheckout } from "@stripe/stripe-js";
-import type { CheckoutPaymentAction, StorefrontPaymentMethodSetupStart } from "./payment";
+import type { CheckoutPaymentAction, ClientPaymentMethodSetupStart } from "./payment";
 import type { MonriBuyerDetails, MonriCheckoutError } from "./monriCheckout";
 
 export type StripeEmbeddedCheckoutAction = Extract<
@@ -58,7 +58,7 @@ export type EmbeddedCheckoutMount =
     };
 
 export interface MountPaymentMethodSetupParams {
-  setup: StorefrontPaymentMethodSetupStart;
+  setup: ClientPaymentMethodSetupStart;
   element: string | HTMLElement;
   simulator_texts?: SimulatorTexts;
 }

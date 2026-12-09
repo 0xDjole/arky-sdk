@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createAdmin } from "../dist/admin.js";
-import { createStorefront, getImageUrl, initialize } from "../dist/storefront.js";
+import { createClient, getImageUrl, initialize } from "../dist/client.js";
 import {
   accessToken,
   apiUrl,
@@ -145,24 +145,24 @@ test("a signed-in person reads a file of an entry the site opens to them, with t
   assert.deepEqual(await store.content.entry.get({ id: entryId }), entry);
   assert.deepEqual(await store.content.entry.fileLink({ id: entryId, media_id: mediaId, variant: "small" }), link);
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
-    ["GET", `/v1/storefront/entries/${entryId}`, {}],
-    ["GET", `/v1/storefront/entries/${entryId}/files/${mediaId}`, { variant: "small" }],
+    ["GET", `/v1/client/tenants/${ids.tenant}/entries/${entryId}`, {}],
+    ["GET", `/v1/client/tenants/${ids.tenant}/entries/${entryId}/files/${mediaId}`, { variant: "small" }],
   ]);
   for (const call of calls) {
     assert.equal(call.headers.get("authorization"), `Bearer ${accessToken}`);
-    assert.equal(call.headers.get("x-arky-tenant-id"), ids.tenant);
-    assert.equal(call.headers.get("x-arky-sales-channel-id"), ids.channel);
+    assert.equal(call.headers.get("x-arky-tenant-id"), null);
+    assert.equal(call.headers.get("x-arky-sales-channel-id"), null);
   }
 });
 
 test("an entry the site does not open answers the Server's 404, and nothing else is tried", async (context) => {
   const calls = recordFetch(context, () => errorResponse(404, "ENTRY.NOT_FOUND", "Entry not found"));
-  const client = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: new SessionStorage() });
-  await assert.rejects(client.content.entry.get({ id: entryId }), { code: "ENTRY.NOT_FOUND", statusCode: 404 });
-  await assert.rejects(client.content.entry.fileLink({ id: entryId, media_id: mediaId, variant: "original" }), { code: "ENTRY.NOT_FOUND", statusCode: 404 });
+  const client = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: new SessionStorage() });
+  await assert.rejects(client.content.entry.get({ tenant_id: ids.tenant, id: entryId }), { code: "ENTRY.NOT_FOUND", statusCode: 404 });
+  await assert.rejects(client.content.entry.fileLink({ tenant_id: ids.tenant, id: entryId, media_id: mediaId, variant: "original" }), { code: "ENTRY.NOT_FOUND", statusCode: 404 });
   assert.deepEqual(calls.map((call) => call.path), [
-    `/v1/storefront/entries/${entryId}`,
-    `/v1/storefront/entries/${entryId}/files/${mediaId}`,
+    `/v1/client/tenants/${ids.tenant}/entries/${entryId}`,
+    `/v1/client/tenants/${ids.tenant}/entries/${entryId}/files/${mediaId}`,
   ]);
   assert.ok(calls.every((call) => !call.headers.has("authorization")));
   assert.equal(client.hasSession, false);

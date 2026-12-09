@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 
 import { createAdmin, TYPED_ACTION_KEYS } from "../dist/admin.js";
-import { COMMON_ACTION_KEYS, createStorefront, initialize } from "../dist/storefront.js";
+import { COMMON_ACTION_KEYS, createClient, initialize } from "../dist/client.js";
 import { apiUrl, fixedIdFactories, ids, storefrontIdentity, recordFetch, visitorStorage, visitorToken } from "./helpers/arky-fixtures.mjs";
 import { ExclusiveLockManager, MemoryStorage } from "./helpers/durable-request-fixtures.mjs";
 
@@ -130,21 +130,22 @@ test("initialized storefront tracks an action with the visitor session and only 
   await store.actions.track({ key: "product.view", data: { path: "/products/example" } });
   await store.actions.track({ key: "search" });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
-    ["POST", "/v1/storefront/actions/track", { id: actionId, key: "product.view", data: { path: "/products/example" } }],
-    ["POST", "/v1/storefront/actions/track", { id: actionId, key: "search" }],
+    ["POST", `/v1/client/tenants/${ids.tenant}/actions/track`, { id: actionId, key: "product.view", data: { path: "/products/example" } }],
+    ["POST", `/v1/client/tenants/${ids.tenant}/actions/track`, { id: actionId, key: "search" }],
   ]);
   for (const call of calls) {
     assert.equal(call.headers.get("authorization"), `Bearer ${visitorToken}`);
-    assert.equal(call.headers.get("x-arky-tenant-id"), storefrontIdentity.tenantId);
-    assert.equal(call.headers.get("x-arky-sales-channel-id"), storefrontIdentity.salesChannelId);
+    assert.equal(call.headers.get("x-arky-tenant-id"), null);
+    assert.equal(call.headers.get("x-arky-sales-channel-id"), null);
   }
 });
 
-test("the storefront action client forwards no tenant, user or session field from the caller", async (context) => {
+test("the client action tracker forwards no caller user or session field", async (context) => {
   browser();
   const calls = recordFetch(context, () => new Response(null, { status: 204 }));
-  const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  await storefront.actions.track({ key: "share", data: { channel: "email" }, tenant_id: ids.otherTenant, identity_id: ids.otherUser });
+  const client = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  await client.actions.track({ tenant_id: ids.otherTenant, key: "share", data: { channel: "email" }, identity_id: ids.otherUser });
+  assert.equal(calls[0].path, `/v1/client/tenants/${ids.otherTenant}/actions/track`);
   assert.deepEqual(calls[0].body, { id: actionId, key: "share", data: { channel: "email" } });
 });
 

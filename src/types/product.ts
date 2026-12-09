@@ -1,8 +1,9 @@
 import type { CalendarDate, Duration, EpochMilliseconds } from "./time";
 import type { Block, BlockQuery } from "./block";
-import type { AgeRule, CompanyPartyQuery, PaginatedResponse, SortDirection } from "./common";
+import type { CompanyPartyQuery, PaginatedResponse, SortDirection } from "./common";
 import type { CategoryEntry, CategoryQuery, PrivateMediaContent } from "./content";
-import type { PackageContext, PackageItemPriceInput, PackageReadOptions, StorefrontPrice } from "./package";
+import type { CategoryCondition } from "./permission";
+import type { ClientPrice, PackageContext, PackageItemPriceInput, PackageReadOptions } from "./package";
 import type { DocumentItem } from "./invoice";
 import type { PermissionAction } from "./permission";
 import type { ApiErrorResponse } from "./apiError";
@@ -22,6 +23,7 @@ export interface Product {
   slugs: Record<string, string>;
   blocks: Block[];
   categories: CategoryEntry[];
+  form_id: string | null;
   status: ProductStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -100,7 +102,8 @@ export interface BookingService {
   slot_interval: Duration;
   booking_window: BookingWindow;
   self_changes: BookingSelfChanges;
-  age: AgeRule;
+  conditions: CategoryCondition[];
+  form_id: string | null;
   tax_category_id: string;
   document_item: DocumentItem;
   access: PermissionAction;
@@ -272,35 +275,36 @@ export interface GetProductVariantFileParams {
   media_id: string;
 }
 
-export interface StorefrontProduct {
+export interface ClientProduct {
   id: string;
   key: string;
   slugs: Record<string, string>;
   blocks: Block[];
   categories: CategoryEntry[];
+  form_id: string | null;
   package_item_id: string;
 }
 
-export type StorefrontVariantFulfillment =
+export type ClientVariantFulfillment =
   | { type: "none" }
   | { type: "physical"; backorder: BackorderPolicy }
   | { type: "digital" };
 
-export interface StorefrontProductVariant {
+export interface ClientProductVariant {
   id: string;
   product_id: string;
   sku: string | null;
   barcode: string | null;
   position: number;
   blocks: Block[];
-  fulfillment: StorefrontVariantFulfillment;
+  fulfillment: ClientVariantFulfillment;
   in_stock: boolean;
   status: ProductVariantStatus;
   package_item_id: string;
-  price: StorefrontPrice | null;
+  price: ClientPrice | null;
 }
 
-export interface StorefrontBookingService {
+export interface ClientBookingService {
   id: string;
   tenant_id: string;
   key: string;
@@ -314,15 +318,16 @@ export interface StorefrontBookingService {
   slot_interval: Duration;
   booking_window: BookingWindow;
   self_changes: BookingSelfChanges;
-  age: AgeRule;
+  conditions: CategoryCondition[];
+  form_id: string | null;
   tax_category_id: string;
   document_item: DocumentItem;
   package_item_id: string;
 }
 
-export type StorefrontBookingOffering = BookingOffering & { package_item_id: string; price: StorefrontPrice | null };
+export type ClientBookingOffering = BookingOffering & { package_item_id: string; price: ClientPrice | null };
 
-export interface StorefrontBookingResource {
+export interface ClientBookingResource {
   id: string;
   key: string;
   slugs: Record<string, string>;
@@ -423,6 +428,7 @@ export interface CreateProductParams {
   slugs: Record<string, string>;
   blocks: Block[];
   categories: CategoryEntry[];
+  form_id?: string | null;
   status?: ProductEditableStatus;
 }
 
@@ -493,6 +499,7 @@ export interface UpdateProductParams {
   slugs?: Record<string, string>;
   blocks?: Block[];
   categories?: CategoryEntry[];
+  form_id?: string | null;
   status?: ProductEditableStatus;
 }
 
@@ -608,7 +615,8 @@ export interface CreateBookingServiceParams {
   slot_interval: Duration;
   booking_window: BookingWindow;
   self_changes: BookingSelfChanges;
-  age?: AgeRule;
+  conditions?: CategoryCondition[];
+  form_id?: string | null;
   tax_category_id: string;
   document_item: DocumentItem;
 }
@@ -626,7 +634,8 @@ export interface UpdateBookingServiceParams {
   slot_interval?: Duration;
   booking_window?: BookingWindow;
   self_changes?: BookingSelfChanges;
-  age?: AgeRule;
+  conditions?: CategoryCondition[];
+  form_id?: string | null;
   tax_category_id?: string;
   document_item?: DocumentItem;
 }
@@ -853,36 +862,36 @@ export type GetAvailabilityParams = {
   | { moving_order_id?: never; moving_order_booking_line_item_id?: never }
 );
 
-export type GetStorefrontProductParams = PackageContext & ({ id: string } | { slug: string });
+export type GetClientProductParams = PackageContext & ({ id: string } | { slug: string });
 
-export type GetStorefrontProductByKeyParams = PackageContext & {
+export type GetClientProductByKeyParams = PackageContext & {
   key: string;
 };
 
-export type FindStorefrontProductsByIdsParams = PackageContext & {
+export type FindClientProductsByIdsParams = PackageContext & {
   ids: string[];
 };
 
-export type GetStorefrontProductVariantParams = PackageReadOptions & {
+export type GetClientProductVariantParams = PackageReadOptions & {
   product_id: string;
   id: string;
 };
 
-export type GetStorefrontBookingServiceParams = PackageContext & ({ id: string } | { slug: string });
+export type GetClientBookingServiceParams = PackageContext & ({ id: string } | { slug: string });
 
-export type GetStorefrontBookingServiceByKeyParams = PackageContext & {
+export type GetClientBookingServiceByKeyParams = PackageContext & {
   key: string;
 };
 
-export type GetStorefrontBookingOfferingParams = PackageReadOptions & {
+export type GetClientBookingOfferingParams = PackageReadOptions & {
   id: string;
 };
 
-export type FindStorefrontBookingOfferingsByIdsParams = PackageReadOptions & {
+export type FindClientBookingOfferingsByIdsParams = PackageReadOptions & {
   ids: string[];
 };
 
-export type GetStorefrontAvailabilityParams = PackageContext & {
+export type GetClientAvailabilityParams = PackageContext & {
   booking_service_id: string;
   tenant_location_id: string;
   from: EpochMilliseconds;
@@ -892,17 +901,17 @@ export type GetStorefrontAvailabilityParams = PackageContext & {
   cursor?: string | null;
 };
 
-export type GetStorefrontBookingResourceParams = PackageContext & {
+export type GetClientBookingResourceParams = PackageContext & {
   id: string;
   offering_id: string;
 };
 
-export type FindStorefrontBookingResourcesByIdsParams = PackageContext & {
+export type FindClientBookingResourcesByIdsParams = PackageContext & {
   ids: string[];
   offering_id: string;
 };
 
-export type FindStorefrontBookingResourcesParams = PackageContext & {
+export type FindClientBookingResourcesParams = PackageContext & {
   offering_id: string;
   query?: string;
   category_id?: string;
@@ -911,23 +920,27 @@ export type FindStorefrontBookingResourcesParams = PackageContext & {
 };
 
 export type FindLibraryParams = CompanyPartyQuery & {
+  tenant_id: string;
   limit?: number;
   cursor?: string | null;
 };
 
 export type GetLibraryProductParams = CompanyPartyQuery & {
+  tenant_id: string;
   product_id: string;
   limit?: number;
   cursor?: string | null;
 };
 
 export type FindLibraryAssetsParams = CompanyPartyQuery & {
+  tenant_id: string;
   product_id: string;
   limit?: number;
   cursor?: string | null;
 };
 
 export type DownloadLibraryAssetParams = CompanyPartyQuery & {
+  tenant_id: string;
   product_id: string;
   media_id: string;
   reference: string;

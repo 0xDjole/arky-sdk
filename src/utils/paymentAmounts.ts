@@ -1,11 +1,11 @@
 import type {
+  ClientMonriRefund,
+  ClientPayment,
+  ClientRecordedRefund,
+  ClientStripeRefund,
   MonriRefund,
   Payment,
   RecordedRefund,
-  StorefrontMonriRefund,
-  StorefrontPayment,
-  StorefrontRecordedRefund,
-  StorefrontStripeRefund,
   StripeDispute,
   StripePaymentRefund,
 } from "../types/payment";
@@ -18,7 +18,7 @@ export interface PaymentAmounts {
   net_paid: number;
 }
 
-function paid(payment: Payment | StorefrontPayment): number {
+function paid(payment: Payment | ClientPayment): number {
   const type = payment.type;
   switch (type.type) {
     case "stripe_checkout":
@@ -38,9 +38,9 @@ function paid(payment: Payment | StorefrontPayment): number {
 }
 
 export type PaymentRefundView =
-  | { type: "stripe"; refund: StripePaymentRefund | StorefrontStripeRefund }
-  | { type: "monri"; refund: MonriRefund | StorefrontMonriRefund }
-  | { type: "recorded"; refund: RecordedRefund | StorefrontRecordedRefund };
+  | { type: "stripe"; refund: StripePaymentRefund | ClientStripeRefund }
+  | { type: "monri"; refund: MonriRefund | ClientMonriRefund }
+  | { type: "recorded"; refund: RecordedRefund | ClientRecordedRefund };
 
 export function refundAmounts(view: PaymentRefundView): { refunded: number; pending: number } {
   switch (view.type) {
@@ -74,7 +74,7 @@ export function refundAmounts(view: PaymentRefundView): { refunded: number; pend
   }
 }
 
-function refundViews(payment: Payment | StorefrontPayment): PaymentRefundView[] {
+function refundViews(payment: Payment | ClientPayment): PaymentRefundView[] {
   const type = payment.type;
   switch (type.type) {
     case "stripe_checkout":
@@ -88,7 +88,7 @@ function refundViews(payment: Payment | StorefrontPayment): PaymentRefundView[] 
   }
 }
 
-function refunds(payment: Payment | StorefrontPayment): { refunded: number; pending: number } {
+function refunds(payment: Payment | ClientPayment): { refunded: number; pending: number } {
   return refundViews(payment)
     .map(refundAmounts)
     .reduce(
@@ -109,13 +109,13 @@ export function disputeWithdrawnAmount(dispute: StripeDispute): number {
   return Math.max(amount, 0);
 }
 
-function disputed(payment: Payment | StorefrontPayment): number {
+function disputed(payment: Payment | ClientPayment): number {
   const type = payment.type;
   if (type.type !== "stripe_checkout" && type.type !== "stripe_card") return 0;
   return type.disputes.reduce((total, dispute) => total + disputeWithdrawnAmount(dispute), 0);
 }
 
-export function paymentAmounts(payments: readonly (Payment | StorefrontPayment)[]): PaymentAmounts {
+export function paymentAmounts(payments: readonly (Payment | ClientPayment)[]): PaymentAmounts {
   const [first] = payments;
   if (first && payments.some((payment) => payment.order_id !== first.order_id || payment.money.currency !== first.money.currency)) {
     throw new TypeError("Payment amounts add up the payments of one order in one currency");

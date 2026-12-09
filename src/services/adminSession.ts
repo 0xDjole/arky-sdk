@@ -4,8 +4,8 @@ import type { TokenSet } from '../types/httpClient';
 import { isCanonicalId } from '../utils/ids';
 import { isRecord } from '../utils/record';
 import { isEpochMilliseconds } from '../utils/time';
-import { ArkyError, ArkyNetworkError } from '../types/apiError';
-import { refusedByArky } from './createHttpClient';
+import { ArkyApiError, ArkyError, ArkyNetworkError } from '../types/apiError';
+import { arkyRefusal, refusedByArky } from './createHttpClient';
 import { exclusive, oneContext } from './sessionLock';
 
 export type AdminLogoutResult =
@@ -205,6 +205,18 @@ export function createAdminSessionState(
     });
     if (!response.ok) {
       if (refusedByArky(response) && sameCredentials(read(), expected)) write(null);
+      const refusal = arkyRefusal(response.data, response.status);
+      if (refusal) {
+        throw new ArkyApiError({
+          message: refusal.message,
+          code: refusal.error,
+          statusCode: refusal.statusCode,
+          validationErrors: refusal.validationErrors,
+          response: response.data,
+          method: 'POST',
+          url: `${apiUrl}${path}`,
+        });
+      }
       throw Object.assign(new ArkyError('refresh_failed', 'Session refresh failed'), { statusCode: response.status });
     }
     const result = response.data;

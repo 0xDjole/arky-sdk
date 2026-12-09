@@ -1,15 +1,15 @@
 import { epochMilliseconds } from "arky-sdk";
 import type { createAdmin } from "arky-sdk/admin";
-import type { createStorefront } from "arky-sdk/storefront";
-import type { AttachOutsideInvoiceParams, CalendarDate, CorrectedInvoice, CreateOutsideCreditNoteParams, CreateTenantSellerParams, CreditNoteSource, DeletedResponse, ConfirmInvoiceNumbersParams, EpochMilliseconds, FindInvoicesParams, FindUnissuedInvoicesParams, UnissuedInvoice, UnissuedInvoiceReason, UnissuedInvoiceExplanation, FiscalReceiptDetail, Invoice, InvoiceBuyer, InvoiceBuyerInput, InvoiceBuyerTax, InvoiceNumbers, InvoiceNumbersSeries, NumberingStatus, InvoiceDocument, InvoiceFiscalReceipt, InvoiceFiscalReceiptNumber, OptionalText, InvoiceItem, InvoiceLine, InvoicePaymentDetails, InvoicePaymentReference, InvoicePlace, InvoicePurchaseOrder, InvoiceSupply, InvoiceTaxCalculation, InvoiceTotalGroup, InvoiceType, IssueFiscalReceiptsParams, IssueInvoiceParams, Order, OutsideCreditNoteDocument, OutsideInvoiceDocument, PostalAddress, PostalAddressInput, ReissuedInvoice, ReissueInvoiceParams, Tenant, StorefrontOrder, StorefrontOrderInvoice, StorefrontOrderInvoiceParams, StorefrontOrderInvoiceType, TenantInvoicing, TenantSeller, TenantSellerBankAccount, TenantSellerPaymentReference, TenantSellerTax, TaxRate, UpdateTenantSellerParams } from 'arky-sdk';
+import type { createClient } from "arky-sdk/client";
+import type { AttachOutsideInvoiceParams, CalendarDate, CorrectedInvoice, CreateOutsideCreditNoteParams, CreateTenantSellerParams, CreditNoteSource, DeletedResponse, ConfirmInvoiceNumbersParams, EpochMilliseconds, FindInvoicesParams, FindUnissuedInvoicesParams, UnissuedInvoice, UnissuedInvoiceReason, UnissuedInvoiceExplanation, FiscalReceiptDetail, Invoice, InvoiceBuyer, InvoiceBuyerInput, InvoiceBuyerTax, InvoiceNumbers, InvoiceNumbersSeries, NumberingStatus, InvoiceDocument, InvoiceFiscalReceipt, InvoiceFiscalReceiptNumber, OptionalText, InvoiceItem, InvoiceLine, InvoicePaymentDetails, InvoicePaymentReference, InvoicePlace, InvoicePurchaseOrder, InvoiceSupply, InvoiceTaxCalculation, InvoiceTotalGroup, InvoiceType, IssueFiscalReceiptsParams, IssueInvoiceParams, OptionalAddress, Order, OutsideCreditNoteDocument, OutsideInvoiceDocument, PostalAddress, PostalAddressInput, ReissuedInvoice, ReissueInvoiceParams, Tenant, ClientOrder, ClientOrderInvoice, ClientOrderInvoiceParams, ClientOrderInvoiceType, TenantInvoicing, TenantSeller, TenantSellerBankAccount, TenantSellerPaymentReference, TenantSellerTax, TaxRate, UpdateTenantSellerParams } from 'arky-sdk';
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type Admin = ReturnType<typeof createAdmin>;
-type OrderApi = Admin["eshop"]["order"];
+type OrderApi = Admin["commerce"]["order"];
 type TenantApi = Admin["tenant"];
-type Storefront = ReturnType<typeof createStorefront>;
+type Client = ReturnType<typeof createClient>;
 
 const issuedAt = epochMilliseconds(1_788_870_000_000);
 
@@ -38,7 +38,7 @@ const invoiceDocument: InvoiceDocument = {
     tax: { type: "not_vat_registered", tax_id: "4200000000000" },
     footer: { type: "none" },
   },
-  buyer: { type: "person", name: "Ana Buyer", address: sellerAddress },
+  buyer: { type: "identity", name: "Ana Buyer", address: { type: "address", address: sellerAddress } },
   place: { type: "office" },
   supplied: { type: "period", from: "2026-09-01", to: "2026-09-08" },
   currency: "bam",
@@ -80,15 +80,15 @@ export const outside: Invoice = {
 
 export type InvoiceContract = [
   Assert<Missing<Order, "invoices">>,
-  Assert<Equal<StorefrontOrder["invoices"], StorefrontOrderInvoice[]>>,
-  Assert<Equal<StorefrontOrderInvoice, { id: string; type: StorefrontOrderInvoiceType; created_at: EpochMilliseconds }>>,
-  Assert<Missing<Extract<StorefrontOrderInvoiceType, { type: "invoice" }>, "seller" | "buyer" | "lines" | "document">>,
-  Assert<Equal<Extract<StorefrontOrderInvoiceType, { type: "credit_note" }>, { type: "credit_note"; invoice_id: string; number: string; issued_at: EpochMilliseconds }>>,
-  Assert<Equal<Extract<StorefrontOrderInvoiceType, { type: "reversal" }>, { type: "reversal"; invoice_id: string; number: string; issued_at: EpochMilliseconds }>>,
-  Assert<Equal<Extract<StorefrontOrderInvoiceType, { type: "outside_invoice" }>, { type: "outside_invoice"; number: string; document: OutsideInvoiceDocument }>>,
-  Assert<Equal<Extract<StorefrontOrderInvoiceType, { type: "outside_credit_note" }>, { type: "outside_credit_note"; invoice_id: string; number: string; document: OutsideCreditNoteDocument }>>,
+  Assert<Equal<ClientOrder["invoices"], ClientOrderInvoice[]>>,
+  Assert<Equal<ClientOrderInvoice, { id: string; type: ClientOrderInvoiceType; created_at: EpochMilliseconds }>>,
+  Assert<Missing<Extract<ClientOrderInvoiceType, { type: "invoice" }>, "seller" | "buyer" | "lines" | "document">>,
+  Assert<Equal<Extract<ClientOrderInvoiceType, { type: "credit_note" }>, { type: "credit_note"; invoice_id: string; number: string; issued_at: EpochMilliseconds }>>,
+  Assert<Equal<Extract<ClientOrderInvoiceType, { type: "reversal" }>, { type: "reversal"; invoice_id: string; number: string; issued_at: EpochMilliseconds }>>,
+  Assert<Equal<Extract<ClientOrderInvoiceType, { type: "outside_invoice" }>, { type: "outside_invoice"; number: string; document: OutsideInvoiceDocument }>>,
+  Assert<Equal<Extract<ClientOrderInvoiceType, { type: "outside_credit_note" }>, { type: "outside_credit_note"; invoice_id: string; number: string; document: OutsideCreditNoteDocument }>>,
   Assert<Equal<InvoiceType["type"], "unissued_invoice" | "invoice" | "reversed_invoice" | "credit_note" | "reversal" | "outside_invoice" | "outside_credit_note">>,
-  Assert<Equal<StorefrontOrderInvoiceType["type"], InvoiceType["type"]>>,
+  Assert<Equal<ClientOrderInvoiceType["type"], InvoiceType["type"]>>,
   Assert<Equal<keyof Invoice, "id" | "tenant_id" | "order_id" | "type" | "fiscal_receipts" | "created_at" | "updated_at">>,
   Assert<Missing<Invoice, "number" | "url" | "lines">>,
   Assert<Equal<Invoice["fiscal_receipts"], InvoiceFiscalReceipt[]>>,
@@ -103,14 +103,14 @@ export type InvoiceContract = [
   Assert<Equal<OutsideInvoiceDocument, { type: "link"; url: string } | { type: "paper" }>>,
   Assert<Equal<OutsideCreditNoteDocument, { type: "link"; url: string } | { type: "paper" }>>,
   Assert<Equal<CorrectedInvoice, { invoice_id: string; number: string; issued_on: CalendarDate }>>,
-  Assert<Equal<CreditNoteSource, "cancellation" | "return" | "manual" | "add_on_taken_off" | "arky">>,
+  Assert<Equal<CreditNoteSource, "cancellation" | "return" | "tenant" | "add_on_taken_off" | "arky">>,
   Assert<Equal<keyof InvoiceDocument, "number" | "issued_at" | "issued_on" | "order_number" | "language" | "seller" | "buyer" | "place" | "supplied" | "currency" | "pricing" | "lines" | "totals">>,
   Assert<Equal<InvoiceDocument["number"], { sequence: number; text: string }>>,
   Assert<Equal<keyof InvoiceDocument["seller"], "name" | "address" | "tax" | "footer">>,
   Assert<Equal<InvoiceDocument["seller"]["footer"], OptionalText>>,
   Assert<Equal<OptionalText, { type: "none" } | { type: "text"; text: string }>>,
-  Assert<Equal<InvoiceBuyer["type"], "person" | "company" | "company_location">>,
-  Assert<Equal<Extract<InvoiceBuyer, { type: "person" }>["address"], PostalAddress>>,
+  Assert<Equal<InvoiceBuyer["type"], "identity" | "company" | "company_location">>,
+  Assert<Equal<Extract<InvoiceBuyer, { type: "identity" }>["address"], OptionalAddress>>,
   Assert<Equal<Extract<InvoiceBuyer, { type: "company_location" }>, { type: "company_location"; company_name: string; location_name: string; address: PostalAddress; tax: InvoiceBuyerTax; purchase_order: InvoicePurchaseOrder }>>,
   Assert<Equal<InvoiceBuyerTax["type"], "standard" | "reverse_charge" | "exempt">>,
   Assert<Equal<Extract<InvoiceBuyerTax, { type: "reverse_charge" }>["registration"], { country: string; region: string | null; identifier: string }>>,
@@ -143,8 +143,8 @@ export type InvoiceContract = [
   Assert<Equal<IssueInvoiceParams["buyer"], InvoiceBuyerInput>>,
   Assert<Equal<IssueInvoiceParams["memo"], OptionalText>>,
   Assert<Equal<ReissueInvoiceParams["memo"], OptionalText>>,
-  Assert<Equal<InvoiceBuyerInput["type"], "order" | "person" | "company" | "company_location">>,
-  Assert<Equal<Extract<InvoiceBuyerInput, { type: "person" }>["address"], PostalAddressInput>>,
+  Assert<Equal<InvoiceBuyerInput["type"], "order" | "identity" | "company" | "company_location">>,
+  Assert<Equal<Extract<InvoiceBuyerInput, { type: "identity" }>["address"], OptionalAddress>>,
   Assert<Equal<Extract<InvoiceBuyerInput, { type: "company" }>, { type: "company"; name: string; address: PostalAddressInput; tax: InvoiceBuyerTax; purchase_order: InvoicePurchaseOrder }>>,
   Assert<Equal<AttachOutsideInvoiceParams["document"], OutsideInvoiceDocument>>,
   Assert<Missing<AttachOutsideInvoiceParams, "url">>,
@@ -153,8 +153,8 @@ export type InvoiceContract = [
   Assert<Equal<Awaited<ReturnType<OrderApi["invoice"]["reissue"]>>, ReissuedInvoice>>,
   Assert<Equal<keyof ReissuedInvoice, "reversed" | "reversal" | "invoice">>,
   Assert<Equal<Awaited<ReturnType<OrderApi["invoice"]["deleteOutsideCreditNote"]>>, DeletedResponse>>,
-  Assert<Equal<Awaited<ReturnType<Storefront["eshop"]["order"]["getInvoice"]>>, Invoice>>,
-  Assert<Equal<Parameters<Storefront["eshop"]["order"]["getInvoice"]>[0], StorefrontOrderInvoiceParams>>,
+  Assert<Equal<Awaited<ReturnType<Client["commerce"]["order"]["getInvoice"]>>, Invoice>>,
+  Assert<Equal<Parameters<Client["commerce"]["order"]["getInvoice"]>[0], ClientOrderInvoiceParams>>,
   Assert<Equal<keyof TenantApi["seller"], "get" | "create" | "update" | "delete">>,
   Assert<Equal<keyof TenantApi["invoicing"], "set">>,
   Assert<Equal<Awaited<ReturnType<TenantApi["invoicing"]["set"]>>, Tenant>>,

@@ -1,4 +1,4 @@
-import { ArkyApiError, ArkyError, CartPresentationChangedError, isDefiniteRefusal } from "arky-sdk/storefront";
+import { ArkyApiError, ArkyError, CartPresentationChangedError, isDefiniteRefusal } from "arky-sdk/client";
 import { arky } from "./setup.js";
 
 export function errorKey(error: unknown): string {
@@ -10,7 +10,7 @@ export function errorKey(error: unknown): string {
 }
 
 try {
-  await arky.user.requestCode({ channel: { type: "email", email: "ana@example.com", language: "en" } });
+  await arky.identity.requestCode({ channel: { type: "email", email: "ana@example.com", language: "en" } });
 } catch (error) {
   console.log(errorKey(error), isDefiniteRefusal(error) ? "change the request first" : "the same request can be sent again");
 }

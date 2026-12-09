@@ -59,7 +59,7 @@ type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
-type Api = ReturnType<typeof createAdmin>["eshop"];
+type Api = ReturnType<typeof createAdmin>["commerce"];
 
 export type FulfillmentHistoryContract = [
   Assert<Equal<Fulfillment, PublicFulfillment>>,
@@ -98,7 +98,7 @@ export type FulfillmentJobContract = [
   Assert<Equal<FulfillmentJob["method"], FulfillmentJobMethod>>,
   Assert<Equal<FulfillmentJobMethod["type"], "delivery" | "pickup">>,
   Assert<Equal<Extract<FulfillmentJobMethod, { type: "delivery" }>["source"], FulfillmentAssignmentSource>>,
-  Assert<Equal<FulfillmentAssignmentSource["type"], "served_from" | "routing_rule" | "otherwise" | "manual">>,
+  Assert<Equal<FulfillmentAssignmentSource["type"], "served_from" | "routing_rule" | "otherwise" | "tenant">>,
   Assert<Equal<FulfillmentJobStatus, "scheduled" | "on_hold" | "open" | "in_progress" | "completed" | "cancelled">>,
   Assert<Equal<keyof FulfillmentJob, "id" | "tenant_id" | "type" | "method" | "holds" | "order_number" | "contact" | "place_of_sale" | "status" | "created_at" | "updated_at">>,
   Assert<Equal<FulfillmentJob["order_number"], string | null>>,

@@ -44,7 +44,7 @@ export interface RequestOptions<T = unknown> extends AdminRequestOptions<T> {
   market?: string;
 }
 
-export type StorefrontRequestOptions<T = unknown> = RequestOptions<T>;
+export type ClientRequestOptions<T = unknown> = RequestOptions<T>;
 
 export type TransportOptions<T = unknown> = RequestOptions<T> & { params?: QueryParams };
 
@@ -62,7 +62,7 @@ export interface HttpClient {
 export interface HttpClientConfig {
   baseUrl: string;
   authStorage: AuthStorage;
-  storefrontMode?: boolean;
+  clientMode?: boolean;
   forcedHeaders?: Record<string, string> | ((context: RequestContextOverride) => Record<string, string>);
   onUnauthorized?: (context: {
     hadAuthorization: boolean;

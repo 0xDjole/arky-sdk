@@ -1,8 +1,8 @@
 import type { createAdmin } from "arky-sdk/admin";
-import type { createStorefront } from "arky-sdk/storefront";
+import type { createClient } from "arky-sdk/client";
 import type {
-  StorefrontPromotion,
-  GetStorefrontPromotionParams,
+  ClientPromotion,
+  GetClientPromotionParams,
   CreatePromotionCodeParams,
   CreatePromotionParams,
   FindPromotionCodesParams,
@@ -37,8 +37,8 @@ type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
-type Eshop = ReturnType<typeof createAdmin>["eshop"];
-type StorefrontEshop = ReturnType<typeof createStorefront>["eshop"];
+type Eshop = ReturnType<typeof createAdmin>["commerce"];
+type ClientEshop = ReturnType<typeof createClient>["commerce"];
 
 export type PromotionContracts = [
   Assert<Equal<Parameters<Eshop["promotion"]["getByKey"]>[0], GetPromotionByKeyParams>>,
@@ -125,9 +125,9 @@ export type PromotionContracts = [
   Assert<Equal<Extract<ShippingRateCondition, { type: "package_offering" }>, { type: "package_offering"; package_offering_ids: string[] }>>,
   Assert<Equal<Extract<ShippingRateCondition, { type: "sales_channel" }>, { type: "sales_channel"; sales_channel_ids: string[] }>>,
   Assert<Equal<PromotionEffect["type"], "item_percentage" | "item_fixed" | "order_percentage" | "order_fixed" | "delivery_percentage" | "delivery_fixed" | "buy_x_get_y">>,
-  Assert<Equal<StorefrontPromotion, { id: string; key: string; blocks: Block[] }>>,
-  Assert<Equal<keyof StorefrontEshop["promotion"], "get">>,
-  Assert<Equal<Parameters<StorefrontEshop["promotion"]["get"]>[0], GetStorefrontPromotionParams>>,
-  Assert<Equal<keyof GetStorefrontPromotionParams, "id">>,
-  Assert<Equal<Awaited<ReturnType<StorefrontEshop["promotion"]["get"]>>, StorefrontPromotion>>,
+  Assert<Equal<ClientPromotion, { id: string; key: string; blocks: Block[] }>>,
+  Assert<Equal<keyof ClientEshop["promotion"], "get">>,
+  Assert<Equal<Parameters<ClientEshop["promotion"]["get"]>[0], GetClientPromotionParams>>,
+  Assert<Equal<keyof GetClientPromotionParams, "tenant_id" | "id">>,
+  Assert<Equal<Awaited<ReturnType<ClientEshop["promotion"]["get"]>>, ClientPromotion>>,
 ];

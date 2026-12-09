@@ -1,4 +1,4 @@
-import type { EpochMilliseconds } from "./time";
+import type { CalendarDate, EpochMilliseconds } from "./time";
 import type { Block, BlockQuery, BlockSchema } from "./block";
 import type { Actor, Coordinates, LocalizedText, SelectOption, SortDirection } from "./common";
 import type { PermissionAction } from "./permission";
@@ -14,6 +14,10 @@ export type CollectionEditableStatus = Exclude<CollectionStatus, { type: "deleti
 
 export type CollectionAudit = { type: "none" } | { type: "reads" } | { type: "writes" } | { type: "reads_and_writes" };
 
+export type CollectionEmbedding =
+  | { type: "none" }
+  | { type: "enabled"; provider_id: string; field_keys: string[] };
+
 export interface Collection {
   id: string;
   tenant_id: string;
@@ -22,12 +26,13 @@ export interface Collection {
   blocks: Block[];
   status: CollectionStatus;
   audit: CollectionAudit;
+  embedding: CollectionEmbedding;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
   access: PermissionAction;
 }
 
-export interface StorefrontCollection {
+export interface ClientCollection {
   id: string;
   tenant_id: string;
   key: string;
@@ -86,12 +91,13 @@ export interface Entry {
   access: PermissionAction;
 }
 
-export interface StorefrontEntry {
+export interface ClientEntry {
   id: string;
   tenant_id: string;
   collection_id: string;
   key: string;
   blocks: Block[];
+  status: EntryStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -110,20 +116,28 @@ export type CategoryStatus =
 export type CategoryEditableStatus = Exclude<CategoryStatus, { type: "deleting" }>;
 
 export type CategorySchema =
+  | { type: "text"; id: string; key: string; label: LocalizedText; min_length: number | null; max_length: number | null; pattern: string | null }
+  | { type: "markdown"; id: string; key: string; label: LocalizedText; max_length: number | null }
   | { type: "select_one"; id: string; key: string; label: LocalizedText; options: SelectOption[] }
   | { type: "select_many"; id: string; key: string; label: LocalizedText; options: SelectOption[] }
   | { type: "number"; id: string; key: string; label: LocalizedText; min: number | null; max: number | null }
   | { type: "boolean"; id: string; key: string; label: LocalizedText }
-  | { type: "geo_location"; id: string; key: string; label: LocalizedText };
+  | { type: "date"; id: string; key: string; label: LocalizedText }
+  | { type: "geo_location"; id: string; key: string; label: LocalizedText }
+  | { type: "media"; id: string; key: string; label: LocalizedText; max_files: number };
 
 export type CategorySchemaType = CategorySchema["type"];
 
 export type CategoryField =
+  | { type: "text"; field_id: string; value: string }
+  | { type: "markdown"; field_id: string; value: string }
   | { type: "select_one"; field_id: string; option_key: string }
   | { type: "select_many"; field_id: string; option_keys: string[] }
   | { type: "number"; field_id: string; value: number }
   | { type: "boolean"; field_id: string; value: boolean }
-  | { type: "geo_location"; field_id: string; value: Coordinates };
+  | { type: "date"; field_id: string; value: CalendarDate }
+  | { type: "geo_location"; field_id: string; value: Coordinates }
+  | { type: "media"; field_id: string; media_ids: string[] };
 
 export interface CategoryEntry {
   category_id: string;
@@ -241,7 +255,7 @@ export type PrivateMediaContent =
 
 export type MediaType =
   | { type: "public"; generation_id: string; alt: LocalizedText; content: MediaContent }
-  | { type: "private"; actor: Actor; content: PrivateMediaContent };
+  | { type: "private"; content: PrivateMediaContent };
 
 export type MediaTypeName = MediaType["type"];
 
@@ -249,6 +263,7 @@ export interface Media {
   id: string;
   tenant_id: string;
   file_name: string;
+  actor: Actor;
   type: MediaType;
   status: MediaStatus;
   created_at: EpochMilliseconds;
@@ -288,11 +303,13 @@ export interface GetCollectionCleanupParams {
   id: string;
 }
 
-export interface StorefrontGetCollectionParams {
+export interface ClientGetCollectionParams {
+  tenant_id: string;
   id: string;
 }
 
-export interface StorefrontGetCollectionByKeyParams {
+export interface ClientGetCollectionByKeyParams {
+  tenant_id: string;
   key: string;
 }
 
@@ -304,6 +321,7 @@ export interface CreateCollectionParams {
   blocks: Block[];
   status?: CollectionEditableStatus;
   audit?: CollectionAudit;
+  embedding?: CollectionEmbedding;
 }
 
 export interface UpdateCollectionParams {
@@ -315,6 +333,7 @@ export interface UpdateCollectionParams {
   blocks?: Block[];
   status?: CollectionEditableStatus;
   audit?: CollectionAudit;
+  embedding?: CollectionEmbedding;
 }
 
 export interface DeleteCollectionParams {
@@ -326,6 +345,7 @@ export interface DeleteCollectionParams {
 export interface FindCollectionEntriesParams {
   tenant_id: string;
   collection_id: string;
+  identity_key?: string;
   status?: EntryStatus["type"];
   query?: string;
   filters?: BlockQuery[];
@@ -346,8 +366,10 @@ export interface FindEntriesByIdsParams {
 
 export type FindEntriesParams = FindCollectionEntriesParams | FindEntriesByIdsParams;
 
-export interface StorefrontFindCollectionEntriesParams {
+export interface ClientFindCollectionEntriesParams {
+  tenant_id: string;
   collection_id: string;
+  identity_key?: string;
   query?: string;
   filters?: BlockQuery[];
   sort_field?: "key" | "status" | "created_at" | "updated_at";
@@ -358,39 +380,53 @@ export interface StorefrontFindCollectionEntriesParams {
   cursor?: string | null;
 }
 
-export interface StorefrontFindEntriesByIdsParams {
+export interface ClientFindEntriesByIdsParams {
+  tenant_id: string;
   ids: string[];
   limit?: number;
   cursor?: never;
 }
 
-export type StorefrontFindEntriesParams = StorefrontFindCollectionEntriesParams | StorefrontFindEntriesByIdsParams;
+export type ClientFindEntriesParams = ClientFindCollectionEntriesParams | ClientFindEntriesByIdsParams;
 
-export interface StorefrontFindEntryBySlugParams {
+export interface ClientFindEntryBySlugParams {
+  tenant_id: string;
   collection_id: string;
   slug: string;
 }
 
-export interface StorefrontGetEntryParams {
+export interface ClientGetEntryParams {
+  tenant_id: string;
   id: string;
 }
 
-export interface StorefrontGetEntryByKeyParams {
+export interface ClientGetEntryByKeyParams {
+  tenant_id: string;
   collection_id: string;
   key: string;
 }
 
-export interface StorefrontEntryFileLinkParams {
+export interface ClientEntryFileLinkParams {
+  tenant_id: string;
   id: string;
   media_id: string;
   variant: MediaImageSize;
 }
 
-export interface StorefrontFindMediaParams {
+export interface ClientShareEntryParams {
+  tenant_id: string;
+  entry_id: string;
+  target_tenant_id: string;
+  target_doctor_id: string;
+}
+
+export interface ClientFindMediaParams {
+  tenant_id: string;
   ids: string[];
 }
 
-export interface StorefrontCreateMediaParams {
+export interface ClientCreateMediaParams {
+  tenant_id: string;
   id: string;
   file: File;
 }
@@ -501,23 +537,26 @@ export interface GetCategoryByKeyParams {
   key: string;
 }
 
-export type StorefrontGetCategoryParams =
-  | { id: string; type?: CategoryTypeName }
-  | { slug: string; type: CategoryTypeName };
+export type ClientGetCategoryParams =
+  | { tenant_id: string; id: string; type?: CategoryTypeName }
+  | { tenant_id: string; slug: string; type: CategoryTypeName };
 
-export interface StorefrontGetCategoryByKeyParams {
+export interface ClientGetCategoryByKeyParams {
+  tenant_id: string;
   type: CategoryTypeName;
   key: string;
 }
 
-export interface FindStorefrontNetworkCategoriesParams {
+export interface FindClientNetworkCategoriesParams {
+  network_tenant_id: string;
   type?: CategoryTypeName;
   parent_id?: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface StorefrontFindCategoryChildrenParams {
+export interface ClientFindCategoryChildrenParams {
+  tenant_id: string;
   id: string;
   limit?: number;
   cursor?: string | null;

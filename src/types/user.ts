@@ -1,13 +1,13 @@
-import type { CalendarDate, EpochMilliseconds } from "./time";
+import type { EpochMilliseconds } from "./time";
 import type { Actor, EmailContact, PostalAddress, PostalAddressInput, SortDirection, TimeRange } from "./common";
-import type { Block, BlockQuery } from "./block";
 import type { ApiErrorResponse } from "./apiError";
-import type { CategoryEntry, Entry, MediaImageSize, PrivateFileLink } from "./content";
+import type { CategoryEntry, CategoryQuery, Entry, MediaImageSize, PrivateFileLink } from "./content";
 import type { FormSubmission, FormSubmissionFileLink } from "./forms";
-import type { OrderBookingItem, StorefrontOrderBookingLineStatus } from "./order";
+import type { ClientOrderBookingLineStatus, OrderBookingItem } from "./order";
 import type { CallRecordingLink, Conversation, ConversationAttachmentLink, ConversationMessage } from "./support";
 import type { PermissionAction } from "./permission";
 import type { ChallengeChannel, ProvedChannel, RecoveryAction, Session } from "./session";
+import type { StandardTenantStatus } from "./tenant";
 import type { IdentityRolesStatus } from "./tenantRole";
 
 export type IdentityAddressType = "saved" | "default_shipping" | "default_billing" | "default_shipping_and_billing";
@@ -25,12 +25,6 @@ export interface IdentityAddressInput {
 }
 
 export type IdentityKey = { type: "none" } | { type: "key"; key: string };
-
-export type IdentityType =
-  | { type: "platform" }
-  | { type: "tenant"; tenant_id: string; addresses: IdentityAddress[]; categories: CategoryEntry[] };
-
-export type IdentityTypeName = IdentityType["type"];
 
 export type IdentityStatus =
   | { type: "active" }
@@ -63,20 +57,15 @@ export type IdentityPin =
   | { type: "set"; since: EpochMilliseconds }
   | { type: "locked"; locked_until: EpochMilliseconds; since: EpochMilliseconds };
 
-export type IdentityBirthDate =
-  | { type: "none" }
-  | { type: "declared"; date: CalendarDate }
-  | { type: "verified"; date: CalendarDate; at: EpochMilliseconds };
-
 export interface Identity {
   id: string;
+  tenant_id: string;
   key: IdentityKey;
-  type: IdentityType;
   status: IdentityStatus;
   channels: IdentityChannel[];
   pin: IdentityPin;
-  birth_date: IdentityBirthDate;
-  blocks: Block[];
+  addresses: IdentityAddress[];
+  categories: CategoryEntry[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -112,7 +101,7 @@ export interface IdentitySearchSnapshot {
 
 export type OwnIdentity = Omit<Identity, "status">;
 
-export interface StorefrontMe {
+export interface ClientMe {
   user: OwnIdentity;
   session: Session;
 }
@@ -127,13 +116,13 @@ export type SuppressionTypeName =
   | "phone_opt_out";
 
 export type UnsubscribeCause =
-  | { type: "storefront"; session_id: string }
+  | { type: "client"; session_id: string }
   | { type: "unsubscribe_link"; broadcast_id: string }
-  | { type: "manual"; actor: Actor; note: string };
+  | { type: "tenant"; actor: Actor; note: string };
 
 export type UnsubscribeRelease =
-  | { type: "storefront"; session_id: string }
-  | { type: "manual"; actor: Actor; note: string };
+  | { type: "client"; session_id: string }
+  | { type: "tenant"; actor: Actor; note: string };
 
 export type UnsubscribeStatus =
   | { type: "active"; cause: UnsubscribeCause; at: EpochMilliseconds }
@@ -169,7 +158,7 @@ export interface Suppression {
 export interface CreateIdentityParams {
   tenant_id: string;
   id: string;
-  blocks: Block[];
+  addresses?: IdentityAddressInput[];
   categories?: CategoryEntry[];
   channels?: ChallengeChannel[];
 }
@@ -178,7 +167,6 @@ export interface UpdateIdentityParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  blocks?: Block[];
   categories?: CategoryEntry[];
   addresses?: IdentityAddressInput[];
 }
@@ -220,6 +208,10 @@ export interface GetOwnIdentityFileParams {
   variant: MediaImageSize;
 }
 
+export interface ClientGetOwnIdentityFileParams extends GetOwnIdentityFileParams {
+  tenant_id: string;
+}
+
 export interface StartIdentityRecoveryParams {
   tenant_id: string;
   identity_id: string;
@@ -247,11 +239,12 @@ export interface IdentityRecoveryCompleted {
 
 export interface IdentityBooking {
   tenant_id: string;
+  tenant_status: StandardTenantStatus;
   order_id: string;
   order_booking_line_item_id: string;
   total_interval: TimeRange;
   interval: TimeRange;
-  status: StorefrontOrderBookingLineStatus;
+  status: ClientOrderBookingLineStatus;
 }
 
 export interface FindOwnBookingsParams {
@@ -262,10 +255,6 @@ export interface FindOwnBookingsParams {
   cursor?: string | null;
 }
 
-export type IdentityBlockAbsence = { type: "absent"; key: string };
-
-export type IdentityBlockFilter = IdentityBlockAbsence | BlockQuery;
-
 export type IdentitySearchType = "anonymous" | "verified";
 
 export interface FindIdentitiesBySearchParams {
@@ -273,8 +262,7 @@ export interface FindIdentitiesBySearchParams {
   type?: IdentitySearchType;
   ids?: never;
   query?: string;
-  filters?: IdentityBlockFilter[];
-  profile_filters?: (IdentityBlockAbsence | Extract<BlockQuery, { type: "date" }>)[];
+  category_query?: CategoryQuery[];
   has_user_action?: boolean;
   has_cart?: boolean;
   category_ids?: string[];
@@ -293,8 +281,7 @@ export interface FindIdentitiesByIdsParams {
   contact_email?: never;
   contact_number?: never;
   query?: never;
-  filters?: never;
-  profile_filters?: never;
+  category_query?: never;
   has_user_action?: never;
   has_cart?: never;
   category_ids?: never;
@@ -311,8 +298,7 @@ export interface FindIdentitiesByChannelEmailParams {
   contact_number?: never;
   ids?: never;
   query?: never;
-  filters?: never;
-  profile_filters?: never;
+  category_query?: never;
   has_user_action?: never;
   has_cart?: never;
   category_ids?: never;
@@ -329,8 +315,7 @@ export interface FindIdentitiesByChannelNumberParams {
   contact_email?: never;
   ids?: never;
   query?: never;
-  filters?: never;
-  profile_filters?: never;
+  category_query?: never;
   has_user_action?: never;
   has_cart?: never;
   category_ids?: never;
@@ -348,12 +333,11 @@ export type FindIdentitiesParams =
 
 export interface ImportIdentityRow {
   identity_id: string;
-  blocks: Block[];
+  addresses?: IdentityAddressInput[];
+  categories?: CategoryEntry[];
   phone?: string;
   email?: string;
   language?: string;
-  birth_date?: CalendarDate;
-  categories?: CategoryEntry[];
 }
 
 export interface ImportIdentitiesParams {
@@ -456,14 +440,17 @@ export interface ReleaseSuppressionParams {
 
 export interface UpdateIdentityMeParams {
   expected_updated_at: EpochMilliseconds;
-  blocks?: Block[];
+  categories?: CategoryEntry[];
   addresses?: IdentityAddressInput[];
-  birth_date?: CalendarDate;
+}
+
+export interface ClientUpdateIdentityMeParams extends UpdateIdentityMeParams {
+  tenant_id: string;
 }
 
 export interface UpdateIdentityProfileParams {
-  blocks?: Block[];
-  birth_date?: CalendarDate;
+  categories?: CategoryEntry[];
+  addresses?: IdentityAddressInput[];
   expected_updated_at: EpochMilliseconds;
 }
 
@@ -481,8 +468,16 @@ export interface VerifyOwnChannelParams {
   code: string;
 }
 
+export interface ClientVerifyOwnChannelParams extends VerifyOwnChannelParams {
+  tenant_id: string;
+}
+
 export interface RemoveOwnChannelParams {
   channel: ProvedChannel;
+}
+
+export interface ClientRemoveOwnChannelParams extends RemoveOwnChannelParams {
+  tenant_id: string;
 }
 
 export interface EnterOwnPinParams {
@@ -498,11 +493,8 @@ export interface OwnChannelParams {
   channel: ProvedChannel;
 }
 
-export interface VerifyIdentityBirthDateParams {
+export interface ClientOwnChannelParams extends OwnChannelParams {
   tenant_id: string;
-  identity_id: string;
-  expected_updated_at: EpochMilliseconds;
-  date: CalendarDate;
 }
 
 export interface AddIdentityChannelParams {

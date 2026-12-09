@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { createStorefront } from "../dist/storefront.js";
+import { createClient } from "../dist/client.js";
 import {
   ExclusiveLockManager,
   MemoryStorage,
@@ -408,7 +408,7 @@ test("a_403_keeps_the_kept_request", async (context) => {
   const windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
   installGlobal("window", globalThis);
   context.after(() => (windowDescriptor ? Object.defineProperty(globalThis, "window", windowDescriptor) : delete globalThis.window));
-  const keptKey = `arky:cart-checkout:v6:${encodeURIComponent(`storefront:${apiUrl}:${storefrontIdentity.tenantId}:${storefrontIdentity.salesChannelId}:${ids.user}`)}`;
+  const keptKey = `arky:cart-checkout:v6:${encodeURIComponent(`client:${apiUrl}:${storefrontIdentity.tenantId}:${ids.user}`)}`;
   for (const [status, code, keeps] of [
     [403, "GENERAL.FORBIDDEN", true],
     [401, "CART.TOKEN_REFUSED", true],
@@ -422,12 +422,12 @@ test("a_403_keeps_the_kept_request", async (context) => {
       accepts.push(new URL(url).pathname);
       return Response.json({ message: "Refused", error: code, status_code: status, validation_errors: [] }, { status });
     });
-    const client = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "en", market: "bih", sessionStorage: visitorStorage() });
-    await client.eshop.cart.retainCheckout(checkoutRequest());
-    await assert.rejects(client.eshop.cart.recoverCheckout(), (error) => error.statusCode === status && error.code === code);
-    assert.deepEqual(accepts, ["/v1/storefront/carts/accept"], String(status));
+    const client = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+    await client.commerce.cart.retainCheckout({ tenant_id: storefrontIdentity.tenantId, ...checkoutRequest() });
+    await assert.rejects(client.commerce.cart.recoverCheckout({ tenant_id: storefrontIdentity.tenantId }), (error) => error.statusCode === status && error.code === code);
+    assert.deepEqual(accepts, [`/v1/client/tenants/${storefrontIdentity.tenantId}/carts/accept`], String(status));
     assert.equal(storage.getItem(keptKey) !== null, keeps, String(status));
-    if (keeps) assert.deepEqual(await client.eshop.cart.pendingCheckout(), checkoutRequest(), String(status));
+    if (keeps) assert.deepEqual(await client.commerce.cart.pendingCheckout({ tenant_id: storefrontIdentity.tenantId }), checkoutRequest(), String(status));
     context.mock.restoreAll();
   }
 });

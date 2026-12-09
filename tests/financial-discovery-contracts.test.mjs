@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAdmin } from "../dist/index.js";
-import { createStorefront, paymentAmounts } from "../dist/storefront.js";
+import { createClient, paymentAmounts } from "../dist/client.js";
 import { fixedIdFactories, ids, recordFetch, visitorStorage } from "./helpers/arky-fixtures.mjs";
 
 const TENANT_ID = "d2a64f1b-8c37-4e59-b0a1-6f3e9c7d2b84";
@@ -40,7 +40,7 @@ test("payment reads keep the Server's status, its invoice and a recorded payment
   const api = createAdmin({
     apiUrl: "https://financial.example.test",
     apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA",
-  }).eshop.payment;
+  }).commerce.payment;
   const before = await api.get({ tenant_id: TENANT_ID, id: ids.payment });
   const after = await api.get({ tenant_id: TENANT_ID, id: ids.payment });
   assert.deepEqual(before, recorded);
@@ -89,7 +89,7 @@ test("payment discovery keeps combined scope, status, ordering and opaque contin
     cursor: "opaque+/= č",
   };
   assert.deepEqual(
-    await client.eshop.payment.find({ tenant_id: TENANT_ID, ...filter }),
+    await client.commerce.payment.find({ tenant_id: TENANT_ID, ...filter }),
     { items: [], cursor: "next-page+/=" },
   );
   assert.equal(calls[0].method, "GET");
@@ -98,16 +98,16 @@ test("payment discovery keeps combined scope, status, ordering and opaque contin
     assert.equal(calls[0].url.searchParams.get(key), Array.isArray(value) ? JSON.stringify(value) : String(value));
   assert.equal(calls[0].url.searchParams.has("order_id"), false);
   assert.equal(calls[0].url.searchParams.has("tenant_id"), false);
-  await client.eshop.order.findPayments({
+  await client.commerce.order.findPayments({
     tenant_id: TENANT_ID,
     order_id: "order/a",
   });
-  await client.eshop.order.getPayment({
+  await client.commerce.order.getPayment({
     tenant_id: TENANT_ID,
     order_id: "order/a",
     payment_id: "payment/b",
   });
-  await client.eshop.order.getFinancialSummary({
+  await client.commerce.order.getFinancialSummary({
     tenant_id: TENANT_ID,
     id: "order/a",
   });
@@ -126,9 +126,9 @@ test("payment discovery keeps combined scope, status, ordering and opaque contin
     ],
   );
   for (const removed of ["refund", "dispute", "paymentDispute", "capture"])
-    assert.equal(removed in client.eshop, false, removed);
+    assert.equal(removed in client.commerce, false, removed);
   for (const removed of ["createManual", "recordCollection", "voidCollection", "cancel"])
-    assert.equal(removed in client.eshop.payment, false, removed);
+    assert.equal(removed in client.commerce.payment, false, removed);
 });
 
 test("a list reads its Orders' financial summaries in one GET that names the Orders as one JSON id list", async (context) => {
@@ -155,7 +155,7 @@ test("a list reads its Orders' financial summaries in one GET that names the Ord
   const api = createAdmin({
     apiUrl: "https://financial.example.test",
     apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA",
-  }).eshop.order;
+  }).commerce.order;
   const request = { tenant_id: TENANT_ID, order_ids: orderIds };
   const original = structuredClone(request);
   assert.deepEqual(await api.findFinancialSummaries(request), answer);
@@ -181,30 +181,32 @@ test("a list reads its Orders' financial summaries in one GET that names the Ord
   assert.equal(calls.length, 1);
 });
 
-test("a buyer reads an order's payments on the storefront by the order and payment ids only", async (context) => {
+test("a buyer reads an order's payments on the client by the tenant, order and payment ids only", async (context) => {
+  const clientTenantId = "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19";
   const calls = [];
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ url: new URL(url), method: init.method || "GET" });
     return Response.json([]);
   });
-  const storefront = createStorefront({ tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" }, {
+  const client = createClient({
     ...fixedIdFactories,
     apiUrl: "https://financial.example.test",
     sessionStorage: visitorStorage(),
   });
-  await storefront.eshop.order.findPayments({
+  await client.commerce.order.findPayments({
+    tenant_id: clientTenantId,
     order_id: "order/a",
-    tenant_id: "foreign",
   });
-  await storefront.eshop.order.getPayment({
+  await client.commerce.order.getPayment({
+    tenant_id: clientTenantId,
     order_id: "order/a",
     payment_id: "payment/b",
   });
   assert.deepEqual(
     calls.map((call) => [call.method, call.url.pathname, call.url.search]),
     [
-      ["GET", "/v1/storefront/orders/order%2Fa/payments", ""],
-      ["GET", "/v1/storefront/orders/order%2Fa/payments/payment%2Fb", ""],
+      ["GET", `/v1/client/tenants/${clientTenantId}/orders/order%2Fa/payments`, ""],
+      ["GET", `/v1/client/tenants/${clientTenantId}/orders/order%2Fa/payments/payment%2Fb`, ""],
     ],
   );
 });
@@ -247,20 +249,20 @@ test("a buyer's copy of a recorded refund keeps how the money went back, on a se
     paths.push(path);
     return Response.json(path.endsWith("/payments") ? [payment] : payment);
   });
-  const storefront = createStorefront({ tenantId: ids.tenant, salesChannelId: ids.channel }, {
+  const client = createClient({
     ...fixedIdFactories,
     apiUrl: "https://financial.example.test",
     sessionStorage: visitorStorage(),
   });
-  const listed = await storefront.eshop.order.findPayments({ order_id: ids.order });
-  const read = await storefront.eshop.order.getPayment({ order_id: ids.order, payment_id: ids.payment });
+  const listed = await client.commerce.order.findPayments({ tenant_id: ids.tenant, order_id: ids.order });
+  const read = await client.commerce.order.getPayment({ tenant_id: ids.tenant, order_id: ids.order, payment_id: ids.payment });
   assert.deepEqual(listed, [payment]);
   assert.deepEqual(read, payment);
   assert.deepEqual(read.type.refunds.map((each) => each.status), [byBankTransfer, inCash, bounced]);
   assert.deepEqual(read.type.refunds[2].status.sent.method, { type: "card" });
   assert.equal("method" in read.type.refunds[2].status.returned, false);
   assert.deepEqual(paymentAmounts([read]), { paid: 1500, refunded: 800, refund_pending: 0, disputed: 0, net_paid: 700 });
-  assert.deepEqual(paths, [`/v1/storefront/orders/${ids.order}/payments`, `/v1/storefront/orders/${ids.order}/payments/${ids.payment}`]);
+  assert.deepEqual(paths, [`/v1/client/tenants/${ids.tenant}/orders/${ids.order}/payments`, `/v1/client/tenants/${ids.tenant}/orders/${ids.order}/payments/${ids.payment}`]);
 });
 
 test("financial list failures are errors, not empty pages or replacement money commands", async (context) => {
@@ -277,7 +279,7 @@ test("financial list failures are errors, not empty pages or replacement money c
     apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA",
   });
   await assert.rejects(
-    client.eshop.payment.find({ tenant_id: TENANT_ID }),
+    client.commerce.payment.find({ tenant_id: TENANT_ID }),
     (error) => error.statusCode === 409,
   );
   await assert.rejects(
@@ -286,7 +288,7 @@ test("financial list failures are errors, not empty pages or replacement money c
   );
   assert.deepEqual(methods, ["GET", "GET"]);
   for (const api of [
-    client.eshop.payment,
+    client.commerce.payment,
     client.notification.providerEvent,
   ]) {
     await assert.rejects(async () => api.find({}), {
@@ -302,7 +304,7 @@ test("payment voids and whole-refund receipts carry only their existing identiti
   const api = createAdmin({
     apiUrl: "https://financial.example.test",
     apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA",
-  }).eshop.payment;
+  }).commerce.payment;
   const refundId = "6e2a9d47-1b85-4c30-9f7e-2d4c8a1b5e93";
   const application = {
     type: "excess_collection",
@@ -459,7 +461,7 @@ test("hold resolution names the retained hold and leaves recorded history intact
   const api = createAdmin({
     apiUrl: "https://financial.example.test",
     apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA",
-  }).eshop.payment;
+  }).commerce.payment;
   const request = {
     tenant_id: TENANT_ID,
     payment_id: ids.payment,
@@ -500,10 +502,10 @@ test("hold resolution names the retained hold and leaves recorded history intact
 test("a buyer reads the payments of several of her Orders in one request, with no Order token", async (context) => {
   const answer = [{ order_id: ids.order, payments: [] }];
   const calls = recordFetch(context, () => answer);
-  const store = createStorefront({ tenantId: TENANT_ID, salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" }, { ...fixedIdFactories, apiUrl: "https://financial.example.test", sessionStorage: visitorStorage() });
-  assert.deepEqual(await store.eshop.order.findOrdersPayments({ order_ids: [ids.order, ids.otherOrder] }), answer);
+  const store = createClient({ ...fixedIdFactories, apiUrl: "https://financial.example.test", sessionStorage: visitorStorage() });
+  assert.deepEqual(await store.commerce.order.findOrdersPayments({ tenant_id: TENANT_ID, order_ids: [ids.order, ids.otherOrder] }), answer);
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
-    ["GET", "/v1/storefront/order-payments", { order_ids: JSON.stringify([ids.order, ids.otherOrder]) }],
+    ["GET", `/v1/client/tenants/${TENANT_ID}/order-payments`, { order_ids: JSON.stringify([ids.order, ids.otherOrder]) }],
   ]);
   assert.equal(calls[0].headers.get("x-arky-order-token"), null);
 });

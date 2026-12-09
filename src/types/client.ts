@@ -1,29 +1,29 @@
-import type { AgeRule, Currency, PostalAddress, SortDirection, TaxMode } from "./common";
-import type { StorefrontPaymentOption } from "./payment";
+import type { Currency, PostalAddress, SortDirection, TaxMode } from "./common";
+import type { ClientPaymentOption } from "./payment";
 import type { Block } from "./block";
+import type { CategoryCondition, Pin, Signup } from "./permission";
 import type { CategoryEntry } from "./content";
-import type { Pin, SignInBirthDate, Signup } from "./permission";
 import type { BookingSelfChanges, BookingServiceStatus, BookingWindow } from "./product";
 import type { DocumentItem } from "./invoice";
 import type { Duration, EpochMilliseconds } from "./time";
 
-export interface GetStorefrontTenantByKeyParams {
+export interface GetClientTenantByKeyParams {
   apiUrl?: string;
   network_tenant_id: string;
   key: string;
 }
 
-export interface GetStorefrontNetworkTenantParams {
+export interface GetClientNetworkTenantParams {
   apiUrl?: string;
   network_tenant_id: string;
 }
 
-export interface ResolveStorefrontTenantParams {
+export interface ResolveClientTenantParams {
   apiUrl?: string;
   domain: string;
 }
 
-export interface StorefrontNetworkTenantLocation {
+export interface ClientNetworkTenantLocation {
   id: string;
   key: string;
   address: PostalAddress;
@@ -31,13 +31,13 @@ export interface StorefrontNetworkTenantLocation {
   blocks: Block[];
 }
 
-export interface StorefrontTenantSalesChannel {
+export interface ClientTenantSalesChannel {
   id: string;
   key: string;
   market_ids: string[];
 }
 
-export interface StorefrontTenantMarket {
+export interface ClientTenantMarket {
   id: string;
   key: string;
   currency: Currency;
@@ -45,17 +45,18 @@ export interface StorefrontTenantMarket {
   blocks: Block[];
 }
 
-export interface StorefrontNetworkTenant {
+export interface ClientNetworkTenant {
   tenant_id: string;
   network_tenant_id: string | null;
   key: string;
   categories: CategoryEntry[];
-  locations: StorefrontNetworkTenantLocation[];
-  sales_channels: StorefrontTenantSalesChannel[];
-  markets: StorefrontTenantMarket[];
+  locations: ClientNetworkTenantLocation[];
+  sales_channels: ClientTenantSalesChannel[];
+  markets: ClientTenantMarket[];
 }
 
-export interface SearchStorefrontNetworkTenantsParams {
+export interface SearchClientNetworkTenantsParams {
+  network_tenant_id: string;
   query?: string;
   city?: string;
   category_ids?: string[];
@@ -63,28 +64,29 @@ export interface SearchStorefrontNetworkTenantsParams {
   cursor?: string | null;
 }
 
-export interface FindStorefrontNetworkTenantsByIdsParams {
+export interface FindClientNetworkTenantsByIdsParams {
+  network_tenant_id: string;
   ids: string[];
 }
 
-export interface StorefrontBookingResourcePlace {
+export interface ClientBookingResourcePlace {
   tenant_id: string;
   tenant_location_ids: string[];
 }
 
-export interface StorefrontNetworkBookingResource {
+export interface ClientNetworkBookingResource {
   id: string;
   key: string;
   slugs: Record<string, string>;
   blocks: Block[];
   categories: CategoryEntry[];
   timezone: string;
-  places: StorefrontBookingResourcePlace[];
+  places: ClientBookingResourcePlace[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface StorefrontNetworkBookingService {
+export interface ClientNetworkBookingService {
   id: string;
   key: string;
   slugs: Record<string, string>;
@@ -98,41 +100,44 @@ export interface StorefrontNetworkBookingService {
   slot_interval: Duration;
   booking_window: BookingWindow;
   self_changes: BookingSelfChanges;
-  age: AgeRule;
+  conditions: CategoryCondition[];
+  form_id: string | null;
   tax_category_id: string;
   document_item: DocumentItem;
 }
 
-export interface SearchStorefrontNetworkBookingResourcesParams {
+export interface SearchClientNetworkBookingResourcesParams {
+  network_tenant_id: string;
   query?: string;
   category_id?: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface SearchStorefrontNetworkBookingServicesParams {
+export interface SearchClientNetworkBookingServicesParams {
+  network_tenant_id: string;
   query?: string;
   category_id?: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export type StorefrontSeller = { type: "none" } | { type: "seller"; name: string; address: PostalAddress };
+export type ClientSeller = { type: "none" } | { type: "seller"; name: string; address: PostalAddress };
 
-export type StorefrontSignIn =
-  | { type: "phone"; signup: Signup; pin: Pin; birth_date: SignInBirthDate }
-  | { type: "email"; signup: Signup; pin: Pin; birth_date: SignInBirthDate };
+export type ClientSignIn =
+  | { type: "phone"; signup: Signup; pin: Pin }
+  | { type: "email"; signup: Signup; pin: Pin };
 
-export interface StorefrontSetup {
+export interface ClientSetup {
   key: string;
   timezone: string;
   languages: string[];
-  payment_options: StorefrontPaymentOption[];
-  sign_in: StorefrontSignIn[];
-  seller: StorefrontSeller;
+  payment_options: ClientPaymentOption[];
+  sign_in: ClientSignIn[];
+  seller: ClientSeller;
 }
 
-export interface StorefrontMarket {
+export interface ClientMarket {
   id: string;
   key: string;
   currency: Currency;
@@ -142,7 +147,7 @@ export interface StorefrontMarket {
   countries: string[];
 }
 
-export interface StorefrontLocation {
+export interface ClientLocation {
   id: string;
   key: string;
   address: PostalAddress;
@@ -151,7 +156,8 @@ export interface StorefrontLocation {
   pickup_point: boolean;
 }
 
-export interface FindStorefrontLocationsParams {
+export interface FindClientLocationsParams {
+  tenant_id: string;
   key?: string;
   sort_field?: "created_at" | "updated_at";
   sort_direction?: SortDirection;
@@ -159,7 +165,8 @@ export interface FindStorefrontLocationsParams {
   cursor?: string | null;
 }
 
-export interface FindStorefrontMarketsParams {
+export interface FindClientMarketsParams {
+  tenant_id: string;
   key?: string;
   currency?: Currency;
   sort_field?: "created_at" | "updated_at";
@@ -168,15 +175,17 @@ export interface FindStorefrontMarketsParams {
   cursor?: string | null;
 }
 
-export interface StorefrontGetLocationParams {
+export interface ClientGetLocationParams {
+  tenant_id: string;
   id: string;
 }
 
-export interface StorefrontGetMarketParams {
+export interface ClientGetMarketParams {
+  tenant_id: string;
   id: string;
 }
 
-export interface StorefrontGetMarketByKeyParams {
+export interface ClientGetMarketByKeyParams {
+  tenant_id: string;
   key: string;
 }
-

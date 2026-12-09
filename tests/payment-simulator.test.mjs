@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { simulatePayment as adminSimulatePayment } from "../dist/admin.js";
-import { ArkyError, MonriCheckoutError, isSimulatedPayment, mountCheckoutAction, mountPaymentMethodSetup, simulatePayment } from "../dist/storefront.js";
+import { ArkyError, MonriCheckoutError, isSimulatedPayment, mountCheckoutAction, mountPaymentMethodSetup, simulatePayment } from "../dist/client.js";
 import { simulatePayment as rootSimulatePayment, isSimulatedPayment as rootIsSimulatedPayment } from "../dist/index.js";
 import { ids, installGlobal, jsonResponse, recordFetch } from "./helpers/arky-fixtures.mjs";
 

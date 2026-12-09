@@ -1,8 +1,8 @@
 import type { EpochMilliseconds } from "./time";
 import type { SortDirection } from "./common";
-import type { Block } from "./block";
+import type { CategoryEntry } from "./content";
 import type { TenantType } from "./tenant";
-import type { RolePermission } from "./permission";
+import type { RoleCondition, RolePermission } from "./permission";
 
 export interface TenantRole {
   id: string;
@@ -13,7 +13,9 @@ export interface TenantRole {
   updated_at: EpochMilliseconds;
 }
 
-export type RoleSource = { type: "tenant_grant" } | { type: "standard_grant" } | { type: "identity_roles" };
+export type Role = TenantRole;
+
+export type RoleSource = { type: "default_grant" } | { type: "identity_roles" };
 
 export interface TenantRoleAccess {
   role_id: string;
@@ -39,6 +41,28 @@ export type IdentityRolesStatus =
   | { type: "disabled"; identity_id: string };
 
 export type IdentityRolesStatusTypeName = IdentityRolesStatus["type"];
+
+export type RoleGrantStatus = IdentityRolesStatus;
+
+export type CompanyGrantLocations =
+  | { type: "all" }
+  | { type: "ids"; company_location_ids: string[] };
+
+export type RoleGrantType =
+  | { type: "default"; conditions: RoleCondition[] }
+  | { type: "tenant"; status: RoleGrantStatus }
+  | { type: "delegate"; identity_id: string; status: RoleGrantStatus }
+  | { type: "agent"; agent_id: string }
+  | { type: "company"; company_id: string; locations: CompanyGrantLocations; status: RoleGrantStatus };
+
+export interface RoleGrant {
+  id: string;
+  tenant_id: string;
+  type: RoleGrantType;
+  role_ids: string[];
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
+}
 
 export type IdentityRolesInvite =
   | { type: "identity"; identity_id: string }
@@ -78,7 +102,7 @@ export interface AllStandardTenantsSeatUser {
   key: string | null;
   email: string | null;
   number: string | null;
-  blocks: Block[];
+  categories: CategoryEntry[];
   pin: "set" | "none";
 }
 
@@ -87,28 +111,61 @@ export interface ListedAllStandardTenantsIdentityRoles {
   identity_roles: AllStandardTenantsIdentityRoles;
 }
 
-export interface AssistantIdentityRoles {
+export interface AgentIdentityRoles {
   id: string;
   tenant_id: string;
-  assistant_id: string;
+  agent_id: string;
   role_ids: string[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface PlatformAdminIdentityRoles {
+export interface DefaultRoleGrant {
   id: string;
+  tenant_id: string;
+  conditions: RoleCondition[];
   role_ids: string[];
-  status: IdentityRolesStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
+}
+
+export interface FindDefaultRoleGrantsParams {
+  tenant_id: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface GetDefaultRoleGrantParams {
+  tenant_id: string;
+  id: string;
+}
+
+export interface CreateDefaultRoleGrantParams {
+  tenant_id: string;
+  id: string;
+  conditions: RoleCondition[];
+  role_ids: string[];
+}
+
+export interface UpdateDefaultRoleGrantParams {
+  tenant_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  conditions: RoleCondition[];
+  role_ids: string[];
+}
+
+export interface DeleteDefaultRoleGrantParams {
+  tenant_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
 }
 
 export interface ListedIdentity {
   id: string;
   email: string | null;
   number: string | null;
-  blocks: Block[];
+  categories: CategoryEntry[];
 }
 
 export interface ListedTenantIdentityRoles {
@@ -118,7 +175,7 @@ export interface ListedTenantIdentityRoles {
 
 export interface IdentityProfile {
   identity_id: string;
-  blocks: Block[];
+  categories: CategoryEntry[];
 }
 
 export interface FindTenantIdentityDirectoryParams {
@@ -178,33 +235,33 @@ export interface FindParentRolesParams {
   cursor?: string | null;
 }
 
-export interface FindAssistantIdentityRolesParams {
+export interface FindAgentIdentityRolesParams {
   tenant_id: string;
-  assistant_id?: string;
+  agent_id?: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface GetAssistantIdentityRolesParams {
+export interface GetAgentIdentityRolesParams {
   tenant_id: string;
   id: string;
 }
 
-export interface CreateAssistantIdentityRolesParams {
+export interface CreateAgentIdentityRolesParams {
   tenant_id: string;
   id: string;
-  assistant_id: string;
+  agent_id: string;
   role_ids: string[];
 }
 
-export interface UpdateAssistantIdentityRolesParams {
+export interface UpdateAgentIdentityRolesParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   role_ids: string[];
 }
 
-export interface DeleteAssistantIdentityRolesParams {
+export interface DeleteAgentIdentityRolesParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
@@ -278,27 +335,6 @@ export interface FindOwnTenantIdentityRolesParams {
 
 export interface GetOwnTenantIdentityRolesParams {
   tenant_id: string;
-}
-
-export interface FindPlatformAdminsParams {
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface AddPlatformAdminParams {
-  id: string;
-  email: string;
-  language: string;
-}
-
-export interface InvitePlatformAdminParams {
-  id: string;
-  invite: IdentityRolesInvite;
-}
-
-export interface AcceptPlatformAdminInviteParams {
-  id: string;
-  expected_updated_at: EpochMilliseconds;
 }
 
 export interface BlockPlatformIdentityParams {

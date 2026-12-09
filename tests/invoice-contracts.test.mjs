@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAdmin } from "../dist/admin.js";
-import { createStorefront } from "../dist/storefront.js";
+import { createClient } from "../dist/client.js";
 import { apiUrl as storefrontApiUrl, factoryOrderToken, fixedIdFactories, recordFetch, storefrontIdentity, visitorStorage, visitorToken } from "./helpers/arky-fixtures.mjs";
 
 const tenantId = "74f46c74-7776-47f4-a249-a57b80af62bb";
@@ -109,7 +109,7 @@ function issued() {
 
 test("invoices are listed for an order or the whole tenant and read with their frozen document and receipt numbers", async (context) => {
   const calls = recordFetch(context, (call) => (call.path.endsWith("/invoices") ? { items: [issued(), unissued(newInvoiceId)], cursor: null } : issued()));
-  const api = admin().eshop.order.invoice;
+  const api = admin().commerce.order.invoice;
   assert.deepEqual(await api.find({ tenant_id: tenantId, order_id: orderId }), { items: [issued(), unissued(newInvoiceId)], cursor: null });
   await api.find({ tenant_id: tenantId, limit: 50, cursor });
   const read = await api.get({ tenant_id: tenantId, invoice_id: invoiceId });
@@ -127,7 +127,7 @@ test("invoices are listed for an order or the whole tenant and read with their f
 
 test("an Order is issued to the order's buyer or a buyer staff name, with a memo or none", async (context) => {
   const calls = recordFetch(context, () => issued());
-  const api = admin().eshop.order.invoice;
+  const api = admin().commerce.order.invoice;
   const buyers = [
     { type: "order" },
     { type: "person", name: "Ana Buyer", address: { country: "BA", street1: "Titova 1", city: "Sarajevo" } },
@@ -177,7 +177,7 @@ test("a reissue reverses the invoice and issues a new one under two app-picked i
     },
   };
   const calls = recordFetch(context, () => answer);
-  const api = admin().eshop.order.invoice;
+  const api = admin().commerce.order.invoice;
   const request = {
     tenant_id: tenantId,
     invoice_id: invoiceId,
@@ -224,13 +224,13 @@ test("a credit note's answer carries its own frozen document, the invoice it cor
     },
   };
   const calls = recordFetch(context, () => creditNote);
-  assert.deepEqual(await admin().eshop.order.invoice.get({ tenant_id: tenantId, invoice_id: creditNoteId }), creditNote);
+  assert.deepEqual(await admin().commerce.order.invoice.get({ tenant_id: tenantId, invoice_id: creditNoteId }), creditNote);
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [["GET", `/v1/tenants/${tenantId}/invoices/${creditNoteId}`]]);
 });
 
 test("an outside invoice number is attached with a link or as paper and detached by version, and an outside credit note is added under the app's id and removed by version", async (context) => {
   const calls = recordFetch(context, (call) => (call.method === "DELETE" ? { deleted: true } : unissued()));
-  const api = admin().eshop.order.invoice;
+  const api = admin().commerce.order.invoice;
   const link = { type: "link", url: "https://accounting.example.test/r-2026-17" };
   await api.attachOutside({ tenant_id: tenantId, order_id: orderId, number: "R-2026-17", document: link });
   await api.attachOutside({ tenant_id: tenantId, order_id: orderId, number: "R-2026-18", document: { type: "paper" } });
@@ -256,7 +256,7 @@ test("an outside invoice number is attached with a link or as paper and detached
 });
 
 test("invoices are their own records with their lines inside, so there is no separate lines read and the order calls no longer attach or remove them", () => {
-  const order = admin().eshop.order;
+  const order = admin().commerce.order;
   for (const removed of ["addInvoice", "deleteInvoice"]) assert.equal(removed in order, false, removed);
   assert.deepEqual(Object.keys(order.invoice).sort(), [
     "attachOutside",
@@ -270,7 +270,7 @@ test("invoices are their own records with their lines inside, so there is no sep
     "reissue",
   ]);
   for (const removed of ["create", "delete", "getLines"]) assert.equal(removed in order.invoice, false, removed);
-  assert.equal("invoice" in admin().eshop, false);
+  assert.equal("invoice" in admin().commerce, false);
 });
 
 test("the tenant's seller with its payment reference format and invoice footer is read, created, changed and deleted under the tenant's version", async (context) => {
@@ -340,33 +340,34 @@ test("invoice numbers are listed and numbers held after a restore are confirmed 
 
 test("a buyer reads one invoice of their order as the full document, on the visitor session and the order's token", async (context) => {
   const calls = recordFetch(context, () => issued());
-  const storefront = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl: storefrontApiUrl, sessionStorage: visitorStorage() });
-  const read = await storefront.eshop.order.getInvoice({ order_id: orderId, invoice_id: invoiceId }, { order_token: factoryOrderToken });
+  const client = createClient({ ...fixedIdFactories, apiUrl: storefrontApiUrl, sessionStorage: visitorStorage() });
+  const read = await client.commerce.order.getInvoice({ tenant_id: storefrontIdentity.tenantId, order_id: orderId, invoice_id: invoiceId }, { order_token: factoryOrderToken });
   assert.deepEqual(read, issued());
   assert.equal("lines" in read, false);
   assert.equal(read.type.document.lines.length, 1);
-  await storefront.eshop.order.getInvoice({ order_id: "order/a", invoice_id: "invoice/b" });
+  await client.commerce.order.getInvoice({ tenant_id: storefrontIdentity.tenantId, order_id: "order/a", invoice_id: "invoice/b" });
+  const clientBase = `/v1/client/tenants/${storefrontIdentity.tenantId}`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["GET", `/v1/storefront/orders/${orderId}/invoices/${invoiceId}`, null],
-    ["GET", "/v1/storefront/orders/order%2Fa/invoices/invoice%2Fb", null],
+    ["GET", `${clientBase}/orders/${orderId}/invoices/${invoiceId}`, null],
+    ["GET", `${clientBase}/orders/order%2Fa/invoices/invoice%2Fb`, null],
   ]);
   assert.equal(calls[0].headers.get("x-arky-order-token"), factoryOrderToken);
   assert.equal(calls[1].headers.has("x-arky-order-token"), false);
   for (const call of calls) {
     assert.equal(call.headers.get("authorization"), `Bearer ${visitorToken}`);
-    assert.equal(call.headers.get("x-arky-tenant-id"), storefrontIdentity.tenantId);
+    assert.equal(call.headers.get("x-arky-tenant-id"), null);
   }
 });
 
 test("unissued invoices page by their required reason and expose the current explanation", async (context) => {
   const item = { ...unissued(), explanation: { type: "blocked", code: "INVOICE.BUYER_INCOMPLETE", message: "Add a buyer name and address" } };
   const calls = recordFetch(context, () => ({ items: [item], cursor }));
-  const api = admin().eshop.order.invoice;
+  const api = admin().commerce.order.invoice;
   assert.deepEqual(await api.findUnissued({ tenant_id: tenantId, reason: "blocked", limit: 25, cursor }), { items: [item], cursor });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [["GET", `/v1/tenants/${tenantId}/invoices/unissued`, { reason: "blocked", limit: "25", cursor }, null]]);
 });
 
 test("detaching an outside number can remove its row when no outside obligation remains", async (context) => {
   recordFetch(context, () => null);
-  assert.equal(await admin().eshop.order.invoice.detachOutside({ tenant_id: tenantId, invoice_id: invoiceId, expected_updated_at: 8 }), null);
+  assert.equal(await admin().commerce.order.invoice.detachOutside({ tenant_id: tenantId, invoice_id: invoiceId, expected_updated_at: 8 }), null);
 });

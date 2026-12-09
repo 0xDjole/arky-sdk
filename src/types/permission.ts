@@ -5,33 +5,28 @@ import type {
   PermissionCallFilter,
   PermissionCheckoutFilter,
   PermissionCollectionFilter,
-  PermissionCompanyLocationFilter,
-  PermissionCompanyScopeFilter,
   PermissionConversationFilter,
+  PermissionDelegateGrantFilter,
   PermissionFormFilter,
   PermissionIdentityFilter,
+  PermissionParentDelegateGrantFilter,
   PermissionParentIdentityFilter,
-  PermissionParentRoleFilter,
+  PermissionRoleFilter,
   PermissionStandardTenantRoleFilter,
   PermissionStartConversationFilter,
   PermissionSubmitFormFilter,
   PermissionTenantLocationFilter,
-  PermissionTenantRoleFilter,
 } from "./permissionFilter";
 
 export type PermissionAction = "read" | "write";
 
-export type PlatformAdminPermission = { type: "admin" };
+export type IdentityCategoryAction = "read" | "fill" | "write";
 
-export type PlatformAdminPermissionTypeName = PlatformAdminPermission["type"];
+export type CompanyRecordScope = "all" | "own";
 
 export type Signup = { type: "open" } | { type: "invited" };
 
 export type Pin = { type: "none" } | { type: "required" };
-
-export type SignInBirthDate = { type: "optional" } | { type: "required"; min_age_years: number | null };
-
-export type CreateIdentityBirthDate = { type: "optional" } | { type: "required"; max_age_years: number | null };
 
 export type ConfirmedIdentityEffect = { type: "keep_anonymous" } | { type: "link_identity" } | { type: "sign_in" };
 
@@ -50,66 +45,76 @@ export type SubmitFormModeTypeName = SubmitFormMode["type"];
 
 export type RolePermission =
   | { type: "admin" }
+  | { type: "settings"; action: PermissionAction }
+  | { type: "audit_logs" }
+  | { type: "network_tenants"; action: PermissionAction }
   | { type: "create_tenant" }
   | { type: "standard_tenants"; action: PermissionAction }
-  | { type: "standard_tenant_identity_roles"; action: PermissionAction; filters: PermissionStandardTenantRoleFilter[] }
+  | { type: "standard_tenant_role_grants"; action: PermissionAction; filters: PermissionStandardTenantRoleFilter[] }
   | { type: "verification_activity" }
   | { type: "usage_billing" }
-  | { type: "create_identity"; role_ids: string[]; birth_date: CreateIdentityBirthDate }
-  | { type: "sign_in_phone"; signup: Signup; pin: Pin; birth_date: SignInBirthDate }
-  | { type: "sign_in_email"; signup: Signup; pin: Pin; birth_date: SignInBirthDate }
-  | { type: "checkout"; mode: CheckoutMode; filters: PermissionCheckoutFilter[] }
-  | { type: "packages" }
-  | { type: "marketing" }
-  | { type: "support" }
-  | { type: "email" }
-  | { type: "analytics" }
-  | { type: "transcription" }
-  | { type: "receive_bookings" }
-  | { type: "orders"; action: PermissionAction }
-  | { type: "payments"; action: PermissionAction }
-  | { type: "layouts"; action: PermissionAction }
-  | { type: "fulfillment"; action: PermissionAction; filters: PermissionTenantLocationFilter[] }
-  | { type: "inventory"; action: PermissionAction; filters: PermissionTenantLocationFilter[] }
-  | { type: "bookings"; action: PermissionAction; filters: PermissionBookingFilter[] }
-  | { type: "booking_resources"; action: PermissionAction; filters: PermissionBookingResourceFilter[] }
-  | { type: "booking_services"; action: PermissionAction; filters: PermissionBookingServiceFilter[] }
+  | { type: "parent_identities"; action: PermissionAction; filters: PermissionParentIdentityFilter[] }
+  | { type: "parent_role_grants"; action: PermissionAction; filters: PermissionRoleFilter[] }
+  | { type: "parent_delegates"; action: PermissionAction; filters: PermissionParentDelegateGrantFilter[] }
+  | { type: "sign_in_phone"; signup: Signup; pin: Pin }
+  | { type: "sign_in_email"; signup: Signup; pin: Pin }
+  | { type: "own_categories"; action: IdentityCategoryAction; category_ids: string[] }
+  | { type: "create_identity"; role_ids: string[]; conditions: CategoryCondition[] }
+  | { type: "identity_recovery" }
+  | { type: "identities"; action: PermissionAction; filters: PermissionIdentityFilter[] }
+  | { type: "identities_deny"; filters: PermissionIdentityFilter[] }
+  | { type: "role_grants"; action: PermissionAction; filters: PermissionRoleFilter[] }
+  | { type: "delegates"; action: PermissionAction; filters: PermissionDelegateGrantFilter[] }
   | { type: "collections"; action: PermissionAction; filters: PermissionCollectionFilter[] }
   | { type: "forms"; action: PermissionAction; filters: PermissionFormFilter[] }
   | { type: "submit_forms"; mode: SubmitFormMode; filters: PermissionSubmitFormFilter[] }
-  | { type: "identities"; action: PermissionAction; filters: PermissionIdentityFilter[] }
-  | { type: "identities_deny"; filters: PermissionIdentityFilter[] }
-  | { type: "parent_identities"; action: PermissionAction; filters: PermissionParentIdentityFilter[] }
-  | { type: "identity_recovery" }
-  | { type: "identity_roles"; action: PermissionAction; filters: PermissionTenantRoleFilter[] }
-  | { type: "parent_identity_roles"; action: PermissionAction; filters: PermissionParentRoleFilter[] }
+  | { type: "support" }
   | { type: "conversations"; action: PermissionAction; filters: PermissionConversationFilter[] }
   | { type: "start_conversations"; filters: PermissionStartConversationFilter[] }
-  | { type: "calls"; filters: PermissionCallFilter[] };
+  | { type: "calls"; filters: PermissionCallFilter[] }
+  | { type: "email" }
+  | { type: "transcription" }
+  | { type: "bookings"; action: PermissionAction; filters: PermissionBookingFilter[] }
+  | { type: "booking_resources"; action: PermissionAction; filters: PermissionBookingResourceFilter[] }
+  | { type: "booking_services"; action: PermissionAction; filters: PermissionBookingServiceFilter[] }
+  | { type: "receive_bookings" }
+  | { type: "layouts"; action: PermissionAction }
+  | { type: "checkout"; mode: CheckoutMode; filters: PermissionCheckoutFilter[] }
+  | { type: "packages" }
+  | { type: "orders"; action: PermissionAction }
+  | { type: "payments"; action: PermissionAction }
+  | { type: "fulfillment"; action: PermissionAction; filters: PermissionTenantLocationFilter[] }
+  | { type: "inventory"; action: PermissionAction; filters: PermissionTenantLocationFilter[] }
+  | { type: "marketing" }
+  | { type: "analytics" }
+  | { type: "company_admin" }
+  | { type: "company_profile" }
+  | { type: "company_addresses" }
+  | { type: "company_role_grants" }
+  | { type: "company_payment_methods" }
+  | { type: "company_place_orders" }
+  | { type: "company_join_packages" }
+  | { type: "company_digital_products" }
+  | { type: "company_orders"; scope: CompanyRecordScope }
+  | { type: "company_packages"; action: PermissionAction; scope: CompanyRecordScope }
+  | { type: "company_bookings"; action: PermissionAction; scope: CompanyRecordScope };
 
 export type RolePermissionTypeName = RolePermission["type"];
 
-export type CompanyPermission =
-  | { type: "admin"; filters: PermissionCompanyLocationFilter[] }
-  | { type: "profile" }
-  | { type: "addresses"; filters: PermissionCompanyLocationFilter[] }
-  | { type: "identity_roles"; filters: PermissionCompanyLocationFilter[] }
-  | { type: "payment_methods"; filters: PermissionCompanyLocationFilter[] }
-  | { type: "place_orders"; filters: PermissionCompanyLocationFilter[] }
-  | { type: "join_packages"; filters: PermissionCompanyLocationFilter[] }
-  | { type: "digital_products"; filters: PermissionCompanyLocationFilter[] }
-  | { type: "orders"; filters: PermissionCompanyScopeFilter[] }
-  | { type: "bookings"; action: PermissionAction; filters: PermissionCompanyScopeFilter[] }
-  | { type: "packages"; action: PermissionAction; filters: PermissionCompanyScopeFilter[] };
+export type CategoryCondition =
+  | { type: "in_categories"; category_ids: string[] }
+  | { type: "not_in_categories"; category_ids: string[] }
+  | { type: "field_present"; category_id: string; field_id: string }
+  | { type: "select_in"; category_id: string; field_id: string; option_keys: string[] }
+  | { type: "boolean_equals"; category_id: string; field_id: string; value: boolean }
+  | { type: "number_range"; category_id: string; field_id: string; min: number | null; max: number | null }
+  | { type: "date_years"; category_id: string; field_id: string; min: number | null; max: number | null };
 
-export type CompanyPermissionTypeName = CompanyPermission["type"];
-
-export type RoleCondition = { type: "phone" } | { type: "email" } | { type: "pin" };
-
-export interface RoleGrant {
-  conditions: RoleCondition[];
-  role_ids: string[];
-}
+export type RoleCondition =
+  | { type: "phone" }
+  | { type: "email" }
+  | { type: "pin" }
+  | CategoryCondition;
 
 export type PermissionRefusalCode =
   | "PERMISSION.DUPLICATE"

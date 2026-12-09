@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAdmin } from "../dist/admin.js";
-import { createStorefront } from "../dist/storefront.js";
+import { createClient } from "../dist/client.js";
 import { apiUrl, fixedIdFactories, ids, storefrontIdentity, recordFetch, visitorStorage, visitorToken } from "./helpers/arky-fixtures.mjs";
 
+const clientBase = `/v1/client/tenants/${storefrontIdentity.tenantId}`;
 const TENANT_ID = "6c1e9a47-2b58-4d93-8f0a-3e7b5d2c9f14";
 const OTHER_TENANT_ID = "d4a8f2c6-9e13-4b75-a06d-1c5e8b3f7a29";
 const rentalId = "0b5e3a7c-2d48-4d1f-9a2e-6c8b4f0d3e57";
@@ -12,14 +13,14 @@ const jobLineId = "2d8e4b61-9a37-4c05-8f1e-6b3d0a7c5e92";
 const fulfillmentId = "9a1c5e37-6b28-4d40-b3f9-1e7d2c8a4b65";
 const otherMemberId = "4e6a8c0d-2f1b-4d3e-9a5c-7b9d1f3e5a6c";
 
-function eshop() {
-  return createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop;
+function commerce() {
+  return createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce;
 }
 
 test("rental discovery forwards its filters, keeps the empty continuation and reads the rented terms", async (context) => {
   const detail = { rental: { id: rentalId, status: { type: "active" } }, terms: { product_id: ids.product, variant_id: ids.variant, quantity: 1, inventory_item_id: "unit-item", product_key: "classic", variant_sku: null }, product: null, units: [] };
   const calls = recordFetch(context, (_call, count) => count <= 2 ? { items: [], cursor: count === 1 ? "next:/+=" : null } : detail);
-  const api = eshop().rental;
+  const api = commerce().rental;
   const query = { tenant_id: TENANT_ID, package_member_ids: [ids.packageMember, otherMemberId], status: "ending", limit: 20, sort_field: "updated_at", sort_direction: "desc" };
   assert.deepEqual(await api.find(query), { items: [], cursor: "next:/+=" });
   assert.deepEqual(await api.find({ ...query, cursor: "next:/+=" }), { items: [], cursor: null });
@@ -39,7 +40,7 @@ test("rental discovery forwards its filters, keeps the empty continuation and re
 
 test("rental commands send the loaded version and the typed command, and a replacement brings its app-picked job ids", async (context) => {
   const calls = recordFetch(context, () => ({ id: rentalId, status: { type: "active" } }));
-  const api = eshop().rental;
+  const api = commerce().rental;
   const commands = [
     {
       type: "request_replacement",
@@ -79,7 +80,7 @@ test("rental commands send the loaded version and the typed command, and a repla
 
 test("rental physical work uses fulfillment and job routes with exact unit selections", async (context) => {
   const calls = recordFetch(context, () => ({ id: fulfillmentId }));
-  const api = eshop();
+  const api = commerce();
   const lines = [{ fulfillment_job_line_id: jobLineId, unit_spans: [{ first_unit: 0, quantity: 1 }], selected_units: [{ fulfillment_unit_index: 0, inventory_unit_id: "unit" }], lot_reference: null }];
   const slots = lines.map(({ fulfillment_job_line_id, unit_spans }) => ({ fulfillment_job_line_id, unit_spans }));
   await api.fulfillment.create({ tenant_id: TENANT_ID, id: fulfillmentId, fulfillment_job_id: jobId, lines });
@@ -110,34 +111,34 @@ test("a rental that waits for its terms or never started reads as stored, and st
   const calls = recordFetch(context, (call) => {
     if (call.path === `/v1/tenants/${TENANT_ID}/rentals`) return { items: call.query.status === "waiting" ? [waiting] : [withdrawn], cursor: null };
     if (call.path === `/v1/tenants/${TENANT_ID}/rentals/${rentalId}`) return { rental: waiting, terms, product: null, units: [] };
-    if (call.path === "/v1/storefront/rentals") return { items: [buyerWaiting, buyerWithdrawn], cursor: null };
+    if (call.path === `${clientBase}/rentals`) return { items: [buyerWaiting, buyerWithdrawn], cursor: null };
     return buyerWithdrawn;
   });
-  const api = eshop().rental;
+  const api = commerce().rental;
   assert.deepEqual(await api.find({ tenant_id: TENANT_ID, status: "waiting" }), { items: [waiting], cursor: null });
   assert.deepEqual(await api.find({ tenant_id: TENANT_ID, status: "withdrawn" }), { items: [withdrawn], cursor: null });
   assert.deepEqual(await api.get({ tenant_id: TENANT_ID, id: rentalId }), { rental: waiting, terms, product: null, units: [] });
-  const store = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  const listed = await store.eshop.rental.find({ package_member_ids: [ids.packageMember], limit: 10 });
+  const store = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  const listed = await store.commerce.rental.find({ tenant_id: storefrontIdentity.tenantId, package_member_ids: [ids.packageMember], limit: 10 });
   assert.deepEqual(listed.items.map((item) => item.status), [{ type: "waiting" }, { type: "withdrawn", withdrawn_at: 1_700_000_100_000 }]);
-  assert.deepEqual(await store.eshop.rental.get({ id: fulfillmentId }), buyerWithdrawn);
+  assert.deepEqual(await store.commerce.rental.get({ tenant_id: storefrontIdentity.tenantId, id: fulfillmentId }), buyerWithdrawn);
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", `/v1/tenants/${TENANT_ID}/rentals`, { status: "waiting" }],
     ["GET", `/v1/tenants/${TENANT_ID}/rentals`, { status: "withdrawn" }],
     ["GET", `/v1/tenants/${TENANT_ID}/rentals/${rentalId}`, {}],
-    ["GET", "/v1/storefront/rentals", { package_member_ids: JSON.stringify([ids.packageMember]), limit: "10" }],
-    ["GET", `/v1/storefront/rentals/${fulfillmentId}`, {}],
+    ["GET", `${clientBase}/rentals`, { package_member_ids: JSON.stringify([ids.packageMember]), limit: "10" }],
+    ["GET", `${clientBase}/rentals/${fulfillmentId}`, {}],
   ]);
 });
 
-test("a buyer reads their own rentals of one package member through storefront routes", async (context) => {
-  const calls = recordFetch(context, (call) => call.path === "/v1/storefront/rentals" ? { items: [], cursor: null } : { id: rentalId });
-  const rentals = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).eshop.rental;
-  await rentals.find({ package_member_ids: [ids.packageMember], limit: 10 });
-  await rentals.get({ id: rentalId });
+test("a buyer reads their own rentals of one package member through client routes", async (context) => {
+  const calls = recordFetch(context, (call) => call.path === `${clientBase}/rentals` ? { items: [], cursor: null } : { id: rentalId });
+  const rentals = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).commerce.rental;
+  await rentals.find({ tenant_id: storefrontIdentity.tenantId, package_member_ids: [ids.packageMember], limit: 10 });
+  await rentals.get({ tenant_id: storefrontIdentity.tenantId, id: rentalId });
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
-    ["GET", "/v1/storefront/rentals", { package_member_ids: JSON.stringify([ids.packageMember]), limit: "10" }],
-    ["GET", `/v1/storefront/rentals/${rentalId}`, {}],
+    ["GET", `${clientBase}/rentals`, { package_member_ids: JSON.stringify([ids.packageMember]), limit: "10" }],
+    ["GET", `${clientBase}/rentals/${rentalId}`, {}],
   ]);
   for (const call of calls) assert.equal(call.headers.get("authorization"), `Bearer ${visitorToken}`);
 });
@@ -148,20 +149,20 @@ test("a buyer's rentals and a quote's rental line answer the rented machine's cu
   const gone = { ...rental, id: fulfillmentId, product_key: "retired", product: null };
   const rentalLine = { type: "rent_product", package_item_id: jobLineId, product_id: ids.product, product: machine, variant_id: ids.variant, quantity: 1, snapshot: { product_key: "milkpal", variant_sku: "GS-EQP-MILKPAL", variant_blocks: [], price: { type: "package_allocation" }, fulfillment: { type: "none" } }, money: { type: "awaiting_tax", unit_price: 0, discounts: [], waiting_for: "no_delivery" } };
   const quote = { cart_id: ids.cart, lines: [{ type: "package", line_item_id: ids.line, items: [rentalLine] }] };
-  const calls = recordFetch(context, (call) => call.path === "/v1/storefront/rentals" ? { items: [rental, gone], cursor: null } : call.path.endsWith("/quote") ? quote : rental);
-  const store = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  const listed = await store.eshop.rental.find({ package_member_ids: [ids.packageMember], limit: 10 });
+  const calls = recordFetch(context, (call) => call.path === `${clientBase}/rentals` ? { items: [rental, gone], cursor: null } : call.path.endsWith("/quote") ? quote : rental);
+  const store = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  const listed = await store.commerce.rental.find({ tenant_id: storefrontIdentity.tenantId, package_member_ids: [ids.packageMember], limit: 10 });
   assert.deepEqual(listed.items.map((item) => item.product), [machine, null]);
-  const read = await store.eshop.rental.get({ id: rentalId });
+  const read = await store.commerce.rental.get({ tenant_id: storefrontIdentity.tenantId, id: rentalId });
   assert.deepEqual(read, rental);
   assert.equal(read.product.blocks[0].value.hr, "MilkPal · Marco");
-  const quoted = await store.eshop.cart.quote({ id: ids.cart });
+  const quoted = await store.commerce.cart.quote({ tenant_id: storefrontIdentity.tenantId, id: ids.cart });
   assert.deepEqual(quoted.lines[0].items[0], rentalLine);
   assert.deepEqual(quoted.lines[0].items[0].product, machine);
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
-    ["GET", "/v1/storefront/rentals"],
-    ["GET", `/v1/storefront/rentals/${rentalId}`],
-    ["POST", `/v1/storefront/carts/${ids.cart}/quote`],
+    ["GET", `${clientBase}/rentals`],
+    ["GET", `${clientBase}/rentals/${rentalId}`],
+    ["POST", `${clientBase}/carts/${ids.cart}/quote`],
   ]);
 });
 
@@ -195,8 +196,8 @@ test("a package change's quote line states which rental continues with the units
   };
   const sent = structuredClone(quote);
   const calls = recordFetch(context, () => quote);
-  const store = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  const quoted = await store.eshop.cart.quote({ id: ids.cart });
+  const store = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  const quoted = await store.commerce.cart.quote({ tenant_id: storefrontIdentity.tenantId, id: ids.cart });
   assert.deepEqual(quoted, sent);
   const [change, join] = quoted.lines;
   assert.deepEqual(change.rental_change, rentalChange);
@@ -207,7 +208,7 @@ test("a package change's quote line states which rental continues with the units
   assert.deepEqual(change.rental_change.ending, [{ rental_id: endingRental, returned_quantity: 2 }]);
   assert.equal(join.rental_change, null);
   assert.equal("rental_change" in join, true);
-  assert.deepEqual(calls.map(({ method, path }) => [method, path]), [["POST", `/v1/storefront/carts/${ids.cart}/quote`]]);
+  assert.deepEqual(calls.map(({ method, path }) => [method, path]), [["POST", `${clientBase}/carts/${ids.cart}/quote`]]);
 });
 
 test("the tenant team reads who ended a rental, an account with its reason or Arky with its cause, and finds both with status ending while the buyer reads one ending", async (context) => {
@@ -216,17 +217,17 @@ test("the tenant team reads who ended a rental, an account with its reason or Ar
   const byMember = { ...base, status: { type: "ending_manual", requested_at: 1_700_000_100_000, actor, reason: "User ended the agreement", return_due_at: 1_700_600_000_000 } };
   const bySystem = { ...base, id: fulfillmentId, status: { type: "ending_arky", requested_at: 1_700_000_100_000, cause: { type: "member_ended" } } };
   const buyerEnding = { id: fulfillmentId, package_member_id: ids.packageMember, product_key: "milkpal", product: null, variant_sku: null, quantity: 1, units: [], status: { type: "ending", requested_at: 1_700_000_100_000, return_due_at: null }, created_at: 1_700_000_000_000, updated_at: 1_700_000_100_000 };
-  const calls = recordFetch(context, (call) => call.path.startsWith("/v1/storefront/") ? buyerEnding : { items: [byMember, bySystem], cursor: null });
-  const page = await eshop().rental.find({ tenant_id: TENANT_ID, status: "ending" });
+  const calls = recordFetch(context, (call) => call.path.startsWith("/v1/client/") ? buyerEnding : { items: [byMember, bySystem], cursor: null });
+  const page = await commerce().rental.find({ tenant_id: TENANT_ID, status: "ending" });
   assert.deepEqual(page.items.map(({ status }) => status.type), ["ending_manual", "ending_arky"]);
   assert.deepEqual(page.items[1].status.cause, { type: "member_ended" });
   assert.equal("return_due_at" in page.items[1].status, false);
   assert.equal("revision_id" in page.items[0], false);
-  const store = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  assert.deepEqual((await store.eshop.rental.get({ id: fulfillmentId })).status, { type: "ending", requested_at: 1_700_000_100_000, return_due_at: null });
+  const store = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  assert.deepEqual((await store.commerce.rental.get({ tenant_id: storefrontIdentity.tenantId, id: fulfillmentId })).status, { type: "ending", requested_at: 1_700_000_100_000, return_due_at: null });
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", `/v1/tenants/${TENANT_ID}/rentals`, { status: "ending" }],
-    ["GET", `/v1/storefront/rentals/${fulfillmentId}`, {}],
+    ["GET", `${clientBase}/rentals/${fulfillmentId}`, {}],
   ]);
 });
 
@@ -236,7 +237,7 @@ test("staff read rentals by ids with each rental's product, quantity and units, 
   const afterMember = { ...base, status: { type: "closed_manual", requested_at: 1_700_000_100_000, actor, reason: "User ended the agreement", return_due_at: null, closed_at: 1_700_000_200_000 } };
   const afterSystem = { ...base, id: fulfillmentId, quantity: 3, status: { type: "closed_arky", requested_at: 1_700_000_100_000, cause: { type: "package_changed" }, closed_at: 1_700_000_200_000 } };
   const calls = recordFetch(context, () => ({ items: [afterMember, afterSystem], cursor: null }));
-  const page = await eshop().rental.find({ tenant_id: TENANT_ID, ids: [rentalId, fulfillmentId] });
+  const page = await commerce().rental.find({ tenant_id: TENANT_ID, ids: [rentalId, fulfillmentId] });
   assert.deepEqual(page.items.map(({ status }) => [status.type, status.closed_at]), [["closed_manual", 1_700_000_200_000], ["closed_arky", 1_700_000_200_000]]);
   assert.deepEqual(page.items.map(({ product, quantity, units }) => [product, quantity, units]), [[null, 1, []], [null, 3, []]]);
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
@@ -246,11 +247,11 @@ test("staff read rentals by ids with each rental's product, quantity and units, 
 
 test("staff and buyers list a company's or a branch's rentals by its id", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
-  await eshop().rental.find({ tenant_id: TENANT_ID, company_location_id: ids.companyLocation, status: "active" });
-  const store = createStorefront(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  await store.eshop.rental.find({ company_id: ids.company, limit: 10 });
+  await commerce().rental.find({ tenant_id: TENANT_ID, company_location_id: ids.companyLocation, status: "active" });
+  const store = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  await store.commerce.rental.find({ tenant_id: storefrontIdentity.tenantId, company_id: ids.company, limit: 10 });
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", `/v1/tenants/${TENANT_ID}/rentals`, { company_location_id: ids.companyLocation, status: "active" }],
-    ["GET", "/v1/storefront/rentals", { company_id: ids.company, limit: "10" }],
+    ["GET", `${clientBase}/rentals`, { company_id: ids.company, limit: "10" }],
   ]);
 });

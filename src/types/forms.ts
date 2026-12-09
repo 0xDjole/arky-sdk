@@ -48,7 +48,9 @@ export interface FormStage {
   key: string;
 }
 
-export type FormStatus = { type: "active" } | { type: "draft" } | { type: "closed" };
+export type FormStatus = { type: "active" } | { type: "draft" } | { type: "closed" } | { type: "deleting" };
+
+export type FormEditableStatus = Exclude<FormStatus, { type: "deleting" }>;
 
 export type FormAudit = { type: "none" } | { type: "reads" } | { type: "writes" } | { type: "reads_and_writes" };
 
@@ -66,25 +68,40 @@ export interface Form {
   access: PermissionAction;
 }
 
-export type StorefrontChallenge = { type: "none" } | { type: "turnstile"; site_key: string };
+export type ClientFormChallenge = { type: "none" } | { type: "turnstile"; site_key: string };
 
-export interface StorefrontForm {
+export interface ClientForm {
   id: string;
   key: string;
   questions: FormQuestion[];
   questions_updated_at: EpochMilliseconds;
   status: FormStatus;
-  challenge: StorefrontChallenge;
+  challenge: ClientFormChallenge;
 }
 
 export type FormSubmissionSource =
   | {
-      type: "storefront";
+      type: "client";
       session_id: string;
       authentication: SessionAuthentication;
       acting: Acting;
     }
-  | { type: "manual"; actor: Actor };
+  | { type: "agent"; agent_id: string; conversation_id: string; conversation_message_id: string }
+  | { type: "tenant"; actor: Actor };
+
+export type FormSubmissionStatus =
+  | { type: "draft" }
+  | { type: "active" }
+  | { type: "final"; actor: Actor; finalized_at: EpochMilliseconds }
+  | {
+      type: "withdrawn";
+      finalized_actor: Actor;
+      finalized_at: EpochMilliseconds;
+      withdrawn_actor: Actor;
+      withdrawn_at: EpochMilliseconds;
+    };
+
+export type FormSubmissionCreateStatus = "draft" | "active" | "final";
 
 export interface FormQuestionSnapshot {
   question_id: string;
@@ -157,6 +174,8 @@ export interface FormSubmission {
   form_id: string;
   tenant_id: string;
   identity_id: string;
+  booking_resource_id: string | null;
+  status: FormSubmissionStatus;
   source: FormSubmissionSource;
   language: string;
   email_contact: EmailContact | null;
@@ -169,9 +188,11 @@ export interface FormSubmission {
   access: PermissionAction;
 }
 
-export interface StorefrontFormSubmission {
+export interface ClientFormSubmission {
   id: string;
   form_id: string;
+  booking_resource_id: string | null;
+  status: FormSubmissionStatus;
   language: string;
   answers: FormAnswer[];
   stage_id: string | null;
@@ -179,11 +200,12 @@ export interface StorefrontFormSubmission {
   updated_at: EpochMilliseconds;
 }
 
-export interface StorefrontFormSubmissionListItem extends StorefrontFormSubmission {
+export interface ClientFormSubmissionListItem extends ClientFormSubmission {
   form_key: string;
 }
 
-export interface FindStorefrontFormSubmissionsParams {
+export interface FindClientFormSubmissionsParams {
+  tenant_id: string;
   limit?: number;
   cursor?: string | null;
 }
@@ -238,7 +260,7 @@ export interface UpdateFormParams {
   key?: string;
   questions?: FormQuestion[];
   stages?: FormStage[];
-  status?: FormStatus;
+  status?: FormEditableStatus;
   audit?: FormAudit;
 }
 
@@ -253,6 +275,8 @@ export interface FindFormSubmissionsParams {
   form_id?: string;
   form_ids?: string[];
   identity_id?: string;
+  booking_resource_id?: string;
+  status?: FormSubmissionStatus["type"];
   stage?: string;
   select?: FormSubmissionSelectFilter[];
   query?: string;
@@ -277,6 +301,8 @@ export interface CreateFormSubmissionParams {
   identity_id: string;
   language: string;
   answers: FormAnswerInput[];
+  booking_resource_id?: string | null;
+  status?: FormSubmissionCreateStatus;
 }
 
 export interface DeleteFormSubmissionParams {
@@ -307,20 +333,25 @@ export interface GetFormSubmissionFileParams {
   sha256: string;
 }
 
-export interface GetStorefrontFormParams {
+export interface GetClientFormParams {
+  tenant_id: string;
   id: string;
 }
 
-export interface GetStorefrontFormByKeyParams {
+export interface GetClientFormByKeyParams {
+  tenant_id: string;
   key: string;
 }
 
 export interface SubmitFormRequest {
+  tenant_id: string;
   form_id: string;
   questions_updated_at: EpochMilliseconds;
   id: string;
   language: string;
   answers: FormAnswerInput[];
+  booking_resource_id?: string | null;
+  status?: "active" | "final";
   challenge_token?: string;
 }
 
@@ -336,8 +367,11 @@ export interface FormValuesInput {
 }
 
 export type SubmitFormParams = (FormAnswersInput | FormValuesInput) & {
+  tenant_id: string;
   id?: string;
   language: string;
+  booking_resource_id?: string | null;
+  status?: "active" | "final";
   challenge_token?: string;
 };
 
@@ -358,15 +392,18 @@ export interface KeptFormAnswersInput {
 }
 
 export type RetainFormSubmissionParams = (KeptFormAnswersInput | FormValuesInput) & {
+  tenant_id: string;
   id?: string;
   language: string;
 };
 
 export interface PendingFormSubmissionParams {
+  tenant_id: string;
   form_id: string;
 }
 
 export interface RecoverFormSubmissionParams {
+  tenant_id: string;
   form_id: string;
   challenge_token?: string;
 }

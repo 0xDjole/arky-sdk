@@ -18,16 +18,16 @@ import type {
   GetFormParams,
   GetFormSubmissionFileParams,
   GetFormSubmissionParams,
-  GetStorefrontFormByKeyParams,
-  GetStorefrontFormParams,
-  StorefrontForm,
-  StorefrontFormSubmission,
+  GetClientFormByKeyParams,
+  GetClientFormParams,
+  ClientForm,
+  ClientFormSubmission,
   SubmitFormRequest,
   UpdateFormParams,
 } from "../types/forms";
 import { FormAnswerError } from "../types/forms";
 import { requireId } from "../utils/ids";
-import { segment, tenantPath, tenantRecordPath } from "./paths";
+import { clientTenantPath, segment, tenantPath, tenantRecordPath } from "./paths";
 
 function isGiven(answer: FormAnswerInput): boolean {
   if ((answer.type === "text" || answer.type === "email")) return answer.value.trim() !== "";
@@ -144,26 +144,32 @@ export const createFormsApi = (apiConfig: ApiConfig) => {
   };
 };
 
-export const createStorefrontFormsApi = (httpClient: HttpClient) => ({
-  get(params: GetStorefrontFormParams, options?: RequestOptions): Promise<StorefrontForm> {
-    return httpClient.get<StorefrontForm>(`/v1/storefront/forms/${segment(params.id)}`, options);
+export const createClientFormsApi = (httpClient: HttpClient) => ({
+  get(params: GetClientFormParams, options?: RequestOptions): Promise<ClientForm> {
+    return httpClient.get<ClientForm>(clientTenantPath(params.tenant_id, `forms/${segment(params.id)}`), options);
   },
 
-  getByKey(params: GetStorefrontFormByKeyParams, options?: RequestOptions): Promise<StorefrontForm> {
-    return httpClient.get<StorefrontForm>(`/v1/storefront/forms/by-key/${segment(params.key)}`, options);
+  getByKey(params: GetClientFormByKeyParams, options?: RequestOptions): Promise<ClientForm> {
+    return httpClient.get<ClientForm>(clientTenantPath(params.tenant_id, `forms/by-key/${segment(params.key)}`), options);
   },
 
-  submit(params: SubmitFormRequest, options?: RequestOptions): Promise<StorefrontFormSubmission> {
+  submit(params: SubmitFormRequest, options?: RequestOptions): Promise<ClientFormSubmission> {
     requireId(params.id, "form submission");
     const body = formSubmissionBody(
       {
         id: params.id,
         questions_updated_at: params.questions_updated_at,
         language: params.language,
-        challenge_token: params.challenge_token,
+        ...(params.booking_resource_id !== undefined ? { booking_resource_id: params.booking_resource_id } : {}),
+        ...(params.status !== undefined ? { status: params.status } : {}),
+        ...(params.challenge_token !== undefined ? { challenge_token: params.challenge_token } : {}),
       },
       params.answers,
     );
-    return httpClient.post<StorefrontFormSubmission>(`/v1/storefront/forms/${segment(params.form_id)}/submissions`, body, options);
+    return httpClient.post<ClientFormSubmission>(
+      clientTenantPath(params.tenant_id, `forms/${segment(params.form_id)}/submissions`),
+      body,
+      options,
+    );
   },
 });

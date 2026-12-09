@@ -1,12 +1,12 @@
 export {
-  createStorefront,
-  getStorefrontNetworkTenant,
-  getStorefrontTenantByKey,
-  resolveStorefrontTenant,
+  createClient,
+  getClientNetworkTenant,
+  getClientTenantByKey,
+  resolveClientTenant,
   initialize,
   CheckoutFlowError,
   COMMON_ACTION_KEYS,
-  DEFAULT_STOREFRONT_API_URL,
+  DEFAULT_CLIENT_API_URL,
   SDK_VERSION,
   ScheduledResultTimeoutError,
   DurableRequestError,
@@ -54,17 +54,17 @@ export {
   simulatePayment,
 } from "./index";
 export type {
-  StorefrontClient,
-  StorefrontContext,
-  StorefrontSession,
-  StorefrontLogoutResult,
-  StorefrontOptions,
-  StorefrontIdentity,
-  StorefrontSessionStorage,
+  ArkyClient,
+  ClientContext,
+  ClientTarget,
+  ClientSession,
+  ClientLogoutResult,
+  ClientOptions,
+  ClientSessionStorage,
   AuthStateListener,
   CommonActionKey,
   AnonymousAction,
-  EnterStorefrontSignInPinParams,
+  EnterClientSignInPinParams,
   OrderFromLink,
   OrderFromLinkParams,
   DurableRequestErrorCode,
@@ -74,11 +74,11 @@ export type {
   PaymentOutcome,
   PaymentRefundView,
   PaymentSimulation,
-  RequestStorefrontSignInCodeParams,
+  RequestClientSignInCodeParams,
   SimulatePaymentOptions,
   SimulatePaymentParams,
-  StorefrontCheckoutCartRequest,
-  VerifyStorefrontSignInCodeParams,
+  ClientCheckoutCartRequest,
+  VerifyClientSignInCodeParams,
   BlockReferences,
 } from "./index";
 export type * from "./types";
@@ -102,7 +102,7 @@ export {
   FormAnswerError,
   MonriCheckoutError,
 } from "./types";
-export type * from "./storefrontStore";
+export type * from "./clientStore";
 export type { CarriedSignIn, ParentSession, SessionCarrier } from "./services/clientTypes";
 export { toE164 } from "./utils/phone";
 export type { E164Conversion, E164Refusal } from "./utils/phone";

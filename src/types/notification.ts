@@ -418,21 +418,21 @@ export type MessageRuleType =
       type: "order_booking_item_reminder_email";
       before: Duration;
       services: MessageServices;
-      desk_id: string;
+      inbox_id: string;
       email: MessageRuleEmail;
     }
   | {
       type: "order_booking_item_reminder_phone";
       before: Duration;
       services: MessageServices;
-      desk_id: string;
+      inbox_id: string;
       content: Record<string, PhoneContent>;
     }
   | {
       type: "order_booking_item_reminder_push";
       before: Duration;
       services: MessageServices;
-      desk_id: string;
+      inbox_id: string;
       app_keys: string[];
       content: Record<string, PushContent>;
     }
@@ -675,7 +675,7 @@ export type MessageRuleRefusalCode =
   | "MESSAGE_RULE.NOT_ACTIVE"
   | "MESSAGE_RULE.ORDER_CREATED_MISSING"
   | "MESSAGE_RULE.PHONE_CHANNELS_NONE"
-  | "MESSAGE_RULE.REMINDER_DESK_ELSEWHERE"
+  | "MESSAGE_RULE.REMINDER_INBOX_ELSEWHERE"
   | "MESSAGE_RULE.REMINDER_MISSING"
   | "MESSAGE_RULE.TENANT_CLOSING"
   | "MESSAGE_RULE.TYPE_CHANGED"

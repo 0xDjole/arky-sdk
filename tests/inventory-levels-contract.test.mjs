@@ -8,8 +8,8 @@ const OTHER_TENANT_ID = "5a1f8d3c-e642-4b97-8c05-9e2b7a4d1f63";
 const actionId = (index) => `3f8a2c61-${String(1000 + index)}-4e7b-9d05-2c6e8a1f4b39`;
 const levelId = "8b2e6d14-3c97-4a05-b1f8-7e4c2a9d6f30";
 
-function eshop() {
-  return createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop;
+function commerce() {
+  return createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce;
 }
 
 test("inventory levels keep combined parent filters, ordering and empty-page continuations", async (context) => {
@@ -19,10 +19,10 @@ test("inventory levels keep combined parent filters, ordering and empty-page con
   ];
   const calls = recordFetch(context, () => responses.shift());
   const query = { tenant_id: TENANT_ID, inventory_item_ids: ["component", "spare"], tenant_location_id: "warehouse", sort_field: "updated_at", sort_direction: "desc", limit: 25 };
-  const first = await eshop().inventoryLevel.find(query);
+  const first = await commerce().inventoryLevel.find(query);
   assert.deepEqual(first, { items: [], cursor: "next-projected-page" });
   assert.equal(calls.length, 1);
-  const second = await eshop().inventoryLevel.find({ ...query, cursor: first.cursor });
+  const second = await commerce().inventoryLevel.find({ ...query, cursor: first.cursor });
   assert.deepEqual(second.items[0].available, -4);
   for (const call of calls) {
     assert.equal(call.method, "GET");
@@ -40,7 +40,7 @@ test("inventory levels keep combined parent filters, ordering and empty-page con
 
 test("an inventory index failure stays an error rather than zero stock", async (context) => {
   recordFetch(context, () => errorResponse(503, "GENERAL.UNAVAILABLE", "Search unavailable"));
-  await assert.rejects(eshop().inventoryLevel.find({ tenant_id: TENANT_ID, inventory_item_ids: ["component"] }), (error) => error.statusCode === 503);
+  await assert.rejects(commerce().inventoryLevel.find({ tenant_id: TENANT_ID, inventory_item_ids: ["component"] }), (error) => error.statusCode === 503);
 });
 
 test("inventory history keeps combined filters, empty continuations and exact quantity changes", async (context) => {
@@ -48,23 +48,23 @@ test("inventory history keeps combined filters, empty continuations and exact qu
   const responses = [{ items: [], cursor: "movement-next" }, { items: [record], cursor: null }];
   const calls = recordFetch(context, () => responses.shift());
   const query = { inventory_item_id: "item", tenant_location_id: "location", inventory_unit_id: "unit", action_id: actionId(1), limit: 10, sort_field: "created_at", sort_direction: "desc" };
-  assert.deepEqual(await eshop().inventoryMovement.find({ tenant_id: TENANT_ID, ...query }), { items: [], cursor: "movement-next" });
+  assert.deepEqual(await commerce().inventoryMovement.find({ tenant_id: TENANT_ID, ...query }), { items: [], cursor: "movement-next" });
   assert.equal(calls.length, 1);
-  assert.deepEqual(await eshop().inventoryMovement.find({ tenant_id: TENANT_ID, ...query, cursor: "movement-next" }), { items: [record], cursor: null });
+  assert.deepEqual(await commerce().inventoryMovement.find({ tenant_id: TENANT_ID, ...query, cursor: "movement-next" }), { items: [record], cursor: null });
   for (const call of calls) {
     assert.equal(call.path, `/v1/tenants/${TENANT_ID}/inventory-movements`);
     assert.equal("tenant_id" in call.query, false);
     for (const [key, value] of Object.entries(query)) assert.equal(call.query[key], String(value), key);
   }
   assert.equal(calls[1].query.cursor, "movement-next");
-  assert.equal("inventoryReservation" in eshop(), false);
+  assert.equal("inventoryReservation" in commerce(), false);
 });
 
 test("stock reads keep unavailable and negative available quantities with the item's identity", async (context) => {
   const record = { id: "level", inventory_item_id: "item", tenant_location_id: "location", on_hand: 2, reserved: 5, unavailable: 1, in_inspection: 0, available: -4, item: { key: "stock-item", sku: null, tracking: { type: "tracked" } } };
   const calls = recordFetch(context, () => ({ items: [record], cursor: null }));
   const query = { tenant_id: OTHER_TENANT_ID, inventory_item_ids: ["item"], tenant_location_id: "location", limit: 5, cursor: "" };
-  assert.deepEqual(await eshop().inventoryLevel.findStock(query), { items: [record], cursor: null });
+  assert.deepEqual(await commerce().inventoryLevel.findStock(query), { items: [record], cursor: null });
   assert.equal(calls[0].path, `/v1/tenants/${OTHER_TENANT_ID}/inventory-levels/stock`);
   assert.deepEqual(calls[0].query, { inventory_item_ids: JSON.stringify(["item"]), tenant_location_id: "location", limit: "5", cursor: "" });
 });
@@ -72,7 +72,7 @@ test("stock reads keep unavailable and negative available quantities with the it
 test("stock commands carry the app-picked action id and the exact incoming stock", async (context) => {
   const record = { id: levelId, on_hand: 10, reserved: 2, unavailable: 3, in_inspection: 0, available: 5 };
   const calls = recordFetch(context, () => record);
-  const api = eshop().inventoryLevel;
+  const api = commerce().inventoryLevel;
   const cases = [
     ["setAside", "set-aside", { quantity: 3, note: "Awaiting inspection" }],
     ["makeAvailable", "make-available", { quantity: 2, note: "Inspection passed" }],
@@ -98,7 +98,7 @@ test("stock commands carry the app-picked action id and the exact incoming stock
 
 test("levels are created under an app-picked id and removed with their version", async (context) => {
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? { deleted: true } : { id: levelId });
-  const api = eshop().inventoryLevel;
+  const api = commerce().inventoryLevel;
   await api.create({ tenant_id: TENANT_ID, id: levelId, inventory_item_id: "item", tenant_location_id: "warehouse" });
   await api.get({ tenant_id: TENANT_ID, id: levelId });
   assert.deepEqual(await api.remove({ tenant_id: TENANT_ID, id: levelId, expected_updated_at: 9 }), { deleted: true });
@@ -135,8 +135,8 @@ test("a manual stock correction names the level and, for an adjustment, the coun
   const adjustmentRequest = { tenant_id: OTHER_TENANT_ID, ...adjustment };
   const before = structuredClone(request);
   const adjustmentBefore = structuredClone(adjustmentRequest);
-  await eshop().inventoryMovement.record(request);
-  await eshop().inventoryMovement.record(adjustmentRequest);
+  await commerce().inventoryMovement.record(request);
+  await commerce().inventoryMovement.record(adjustmentRequest);
   assert.deepEqual(request, before);
   assert.deepEqual(adjustmentRequest, adjustmentBefore);
   assert.deepEqual(calls.map(({ href, method, body: sent }) => ({ href, method, body: sent })), [
@@ -145,7 +145,7 @@ test("a manual stock correction names the level and, for an adjustment, the coun
   ]);
   assert.deepEqual(calls[1].body.reason, { type: "adjustment", note: "Counted", expected_count: 55 });
   for (const call of calls) assert.equal("expected_level_updated_at" in call.body, false);
-  await assert.rejects(async () => eshop().inventoryMovement.record({ ...request, action_id: "damage-report" }), TypeError);
+  await assert.rejects(async () => commerce().inventoryMovement.record({ ...request, action_id: "damage-report" }), TypeError);
   assert.equal(calls.length, 2);
 });
 
@@ -154,15 +154,15 @@ test("inventory item search sends its text and filters, and a key read is one ex
   const responses = [{ items: [], cursor: "next" }, { items: [record], cursor: null }, { id: "item", key: "steel/string" }];
   const calls = recordFetch(context, () => responses.shift());
   const query = { query: "cobalt", status: "archived", tracking: "untracked", sort_field: "updated_at", sort_direction: "asc", limit: 20 };
-  const first = await eshop().inventoryItem.find({ tenant_id: TENANT_ID, ...query });
+  const first = await commerce().inventoryItem.find({ tenant_id: TENANT_ID, ...query });
   assert.deepEqual(first, { items: [], cursor: "next" });
-  assert.deepEqual(await eshop().inventoryItem.find({ tenant_id: TENANT_ID, ...query, cursor: first.cursor }), { items: [record], cursor: null });
+  assert.deepEqual(await commerce().inventoryItem.find({ tenant_id: TENANT_ID, ...query, cursor: first.cursor }), { items: [record], cursor: null });
   for (const call of calls) {
     assert.equal(call.path, `/v1/tenants/${TENANT_ID}/inventory-items`);
     for (const [key, value] of Object.entries(query)) assert.equal(call.query[key], String(value), key);
   }
   assert.equal(calls[1].query.cursor, "next");
-  assert.deepEqual(await eshop().inventoryItem.getByKey({ tenant_id: TENANT_ID, key: "steel/string" }), { id: "item", key: "steel/string" });
+  assert.deepEqual(await commerce().inventoryItem.getByKey({ tenant_id: TENANT_ID, key: "steel/string" }), { id: "item", key: "steel/string" });
   assert.equal(calls[2].path, `/v1/tenants/${TENANT_ID}/inventory-items/by-key/steel%2Fstring`);
   assert.equal(calls[2].url.search, "");
 });
@@ -170,7 +170,7 @@ test("inventory item search sends its text and filters, and a key read is one ex
 test("an inventory item delete answers nothing after removal and when it is already gone", async (context) => {
   const itemId = "6b2d9f41-3a85-4c07-9e1d-5f8a2c0b7e36";
   const calls = recordFetch(context, () => new Response(null, { status: 204 }));
-  const api = eshop().inventoryItem;
+  const api = commerce().inventoryItem;
   assert.equal(await api.delete({ tenant_id: TENANT_ID, id: itemId, expected_updated_at: 7 }), undefined);
   assert.equal(await api.delete({ tenant_id: TENANT_ID, id: itemId, expected_updated_at: 7 }), undefined);
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
@@ -183,8 +183,8 @@ test("stock items and stock units are read by ids alone from one list request ea
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
   const itemIds = ["8c1e3a5f-7b9d-4f2a-8c4e-6a8b0d2f4a6c", "1d3f5b7a-9c2e-4a6b-9d1f-3b5d7f9a1c3e"];
   const unitIds = ["2e4a6c8b-0d1f-4b3c-8e5a-7c9e1b3d5f7a"];
-  assert.deepEqual(await eshop().inventoryItem.find({ tenant_id: TENANT_ID, ids: itemIds }), { items: [], cursor: null });
-  assert.deepEqual(await eshop().inventoryUnit.find({ tenant_id: TENANT_ID, ids: unitIds }), { items: [], cursor: null });
+  assert.deepEqual(await commerce().inventoryItem.find({ tenant_id: TENANT_ID, ids: itemIds }), { items: [], cursor: null });
+  assert.deepEqual(await commerce().inventoryUnit.find({ tenant_id: TENANT_ID, ids: unitIds }), { items: [], cursor: null });
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", `/v1/tenants/${TENANT_ID}/inventory-items`, { ids: JSON.stringify(itemIds) }],
     ["GET", `/v1/tenants/${TENANT_ID}/inventory-units`, { ids: JSON.stringify(unitIds) }],

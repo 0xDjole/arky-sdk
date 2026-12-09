@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAdmin } from "../dist/admin.js";
-import { createStorefront } from "../dist/storefront.js";
+import { createClient } from "../dist/client.js";
 import { fixedIdFactories } from "./helpers/arky-fixtures.mjs";
 
 const tenantId = "c8b7fcf9-d026-483a-a549-c6c9bab678e2";
@@ -79,9 +79,9 @@ test("suppressions are blocked and released by explicit commands with the app's 
   }
   const admin = createAdmin({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   assert.equal("emailSuppression" in admin.identities, false);
-  const storefront = createStorefront({ tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" }, { ...fixedIdFactories, apiUrl: baseUrl });
-  assert.equal("suppression" in storefront, false);
-  assert.equal("suppression" in storefront.user, false);
+  const clientObj = createClient({ ...fixedIdFactories, apiUrl: baseUrl });
+  assert.equal("suppression" in clientObj, false);
+  assert.equal("suppression" in clientObj.identity, false);
 });
 
 test("suppression reads keep their flat types, empty filtered-page cursors and millisecond precision", async (context) => {

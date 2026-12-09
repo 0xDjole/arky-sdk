@@ -1,7 +1,7 @@
 import type { EpochMilliseconds } from "./time";
 import type { ProviderEffectError } from "./common";
 import type { MonriEnvironment, StripeWebhook } from "./payment";
-import type { AssistantToolType } from "./support";
+import type { AgentToolType } from "./support";
 import type { PhoneNumberSetup } from "./phoneNumber";
 
 export type ProviderStatus = "active" | "disabled";
@@ -38,7 +38,7 @@ export interface ElevenLabsTools {
   confirm: string;
   transfer: string;
   request_callback: string;
-  optional: Partial<Record<AssistantToolType, string>>;
+  optional: Partial<Record<AgentToolType, string>>;
 }
 
 export type ElevenLabsSetup =
@@ -50,7 +50,7 @@ export interface ArkyElevenLabsTools {
   confirm: string;
   transfer: string;
   request_callback: string;
-  optional: Partial<Record<AssistantToolType, string>>;
+  optional: Partial<Record<AgentToolType, string>>;
 }
 
 export type ArkyElevenLabsSetup =
@@ -93,6 +93,8 @@ export type TenantProviderType =
   | { type: "arky_ofs_cloud" }
   | { type: "anthropic" }
   | { type: "arky_anthropic" }
+  | { type: "open_ai" }
+  | { type: "arky_open_ai" }
   | { type: "whats_app"; phone_number_id: string; callback_url: string; verify_token: string }
   | { type: "arky_whats_app" }
   | { type: "viber"; sender: string }
@@ -458,6 +460,24 @@ export interface ReplaceTurnstileKeyParams {
 }
 
 export interface ReplaceAnthropicKeyParams {
+  tenant_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  api_key: string;
+}
+
+export interface ConnectOpenAiTenantProviderParams {
+  tenant_id: string;
+  id: string;
+  api_key: string;
+}
+
+export interface ConnectArkyOpenAiTenantProviderParams {
+  tenant_id: string;
+  id: string;
+}
+
+export interface ReplaceOpenAiKeyParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;

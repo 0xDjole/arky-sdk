@@ -1,11 +1,17 @@
-import type { StorefrontApiConfig } from "../services/clientTypes";
+import type { ClientApiConfig } from "../services/clientTypes";
 import { ArkyError } from "../types/apiError";
 import type { SendPageViewParams } from "../types/pageView";
+import { requireId } from "../utils/ids";
+import { clientTenantPath } from "./paths";
 
-export const PAGE_VIEW_PATH = "/v1/storefront/page-views";
+export function clientPageViewPath(tenantId: string): string {
+  return clientTenantPath(tenantId, "page-views");
+}
 
-export const createStorefrontPageViewsApi = (apiConfig: Pick<StorefrontApiConfig, "apiUrl" | "tenantId" | "salesChannelId">) => ({
+export const createClientPageViewsApi = (apiConfig: Pick<ClientApiConfig, "apiUrl">) => ({
   send(params: SendPageViewParams): void {
+    const pathUrl = clientPageViewPath(params.tenant_id);
+    const salesChannelId = requireId(params.sales_channel_id, "sales channel");
     if (typeof params?.path !== "string" || !params.path.startsWith("/")) {
       throw new TypeError("A page view needs the page path, starting with /");
     }
@@ -16,12 +22,11 @@ export const createStorefrontPageViewsApi = (apiConfig: Pick<StorefrontApiConfig
       throw new TypeError("Page views are sent from a browser that supports navigator.sendBeacon");
     }
     const body = JSON.stringify({
-      tenant_id: apiConfig.tenantId,
-      sales_channel_id: apiConfig.salesChannelId,
+      sales_channel_id: salesChannelId,
       path: params.path,
       referrer: params.referrer || null,
     });
-    if (!navigator.sendBeacon(`${apiConfig.apiUrl}${PAGE_VIEW_PATH}`, body)) {
+    if (!navigator.sendBeacon(`${apiConfig.apiUrl}${pathUrl}`, body)) {
       throw new ArkyError("not_sent", "The browser did not queue the page view");
     }
   },

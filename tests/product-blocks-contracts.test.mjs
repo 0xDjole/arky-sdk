@@ -10,7 +10,7 @@ const taxCategory = "296b1fa0-a628-48c5-8f76-14338a2e2606";
 
 test("a product and its variants describe themselves with blocks only and send exactly the server body", async (context) => {
   const calls = recordFetch(context, (_call, index) => index === 1 ? { id: product } : { id: variant });
-  const api = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop;
+  const api = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce;
   const productBlocks = [{ id: "a3f1c6e2-7b84-4d05-9e2a-1c6b8d3f5a70", key: "size", type: "localized_text", value: { en: "Large", bs: "Veliko" } }];
   const variantBlocks = [{ id: "c8e2b4d6-1f37-4a95-8b0c-6d2e9f1a3b57", key: "grams", type: "number", value: 250 }];
   await api.product.create({ tenant_id: tenant, id: product, key: "classic", slugs: { en: "classic" }, blocks: productBlocks, categories: [] });
@@ -44,7 +44,7 @@ test("a product import sends up to a thousand app-picked rows in one call and an
     ],
   };
   const calls = recordFetch(context, () => result);
-  const api = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop;
+  const api = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce;
   assert.deepEqual(await api.product.import({ tenant_id: tenant, rows }), result);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [["POST", `/v1/tenants/${tenant}/products/import`, { rows }]]);
   await assert.rejects(async () => api.product.import({ tenant_id: tenant, rows: [{ ...rows[1], id: "seasonal" }] }), TypeError);
@@ -54,7 +54,7 @@ test("a product import sends up to a thousand app-picked rows in one call and an
 test("staff read product variants by ids in one request, and a physical variant's measure sits in its fulfillment", async (context) => {
   const physical = { type: "physical", shipping_profile_id: "1b3d5f7a-9c2e-4a6b-8d0f-2e4a6c8e0b1d", inventory_requirements: [{ inventory_item_id: "5a8d2f61-3b7e-4c09-9f14-6d2b8e0a4c73", quantity: 1 }], backorder: { type: "disallow" }, measure: { type: "counts", amount: 250 } };
   const calls = recordFetch(context, (call) => (call.method === "GET" ? { items: [{ id: variant, fulfillment: physical }], cursor: null } : { id: variant }));
-  const api = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).eshop;
+  const api = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce;
   const page = await api.productVariant.find({ tenant_id: tenant, ids: [variant] });
   assert.deepEqual(page.items[0].fulfillment.measure, { type: "counts", amount: 250 });
   const create = { id: variant, product_id: product, sku: null, position: 0, barcode: null, blocks: [], fulfillment: physical, tax_category_id: taxCategory };
