@@ -1,5 +1,5 @@
 import type { createClient, initialize } from "arky-sdk/client";
-import { ArkyApiError, CartPresentationChangedError, CheckoutFlowError, PackageJoinError } from "arky-sdk/client";
+import { ArkyApiError, CartPresentationChangedError, CheckoutFlowError, SubscriptionJoinError } from "arky-sdk/client";
 import { ArkyApiError as AdminApiError } from "arky-sdk/admin";
 import type {
   ArkyBookingCalendar,
@@ -16,7 +16,7 @@ import type {
   ArkyPlacedCheckout,
   ArkySetContactParams,
   BroadcastUnsubscribeResponse,
-  JoinFreePackageParams,
+  JoinFreeSubscriptionParams,
   JoinNewsletterParams,
   ClientPaymentMethodSetupStart,
   UnsubscribeBroadcastParams,
@@ -24,7 +24,7 @@ import type {
   ContentFields,
   EmailContact,
   ClientRecord,
-  JoinFreePackageResult,
+  JoinFreeSubscriptionResult,
   LoadedContent,
   Media,
   OrderFromLink,
@@ -48,7 +48,7 @@ type Answer<F extends (...args: never[]) => unknown> = Awaited<ReturnType<F>>;
 const apiError = new ArkyApiError({ message: "Refused", code: "GENERAL.CONFLICT", statusCode: 409 });
 const sameClass: AdminApiError = apiError;
 const flowError = new CheckoutFlowError("refused", "Refused", apiError);
-const joinError = new PackageJoinError("not_free", "Not free");
+const joinError = new SubscriptionJoinError("not_free", "Not free");
 
 export type ClientFlowContracts = [
   Assert<Equal<typeof sameClass.code, string>>,
@@ -59,7 +59,7 @@ export type ClientFlowContracts = [
   Assert<Equal<CartPresentationChangedError extends ArkyApiError ? true : false, true>>,
   Assert<Equal<typeof flowError.code, ArkyCheckoutErrorCode>>,
   Assert<Equal<NonNullable<ArkyCheckoutState["error"]>["code"], ArkyCheckoutErrorCode>>,
-  Assert<Equal<typeof joinError.code, "sign_in_required" | "email_mismatch" | "not_free" | "sign_up_used" | "sign_up_expired">>,
+  Assert<Equal<typeof joinError.code, "sign_in_required" | "email_mismatch" | "cannot_join_from_site" | "not_free" | "sign_up_expired">>,
   Assert<OptionalField<RequestOptions, "locale">>,
   Assert<OptionalField<RequestOptions, "market">>,
   Assert<OptionalField<Parameters<Client["content"]["record"]["create"]>[0], "id">>,
@@ -73,10 +73,10 @@ export type ClientFlowContracts = [
   Assert<Equal<ArkyPlacedCheckout["payment_method_id"], string | null>>,
   Assert<Equal<ArkyPlacedCheckout["payment_method_setup"], ClientPaymentMethodSetupStart | null>>,
   Assert<RequiredField<ArkyPlacedCheckout, "payment_method_setup">>,
-  Assert<RequiredField<JoinFreePackageParams, "language">>,
-  Assert<Equal<JoinFreePackageParams["language"], string>>,
+  Assert<RequiredField<JoinFreeSubscriptionParams, "language">>,
+  Assert<Equal<JoinFreeSubscriptionParams["language"], string>>,
   Assert<RequiredField<JoinNewsletterParams, "language">>,
-  Assert<Equal<Parameters<Tenant["commerce"]["package"]["joinFree"]>[0], JoinFreePackageParams>>,
+  Assert<Equal<Parameters<Tenant["commerce"]["subscription"]["joinFree"]>[0], JoinFreeSubscriptionParams>>,
   Assert<Equal<Parameters<Tenant["newsletter"]["join"]>[0], JoinNewsletterParams>>,
   Assert<Equal<keyof Client["broadcast"], "unsubscribe">>,
   Assert<Equal<Parameters<Client["broadcast"]["unsubscribe"]>[0], UnsubscribeBroadcastParams>>,
@@ -90,10 +90,10 @@ export type ClientFlowContracts = [
   Assert<Missing<Tenant["content"]["record"], "getBySlug">>,
   Assert<Equal<Answer<Client["commerce"]["order"]["fromLink"]>, OrderFromLink>>,
   Assert<Equal<ReturnType<Client["commerce"]["order"]["retainedToken"]>, string | null>>,
-  Assert<Equal<Answer<Client["commerce"]["package"]["joinFree"]>, JoinFreePackageResult>>,
+  Assert<Equal<Answer<Client["commerce"]["subscription"]["joinFree"]>, JoinFreeSubscriptionResult>>,
   Assert<Equal<Answer<Tenant["newsletter"]["requestCode"]>, RequestNewsletterCodeResult>>,
   Assert<Missing<Client["newsletter"], "sendCode">>,
-  Assert<Equal<Answer<Client["newsletter"]["join"]>, JoinFreePackageResult>>,
+  Assert<Equal<Answer<Client["newsletter"]["join"]>, JoinFreeSubscriptionResult>>,
   Assert<Equal<Awaited<ReturnType<Tenant["newsletter"]["requestCode"]>>, Awaited<ReturnType<Client["newsletter"]["requestCode"]>>>>,
   Assert<Equal<Answer<Tenant["content"]["load"]>, LoadedContent<ClientCollection> | LoadedContent<ClientRecord>>>,
   Assert<Equal<Answer<Tenant["content"]["loadRecords"]>, PaginatedResponse<LoadedContent<ClientRecord>>>>,

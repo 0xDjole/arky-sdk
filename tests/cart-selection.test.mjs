@@ -41,7 +41,7 @@ function carts(initial = []) {
     records,
     respond(call) {
       if (call.method === "POST" && call.path === `${clientBase}/carts`) {
-        const cart = cartRecord({ id: call.body.id, buyer: call.body.buyer, package_id: call.body.package_id });
+        const cart = cartRecord({ id: call.body.id, buyer: call.body.buyer });
         records.set(cart.id, cart);
         return created(cart);
       }
@@ -58,17 +58,17 @@ test("creation selects the app's cart and a reload reads the same cart with its 
   const storage = visitorStorage();
   const store = carts();
   const calls = recordFetch(context, (call) => store.respond(call));
-  const result = await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer, package_id: ids.package });
+  const result = await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
   assert.equal(result.type, "created");
   assert.deepEqual(calls[0].query, { sales_channel_id: ids.channel, market_id: ids.market });
-  assert.deepEqual(calls[0].body, { id: ids.cart, buyer: userBuyer, package_id: ids.package, market_id: ids.market });
+  assert.deepEqual(calls[0].body, { id: ids.cart, buyer: userBuyer, market_id: ids.market });
   const [selectionKey] = storage.keys(selectionPrefix);
-  assert.ok(selectionKey.endsWith(`:${ids.user}:${ids.market}:identity:${ids.package}`));
+  assert.ok(selectionKey.endsWith(`:${ids.user}:${ids.market}:identity`));
   assert.equal(selectionKey.includes("[object Object]"), false);
   assert.deepEqual(JSON.parse(storage.getItem(selectionKey)), { version: 3, id: ids.cart });
   assert.deepEqual(storage.keys(tokenPrefix).map((key) => storage.getItem(key)), [`recovery-${ids.cart}`]);
   assert.equal(storage.getItem(selectionKey).includes("recovery"), false);
-  const reloaded = await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package });
+  const reloaded = await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer });
   assert.deepEqual(reloaded, store.records.get(ids.cart));
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [
     ["POST", `${clientBase}/carts`],
@@ -80,8 +80,8 @@ test("creation selects the app's cart and a reload reads the same cart with its 
 
 test("current without a selection answers null and never creates a cart", async (context) => {
   const calls = recordFetch(context, () => { throw new Error("no request expected"); });
-  assert.equal(await client(visitorStorage()).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package }), null);
-  await assert.rejects(client(visitorStorage()).commerce.cart.getCurrent({ tenant_id: ids.tenant, sales_channel_id: ids.channel }), /package/);
+  assert.equal(await client(visitorStorage()).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }), null);
+  assert.equal(await client(visitorStorage()).commerce.cart.getCurrent({ tenant_id: ids.tenant, sales_channel_id: ids.channel }), null);
   assert.equal(calls.length, 0);
 });
 
@@ -93,12 +93,12 @@ for (const status of [403, 404]) {
     const calls = recordFetch(context, (call) => gone && call.method === "GET"
       ? Response.json({ message: "Cart unavailable", status_code: status }, { status })
       : store.respond(call));
-    await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer, package_id: ids.package });
+    await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
     gone = true;
-    assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package }), null);
+    assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }), null);
     assert.deepEqual(storage.keys(selectionPrefix), []);
     assert.deepEqual(storage.keys(tokenPrefix), []);
-    assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package }), null);
+    assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }), null);
     assert.equal(calls.filter((call) => call.method === "GET").length, 1);
     assert.equal(calls.filter((call) => call.method === "POST").length, 1);
   });
@@ -111,44 +111,43 @@ test("a selected cart that answers 503 throws and keeps the selection and its to
   const calls = recordFetch(context, (call) => failing && call.method === "GET"
     ? Response.json({ message: "Unavailable", status_code: 503 }, { status: 503 })
     : store.respond(call));
-  await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer, package_id: ids.package });
+  await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
   const kept = [...storage.values].filter(([key]) => key.startsWith("arky:"));
   failing = true;
-  await assert.rejects(client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package }), (error) => error.statusCode === 503);
+  await assert.rejects(client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }), (error) => error.statusCode === 503);
   assert.deepEqual([...storage.values].filter(([key]) => key.startsWith("arky:")), kept);
   failing = false;
-  assert.equal((await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package })).id, ids.cart);
+  assert.equal((await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer })).id, ids.cart);
   assert.equal(calls.filter((call) => call.method === "POST").length, 1);
 });
 
-test("each company location, the company, the location choice, the user buyer and each package keep their own selected cart through reload", async (context) => {
+test("each company location, the company, the location choice and the user buyer keep their own selected cart through reload", async (context) => {
   const storage = visitorStorage();
   const store = carts();
   const calls = recordFetch(context, (call) => store.respond(call));
   const choices = [
-    [ids.cart, { ...scopeBase, buyer: locationA, package_id: ids.package }],
-    [ids.otherCart, { ...scopeBase, buyer: locationB, package_id: ids.package }],
-    [ids.thirdCart, { ...scopeBase, buyer: userBuyer, package_id: ids.package }],
-    [ids.order, { ...scopeBase, buyer: userBuyer, package_id: ids.otherPackage }],
-    [ids.otherOrder, { ...scopeBase, buyer: companyBuyer, package_id: ids.package }],
-    [ids.payment, { ...scopeBase, buyer: locationChoice, package_id: ids.package }],
+    [ids.cart, { ...scopeBase, buyer: locationA }],
+    [ids.otherCart, { ...scopeBase, buyer: locationB }],
+    [ids.thirdCart, { ...scopeBase, buyer: userBuyer }],
+    [ids.otherOrder, { ...scopeBase, buyer: companyBuyer }],
+    [ids.payment, { ...scopeBase, buyer: locationChoice }],
   ];
   for (const [id, params] of choices) await client(storage).commerce.cart.create({ id, ...params });
   for (const [id, params] of choices) assert.equal((await client(storage).commerce.cart.getCurrent(params)).id, id);
   assert.deepEqual(calls.filter((call) => call.method === "POST").map((call) => call.body.buyer), choices.map(([, params]) => params.buyer));
-  assert.equal(storage.keys(selectionPrefix).length, 6);
-  assert.equal(storage.keys(tokenPrefix).length, 6);
+  assert.equal(storage.keys(selectionPrefix).length, 5);
+  assert.equal(storage.keys(tokenPrefix).length, 5);
 });
 
 test("the selection belongs to the market and the tenant and sales channel it was made in", async (context) => {
   const storage = visitorStorage();
   const store = carts();
   const calls = recordFetch(context, (call) => store.respond(call));
-  await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer, package_id: ids.package });
-  assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, market_id: ids.otherTenant, buyer: userBuyer, package_id: ids.package }), null);
-  assert.equal(await client(storage).commerce.cart.getCurrent({ tenant_id: otherStorefrontIdentity.tenantId, sales_channel_id: otherStorefrontIdentity.salesChannelId, market_id: ids.market, buyer: userBuyer, package_id: ids.package }), null);
+  await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
+  assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, market_id: ids.otherTenant, buyer: userBuyer }), null);
+  assert.equal(await client(storage).commerce.cart.getCurrent({ tenant_id: otherStorefrontIdentity.tenantId, sales_channel_id: otherStorefrontIdentity.salesChannelId, market_id: ids.market, buyer: userBuyer }), null);
   assert.equal(calls.length, 1);
-  assert.equal((await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package })).id, ids.cart);
+  assert.equal((await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer })).id, ids.cart);
   for (const call of calls) assert.equal(call.headers.has("x-arky-sales-channel-id"), false);
 });
 
@@ -157,63 +156,61 @@ test("a location-choice cart stays selected after its buyer picks a location, an
   const store = carts();
   recordFetch(context, (call) => store.respond(call));
   for (const otherBuyer of [{ ...locationChoice, company_id: otherCompanyId }, companyBuyer]) {
-    await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: locationChoice, package_id: ids.package });
+    await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: locationChoice });
     store.records.set(ids.cart, { ...store.records.get(ids.cart), buyer: locationA });
-    assert.deepEqual((await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: locationChoice, package_id: ids.package })).buyer, locationA);
-    assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: locationA, package_id: ids.package }), null);
+    assert.deepEqual((await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: locationChoice })).buyer, locationA);
+    assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: locationA }), null);
     store.records.set(ids.cart, { ...store.records.get(ids.cart), buyer: otherBuyer });
-    await assert.rejects(client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: locationChoice, package_id: ids.package }), CartError);
+    await assert.rejects(client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: locationChoice }), CartError);
     assert.deepEqual(storage.keys(selectionPrefix), []);
-    assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: locationChoice, package_id: ids.package }), null);
+    assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: locationChoice }), null);
   }
 });
 
-test("a selected cart whose buyer or package changed is refused once and its selection is released", async (context) => {
+test("a selected cart whose buyer changed is refused once and its selection is released", async (context) => {
   const storage = visitorStorage();
   const store = carts();
   const calls = recordFetch(context, (call) => store.respond(call));
   for (const [changed, refusal] of [
     [{ buyer: locationB }, CartError],
     [{ buyer: { type: "company", company_id: ids.company, purchase_order: { type: "none" } } }, CartError],
-    [{ package_id: ids.package }, /different package/],
   ]) {
-    await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: locationA, package_id: ids.otherPackage });
+    await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: locationA });
     store.records.set(ids.cart, { ...store.records.get(ids.cart), ...changed });
-    await assert.rejects(client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: locationA, package_id: ids.otherPackage }), refusal);
+    await assert.rejects(client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: locationA }), refusal);
     assert.deepEqual(storage.keys(selectionPrefix), []);
     assert.deepEqual(storage.keys(tokenPrefix), []);
-    assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: locationA, package_id: ids.otherPackage }), null);
+    assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: locationA }), null);
   }
-  assert.equal(calls.filter((call) => call.method === "POST").length, 3);
+  assert.equal(calls.filter((call) => call.method === "POST").length, 2);
 });
 
 test("a_cart_of_another_market_is_released", async (context) => {
   const storage = visitorStorage();
   const store = carts();
   const calls = recordFetch(context, (call) => store.respond(call));
-  await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer, package_id: ids.package });
+  await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
   store.records.set(ids.cart, { ...store.records.get(ids.cart), market_id: ids.otherTenant });
-  assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package }), null);
+  assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }), null);
   assert.deepEqual(storage.keys(selectionPrefix), []);
   assert.deepEqual(storage.keys(tokenPrefix), []);
-  assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package }), null);
+  assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }), null);
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [
     ["POST", `${clientBase}/carts`],
     ["GET", `${clientBase}/carts/${ids.cart}`],
   ]);
 });
 
-test("a created cart for another user, buyer or package, or with another id, is never selected", async (context) => {
+test("a created cart for another user or buyer, or with another id, is never selected", async (context) => {
   for (const [answer, message] of [
     [cartRecord({ identity_id: ids.otherUser }), /does not belong/],
     [cartRecord({ buyer: locationA }), /does not belong/],
     [cartRecord({ buyer: companyBuyer }), /does not belong/],
-    [cartRecord({ package_id: ids.otherPackage }), /different package/],
     [cartRecord({ id: ids.otherCart }), /returned a different cart/],
   ]) {
     const storage = visitorStorage();
     recordFetch(context, () => created(answer));
-    await assert.rejects(client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer, package_id: ids.package }), message);
+    await assert.rejects(client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer }), message);
     assert.deepEqual(storage.keys(selectionPrefix), []);
     assert.deepEqual(storage.keys(tokenPrefix), []);
   }
@@ -228,9 +225,9 @@ for (const status of [
     const storage = visitorStorage();
     const store = carts();
     const calls = recordFetch(context, (call) => store.respond(call));
-    await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer, package_id: ids.package });
+    await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
     store.records.set(ids.cart, { ...store.records.get(ids.cart), status });
-    assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package }), null);
+    assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }), null);
     assert.deepEqual(storage.keys(selectionPrefix), []);
     assert.deepEqual(storage.keys(tokenPrefix), []);
     assert.equal(calls.filter((call) => call.method === "POST").length, 1);
@@ -242,9 +239,9 @@ for (const status of [{ type: "active" }, { type: "abandoned" }]) {
     const storage = visitorStorage();
     const store = carts();
     recordFetch(context, (call) => store.respond(call));
-    await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer, package_id: ids.package });
+    await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
     store.records.set(ids.cart, { ...store.records.get(ids.cart), status });
-    assert.deepEqual((await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package })).status, status);
+    assert.deepEqual((await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer })).status, status);
     assert.equal(storage.keys(selectionPrefix).length, 1);
   });
 }
@@ -255,18 +252,18 @@ test("the user's own merged cart is followed to its target of the same user, and
   const calls = recordFetch(context, (call) => call.path.endsWith(ids.thirdCart)
     ? Response.json({ message: "Not this user's cart", status_code: 403 }, { status: 403 })
     : store.respond(call));
-  await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer, package_id: ids.package });
+  await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
   store.records.set(ids.cart, { ...store.records.get(ids.cart), status: { type: "merged", target_cart_id: ids.otherCart } });
   store.records.set(ids.otherCart, cartRecord({ id: ids.otherCart }));
-  assert.equal((await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package })).id, ids.otherCart);
+  assert.equal((await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer })).id, ids.otherCart);
   assert.deepEqual(storage.keys(selectionPrefix).map((key) => JSON.parse(storage.getItem(key)).id), [ids.otherCart]);
   assert.deepEqual(storage.keys(tokenPrefix), []);
   const reads = calls.length;
-  assert.equal((await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package })).id, ids.otherCart);
+  assert.equal((await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer })).id, ids.otherCart);
   assert.deepEqual(calls.slice(reads).map((call) => call.path), [`${clientBase}/carts/${ids.otherCart}`]);
 
   store.records.set(ids.otherCart, { ...store.records.get(ids.otherCart), status: { type: "merged", target_cart_id: ids.thirdCart } });
-  assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package }), null);
+  assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }), null);
   assert.deepEqual(storage.keys(selectionPrefix), []);
 });
 
@@ -274,11 +271,11 @@ test("corrupt selected state reads as no selection without a network call", asyn
   const storage = visitorStorage();
   const store = carts();
   const calls = recordFetch(context, (call) => store.respond(call));
-  await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer, package_id: ids.package });
+  await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
   const [key] = storage.keys(selectionPrefix);
   for (const value of ['{"version":1}', '{"version":3,"id":"cart-1"}', "not json"]) {
     storage.setItem(key, value);
-    assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package }), null);
+    assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }), null);
   }
   assert.equal(calls.length, 1);
 });
@@ -287,11 +284,11 @@ test("explicit creation selects a new empty cart without changing the previous c
   const storage = visitorStorage();
   const store = carts();
   const calls = recordFetch(context, (call) => store.respond(call));
-  await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer, package_id: ids.package });
-  const second = await client(storage).commerce.cart.create({ ...scopeBase, id: ids.otherCart, buyer: userBuyer, package_id: ids.package });
+  await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
+  const second = await client(storage).commerce.cart.create({ ...scopeBase, id: ids.otherCart, buyer: userBuyer });
   assert.equal(second.cart.id, ids.otherCart);
   assert.equal(second.recovery_token, `recovery-${ids.otherCart}`);
-  assert.equal((await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package })).id, ids.otherCart);
+  assert.equal((await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer })).id, ids.otherCart);
   assert.equal(calls.filter((call) => call.method === "POST").length, 2);
   assert.ok(calls.every((call) => ["GET", "POST"].includes(call.method)));
 });
@@ -301,11 +298,11 @@ test("forget drops the selection and its token without a request", async (contex
   const store = carts();
   const calls = recordFetch(context, (call) => store.respond(call));
   const arky = client(storage);
-  await arky.commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer, package_id: ids.package });
-  arky.commerce.cart.forget({ ...scopeBase, buyer: userBuyer, package_id: ids.package });
+  await arky.commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
+  arky.commerce.cart.forget({ ...scopeBase, buyer: userBuyer });
   assert.deepEqual(storage.keys(selectionPrefix), []);
   assert.deepEqual(storage.keys(tokenPrefix), []);
-  assert.equal(await arky.commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package }), null);
+  assert.equal(await arky.commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }), null);
   assert.equal(calls.length, 1);
 });
 
@@ -313,12 +310,12 @@ test("caller-supplied query params and cart credentials never reach the URL and 
   const storage = visitorStorage();
   const store = carts();
   const calls = recordFetch(context, (call) => store.respond(call));
-  await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer, package_id: ids.package });
+  await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
   const options = {
     params: { token: "secret-a", cart_token: "secret-b", Token: "secret-c", include: "summary" },
     headers: { "X-Arky-Cart-Token": "caller-cannot-override", "x-arky-cart-token": "caller-cannot-override" },
   };
-  await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package }, options);
+  await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }, options);
   await client(storage).commerce.cart.get({ tenant_id: ids.tenant, id: ids.cart }, options);
   for (const call of calls.slice(1)) {
     assert.equal(call.path, `${clientBase}/carts/${ids.cart}`);
@@ -345,30 +342,27 @@ test("a failed selection save throws and the retry under the same id selects the
     if (key.startsWith("arky:")) throw new Error("storage full");
     write(key, value);
   };
-  await assert.rejects(client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer, package_id: ids.package }), /selection could not be saved; retry with the same cart id/);
+  await assert.rejects(client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer }), /selection could not be saved; retry with the same cart id/);
   storage.setItem = write;
-  const retried = await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer, package_id: ids.package });
+  const retried = await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
   assert.equal(retried.type, "existing");
   assert.deepEqual(calls.filter((call) => call.method === "POST").map((call) => call.body.id), [ids.cart, ids.cart]);
-  assert.equal((await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package })).id, ids.cart);
+  assert.equal((await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer })).id, ids.cart);
 });
 
 test("cart ids are the app's: creation and reorder refuse a missing or non-canonical id before any request", async (context) => {
   const calls = recordFetch(context, () => { throw new Error("no request expected"); });
   const arky = client(visitorStorage());
   for (const id of [undefined, "", "cart-1", ids.cart.toUpperCase()]) {
-    await assert.rejects(async () => arky.commerce.cart.create({ ...scopeBase, id, buyer: userBuyer, package_id: ids.package }), TypeError);
-    await assert.rejects(async () => arky.commerce.cart.reorder({ ...scopeBase, id, order_id: ids.order, buyer: userBuyer, package_id: ids.package }), TypeError);
-  }
-  for (const package_id of [undefined, "", "public", ids.package.toUpperCase()]) {
-    await assert.rejects(async () => arky.commerce.cart.reorder({ ...scopeBase, id: ids.otherCart, order_id: ids.order, buyer: userBuyer, package_id }), /package id/);
+    await assert.rejects(async () => arky.commerce.cart.create({ ...scopeBase, id, buyer: userBuyer }), TypeError);
+    await assert.rejects(async () => arky.commerce.cart.reorder({ ...scopeBase, id, order_id: ids.order, buyer: userBuyer }), TypeError);
   }
   assert.equal(calls.length, 0);
 });
 
 test("a visitor who signs in as an existing user lands on the cart the server merged their guest cart into", async (context) => {
   const storage = visitorStorage(ids.user, ids.session);
-  const guestLine = { type: "product", id: ids.line, variant_id: ids.variant, quantity: 1, form_submission_id: null, price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price } };
+  const guestLine = { type: "product", id: ids.line, variant_id: ids.variant, quantity: 1, record_id: null, price: { price_id: ids.price } };
   const store = carts();
   const target = cartRecord({ id: ids.otherCart, identity_id: ids.otherUser, line_items: [guestLine] });
   const calls = recordFetch(context, (call) => {
@@ -388,8 +382,8 @@ test("a visitor who signs in as an existing user lands on the cart the server me
     return store.respond(call);
   });
   const arky = client(storage);
-  await arky.commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer, package_id: ids.package });
-  await arky.commerce.cart.addProduct({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, product: { id: ids.line, variant_id: ids.variant, quantity: 1, price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price } } });
+  await arky.commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
+  await arky.commerce.cart.addProduct({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, product: { id: ids.line, variant_id: ids.variant, quantity: 1, price: { price_id: ids.price } } });
   await arky.identity.requestCode({ tenant_id: ids.tenant, channel: { type: "email", email: "buyer@example.test", language: "en" } });
   await arky.identity.verify({ tenant_id: ids.tenant, code: "123456" });
   assert.equal(arky.session.identity_id, ids.otherUser);
@@ -399,7 +393,7 @@ test("a visitor who signs in as an existing user lands on the cart the server me
   assert.deepEqual(JSON.parse(storage.getItem(signInLinks[0])), { version: 1, from_identity_id: ids.user });
 
   const before = calls.length;
-  const landed = await arky.commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package });
+  const landed = await arky.commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer });
   assert.deepEqual(landed, target);
   assert.deepEqual(calls.slice(before).map((call) => [call.method, call.path, call.headers.get("x-arky-cart-token")]), [
     ["GET", `${clientBase}/carts/${ids.cart}`, `recovery-${ids.cart}`],
@@ -412,13 +406,13 @@ test("a visitor who signs in as an existing user lands on the cart the server me
   assert.deepEqual(storage.keys(tokenPrefix), []);
 
   const again = calls.length;
-  assert.deepEqual(await arky.commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package }), target);
+  assert.deepEqual(await arky.commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }), target);
   assert.deepEqual(calls.slice(again).map((call) => call.path), [`${clientBase}/carts/${ids.otherCart}`]);
 
   await arky.identity.logout();
   assert.equal(arky.session, null);
   const afterLogout = calls.length;
-  assert.equal(await arky.commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package }), null);
+  assert.equal(await arky.commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }), null);
   assert.deepEqual(calls.slice(afterLogout).map((call) => call.path), []);
 });
 
@@ -441,12 +435,12 @@ test("an explicit new cart after sign-in is kept instead of being replaced by a 
     return store.respond(call);
   });
   const arky = client(storage);
-  await arky.commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer, package_id: ids.package });
+  await arky.commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
   await arky.identity.requestCode({ tenant_id: ids.tenant, channel: { type: "email", email: "buyer@example.test", language: "en" } });
   await arky.identity.verify({ tenant_id: ids.tenant, code: "123456" });
-  await arky.commerce.cart.create({ ...scopeBase, id: ids.thirdCart, buyer: userBuyer, package_id: ids.package });
+  await arky.commerce.cart.create({ ...scopeBase, id: ids.thirdCart, buyer: userBuyer });
   const before = calls.length;
-  assert.equal((await arky.commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package })).id, ids.thirdCart);
+  assert.equal((await arky.commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer })).id, ids.thirdCart);
   assert.deepEqual(calls.slice(before).map((call) => call.path), [`${clientBase}/carts/${ids.thirdCart}`]);
   assert.deepEqual(storage.keys(selectionPrefix).map((key) => JSON.parse(storage.getItem(key)).id), [ids.thirdCart]);
 });
@@ -465,44 +459,43 @@ test("a merged guest cart is never followed into a cart the signed-in user does 
     return store.respond(call);
   });
   const arky = client(storage);
-  await arky.commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer, package_id: ids.package });
+  await arky.commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
   await arky.identity.requestCode({ tenant_id: ids.tenant, channel: { type: "email", email: "buyer@example.test", language: "en" } });
   await arky.identity.verify({ tenant_id: ids.tenant, code: "123456" });
-  assert.equal(await arky.commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package }), null);
+  assert.equal(await arky.commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }), null);
   assert.deepEqual(storage.keys(selectionPrefix), []);
   assert.deepEqual(storage.keys(tokenPrefix), []);
 });
 
-test("a reordered cart is built in the package the reorder names, becomes its selection and survives a reload", async (context) => {
+test("a reordered cart becomes its selection and survives a reload", async (context) => {
   const storage = visitorStorage();
-  const reordered = cartRecord({ id: ids.otherCart, package_id: ids.otherPackage, origin: { type: "reorder", session_id: ids.session, order_id: ids.order } });
+  const reordered = cartRecord({ id: ids.otherCart, origin: { type: "reorder", session_id: ids.session, order_id: ids.order } });
   const leftOut = [{ order_line_item_id: ids.line, variant_id: ids.variant, quantity: 1 }];
   const calls = recordFetch(context, (call) => {
     if (call.path === `${clientBase}/carts/reorder`) return { cart: created(reordered, "reorder-token"), left_out: leftOut };
     return reordered;
   });
-  const answer = await client(storage).commerce.cart.reorder({ ...scopeBase, id: ids.otherCart, order_id: ids.order, buyer: userBuyer, package_id: ids.otherPackage });
+  const answer = await client(storage).commerce.cart.reorder({ ...scopeBase, id: ids.otherCart, order_id: ids.order, buyer: userBuyer });
   assert.deepEqual(answer, { cart: created(reordered, "reorder-token"), left_out: leftOut });
   assert.deepEqual(calls[0].query, { sales_channel_id: ids.channel, market_id: ids.market });
-  assert.deepEqual(calls[0].body, { id: ids.otherCart, order_id: ids.order, buyer: userBuyer, package_id: ids.otherPackage, market_id: ids.market });
+  assert.deepEqual(calls[0].body, { id: ids.otherCart, order_id: ids.order, buyer: userBuyer, market_id: ids.market });
   const [key] = storage.keys(selectionPrefix);
-  assert.ok(key.endsWith(`:identity:${ids.otherPackage}`));
-  const reloaded = await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.otherPackage });
+  assert.ok(key.endsWith(`:${ids.market}:identity`));
+  const reloaded = await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer });
   assert.equal(reloaded.id, ids.otherCart);
   assert.equal(calls[1].headers.get("x-arky-cart-token"), "reorder-token");
-  assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.package }), null);
+  assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: locationA }), null);
 });
 
-test("a reorder that answers another cart, another user's cart or a cart in another package is never selected", async (context) => {
+test("a reorder that answers another cart or another user's cart is never selected", async (context) => {
   for (const [cart, message] of [
     [cartRecord({ id: ids.thirdCart }), /reorder returned a different cart/],
     [cartRecord({ id: ids.otherCart, identity_id: ids.otherUser }), /does not belong/],
-    [cartRecord({ id: ids.otherCart, package_id: ids.otherPackage }), /different package/],
     [cartRecord({ id: ids.otherCart, market_id: ids.tenant }), /different market/],
   ]) {
     const storage = visitorStorage();
     recordFetch(context, () => ({ cart: created(cart), left_out: [] }));
-    await assert.rejects(client(storage).commerce.cart.reorder({ ...scopeBase, id: ids.otherCart, order_id: ids.order, buyer: userBuyer, package_id: ids.package }), message);
+    await assert.rejects(client(storage).commerce.cart.reorder({ ...scopeBase, id: ids.otherCart, order_id: ids.order, buyer: userBuyer }), message);
     assert.deepEqual(storage.keys(selectionPrefix), []);
     assert.deepEqual(storage.keys(tokenPrefix), []);
   }
@@ -511,8 +504,8 @@ test("a reorder that answers another cart, another user's cart or a cart in anot
 test("selection needs request-local storage: a server-side client cannot create or reorder, and with no session reads no selection", async (context) => {
   const calls = recordFetch(context, () => { throw new Error("no request expected"); });
   const serverSide = createClient({ ...fixedIdFactories, apiUrl });
-  await assert.rejects(serverSide.commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer, package_id: ids.package }), /request-local sessionStorage/);
-  await assert.rejects(serverSide.commerce.cart.reorder({ ...scopeBase, id: ids.cart, order_id: ids.order, buyer: userBuyer, package_id: ids.package }), /request-local sessionStorage/);
-  assert.equal(await serverSide.commerce.cart.getCurrent({ ...scopeBase, package_id: ids.package }), null);
+  await assert.rejects(serverSide.commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer }), /request-local sessionStorage/);
+  await assert.rejects(serverSide.commerce.cart.reorder({ ...scopeBase, id: ids.cart, order_id: ids.order, buyer: userBuyer }), /request-local sessionStorage/);
+  assert.equal(await serverSide.commerce.cart.getCurrent({ ...scopeBase }), null);
   assert.equal(calls.length, 0);
 });

@@ -404,9 +404,9 @@ test("a switch line whose change Arky refuses, or a cart none of its payment opt
   const checkout = arky.commerce.checkoutFlow({ buyer: user, package_id: ids.package });
   checkout.cart.cart.set(cartRecord({ line_items: [line] }));
   checkout.setContact({ contact_email: ana });
-  const refused = { type: "package_change_refused", line_item_id: ids.line, code: "PACKAGE_MEMBER.HIGHER_PRICE" };
+  const refused = { type: "subscription_change_refused", line_item_id: ids.line, code: "SUBSCRIPTION.HIGHER_PRICE" };
   const unpayable = { type: "payment_unavailable", code: "CART.CARD_REQUIRED" };
-  const deliveryRequired = { type: "package_delivery_required", line_item_id: ids.line, package_item_id: ids.packageItem };
+  const deliveryRequired = { type: "subscription_delivery_required", line_item_id: ids.line, entitlement_id: ids.role };
   const shippingRequired = { type: "shipping_required", delivery_group_id: ids.otherCart };
   for (const blocker of [refused, unpayable]) {
     checkout.cart.quote_result.set(quoteRecord({ ready: false, blockers: [blocker] }));
@@ -504,9 +504,9 @@ test("the flow keeps its checkout in its own cart scope, so the client's shared 
   await assert.rejects(checkout.place(), (error) => error instanceof CheckoutFlowError && error.code === "interrupted");
   const shared = `arky:cart-checkout:v6:${encodeURIComponent(`client:${apiUrl}:${storefrontIdentity.tenantId}:${ids.user}`)}`;
   assert.equal(storage.getItem(shared), null);
-  assert.ok(storage.getItem(`${shared}:${encodeURIComponent(`identity|${ids.package}|${ids.market}`)}`));
+  assert.ok(storage.getItem(`${shared}:${encodeURIComponent(`identity|${ids.market}`)}`));
   assert.equal(await arky.client.commerce.cart.pendingCheckout({ tenant_id: storefrontIdentity.tenantId }), null);
-  assert.equal((await arky.client.commerce.cart.pendingCheckout({ tenant_id: storefrontIdentity.tenantId, market_id: ids.market, scope: { buyer: user, package_id: ids.package } })).order_id, ids.order);
+  assert.equal((await arky.client.commerce.cart.pendingCheckout({ tenant_id: storefrontIdentity.tenantId, market_id: ids.market, scope: { buyer: user } })).order_id, ids.order);
   assert.equal((await checkout.recover()).step, "placed");
 });
 
@@ -780,7 +780,7 @@ test("a quote that saves the buyer's card places with the card saved under the w
   const calls = server(context, () => placedAcceptance({ payment_id: ids.payment }));
   const { checkout } = await readyCheckout();
   const quoted = checkout.cart.quote_result.get();
-  checkout.cart.quote_result.set({ ...quoted, lines: [...quoted.lines, { type: "package", line_item_id: ids.otherLine, saves_card: true }] });
+  checkout.cart.quote_result.set({ ...quoted, lines: [...quoted.lines, { type: "subscription", line_item_id: ids.otherLine, saves_card: true }] });
   await assert.rejects(checkout.place(), (error) => error instanceof CheckoutFlowError && error.code === "not_ready");
   await assert.rejects(checkout.place({ save_payment_method: false, payment_method_terms: "Save my card" }), (error) => error instanceof CheckoutFlowError && error.code === "not_ready");
   await assert.rejects(checkout.place({ payment_method_terms: "   " }), (error) => error instanceof CheckoutFlowError && error.code === "not_ready");

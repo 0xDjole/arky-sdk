@@ -9,7 +9,7 @@ import type {
   ProviderOperationClaim,
   SortDirection,
 } from "./common";
-import type { PackageMemberCard, PackageMemberSelfCard } from "./packageMember";
+import type { SubscriptionCard } from "./subscription";
 import type { EmailFailure } from "./notification";
 import type { ProviderStatus } from "./tenantProvider";
 import type { FiscalReceipt } from "./fiscalReceipt";
@@ -530,7 +530,7 @@ export type StripeCardPaymentStatus =
   | { type: "confirmed_not_made" };
 
 export interface StripeCardPayment {
-  payment_method: PackageMemberCard;
+  payment_method: SubscriptionCard;
   purpose: CardPaymentPurpose;
   status: StripeCardPaymentStatus;
   refunds: StripePaymentRefund[];
@@ -565,7 +565,7 @@ export type MonriCardPaymentStatus =
   | { type: "confirmed_not_made" };
 
 export interface MonriCardPayment {
-  payment_method: PackageMemberCard;
+  payment_method: SubscriptionCard;
   purpose: CardPaymentPurpose;
   status: MonriCardPaymentStatus;
   refunds: MonriRefund[];
@@ -683,7 +683,7 @@ export type ClientStripeCheckoutStatus =
   | { type: "failed" };
 
 export interface ClientStripeCardPayment {
-  payment_method: PackageMemberSelfCard;
+  payment_method: SubscriptionCard;
   purpose: CardPaymentPurpose;
   status: ClientStripeCardPaymentStatus;
   refunds: ClientStripeRefund[];
@@ -734,7 +734,7 @@ export interface ClientMonriTransaction {
 }
 
 export interface ClientMonriCardPayment {
-  payment_method: PackageMemberSelfCard;
+  payment_method: SubscriptionCard;
   purpose: CardPaymentPurpose;
   status: ClientMonriCardPaymentStatus;
   refunds: ClientMonriRefund[];

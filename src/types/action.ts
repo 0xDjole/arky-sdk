@@ -15,9 +15,9 @@ export type ActionType =
   | { type: "support_conversation_started"; conversation_id: string }
   | { type: "support_conversation_escalated"; conversation_id: string }
   | { type: "support_conversation_resolved"; conversation_id: string }
-  | { type: "package_member_activated"; package_id: string }
-  | { type: "package_member_cancelled"; package_id: string }
-  | { type: "package_member_switched"; from_package_id: string; to_package_id: string };
+  | { type: "subscription_activated"; role_group_id: string; role_id: string }
+  | { type: "subscription_cancelled"; role_group_id: string; role_id: string }
+  | { type: "subscription_switched"; from_role_id: string; to_role_id: string };
 
 export const TYPED_ACTION_KEYS = [
   "cart_item_added",
@@ -28,9 +28,9 @@ export const TYPED_ACTION_KEYS = [
   "support_conversation_started",
   "support_conversation_escalated",
   "support_conversation_resolved",
-  "package_member_activated",
-  "package_member_cancelled",
-  "package_member_switched",
+  "subscription_activated",
+  "subscription_cancelled",
+  "subscription_switched",
 ] as const;
 
 export interface Action {

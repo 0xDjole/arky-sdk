@@ -112,11 +112,11 @@ test("the server records commerce, support and package actions itself, so the st
     "support_conversation_started",
     "support_conversation_escalated",
     "support_conversation_resolved",
-    "package_member_activated",
-    "package_member_cancelled",
-    "package_member_switched",
+    "subscription_activated",
+    "subscription_cancelled",
+    "subscription_switched",
   ]);
-  for (const removed of ["package_member_added", "package_member_removed"]) {
+  for (const removed of ["package_member_added", "package_member_removed", "package_member_activated"]) {
     assert.equal(TYPED_ACTION_KEYS.includes(removed), false, removed);
   }
   for (const key of TYPED_ACTION_KEYS) assert.equal(COMMON_ACTION_KEYS.includes(key), false, key);

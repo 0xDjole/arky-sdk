@@ -5,20 +5,20 @@ import type {
   CartBookingLineItemInput,
   CartBookingLineResource,
   CartLineItemInput,
-  CartPackageLineItemInput,
   CartProductLineItemInput,
+  CartSubscriptionLineItemInput,
   ClientUpdateCartParams,
   FindClientCartOffersParams,
 } from "../types/cart";
 import type { BookingLineSession } from "../types/order";
-import type { PackagePriceRef } from "../types/package";
+import type { PriceRef } from "../types/price";
 import { requireId } from "./ids";
 
-export function copyPackagePriceRef(price: PackagePriceRef): PackagePriceRef {
+export function copyPriceRef(price: PriceRef): PriceRef {
   if (typeof price !== "object" || price === null) {
-    throw new TypeError("A cart line names its exact price: { package_id, package_item_id, price_id }");
+    throw new TypeError("A cart line names its exact price: { price_id }");
   }
-  return { package_id: price.package_id, package_item_id: price.package_item_id, price_id: price.price_id };
+  return { price_id: price.price_id };
 }
 
 export function copyBookingLineResource(resource: CartBookingLineResource): CartBookingLineResource {
@@ -93,7 +93,7 @@ export function clientCartProduct(item: CartProductLineItemInput): CartProductLi
     id: item.id,
     variant_id: item.variant_id,
     quantity: item.quantity,
-    price: copyPackagePriceRef(item.price),
+    price: copyPriceRef(item.price),
     ...(item.record_id !== undefined ? { record_id: item.record_id } : {}),
   };
 }
@@ -101,9 +101,10 @@ export function clientCartProduct(item: CartProductLineItemInput): CartProductLi
 export function copyBookingLineSession(session: BookingLineSession): BookingLineSession {
   if (session.type === "none") return { type: "none" };
   return {
-    type: "package_session",
-    package_member_id: session.package_member_id,
-    package_item_id: session.package_item_id,
+    type: "subscription_session",
+    role_grant_id: session.role_grant_id,
+    entitlement_id: session.entitlement_id,
+    ...(session.source !== undefined ? { source: session.source } : {}),
   };
 }
 
@@ -117,24 +118,26 @@ export function clientCartBooking(item: CartBookingLineItemInput): CartBookingLi
     requested_interval: { from: item.requested_interval.from, to: item.requested_interval.to },
     add_ons: copyBookingAddOns(item.add_ons),
     capacity_units: item.capacity_units,
-    price: copyPackagePriceRef(item.price),
+    price: copyPriceRef(item.price),
     ...(item.record_id !== undefined ? { record_id: item.record_id } : {}),
     ...(item.session !== undefined ? { session: copyBookingLineSession(item.session) } : {}),
   };
 }
 
-export function clientCartPackage(item: CartPackageLineItemInput): CartPackageLineItemInput {
+export function clientCartSubscription(item: CartSubscriptionLineItemInput): CartSubscriptionLineItemInput {
   requireId(item.id, "cart line");
   return {
     id: item.id,
-    package_id: item.package_id,
-    target: item.target.type === "tenant_plan"
-      ? { type: "tenant_plan", target_tenant_id: requireId(item.target.target_tenant_id, "target tenant") }
-      : { type: "commerce" },
+    role_group_id: item.role_group_id,
+    role_id: item.role_id,
+    target:
+      item.target.type === "tenant"
+        ? { type: "tenant", target_tenant_id: requireId(item.target.target_tenant_id, "target tenant") }
+        : { type: "self_subject" },
     quantity: item.quantity,
-    choices: item.choices.map(({ package_item_id, variant_id }) => ({ package_item_id, variant_id })),
+    choices: item.choices.map(({ entitlement_id, variant_id }) => ({ entitlement_id, variant_id })),
     start: item.start,
-    price: copyPackagePriceRef(item.price),
+    price: copyPriceRef(item.price),
     ...(item.deliveries !== undefined ? { deliveries: item.deliveries } : {}),
   };
 }
@@ -146,10 +149,10 @@ export function clientCartLineItems(items: readonly CartLineItemInput[]): CartLi
         return { type: "product", ...clientCartProduct(item) };
       case "booking":
         return { type: "booking", ...clientCartBooking(item) };
-      case "package":
-        return { type: "package", ...clientCartPackage(item) };
+      case "subscription":
+        return { type: "subscription", ...clientCartSubscription(item) };
       default:
-        throw new TypeError("A cart line must be a product, a booking or a package");
+        throw new TypeError("A cart line must be a product, a booking or a subscription");
     }
   });
 }
@@ -160,7 +163,6 @@ export function clientCartUpdateBody(
   return {
     expected_updated_at: input.expected_updated_at,
     ...(input.buyer !== undefined ? { buyer: input.buyer } : {}),
-    ...(input.package_id !== undefined ? { package_id: input.package_id } : {}),
     ...(input.market_id !== undefined ? { market_id: input.market_id } : {}),
     ...(input.place_of_sale !== undefined ? { place_of_sale: input.place_of_sale } : {}),
     ...(input.fields !== undefined ? { fields: input.fields } : {}),

@@ -52,20 +52,19 @@ function store(createId = idFactories.createId) {
   return initialize(storefrontIdentity, { ...idFactories, createId, apiUrl, locale: "en", market: "hrv", sessionStorage: visitorStorage() });
 }
 
-test("eshop.cart gives one cart store per buyer and package, each with its own state", async (context) => {
+test("commerce.cart gives one cart store per buyer, each with its own state", async (context) => {
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") {
-      return { type: "created", cart: cartRecord({ id: call.body.id, package_id: call.body.package_id, buyer: call.body.buyer }), recovery_token: `token-${call.body.id}` };
+      return { type: "created", cart: cartRecord({ id: call.body.id, buyer: call.body.buyer }), recovery_token: `token-${call.body.id}` };
     }
     throw new Error(`Unexpected request ${call.path}`);
   });
   const arky = store(idSequence(factoryId(1), factoryId(2)));
-  const retail = arky.commerce.cart({ buyer: user, package_id: ids.package });
-  const company = arky.commerce.cart({ buyer: { type: "company", company_id: ids.company, purchase_order: { type: "none" } }, package_id: ids.package });
-  assert.equal(arky.commerce.cart({ package_id: ids.package }), retail);
+  const retail = arky.commerce.cart({ buyer: user });
+  const company = arky.commerce.cart({ buyer: { type: "company", company_id: ids.company, purchase_order: { type: "none" } } });
+  assert.equal(arky.commerce.cart({}), retail);
   assert.notEqual(company, retail);
-  assert.notEqual(arky.commerce.cart({ buyer: user, package_id: ids.otherPackage }), retail);
-  assert.deepEqual(retail.scope, { buyer: user, package_id: ids.package });
+  assert.deepEqual(retail.scope, { buyer: user });
 
   assert.equal((await retail.ensure()).id, factoryId(1));
   assert.equal((await company.ensure()).id, factoryId(2));
@@ -438,21 +437,23 @@ test("after_logout_another_user_gets_a_new_cart", async (context) => {
   ]);
 });
 
-test("item_count counts each package's quantity the way it counts product units", () => {
-  const cart = store().commerce.cart({ buyer: user, package_id: ids.package });
-  const membership = {
-    type: "package",
+test("item_count counts each subscription's quantity the way it counts product units", () => {
+  const cart = store().commerce.cart({ buyer: user });
+  const subscription = {
+    type: "subscription",
     id: ids.otherLine,
-    package_id: ids.otherPackage,
+    role_group_id: ids.roleGroup,
+    role_id: ids.role,
+    target: { type: "self_subject" },
     quantity: 3,
     choices: [],
-    start: { type: "now" },
+    start: { type: "asap" },
     deliveries: [],
-    price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.otherPrice },
+    price: { price_id: ids.otherPrice },
   };
-  cart.cart.set(cartRecord({ line_items: [productLine(ids.line, ids.variant, 2), membership] }));
+  cart.cart.set(cartRecord({ line_items: [productLine(ids.line, ids.variant, 2), subscription] }));
   assert.equal(cart.product_item_count.get(), 2);
-  assert.equal(cart.package_items.get().length, 1);
+  assert.equal(cart.subscription_items.get().length, 1);
   assert.equal(cart.item_count.get(), 5);
 });
 

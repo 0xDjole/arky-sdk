@@ -65,13 +65,30 @@ const removedIdentifiers = [
   "CheckoutQuote",
   "captureEmail",
   "requireRequestId",
-  "createSubscriptionApi",
   "createSubscriptionPlanApi",
   "createSubscriptionOfferingApi",
   "SubscriptionPlan",
   "SubscriptionOffering",
   "SubscriptionRevision",
   "addSubscriptionPlan",
+  "createPackageApi",
+  "createPackageItemApi",
+  "createPackageItemPriceApi",
+  "createPackageAccessApi",
+  "createPackageOfferingApi",
+  "createPackageMemberApi",
+  "PackageMember",
+  "PackageMemberSelf",
+  "PackageItem",
+  "PackageAccess",
+  "PackageOffering",
+  "PackagePriceRef",
+  "PackageJoinError",
+  "joinFreePackage",
+  "CartPackageLineItem",
+  "OrderPackageLineItem",
+  "OrderPackageFee",
+  "OrderLinePackage",
   "EmailSender",
   "createEmailSenderApi",
   "createNetworkIdentity",
@@ -135,14 +152,6 @@ const removedIdentifiers = [
   "FulfillmentRecipient",
   "RevenueByCurrencyData",
   "completeBookingItem",
-  "createPriceApi",
-  "FindPricesParams",
-  "GetPriceParams",
-  "CreatePriceParams",
-  "UpdatePriceParams",
-  "DeletePriceParams",
-  "PriceBatchOperation",
-  "BatchPricesParams",
   "ManualPrice",
   "ManualPriceInput",
   "ProductOption",
@@ -647,54 +656,27 @@ requirePattern("services/createHttpClient.ts", /payload\.validation_errors/, "th
 requirePattern("services/cartSelection.ts", /target_cart_id/, "a signed-in user's cart selection follows the merged guest cart");
 requirePattern("api/client.ts", /recordSignInMerge\(/, "verify records the sign-in so the cart selection can follow the merged guest cart");
 requirePattern("api/client.ts", /\.reorder\(rest, options\)/, "a reordered cart becomes the cart selection, as a created one does");
-requirePattern("types/package.ts", /export interface ClientPackage \{[^}]*\bitems: ClientPackageItemTerms\[\];/, "a client package read lists its automatic items");
-forbidPattern("types/package.ts", /export type ClientPackageItemTermsType =(?:(?!\n\nexport )[\s\S])*\ballocation_weight\b/, "a client package read hides allocation_weight");
-requirePattern("types/packageMember.ts", /export interface SwitchPackageMemberParams extends PackageMemberActionParams \{[^}]*\bprice: PackagePriceRef;/, "a package switch names the exact price reference it is priced from");
-forbidPattern("types/packageMember.ts", /export interface SwitchPackageMemberParams extends PackageMemberActionParams \{[^}]*\brentals\b/, "rentals move by one rule when the new terms start; a switch names none");
-requirePattern("types/package.ts", /export interface ClientPrice \{\s*package_id: string;\s*package_item_id: string;\s*price_id: string;/, "a client price carries the full reference a cart line names");
-requirePattern("types/cart.ts", /export interface CartProductLineItem \{[^}]*\bprice: PackagePriceRef;/, "a product cart line names its exact price, as booking and package lines do");
-requirePattern("types/cart.ts", /export interface CartProductLineItemInput \{[^}]*\bprice: PackagePriceRef;/, "a new product cart line names its exact price");
-requirePattern("services/cartSelection.ts", /export function cartScopeKey\(scope: ClientCurrentCartParams, market: string \| null\)/, "a cart scope is one buyer, package and market");
-requirePattern("services/freeJoin.ts", /joined\.items\.length/, "a free sign-up is a never-renewing package with no automatic items");
-requirePattern("api/package.ts", /\/prices\/all`/, "one command archives or schedules all of an item's prices");
+requirePattern("types/roleGroup.ts", /export interface RoleGroup\b[\s\S]*\bfields:\s*Field\[\];/, "RoleGroup carries fields directly on its record");
+requirePattern("types/tenantRole.ts", /export interface TenantRole\b[\s\S]*\brole_group_id:\s*string;[\s\S]*\brole_group_position:\s*number;[\s\S]*\bfields:\s*Field\[\];/, "Role is a flat 9-field record under its RoleGroup");
+requirePattern("types/subscription.ts", /export interface SwitchSubscriptionParams\b[\s\S]*\bprice:\s*PriceRef;/, "a subscription switch names the exact price reference it is priced from");
+requirePattern("types/price.ts", /export interface PriceRef \{\s*price_id:\s*string;\s*\}/, "PriceRef carries the exact price_id");
+requirePattern("types/cart.ts", /export interface CartProductLineItem \{[^}]*\bprice:\s*PriceRef;/, "a product cart line names its exact price");
+requirePattern("types/cart.ts", /export interface CartProductLineItemInput \{[^}]*\bprice:\s*PriceRef;/, "a new product cart line names its exact price");
+requirePattern("services/cartSelection.ts", /export function cartScopeKey\(scope: ClientCurrentCartParams, market: string \| null\)/, "a cart scope is one buyer and market");
+requirePattern("services/freeJoin.ts", /group\.type\.type !== "subscription" \|\| group\.type\.renewal\.type !== "one_time_only"/, "a free sign-up requires a one-time-only subscription role group");
+requirePattern("api/price.ts", /\/copy`/, "prices can be copied across tiers and markets");
 forbidPattern("api/cart.ts", /(?:member-price|access-product)-preview/, "member prices are ordinary items and promotions; no cart previews them");
 forbidPattern("api/client.ts", /(?:member-price|access-product)-preview/, "member prices are ordinary items and promotions; no cart previews them");
-forbidPattern("api/packageMember.ts", /\/(?:member-prices|limits)`/, "a package member has no member prices or limits to read");
-forbidPattern("types/package.ts", /export interface PackageItemPriceEntry \{[^}]*\bsellable\b/, "a stored price names its choice through its wrapper, never a sellable of its own");
-requirePattern("types/package.ts", /export interface PackageItemPrice extends PackageItemPriceEntry \{[^}]*\bsellable: SellableRef;/, "a price answer names its choice as the sellable the Server derives from its wrapper");
-requirePattern("types/package.ts", /export interface PackageProductPrice \{\s*variant_id: string;\s*price: PackageItemPriceEntry;\s*\}/, "a product item's price names its variant");
-requirePattern("types/package.ts", /export interface PackageBookingPrice \{\s*booking_offering_id: string;\s*price: PackageItemPriceEntry;\s*\}/, "a booking service item's price names its offering");
-requirePattern("types/package.ts", /\{ type: "package"; market_id: string; package_id: string; price: PackageItemPriceEntry \}/, "a Package item holds exactly one price");
-requirePattern("types/package.ts", /\{ type: "package"; package_id: string; price: PackageItemPriceInput \}/, "a plan is listed together with its one price");
-for (const priced of ["PackagePricedItemType", "PackageItemRef", "PackageItemRecordType"]) {
-  forbidPattern("types/package.ts", new RegExp(`export type ${priced} =(?:(?!\\n\\nexport )[\\s\\S])*package_offering`), "an offering is a family of plans, never a priced item");
-}
-forbidPattern("types/package.ts", /export interface PackageAccess \{[^}]*\bupdated_at\b/, "an access row is only created or deleted, so it has no version");
-forbidPattern("types/package.ts", /export interface DeletePackageAccessParams \{[^}]*\bexpected_updated_at\b/, "an access row's delete names only its id");
-forbidPattern("types/package.ts", /export interface FindPackageAccessesParams \{[^}]*\bsort_field\b/, "access rows list by created_at only");
-forbidPattern("types/package.ts", /type: "(?:once|repeating)"/, "deliveries are once_per_period or repeating_in_period");
-requirePattern("types/package.ts", /type: "once_per_period"; offset: Days; window: Days/, "a delivery once per period opens one window");
-requirePattern("types/package.ts", /type: "repeating_in_period";/, "a delivery repeating in a period opens a window per step");
-requirePattern("types/package.ts", /\{ type: "variants"; variant_ids: string\[\] \}/, "a Variants minimum lists variants that count by their measure");
-requirePattern("types/package.ts", /export interface PackageItemPriceSummary \{\s*basis: PackageItemPriceBasis;\s*min_amount: number;\s*max_amount: number;\s*price_count: number;\s*\}/, "an item's prices share one basis, so its price summary has one shape");
-requirePattern("types/package.ts", /export interface ClientPackage \{[^}]*\bpackage_offering_id: string \| null;/, "a client package names the offering it belongs to");
-forbidPattern("types/packageMember.ts", /export interface ClientPackageOffering \{[^}]*\bpackage_item_id\b/, "an offering detail lists the plans the shop sells, not an item");
-forbidPattern("types/packageMember.ts", /export interface PackageOffering \{[^}]*\bstatus\b/, "an offering has no status; each plan sells under its own");
-forbidPattern("types/packageMember.ts", /export interface PackageMember(?:Self)?AcceptedTerms \{[^}]*\bchoices\b/, "accepted terms keep only the variant each frozen get_product gives");
-requirePattern("types/packageMember.ts", /type: "get_product";\s*package_item_id: string;\s*variant_id: string;/, "a frozen get_product holds the one variant the member gets");
+requirePattern("types/roleGroup.ts", /type: "once_per_period"/, "deliveries use once_per_period or repeating_in_period");
+requirePattern("types/roleGroup.ts", /type: "repeating_in_period"/, "deliveries repeating in a period use repeating_in_period");
+requirePattern("types/roleGroup.ts", /\{ type: "variants"; variant_ids: string\[\] \}/, "a Variants minimum lists variants that count by their measure");
+requirePattern("types/price.ts", /export interface CatalogPriceSummary \{\s*basis:\s*CatalogPriceBasis;\s*min_amount:\s*number;\s*max_amount:\s*number;\s*price_count:\s*number;\s*\}/, "an item's price summary uses CatalogPriceSummary");
+requirePattern("types/subscription.ts", /type: "get_product";\s*entitlement_id:\s*string;\s*variant_id:\s*string;/, "frozen subscription get_product entitlement holds its chosen variant");
 forbidPattern("types/order.ts", /export type LineTaxTreatment =(?:(?!\n\nexport )[\s\S])*\b(?:reverse_charge|buyer_exempt)\b/, "a buyer's treatment is a LineTax of its own, never inside an own tax");
-requirePattern("types/packageMember.ts", /export interface SwitchPackageMemberParams extends PackageMemberActionParams \{[^}]*\bdeliveries: PackageDeliveryTerms\[\];/, "a renewing move names a delivery for each shipping profile the member's terms don't deliver");
-for (const terms of ["PackageMemberAcceptedTerms", "PackageMemberSelfAcceptedTerms", "ClientChangePackageMemberTermsParams"]) {
-  requirePattern("types/packageMember.ts", new RegExp(`export interface ${terms}(?: extends [A-Za-z]+)? \\{[^}]*\\bpurchase_order: PurchaseOrder;`), "a member's terms carry the purchase order its renewals use");
-}
-requirePattern("types/packageMember.ts", /export interface PackageMemberTerms \{[^}]*\bterms: PackageMemberAcceptedTerms;/, "a member's terms hold its accepted terms in full");
-requirePattern("types/packageMember.ts", /export interface PackageMemberTermsSelf \{[^}]*\bterms: PackageMemberSelfAcceptedTerms;/, "a buyer's terms hold its accepted terms in full");
-requirePattern("types/packageMember.ts", /export type PackageMemberSelfTermsOrigin =\s*\| \{ type: "initial" \}\s*\| \{ type: "own_terms"; previous_terms_id: string \}\s*\| \{ type: "package_change"; previous_terms_id: string \}\s*\| \{ type: "upgrade"; previous_terms_id: string \}\s*\| \{ type: "amend"; previous_terms_id: string \}\s*\| \{ type: "minimum"; previous_terms_id: string \};/, "a buyer's terms origin names what happened as its own type, without the team's reason");
-requirePattern("types/packageMember.ts", /export type PackageMemberTermsOrigin =\s*\| \{ type: "initial" \}\s*\| \{ type: "own_terms"; previous_terms_id: string; reason: string \}\s*\| \{ type: "package_change"; previous_terms_id: string; reason: string \}\s*\| \{ type: "upgrade"; previous_terms_id: string; reason: string \}\s*\| \{ type: "amend"; previous_terms_id: string; reason: string \}\s*\| \{ type: "minimum"; previous_terms_id: string; reason: string \};/, "a staff terms origin names what happened as its own type");
-requirePattern("api/packageMember.ts", /\/switch-delivery-options\/\$\{segment\(delivery_id\)\}`/, "a client lists the rates a switch's new delivery can take");
-requirePattern("types/cart.ts", /\{ type: "package_change_refused"; line_item_id: string; code: string \}/, "a Switch or Amend line's quote names the change's own refusal");
+requirePattern("api/subscription.ts", /\/switch-delivery-options\/\$\{segment\(params\.delivery_id\)\}`/, "a client lists the rates a switch's new delivery can take");
+requirePattern("types/cart.ts", /\{ type: "subscription_change_refused"; line_item_id: string; code: string \}/, "a subscription change line's quote names its own refusal");
 requirePattern("types/cart.ts", /\{ type: "payment_unavailable"; code: string \}/, "a quote names why no payment option can pay its cart");
-for (const blocker of ["package_change_refused", "payment_unavailable"]) {
+for (const blocker of ["subscription_change_refused", "payment_unavailable"]) {
   requirePattern("clientStore/checkoutFlow.ts", new RegExp(`const blockerSteps: Record<QuoteBlocker\\["type"\\], BlockerStep> = \\{[^}]*\\b${blocker}: "cart"`), `${blocker} shows the cart step, where the buyer changes the cart`);
 }
 requirePattern("clientStore/checkoutFlow.ts", /place_of_sale_required: "details"/, "a missing place of sale shows the details step, where setPlaceOfSale clears it");
@@ -706,8 +688,8 @@ forbidPattern("types/fiscalReceipt.ts", /export interface FiscalReceipt \{[^}]*\
 forbidPattern("api/fiscalReceipt.ts", /Promise<(?:PaginatedResponse<)?FiscalReceipt(?:\[\])?>/, "the staff receipt routes answer FiscalReceiptDetail");
 requirePattern("types/order.ts", /export interface OrderProductLineItem \{[^}]*\bproduct_id: string \| null;/, "a staff product line names its product, null only for a cancelled line whose variant is gone");
 requirePattern("types/order.ts", /export interface OrderRentalUseLineItem \{[^}]*\bproduct_id: string;/, "a staff rental-use line names the product it rents");
-requirePattern("types/order.ts", /export interface OrderPackageLineItem \{[^}]*\bpackage: OrderLinePackage;/, "a staff package line carries its package's id, key and fields");
-requirePattern("types/order.ts", /export interface ClientOrderPackageLineItem \{[^}]*\bpackage: OrderLinePackage;/, "a buyer's package line carries its package's id, key and fields");
+requirePattern("types/order.ts", /export interface OrderSubscriptionLineItem \{[^}]*\brole: OrderLineRole;/, "a staff subscription line carries its role summary");
+requirePattern("types/order.ts", /export interface ClientOrderSubscriptionLineItem \{[^}]*\brole: OrderLineRole;/, "a buyer's subscription line carries its role summary");
 requirePattern("api/content.ts", /records\/by-key\//, "content records are read by key through records/by-key");
 requirePattern("api/client.ts", /clientTenantPath\(tenant_id, "records"\)/, "storefront creates records via /v1/client/tenants/{tenant_id}/records");
 requirePattern("types/content.ts", /export interface ContentRecord\b/, "records use ContentRecord cleanly without shadowing built-in Record<K, V>");

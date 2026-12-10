@@ -7,8 +7,8 @@ import { apiUrl, errorResponse, idFactories, storefrontIdentity, recordFetch, Se
 const tenantId = "4f2a9c61-7e3b-4d85-a0c9-1b6e8d3f5a27";
 const broadcastId = "6e2b9d41-3c58-4a07-9f1e-2d7c5b0a8e63";
 const testId = "1a5c8e27-4b39-4d60-a2f7-9e3d0c6b5a18";
-const memberPackageId = "2d8f4b16-9c37-4e05-a1b8-6f3d0c2e7a94";
-const audience = { type: "package_members", include: [{ type: "package", package_id: memberPackageId }], exclude: [], conditions: [{ type: "ordered_within", within: 30 }] };
+const memberRoleGroupId = "2d8f4b16-9c37-4e05-a1b8-6f3d0c2e7a94";
+const audience = { type: "subscribers", include: [{ type: "role_group", role_group_id: memberRoleGroupId }], exclude: [], conditions: [{ type: "ordered_within", within: 30 }] };
 const emailType = {
   type: "email",
   email: {

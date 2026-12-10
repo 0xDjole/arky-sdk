@@ -4,8 +4,8 @@ import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
   AddCartBookingParams,
-  AddCartPackageParams,
   AddCartProductParams,
+  AddCartSubscriptionParams,
   Cart,
   CartQuote,
   CheckoutAcceptance,
@@ -15,7 +15,6 @@ import type {
   CreateCartOfferParams,
   CreateCartParams,
   CreatedCart,
-  PackageDeliveryOffers,
   FindCartsParams,
   GetCartParams,
   GetCartOrderParams,
@@ -27,6 +26,7 @@ import type {
   SelectCartShippingMethodParams,
   SendCartOfferParams,
   SetCartFutureDeliveriesParams,
+  SubscriptionDeliveryOffers,
   UpdateCartParams,
   WithdrawCartOfferParams,
 } from "../types/cart";
@@ -83,10 +83,10 @@ export const createCartApi = (apiConfig: ApiConfig) => {
       return action<Cart>(tenant_id, id, "booking-items", body, options);
     },
 
-    addPackage(params: AddCartPackageParams, options?: RequestOptions): Promise<Cart> {
-      requireId(params.package.id, "cart line");
+    addSubscription(params: AddCartSubscriptionParams, options?: RequestOptions): Promise<Cart> {
+      requireId(params.subscription.id, "cart line");
       const { tenant_id, id, ...body } = params;
-      return action<Cart>(tenant_id, id, "package-items", body, options);
+      return action<Cart>(tenant_id, id, "subscription-items", body, options);
     },
 
     removeItem(params: RemoveCartItemParams, options?: RequestOptions): Promise<Cart> {
@@ -111,9 +111,9 @@ export const createCartApi = (apiConfig: ApiConfig) => {
     quoteFutureDeliveries(
       params: QuoteCartFutureDeliveriesParams,
       options?: RequestOptions,
-    ): Promise<PackageDeliveryOffers[]> {
+    ): Promise<SubscriptionDeliveryOffers[]> {
       const { tenant_id, id, ...body } = params;
-      return action<PackageDeliveryOffers[]>(tenant_id, id, "future-delivery-quote", body, options);
+      return action<SubscriptionDeliveryOffers[]>(tenant_id, id, "future-delivery-quote", body, options);
     },
 
     quote(params: QuoteCartParams, options?: RequestOptions): Promise<CartQuote> {

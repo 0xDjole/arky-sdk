@@ -16,7 +16,7 @@ import {
 } from "./helpers/arky-fixtures.mjs";
 
 const userBuyer = { type: "identity" };
-const scope = { buyer: userBuyer, package_id: ids.package };
+const scope = { buyer: userBuyer };
 
 const contactCollection = {
   id: ids.form,
@@ -76,7 +76,7 @@ test("the tenant loads its setup and confirms the selected market before it expo
 
 test("a fresh visitor's first cart load sends nothing, and a create opens the anonymous session once and selects the new cart", async (context) => {
   const storage = new SessionStorage();
-  const line = { type: "product", id: ids.line, variant_id: ids.variant, quantity: 2, record_id: ids.submission, price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price } };
+  const line = { type: "product", id: ids.line, variant_id: ids.variant, quantity: 2, record_id: ids.submission, price: { price_id: ids.price } };
   const cart = cartRecord({ line_items: [line] });
   const calls = recordFetch(context, (call) => {
     if (call.path === `/v1/tenants/${ids.tenant}/auth/anonymous`) return visitorSession();
@@ -103,7 +103,7 @@ test("a fresh visitor's first cart load sends nothing, and a create opens the an
   assert.deepEqual(reloadedCart.cart.get(), cart);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${ids.tenant}/auth/anonymous`, { action: { type: "checkout" } }],
-    ["POST", `${clientBase}/carts`, { id: ids.cart, buyer: userBuyer, package_id: ids.package, market_id: ids.market }],
+    ["POST", `${clientBase}/carts`, { id: ids.cart, buyer: userBuyer, market_id: ids.market }],
     ["GET", `${clientBase}/carts/${ids.cart}`, null],
   ]);
   assert.deepEqual(calls[1].query, { sales_channel_id: ids.channel, market_id: ids.market });

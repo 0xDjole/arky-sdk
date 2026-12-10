@@ -3,7 +3,6 @@ import type {
   PermissionBookingResourceFilter,
   PermissionBookingServiceFilter,
   PermissionCallFilter,
-  PermissionCheckoutFilter,
   PermissionCollectionFilter,
   PermissionConversationFilter,
   PermissionDelegateGrantFilter,
@@ -15,6 +14,16 @@ import type {
   PermissionStartConversationFilter,
   PermissionTenantLocationFilter,
 } from "./permissionFilter";
+import type { PlanFeatures } from "./tenant";
+import type {
+  CatalogChannels,
+  CatalogLevel,
+  CatalogTargets,
+  EntitlementDelivery,
+  MinimumCounts,
+  MinimumScope,
+  SessionReset,
+} from "./roleGroup";
 
 export type PermissionAction = "read" | "write";
 
@@ -33,7 +42,7 @@ export type CheckoutMode =
   | { type: "confirm_phone"; identity: ConfirmedIdentityEffect }
   | { type: "confirm_email"; identity: ConfirmedIdentityEffect }
   | { type: "confirm_phone_or_email"; identity: ConfirmedIdentityEffect }
-  | { type: "confirm_phone_and_email"; identity: ConfirmedIdentityEffect };
+  | { type: "challenge"; provider_id: string };
 
 export type CheckoutModeTypeName = CheckoutMode["type"];
 
@@ -76,8 +85,29 @@ export type RolePermission =
   | { type: "booking_services"; action: PermissionAction; filters: PermissionBookingServiceFilter[] }
   | { type: "receive_bookings" }
   | { type: "layouts"; action: PermissionAction }
-  | { type: "checkout"; mode: CheckoutMode; filters: PermissionCheckoutFilter[] }
-  | { type: "packages" }
+  | { type: "products"; action: PermissionAction }
+  | { type: "subscriptions"; action: PermissionAction }
+  | { type: "catalog"; level: CatalogLevel; price_tiers: string[]; targets: CatalogTargets; channels: CatalogChannels }
+  | {
+      type: "get_product";
+      id: string;
+      key: string;
+      variant_ids: string[];
+      quantity: number;
+      delivery: EntitlementDelivery;
+      allocation_weight: number;
+    }
+  | { type: "rent_product"; variant_id: string; quantity: number; tax_category_id: string; allocation_weight: number }
+  | {
+      type: "booking_sessions";
+      id: string;
+      key: string;
+      booking_service_ids: string[];
+      sessions: number;
+      reset: SessionReset;
+    }
+  | { type: "purchase_minimum"; quantity: number; counts: MinimumCounts; scope: MinimumScope }
+  | { type: "tenant_features"; features: PlanFeatures }
   | { type: "orders"; action: PermissionAction }
   | { type: "payments"; action: PermissionAction }
   | { type: "fulfillment"; action: PermissionAction; filters: PermissionTenantLocationFilter[] }
@@ -90,10 +120,10 @@ export type RolePermission =
   | { type: "company_role_grants" }
   | { type: "company_payment_methods" }
   | { type: "company_place_orders" }
-  | { type: "company_join_packages" }
+  | { type: "company_join_subscriptions" }
   | { type: "company_digital_products" }
   | { type: "company_orders"; scope: CompanyRecordScope }
-  | { type: "company_packages"; action: PermissionAction; scope: CompanyRecordScope }
+  | { type: "company_subscriptions"; action: PermissionAction; scope: CompanyRecordScope }
   | { type: "company_bookings"; action: PermissionAction; scope: CompanyRecordScope };
 
 export type RolePermissionTypeName = RolePermission["type"];
@@ -104,8 +134,8 @@ export type CategoryCondition =
   | { type: "field_present"; category_id: string; key: string }
   | { type: "select_in"; category_id: string; key: string; option_keys: string[] }
   | { type: "boolean_equals"; category_id: string; key: string; value: boolean }
-  | { type: "number_range"; category_id: string; key: string; min: number | null; max: number | null }
-  | { type: "date_years"; category_id: string; key: string; min: number | null; max: number | null };
+  | { type: "number_range"; category_id: string; key: string; min?: number; max?: number }
+  | { type: "date_years"; category_id: string; key: string; min?: number; max?: number };
 
 export type RoleCondition =
   | { type: "phone" }

@@ -9,16 +9,16 @@ import type {
   CartBuyer,
   CartDeliveryDestination,
   CartDeliveryGroup,
-  CartPackageDeliveries,
-  CartPackageLineItemInput,
+  CartSubscriptionDeliveries,
+  CartSubscriptionLineItemInput,
   CartProductLineItemInput,
   ClientCartQuote,
   CheckoutPaymentChoice,
-  PackageDeliveryChoices,
+  SubscriptionDeliveryChoices,
   ClientCheckoutCartInput,
   ClientCurrentCartParams,
 } from "../types/cart";
-import type { PackagePriceRef, ClientPackageItemPrice, ClientPrice } from "../types/package";
+import type { ClientPrice, PriceRef } from "../types/price";
 import type { BookingLineSession } from "../types/order";
 import type { CheckoutPaymentAction, ClientPayment, ClientPaymentMethodSetupStart } from "../types/payment";
 import type { PaymentOutcome } from "../utils/paymentOutcome";
@@ -27,7 +27,7 @@ import type { Field } from "../types/field";
 
 export type ArkyStoreConfig = ClientOptions & ClientContext;
 
-export type ArkyCartScope = ClientCurrentCartParams;
+export type ArkyCartScope = ClientCurrentCartParams & { tier?: string };
 
 export interface ArkyCartStatus {
   loading: boolean;
@@ -47,7 +47,7 @@ export type ArkyAddProductParams = Omit<CartProductLineItemInput, "id"> & { id?:
 
 export type ArkyAddBookingParams = Omit<CartBookingLineItemInput, "id"> & { id?: string };
 
-export type ArkyAddPackageParams = Omit<CartPackageLineItemInput, "id"> & { id?: string };
+export type ArkyAddSubscriptionParams = Omit<CartSubscriptionLineItemInput, "id"> & { id?: string };
 
 export interface ArkyRemoveItemParams {
   line_item_id: string;
@@ -89,11 +89,11 @@ export interface ArkySelectShippingMethodParams {
 }
 
 export interface ArkySetFutureDeliveriesParams {
-  packages: CartPackageDeliveries[];
+  subscriptions: CartSubscriptionDeliveries[];
 }
 
 export interface ArkyQuoteFutureDeliveriesParams {
-  packages: PackageDeliveryChoices[];
+  subscriptions: SubscriptionDeliveryChoices[];
 }
 
 export interface ArkyCartQuoteParams {
@@ -197,7 +197,7 @@ export interface ArkyBookingSlot {
   tenant_location_id: string;
   booking_resource_id: string;
   booking_offering_id: string;
-  price_ref: PackagePriceRef;
+  price_ref: PriceRef;
   price: ClientPrice | null;
   from: EpochMilliseconds;
   to: EpochMilliseconds;
@@ -217,7 +217,7 @@ export interface ArkyBookingCalendarResource {
 export interface ArkyBookingCalendarState {
   booking_service: ClientBookingService | null;
   tenant_location_id: string | null;
-  booking_choices: ClientPackageItemPrice[];
+  booking_choices: ClientPrice[];
   booking_choices_cursor: string | null;
   booking_resources: ArkyBookingCalendarResource[];
   selected_booking_resource_id: string | null;

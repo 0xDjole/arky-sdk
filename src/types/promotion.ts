@@ -1,15 +1,14 @@
 import type { EpochMilliseconds } from "./time";
 import type { Field } from "./field";
 import type { Money, Schedule, SortDirection } from "./common";
-import type { PackageScheduleInput } from "./package";
 
 export type PromotionTarget =
   | { type: "products"; product_ids: string[] }
   | { type: "product_variants"; variant_ids: string[] }
   | { type: "booking_services"; booking_service_ids: string[] }
-  | { type: "package_offerings"; package_offering_ids: string[] }
-  | { type: "packages"; package_ids: string[] }
-  | { type: "listed_in_packages"; package_ids: string[] }
+  | { type: "role_groups"; role_group_ids: string[] }
+  | { type: "roles"; role_ids: string[] }
+  | { type: "price_tiers"; tiers: string[] }
   | { type: "categories"; category_ids: string[] }
   | { type: "all_eligible_items" };
 
@@ -36,8 +35,8 @@ export type PromotionEffect =
 export type PromotionCondition =
   | { type: "signed_in" }
   | { type: "identity"; identity_ids: string[] }
-  | { type: "package"; package_ids: string[] }
-  | { type: "package_offering"; package_offering_ids: string[] }
+  | { type: "role_group"; role_group_ids: string[] }
+  | { type: "role"; role_ids: string[] }
   | { type: "company"; company_ids: string[] }
   | { type: "company_location"; company_location_ids: string[] }
   | { type: "market"; market_ids: string[] }
@@ -126,7 +125,7 @@ export interface CreatePromotionParams {
   priority: number;
   limit: PromotionLimit;
   buyer_limit: PromotionLimit;
-  schedule: PackageScheduleInput;
+  schedule: Schedule;
   status: PromotionEditableStatus;
 }
 
@@ -142,7 +141,7 @@ export interface UpdatePromotionParams {
   priority: number;
   limit: PromotionLimit;
   buyer_limit: PromotionLimit;
-  schedule: PackageScheduleInput;
+  schedule: Schedule;
   status: PromotionEditableStatus;
 }
 

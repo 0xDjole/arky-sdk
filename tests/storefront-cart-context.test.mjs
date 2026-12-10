@@ -227,7 +227,7 @@ test("a buyer or market change leaves an unresolved checkout request byte for by
   await assert.rejects(store.client.commerce.cart.recoverCheckout({ tenant_id: ids.tenant, scope }), /response lost/);
   const pending = await store.client.commerce.cart.pendingCheckout({ tenant_id: ids.tenant, scope });
   assert.deepEqual(pending, request);
-  const key = `arky:cart-checkout:v6:${encodeURIComponent(`client:${apiUrl}:${storefrontIdentity.tenantId}:${ids.user}`)}:${encodeURIComponent(`identity|${ids.package}|`)}`;
+  const key = `arky:cart-checkout:v6:${encodeURIComponent(`client:${apiUrl}:${storefrontIdentity.tenantId}:${ids.user}`)}:${encodeURIComponent("identity|")}`;
   const retained = durable.getItem(key);
   assert.ok(retained);
   store.setContext({ market: "market-b" });

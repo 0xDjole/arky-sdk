@@ -11,15 +11,15 @@ import type {
   CartProductLineItem,
   ClientCartQuote,
   ClientCheckoutAcceptance,
-  PackageDeliveryOffers,
+  SubscriptionDeliveryOffers,
   ClientQuoteLine,
   QuotePromotionCode,
   ClientCheckoutCartInput,
   ClientCartLineItem,
-  ClientPackageStart,
+  ClientSubscriptionStart,
 } from "../types/cart";
-import type { PackageStart } from "../types/packageMember";
-import { cartBookingItems, cartPackageItems, cartProductItems } from "../types/cart";
+import type { SubscriptionStart } from "../types/subscription";
+import { cartBookingItems, cartProductItems, cartSubscriptionItems } from "../types/cart";
 import { CartError } from "../types/cartSelection";
 import { ArkyApiError, ArkyNetworkError, errorInfo } from "../types/apiError";
 import type { CompanyPartyQuery } from "../types/common";
@@ -31,7 +31,7 @@ import { DurableRequestError, isDefiniteRefusal } from "../utils/durableRequest"
 import { fingerprint } from "../utils/fingerprint";
 import type {
   ArkyAddBookingParams,
-  ArkyAddPackageParams,
+  ArkyAddSubscriptionParams,
   ArkyAddProductParams,
   ArkyCartCheckoutParams,
   ArkyCartCreateParams,
@@ -105,10 +105,7 @@ function quoteBody(
   };
 }
 
-function packageStartInput(start: ClientPackageStart): PackageStart {
-  if (start.type === "amend") {
-    throw new CartError("not_ready", "The cart holds a tenant team's amendment, which only the tenant team changes");
-  }
+function subscriptionStartInput(start: ClientSubscriptionStart): SubscriptionStart {
   return start;
 }
 
@@ -154,15 +151,16 @@ function cartLineInput(line: ClientCartLineItem): CartLineItemInput {
         price: line.price,
         session: copyBookingLineSession(line.session),
       };
-    case "package":
+    case "subscription":
       return {
-        type: "package",
+        type: "subscription",
         id: line.id,
-        package_id: line.package_id,
+        role_group_id: line.role_group_id,
+        role_id: line.role_id,
         target: line.target,
         quantity: line.quantity,
-        choices: line.choices.map(({ package_item_id, variant_id }) => ({ package_item_id, variant_id })),
-        start: packageStartInput(line.start),
+        choices: line.choices.map(({ entitlement_id, variant_id }) => ({ entitlement_id, variant_id })),
+        start: subscriptionStartInput(line.start),
         deliveries: line.deliveries,
         price: line.price,
       };
@@ -196,7 +194,7 @@ export function deliveryGroupsFor(
 ): CartDeliveryGroup[] {
   const holdsProducts = (group: CartDeliveryGroup) => group.items.some((item) => item.line_item.type === "product");
   if (cart.delivery_groups.some((group) => holdsProducts(group) && group.items.some((item) => item.line_item.type !== "product"))) {
-    throw new CartError("not_ready", "A delivery mixes product lines with package deliveries; set it with setDeliveryGroups");
+    throw new CartError("not_ready", "A delivery mixes product lines with subscription deliveries; set it with setDeliveryGroups");
   }
   const lines = new Map<string, CartProductLineItem[]>();
   for (const line of cart.line_items) {
@@ -234,11 +232,11 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
   const cart_status = map<ArkyCartStatus>({ ...idleStatus });
   const product_items = computed(cart, (value) => cartProductItems(value));
   const booking_items = computed(cart, (value) => cartBookingItems(value));
-  const package_items = computed(cart, (value) => cartPackageItems(value));
+  const subscription_items = computed(cart, (value) => cartSubscriptionItems(value));
   const product_item_count = computed(product_items, (items) => items.reduce((total, item) => total + item.quantity, 0));
   const item_count = computed(
-    [product_item_count, booking_items, package_items],
-    (products, bookings, packages) => products + bookings.length + packages.reduce((total, item) => total + item.quantity, 0),
+    [product_item_count, booking_items, subscription_items],
+    (products, bookings, subscriptions) => products + bookings.length + subscriptions.reduce((total, item) => total + item.quantity, 0),
   );
   const promotion_codes = computed(quote, (value): QuotePromotionCode[] => value?.promotion_codes ?? []);
 
@@ -358,7 +356,6 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
         ...(language !== undefined ? { language } : {}),
         id,
         buyer: scope.buyer ?? { type: "identity" },
-        package_id: scope.package_id,
         ...(params.place_of_sale !== undefined ? { place_of_sale: params.place_of_sale } : {}),
       });
       if (pendingCartId === id) pendingCartId = null;
@@ -401,11 +398,11 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     );
   }
 
-  function addPackage(params: ArkyAddPackageParams): Promise<ClientCart> {
+  function addSubscription(params: ArkyAddSubscriptionParams): Promise<ClientCart> {
     return runCartWrite((current) =>
-      client.commerce.cart.addPackage({
+      client.commerce.cart.addSubscription({
         ...version(current),
-        package: { ...params, id: params.id ?? context.appId("cart line") },
+        subscription: { ...params, id: params.id ?? context.appId("cart line") },
       }),
     );
   }
@@ -515,19 +512,19 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
 
   function setFutureDeliveries(params: ArkySetFutureDeliveriesParams): Promise<ClientCart> {
     return runCartWrite((current) =>
-      client.commerce.cart.setFutureDeliveries({ ...version(current), packages: params.packages }),
+      client.commerce.cart.setFutureDeliveries({ ...version(current), subscriptions: params.subscriptions }),
     );
   }
 
   async function quoteFutureDeliveries(
     params: ArkyQuoteFutureDeliveriesParams,
     options?: RequestOptions,
-  ): Promise<PackageDeliveryOffers[]> {
+  ): Promise<SubscriptionDeliveryOffers[]> {
     const started = await context.beginCartOperation();
     const current = requireCart();
     const language = context.requireLocale();
     const result = await client.commerce.cart.quoteFutureDeliveries(
-      { tenant_id: tenantId, id: current.id, language, packages: params.packages },
+      { tenant_id: tenantId, id: current.id, language, subscriptions: params.subscriptions },
       storeContextOnly(options),
     );
     started.assertCurrent();
@@ -670,7 +667,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     cart,
     product_items,
     booking_items,
-    package_items,
+    subscription_items,
     quote_result: quote,
     promotion_codes,
     status: cart_status,
@@ -682,7 +679,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     reset,
     addProduct,
     addBooking,
-    addPackage,
+    addSubscription,
     removeItem,
     setProductQuantity,
     setDeliveryGroups,

@@ -113,18 +113,18 @@ test("an unresolved checkout blocks every cart change and a new cart until it is
   await loseResponse();
   const calls = capture(success);
   const cart = storefront().commerce.cart;
-  const product = { id: ids.otherLine, variant_id: ids.variant, quantity: 1, price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price } };
+  const product = { id: ids.otherLine, variant_id: ids.variant, quantity: 1, price: { price_id: ids.price } };
   for (const mutate of [
-    () => cart.create({ tenant_id: ids.tenant, sales_channel_id: ids.channel, id: ids.otherCart, buyer: { type: "identity" }, package_id: ids.package }),
-    () => cart.reorder({ tenant_id: ids.tenant, sales_channel_id: ids.channel, id: ids.otherCart, order_id: ids.otherOrder, buyer: { type: "identity" }, package_id: ids.package }),
+    () => cart.create({ tenant_id: ids.tenant, sales_channel_id: ids.channel, id: ids.otherCart, buyer: { type: "identity" } }),
+    () => cart.reorder({ tenant_id: ids.tenant, sales_channel_id: ids.channel, id: ids.otherCart, order_id: ids.otherOrder, buyer: { type: "identity" } }),
     () => cart.update({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, promotion_codes: ["NEW"] }),
     () => cart.addProduct({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, product }),
     () => cart.addBooking({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, booking: { id: ids.otherLine, booking_offering_id: ids.product, requested_interval: { from: 1, to: 2 }, capacity_units: 1 } }),
-    () => cart.addPackage({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, package: { id: ids.otherLine, package_id: ids.product, quantity: 1, choices: [], start: { type: "on_acceptance" } } }),
+    () => cart.addSubscription({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, subscription: { id: ids.otherLine, role_group_id: ids.roleGroup, role_id: ids.role, target: { type: "commerce" }, quantity: 1, choices: [], start: { type: "asap" }, price: { price_id: ids.price } } }),
     () => cart.removeItem({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, line_item_id: ids.line }),
     () => cart.clear({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1 }),
     () => cart.selectShippingMethod({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, shipping_method_id: ids.product }),
-    () => cart.setFutureDeliveries({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, packages: [] }),
+    () => cart.setFutureDeliveries({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, subscriptions: [] }),
   ]) await assert.rejects(mutate(), /Recover the unfinished cart checkout/);
   assert.equal(calls.length, 0);
   assert.deepEqual(await cart.pendingCheckout({ tenant_id: ids.tenant }), request);
@@ -348,22 +348,22 @@ test("malformed checkout answers never clear the kept request", async () => {
     { ...placedAcceptance(), payment_action: null },
     { ...placedAcceptance(), payment_action: "none" },
     { ...placedAcceptance(), payment_id: "payment-1" },
-    { type: "already_member" },
-    { type: "already_member", package_member_id: "member-1" },
-    { type: "already_member", package_member_id: ids.packageMember.toUpperCase() },
+    { type: "already_subscribed" },
+    { type: "already_subscribed", role_grant_id: "grant-1" },
+    { type: "already_subscribed", role_grant_id: ids.roleGrant.toUpperCase() },
   ];
   for (const body of invalid) {
     const { storage } = browser();
     const calls = capture(() => Response.json(body));
-    await assert.rejects(retainAndRecover(), /did not return the order|did not name the package member/);
+    await assert.rejects(retainAndRecover(), /did not return the order|did not name the subscription/);
     assert.deepEqual(retained(storage), request);
     assert.equal(calls.length, 1);
   }
 });
 
-test("an already_member answer finishes the kept checkout without reading an order", async () => {
+test("an already_subscribed answer finishes the kept checkout without reading an order", async () => {
   const { storage } = browser();
-  const answer = { type: "already_member", package_member_id: ids.packageMember };
+  const answer = { type: "already_subscribed", role_grant_id: ids.roleGrant };
   let notified = 0;
   const calls = capture(() => Response.json(answer));
   assert.deepEqual(await retainAndRecover(request, { onSuccess: () => { notified += 1; } }), answer);
@@ -484,7 +484,7 @@ test("a phone app with neither Web Locks nor a document books on its cart and ch
     requested_interval: { from: 1_800_000_000_000, to: 1_800_003_600_000 },
     add_ons: [],
     capacity_units: 1,
-    price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price },
+    price: { price_id: ids.price },
   };
   assert.equal((await cart.addBooking({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, booking })).id, ids.cart);
   assert.deepEqual(await cart.checkout({ tenant_id: ids.tenant, ...request }), placedAcceptance());
@@ -502,8 +502,8 @@ test("a phone app with neither Web Locks nor a document books on its cart and ch
 
 test("each branch keeps its own checkout: a pending one blocks only its own cart and new or reordered carts in its scope", async () => {
   const { storage } = browser();
-  const branchA = { buyer: { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } }, package_id: ids.package };
-  const branchB = { buyer: { type: "company_location", company_location_id: ids.otherCompanyLocation, purchase_order: { type: "none" } }, package_id: ids.package };
+  const branchA = { buyer: { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } } };
+  const branchB = { buyer: { type: "company_location", company_location_id: ids.otherCompanyLocation, purchase_order: { type: "none" } } };
   const requestA = checkoutRequest({ cart_id: ids.cart, order_id: ids.order, order_token: `arky_ot_${"A".repeat(42)}A` });
   const requestB = checkoutRequest({ cart_id: ids.otherCart, order_id: ids.otherOrder, order_token: `arky_ot_${"B".repeat(42)}A` });
   const lost = capture(() => { throw new TypeError("response lost"); });
@@ -567,16 +567,16 @@ function opened() {
 }
 
 function storedLine(id) {
-  return { type: "product", id, variant_id: ids.variant, quantity: 1, form_submission_id: null, price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price } };
+  return { type: "product", id, variant_id: ids.variant, quantity: 1, record_id: null, price: { price_id: ids.price } };
 }
 
-const productToAdd = { variant_id: ids.variant, quantity: 1, price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price } };
+const productToAdd = { variant_id: ids.variant, quantity: 1, price: { price_id: ids.price } };
 
 function cartStoreServer({ write, read }) {
   return capture(async (call) => {
     if (call.path.startsWith(`${clientBase}/markets/by-key/`)) return Response.json(marketRecord(decodeURIComponent(call.path.split("/").at(-1))));
     if (call.method === "POST" && call.path === `${clientBase}/carts`) {
-      return Response.json({ type: "created", cart: cartRecord({ id: call.body.id, package_id: call.body.package_id }), recovery_token: `token-${call.body.id}` });
+      return Response.json({ type: "created", cart: cartRecord({ id: call.body.id, buyer: call.body.buyer }), recovery_token: `token-${call.body.id}` });
     }
     if (call.method === "POST" && call.path === `${clientBase}/carts/${ids.cart}/product-items`) {
       write.started.open();
@@ -586,7 +586,7 @@ function cartStoreServer({ write, read }) {
     if (call.method === "GET" && call.path === `${clientBase}/carts/${ids.otherCart}`) {
       read.started.open();
       await read.release.gate;
-      return Response.json(cartRecord({ id: ids.otherCart, package_id: ids.otherPackage, updated_at: 1_700_000_000_009 }));
+      return Response.json(cartRecord({ id: ids.otherCart, buyer: { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } }, updated_at: 1_700_000_000_009 }));
     }
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
@@ -600,7 +600,7 @@ test("a_write_refused_busy_leaves_the_running_writes_answer_in_view", async () =
   browser();
   const write = { started: opened(), release: opened() };
   const calls = cartStoreServer({ write, read: { started: opened(), release: opened() } });
-  const cart = cartStore().commerce.cart({ buyer: { type: "identity" }, package_id: ids.package });
+  const cart = cartStore().commerce.cart({ buyer: { type: "identity" } });
   await cart.create({ id: ids.cart });
   const first = cart.addProduct(productToAdd);
   await write.started.gate;
@@ -620,8 +620,8 @@ test("a cart write refused by another cart's running write keeps the read it rac
   const read = { started: opened(), release: opened() };
   cartStoreServer({ write, read });
   const arky = cartStore();
-  const shop = arky.commerce.cart({ buyer: { type: "identity" }, package_id: ids.package });
-  const club = arky.commerce.cart({ buyer: { type: "identity" }, package_id: ids.otherPackage });
+  const shop = arky.commerce.cart({ buyer: { type: "identity" } });
+  const club = arky.commerce.cart({ buyer: { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } } });
   await shop.create({ id: ids.cart });
   await club.create({ id: ids.otherCart });
   const reading = club.load();

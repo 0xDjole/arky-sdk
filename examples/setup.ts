@@ -9,9 +9,6 @@ export const arky = initialize({ tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19
 });
 
 await arky.tenant.load();
-const packages = await arky.commerce.package.find();
-const publicPackage = packages.find((candidate) => candidate.key === "public");
-if (!publicPackage) throw new Error("The public package is missing");
+await arky.commerce.catalog.getAccess();
 
-export const shopPackage = publicPackage;
 export const buyer = { type: "identity" } as const;

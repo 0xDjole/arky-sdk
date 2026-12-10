@@ -21,12 +21,12 @@ import type {
   SessionCarrier,
 } from "./services/clientTypes";
 import {
-  PackageJoinError,
+  SubscriptionJoinError,
   type ClientJoinNewsletterParams,
   type ClientRequestNewsletterCodeParams,
-  type JoinFreePackageResult,
+  type JoinFreeSubscriptionResult,
   type RequestNewsletterCodeResult,
-} from "./types/packageJoin";
+} from "./types/subscription";
 import type {
   AddOwnChannelParams,
   ChangeOwnPinParams,
@@ -111,28 +111,30 @@ import { createOrderApi } from "./api/order";
 import { createInvoiceApi, createInvoiceNumbersApi, createTenantInvoicingApi, createTenantSellerApi } from "./api/invoice";
 import { createFiscalDeviceApi } from "./api/fiscalDevice";
 import { createFiscalReceiptApi } from "./api/fiscalReceipt";
-import { createPackageAccessApi, createPackageApi, createPackageItemApi, createPackageItemPriceApi } from "./api/package";
-import { createPackageMemberApi, createPackageOfferingApi } from "./api/packageMember";
 import { createPaymentApi, createPaymentProviderEventApi } from "./api/payment";
 import { createPaymentMethodApi } from "./api/paymentMethod";
 import { createPaymentOptionApi } from "./api/paymentOption";
 import { createPhoneNumberApi } from "./api/phoneNumber";
 import { createNetworkTenantApi, createStandardTenantApi } from "./api/networkTenant";
 import { createPlatformApi } from "./api/platform";
+import { createPriceApi } from "./api/price";
 import { createProductApi, createProductVariantApi } from "./api/product";
 import { createPromotionApi, createPromotionCodeApi } from "./api/promotion";
 import { createRentalApi } from "./api/rental";
 import { createReturnApi } from "./api/return";
+import { createRoleGroupApi } from "./api/roleGroup";
 import { createSalesChannelApi } from "./api/salesChannel";
 import { createShippingMethodApi } from "./api/shippingMethod";
 import { createShippingProfileApi } from "./api/shippingProfile";
 import { createTenantSimulatorApi } from "./api/simulator";
+import { createSubscriptionApi } from "./api/subscription";
 import { createTenantApi } from "./api/tenant";
 import { createTenantProviderApi } from "./api/tenantProvider";
 import {
   createAgentIdentityRolesApi,
   createDefaultRoleGrantApi,
   createParentRoleApi,
+  createRoleGrantApi,
   createTenantRoleApi,
 } from "./api/tenantRole";
 import { createSuppressionApi } from "./api/suppression";
@@ -219,7 +221,7 @@ export { CheckoutFlowError, initialize } from "./clientStore";
 export type * from "./clientStore";
 export type { AdminSessionStorage, CarriedSignIn, ParentSession, SessionCarrier } from "./services/clientTypes";
 
-export const SDK_VERSION = "0.28.3";
+export const SDK_VERSION = "0.29.0";
 
 export interface AdminSession {
   id: string;
@@ -383,8 +385,10 @@ function createAdminClient(config: CreateAdminConfig) {
       standardTenants: createStandardTenantApi(apiConfig),
       delegates: createTenantDelegatesApi(httpClient),
       country: createCountryApi(apiConfig),
+      roleGroup: createRoleGroupApi(apiConfig),
       role: createTenantRoleApi(apiConfig),
       parentRole: createParentRoleApi(apiConfig),
+      roleGrant: createRoleGrantApi(apiConfig),
       defaultRoleGrant: createDefaultRoleGrantApi(apiConfig),
       agentIdentityRoles: createAgentIdentityRolesApi(apiConfig),
       location: createLocationApi(apiConfig),
@@ -442,12 +446,8 @@ function createAdminClient(config: CreateAdminConfig) {
       bookingService: createBookingServiceApi(apiConfig),
       bookingResource: createBookingResourceApi(apiConfig),
       bookingOffering: createBookingOfferingApi(apiConfig),
-      package: createPackageApi(apiConfig),
-      packageItem: createPackageItemApi(apiConfig),
-      packageItemPrice: createPackageItemPriceApi(apiConfig),
-      packageAccess: createPackageAccessApi(apiConfig),
-      packageOffering: createPackageOfferingApi(apiConfig),
-      packageMember: createPackageMemberApi(apiConfig),
+      price: createPriceApi(apiConfig),
+      subscription: createSubscriptionApi(apiConfig),
       promotion: createPromotionApi(apiConfig),
       promotionCode: createPromotionCodeApi(apiConfig),
       paymentMethod: createPaymentMethodApi(apiConfig),
@@ -1149,40 +1149,31 @@ function createClientCore(suppliedOptions: ClientOptions) {
     return { type: "code_sent" };
   }
 
-  async function joinNewsletter(params: ClientJoinNewsletterParams, requestOptions?: RequestOptions): Promise<JoinFreePackageResult> {
+  async function joinNewsletter(params: ClientJoinNewsletterParams, requestOptions?: RequestOptions): Promise<JoinFreeSubscriptionResult> {
     if (params.code !== undefined) {
       const proving = signInRequest(params.tenant_id).signed_in_with;
       if (proving.type !== "email" || !sameEmail(proving.email, params.email)) {
-        throw new PackageJoinError("email_mismatch", "The code was sent to another email address; start again");
+        throw new SubscriptionJoinError("email_mismatch", "The code was sent to another email address; start again");
       }
       const result = await verify({ tenant_id: params.tenant_id, code: params.code });
       if (result.type !== "signed_in") {
-        throw new PackageJoinError("sign_in_required", "The email is proven; finish signing in with the PIN first");
+        throw new SubscriptionJoinError("sign_in_required", "The email is proven; finish signing in with the PIN first");
       }
     }
     if (confirmedEmail(params.email) === null) {
-      throw new PackageJoinError("sign_in_required", "Confirm the email address with its code first");
+      throw new SubscriptionJoinError("sign_in_required", "Confirm the email address with its code first");
     }
-    return clientApi.commerce.package.joinFree(
-      "id" in params
-        ? {
-            tenant_id: params.tenant_id,
-            sales_channel_id: params.sales_channel_id,
-            market_id: params.market_id,
-            id: params.id,
-            package_id: params.package_id,
-            language: params.language,
-            email: params.email,
-          }
-        : {
-            tenant_id: params.tenant_id,
-            sales_channel_id: params.sales_channel_id,
-            market_id: params.market_id,
-            key: params.key,
-            package_id: params.package_id,
-            language: params.language,
-            email: params.email,
-          },
+    return clientApi.commerce.subscription.joinFree(
+      {
+        tenant_id: params.tenant_id,
+        sales_channel_id: params.sales_channel_id,
+        market_id: params.market_id,
+        role_group_id: params.role_group_id,
+        role_id: params.role_id,
+        ...(params.tier !== undefined ? { tier: params.tier } : {}),
+        language: params.language,
+        email: params.email,
+      },
       requestOptions,
     );
   }

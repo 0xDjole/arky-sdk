@@ -1,6 +1,6 @@
 {
   "name": "arky-sdk",
-  "version": "0.28.3",
+  "version": "0.29.0",
   "description": "Official TypeScript SDK for Arky - website backend for custom frontends",
   "type": "module",
   "main": "./dist/index.cjs",

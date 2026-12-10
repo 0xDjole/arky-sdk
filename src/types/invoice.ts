@@ -66,7 +66,7 @@ export type InvoicePricing = "tax_included" | "tax_excluded";
 export type InvoiceTarget =
   | { type: "product"; line_item_id: string; span: UnitSpan }
   | { type: "booking"; line_item_id: string }
-  | { type: "package"; line_item_id: string }
+  | { type: "subscription"; line_item_id: string }
   | { type: "delivery"; delivery_group_id: string };
 
 export type InvoiceItem =

@@ -36,10 +36,12 @@ export type * from "./inventory";
 export type * from "./return";
 export type * from "./rental";
 export type * from "./user";
-export type * from "./package";
+export type * from "./roleGroup";
+export type * from "./price";
 export type * from "./promotion";
 export type * from "./company";
-export type * from "./packageMember";
+export type * from "./subscription";
+export { SubscriptionJoinError } from "./subscription";
 export type * from "./product";
 export type * from "./broadcast";
 export type * from "./support";
@@ -48,14 +50,14 @@ export type * from "./cart";
 export {
   cartProductItems,
   cartBookingItems,
-  cartPackageItems,
+  cartSubscriptionItems,
 } from "./cart";
 export type * from "./order";
 export {
   orderLineItemsOfType,
   orderProductItems,
   orderBookingItems,
-  orderPackageItems,
+  orderSubscriptionItems,
   orderRentalUseItems,
 } from "./order";
 export type * from "./orderCredit";
@@ -79,8 +81,6 @@ export type {
 } from "./apiError";
 export { ArkyError, ArkyApiError, ArkyNetworkError, isArkyApiError } from "./apiError";
 export type * from "./contentView";
-export type * from "./packageJoin";
-export { PackageJoinError } from "./packageJoin";
 export type * from "./cartCheckout";
 export { CartPresentationChangedError } from "./cartCheckout";
 export type { CartErrorCode } from "./cartSelection";

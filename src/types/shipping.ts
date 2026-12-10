@@ -17,8 +17,8 @@ export type ShippingMethodType =
 
 export type ShippingRateCondition =
   | { type: "sales_channel"; sales_channel_ids: string[] }
-  | { type: "package"; package_ids: string[] }
-  | { type: "package_offering"; package_offering_ids: string[] }
+  | { type: "role_group"; role_group_ids: string[] }
+  | { type: "role"; role_ids: string[] }
   | { type: "company"; company_ids: string[] }
   | { type: "company_location"; company_location_ids: string[] }
   | { type: "minimum_subtotal"; amount: number }

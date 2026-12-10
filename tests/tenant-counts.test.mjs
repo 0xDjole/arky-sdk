@@ -73,7 +73,7 @@ test("a count report sends its span and reads as JSON query values and leaves ou
 
 test("status counts read what a tenant still has open, with every segment the Server returns", async (context) => {
   const open = [
-    "open_recurring_package_members_by_status",
+    "open_recurring_subscriptions_by_status",
     "open_rentals_by_status",
     "open_payments_by_type",
     "open_shipments_by_type",
@@ -81,7 +81,7 @@ test("status counts read what a tenant still has open, with every segment the Se
   const answer = {
     counts: [
       {
-        type: "open_recurring_package_members_by_status",
+        type: "open_recurring_subscriptions_by_status",
         segments: [
           { segment: "awaiting_activation", value: 1 },
           { segment: "active", value: 3 },

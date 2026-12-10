@@ -185,11 +185,11 @@ export type AgentTool =
   | { type: "save_record"; collection_id: string }
   | { type: "web_search"; max_uses: number; domains: WebDomainFilter }
   | { type: "web_fetch"; max_uses: number; domains: WebDomainFilter }
-  | { type: "find_items"; sales_channel_id: string; market_id: string; package_id: string }
+  | { type: "find_items"; sales_channel_id: string; market_id: string; tier?: string }
   | { type: "check_stock"; tenant_location_ids: string[] }
   | { type: "find_locations" }
-  | { type: "find_slots"; sales_channel_id: string; market_id: string; package_id: string }
-  | { type: "book"; sales_channel_id: string; market_id: string; package_id: string }
+  | { type: "find_slots"; sales_channel_id: string; market_id: string; tier?: string }
+  | { type: "book"; sales_channel_id: string; market_id: string; tier?: string }
   | { type: "move_booking" }
   | { type: "cancel_booking" }
   | { type: "confirm_attendance" }
@@ -197,16 +197,16 @@ export type AgentTool =
       type: "order";
       sales_channel_id: string;
       market_id: string;
-      package_id: string;
+      tier?: string;
       place_of_sale: PlaceOfSale;
     }
-  | { type: "send_payment_link"; sales_channel_id: string; market_id: string; package_id: string }
+  | { type: "send_payment_link"; sales_channel_id: string; market_id: string; tier?: string }
   | { type: "find_orders" }
   | { type: "track_fulfillment" }
   | { type: "get_invoices" }
   | { type: "request_return" }
-  | { type: "find_memberships" }
-  | { type: "cancel_membership" }
+  | { type: "find_subscriptions" }
+  | { type: "cancel_subscription" }
   | { type: "read_identity" }
   | { type: "save_identity" }
   | { type: "read_company" }
@@ -393,7 +393,6 @@ export type AgentFeedback =
   | { type: "not_helpful"; comment: string | null; at: EpochMilliseconds };
 
 export interface AgentOrderLine {
-  package_item_id: string;
   price_id: string;
   quantity: number;
   record_id: string | null;
@@ -454,8 +453,8 @@ export type AgentCommand =
       target: AgentTarget;
     }
   | {
-      type: "cancel_membership";
-      package_member_id: string;
+      type: "cancel_subscription";
+      role_grant_id: string;
       target: AgentTarget;
     };
 

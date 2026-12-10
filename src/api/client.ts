@@ -10,11 +10,11 @@ import type {
   ClientCheckoutAcceptance,
   ClientCreatedCart,
   FindClientCartOffersParams,
-  PackageDeliveryOffers,
+  SubscriptionDeliveryOffers,
   ClientReorderedCart,
   ClientAddCartBookingParams,
-  ClientAddCartPackageParams,
   ClientAddCartProductParams,
+  ClientAddCartSubscriptionParams,
   ClientCheckoutCartParams,
   ClientClearCartParams,
   ClientCreateCartParams,
@@ -49,21 +49,18 @@ import type {
   LoadedContent,
   LoadedContentFor,
 } from "../types/contentView";
-import type { ClientJoinFreePackageParams, JoinFreePackageResult } from "../types/packageJoin";
+import type { ClientJoinFreeSubscriptionParams, JoinFreeSubscriptionResult } from "../types/subscription";
 import type {
-  FindClientPackageItemPricesParams,
-  FindClientPackageItemsParams,
-  FindClientPackagesParams,
-  GetClientPackageByKeyParams,
-  GetClientPackageItemByParentParams,
-  GetClientPackageParams,
-  PackageContext,
-  PackageReadOptions,
-  ClientPackageChoice,
-  ClientPackageItem,
-  ClientPackageItemDetails,
-  ClientPackageItemPrice,
-} from "../types/package";
+  FindClientCatalogItemsParams,
+  FindClientPricesParams,
+  GetClientCatalogAccessParams,
+  GetClientCatalogItemByParentParams,
+} from "../types/price";
+import type {
+  FindClientRoleGroupsParams,
+  GetClientRoleGroupByKeyParams,
+  GetClientRoleGroupParams,
+} from "../types/roleGroup";
 import type {
   Category,
   ClientCollection,
@@ -209,20 +206,22 @@ import {
 } from "../services/cartCheckout";
 import { loadContent, loadRecords, type ContentReads } from "../services/contentLoad";
 import { runDurableCreate } from "../services/durableCreate";
-import { joinFreePackage, type FreeJoinDeps } from "../services/freeJoin";
+import { joinFreeSubscription, type FreeJoinDeps } from "../services/freeJoin";
 import {
   cartOffersQuery,
   cartTokenOptions,
   clientCartBooking,
-  clientCartPackage,
   clientCartProduct,
+  clientCartSubscription,
   clientCartUpdateBody,
 } from "../utils/cartInputs";
 import { ArkyApiError, ArkyError } from "../types/apiError";
 import { requireId } from "../utils/ids";
 import { requireTenantId } from "../utils/tenantTarget";
 import { createClientCompanyApi } from "./company";
-import { createClientPackageApi } from "./packageMember";
+import { catalogContextQuery, catalogQuery, createClientCatalogApi } from "./price";
+import { createClientRoleGroupApi } from "./roleGroup";
+import { createClientSubscriptionApi } from "./subscription";
 import { createClientPaymentMethodApi } from "./paymentMethod";
 import {
   afterChannelRemoved,
@@ -356,21 +355,6 @@ function sessionChanged(): ArkyError {
   });
 }
 
-function packageContextQuery(params: PackageContext) {
-  return {
-    sales_channel_id: requireId(params.sales_channel_id, "sales channel"),
-    ...(params.market_id !== undefined ? { market_id: params.market_id } : {}),
-    ...(params.language !== undefined ? { language: params.language } : {}),
-    package_id: params.package_id,
-    company_id: params.company_id,
-    company_location_id: params.company_location_id,
-  };
-}
-
-function packageQuery(params: PackageReadOptions) {
-  return { ...packageContextQuery(params), include_price: params.include_price };
-}
-
 export const createClientApi = (
   apiConfig: ClientApiConfig,
   sessions: ClientSessionUpdaters,
@@ -444,7 +428,6 @@ export const createClientApi = (
             {
               id: params.id,
               buyer: params.buyer,
-              package_id: params.package_id,
               ...(params.market_id !== undefined ? { market_id: params.market_id } : {}),
               ...(params.place_of_sale !== undefined ? { place_of_sale: params.place_of_sale } : {}),
             },
@@ -467,7 +450,6 @@ export const createClientApi = (
               id: params.id,
               order_id: params.order_id,
               buyer: params.buyer,
-              package_id: params.package_id,
               ...(params.market_id !== undefined ? { market_id: params.market_id } : {}),
               ...(params.place_of_sale !== undefined ? { place_of_sale: params.place_of_sale } : {}),
             },
@@ -567,9 +549,8 @@ export const createClientApi = (
       ),
     );
 
-  const keptSlot = (scope: { buyer?: ClientGetCurrentCartParams["buyer"]; package_id: string } | undefined, marketId?: string) => {
+  const keptSlot = (scope: { buyer?: ClientGetCurrentCartParams["buyer"] } | undefined, marketId?: string) => {
     if (scope === undefined) return null;
-    requireId(scope.package_id, "package");
     return cartScopeKey(scope, marketId ?? null);
   };
 
@@ -607,7 +588,11 @@ export const createClientApi = (
   });
 
   const paymentMethods = createClientPaymentMethodApi(httpClient);
-  const packages = createClientPackageApi(httpClient, (tenantId) => lifecycle.ensureVisitorSession(tenantId, { type: "checkout" }));
+  const roleGroups = createClientRoleGroupApi(httpClient);
+  const catalog = createClientCatalogApi(httpClient);
+  const subscriptions = createClientSubscriptionApi(httpClient, (tenantId) =>
+    lifecycle.ensureVisitorSession(tenantId, { type: "checkout" }),
+  );
   const orderPath = (tenantId: string, id: string) => clientTenantRecordPath(tenantId, "orders", id);
   const orderTokenSession = async (tenantId: string, options?: RequestOptions): Promise<void> => {
     if (typeof options?.order_token === "string") return;
@@ -732,32 +717,6 @@ export const createClientApi = (
     findMedia: (params, options) => media.find({ tenant_id: tenantId, ids: params.ids }, options),
   });
 
-  const packageItems = {
-    find(params: FindClientPackageItemsParams, options?: RequestOptions): Promise<PaginatedResponse<ClientPackageItem>> {
-      return httpClient.get<PaginatedResponse<ClientPackageItem>>(clientTenantPath(params.tenant_id, "package-items"), {
-        ...options,
-        params: { ...packageQuery(params), selection: params.selection, limit: params.limit, cursor: params.cursor },
-      });
-    },
-
-    getByParent(params: GetClientPackageItemByParentParams, options?: RequestOptions): Promise<ClientPackageItemDetails> {
-      return httpClient.get<ClientPackageItemDetails>(clientTenantPath(params.tenant_id, "package-items/by-parent"), {
-        ...options,
-        params: { ...packageContextQuery(params), item: params.item },
-      });
-    },
-
-    findPrices(params: FindClientPackageItemPricesParams, options?: RequestOptions): Promise<PaginatedResponse<ClientPackageItemPrice>> {
-      return httpClient.get<PaginatedResponse<ClientPackageItemPrice>>(
-        `${clientTenantRecordPath(params.tenant_id, "package-items", params.package_item_id)}/prices`,
-        {
-          ...options,
-          params: { ...packageQuery(params), limit: params.limit, cursor: params.cursor },
-        },
-      );
-    },
-  };
-
   const freeJoinDepsFor = (tenantId: string, salesChannelId: string, marketId: string): FreeJoinDeps => {
     const cleanChannelId = requireId(salesChannelId, "sales channel");
     rememberChannel(tenantId, cleanChannelId);
@@ -769,24 +728,24 @@ export const createClientApi = (
       appOrderToken: flows.appOrderToken,
       retainToken: (orderId, token) => retainOrderToken(checkoutScope(tenantId), orderId, token),
       marketId: () => Promise.resolve(requireId(marketId, "market")),
-      getPackage: (params, options) =>
-        "id" in params
-          ? packages.package.get(
-              { ...params, tenant_id: tenantId, sales_channel_id: cleanChannelId, market_id: marketId } as GetClientPackageParams,
-              options,
-            )
-          : packages.package.getByKey(
-              { ...params, tenant_id: tenantId, sales_channel_id: cleanChannelId, market_id: marketId } as GetClientPackageByKeyParams,
-              options,
-            ),
+      getRoleGroup: (params, options) =>
+        roleGroups.get(
+          { ...params, tenant_id: tenantId, sales_channel_id: cleanChannelId, market_id: marketId },
+          options,
+        ),
       findPrices: (params, options) =>
-        packageItems.findPrices(
-          { ...params, tenant_id: tenantId, sales_channel_id: cleanChannelId, market_id: marketId } as FindClientPackageItemPricesParams,
+        catalog.findPrices(
+          {
+            ...params,
+            tenant_id: tenantId,
+            sales_channel_id: cleanChannelId,
+            market_id: params.market_id ?? marketId,
+          },
           options,
         ),
       async createCart(params, options) {
         requireId(params.id, "cart");
-        const slot = cartScopeKey({ buyer: params.buyer, package_id: params.package_id }, params.market_id ?? null);
+        const slot = cartScopeKey({ buyer: params.buyer }, params.market_id ?? null);
         const query = {
           sales_channel_id: cleanChannelId,
           market_id: params.market_id,
@@ -798,7 +757,6 @@ export const createClientApi = (
             {
               id: params.id,
               buyer: params.buyer,
-              package_id: params.package_id,
               market_id: params.market_id,
               ...(params.place_of_sale !== undefined ? { place_of_sale: params.place_of_sale } : {}),
             },
@@ -810,11 +768,14 @@ export const createClientApi = (
           return created;
         });
       },
-      addPackageLine: (params, options) =>
+      addSubscriptionLine: (params, options) =>
         cartMutation<ClientCart>(
           { tenant_id: tenantId, ...params },
-          "package-items",
-          () => ({ expected_updated_at: params.expected_updated_at, package: clientCartPackage(params.package) }),
+          "subscription-items",
+          () => ({
+            expected_updated_at: params.expected_updated_at,
+            subscription: clientCartSubscription(params.subscription),
+          }),
           options,
           { sales_channel_id: cleanChannelId, market_id: marketId },
         ),
@@ -910,10 +871,9 @@ export const createClientApi = (
     },
 
     async getCurrent(params: ClientGetCurrentCartParams, options?: RequestOptions): Promise<ClientCart | null> {
-      requireId(params?.package_id, "package");
       if (!lifecycle.hasSession()) return null;
       return selectionFor(params.tenant_id, params.sales_channel_id, params.market_id).current(
-        { buyer: params.buyer, package_id: params.package_id },
+        { buyer: params.buyer },
         options,
       );
     },
@@ -921,7 +881,6 @@ export const createClientApi = (
     forget(params: ClientGetCurrentCartParams): void {
       selectionFor(params.tenant_id, params.sales_channel_id, params.market_id).forget({
         buyer: params.buyer,
-        package_id: params.package_id,
       });
     },
 
@@ -959,7 +918,6 @@ export const createClientApi = (
 
     async reorder(params: ClientReorderParams, options?: RequestOptions): Promise<ClientReorderedCart> {
       requireId(params.id, "cart");
-      requireId(params.package_id, "package");
       await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
       const { tenant_id, sales_channel_id, ...rest } = params;
       return selectionFor(tenant_id, sales_channel_id, params.market_id).reorder(rest, options);
@@ -1002,14 +960,14 @@ export const createClientApi = (
       );
     },
 
-    async addPackage(params: ClientAddCartPackageParams, options?: RequestOptions): Promise<ClientCart> {
+    async addSubscription(params: ClientAddCartSubscriptionParams, options?: RequestOptions): Promise<ClientCart> {
       await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
       return cartMutation<ClientCart>(
         params,
-        "package-items",
+        "subscription-items",
         () => ({
           expected_updated_at: params.expected_updated_at,
-          package: clientCartPackage(params.package),
+          subscription: clientCartSubscription(params.subscription),
         }),
         options,
       );
@@ -1047,7 +1005,7 @@ export const createClientApi = (
           params.tenant_id,
           await httpClient.put<ClientCart>(
             `${cartPath(params.tenant_id, params.id)}/future-deliveries`,
-            { expected_updated_at: params.expected_updated_at, packages: params.packages },
+            { expected_updated_at: params.expected_updated_at, subscriptions: params.subscriptions },
             mergeQuery(
               cartTokenOptions(options, cartToken(params)),
               cartScopeQuery(params.tenant_id, params.id, { market_id: params.market_id }, options),
@@ -1060,11 +1018,11 @@ export const createClientApi = (
     async quoteFutureDeliveries(
       params: ClientQuoteCartFutureDeliveriesParams,
       options?: RequestOptions,
-    ): Promise<PackageDeliveryOffers[]> {
+    ): Promise<SubscriptionDeliveryOffers[]> {
       await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
-      return httpClient.post<PackageDeliveryOffers[]>(
+      return httpClient.post<SubscriptionDeliveryOffers[]>(
         `${cartPath(params.tenant_id, params.id)}/future-delivery-quote`,
-        { packages: params.packages },
+        { subscriptions: params.subscriptions },
         mergeQuery(
           cartTokenOptions(options, cartToken(params)),
           cartScopeQuery(params.tenant_id, params.id, { market_id: params.market_id, language: params.language }, options),
@@ -1490,23 +1448,8 @@ export const createClientApi = (
     },
 
     commerce: {
-      package: {
-        find(params: FindClientPackagesParams, options?: RequestOptions): Promise<ClientPackageChoice[]> {
-          const { tenant_id, ...query } = params;
-          const sales_channel_id = requireId(params.sales_channel_id, "sales channel");
-          rememberChannel(tenant_id, sales_channel_id);
-          return httpClient.get<ClientPackageChoice[]>(clientTenantPath(tenant_id, "packages"), {
-            ...options,
-            params: { ...query, sales_channel_id },
-          });
-        },
-        ...packages.package,
-        joinFree(params: ClientJoinFreePackageParams, options?: RequestOptions): Promise<JoinFreePackageResult> {
-          return joinFreePackage(freeJoinDepsFor(params.tenant_id, params.sales_channel_id, params.market_id), params, options);
-        },
-      },
-
-      packageItem: packageItems,
+      roleGroup: roleGroups,
+      catalog,
 
       product: {
         get(params: GetClientProductParams, options?: RequestOptions): Promise<ClientProduct> {
@@ -1514,19 +1457,19 @@ export const createClientApi = (
           if (!identifier) throw new TypeError("A product read needs its id or its slug; a key is read with getByKey");
           return httpClient.get<ClientProduct>(clientTenantRecordPath(params.tenant_id, "products", identifier), {
             ...options,
-            params: packageContextQuery(params),
+            params: catalogContextQuery(params),
           });
         },
         getByKey(params: GetClientProductByKeyParams, options?: RequestOptions): Promise<ClientProduct> {
           return httpClient.get<ClientProduct>(
             clientTenantPath(params.tenant_id, `products/by-key/${segment(params.key)}`),
-            { ...options, params: packageContextQuery(params) },
+            { ...options, params: catalogContextQuery(params) },
           );
         },
         findByIds(params: FindClientProductsByIdsParams, options?: RequestOptions): Promise<PaginatedResponse<ClientProduct>> {
           return httpClient.get<PaginatedResponse<ClientProduct>>(clientTenantPath(params.tenant_id, "products"), {
             ...options,
-            params: { ids: params.ids, ...packageContextQuery(params) },
+            params: { ids: params.ids, ...catalogContextQuery(params) },
           });
         },
       },
@@ -1535,7 +1478,7 @@ export const createClientApi = (
         get(params: GetClientProductVariantParams, options?: RequestOptions): Promise<ClientProductVariant> {
           return httpClient.get<ClientProductVariant>(
             `${clientTenantRecordPath(params.tenant_id, "products", params.product_id)}/variants/${segment(params.id)}`,
-            { ...options, params: packageQuery(params) },
+            { ...options, params: catalogQuery(params) },
           );
         },
       },
@@ -1546,20 +1489,20 @@ export const createClientApi = (
           if (!identifier) throw new TypeError("A booking service read needs its id or its slug; a key is read with getByKey");
           return httpClient.get<ClientBookingService>(clientTenantRecordPath(params.tenant_id, "booking-services", identifier), {
             ...options,
-            params: packageContextQuery(params),
+            params: catalogContextQuery(params),
           });
         },
         getByKey(params: GetClientBookingServiceByKeyParams, options?: RequestOptions): Promise<ClientBookingService> {
           return httpClient.get<ClientBookingService>(
             clientTenantPath(params.tenant_id, `booking-services/by-key/${segment(params.key)}`),
-            { ...options, params: packageContextQuery(params) },
+            { ...options, params: catalogContextQuery(params) },
           );
         },
         getAvailability(params: GetClientAvailabilityParams, options?: RequestOptions): Promise<AvailabilityResponse> {
           return httpClient.get<AvailabilityResponse>(clientTenantPath(params.tenant_id, "booking-services/availability"), {
             ...options,
             params: {
-              ...packageContextQuery(params),
+              ...catalogContextQuery(params),
               booking_service_id: params.booking_service_id,
               tenant_location_id: params.tenant_location_id,
               booking_resource_id: params.booking_resource_id,
@@ -1582,7 +1525,7 @@ export const createClientApi = (
         get(params: GetClientBookingOfferingParams, options?: RequestOptions): Promise<ClientBookingOffering> {
           return httpClient.get<ClientBookingOffering>(
             clientTenantRecordPath(params.tenant_id, "booking-offerings", params.id),
-            { ...options, params: packageQuery(params) },
+            { ...options, params: catalogQuery(params) },
           );
         },
         findByIds(
@@ -1591,7 +1534,7 @@ export const createClientApi = (
         ): Promise<PaginatedResponse<ClientBookingOffering>> {
           return httpClient.get<PaginatedResponse<ClientBookingOffering>>(clientTenantPath(params.tenant_id, "booking-offerings"), {
             ...options,
-            params: { ids: params.ids, ...packageQuery(params) },
+            params: { ids: params.ids, ...catalogQuery(params) },
           });
         },
       },
@@ -1602,7 +1545,7 @@ export const createClientApi = (
             clientTenantRecordPath(params.tenant_id, "booking-resources", params.id),
             {
               ...options,
-              params: { ...packageContextQuery(params), offering_id: params.offering_id },
+              params: { ...catalogContextQuery(params), offering_id: params.offering_id },
             },
           );
         },
@@ -1612,7 +1555,7 @@ export const createClientApi = (
         ): Promise<PaginatedResponse<ClientBookingResource>> {
           return httpClient.get<PaginatedResponse<ClientBookingResource>>(clientTenantPath(params.tenant_id, "booking-resources"), {
             ...options,
-            params: { ids: params.ids, offering_id: params.offering_id, ...packageContextQuery(params) },
+            params: { ids: params.ids, offering_id: params.offering_id, ...catalogContextQuery(params) },
           });
         },
         find(params: FindClientBookingResourcesParams, options?: RequestOptions): Promise<PaginatedResponse<ClientBookingResource>> {
@@ -1620,7 +1563,7 @@ export const createClientApi = (
             ...options,
             params: {
               offering_id: params.offering_id,
-              ...packageContextQuery(params),
+              ...catalogContextQuery(params),
               query: params.query,
               category_id: params.category_id,
               limit: params.limit,
@@ -1862,8 +1805,19 @@ export const createClientApi = (
         },
       },
 
-      packageOffering: packages.packageOffering,
-      packageMember: packages.packageMember,
+      subscription: {
+        ...subscriptions,
+        joinFree(
+          params: ClientJoinFreeSubscriptionParams,
+          options?: RequestOptions,
+        ): Promise<JoinFreeSubscriptionResult> {
+          return joinFreeSubscription(
+            freeJoinDepsFor(params.tenant_id, params.sales_channel_id, params.market_id),
+            params,
+            options,
+          );
+        },
+      },
 
       minimumProgress: {
         async get(params: ClientGetMinimumProgressParams, options?: RequestOptions): Promise<MinimumProgress> {

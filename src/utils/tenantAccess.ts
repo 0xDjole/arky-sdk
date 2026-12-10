@@ -7,7 +7,7 @@ const notHeldByAdmin: readonly RolePermissionTypeName[] = [
   "create_tenant",
   "create_identity",
   "own_categories",
-  "checkout",
+  "catalog",
   "receive_bookings",
   "identities_deny",
   "parent_identities",
@@ -22,10 +22,10 @@ const notHeldByAdmin: readonly RolePermissionTypeName[] = [
   "company_role_grants",
   "company_payment_methods",
   "company_place_orders",
-  "company_join_packages",
+  "company_join_subscriptions",
   "company_digital_products",
   "company_orders",
-  "company_packages",
+  "company_subscriptions",
   "company_bookings",
 ];
 

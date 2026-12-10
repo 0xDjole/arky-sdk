@@ -81,7 +81,7 @@ export {
   tenantAccessReads,
 } from "./tenantAccess";
 export { FulfillmentSelectionError } from "../types/fulfillmentSelection";
-export { copyPackagePriceRef } from "./cartInputs";
+export { copyPriceRef } from "./cartInputs";
 export { isCanonicalId, requireId } from "./ids";
 
 export { createOrderToken, isOrderToken, retainOrderToken, replaceOrderToken, readOrderToken } from "./orderToken";

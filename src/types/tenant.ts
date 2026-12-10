@@ -106,7 +106,7 @@ export type FeatureType =
   | "booking_services"
   | "products"
   | "booking_resources"
-  | "packages"
+  | "subscription_roles"
   | "media"
   | "team_seats"
   | "categories"
@@ -150,8 +150,8 @@ export interface TenantUsageSummary {
 }
 
 export interface TenantPlan {
-  package_member_id: string;
-  package_id: string;
+  role_grant_id: string;
+  role_id: string;
   end: When;
   features: PlanFeatures;
 }
@@ -162,7 +162,7 @@ export type CreateTenantOwner =
   | { type: "phone"; number: string; language: string };
 
 export type CreateTenantType =
-  | { type: "standard"; network_tenant_id: string; owner: CreateTenantOwner; initial_package_id?: string }
+  | { type: "standard"; network_tenant_id: string; owner: CreateTenantOwner; initial_plan_role_id?: string }
   | { type: "standard_test"; standard_tenant_id: string };
 
 export interface CreateTenantMarketInput {

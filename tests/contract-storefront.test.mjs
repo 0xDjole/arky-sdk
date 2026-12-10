@@ -29,10 +29,10 @@ const productLine = {
   variant_id: ids.variant,
   quantity: 1,
   record_id: null,
-  price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price },
+  price: { price_id: ids.price },
 };
 
-const scope = { buyer: { type: "identity" }, package_id: ids.package };
+const scope = { buyer: { type: "identity" } };
 
 function checkoutCart() {
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "ita", locale: "it", sessionStorage: visitorStorage() });
@@ -67,15 +67,15 @@ test("initialize is the root API and exposes the module facade without tenant sw
     assert.equal(typeof facade.category.getByKey, "function");
     assert.equal(typeof facade.commerce.cart, "function");
     assert.equal(typeof cart.load, "function");
-    assert.equal(typeof cart.addPackage, "function");
+    assert.equal(typeof cart.addSubscription, "function");
     assert.equal(typeof facade.commerce.order.resumePayment, "function");
-    assert.equal(typeof facade.commerce.package.get, "function");
-    assert.equal(typeof facade.commerce.packageItem.find, "function");
-    assert.equal(typeof facade.commerce.packageItem.getByParent, "function");
-    assert.equal(typeof facade.commerce.packageItem.findPrices, "function");
+    assert.equal(typeof facade.commerce.roleGroup.get, "function");
+    assert.equal(typeof facade.commerce.catalog.getAccess, "function");
+    assert.equal(typeof facade.commerce.catalog.findItems, "function");
+    assert.equal(typeof facade.commerce.catalog.getItemByParent, "function");
+    assert.equal(typeof facade.commerce.catalog.findPrices, "function");
     assert.equal(typeof facade.commerce.bookingOffering.get, "function");
-    assert.equal(typeof facade.commerce.packageOffering.get, "function");
-    assert.equal(typeof facade.commerce.packageMember.find, "function");
+    assert.equal(typeof facade.commerce.subscription.find, "function");
     assert.equal(typeof facade.commerce.minimumProgress.get, "function");
     for (const call of ["openAnonymous", "ensureSession", "requestCode", "verify", "enterPin", "requestChannelCode", "verifyChannel", "removeChannel", "refresh", "logout", "getMe", "updateMe", "resubscribe", "unsubscribe"]) {
       assert.equal(typeof facade.identity[call], "function", call);
@@ -98,7 +98,7 @@ test("initialize is the root API and exposes the module facade without tenant sw
     ]) {
       assert.equal(removed in facade, false, removed);
     }
-    for (const removed of ["subscription", "subscriptionPlan", "subscriptionOffering", "carts", "state"]) assert.equal(removed in facade.commerce, false, removed);
+    for (const removed of ["subscriptionPlan", "subscriptionOffering", "carts", "state"]) assert.equal(removed in facade.commerce, false, removed);
     for (const owner of ["product", "productVariant", "bookingService", "bookingOffering"]) {
       assert.equal("find" in facade.commerce[owner], false, `${owner}.find`);
     }

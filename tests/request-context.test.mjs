@@ -51,7 +51,7 @@ test("stateless client sends zero routing headers and does not expose getLocale 
   for (const removed of ["getLocale", "getMarket", "setLocale", "setMarket"]) {
     assert.equal(removed in api, false, removed);
   }
-  await api.commerce.packageItem.find({ tenant_id: ids.tenant, sales_channel_id: ids.channel, market_id: ids.market, package_id: ids.package, limit: 1 });
+  await api.commerce.catalog.findItems({ tenant_id: ids.tenant, sales_channel_id: ids.channel, market_id: ids.market, limit: 1 });
   await api.content.record.find({ tenant_id: ids.tenant, collection_id: ids.form, limit: 1 });
   for (const call of calls) {
     assert.equal(call.headers.get("x-arky-locale"), null);
@@ -98,7 +98,7 @@ test("the initialized client preserves getLocale and getMarket and uses per-call
   assert.equal(calls[0].headers.get("x-arky-locale"), null);
   assert.equal(store.getLocale(), "it");
   assert.equal(store.getMarket(), "bih");
-  const cart = store.commerce.cart({ buyer: { type: "identity" }, package_id: ids.package });
+  const cart = store.commerce.cart({ buyer: { type: "identity" } });
   cart.cart.set(cartRecord());
   await assert.rejects(cart.quote({}, { locale: "en" }), /store's locale and market/);
   await assert.rejects(cart.quote({ locale: "en" }), /request options come second/);

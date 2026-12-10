@@ -31,7 +31,7 @@ export function cartBuyerKey(buyer: CartBuyer | undefined): string {
 }
 
 export function cartScopeKey(scope: ClientCurrentCartParams, market: string | null): string {
-  return `${cartBuyerKey(scope.buyer)}|${scope.package_id}|${market ?? ""}`;
+  return `${cartBuyerKey(scope.buyer)}|${market ?? ""}`;
 }
 
 function sameBuyer(cart: ClientCart, buyer: CartBuyer | undefined): boolean {
@@ -108,14 +108,12 @@ export function createCartSelection(
   }
 
   function selectionKey(identityId: string, params: ClientCurrentCartParams): string {
-    requireId(params?.package_id, "package");
     return [
       "arky:selected-cart:v3",
       context.namespace,
       encodeURIComponent(identityId),
       encodeURIComponent(context.market() ?? ""),
       encodeURIComponent(cartBuyerKey(params.buyer)),
-      encodeURIComponent(params.package_id),
     ].join(":");
   }
 
@@ -142,9 +140,6 @@ export function createCartSelection(
     if (!cart || typeof cart.id !== "string" || cart.identity_id !== identityId || !sameBuyer(cart, params.buyer)) {
       return new CartError("other_cart", "The cart does not belong to this user and buyer");
     }
-    if (cart.package_id !== params.package_id) {
-      return new CartError("other_cart", "The selected cart uses a different package");
-    }
     return null;
   }
 
@@ -163,7 +158,6 @@ export function createCartSelection(
     return (
       cart.identity_id === identityId &&
       sameBuyer(cart, params.buyer) &&
-      cart.package_id === params.package_id &&
       (marketId === null || cart.market_id === marketId) &&
       !closedStatuses.includes(cart.status.type)
     );
@@ -334,7 +328,7 @@ export function createCartSelection(
     refusePerCallMarket(options);
     const storage = requireStorage();
     const identityId = requireIdentityId();
-    const selected = { buyer: params.buyer, package_id: params.package_id };
+    const selected = { buyer: params.buyer };
     const key = selectionKey(identityId, selected);
     return withCartMutation(checkoutScopes(), { type: "new_cart", slot: cartScopeKey(selected, context.market()) }, async () => {
       const marketId = params.market_id ?? (await context.marketId());
@@ -357,7 +351,7 @@ export function createCartSelection(
     refusePerCallMarket(options);
     const storage = requireStorage();
     const identityId = requireIdentityId();
-    const selected = { buyer: params.buyer, package_id: params.package_id };
+    const selected = { buyer: params.buyer };
     const key = selectionKey(identityId, selected);
     return withCartMutation(checkoutScopes(), { type: "new_cart", slot: cartScopeKey(selected, context.market()) }, async () => {
       const marketId = params.market_id ?? (await context.marketId());

@@ -151,7 +151,7 @@ export type NetworkTenantContracts = [
   Assert<
     Equal<
       CreateTenantType,
-      { type: "standard"; network_tenant_id: string; owner: CreateTenantOwner; initial_package_id?: string } | { type: "standard_test"; standard_tenant_id: string }
+      { type: "standard"; network_tenant_id: string; owner: CreateTenantOwner; initial_plan_role_id?: string } | { type: "standard_test"; standard_tenant_id: string }
     >
   >,
   Assert<Equal<CreateTenantOwner, { type: "caller" } | { type: "email"; email: string; language: string } | { type: "phone"; number: string; language: string }>>,
@@ -240,7 +240,7 @@ export type NetworkTenantContracts = [
   Assert<Equal<Awaited<ReturnType<Admin["tenant"]["standardTenants"]["identityRoles"]["find"]>>["items"][number], ListedAllStandardTenantsIdentityRoles>>,
   Assert<Equal<Awaited<ReturnType<Admin["tenant"]["standardTenants"]["identityRoles"]["getOwn"]>>, AllStandardTenantsIdentityRoles | null>>,
   Assert<Equal<keyof AllStandardTenantsIdentityRoles, "id" | "network_tenant_id" | "role_ids" | "status" | "created_at" | "updated_at">>,
-  Assert<Equal<TenantPlan, { package_member_id: string; package_id: string; end: When; features: PlanFeatures }>>,
+  Assert<Equal<TenantPlan, { role_grant_id: string; role_id: string; end: When; features: PlanFeatures }>>,
   Assert<Equal<Awaited<ReturnType<Admin["tenant"]["plan"]["get"]>>, TenantPlan | null>>,
   Assert<Equal<Awaited<ReturnType<Admin["tenant"]["usage"]["get"]>>, TenantUsageSummary>>,
   Assert<Equal<TenantUsageAllowance, { type: "limited"; limit: number } | { type: "unlimited" } | { type: "none" }>>,

@@ -99,15 +99,15 @@ import type {
 } from "arky-sdk";
 import type * as Public from "arky-sdk/types";
 export type { FieldContracts } from "./field-contracts.js";
-import type { MembershipContracts } from "./membership-contracts.js";
-import type { PackageContracts } from "./package-contracts.js";
 import type { PriceContracts } from "./price-contracts.js";
+import type { RoleGroupContracts } from "./role-group-contracts.js";
+import type { SubscriptionContracts } from "./subscription-contracts.js";
 import type { CompanyContracts } from "./company-contracts.js";
 import type { OrderContracts } from "./order-contracts.js";
 import type { CartContracts } from "./cart-contracts.js";
 import type { InventoryContracts } from "./inventory-contracts.js";
 export type { ShippingProfileContracts } from "./shipping-profile-contracts.js";
-export type { MembershipContracts, PackageContracts, PriceContracts, CompanyContracts, OrderContracts, CartContracts, InventoryContracts };
+export type { PriceContracts, RoleGroupContracts, SubscriptionContracts, CompanyContracts, OrderContracts, CartContracts, InventoryContracts };
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -247,7 +247,7 @@ export type AdminSurfaceContracts = [
   Assert<Missing<Extract<SessionState, { type: "pending_code" }>, "notification_id">>,
   Assert<Equal<ExperimentVariantResult["open_windows"], number>>,
   Assert<Missing<ExperimentResults, "maturing">>,
-  Assert<Equal<BroadcastAudience, { type: "package_members"; include: BroadcastMembers[]; exclude: BroadcastMembers[]; conditions: BroadcastCondition[] } | { type: "identities"; conditions: BroadcastCondition[] }>>,
+  Assert<Equal<BroadcastAudience, { type: "subscribers"; include: BroadcastMembers[]; exclude: BroadcastMembers[]; conditions: BroadcastCondition[] } | { type: "identities"; conditions: BroadcastCondition[] }>>,
   Assert<Equal<Broadcast["type"], BroadcastType>>,
   Assert<Equal<BroadcastType["type"], "email" | "phone">>,
   Assert<Equal<Extract<BroadcastType, { type: "email" }>["email"], BroadcastEmail>>,
@@ -327,9 +327,6 @@ export type ClientSurfaceContracts = [
   Assert<Equal<keyof Public.ClientSetup, "key" | "timezone" | "languages" | "payment_options" | "sign_in" | "seller">>,
   Assert<Equal<Public.ClientSetup["seller"], { type: "none" } | { type: "seller"; name: string; address: Public.PostalAddress }>>,
   Assert<Equal<Public.ClientSetup["sign_in"], ({ type: "phone"; signup: Public.Signup; pin: Public.Pin } | { type: "email"; signup: Public.Signup; pin: Public.Pin })[]>>,
-  Assert<Equal<Parameters<Client["commerce"]["packageMember"]["getSwitchDeliveryOptions"]>[0], Public.ClientGetPackageMemberSwitchDeliveryOptionsParams>>,
-  Assert<Equal<Answer<Client["commerce"]["packageMember"]["getSwitchDeliveryOptions"]>, Public.PackageMemberDeliveryOptions>>,
-  Assert<Equal<keyof Public.ClientGetPackageMemberSwitchDeliveryOptionsParams, "tenant_id" | "id" | "delivery_id" | "expected_updated_at" | "terms_id" | "language" | "to_package_id" | "choices" | "price" | "deliveries">>,
-  Assert<Equal<Public.ClientGetPackageMemberSwitchDeliveryOptionsParams["deliveries"], Public.PackageDeliveryTerms[]>>,
-  Assert<Equal<Public.ClientGetPackageMemberSwitchDeliveryOptionsParams["price"], Public.PackagePriceRef>>,
+  Assert<Equal<Parameters<Client["commerce"]["subscription"]["getSwitchDeliveryOptions"]>[0], Public.ClientGetSubscriptionDeliveryOptionsParams>>,
+  Assert<Equal<Answer<Client["commerce"]["subscription"]["getSwitchDeliveryOptions"]>, Public.SubscriptionDeliveryOption[]>>,
 ];

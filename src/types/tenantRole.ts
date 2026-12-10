@@ -1,13 +1,18 @@
 import type { EpochMilliseconds } from "./time";
-import type { SortDirection } from "./common";
+import type { CommerceParty, SortDirection } from "./common";
 import type { CategoryAssignment } from "./content";
 import type { TenantType } from "./tenant";
+import type { Field } from "./field";
 import type { RoleCondition, RolePermission } from "./permission";
+import type { SubscriptionRenewal, SubscriptionTarget, SubscriptionTermsState } from "./subscription";
 
 export interface TenantRole {
   id: string;
   tenant_id: string;
+  role_group_id: string;
+  role_group_position: number;
   key: string;
+  fields: Field[];
   permissions: RolePermission[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -15,7 +20,10 @@ export interface TenantRole {
 
 export type Role = TenantRole;
 
-export type RoleSource = { type: "default_grant" } | { type: "identity_roles" };
+export type RoleSource =
+  | { type: "standard_grant" }
+  | { type: "tenant_grant" }
+  | { type: "identity_roles" };
 
 export interface TenantRoleAccess {
   role_id: string;
@@ -48,12 +56,28 @@ export type CompanyGrantLocations =
   | { type: "all" }
   | { type: "ids"; company_location_ids: string[] };
 
+export type DefaultGrantParty =
+  | { type: "identities" }
+  | { type: "companies" }
+  | { type: "all_parties" };
+
 export type RoleGrantType =
-  | { type: "default"; conditions: RoleCondition[] }
-  | { type: "tenant"; status: RoleGrantStatus }
-  | { type: "delegate"; identity_id: string; status: RoleGrantStatus }
-  | { type: "agent"; agent_id: string }
-  | { type: "company"; company_id: string; locations: CompanyGrantLocations; status: RoleGrantStatus };
+  | { type: "default"; party: DefaultGrantParty; role_ids: string[]; conditions: RoleCondition[] }
+  | { type: "tenant"; role_ids: string[]; status: RoleGrantStatus }
+  | { type: "delegate"; role_ids: string[]; identity_id: string; status: RoleGrantStatus }
+  | { type: "agent"; role_ids: string[]; agent_id: string }
+  | { type: "company"; role_ids: string[]; company_id: string; locations: CompanyGrantLocations; status: RoleGrantStatus }
+  | { type: "identity_direct"; role_ids: string[]; identity_id: string }
+  | { type: "company_direct"; role_ids: string[]; company_id: string; locations: CompanyGrantLocations }
+  | {
+      type: "subscription";
+      role_group_id: string;
+      role_id: string;
+      subject: CommerceParty;
+      target: SubscriptionTarget;
+      renewal: SubscriptionRenewal;
+      terms: SubscriptionTermsState;
+    };
 
 export interface RoleGrant {
   id: string;
@@ -123,6 +147,7 @@ export interface AgentIdentityRoles {
 export interface DefaultRoleGrant {
   id: string;
   tenant_id: string;
+  party: DefaultGrantParty;
   conditions: RoleCondition[];
   role_ids: string[];
   created_at: EpochMilliseconds;
@@ -143,6 +168,7 @@ export interface GetDefaultRoleGrantParams {
 export interface CreateDefaultRoleGrantParams {
   tenant_id: string;
   id: string;
+  party: DefaultGrantParty;
   conditions: RoleCondition[];
   role_ids: string[];
 }
@@ -151,6 +177,7 @@ export interface UpdateDefaultRoleGrantParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
+  party: DefaultGrantParty;
   conditions: RoleCondition[];
   role_ids: string[];
 }
@@ -197,10 +224,83 @@ export interface RevokeTenantIdentitySessionParams {
   session_id: string;
 }
 
+export interface IdentityDirectRoleGrant {
+  id: string;
+  tenant_id: string;
+  identity_id: string;
+  role_ids: string[];
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
+}
+
+export interface CompanyDirectRoleGrant {
+  id: string;
+  tenant_id: string;
+  company_id: string;
+  locations: CompanyGrantLocations;
+  role_ids: string[];
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
+}
+
+export interface FindRoleGrantsParams {
+  tenant_id: string;
+  type?: RoleGrantType["type"];
+  identity_id?: string;
+  company_id?: string;
+  role_id?: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface GetRoleGrantParams {
+  tenant_id: string;
+  id: string;
+}
+
+export interface CreateIdentityDirectRoleGrantParams {
+  tenant_id: string;
+  id: string;
+  identity_id: string;
+  role_ids: string[];
+}
+
+export interface UpdateIdentityDirectRoleGrantParams {
+  tenant_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  role_ids: string[];
+}
+
+export interface CreateCompanyDirectRoleGrantParams {
+  tenant_id: string;
+  id: string;
+  company_id: string;
+  locations: CompanyGrantLocations;
+  role_ids: string[];
+}
+
+export interface UpdateCompanyDirectRoleGrantParams {
+  tenant_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  locations: CompanyGrantLocations;
+  role_ids: string[];
+}
+
+export interface DeleteRoleGrantParams {
+  tenant_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+}
+
 export interface CreateTenantRoleParams {
   tenant_id: string;
   id: string;
+  role_group_id: string;
+  role_group_position: number;
   key: string;
+  fields: Field[];
   permissions: RolePermission[];
 }
 
@@ -213,7 +313,9 @@ export interface UpdateTenantRoleParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
+  role_group_position: number;
   key: string;
+  fields: Field[];
   permissions: RolePermission[];
 }
 
@@ -225,6 +327,7 @@ export interface DeleteTenantRoleParams {
 
 export interface FindTenantRolesParams {
   tenant_id: string;
+  role_group_id?: string;
   limit?: number;
   cursor?: string | null;
 }

@@ -20,7 +20,7 @@ const roomAddOn = "8c3b4d5e-6f7a-4b82-8c9d-1e2f3a4b5c6d";
 const nurseAddOn = "9d4c5e6f-7a8b-4c93-9daf-2f3a4b5c6d7e";
 const branch = "ae5d6f7a-8b9c-4da4-8eb0-3a4b5c6d7e8f";
 const roomResource = "bf6e7a8b-9cad-4eb5-9fc1-4b5c6d7e8f90";
-const price = { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price };
+const price = { price_id: ids.price };
 
 const visit = {
   type: "booking",
@@ -106,7 +106,7 @@ test("a store cart with a booking and its add-ons saves them unchanged when it s
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "en", market: "hrv", sessionStorage: visitorStorage() });
-  const cart = store.commerce.cart({ buyer: { type: "identity" }, package_id: ids.package });
+  const cart = store.commerce.cart({ buyer: { type: "identity" } });
   await cart.create({ id: ids.cart });
   await cart.setProductQuantity({ line_item_id: coffee.id, quantity: 2 });
   const saved = calls.find((call) => call.method === "PUT");

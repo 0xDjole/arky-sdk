@@ -3,26 +3,25 @@ import type {
   BookingOffering,
   BookingResource,
   BookingService,
-  PackageDetail,
   GetBookingOfferingParams,
   GetBookingResourceByKeyParams,
   GetBookingServiceByKeyParams,
-  GetPackageByKeyParams,
   GetProductByKeyParams,
+  GetRoleGroupByKeyParams,
   Product,
+  RoleGroup,
 } from "arky-sdk";
-import type { GetPackageByKeyParams as PublicPackageKey } from "arky-sdk/types";
+import type { GetRoleGroupByKeyParams as PublicRoleGroupKey } from "arky-sdk/types";
 
 type Admin = ReturnType<typeof createAdmin>;
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
-type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 
 export type ExactDefinitions = [
-  Assert<Equal<PublicPackageKey, GetPackageByKeyParams>>,
-  Assert<Equal<Parameters<Admin["commerce"]["package"]["getByKey"]>[0], GetPackageByKeyParams>>,
-  Assert<Equal<Awaited<ReturnType<Admin["commerce"]["package"]["getByKey"]>>, PackageDetail>>,
+  Assert<Equal<PublicRoleGroupKey, GetRoleGroupByKeyParams>>,
+  Assert<Equal<Parameters<Admin["tenant"]["roleGroup"]["getByKey"]>[0], GetRoleGroupByKeyParams>>,
+  Assert<Equal<Awaited<ReturnType<Admin["tenant"]["roleGroup"]["getByKey"]>>, RoleGroup>>,
   Assert<Missing<Admin["commerce"], "fulfillmentRoutingPolicy">>,
   Assert<Equal<Parameters<Admin["commerce"]["product"]["getByKey"]>[0], GetProductByKeyParams>>,
   Assert<Equal<keyof GetProductByKeyParams, "tenant_id" | "key">>,

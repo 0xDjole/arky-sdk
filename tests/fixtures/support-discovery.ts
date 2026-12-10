@@ -184,10 +184,10 @@ const reception: CreateAgentParams = {
   instructions: "Book check-ups only.",
   verification: { type: "none" },
   tools: {
-    slots: { type: "find_slots", sales_channel_id: "channel", market_id: "market", package_id: "package" },
-    book: { type: "book", sales_channel_id: "channel", market_id: "market", package_id: "package" },
+    slots: { type: "find_slots", sales_channel_id: "channel", market_id: "market" },
+    book: { type: "book", sales_channel_id: "channel", market_id: "market" },
     move: { type: "move_booking" },
-    "order-shop": { type: "order", sales_channel_id: "channel", market_id: "market", package_id: "package", place_of_sale: { type: "none" } },
+    "order-shop": { type: "order", sales_channel_id: "channel", market_id: "market", place_of_sale: { type: "none" } },
   },
 };
 const flow: CreateInboxParams = {
@@ -224,10 +224,10 @@ export type SupportContracts = [
   Assert<Equal<Agent["tools"], Record<string, AgentTool>>>,
   Assert<Equal<Agent["model"], AgentModel>>,
   Assert<Missing<Agent, "type" | "languages">>,
-  Assert<Equal<Extract<AgentTool, { type: "find_items" }>, { type: "find_items"; sales_channel_id: string; market_id: string; package_id: string }>>,
-  Assert<Equal<Extract<AgentTool, { type: "find_slots" }>, { type: "find_slots"; sales_channel_id: string; market_id: string; package_id: string }>>,
-  Assert<Equal<Extract<AgentTool, { type: "book" }>, { type: "book"; sales_channel_id: string; market_id: string; package_id: string }>>,
-  Assert<Equal<Extract<AgentTool, { type: "order" }>, { type: "order"; sales_channel_id: string; market_id: string; package_id: string; place_of_sale: PlaceOfSale }>>,
+  Assert<Equal<Extract<AgentTool, { type: "find_items" }>, { type: "find_items"; sales_channel_id: string; market_id: string; tier?: string }>>,
+  Assert<Equal<Extract<AgentTool, { type: "find_slots" }>, { type: "find_slots"; sales_channel_id: string; market_id: string; tier?: string }>>,
+  Assert<Equal<Extract<AgentTool, { type: "book" }>, { type: "book"; sales_channel_id: string; market_id: string; tier?: string }>>,
+  Assert<Equal<Extract<AgentTool, { type: "order" }>, { type: "order"; sales_channel_id: string; market_id: string; tier?: string; place_of_sale: PlaceOfSale }>>,
   Assert<Equal<Extract<AgentTool, { type: "move_booking" }>, { type: "move_booking" }>>,
   Assert<Equal<Extract<AgentTool, { type: "cancel_booking" }>, { type: "cancel_booking" }>>,
   Assert<Equal<Extract<AgentTool, { type: "read_records" }>, { type: "read_records"; collection_ids: string[] }>>,
@@ -436,13 +436,13 @@ export type SupportContracts = [
     | "find_items" | "check_stock" | "find_locations"
     | "find_slots" | "book" | "move_booking" | "cancel_booking" | "confirm_attendance"
     | "order" | "send_payment_link" | "find_orders" | "track_fulfillment" | "get_invoices" | "request_return"
-    | "find_memberships" | "cancel_membership" | "read_identity" | "save_identity" | "read_company"
+    | "find_subscriptions" | "cancel_subscription" | "read_identity" | "save_identity" | "read_company"
     | "calculate" | "hand_to_agent">>,
   Assert<Equal<Agent["tools"], Record<string, AgentTool>>>,
   Assert<Missing<Agent, "actions" | "sales_channel_id" | "market_id" | "package_id" | "place_of_sale">>,
   Assert<Equal<CallVoice, { type: "eleven_labs"; provider_id: string; voice_id: string }>>,
   Assert<Equal<Extract<AgentCommand, { type: "order" }>, { type: "order"; line_items: AgentOrderLine[]; destination: AgentOrderDestination; presentation_digest: string; target: AgentTarget }>>,
-  Assert<Equal<AgentOrderLine, { package_item_id: string; price_id: string; quantity: number; record_id: string | null }>>,
+  Assert<Equal<AgentOrderLine, { price_id: string; quantity: number; record_id: string | null }>>,
   Assert<Equal<AgentOrderDestination, { type: "delivery"; address: PostalAddress; shipping_method_id: string } | { type: "pickup"; shipping_method_id: string }>>,
   Assert<Equal<Extract<AgentProposalState, { type: "ordered" }>, { type: "ordered"; confirmation: AgentConfirmation; order_id: string; at: EpochMilliseconds }>>,
   Assert<Equal<Parameters<AdminMedia["speak"]>[0], SpeakMediaParams>>,

@@ -1,23 +1,23 @@
 import { findField, getFieldTextValue } from "arky-sdk/client";
-import { arky, buyer, shopPackage } from "./setup.js";
+import { arky, buyer } from "./setup.js";
 
-export const cart = arky.commerce.cart({ buyer, package_id: shopPackage.id });
+export const cart = arky.commerce.cart({ buyer });
 
 cart.item_count.subscribe((count) => console.log("items in the cart", count));
 cart.status.subscribe((status) => {
   if (status.error) console.log("show the CMS text for", status.error.code);
 });
 
-const product = await arky.commerce.product.get({ slug: "classic", package_id: shopPackage.id });
-const { items: choices } = await arky.commerce.packageItem.findPrices({ package_item_id: product.package_item_id, package_id: shopPackage.id });
+const product = await arky.commerce.product.get({ slug: "classic" });
+const { items: choices } = await arky.commerce.catalog.findPrices({ target_type: "product_variant", product_id: product.id });
 const [choice] = choices;
 
 await cart.ensure();
-if (choice?.sellable.type === "product_variant") {
+if (choice?.target.type === "product_variant") {
   await cart.addProduct({
-    variant_id: choice.sellable.variant_id,
+    variant_id: choice.target.variant_id,
     quantity: 1,
-    price: { package_id: shopPackage.id, package_item_id: product.package_item_id, price_id: choice.price_id },
+    price: { price_id: choice.id },
   });
 }
 

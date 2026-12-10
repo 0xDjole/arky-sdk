@@ -10,20 +10,21 @@ const tenantId = ids.tenant;
 const clientBase = `/v1/client/tenants/${tenantId}`;
 const mediaId = "0198f8f7-2f25-4a14-86bb-64efc56e1a11";
 
-test("digital goods are products: client discovery searches the named package and reads a product by slug in the same context", async (context) => {
-  const calls = recordFetch(context, (call) => call.path === `${clientBase}/package-items` ? { items: [], cursor: "opaque-next" } : { id: ids.product, package_item_id: ids.packageItem });
+test("digital goods are products: client discovery searches the catalog and reads a product by slug in the same context", async (context) => {
+  const calls = recordFetch(context, (call) => call.path === `${clientBase}/catalog-items` ? { items: [], cursor: "opaque-next" } : { id: ids.product });
   const client = createClient({ ...fixedIdFactories, apiUrl: baseUrl });
   const scope = { tenant_id: tenantId, sales_channel_id: ids.channel, market_id: ids.market };
-  const buyer = { package_id: ids.package, company_location_id: "8f9a5793-561f-4655-8f6b-42f5d6ded327" };
-  const selection = { types: ["product"], text: "Košulja linen", choice: { price: { min_amount: 0, max_amount: 500 } }, sort: "starting_price", direction: "desc" };
-  assert.deepEqual(await client.commerce.packageItem.find({ ...scope, ...buyer, include_price: true, selection, limit: 20, cursor: "opaque-current" }), { items: [], cursor: "opaque-next" });
+  const buyer = { tier: "default", company_location_id: "8f9a5793-561f-4655-8f6b-42f5d6ded327" };
+  const selection = "products";
+  assert.deepEqual(await client.commerce.catalog.findItems({ ...scope, ...buyer, include_price: true, selection, query: "Košulja linen", limit: 20, cursor: "opaque-current" }), { items: [], cursor: "opaque-next" });
   await client.commerce.product.get({ ...scope, slug: "guide", ...buyer });
   const query = calls[0].url.searchParams;
-  assert.equal(calls[0].path, `${clientBase}/package-items`);
+  assert.equal(calls[0].path, `${clientBase}/catalog-items`);
   assert.equal(query.get("sales_channel_id"), ids.channel);
   assert.equal(query.get("market_id"), ids.market);
-  assert.equal(query.get("package_id"), ids.package);
-  assert.deepEqual(JSON.parse(query.get("selection")), selection);
+  assert.equal(query.get("tier"), "default");
+  assert.equal(query.get("selection"), selection);
+  assert.equal(query.get("query"), "Košulja linen");
   assert.equal(query.get("include_price"), "true");
   assert.equal(query.get("limit"), "20");
   assert.equal(query.get("cursor"), "opaque-current");

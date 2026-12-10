@@ -85,11 +85,11 @@ export {
   CURRENCY_MINOR_UNITS,
   cartProductItems,
   cartBookingItems,
-  cartPackageItems,
+  cartSubscriptionItems,
   orderLineItemsOfType,
   orderProductItems,
   orderBookingItems,
-  orderPackageItems,
+  orderSubscriptionItems,
   orderRentalUseItems,
   ArkyError,
   ArkyApiError,
@@ -97,7 +97,7 @@ export {
   isArkyApiError,
   CartError,
   CartPresentationChangedError,
-  PackageJoinError,
+  SubscriptionJoinError,
   MonriCheckoutError,
 } from "./types";
 export type * from "./clientStore";

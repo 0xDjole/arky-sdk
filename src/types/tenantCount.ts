@@ -8,14 +8,13 @@ export interface TenantStatusCountSegments {
   collections_by_status: "active" | "draft" | "archived" | "deleting";
   records_by_status: "active" | "draft" | "scheduled" | "archived" | "deleting" | "final" | "withdrawn";
   categories_by_status: "active" | "draft" | "archived" | "deleting";
-  packages_by_status: "draft" | "active" | "closed" | "archived" | "deleting";
   broadcasts_by_status: "draft" | "scheduled" | "sending" | "sent";
   conversations_by_status: "step" | "agent" | "waiting_for_tenant" | "waiting_for_identity" | "snoozed" | "resolved";
   carts_by_status: "active" | "abandoned" | "converted" | "superseded" | "merged" | "expired";
   identities_by_verification: "anonymous" | "verified";
   orders_by_status: "pending" | "confirmed" | "partially_cancelled" | "cancelled";
   order_product_items_by_status: "pending" | "confirmed" | "cancelled";
-  open_recurring_package_members_by_status: "awaiting_activation" | "active" | "blocked" | "paused";
+  open_recurring_subscriptions_by_status: "awaiting_activation" | "active" | "blocked" | "paused";
   open_rentals_by_status: "waiting" | "active" | "ending";
   open_payments_by_type: "stripe_checkout" | "stripe_card" | "monri_checkout" | "monri_card" | "recorded";
   open_shipments_by_type: "fulfillment_job" | "fulfillment";
@@ -54,7 +53,7 @@ export type TenantCountSegmentedDayType =
   | "payments_by_method_day"
   | "payments_by_cashier_day"
   | "receivables_by_market_due_day"
-  | "sales_by_package_day";
+  | "sales_by_role_group_day";
 
 export type TenantCountMarketDayType =
   | "paid_value_by_location_day"

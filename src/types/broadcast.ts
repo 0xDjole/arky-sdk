@@ -3,8 +3,8 @@ import type { SortDirection } from "./common";
 import type { EmailContent, PhoneContent } from "./notification";
 
 export type BroadcastMembers =
-  | { type: "package"; package_id: string }
-  | { type: "package_offering"; package_offering_id: string };
+  | { type: "role_group"; role_group_id: string }
+  | { type: "role"; role_id: string };
 
 export type BroadcastCondition =
   | { type: "ordered_product"; product_id: string }
@@ -14,7 +14,7 @@ export type BroadcastCondition =
 
 export type BroadcastAudience =
   | {
-      type: "package_members";
+      type: "subscribers";
       include: BroadcastMembers[];
       exclude: BroadcastMembers[];
       conditions: BroadcastCondition[];

@@ -35,8 +35,9 @@ test("known commerce definitions use exact key/binding reads without discovery o
     return new Response(JSON.stringify({ id: "retained", key: "selected" }), { headers: { "content-type": "application/json" } });
   };
   try {
-    const api = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce;
-    for (const owner of [api.product, api.bookingService, api.bookingResource, api.package]) {
+    const admin = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+    const api = admin.commerce;
+    for (const owner of [api.product, api.bookingService, api.bookingResource, admin.tenant.roleGroup]) {
       assert.equal((await owner.getByKey({ tenant_id: TENANT_ID, key: "demo-key" })).id, "retained");
     }
     assert.equal("getByServiceAndResource" in api.bookingOffering, false, "an offering names many resources, so no service and resource pair finds one");
@@ -44,7 +45,7 @@ test("known commerce definitions use exact key/binding reads without discovery o
       `/v1/tenants/${TENANT_ID}/products/by-key/demo-key`,
       `/v1/tenants/${TENANT_ID}/booking-services/by-key/demo-key`,
       `/v1/tenants/${TENANT_ID}/booking-resources/by-key/demo-key`,
-      `/v1/tenants/${TENANT_ID}/packages/by-key/demo-key`,
+      `/v1/tenants/${TENANT_ID}/role-groups/by-key/demo-key`,
     ]);
     assert.ok(calls.every(({ method }) => method === "GET"));
     for (const status of [403, 404, 409, 503]) {
@@ -53,7 +54,7 @@ test("known commerce definitions use exact key/binding reads without discovery o
         count += 1;
         return new Response(JSON.stringify({ message: "lookup failed" }), { status, headers: { "content-type": "application/json" } });
       };
-      for (const owner of [api.product, api.bookingService, api.bookingResource, api.package]) {
+      for (const owner of [api.product, api.bookingService, api.bookingResource, admin.tenant.roleGroup]) {
         await assert.rejects(owner.getByKey({ tenant_id: TENANT_ID, key: "demo-key" }), (error) => error.statusCode === status);
       }
       assert.equal(count, 4);

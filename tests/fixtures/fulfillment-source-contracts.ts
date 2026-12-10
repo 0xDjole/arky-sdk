@@ -27,7 +27,7 @@ type Cancel = Extract<FulfillmentCommand, { type: "cancel" }>;
 
 export type FulfillmentSourceContract = [
   Assert<Equal<FulfillmentJobLineSource["type"], "order_product" | "rental_issue">>,
-  Assert<Equal<keyof RentalIssue, "type" | "rental_id" | "package_member_terms_id" | "quantity">>,
+  Assert<Equal<keyof RentalIssue, "type" | "rental_id" | "terms_id" | "quantity">>,
   Assert<Equal<RentalIssue["quantity"], number>>,
   Assert<Equal<keyof OrderProduct, "type" | "order_product_line_item_id" | "order_unit_spans">>,
   Assert<Missing<RentalIssue, "replacement" | "terms_revision_id" | "order_id" | "revision_id">>,

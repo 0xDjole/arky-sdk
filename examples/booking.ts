@@ -1,14 +1,13 @@
 import { findField, formatPrice, getFieldTextValue } from "arky-sdk/client";
-import { arky, buyer, shopPackage } from "./setup.js";
+import { arky, buyer } from "./setup.js";
 
-const { items } = await arky.commerce.packageItem.find({
-  package_id: shopPackage.id,
-  selection: { types: ["booking_service"] },
+const { items } = await arky.commerce.catalog.findItems({
+  selection: "booking_services",
   limit: 20,
 });
-console.log(items.map((item) => getFieldTextValue(findField(item.content, "name"), "en")));
+console.log(items.map((item) => getFieldTextValue(findField(item, "name"), "en")));
 
-const calendar = arky.commerce.bookingCalendar({ buyer, package_id: shopPackage.id });
+const calendar = arky.commerce.bookingCalendar({ buyer });
 calendar.state.subscribe((state) => console.log(state.loading, state.days.length, state.slots.length));
 
 const { items: branches } = await arky.tenant.location.find();
@@ -27,5 +26,5 @@ if (service?.item.type === "booking_service" && branch) {
   }
 }
 
-const checkout = arky.commerce.checkoutFlow({ buyer, package_id: shopPackage.id });
-console.log(checkout.cart === arky.commerce.cart({ buyer, package_id: shopPackage.id }), checkout.cart.booking_items.get().length);
+const checkout = arky.commerce.checkoutFlow({ buyer });
+console.log(checkout.cart === arky.commerce.cart({ buyer }), checkout.cart.booking_items.get().length);

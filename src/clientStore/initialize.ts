@@ -76,37 +76,31 @@ import type {
   ClientRetainedOrderTokenParams,
 } from "../types/order";
 import type {
-  FindClientPackageItemPricesParams,
-  FindClientPackageItemsParams,
-  FindClientPackagesParams,
-  GetClientPackageByKeyParams,
-  GetClientPackageItemByParentParams,
-  GetClientPackageItemsProductChoicesParams,
-  GetClientPackageParams,
-  GetClientPackageProductChoicesParams,
-} from "../types/package";
-import type { JoinFreePackageParams, JoinNewsletterParams } from "../types/packageJoin";
+  FindClientCatalogItemsParams,
+  FindClientPricesParams,
+  GetClientCatalogAccessParams,
+  GetClientCatalogItemByParentParams,
+} from "../types/price";
 import type {
-  ClientCancelPackageMemberParams,
-  ClientChangePackageMemberTermsParams,
-  ClientFindPackageMemberHistoryParams,
-  ClientFindPackageMemberOrdersParams,
-  ClientFindPackageMembersParams,
-  ClientGetPackageMemberDeliveryOptionsParams,
-  ClientGetPackageMemberParams,
-  ClientGetPackageMemberProductChoicesParams,
-  ClientGetPackageMemberSwitchDeliveryOptionsParams,
-  ClientGetPackageMemberTermsParams,
-  ClientPackageMemberActionParams,
-  ClientPausePackageMemberParams,
-  ClientSchedulePackageMemberEndParams,
-  ClientSelectPackageMemberPaymentMethodParams,
-  ClientSkipNextPackageMemberRenewalParams,
-  ClientSwitchPackageMemberParams,
-  ClientWithdrawPackageMemberTermsParams,
-  GetClientPackageOfferingByKeyParams,
-  GetClientPackageOfferingParams,
-} from "../types/packageMember";
+  FindClientRoleGroupsParams,
+  GetClientRoleGroupByKeyParams,
+  GetClientRoleGroupParams,
+} from "../types/roleGroup";
+import type {
+  ClientCancelSubscriptionParams,
+  ClientFindSubscriptionHistoryParams,
+  ClientFindSubscriptionsParams,
+  ClientGetSubscriptionDeliveryOptionsParams,
+  ClientGetSubscriptionParams,
+  ClientPauseSubscriptionParams,
+  ClientScheduleSubscriptionEndParams,
+  ClientSelectSubscriptionPaymentMethodParams,
+  ClientSkipNextSubscriptionRenewalParams,
+  ClientSubscriptionActionParams,
+  ClientSwitchSubscriptionParams,
+  JoinFreeSubscriptionParams,
+  JoinNewsletterParams,
+} from "../types/subscription";
 import type {
   ClientCancelPaymentMethodSetupParams,
   ClientFindPaymentMethodsParams,
@@ -390,8 +384,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
     } as Result;
   }
 
-  function cart(scope: ArkyCartScope): CartStore {
-    requireId(scope.package_id, "package");
+  function cart(scope: ArkyCartScope = {}): CartStore {
     const marketKey = market_key.get();
     const key = cartScopeKey(scope, marketKey);
     const existing = cartStores.get(key);
@@ -408,14 +401,14 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
         appOrderToken,
         ...marketContext(marketKey),
       },
-      { buyer: scope.buyer, package_id: scope.package_id },
+      { buyer: scope.buyer, ...(scope.tier !== undefined ? { tier: scope.tier } : {}) },
     );
     cartStores.set(key, store);
     contextInvalidators.add(invalidate);
     return store;
   }
 
-  function checkoutFlow(scope: ArkyCartScope): CheckoutFlow {
+  function checkoutFlow(scope: ArkyCartScope = {}): CheckoutFlow {
     const marketKey = market_key.get();
     const key = cartScopeKey(scope, marketKey);
     const existing = checkoutFlows.get(key);
@@ -429,12 +422,12 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
     return flow;
   }
 
-  function bookingCalendar(scope: ArkyCartScope): BookingCalendar {
+  function bookingCalendar(scope: ArkyCartScope = {}): BookingCalendar {
     const key = cartScopeKey(scope, market_key.get());
     const existing = bookingCalendars.get(key);
     if (existing) return existing;
     const { calendar, invalidate, relabel } = createBookingCalendar(
-      { client, tenantId, salesChannelId, marketId: currentMarketId, locale, requireLocale },
+      { client, tenantId, salesChannelId, marketId: currentMarketId, ensureMarketId, locale, requireLocale },
       cart(scope),
     );
     bookingCalendars.set(key, calendar);
@@ -588,54 +581,45 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
         client.category.findChildren({ tenant_id: tenantId, ...params }, options),
     },
     commerce: {
-      package: {
-        find: (params: WithoutCommerceScope<FindClientPackagesParams> = {}, options?: RequestOptions) =>
-          client.commerce.package.find(commerceContext<WithoutCommerceScope<FindClientPackagesParams>, FindClientPackagesParams>(params), options),
-        get: (params: WithoutCommerceScope<GetClientPackageParams>, options?: RequestOptions) =>
-          client.commerce.package.get(commerceContext<WithoutCommerceScope<GetClientPackageParams>, GetClientPackageParams>(params), options),
-        getByKey: (params: WithoutCommerceScope<GetClientPackageByKeyParams>, options?: RequestOptions) =>
-          client.commerce.package.getByKey(commerceContext<WithoutCommerceScope<GetClientPackageByKeyParams>, GetClientPackageByKeyParams>(params), options),
-        getProductChoices: (
-          params: WithoutCommerceScope<GetClientPackageProductChoicesParams>,
-          options?: RequestOptions,
-        ) =>
-          client.commerce.package.getProductChoices(
-            commerceContext<WithoutCommerceScope<GetClientPackageProductChoicesParams>, GetClientPackageProductChoicesParams>(params),
+      roleGroup: {
+        find: (params: WithoutCommerceScope<FindClientRoleGroupsParams> = {}, options?: RequestOptions) =>
+          client.commerce.roleGroup.find(
+            commerceContext<WithoutCommerceScope<FindClientRoleGroupsParams>, FindClientRoleGroupsParams>(params),
             options,
           ),
-        getItemsProductChoices: (
-          params: WithoutCommerceScope<GetClientPackageItemsProductChoicesParams>,
-          options?: RequestOptions,
-        ) =>
-          client.commerce.package.getItemsProductChoices(
-            commerceContext<WithoutCommerceScope<GetClientPackageItemsProductChoicesParams>, GetClientPackageItemsProductChoicesParams>(params),
+        get: (params: WithoutCommerceScope<GetClientRoleGroupParams>, options?: RequestOptions) =>
+          client.commerce.roleGroup.get(
+            commerceContext<WithoutCommerceScope<GetClientRoleGroupParams>, GetClientRoleGroupParams>(params),
             options,
           ),
-        joinFree: async (params: JoinFreePackageParams, options?: RequestOptions) => {
-          const marketId = (await ensureMarketId()) ?? "";
-          return client.commerce.package.joinFree(
-            { tenant_id: tenantId, sales_channel_id: salesChannelId, market_id: marketId, ...params },
+        getByKey: (params: WithoutCommerceScope<GetClientRoleGroupByKeyParams>, options?: RequestOptions) =>
+          client.commerce.roleGroup.getByKey(
+            commerceContext<WithoutCommerceScope<GetClientRoleGroupByKeyParams>, GetClientRoleGroupByKeyParams>(params),
             options,
-          );
-        },
+          ),
       },
-      packageItem: {
-        find: (params: WithoutCommerceScope<FindClientPackageItemsParams>, options?: RequestOptions) =>
-          client.commerce.packageItem.find(commerceContext<WithoutCommerceScope<FindClientPackageItemsParams>, FindClientPackageItemsParams>(params), options),
-        getByParent: (
-          params: WithoutCommerceScope<GetClientPackageItemByParentParams>,
-          options?: RequestOptions,
-        ) =>
-          client.commerce.packageItem.getByParent(
-            commerceContext<WithoutCommerceScope<GetClientPackageItemByParentParams>, GetClientPackageItemByParentParams>(params),
+      catalog: {
+        getAccess: (params: WithoutCommerceScope<GetClientCatalogAccessParams> = {}, options?: RequestOptions) =>
+          client.commerce.catalog.getAccess(
+            commerceContext<WithoutCommerceScope<GetClientCatalogAccessParams>, GetClientCatalogAccessParams>(params),
             options,
           ),
-        findPrices: (
-          params: WithoutCommerceScope<FindClientPackageItemPricesParams>,
+        findItems: (params: WithoutCommerceScope<FindClientCatalogItemsParams>, options?: RequestOptions) =>
+          client.commerce.catalog.findItems(
+            commerceContext<WithoutCommerceScope<FindClientCatalogItemsParams>, FindClientCatalogItemsParams>(params),
+            options,
+          ),
+        getItemByParent: (
+          params: WithoutCommerceScope<GetClientCatalogItemByParentParams>,
           options?: RequestOptions,
         ) =>
-          client.commerce.packageItem.findPrices(
-            commerceContext<WithoutCommerceScope<FindClientPackageItemPricesParams>, FindClientPackageItemPricesParams>(params),
+          client.commerce.catalog.getItemByParent(
+            commerceContext<WithoutCommerceScope<GetClientCatalogItemByParentParams>, GetClientCatalogItemByParentParams>(params),
+            options,
+          ),
+        findPrices: (params: WithoutCommerceScope<FindClientPricesParams>, options?: RequestOptions) =>
+          client.commerce.catalog.findPrices(
+            commerceContext<WithoutCommerceScope<FindClientPricesParams>, FindClientPricesParams>(params),
             options,
           ),
       },
@@ -765,69 +749,44 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
         revoke: (params: Omit<ClientRevokePaymentMethodParams, "tenant_id">, options?: RequestOptions) =>
           client.commerce.paymentMethod.revoke({ tenant_id: tenantId, ...params }, options),
       },
-      packageOffering: {
-        get: (params: WithoutCommerceScope<GetClientPackageOfferingParams>, options?: RequestOptions) =>
-          client.commerce.packageOffering.get(commerceContext<WithoutCommerceScope<GetClientPackageOfferingParams>, GetClientPackageOfferingParams>(params), options),
-        getByKey: (
-          params: WithoutCommerceScope<GetClientPackageOfferingByKeyParams>,
-          options?: RequestOptions,
-        ) =>
-          client.commerce.packageOffering.getByKey(
-            commerceContext<WithoutCommerceScope<GetClientPackageOfferingByKeyParams>, GetClientPackageOfferingByKeyParams>(params),
-            options,
-          ),
-      },
-      packageMember: {
-        find: (params: WithoutTenant<ClientFindPackageMembersParams> = {}, options?: RequestOptions) =>
-          client.commerce.packageMember.find({ ...params, tenant_id: tenantId } as ClientFindPackageMembersParams, options),
-        get: (params: Omit<ClientGetPackageMemberParams, "tenant_id">, options?: RequestOptions) =>
-          client.commerce.packageMember.get({ tenant_id: tenantId, ...params }, options),
-        getCurrent: (params: Omit<ClientGetPackageMemberParams, "tenant_id">, options?: RequestOptions) =>
-          client.commerce.packageMember.getCurrent({ tenant_id: tenantId, ...params }, options),
-        getCalendar: (params: Omit<ClientGetPackageMemberParams, "tenant_id">, options?: RequestOptions) =>
-          client.commerce.packageMember.getCalendar({ tenant_id: tenantId, ...params }, options),
-        getTerms: (params: Omit<ClientGetPackageMemberTermsParams, "tenant_id">, options?: RequestOptions) =>
-          client.commerce.packageMember.getTerms({ tenant_id: tenantId, ...params }, options),
-        findHistory: (params: Omit<ClientFindPackageMemberHistoryParams, "tenant_id">, options?: RequestOptions) =>
-          client.commerce.packageMember.findHistory({ tenant_id: tenantId, ...params }, options),
-        findOrders: (params: Omit<ClientFindPackageMemberOrdersParams, "tenant_id">, options?: RequestOptions) =>
-          client.commerce.packageMember.findOrders({ tenant_id: tenantId, ...params }, options),
-        cancel: (params: Omit<ClientCancelPackageMemberParams, "tenant_id">, options?: RequestOptions) =>
-          client.commerce.packageMember.cancel({ tenant_id: tenantId, ...params }, options),
-        scheduleEnd: (params: Omit<ClientSchedulePackageMemberEndParams, "tenant_id">, options?: RequestOptions) =>
-          client.commerce.packageMember.scheduleEnd({ tenant_id: tenantId, ...params }, options),
-        pause: (params: Omit<ClientPausePackageMemberParams, "tenant_id">, options?: RequestOptions) =>
-          client.commerce.packageMember.pause({ tenant_id: tenantId, ...params }, options),
-        resume: (params: Omit<ClientPackageMemberActionParams, "tenant_id">, options?: RequestOptions) =>
-          client.commerce.packageMember.resume({ tenant_id: tenantId, ...params }, options),
-        skipNext: (params: Omit<ClientSkipNextPackageMemberRenewalParams, "tenant_id">, options?: RequestOptions) =>
-          client.commerce.packageMember.skipNext({ tenant_id: tenantId, ...params }, options),
+      subscription: {
+        find: (params: WithoutTenant<ClientFindSubscriptionsParams> = {}, options?: RequestOptions) =>
+          client.commerce.subscription.find({ ...params, tenant_id: tenantId } as ClientFindSubscriptionsParams, options),
+        get: (params: Omit<ClientGetSubscriptionParams, "tenant_id">, options?: RequestOptions) =>
+          client.commerce.subscription.get({ tenant_id: tenantId, ...params }, options),
+        findHistory: (params: Omit<ClientFindSubscriptionHistoryParams, "tenant_id">, options?: RequestOptions) =>
+          client.commerce.subscription.findHistory({ tenant_id: tenantId, ...params }, options),
+        findOrders: (params: Omit<ClientFindSubscriptionHistoryParams, "tenant_id">, options?: RequestOptions) =>
+          client.commerce.subscription.findOrders({ tenant_id: tenantId, ...params }, options),
+        cancel: (params: Omit<ClientCancelSubscriptionParams, "tenant_id">, options?: RequestOptions) =>
+          client.commerce.subscription.cancel({ tenant_id: tenantId, ...params }, options),
+        scheduleEnd: (params: Omit<ClientScheduleSubscriptionEndParams, "tenant_id">, options?: RequestOptions) =>
+          client.commerce.subscription.scheduleEnd({ tenant_id: tenantId, ...params }, options),
+        pause: (params: Omit<ClientPauseSubscriptionParams, "tenant_id">, options?: RequestOptions) =>
+          client.commerce.subscription.pause({ tenant_id: tenantId, ...params }, options),
+        resume: (params: Omit<ClientSubscriptionActionParams, "tenant_id">, options?: RequestOptions) =>
+          client.commerce.subscription.resume({ tenant_id: tenantId, ...params }, options),
+        skipNext: (params: Omit<ClientSkipNextSubscriptionRenewalParams, "tenant_id">, options?: RequestOptions) =>
+          client.commerce.subscription.skipNext({ tenant_id: tenantId, ...params }, options),
         selectPaymentMethod: (
-          params: Omit<ClientSelectPackageMemberPaymentMethodParams, "tenant_id">,
+          params: Omit<ClientSelectSubscriptionPaymentMethodParams, "tenant_id">,
           options?: RequestOptions,
-        ) => client.commerce.packageMember.selectPaymentMethod({ tenant_id: tenantId, ...params }, options),
-        reviewSwitch: (params: Omit<ClientSwitchPackageMemberParams, "tenant_id">, options?: RequestOptions) =>
-          client.commerce.packageMember.reviewSwitch({ tenant_id: tenantId, ...params }, options),
-        switch: (params: Omit<ClientSwitchPackageMemberParams, "tenant_id">, options?: RequestOptions) =>
-          client.commerce.packageMember.switch({ tenant_id: tenantId, ...params }, options),
-        getProductChoices: (
-          params: Omit<ClientGetPackageMemberProductChoicesParams, "tenant_id">,
-          options?: RequestOptions,
-        ) => client.commerce.packageMember.getProductChoices({ tenant_id: tenantId, ...params }, options),
-        getDeliveryOptions: (
-          params: Omit<ClientGetPackageMemberDeliveryOptionsParams, "tenant_id">,
-          options?: RequestOptions,
-        ) => client.commerce.packageMember.getDeliveryOptions({ tenant_id: tenantId, ...params }, options),
+        ) => client.commerce.subscription.selectPaymentMethod({ tenant_id: tenantId, ...params }, options),
+        reviewSwitch: (params: Omit<ClientSwitchSubscriptionParams, "tenant_id">, options?: RequestOptions) =>
+          client.commerce.subscription.reviewSwitch({ tenant_id: tenantId, ...params }, options),
+        switch: (params: Omit<ClientSwitchSubscriptionParams, "tenant_id">, options?: RequestOptions) =>
+          client.commerce.subscription.switch({ tenant_id: tenantId, ...params }, options),
         getSwitchDeliveryOptions: (
-          params: Omit<ClientGetPackageMemberSwitchDeliveryOptionsParams, "tenant_id">,
+          params: Omit<ClientGetSubscriptionDeliveryOptionsParams, "tenant_id">,
           options?: RequestOptions,
-        ) => client.commerce.packageMember.getSwitchDeliveryOptions({ tenant_id: tenantId, ...params }, options),
-        reviewTerms: (params: Omit<ClientChangePackageMemberTermsParams, "tenant_id">, options?: RequestOptions) =>
-          client.commerce.packageMember.reviewTerms({ tenant_id: tenantId, ...params }, options),
-        changeTerms: (params: Omit<ClientChangePackageMemberTermsParams, "tenant_id">, options?: RequestOptions) =>
-          client.commerce.packageMember.changeTerms({ tenant_id: tenantId, ...params }, options),
-        withdrawTerms: (params: Omit<ClientWithdrawPackageMemberTermsParams, "tenant_id">, options?: RequestOptions) =>
-          client.commerce.packageMember.withdrawTerms({ tenant_id: tenantId, ...params }, options),
+        ) => client.commerce.subscription.getSwitchDeliveryOptions({ tenant_id: tenantId, ...params }, options),
+        joinFree: async (params: JoinFreeSubscriptionParams, options?: RequestOptions) => {
+          const marketId = (await ensureMarketId()) ?? "";
+          return client.commerce.subscription.joinFree(
+            { tenant_id: tenantId, sales_channel_id: salesChannelId, market_id: marketId, ...params },
+            options,
+          );
+        },
       },
       minimumProgress: {
         get: (params: WithoutTenant<ClientGetMinimumProgressParams>, options?: RequestOptions) =>

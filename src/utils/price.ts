@@ -1,6 +1,6 @@
 import type { Currency, Money } from "../types/common";
 import { CURRENCY_MINOR_UNITS } from "../types/common";
-import type { ClientPrice } from "../types/package";
+import type { ClientPrice } from "../types/price";
 
 export const SUPPORTED_TENANT_CURRENCIES = Object.freeze(Object.keys(CURRENCY_MINOR_UNITS) as Currency[]);
 

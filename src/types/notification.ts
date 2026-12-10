@@ -202,7 +202,7 @@ export type PushNoticeType =
   | "order_booking_item_moved"
   | "order_booking_item_cancelled"
   | "order_booking_item_reminder"
-  | "package_member_action_required"
+  | "subscription_action_required"
   | "conversation_message"
   | "record_shared";
 
@@ -550,13 +550,13 @@ export type MessageRuleType =
       recipients: AlertEmailRecipient[];
       email: MessageRuleEmail;
     }
-  | { type: "package_member_renewal_upcoming_email"; email: MessageRuleEmail }
-  | { type: "package_member_payment_failed_email"; email: MessageRuleEmail }
-  | { type: "package_member_cancellation_accepted_email"; email: MessageRuleEmail }
-  | { type: "package_member_action_required_email"; email: MessageRuleEmail }
-  | { type: "package_member_action_required_phone"; content: Record<string, PhoneContent> }
+  | { type: "subscription_renewal_upcoming_email"; email: MessageRuleEmail }
+  | { type: "subscription_payment_failed_email"; email: MessageRuleEmail }
+  | { type: "subscription_cancellation_accepted_email"; email: MessageRuleEmail }
+  | { type: "subscription_action_required_email"; email: MessageRuleEmail }
+  | { type: "subscription_action_required_phone"; content: Record<string, PhoneContent> }
   | {
-      type: "package_member_action_required_push";
+      type: "subscription_action_required_push";
       app_keys: string[];
       content: Record<string, PushContent>;
     }

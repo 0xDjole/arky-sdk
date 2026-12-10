@@ -1,9 +1,9 @@
 import type { CalendarDate, Duration, EpochMilliseconds } from "./time";
 import type { Field, FieldQuery } from "./field";
-import type { CompanyPartyQuery, PaginatedResponse, SortDirection } from "./common";
+import type { CompanyPartyQuery, PaginatedResponse, Schedule, SortDirection } from "./common";
 import type { CategoryAssignment, CategoryQuery, MediaContent } from "./content";
 import type { CategoryCondition } from "./permission";
-import type { ClientPrice, PackageContext, PackageItemPriceInput, PackageReadOptions } from "./package";
+import type { CatalogContext, CatalogReadOptions, ClientPrice, PriceChange, PriceComparison, PriceStatus } from "./price";
 import type { DocumentItem } from "./invoice";
 import type { PermissionAction } from "./permission";
 import type { ApiErrorResponse } from "./apiError";
@@ -282,7 +282,6 @@ export interface ClientProduct {
   fields: Field[];
   categories: CategoryAssignment[];
   collection_id: string | null;
-  package_item_id: string;
 }
 
 export type ClientVariantFulfillment =
@@ -300,7 +299,6 @@ export interface ClientProductVariant {
   fulfillment: ClientVariantFulfillment;
   in_stock: boolean;
   status: ProductVariantStatus;
-  package_item_id: string;
   price: ClientPrice | null;
 }
 
@@ -322,10 +320,9 @@ export interface ClientBookingService {
   collection_id: string | null;
   tax_category_id: string;
   document_item: DocumentItem;
-  package_item_id: string;
 }
 
-export type ClientBookingOffering = BookingOffering & { package_item_id: string; price: ClientPrice | null };
+export type ClientBookingOffering = BookingOffering & { price: ClientPrice | null };
 
 export interface ClientBookingResource {
   id: string;
@@ -445,15 +442,16 @@ export interface ImportProductVariant {
 }
 
 export interface ImportProductPrice {
-  variant_id: string;
-  price: PackageItemPriceInput;
-}
-
-export interface ImportProductItem {
   id: string;
-  package_id: string;
+  variant_id: string;
+  tier: string;
   market_id: string;
-  prices: ImportProductPrice[];
+  amount: number;
+  compare_at: PriceComparison;
+  changes?: PriceChange[];
+  schedule: Schedule;
+  status: PriceStatus;
+  position: number;
 }
 
 export interface ImportProductRow {
@@ -464,7 +462,7 @@ export interface ImportProductRow {
   categories?: CategoryAssignment[];
   status?: ProductEditableStatus;
   variants?: ImportProductVariant[];
-  prices?: ImportProductItem[];
+  prices?: ImportProductPrice[];
 }
 
 export interface ImportProductsParams {
@@ -862,36 +860,36 @@ export type GetAvailabilityParams = {
   | { moving_order_id?: never; moving_order_booking_line_item_id?: never }
 );
 
-export type GetClientProductParams = PackageContext & ({ id: string } | { slug: string });
+export type GetClientProductParams = CatalogContext & ({ id: string } | { slug: string });
 
-export type GetClientProductByKeyParams = PackageContext & {
+export type GetClientProductByKeyParams = CatalogContext & {
   key: string;
 };
 
-export type FindClientProductsByIdsParams = PackageContext & {
+export type FindClientProductsByIdsParams = CatalogContext & {
   ids: string[];
 };
 
-export type GetClientProductVariantParams = PackageReadOptions & {
+export type GetClientProductVariantParams = CatalogReadOptions & {
   product_id: string;
   id: string;
 };
 
-export type GetClientBookingServiceParams = PackageContext & ({ id: string } | { slug: string });
+export type GetClientBookingServiceParams = CatalogContext & ({ id: string } | { slug: string });
 
-export type GetClientBookingServiceByKeyParams = PackageContext & {
+export type GetClientBookingServiceByKeyParams = CatalogContext & {
   key: string;
 };
 
-export type GetClientBookingOfferingParams = PackageReadOptions & {
+export type GetClientBookingOfferingParams = CatalogReadOptions & {
   id: string;
 };
 
-export type FindClientBookingOfferingsByIdsParams = PackageReadOptions & {
+export type FindClientBookingOfferingsByIdsParams = CatalogReadOptions & {
   ids: string[];
 };
 
-export type GetClientAvailabilityParams = PackageContext & {
+export type GetClientAvailabilityParams = CatalogContext & {
   booking_service_id: string;
   tenant_location_id: string;
   from: EpochMilliseconds;
@@ -901,17 +899,17 @@ export type GetClientAvailabilityParams = PackageContext & {
   cursor?: string | null;
 };
 
-export type GetClientBookingResourceParams = PackageContext & {
+export type GetClientBookingResourceParams = CatalogContext & {
   id: string;
   offering_id: string;
 };
 
-export type FindClientBookingResourcesByIdsParams = PackageContext & {
+export type FindClientBookingResourcesByIdsParams = CatalogContext & {
   ids: string[];
   offering_id: string;
 };
 
-export type FindClientBookingResourcesParams = PackageContext & {
+export type FindClientBookingResourcesParams = CatalogContext & {
   offering_id: string;
   query?: string;
   category_id?: string;

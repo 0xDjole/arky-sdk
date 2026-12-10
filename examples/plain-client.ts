@@ -11,18 +11,16 @@ const client = createClient({
 });
 
 const market = await client.tenant.market.getByKey({ tenant_id: tenantId, key: "eu" });
-const packages = await client.commerce.package.find({ tenant_id: tenantId, sales_channel_id: salesChannelId, market_id: market.id });
-const package_id = packages[0]?.id;
-if (!package_id) throw new Error("No package is open to this buyer");
+const access = await client.commerce.catalog.getAccess({ tenant_id: tenantId, sales_channel_id: salesChannelId, market_id: market.id });
+if (access.level.type === "none") throw new Error("The catalog is not open to this buyer");
 
 const items = await readAllPages((cursor) =>
-  client.commerce.packageItem.find({
+  client.commerce.catalog.findItems({
     tenant_id: tenantId,
     sales_channel_id: salesChannelId,
     market_id: market.id,
-    package_id,
     include_price: true,
-    selection: { types: ["product"] },
+    selection: "products",
     limit: 100,
     cursor,
   }),
@@ -30,16 +28,16 @@ const items = await readAllPages((cursor) =>
 const italian = await client.content.record.find({ tenant_id: tenantId, collection_id: "0f6a3c84-2d19-4e75-b8a1-5c9e7d3b2f60", limit: 20 }, { locale: "it" });
 
 const [item] = items;
-if (!item) throw new Error("The package lists no product");
-const { items: choices } = await client.commerce.packageItem.findPrices({
+if (item?.item.type !== "product") throw new Error("The catalog lists no product");
+const { items: choices } = await client.commerce.catalog.findPrices({
   tenant_id: tenantId,
   sales_channel_id: salesChannelId,
   market_id: market.id,
-  package_item_id: item.package_item_id,
-  package_id,
+  target_type: "product_variant",
+  product_id: item.item.product_id,
 });
 const [choice] = choices;
-if (choice?.sellable.type !== "product_variant") throw new Error("The product has no price in this package");
+if (choice?.target.type !== "product_variant") throw new Error("The product has no price in this market");
 
 const created = await client.commerce.cart.create({
   tenant_id: tenantId,
@@ -47,7 +45,6 @@ const created = await client.commerce.cart.create({
   market_id: market.id,
   id: crypto.randomUUID(),
   buyer: { type: "identity" },
-  package_id,
 });
 const cart = await client.commerce.cart.addProduct({
   tenant_id: tenantId,
@@ -56,9 +53,9 @@ const cart = await client.commerce.cart.addProduct({
   expected_updated_at: created.cart.updated_at,
   product: {
     id: crypto.randomUUID(),
-    variant_id: choice.sellable.variant_id,
+    variant_id: choice.target.variant_id,
     quantity: 1,
-    price: { package_id, package_item_id: item.package_item_id, price_id: choice.price_id },
+    price: { price_id: choice.id },
   },
 });
 const quote = await client.commerce.cart.quote({ tenant_id: tenantId, id: cart.id, language: "en", contact_email: "ana@example.com" });

@@ -13,18 +13,17 @@ export type AuditSubjectType =
   | "inventory_unit"
   | "inventory_movement"
   | "booking_offering"
-  | "package"
-  | "package_item"
-  | "package_access"
+  | "role_group"
+  | "price"
   | "company_location"
   | "company_role_grant"
-  | "package_offering"
-  | "package_member"
+  | "subscription"
   | "company"
-  | "package_item_price"
   | "tenant_role_grant"
   | "agent_role_grant"
   | "default_role_grant"
+  | "identity_direct_role_grant"
+  | "company_direct_role_grant"
   | "api_token"
   | "role"
   | "conversation"
@@ -107,14 +106,25 @@ export type AuditAction =
   | { action: "booking_offering_created"; booking_offering_id: string }
   | { action: "booking_offering_updated"; booking_offering_id: string }
   | { action: "booking_offering_deleted"; booking_offering_id: string }
-  | { action: "package_created"; package_id: string }
-  | { action: "package_updated"; package_id: string }
-  | { action: "package_deleted"; package_id: string }
-  | { action: "package_item_created"; package_item_id: string }
-  | { action: "package_item_updated"; package_item_id: string }
-  | { action: "package_item_deleted"; package_item_id: string }
-  | { action: "package_access_created"; package_access_id: string }
-  | { action: "package_access_deleted"; package_access_id: string }
+  | { action: "role_group_created"; role_group_id: string }
+  | { action: "role_group_updated"; role_group_id: string }
+  | { action: "role_group_deleted"; role_group_id: string }
+  | { action: "price_created"; price_id: string }
+  | { action: "price_updated"; price_id: string }
+  | { action: "price_deleted"; price_id: string }
+  | { action: "prices_copied"; from_tier: string; from_market_id: string; to_tier: string; to_market_id: string }
+  | { action: "identity_direct_role_grant_created"; role_grant_id: string; identity_id: string }
+  | { action: "identity_direct_role_grant_updated"; role_grant_id: string; identity_id: string }
+  | { action: "identity_direct_role_grant_deleted"; role_grant_id: string; identity_id: string }
+  | { action: "company_direct_role_grant_created"; company_id: string; role_grant_id: string }
+  | { action: "company_direct_role_grant_updated"; company_id: string; role_grant_id: string }
+  | { action: "company_direct_role_grant_deleted"; company_id: string; role_grant_id: string }
+  | { action: "subscription_assigned"; role_grant_id: string }
+  | { action: "subscription_cancelled"; role_grant_id: string }
+  | { action: "subscription_paused"; role_grant_id: string }
+  | { action: "subscription_resumed"; role_grant_id: string }
+  | { action: "subscription_switched"; role_grant_id: string }
+  | { action: "subscription_revoked"; role_grant_id: string }
   | { action: "company_location_created"; company_id: string; company_location_id: string }
   | { action: "company_location_updated"; company_id: string; company_location_id: string }
   | { action: "company_location_deleted"; company_id: string; company_location_id: string }

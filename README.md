@@ -14,7 +14,7 @@ Pin the exact version, so the Server, Admin and client apps move together.
 
 | You are building | Call | Import from |
 |---|---|---|
-| A website or web app | `initialize({ tenantId, salesChannelId }, options)`: the client plus reactive atoms, a cart store per buyer, package and market, a headless checkout and a booking calendar | `arky-sdk/client` |
+| A website or web app | `initialize({ tenantId, salesChannelId }, options)`: the client plus reactive atoms, a cart store per buyer and market, a headless checkout and a booking calendar | `arky-sdk/client` |
 | Server code, or your own state layer | `createClient(options)`: the stateless plain client, passing `tenant_id` and `sales_channel_id` / `market_id` per call | `arky-sdk/client` |
 | Staff tools, scripts, back offices | `createAdmin({ apiUrl, apiToken? })` | `arky-sdk/admin` |
 | A React app | `createArkyReact<AdminClient>()` or `createArkyReact<ArkyClient>()`: TanStack Query options and keys for every call of that client ([React](#react)) | `arky-sdk/react` |
@@ -48,9 +48,8 @@ const arky = initialize({ tenantId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", sale
 });
 
 const setup = await arky.tenant.load();
-const packages = await arky.commerce.package.find();
-const shopPackage = packages.find((candidate) => candidate.key === "public");
-console.log(setup.key, setup.languages, arky.currency.get(), shopPackage?.id);
+const access = await arky.commerce.catalog.getAccess();
+console.log(setup.key, setup.languages, arky.currency.get(), access.level.type);
 ```
 
 - **The three factories are required.** The app picks every session and record id and every order token; `createOrderToken` makes a token in the shape Arky accepts. Without them `initialize` throws a `TypeError`.
@@ -64,28 +63,28 @@ The store has the same calls as the plain client, under the same names. On top o
 
 ## 2. Products
 
-A package sells products, booking services and packages through its priced items. `commerce.packageItem.find` pages them, one answer per priced item in the current market:
+A tenant's catalog lists products, booking services and subscription roles: `commerce.catalog.findItems` pages them, and `commerce.catalog.findPrices` pages prices:
 
 ```typescript
 import { findField, formatMinor, getFieldTextValue, getImageUrl } from "arky-sdk/client";
-import type { ClientPackageItem, Media } from "arky-sdk/client";
+import type { CatalogItem, Media } from "arky-sdk/client";
 
-const page = await arky.commerce.packageItem.find({ package_id, include_price: true, selection: { types: ["product"] }, limit: 24 });
+const page = await arky.commerce.catalog.findItems({ include_price: true, selection: "products", limit: 24 });
 const imageIds = page.items.flatMap((item) => {
-  const image = findField(item.content, "image");
+  const image = findField(item, "image");
   return image?.type.type === "media" ? [image.type.media_id] : [];
 });
 const images = await arky.media.find({ ids: imageIds });
 const imageById = new Map<string, Media>(images.map((image) => [image.id, image]));
 
-const rows = page.items.map((item: ClientPackageItem) => {
-  const image = findField(item.content, "image");
+const rows = page.items.map((item: CatalogItem) => {
+  const image = findField(item, "image");
   const summary = item.price_summary;
   return {
-    name: getFieldTextValue(findField(item.content, "name"), "en"),
+    name: getFieldTextValue(findField(item, "name"), "en"),
     image: image?.type.type === "media" ? getImageUrl(imageById.get(image.type.media_id), "medium") : null,
-    from: summary && item.currency ? formatMinor(summary.min_amount, item.currency, "en") : "",
-    href: `/products/${item.content.slugs.en}`,
+    from: summary ? formatMinor(summary.min_amount, item.currency, "en") : "",
+    href: `/products/${item.slugs.en}`,
   };
 });
 console.log(rows, page.cursor);
@@ -103,10 +102,10 @@ console.log(rows, page.cursor);
 A product page reads the product by its slug in the current language, then the prices of its item:
 
 ```typescript
-const product = await arky.commerce.product.get({ slug: "classic", package_id });
-const { items: choices } = await arky.commerce.packageItem.findPrices({ package_item_id: product.package_item_id, package_id, include_price: true });
-const byKey = await arky.commerce.product.getByKey({ key: "classic-x1", package_id });
-console.log(choices.map((choice) => [choice.price_id, choice.content.sku, choice.price?.unit_price.amount]), byKey.id);
+const product = await arky.commerce.product.get({ slug: "classic" });
+const { items: choices } = await arky.commerce.catalog.findPrices({ target_type: "product_variant", product_id: product.id, include_price: true });
+const byKey = await arky.commerce.product.getByKey({ key: "classic-x1" });
+console.log(choices.map((choice) => [choice.id, choice.target.type, choice.unit_price.amount]), byKey.id);
 ```
 
 - **Reads.** `get` takes `{ id }` or `{ slug }`; a key is read with `getByKey({ key })`. Both answer the product with the `package_item_id` of its item in that package and the current market. Booking services and categories read the same way; collections, markets, packages and their offerings read by `{ id }` or with `getByKey({ key })`.
@@ -118,12 +117,12 @@ console.log(choices.map((choice) => [choice.price_id, choice.content.sku, choice
 `arky.commerce.cart({ buyer, package_id })` answers the cart store of that buyer and package in the current market: the same store on every call, shared with the checkout flow and the booking calendar of the same scope. A shopper who switches market gets that market's cart store. A store kept from before the switch refuses its next call with `CartError` `context_changed`. Client cart reads answer the buyer's copy of the cart, `ClientCart`, and the line helpers take it. Its quote is the buyer's copy too, `ClientCartQuote`: a package line's `package` leaves out each item's allocation weight, and its `start` leaves out the reason the tenant team wrote for an amendment.
 
 ```typescript
-const cart = arky.commerce.cart({ buyer: { type: "identity" }, package_id });
+const cart = arky.commerce.cart({ buyer: { type: "identity" } });
 cart.item_count.subscribe((count) => console.log("items", count));
 cart.status.subscribe((status) => console.log(status.error?.code));
 
 await cart.ensure();
-await cart.addProduct({ variant_id, quantity: 1, price: { package_id, package_item_id, price_id } });
+await cart.addProduct({ variant_id, quantity: 1, price: { price_id } });
 const [line] = cart.product_items.get();
 if (line) {
   await cart.setProductQuantity({ line_item_id: line.id, quantity: 2 });
@@ -149,7 +148,7 @@ A cart line names its variant. To show names, quote the cart and read its produc
 ```typescript
 import { findField, getFieldTextValue } from "arky-sdk/client";
 
-const cart = arky.commerce.cart({ buyer: { type: "identity" }, package_id });
+const cart = arky.commerce.cart({ buyer: { type: "identity" } });
 await cart.ensure();
 const quote = await cart.quote();
 console.log(quote.lines.map((line) => (line.type === "product" ? getFieldTextValue(findField(line.product, "name"), "en") : line.type)), quote.totals.total);
@@ -168,9 +167,10 @@ Arky works out every amount a page shows, so a page never adds up money itself:
 `arky.commerce.checkoutFlow({ buyer, package_id })` is a headless checkout for your own cart page: steps, state and errors, and no UI.
 
 ```typescript
+```typescript
 import { mountCheckoutAction } from "arky-sdk/client";
 
-const checkout = arky.commerce.checkoutFlow({ buyer: { type: "identity" }, package_id });
+const checkout = arky.commerce.checkoutFlow({ buyer: { type: "identity" } });
 checkout.state.subscribe((state) => console.log(state.step, state.error?.code));
 
 let state = await checkout.open();
@@ -227,9 +227,10 @@ if (placed && placed.payment_action.type !== "none") {
 - **Monri** mounts Monri's card form. It needs the `payment_id` and the buyer's billing details, so call the mount's `confirm` from your pay button. `onValidationError` gets a `MonriCheckoutError` with code `invalid_card` while the card details are wrong, and `null` when they are fine.
 
 ```typescript
+```typescript
 import { mountCheckoutAction, MonriCheckoutError } from "arky-sdk/client";
 
-const placed = arky.commerce.checkoutFlow({ buyer: { type: "identity" }, package_id }).state.get().placed;
+const placed = arky.commerce.checkoutFlow({ buyer: { type: "identity" } }).state.get().placed;
 if (placed && placed.payment_action.type === "monri_components") {
   const mount = await mountCheckoutAction({ action: placed.payment_action, payment_id: placed.payment_id, element: "#payment" });
   if (mount?.type === "monri_components") {
@@ -294,9 +295,8 @@ const reordered = await arky.client.commerce.cart.reorder({
   id: crypto.randomUUID(),
   order_id: orderId,
   buyer: { type: "identity" },
-  package_id,
 });
-const cart = await arky.commerce.cart({ buyer: { type: "identity" }, package_id }).load();
+const cart = await arky.commerce.cart({ buyer: { type: "identity" } }).load();
 console.log(cart?.id === reordered.cart.cart.id, reordered.left_out.map((line) => line.variant_id));
 ```
 
@@ -402,8 +402,8 @@ console.log(created.id, contact.challenge?.type);
 `arky.commerce.bookingCalendar({ buyer, package_id })` builds a month calendar and the free slots of a booking service, and adds a chosen slot to that buyer's cart:
 
 ```typescript
-const { items: services } = await arky.commerce.packageItem.find({ package_id, selection: { types: ["booking_service"] }, limit: 20 });
-const calendar = arky.commerce.bookingCalendar({ buyer: { type: "identity" }, package_id });
+const { items: services } = await arky.commerce.catalog.findItems({ selection: "booking_services", limit: 20 });
+const calendar = arky.commerce.bookingCalendar({ buyer: { type: "identity" } });
 
 const [service] = services;
 if (service?.item.type === "booking_service") {
@@ -525,15 +525,15 @@ const sales_channel_id = "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28";
 const market_id = "9c1d5e83-4a27-4f60-b8e2-6d3a0f7c1b94";
 
 const items = await readAllPages((cursor) =>
-  client.commerce.packageItem.find({ tenant_id, sales_channel_id, market_id, package_id, selection: { types: ["product"] }, limit: 100, cursor }),
+  client.commerce.catalog.findItems({ tenant_id, sales_channel_id, market_id, selection: "products", limit: 100, cursor }),
 );
-const created = await client.commerce.cart.create({ tenant_id, sales_channel_id, market_id, id: crypto.randomUUID(), buyer: { type: "identity" }, package_id });
+const created = await client.commerce.cart.create({ tenant_id, sales_channel_id, market_id, id: crypto.randomUUID(), buyer: { type: "identity" } });
 const cart = await client.commerce.cart.addProduct({
   tenant_id,
   market_id,
   id: created.cart.id,
   expected_updated_at: created.cart.updated_at,
-  product: { id: crypto.randomUUID(), variant_id, quantity: 1, price: { package_id, package_item_id, price_id } },
+  product: { id: crypto.randomUUID(), variant_id, quantity: 1, price: { price_id } },
 });
 const quote = await client.commerce.cart.quote({ tenant_id, market_id, id: cart.id, language: "en", contact_email: "ana@example.com" });
 console.log(items.length, quote.ready, quote.blockers);
@@ -586,16 +586,13 @@ A checkout refused because the quote changed throws a `CartPresentationChangedEr
 An order's package line names its member and the terms it was bought under. Read those terms to show the package the order bought, even after the package stopped selling:
 
 ```typescript
-import { findField, getFieldTextValue, orderPackageItems } from "arky-sdk/client";
+import { findField, getFieldTextValue, orderSubscriptionItems } from "arky-sdk/client";
 
 const { items: orders } = await arky.commerce.order.find({ limit: 20 });
 for (const order of orders) {
-  for (const line of orderPackageItems(order)) {
-    const bought = await arky.commerce.packageMember.getTerms({
-      package_member_id: line.package_member_id,
-      terms_id: line.package_member_terms_id,
-    });
-    console.log(order.number, bought.package.key, getFieldTextValue(findField(bought.package, "name"), "en"));
+  for (const line of orderSubscriptionItems(order)) {
+    const subscription = await arky.commerce.subscription.get({ id: line.role_grant_id });
+    console.log(order.number, line.role.role_key, subscription.renewal.type, getFieldTextValue(findField(line.role, "name"), "en"));
   }
 }
 ```
@@ -619,39 +616,18 @@ A renewing move also names a delivery for each shipping profile the new package 
 - `getSwitchDeliveryOptions` lists the methods and fees a new delivery can take, for the move, the current `terms_id`, the page's `language` and the `delivery_id` you ask about. It reads no delivery's method or fee, so before the buyer picks one, name that delivery with any canonical method id and `base_fee: 0`, then send `reviewSwitch` and `switch` with the chosen `shipping_method_id` and its `base_fee`. An offer has a `base_fee` when every window of that renewal costs the same, and its `window_amounts` either way.
 
 ```typescript
-const printEdition = "6b2d9f41-8c37-4e05-a1d6-3f9b2c7e5a80";
-const printProfile = "c3e8a1f5-2d74-4b96-8e0a-7f1c5d3b9a26";
-const { items: renewing } = await arky.commerce.packageMember.find({ status: "active", limit: 20 });
-const member = renewing.find((candidate) => candidate.renewal.type === "every");
-const current = member ? await arky.commerce.packageMember.getCurrent({ id: member.id }) : null;
-if (member && current?.member_terms) {
-  const move = {
-    id: member.id,
-    expected_updated_at: member.updated_at,
-    to_package_id: printEdition,
-    choices: [],
-    price: { package_id, package_item_id, price_id },
-  };
-  const asked = {
-    id: crypto.randomUUID(),
-    package_item_ids: [package_item_id],
-    destination: { type: "delivery" as const, address },
-    shipping_method_id: crypto.randomUUID(),
-    shipping_profile_id: printProfile,
-    base_fee: 0,
-  };
-  const options = await arky.commerce.packageMember.getSwitchDeliveryOptions({
-    ...move,
-    terms_id: current.member_terms.id,
-    language: "en",
-    delivery_id: asked.id,
-    deliveries: [asked],
-  });
-  const [offer] = options.offers;
-  if (offer && offer.base_fee !== null) {
-    const delivery = { ...asked, shipping_method_id: offer.shipping_method_id, base_fee: offer.base_fee };
-    const reviewed = await arky.commerce.packageMember.reviewSwitch({ ...move, deliveries: [delivery], reason: "Add the print edition" });
-    console.log(reviewed.created?.schedule);
+const { items: recurring } = await arky.commerce.subscription.find({ status: "active", limit: 20 });
+const subscription = recurring.find((candidate) => candidate.terms.type === "current");
+if (subscription) {
+  const deliveryId = subscription.terms.type === "current" && subscription.terms.current.origin.type === "priced"
+    ? subscription.terms.current.origin.priced.deliveries[0]?.id
+    : undefined;
+  if (deliveryId) {
+    const options = await arky.commerce.subscription.getSwitchDeliveryOptions({
+      id: subscription.id,
+      delivery_id: deliveryId,
+    });
+    console.log(options.length);
   }
 }
 ```
@@ -673,23 +649,25 @@ Ending, closing or replacing a `waiting` or `withdrawn` rental is refused with `
 Every other package line answers `rental_change: null`. A tenant team that assigns a package directly is refused with `PACKAGE_MEMBER.OFFERING_MEMBER` while the subject holds another package of that offering. A `never` membership changes through its `switch` line, and a membership in another package of the offering is refused with `CART.OFFERING_MEMBER`.
 
 ```typescript
-const { items: memberships } = await arky.commerce.packageMember.find({ status: "active", limit: 20 });
-const membership = memberships.find((member) => member.renewal.type === "never");
-const largerPackage = "4f1c2b8e-7a35-4d96-b0e2-9c6d3a1f5e87";
-if (membership) {
-  const cart = arky.commerce.cart({ buyer: { type: "identity" }, package_id });
+const { items: subscriptions } = await arky.commerce.subscription.find({ status: "active", limit: 20 });
+const activeSubscription = subscriptions[0];
+const roleGroupId = "4f1c2b8e-7a35-4d96-b0e2-9c6d3a1f5e87";
+const roleId = "7a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+if (activeSubscription) {
+  const cart = arky.commerce.cart({ buyer: { type: "identity" } });
   await cart.ensure();
-  await cart.addPackage({
-    package_id: largerPackage,
-    target: { type: "commerce" },
+  await cart.addSubscription({
+    role_group_id: roleGroupId,
+    role_id: roleId,
+    target: { type: "self_subject" },
     quantity: 1,
     choices: [],
-    start: { type: "switch", package_member_id: membership.id },
-    price: { package_id, package_item_id, price_id },
+    start: { type: "after_current", switching_role_grant_id: activeSubscription.id },
+    price: { price_id },
   });
   const quote = await cart.quote();
   for (const line of quote.lines) {
-    if (line.type !== "package" || !line.rental_change) continue;
+    if (line.type !== "subscription" || !line.rental_change) continue;
     for (const item of line.rental_change.items) {
       console.log(item.rental_id ? "stays" : "new", item.kept_quantity, item.shipped_quantity);
     }
@@ -889,10 +867,10 @@ A tenant's `type` says what it is: `{ type: "isolated_network", identity_id, sta
 
 ```typescript
 const network_tenant_id = "0f6a3c84-2d19-4e75-b8a1-5c9e7d3b2f60";
-const starter_plan_id = "93ac1e72-8b40-42d5-a617-c49f02b8653e";
+const starter_plan_role_id = "93ac1e72-8b40-42d5-a617-c49f02b8653e";
 const tenant = await admin.tenant.create({
   id: crypto.randomUUID(),
-  type: { type: "standard", network_tenant_id, owner: { type: "caller" }, initial_package_id: starter_plan_id },
+  type: { type: "standard", network_tenant_id, owner: { type: "caller" }, initial_plan_role_id: starter_plan_role_id },
   key: "my-shop",
   timezone: "Europe/Sarajevo",
   languages: ["en"],
@@ -992,7 +970,7 @@ A site that wants its own controls checks `isSimulatedPayment` and calls `simula
 ```typescript
 import { isSimulatedPayment, simulatePayment } from "arky-sdk/client";
 
-const { placed } = arky.commerce.checkoutFlow({ buyer: { type: "identity" }, package_id }).state.get();
+const { placed } = arky.commerce.checkoutFlow({ buyer: { type: "identity" } }).state.get();
 if (placed && placed.payment_action.type === "stripe_embedded_checkout" && isSimulatedPayment(placed.payment_action)) {
   await simulatePayment({ simulation: { type: "stripe_checkout", action: placed.payment_action, outcome: "decline" } });
 }

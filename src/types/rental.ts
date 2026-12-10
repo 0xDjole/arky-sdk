@@ -5,9 +5,9 @@ import type { ProductReference } from "./product";
 import type { ReturnStatus } from "./return";
 
 export type RentalEndCause =
-  | { type: "package_changed" }
+  | { type: "subscription_changed" }
   | { type: "purchase_cancelled" }
-  | { type: "package_member_ended" };
+  | { type: "subscription_ended" };
 
 export type RentalStatus =
   | { type: "waiting" }
@@ -16,14 +16,19 @@ export type RentalStatus =
       type: "ending_manual";
       requested_at: EpochMilliseconds;
       reason: string;
-      return_due_at: EpochMilliseconds | null;
+      return_due: EpochMilliseconds | null;
     }
-  | { type: "ending_arky"; requested_at: EpochMilliseconds; cause: RentalEndCause }
+  | {
+      type: "ending_arky";
+      requested_at: EpochMilliseconds;
+      cause: RentalEndCause;
+      return_due?: EpochMilliseconds | null;
+    }
   | {
       type: "closed_manual";
       requested_at: EpochMilliseconds;
       reason: string;
-      return_due_at: EpochMilliseconds | null;
+      return_due: EpochMilliseconds | null;
       closed_at: EpochMilliseconds;
     }
   | { type: "closed_arky"; requested_at: EpochMilliseconds; cause: RentalEndCause; closed_at: EpochMilliseconds }
@@ -32,9 +37,9 @@ export type RentalStatus =
 export interface Rental {
   id: string;
   tenant_id: string;
-  package_member_id: string;
-  package_member_terms_id: string;
-  package_item_id: string;
+  role_grant_id: string;
+  terms_id: string;
+  entitlement_id: string;
   status: RentalStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -84,7 +89,7 @@ export interface GetRentalParams {
 export interface FindRentalsBySearchParams {
   tenant_id: string;
   ids?: never;
-  package_member_ids?: string[];
+  role_grant_ids?: string[];
   company_id?: string;
   company_location_id?: string;
   status?: "waiting" | "active" | "ending" | "closed" | "withdrawn";
@@ -97,7 +102,7 @@ export interface FindRentalsBySearchParams {
 export interface FindRentalsByIdsParams {
   tenant_id: string;
   ids: string[];
-  package_member_ids?: never;
+  role_grant_ids?: never;
   company_id?: never;
   company_location_id?: never;
   status?: never;
@@ -172,7 +177,7 @@ export interface UserRentalUnit {
 
 export interface UserRental {
   id: string;
-  package_member_id: string;
+  role_grant_id: string;
   product_key: string;
   product: ProductReference | null;
   variant_sku: string | null;
@@ -189,9 +194,9 @@ interface FindUserRentalsPage {
 }
 
 export type FindUserRentalsParams = FindUserRentalsPage & { tenant_id: string } & (
-    | { package_member_ids: string[]; company_id?: string; company_location_id?: string }
-    | { package_member_ids?: string[]; company_id: string; company_location_id?: string }
-    | { package_member_ids?: string[]; company_id?: string; company_location_id: string }
+    | { role_grant_ids: string[]; company_id?: string; company_location_id?: string }
+    | { role_grant_ids?: string[]; company_id: string; company_location_id?: string }
+    | { role_grant_ids?: string[]; company_id?: string; company_location_id: string }
   );
 
 export interface GetUserRentalParams {

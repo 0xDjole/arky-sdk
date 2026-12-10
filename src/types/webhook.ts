@@ -1,11 +1,11 @@
 import type { MessageCollections, MessageKeys } from "./notification";
-import type { Order, OrderBookingLineItem, OrderPackageLineItem, OrderProductLineItem, OrderRentalUseLineItem } from "./order";
+import type { Order, OrderBookingLineItem, OrderProductLineItem, OrderRentalUseLineItem, OrderSubscriptionLineItem } from "./order";
 import type { ClientSeller } from "./client";
 
 export type WebhookOrderLineItem =
   | ({ type: "product" } & Omit<OrderProductLineItem, "product_id">)
   | ({ type: "booking" } & OrderBookingLineItem)
-  | ({ type: "package" } & Omit<OrderPackageLineItem, "package">)
+  | ({ type: "subscription" } & Omit<OrderSubscriptionLineItem, "role">)
   | ({ type: "rental_use" } & Omit<OrderRentalUseLineItem, "product_id">);
 
 export type WebhookOrder = Omit<Order, "status" | "totals" | "line_items" | "access"> & { line_items: WebhookOrderLineItem[] };
@@ -68,17 +68,12 @@ export const WEBHOOK_UNIT_EVENT_TYPES = [
   "product_variant.created",
   "product_variant.updated",
   "product_variant.deleted",
-  "package.created",
-  "package.updated",
-  "package.deleted",
-  "package_item.created",
-  "package_item.updated",
-  "package_item.deleted",
-  "package_access.created",
-  "package_access.deleted",
-  "package_item_price.created",
-  "package_item_price.updated",
-  "package_item_price.deleted",
+  "role_group.created",
+  "role_group.updated",
+  "role_group.deleted",
+  "price.created",
+  "price.updated",
+  "price.deleted",
   "inventory_level.updated",
   "promotion.created",
   "promotion.updated",
@@ -102,23 +97,20 @@ export const WEBHOOK_UNIT_EVENT_TYPES = [
   "category.updated",
   "category.deleted",
   "tenant.updated",
-  "package_offering.created",
-  "package_offering.updated",
-  "package_offering.deleted",
   "identity.verified",
   "identity.updated",
   "identity.merged",
   "identity.erased",
-  "package_member.activated",
-  "package_member.paused",
-  "package_member.blocked",
-  "package_member.resumed",
-  "package_member.cancelled",
-  "package_member.renewed",
-  "package_member.payment_failed",
-  "package_member.switched",
-  "package_member.renewal_skipped",
-  "package_member.payment_method_changed",
+  "subscription.activated",
+  "subscription.paused",
+  "subscription.blocked",
+  "subscription.resumed",
+  "subscription.cancelled",
+  "subscription.renewed",
+  "subscription.payment_failed",
+  "subscription.switched",
+  "subscription.renewal_skipped",
+  "subscription.payment_method_changed",
   "company.created",
   "company.updated",
   "company.deleted",

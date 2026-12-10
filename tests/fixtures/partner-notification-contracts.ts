@@ -72,7 +72,7 @@ export type PartnerNotificationContracts = [
   Assert<Equal<Awaited<ReturnType<Shop["commerce"]["minimumProgress"]["get"]>>, MinimumProgress>>,
   Assert<Equal<ClientGetMinimumProgressParams, { tenant_id: string; identity_id: string; company_id?: never; company_location_id?: never } | { tenant_id: string; identity_id?: never; company_id: string; company_location_id?: never } | { tenant_id: string; identity_id?: never; company_id?: never; company_location_id: string }>>,
   Assert<Equal<MinimumProgress["party"], CommerceParty>>,
-  Assert<Equal<keyof MinimumProgressMonth, "month" | "timezone" | "starts_at" | "ends_at" | "package_member_id" | "progress">>,
+  Assert<Equal<keyof MinimumProgressMonth, "month" | "timezone" | "starts_at" | "ends_at" | "role_grant_id" | "progress">>,
   Assert<Equal<MinimumProgressMonth["month"], CalendarMonth>>,
   Assert<Equal<CalendarMonth, string>>,
   Assert<Equal<MinimumProgressUnavailableReason, "no_minimum" | "incomplete_source_evidence" | "incomplete_return_evidence" | "arithmetic_overflow" | "history_limit" | "per_location">>,
@@ -92,5 +92,5 @@ export type PartnerNotificationContracts = [
   Assert<Missing<Admin["commerce"]["cart"], "reviewFirstOrderTerms" | "sealFirstOrderTerms" | "withdrawFirstOrderTerms">>,
   Assert<Missing<Cart, "first_order_terms" | "repeat_order_source">>,
   Assert<Missing<Shop["commerce"]["cart"], "repeat">>,
-  Assert<Equal<keyof ClientReorderParams, "tenant_id" | "sales_channel_id" | "market_id" | "language" | "id" | "order_id" | "buyer" | "package_id" | "place_of_sale">>,
+  Assert<Equal<keyof ClientReorderParams, "tenant_id" | "sales_channel_id" | "market_id" | "language" | "id" | "order_id" | "buyer" | "place_of_sale">>,
 ];

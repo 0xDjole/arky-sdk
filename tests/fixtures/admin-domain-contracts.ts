@@ -37,7 +37,7 @@ export type AdminDomainContracts = [
   Assert<Missing<Admin['platform'], 'tenantPlanCharge' | 'stripeBillingEvent'>>,
   Assert<Equal<keyof Admin['tenant']['plan'], 'get'>>,
   Assert<Equal<Awaited<ReturnType<Admin['tenant']['plan']['get']>>, Public.TenantPlan | null>>,
-  Assert<Equal<keyof Public.TenantPlan, 'package_member_id' | 'package_id' | 'end' | 'features'>>,
+  Assert<Equal<keyof Public.TenantPlan, 'role_grant_id' | 'role_id' | 'end' | 'features'>>,
   Assert<Equal<Public.TenantPlan['end'], Public.When>>,
   Assert<Equal<Public.TenantPlan['features'], Public.PlanFeatures>>,
   Assert<Equal<Awaited<ReturnType<Admin['tenant']['testTenants']['find']>>, Public.PaginatedResponse<Public.Tenant>>>,
@@ -94,7 +94,7 @@ export type AdminDomainContracts = [
   Assert<Equal<Extract<Public.TenantType, { type: 'standard' }>['invoicing'], Public.TenantInvoicing>>,
   Assert<Equal<Extract<Public.CreateTenantType, { type: 'standard' }>['owner'], Public.CreateTenantOwner>>,
   Assert<Equal<Public.CreateTenantOwner, { type: 'caller' } | { type: 'email'; email: string; language: string } | { type: 'phone'; number: string; language: string }>>,
-  Assert<Equal<Extract<Public.CreateTenantType, { type: 'standard' }>['initial_package_id'], string | undefined>>,
+  Assert<Equal<Extract<Public.CreateTenantType, { type: 'standard' }>['initial_plan_role_id'], string | undefined>>,
   Assert<Equal<Awaited<ReturnType<Admin['tenant']['create']>>, Public.Tenant>>,
   Assert<Equal<ReturnType<Admin["getAccessToken"]>, string | null>>,
 ];

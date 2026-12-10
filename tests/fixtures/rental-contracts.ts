@@ -48,13 +48,13 @@ type BuyerWithdrawn = Extract<UserRentalStatus, { type: "withdrawn" }>;
 export type RentalContract = [
   Assert<Equal<Rental, PublicRental>>,
   Assert<Equal<RentalDetail, PublicDetail>>,
-  Assert<Equal<keyof Rental, "id" | "tenant_id" | "package_member_id" | "package_member_terms_id" | "package_item_id" | "status" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof Rental, "id" | "tenant_id" | "role_grant_id" | "terms_id" | "entitlement_id" | "status" | "created_at" | "updated_at">>,
   Assert<Equal<Extract<RentalReturnState, { type: "missing" }>, { type: "missing" }>>,
-  Assert<Equal<keyof FindRentalsParams, "tenant_id" | "ids" | "package_member_ids" | "company_id" | "company_location_id" | "status" | "sort_field" | "sort_direction" | "limit" | "cursor">>,
-  Assert<Equal<FindRentalsParams["package_member_ids"], string[] | undefined>>,
+  Assert<Equal<keyof FindRentalsParams, "tenant_id" | "ids" | "role_grant_ids" | "company_id" | "company_location_id" | "status" | "sort_field" | "sort_direction" | "limit" | "cursor">>,
+  Assert<Equal<FindRentalsParams["role_grant_ids"], string[] | undefined>>,
   Assert<Equal<{ tenant_id: string; ids: string[]; status: "active" } extends FindRentalsParams ? true : false, false>>,
   Assert<Equal<RentalListItem, Rental & { product: ProductReference | null; variant_sku: string | null; quantity: number; units: UserRentalUnit[] }>>,
-  Assert<Equal<UserRental["package_member_id"], string>>,
+  Assert<Equal<UserRental["role_grant_id"], string>>,
   Assert<Equal<UserRental, PublicUserRental>>,
   Assert<Equal<UserRental["product"], ProductReference | null>>,
   Assert<Equal<UserRental["product_key"], string>>,
@@ -64,18 +64,18 @@ export type RentalContract = [
   Assert<Missing<RentalTerms, "product">>,
   Assert<Missing<Rental, "product_id" | "quantity" | "inventory_item_id">>,
   Assert<Equal<RentalStatus["type"], "waiting" | "active" | "ending_manual" | "ending_arky" | "closed_manual" | "closed_arky" | "withdrawn">>,
-  Assert<Equal<keyof Extract<RentalStatus, { type: "closed_manual" }>, "type" | "requested_at" | "reason" | "return_due_at" | "closed_at">>,
+  Assert<Equal<keyof Extract<RentalStatus, { type: "closed_manual" }>, "type" | "requested_at" | "reason" | "return_due" | "closed_at">>,
   Assert<Equal<keyof Extract<RentalStatus, { type: "closed_arky" }>, "type" | "requested_at" | "cause" | "closed_at">>,
   Assert<Equal<Extract<RentalStatus, { type: "waiting" }>, { type: "waiting" }>>,
   Assert<Equal<keyof Withdrawn, "type" | "withdrawn_at">>,
   Assert<Equal<Withdrawn["withdrawn_at"], EpochMilliseconds>>,
   Assert<Equal<FindRentalsParams["status"], "waiting" | "active" | "ending" | "closed" | "withdrawn" | undefined>>,
-  Assert<Equal<keyof EndingManual, "type" | "requested_at" | "reason" | "return_due_at">>,
-  Assert<Equal<EndingManual["return_due_at"], EpochMilliseconds | null>>,
+  Assert<Equal<keyof EndingManual, "type" | "requested_at" | "reason" | "return_due">>,
+  Assert<Equal<EndingManual["return_due"], EpochMilliseconds | null>>,
   Assert<Missing<EndingManual, "actor">>,
-  Assert<Equal<keyof EndingArky, "type" | "requested_at" | "cause">>,
+  Assert<Equal<keyof EndingArky, "type" | "requested_at" | "cause" | "return_due">>,
   Assert<Equal<EndingArky["cause"], RentalEndCause>>,
-  Assert<Equal<RentalEndCause, { type: "package_changed" } | { type: "purchase_cancelled" } | { type: "package_member_ended" }>>,
+  Assert<Equal<RentalEndCause, { type: "subscription_changed" } | { type: "purchase_cancelled" } | { type: "subscription_ended" }>>,
   Assert<Equal<keyof RentalTerms, "product_id" | "variant_id" | "quantity" | "inventory_item_id" | "product_key" | "variant_sku">>,
   Assert<Equal<keyof RentalDetail, "rental" | "terms" | "product" | "units">>,
   Assert<Equal<RentalDetail["product"], ProductReference | null>>,
@@ -98,11 +98,11 @@ export type RentalContract = [
   Assert<Missing<ActOnRentalParams, "request_id" | "action" | "type">>,
   Assert<Equal<Awaited<ReturnType<RentalApi["execute"]>>, Rental>>,
   Assert<Equal<Parameters<BuyerRentals["find"]>[0], FindUserRentalsParams>>,
-  Assert<Equal<FindUserRentalsParams["package_member_ids"], string[] | undefined>>,
+  Assert<Equal<FindUserRentalsParams["role_grant_ids"], string[] | undefined>>,
   Assert<Equal<{ limit: number } extends FindUserRentalsParams ? true : false, false>>,
   Assert<Equal<{ tenant_id: string; company_location_id: string; limit: number } extends FindUserRentalsParams ? true : false, true>>,
-  Assert<Equal<{ tenant_id: string; package_member_ids: string[] } extends FindUserRentalsParams ? true : false, true>>,
-  Assert<Missing<FindUserRentalsParams, "subscription_id">>,
+  Assert<Equal<{ tenant_id: string; role_grant_ids: string[] } extends FindUserRentalsParams ? true : false, true>>,
+  Assert<Missing<FindUserRentalsParams, "subscription_id" | "package_member_id" | "package_member_ids">>,
   Assert<Equal<Awaited<ReturnType<BuyerRentals["get"]>>, UserRental>>,
   Assert<Equal<UserRentalStatus["type"], "waiting" | "active" | "ending" | "closed" | "withdrawn">>,
   Assert<Equal<Extract<UserRentalStatus, { type: "waiting" }>, { type: "waiting" }>>,
@@ -112,7 +112,7 @@ export type RentalContract = [
 ];
 
 export type RentalWorkContract = [
-  Assert<Equal<Extract<FulfillmentJobLineSource, { type: "rental_issue" }>, { type: "rental_issue"; rental_id: string; package_member_terms_id: string; quantity: number }>>,
+  Assert<Equal<Extract<FulfillmentJobLineSource, { type: "rental_issue" }>, { type: "rental_issue"; rental_id: string; terms_id: string; quantity: number }>>,
   Assert<Equal<FulfillmentJobType["type"], "order_delivery" | "rental_replacement">>,
   Assert<Equal<Extract<FulfillmentJobType, { type: "rental_replacement" }>["replacement"], RentalIssueReplacement>>,
   Assert<Equal<InventoryUnit["status"], InventoryUnitStatus>>,
@@ -129,7 +129,7 @@ const replacement: RentalCommand = {
   method: { type: "pickup" },
 };
 const waiting: RentalStatus = { type: "waiting" };
-const memberEnded: RentalStatus = { type: "ending_arky", requested_at: epochMilliseconds(1_700_000_000_000), cause: { type: "package_member_ended" } };
+const memberEnded: RentalStatus = { type: "ending_arky", requested_at: epochMilliseconds(1_700_000_000_000), cause: { type: "subscription_ended" } };
 const withdrawn: UserRentalStatus = { type: "withdrawn", withdrawn_at: epochMilliseconds(1_700_000_000_000) };
 const waitingList: FindRentalsParams = { tenant_id: "6c1e9a47-2b58-4d93-8f0a-3e7b5d2c9f14", status: "waiting" };
 void [ending, replacement, waiting, memberEnded, withdrawn, waitingList];

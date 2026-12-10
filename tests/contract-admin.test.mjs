@@ -38,7 +38,7 @@ const adminSurface = {
   "commerce.bookingOffering": ["create", "delete", "find", "findAll", "findByResource", "findByService", "get", "update"],
   "commerce.bookingResource": ["create", "delete", "find", "findAll", "findByCategory", "findParent", "get", "getByKey", "update", "updateLocationHours"],
   "commerce.bookingService": ["create", "delete", "find", "findAll", "findByFieldTarget", "get", "getAvailability", "getByKey", "update"],
-  "commerce.cart": ["addBooking", "addPackage", "addProduct", "checkout", "checkoutOnAccount", "clear", "create", "find", "get", "getOrder", "issueChallenge", "quote", "quoteFutureDeliveries", "quotePurchase", "removeItem", "review", "selectShippingMethod", "setFutureDeliveries", "update"],
+  "commerce.cart": ["addBooking", "addProduct", "addSubscription", "checkout", "checkoutOnAccount", "clear", "create", "find", "get", "getOrder", "issueChallenge", "quote", "quoteFutureDeliveries", "quotePurchase", "removeItem", "review", "selectShippingMethod", "setFutureDeliveries", "update"],
   "commerce.cart.offer": ["create", "quote", "send", "withdraw"],
   "commerce.fulfillment": ["create", "execute", "find", "get", "markDelivered", "updateTracking"],
   "commerce.fulfillmentJob": ["execute", "find", "findItems", "get", "getPickupCash", "getUnitSlots", "recordPickupCash"],
@@ -52,20 +52,16 @@ const adminSurface = {
   "commerce.order.credit": ["create", "find", "get", "void"],
   "commerce.order.fiscalReceipt": ["copy", "correct", "deliver", "find", "get", "issue", "settle"],
   "commerce.order.invoice": ["attachOutside", "createOutsideCreditNote", "deleteOutsideCreditNote", "detachOutside", "find", "findUnissued", "get", "issue", "reissue"],
-  "commerce.package": ["copy", "create", "delete", "find", "findByIds", "findPurchasable", "get", "getByKey", "update"],
-  "commerce.packageAccess": ["create", "delete", "find", "get"],
-  "commerce.packageItem": ["batch", "create", "delete", "find", "get", "setAllPrices", "update"],
-  "commerce.packageItemPrice": ["batch", "create", "delete", "find", "get", "getByChoice", "update"],
-  "commerce.packageMember": ["assign", "cancel", "changeMinimum", "changeTerms", "find", "findCurrent", "findHistory", "findOrders", "findTermsPurchaseOrders", "get", "getCalendar", "getChanges", "getCurrent", "getMinimum", "getTerms", "pause", "resume", "reviewMinimum", "reviewSwitch", "reviewTerms", "revoke", "scheduleEnd", "selectPaymentMethod", "skipNext", "switch", "transferMinimum", "withdrawTerms"],
-  "commerce.packageOffering": ["create", "delete", "find", "get", "getByKey", "update"],
   "commerce.payment": ["allocateRefund", "cancelRefund", "createRefund", "find", "get", "record", "recordMadeRefund", "recordRefundReceipt", "resolveCharge", "resolveHold", "resolveRefund", "void"],
   "commerce.paymentMethod": ["cancelSetup", "completeSetup", "find", "get", "requestSetup", "revoke", "startSetup"],
+  "commerce.price": ["batch", "copy", "create", "delete", "find", "get", "update"],
   "commerce.product": ["create", "delete", "find", "get", "getByKey", "import", "update"],
   "commerce.productVariant": ["create", "delete", "find", "findFiles", "get", "getByBarcode", "getFile", "update"],
   "commerce.promotion": ["create", "delete", "find", "get", "getByKey", "update"],
   "commerce.promotionCode": ["create", "createBatch", "delete", "find", "get", "getByCode", "update"],
   "commerce.rental": ["execute", "find", "get"],
   "commerce.return": ["create", "credit", "execute", "find", "findRentalOptions", "get", "getDestinationOptions", "getInspectionUnit", "getOrderOptions"],
+  "commerce.subscription": ["assign", "cancel", "find", "findHistory", "findOrders", "get", "pause", "resume", "reviewSwitch", "revoke", "scheduleEnd", "selectPaymentMethod", "skipNext", "switch"],
   experiments: ["complete", "create", "delete", "find", "get", "getResults", "pause", "resume", "start", "update"],
   identities: ["addChannel", "block", "create", "erase", "export", "find", "findSessions", "get", "getFile", "import", "merge", "previewImport", "removeChannel", "revokeAllSessions", "revokeSession", "startRecovery", "unblock", "update", "verifyRecovery"],
   "identities.suppression": ["blockEmail", "blockPhone", "find", "get", "recordResubscribe", "recordUnsubscribe", "releasePhone", "unblockEmail"],
@@ -115,6 +111,8 @@ const adminSurface = {
   "tenant.plan": ["get"],
   "tenant.provider": ["checkResendSetup", "checkStripeSetup", "connectAnthropic", "connectArkyAnthropic", "connectArkyCroatiaCis", "connectArkyElevenLabs", "connectArkyInstagram", "connectArkyMonri", "connectArkyOfsCloud", "connectArkyOpenAi", "connectArkyPush", "connectArkyResend", "connectArkyStripe", "connectArkyTurnstile", "connectArkyTwilio", "connectArkyViber", "connectArkyWhatsApp", "connectCroatiaCis", "connectElevenLabs", "connectInstagram", "connectMonri", "connectOfsCloud", "connectOpenAi", "connectPush", "connectResend", "connectSmsName", "connectSmsNumber", "connectStripe", "connectTurnstile", "connectTwilio", "connectViber", "connectWhatsApp", "delete", "find", "findLogins", "findParentLogins", "findResendDomains", "get", "refreshStripe", "replaceAnthropicKey", "replaceCroatiaCisCertificate", "replaceInstagramKeys", "replaceMonriMerchantKey", "replaceOpenAiKey", "replacePushKeys", "replaceResendKey", "replaceStripeKeys", "replaceTurnstileKey", "replaceTwilioAuthToken", "replaceViberKeys", "replaceWhatsAppKeys", "saveStripeWebhookSecret", "setResendStandardAddresses", "setStatus", "setUpElevenLabsAgain"],
   "tenant.role": ["create", "delete", "find", "get", "update"],
+  "tenant.roleGrant": ["createCompanyDirect", "createIdentityDirect", "delete", "find", "get", "updateCompanyDirect", "updateIdentityDirect"],
+  "tenant.roleGroup": ["create", "delete", "find", "get", "getByKey", "update"],
   "tenant.salesChannel": ["create", "delete", "find", "get", "getByKey", "update"],
   "tenant.seller": ["create", "delete", "get", "update"],
   "tenant.shippingMethod": ["create", "delete", "find", "get", "getByKey", "update"],
@@ -183,7 +181,8 @@ test("deleted features and tenant switching are absent from the Admin client", (
   }
   for (const removed of [
     "refund", "capture", "dispute", "digital", "checkout",
-    "subscription", "subscriptionPlan", "subscriptionOffering", "price",
+    "package", "packageItem", "packageItemPrice", "packageAccess", "packageOffering", "packageMember",
+    "subscriptionPlan", "subscriptionOffering",
   ]) {
     assert.equal(removed in client.commerce, false, removed);
   }
@@ -213,8 +212,8 @@ test("broadcasts are created under the app-picked id, scheduled, sent and tested
   const testId = "1a5c8e27-4b39-4d60-a2f7-9e3d0c6b5a18";
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? { deleted: true } : call.path.endsWith("/broadcasts") && call.method === "GET" ? { items: [], cursor: null } : { id: broadcastId });
   const api = admin().broadcast;
-  const audience = { type: "package_members", include: [{ type: "package", package_id: "package" }], exclude: [], conditions: [] };
-  const offeringAudience = { type: "package_members", include: [{ type: "package_offering", package_offering_id: "offering" }], exclude: [{ type: "package", package_id: "package" }], conditions: [{ type: "ordered_within", days: 30 }] };
+  const audience = { type: "subscribers", include: [{ type: "role_group", role_group_id: "roleGroup" }], exclude: [], conditions: [] };
+  const offeringAudience = { type: "subscribers", include: [{ type: "role", role_id: "role" }], exclude: [{ type: "role_group", role_group_id: "roleGroup" }], conditions: [{ type: "ordered_within", days: 30 }] };
   const content = { en: { subject: "Spring", preheader: null, html: "<p>Spring</p>", text: "Spring" } };
   const emailType = { type: "email", email: { email_address_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", from_name: "Shop", reply_to_address_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", email_layout_id: "8c1e5a93-2d47-4b06-9f3a-6e0b4d8c2a71", default_language: "en", content }, audience };
   const otherType = { ...emailType, email: { ...emailType.email, from_name: "Shop team" }, audience: offeringAudience };

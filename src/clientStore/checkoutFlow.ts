@@ -85,25 +85,25 @@ const blockerSteps: Record<QuoteBlocker["type"], BlockerStep> = {
   booking_session: "cart",
   tax_unavailable: "cart",
   delivery_unavailable: "details",
-  package_delivery_required: "details",
-  package_shipping_required: "shipping",
-  package_delivery_fee_varies: "shipping",
-  package_minimum_conflict: "cart",
-  package_change_scheduled: "cart",
-  package_change_refused: "cart",
+  subscription_delivery_required: "details",
+  subscription_shipping_required: "shipping",
+  subscription_delivery_fee_varies: "shipping",
+  subscription_minimum_conflict: "cart",
+  subscription_change_scheduled: "cart",
+  subscription_change_refused: "cart",
   category_condition_refused: "cart",
   record_required: "cart",
   record_invalid: "cart",
   payment_unavailable: "cart",
   purchase_order_number_required: "details",
   shipping_rate_unavailable: "shipping",
-  package_shipping_rate_unavailable: "shipping",
+  subscription_shipping_rate_unavailable: "shipping",
   place_of_sale_required: "details",
   place_of_sale_not_active: "details",
   place_of_sale_jurisdiction: "cart",
   delivery_place_of_sale_jurisdiction: "details",
   document_unavailable: "cart",
-  package_document_unavailable: "cart",
+  subscription_document_unavailable: "cart",
   delivery_document_unavailable: "details",
   documents_unavailable: "cart",
   fiscal_buyer_tax_id_required: "details",
@@ -148,7 +148,7 @@ function finished(local: CheckoutLocal): boolean {
 }
 
 function quoteSavesCard(quote: ClientCartQuote): boolean {
-  return quote.lines.some((line) => line.type === "package" && line.saves_card);
+  return quote.lines.some((line) => line.type === "subscription" && line.saves_card);
 }
 
 const durableFailures: Record<DurableRequestError["code"], ArkyCheckoutErrorCode> = {

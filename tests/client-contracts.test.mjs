@@ -417,10 +417,10 @@ test("admin Product writes carry the app-picked id and version and InventoryLeve
 test("client variant read carries the exact product and buyer context", async (context) => {
   const calls = recordFetch(context, () => ({}));
   const client = createClient({ ...fixedIdFactories, apiUrl: baseUrl });
-  await client.commerce.productVariant.get({ tenant_id: tenantId, sales_channel_id: ids.channel, product_id: "lean-product", id: "variant-one", package_id: ids.package, company_location_id: "location-one", include_price: true });
-  await client.commerce.productVariant.get({ tenant_id: tenantId, sales_channel_id: ids.channel, product_id: "lean-product", id: "variant-one", package_id: ids.package, company_id: "company-one" });
-  assert.equal(calls[0].href, `${baseUrl}${clientBase}/products/lean-product/variants/variant-one?sales_channel_id=${ids.channel}&package_id=${ids.package}&company_location_id=location-one&include_price=true`);
-  assert.equal(calls[1].href, `${baseUrl}${clientBase}/products/lean-product/variants/variant-one?sales_channel_id=${ids.channel}&package_id=${ids.package}&company_id=company-one`);
+  await client.commerce.productVariant.get({ tenant_id: tenantId, sales_channel_id: ids.channel, market_id: ids.market, product_id: "lean-product", id: "variant-one", company_location_id: "location-one", include_price: true });
+  await client.commerce.productVariant.get({ tenant_id: tenantId, sales_channel_id: ids.channel, market_id: ids.market, product_id: "lean-product", id: "variant-one", company_id: "company-one" });
+  assert.equal(calls[0].href, `${baseUrl}${clientBase}/products/lean-product/variants/variant-one?sales_channel_id=${ids.channel}&market_id=${ids.market}&company_location_id=location-one&include_price=true`);
+  assert.equal(calls[1].href, `${baseUrl}${clientBase}/products/lean-product/variants/variant-one?sales_channel_id=${ids.channel}&market_id=${ids.market}&company_id=company-one`);
   assert.equal(calls[0].headers.get("x-arky-tenant-id"), null);
   assert.equal(calls[0].headers.get("x-arky-sales-channel-id"), null);
 });
@@ -462,7 +462,7 @@ test("client money helpers preserve exact zero, need an explicit locale and reje
 test("SDK_VERSION equals the package version", async () => {
   const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   assert.equal(SDK_VERSION, packageJson.version);
-  assert.equal(SDK_VERSION, "0.28.3");
+  assert.equal(SDK_VERSION, "0.29.0");
 });
 
 test("recursive storefront declarations never degrade to any", async () => {

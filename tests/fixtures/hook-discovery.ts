@@ -20,10 +20,10 @@ const scoped: WebhookEvent = { type: 'record.updated', collections: { type: 'all
 const createdRecord: WebhookEvent = { type: 'record.created', collections: { type: 'ids', collection_ids: ['collection'] }, records: { type: 'all' } };
 const updatedRecord: WebhookEvent = { type: 'record.updated', collections: { type: 'all' }, records: { type: 'all' } };
 const removedRecord: WebhookEvent = { type: 'record.deleted', collections: { type: 'ids', collection_ids: [] }, records: { type: 'all' } };
-const member: WebhookEvent = { type: 'package_member.payment_method_changed' };
+const subscription: WebhookEvent = { type: 'subscription.payment_method_changed' };
 const conversation: WebhookEvent = { type: 'conversation_message.created' };
-const packageItem: WebhookEvent = { type: 'package_item.updated' };
-void [webhooks, created, scoped, createdRecord, updatedRecord, removedRecord, member, conversation, packageItem];
+const priceEvent: WebhookEvent = { type: 'price.updated' };
+void [webhooks, created, scoped, createdRecord, updatedRecord, removedRecord, subscription, conversation, priceEvent];
 
 export type HookDiscoveryContracts = [
   True<Missing<typeof admin.tenant, 'buildHook' | 'webhook'>>,
@@ -36,14 +36,14 @@ export type HookDiscoveryContracts = [
   True<Equal<Extract<WebhookEvent, { type: 'record.deleted' }>['collections'], { type: 'all' } | { type: 'ids'; collection_ids: string[] }>>,
   True<Equal<Extract<WebhookEvent['type'], `record.${string}`>, 'record.created' | 'record.updated' | 'record.deleted'>>,
   True<Equal<Extract<WebhookEvent['type'], `conversation${string}`>, 'conversation.created' | 'conversation.updated' | 'conversation_message.created'>>,
-  True<Equal<Extract<WebhookEvent['type'], `package.${string}` | `package_item${string}` | `package_access.${string}`>, 'package.created' | 'package.updated' | 'package.deleted' | 'package_item.created' | 'package_item.updated' | 'package_item.deleted' | 'package_access.created' | 'package_access.deleted' | 'package_item_price.created' | 'package_item_price.updated' | 'package_item_price.deleted'>>,
-  True<Equal<Extract<WebhookEvent['type'], `booking_offering.${string}` | `package_offering.${string}`>, 'booking_offering.created' | 'booking_offering.updated' | 'booking_offering.deleted' | 'package_offering.created' | 'package_offering.updated' | 'package_offering.deleted'>>,
-  True<Equal<Extract<WebhookEvent['type'], `package_member.${string}`>,
-    | 'package_member.activated' | 'package_member.paused' | 'package_member.resumed'
-    | 'package_member.blocked' | 'package_member.cancelled' | 'package_member.renewed' | 'package_member.payment_failed'
-    | 'package_member.switched' | 'package_member.renewal_skipped'
-    | 'package_member.payment_method_changed'>>,
-  True<Equal<Extract<WebhookEvent['type'], `subscription.${string}` | 'package.member_added' | 'package.member_removed'>, never>>,
+  True<Equal<Extract<WebhookEvent['type'], `role_group.${string}` | `price.${string}`>, 'role_group.created' | 'role_group.updated' | 'role_group.deleted' | 'price.created' | 'price.updated' | 'price.deleted'>>,
+  True<Equal<Extract<WebhookEvent['type'], `booking_offering.${string}`>, 'booking_offering.created' | 'booking_offering.updated' | 'booking_offering.deleted'>>,
+  True<Equal<Extract<WebhookEvent['type'], `subscription.${string}`>,
+    | 'subscription.activated' | 'subscription.paused' | 'subscription.resumed'
+    | 'subscription.blocked' | 'subscription.cancelled' | 'subscription.renewed' | 'subscription.payment_failed'
+    | 'subscription.switched' | 'subscription.renewal_skipped'
+    | 'subscription.payment_method_changed'>>,
+  True<Equal<Extract<WebhookEvent['type'], `package.${string}` | `package_item${string}` | `package_member.${string}`>, never>>,
   True<Equal<Extract<WebhookEvent['type'], `fiscal_receipt.${string}` | `invoice.${string}` | `credit_note.${string}`>,
     | 'fiscal_receipt.done' | 'fiscal_receipt.refused' | 'fiscal_receipt.unknown'
     | 'invoice.issued' | 'invoice.outside_number_removed' | 'invoice.discarded' | 'invoice.reversed'

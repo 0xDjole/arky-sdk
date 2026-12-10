@@ -34,10 +34,9 @@ test("webhook rules keep scoped event types, carry the app-picked id and the ver
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? true : { id: hookId, ...(call.body ?? {}) });
   const api = admin().notification.messageRule;
   const events = [
-    { type: "entry.updated", collections: { type: "all" }, entries: { type: "keys", keys: ["guide"] } },
-    { type: "form_submission.created", forms: { type: "ids", form_ids: ["form-one", "form-two"] } },
+    { type: "record.updated", collections: { type: "all" }, records: { type: "keys", keys: ["guide"] } },
     { type: "order.created" },
-    { type: "package_member.renewed" },
+    { type: "subscription.renewed" },
   ];
   const type = { type: "webhook", tenant_id: TENANT_ID, events, url: "https://receiver.test", headers: {}, secret: "secret" };
   const created = await api.create({ tenant_id: TENANT_ID, id: hookId, name: "Receiver", type, status: "active" });
@@ -60,54 +59,51 @@ test("webhook rules keep scoped event types, carry the app-picked id and the ver
   assert.equal(calls.length, 4);
 });
 
-test("the webhook event list carries the ten package member events and none of the retired subscription or hand-kept member events", () => {
-  const memberEvents = [
-    "package_member.activated",
-    "package_member.paused",
-    "package_member.blocked",
-    "package_member.resumed",
-    "package_member.cancelled",
-    "package_member.renewed",
-    "package_member.payment_failed",
-    "package_member.switched",
-    "package_member.renewal_skipped",
-    "package_member.payment_method_changed",
+test("the webhook event list carries the ten subscription events and role_group and price events", () => {
+  const subscriptionEvents = [
+    "subscription.activated",
+    "subscription.paused",
+    "subscription.blocked",
+    "subscription.resumed",
+    "subscription.cancelled",
+    "subscription.renewed",
+    "subscription.payment_failed",
+    "subscription.switched",
+    "subscription.renewal_skipped",
+    "subscription.payment_method_changed",
   ];
-  assert.equal(WEBHOOK_UNIT_EVENT_TYPES.length, 130);
+  assert.equal(WEBHOOK_UNIT_EVENT_TYPES.length, 122);
   for (const added of ["promotion_code.updated", "credit_note.outside_number_removed"]) assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(added), added);
   assert.equal(new Set(WEBHOOK_UNIT_EVENT_TYPES).size, WEBHOOK_UNIT_EVENT_TYPES.length);
-  assert.deepEqual(WEBHOOK_UNIT_EVENT_TYPES.filter((event) => event.startsWith("package_member.")), memberEvents);
-  for (const kept of ["package.created", "package.updated"]) assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(kept), kept);
-  for (const retired of ["package.member_added", "package.member_removed"]) assert.equal(WEBHOOK_UNIT_EVENT_TYPES.includes(retired), false, retired);
-  for (const added of ["refund.created", "refund.failed", "fulfillment.dispatched", "order_booking_item.attended", "product_variant.created", "package_item_price.deleted", "inventory_level.updated", "promotion.created", "company_location.created", "package.deleted"]) {
+  assert.deepEqual(WEBHOOK_UNIT_EVENT_TYPES.filter((event) => event.startsWith("subscription.")), subscriptionEvents);
+  for (const kept of ["role_group.created", "role_group.updated", "role_group.deleted", "price.created", "price.updated", "price.deleted"]) {
+    assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(kept), kept);
+  }
+  for (const added of ["refund.created", "refund.failed", "fulfillment.dispatched", "order_booking_item.attended", "product_variant.created", "inventory_level.updated", "promotion.created", "company_location.created"]) {
     assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(added), added);
   }
-  for (const retired of ["order.refunded", "fulfillment.sent", "order_booking_item.completed", "package_member.next_purchase_skipped", "tenant.created", "member.updated", "price.created", "price.updated", "price.deleted"]) {
+  for (const retired of ["order.refunded", "fulfillment.sent", "order_booking_item.completed", "package.created", "package_item_price.deleted", "package_member.renewed", "tenant.created", "member.updated"]) {
     assert.equal(WEBHOOK_UNIT_EVENT_TYPES.includes(retired), false, retired);
   }
-  assert.deepEqual(WEBHOOK_UNIT_EVENT_TYPES.filter((event) => event.startsWith("subscription.")), []);
 });
 
-test("the webhook event list carries the conversation, package, item, access and offering events in the Server's order", () => {
+test("the webhook event list carries the conversation, role_group, price, and booking offering events in the Server's order", () => {
   const added = [
     "conversation.created", "conversation.updated", "conversation_message.created",
-    "package.created", "package.updated", "package.deleted",
-    "package_item.created", "package_item.updated", "package_item.deleted",
-    "package_access.created", "package_access.deleted",
+    "role_group.created", "role_group.updated", "role_group.deleted",
+    "price.created", "price.updated", "price.deleted",
     "booking_offering.created", "booking_offering.updated", "booking_offering.deleted",
-    "package_offering.created", "package_offering.updated", "package_offering.deleted",
   ];
-  assert.equal(added.length, 17);
+  assert.equal(added.length, 12);
   for (const event of added) assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(event), event);
   assert.deepEqual(WEBHOOK_UNIT_EVENT_TYPES.slice(0, 3), ["conversation.created", "conversation.updated", "conversation_message.created"]);
   const after = (anchor, events) => {
     const start = WEBHOOK_UNIT_EVENT_TYPES.indexOf(anchor) + 1;
     assert.deepEqual(WEBHOOK_UNIT_EVENT_TYPES.slice(start, start + events.length), events, anchor);
   };
-  after("product_variant.deleted", added.slice(3, 11));
-  after("booking_service.deleted", added.slice(11, 14));
-  after("tenant.updated", added.slice(14));
-  assert.equal(WEBHOOK_UNIT_EVENT_TYPES.filter((event) => event === "package.created").length, 1);
+  after("product_variant.deleted", added.slice(3, 9));
+  after("booking_service.deleted", added.slice(9, 12));
+  assert.equal(WEBHOOK_UNIT_EVENT_TYPES.filter((event) => event === "role_group.created").length, 1);
   for (const filtered of ["form_submission.created", "form_submission.stage_changed", "form_submission.deleted", "collection.created", "entry.updated"]) {
     assert.equal(WEBHOOK_UNIT_EVENT_TYPES.includes(filtered), false, filtered);
   }

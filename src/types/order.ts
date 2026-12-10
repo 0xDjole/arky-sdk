@@ -19,8 +19,8 @@ import type { PaymentTerms } from "./company";
 import type { InventoryTracking } from "./inventory";
 import type { BackorderPolicy } from "./product";
 import type { DeliveryEstimate } from "./shipping";
-import type { PackagePriceRef } from "./package";
-import type { AcceptedPrice, PackageOccurrence } from "./packageMember";
+import type { AcceptedPrice, PriceRef } from "./price";
+import type { SubscriptionOccurrence } from "./subscription";
 import type { DocumentItem, Invoice, OutsideCreditNoteDocument, OutsideInvoiceDocument } from "./invoice";
 import type { ReminderResult } from "./notification";
 import type { ClientOrderCredit, OrderMoneyLeft } from "./orderCredit";
@@ -101,7 +101,7 @@ export type OnAccountApproval = { type: "buyer_terms" } | { type: "manual"; reas
 export type OrderCollection =
   | { type: "free" }
   | { type: "payment_option"; payment_option_id: string }
-  | { type: "package_member" }
+  | { type: "subscription" }
   | {
       type: "on_account";
       payment_option_id: string;
@@ -128,7 +128,7 @@ export type OrderLineItemStatus =
 
 export type OrderLineItemOrigin =
   | { type: "direct" }
-  | { type: "package"; order_package_line_item_id: string; package_item_id: string };
+  | { type: "subscription"; order_subscription_line_item_id: string; entitlement_id: string };
 
 export interface OrderAccessRevocation {
   effective_at: EpochMilliseconds;
@@ -162,9 +162,9 @@ export type OrderProductFulfillmentSnapshot =
     };
 
 export type OrderLinePrice =
-  | ({ type: "listed" } & PackagePriceRef)
-  | ({ type: "offer" } & PackagePriceRef)
-  | { type: "package_allocation" };
+  | ({ type: "listed" } & PriceRef)
+  | ({ type: "offer" } & PriceRef)
+  | { type: "subscription_allocation" };
 
 export interface OrderProductSnapshot {
   product_key: string;
@@ -284,7 +284,7 @@ export interface OrderBookingSnapshot {
   document_item: DocumentItem;
 }
 
-export type OrderBookingLineAddOnPrice = { type: "free" } | { type: "listed"; price: PackagePriceRef; amount: number };
+export type OrderBookingLineAddOnPrice = { type: "free" } | { type: "listed"; price: PriceRef; amount: number };
 
 export type OrderBookingLineAddOnStatus =
   | { type: "held" }
@@ -377,37 +377,51 @@ export interface OrderBookingLineItem {
   updated_at: EpochMilliseconds;
 }
 
+export type BookingSessionSource =
+  | { type: "assigned" }
+  | { type: "period"; order_subscription_line_item_id: string };
+
 export type BookingLineSession =
   | { type: "none" }
-  | { type: "package_session"; package_member_id: string; package_item_id: string };
-
-export type BookingSessionSource = { type: "never" } | { type: "period"; order_package_line_item_id: string };
+  | {
+      type: "subscription_session";
+      role_grant_id: string;
+      entitlement_id: string;
+      source?: BookingSessionSource;
+    };
 
 export type OrderBookingLineSession =
   | { type: "none" }
-  | { type: "package_session"; package_member_id: string; package_item_id: string; source: BookingSessionSource };
+  | {
+      type: "subscription_session";
+      role_grant_id: string;
+      entitlement_id: string;
+      source: BookingSessionSource;
+    };
 
-export interface OrderLinePackage {
-  id: string;
-  key: string;
+export interface OrderLineRole {
+  role_group_id: string;
+  role_id: string;
+  role_group_key: string;
+  role_key: string;
   fields: Field[];
 }
 
-export type OrderPackageFee =
+export type OrderSubscriptionFee =
   | { type: "none" }
   | { type: "fee"; document_item: DocumentItem; money: LineMoney };
 
-export interface OrderPackageLineItem {
+export interface OrderSubscriptionLineItem {
   id: string;
-  package_member_id: string;
-  package_member_terms_id: string;
-  occurrence: PackageOccurrence;
-  fee: OrderPackageFee;
+  role_grant_id: string;
+  terms_id: string;
+  occurrence: SubscriptionOccurrence;
+  fee: OrderSubscriptionFee;
   revocation: OrderAccessRevocation | null;
   status: OrderLineItemStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
-  package: OrderLinePackage;
+  role: OrderLineRole;
 }
 
 export interface OrderRentalUseLineItem {
@@ -426,7 +440,7 @@ export interface OrderRentalUseLineItem {
 export type OrderLineItem =
   | ({ type: "product" } & OrderProductLineItem)
   | ({ type: "booking" } & OrderBookingLineItem)
-  | ({ type: "package" } & OrderPackageLineItem)
+  | ({ type: "subscription" } & OrderSubscriptionLineItem)
   | ({ type: "rental_use" } & OrderRentalUseLineItem);
 
 export type OrderLineItemType = OrderLineItem["type"];
@@ -437,7 +451,7 @@ export type OrderDeliveryDestination =
 
 export type DeliveryPricing =
   | { type: "rate"; rate_id: string }
-  | { type: "package_delivery_terms"; delivery_terms_id: string };
+  | { type: "subscription_delivery_terms"; delivery_terms_id: string };
 
 export type OrderDeliveryTiming =
   | { type: "asap" }
@@ -545,7 +559,7 @@ export type ClientOnAccountApproval = { type: "buyer_terms" } | { type: "manual"
 export type ClientOrderCollection =
   | { type: "free" }
   | { type: "payment_option"; payment_option_id: string }
-  | { type: "package_member" }
+  | { type: "subscription" }
   | {
       type: "on_account";
       payment_option_id: string;
@@ -675,13 +689,13 @@ export interface ClientOrderBookingLineItem {
   updated_at: EpochMilliseconds;
 }
 
-export interface ClientOrderPackageLineItem {
+export interface ClientOrderSubscriptionLineItem {
   id: string;
-  package_member_id: string;
-  package_member_terms_id: string;
-  package: OrderLinePackage;
-  occurrence: PackageOccurrence;
-  fee: OrderPackageFee;
+  role_grant_id: string;
+  terms_id: string;
+  role: OrderLineRole;
+  occurrence: SubscriptionOccurrence;
+  fee: OrderSubscriptionFee;
   revocation: ClientAccessRevocation | null;
   status: OrderLineItemStatus;
   created_at: EpochMilliseconds;
@@ -704,7 +718,7 @@ export interface ClientOrderRentalUseLineItem {
 export type ClientOrderLineItem =
   | ({ type: "product" } & ClientOrderProductLineItem)
   | ({ type: "booking" } & ClientOrderBookingLineItem)
-  | ({ type: "package" } & ClientOrderPackageLineItem)
+  | ({ type: "subscription" } & ClientOrderSubscriptionLineItem)
   | ({ type: "rental_use" } & ClientOrderRentalUseLineItem);
 
 export type ClientOrderInvoiceType =
@@ -904,7 +918,7 @@ export interface FindOrdersBySearchParams {
   created_at_from?: EpochMilliseconds;
   created_at_to?: EpochMilliseconds;
   updated_at_from?: EpochMilliseconds;
-  package_member_ids?: string[];
+  role_grant_ids?: string[];
   limit?: number;
   cursor?: string | null;
 }
@@ -931,7 +945,7 @@ export interface FindOrdersByIdsParams {
   created_at_from?: never;
   created_at_to?: never;
   updated_at_from?: never;
-  package_member_ids?: never;
+  role_grant_ids?: never;
   limit?: never;
   cursor?: never;
 }
@@ -1156,7 +1170,7 @@ export interface ResumeOrderPaymentParams {
 export type ClientFindOrdersParams = CompanyPartyQuery & {
   tenant_id: string;
   sales_channel_id?: string;
-} & Omit<FindOrdersBySearchParams, "tenant_id" | "ids" | "identity_id" | "company_id" | "company_location_id" | "package_member_ids" | "delivery_steps">;
+} & Omit<FindOrdersBySearchParams, "tenant_id" | "ids" | "identity_id" | "company_id" | "company_location_id" | "role_grant_ids" | "delivery_steps">;
 
 export interface ClientGetOrderParams {
   tenant_id: string;
@@ -1273,10 +1287,10 @@ export function orderBookingItems<L extends OrderLineItem | ClientOrderLineItem>
   return orderLineItemsOfType(order, "booking");
 }
 
-export function orderPackageItems<L extends OrderLineItem | ClientOrderLineItem>(
+export function orderSubscriptionItems<L extends OrderLineItem | ClientOrderLineItem>(
   order: { line_items: readonly L[] } | null,
 ) {
-  return orderLineItemsOfType(order, "package");
+  return orderLineItemsOfType(order, "subscription");
 }
 
 export function orderRentalUseItems<L extends OrderLineItem | ClientOrderLineItem>(

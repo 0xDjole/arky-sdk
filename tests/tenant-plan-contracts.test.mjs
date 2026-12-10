@@ -11,25 +11,27 @@ function admin() {
   return createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
-test("a Network tenant's staff assign a store its plan as a package member whose target names the store, and read the store's plan members by the store", async (context) => {
-  const member = { id: ids.packageMember, tenant_id: ids.network, package_id: ids.plan, target: { type: "tenant_plan", target_tenant_id: tenantId } };
+test("a Network tenant's staff assign a store its plan as a subscription whose target names the store, and read the store's subscriptions by the store", async (context) => {
+  const member = { id: ids.subscription, tenant_id: ids.network, role_group_id: ids.roleGroup, role_id: ids.plan, target: { type: "tenant", target_tenant_id: tenantId } };
   const calls = recordFetch(context, (call) => call.method === "GET" ? { items: [member], cursor: null } : member);
-  const api = admin().commerce.packageMember;
+  const api = admin().commerce.subscription;
   const plan = {
     tenant_id: ids.network,
-    id: ids.packageMember,
-    package_id: ids.plan,
+    id: ids.subscription,
+    role_group_id: ids.roleGroup,
+    role_id: ids.plan,
     subject: { type: "identity", identity_id: ownerId },
-    target: { type: "tenant_plan", target_tenant_id: tenantId },
-    access_end: { type: "never" },
+    target: { type: "tenant", target_tenant_id: tenantId },
+    delivery: [],
+    note: null,
   };
   assert.deepEqual(await api.assign(plan), member);
-  await api.assign({ ...plan, id: ids.member, package_id: ids.package, target: { type: "commerce" }, access_end: { type: "at", at: 1_900_000_000_000 } });
+  await api.assign({ ...plan, id: ids.member, role_id: ids.role, target: { type: "commerce" }, ends_at: 1_900_000_000_000 });
   assert.deepEqual(await api.find({ tenant_id: ids.network, target_tenant_id: tenantId, status: "active" }), { items: [member], cursor: null });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `/v1/tenants/${ids.network}/package-members`, {}, { id: ids.packageMember, package_id: ids.plan, subject: plan.subject, target: plan.target, access_end: { type: "never" } }],
-    ["POST", `/v1/tenants/${ids.network}/package-members`, {}, { id: ids.member, package_id: ids.package, subject: plan.subject, target: { type: "commerce" }, access_end: { type: "at", at: 1_900_000_000_000 } }],
-    ["GET", `/v1/tenants/${ids.network}/package-members`, { target_tenant_id: tenantId, status: "active" }, null],
+    ["POST", `/v1/tenants/${ids.network}/subscriptions`, {}, { id: ids.subscription, role_group_id: ids.roleGroup, role_id: ids.plan, subject: plan.subject, target: plan.target, delivery: [], note: null }],
+    ["POST", `/v1/tenants/${ids.network}/subscriptions`, {}, { id: ids.member, role_group_id: ids.roleGroup, role_id: ids.role, subject: plan.subject, target: { type: "commerce" }, delivery: [], note: null, ends_at: 1_900_000_000_000 }],
+    ["GET", `/v1/tenants/${ids.network}/subscriptions`, { target_tenant_id: tenantId, status: "active" }, null],
   ]);
   await assert.rejects(async () => api.assign({ ...plan, id: "store-plan" }), TypeError);
   assert.equal(calls.length, 3);

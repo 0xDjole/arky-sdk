@@ -230,9 +230,9 @@ async function submit(
     if (refusalClearsKeptRequest(error)) onDefiniteRefusal?.();
     throw cartCheckoutPresentationChanged(error);
   }
-  if (isRecord(result) && result.type === "already_member") {
-    if (!isCanonicalId(result.package_member_id)) {
-      throw new DurableRequestError("answer_mismatch", "Cart checkout did not name the package member the buyer already holds");
+  if (isRecord(result) && result.type === "already_subscribed") {
+    if (!isCanonicalId(result.role_grant_id)) {
+      throw new DurableRequestError("answer_mismatch", "Cart checkout did not name the subscription the buyer already holds");
     }
     return { result, success };
   }

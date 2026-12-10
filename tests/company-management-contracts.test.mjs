@@ -69,20 +69,20 @@ const definitions = [
     deletion: "deleted",
   },
   {
-    path: ["commerce", "package"],
-    route: "packages",
-    create: { key: "wholesale", blocks: [], renewal: { type: "never" }, stay: { type: "any_time" }, minimum: { type: "none" }, schedule: { type: "always" }, status: { type: "active" }, items: [] },
-    update: { blocks: detailBlocks, renewal: monthly, stay: yearly, minimum: { type: "none" }, schedule: { type: "scheduled", starts_at: now, ends_at: null }, status: { type: "closed" }, items: [] },
-    query: { package_offering_id: otherId, status: { type: "active" }, query: "wholesale", sort_field: "key", sort_direction: "asc", created_at_from: 1, created_at_to: now },
+    path: ["tenant", "roleGroup"],
+    route: "role-groups",
+    create: { key: "wholesale", fields: [], type: { type: "subscription", conditions: [], renewal: { type: "one_time_only" }, switches: { type: "enabled" }, status: { type: "active" } } },
+    update: { key: "wholesale", fields: detailBlocks, type: { type: "subscription", conditions: [], renewal: { type: "recurring", interval: { type: "months", count: 1 } }, switches: { type: "enabled" }, status: { type: "archived" } } },
+    query: { key: "wholesale", type: "subscription" },
     deletion: "deleted",
   },
   {
-    path: ["commerce", "packageOffering"],
-    route: "package-offerings",
-    create: { key: "members-club", blocks: [], package_ids: [otherId] },
-    update: { blocks: detailBlocks, package_ids: [otherId, selectedTenantId] },
-    query: { key: "members-club", sort_field: "updated_at", sort_direction: "desc" },
-    deletion: "empty",
+    path: ["commerce", "price"],
+    route: "prices",
+    create: { tier: "wholesale", market_id: otherId, target: { type: "role", role_group_id: otherId, role_id: selectedTenantId, billing: { type: "never" }, stay: { type: "any_time" }, fee_tax: { type: "none" } }, amount: 1500, compare_at: { type: "none" }, schedule: { type: "always" }, status: { type: "active" }, position: 0 },
+    update: { tier: "wholesale", market_id: otherId, target: { type: "role", role_group_id: otherId, role_id: selectedTenantId, billing: { type: "never" }, stay: { type: "any_time" }, fee_tax: { type: "none" } }, amount: 1800, compare_at: { type: "none" }, schedule: { type: "always" }, status: { type: "archived" }, position: 1 },
+    query: { tier: "wholesale", market_id: otherId, target_type: "role", status: "active" },
+    deletion: "deleted",
   },
   {
     path: ["tenant", "salesChannel"],
@@ -219,27 +219,27 @@ for (const definition of definitions) {
   });
 }
 
-test("a company or one of its locations is assigned to a package under the app's member id", async (context) => {
+test("a company or one of its locations is assigned to a subscription under the app's subscription id", async (context) => {
   const calls = [];
-  const member = (subject) => ({ id, tenant_id: tenantId, package_id: otherId, subject, renewal: { type: "never", access_end: { type: "never" } }, status: { type: "active" }, created_at: now, updated_at: now });
+  const member = (subject) => ({ id, tenant_id: tenantId, role_group_id: otherId, role_id: ids.role, subject, status: { type: "active" }, created_at: now, updated_at: now });
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     const call = { method: init.method, path: new URL(url).pathname, query: new URL(url).search, body: init.body ? JSON.parse(init.body) : null };
     calls.push(call);
     return response(call.method === "GET" ? { items: [], cursor: null } : member(call.body.subject));
   });
-  const api = createAdminClient().commerce.packageMember;
+  const api = createAdminClient().commerce.subscription;
   const company = { type: "company", company_id: selectedTenantId };
   const location = { type: "company_location", company_location_id: selectedTenantId };
-  assert.deepEqual((await api.assign({ tenant_id: tenantId, id, package_id: otherId, subject: company, access_end: { type: "never" } })).subject, company);
-  await api.assign({ tenant_id: tenantId, id, package_id: otherId, subject: location, access_end: { type: "at", at: now } });
-  await api.find({ tenant_id: tenantId, company_id: selectedTenantId, package_id: otherId, limit: 10 });
+  assert.deepEqual((await api.assign({ tenant_id: tenantId, id, role_group_id: otherId, role_id: ids.role, subject: company, delivery: [], note: null })).subject, company);
+  await api.assign({ tenant_id: tenantId, id, role_group_id: otherId, role_id: ids.role, subject: location, delivery: [], note: null, ends_at: now });
+  await api.find({ tenant_id: tenantId, company_id: selectedTenantId, role_group_id: otherId, limit: 10 });
   assert.deepEqual(calls, [
-    { method: "POST", path: `/v1/tenants/${tenantId}/package-members`, query: "", body: { id, package_id: otherId, subject: company, access_end: { type: "never" } } },
-    { method: "POST", path: `/v1/tenants/${tenantId}/package-members`, query: "", body: { id, package_id: otherId, subject: location, access_end: { type: "at", at: now } } },
-    { method: "GET", path: `/v1/tenants/${tenantId}/package-members`, query: `?company_id=${selectedTenantId}&package_id=${otherId}&limit=10`, body: null },
+    { method: "POST", path: `/v1/tenants/${tenantId}/subscriptions`, query: "", body: { id, role_group_id: otherId, role_id: ids.role, subject: company, delivery: [], note: null } },
+    { method: "POST", path: `/v1/tenants/${tenantId}/subscriptions`, query: "", body: { id, role_group_id: otherId, role_id: ids.role, subject: location, delivery: [], note: null, ends_at: now } },
+    { method: "GET", path: `/v1/tenants/${tenantId}/subscriptions`, query: `?company_id=${selectedTenantId}&role_group_id=${otherId}&limit=10`, body: null },
   ]);
   for (const removed of ["add", "remove", "join", "execute", "findCommands", "update", "delete"]) assert.equal(removed in api, false, removed);
-  await assert.rejects(async () => api.assign({ tenant_id: tenantId, id: "member-1", package_id: otherId, subject: company, access_end: { type: "never" } }), TypeError);
+  await assert.rejects(async () => api.assign({ tenant_id: tenantId, id: "member-1", role_group_id: otherId, role_id: ids.role, subject: company, delivery: [], note: null }), TypeError);
   assert.equal(calls.length, 3);
 });
 

@@ -106,7 +106,7 @@ export type MembershipDiscoveryContracts = [
   Assert<Equal<TenantAccess["roles"], TenantRoleAccess[]>>,
   Assert<Equal<TenantRoleAccess, { role_id: string; tenant_id: string; source: RoleSource; permissions: RolePermission[] }>>,
   Assert<Missing<TenantRoleAccess, "scope">>,
-  Assert<Equal<RoleSource, { type: "default_grant" } | { type: "identity_roles" }>>,
+  Assert<Equal<RoleSource, { type: "standard_grant" } | { type: "tenant_grant" } | { type: "identity_roles" }>>,
   Assert<Equal<Parameters<typeof tenantAccessHolds>, [TenantAccess | null | undefined, RolePermissionTypeName]>>,
   Assert<Equal<Parameters<typeof tenantAccessReads>[1], Exclude<RolePermissionTypeName, "identities_deny">>>,
   Assert<Equal<Parameters<typeof tenantAccessPermits>[1], Exclude<RolePermissionTypeName, "identities_deny">>>,
@@ -131,11 +131,12 @@ export type MembershipDiscoveryContracts = [
     | "identity_recovery" | "identities" | "identities_deny" | "role_grants" | "delegates"
     | "collections" | "create_records" | "support" | "conversations" | "start_conversations"
     | "calls" | "email" | "transcription" | "bookings" | "booking_resources" | "booking_services"
-    | "receive_bookings" | "layouts" | "checkout" | "packages" | "orders" | "payments"
-    | "fulfillment" | "inventory" | "marketing" | "analytics"
+    | "receive_bookings" | "layouts" | "products" | "subscriptions" | "catalog" | "get_product"
+    | "rent_product" | "booking_sessions" | "purchase_minimum" | "tenant_features"
+    | "orders" | "payments" | "fulfillment" | "inventory" | "marketing" | "analytics"
     | "company_admin" | "company_profile" | "company_addresses" | "company_role_grants"
-    | "company_payment_methods" | "company_place_orders" | "company_join_packages" | "company_digital_products"
-    | "company_orders" | "company_packages" | "company_bookings">>,
+    | "company_payment_methods" | "company_place_orders" | "company_join_subscriptions" | "company_digital_products"
+    | "company_orders" | "company_subscriptions" | "company_bookings">>,
   Assert<Equal<Extract<RolePermission, { type: "company_orders" }>, { type: "company_orders"; scope: CompanyRecordScope }>>,
   Assert<Equal<Extract<RolePermission, { type: "create_records" | "start_conversations" }>, { type: "create_records"; mode: CreateRecordMode; filters: PermissionCollectionFilter[] } | { type: "start_conversations"; filters: PermissionStartConversationFilter[] }>>,
   Assert<Equal<CreateRecordMode, { type: "instant" } | { type: "challenge"; provider_id: string }>>,
@@ -166,8 +167,8 @@ export type MembershipDiscoveryContracts = [
   Assert<Equal<Extract<RolePermission, { type: "identities_deny" }>, { type: "identities_deny"; filters: PermissionIdentityFilter[] }>>,
   Assert<Missing<Extract<RolePermission, { type: "calls" | "identities_deny" }>, "action">>,
   Assert<RequiredField<Extract<RolePermission, { type: "orders" }>, "action">>,
-  Assert<Missing<Extract<RolePermission, { type: "packages" | "marketing" | "admin" | "support" | "email" | "analytics" | "transcription" }>, "action" | "filters">>,
-  Assert<Equal<PermissionIdentityFilter, { type: "ids"; identity_ids: string[] } | { type: "with_roles"; role_ids: string[] } | { type: "booked_on_resources"; booking_resource_ids: string[] } | { type: "booked_on_services"; booking_service_ids: string[] } | { type: "booked_on_service_keys"; keys: string[] } | { type: "booked_at_locations"; tenant_location_ids: string[] } | { type: "in_packages"; package_ids: string[] } | { type: "in_package_keys"; keys: string[] } | { type: "in_companies"; company_ids: string[] } | { type: "in_categories"; category_ids: string[] } | { type: "in_category_keys"; keys: string[] } | { type: "own" }>>,
+  Assert<Missing<Extract<RolePermission, { type: "subscriptions" | "marketing" | "admin" | "support" | "email" | "analytics" | "transcription" }>, "filters">>,
+  Assert<Equal<PermissionIdentityFilter, { type: "ids"; identity_ids: string[] } | { type: "with_roles"; role_ids: string[] } | { type: "booked_on_resources"; booking_resource_ids: string[] } | { type: "booked_on_services"; booking_service_ids: string[] } | { type: "booked_on_service_keys"; keys: string[] } | { type: "booked_at_locations"; tenant_location_ids: string[] } | { type: "in_companies"; company_ids: string[] } | { type: "in_categories"; category_ids: string[] } | { type: "in_category_keys"; keys: string[] } | { type: "own" }>>,
   Assert<Equal<PermissionFilterOperation, "equals" | "greater_than" | "greater_than_or_equal" | "less_than" | "less_than_or_equal">>,
   Assert<Equal<Extract<PermissionRefusalCode, "PERMISSION.DENY_EMPTY" | "PERMISSION.KEY_WITHOUT_COLLECTION" | "PERMISSION.TOO_MANY" | "PERMISSION.NAMES_RECORD">, "PERMISSION.DENY_EMPTY" | "PERMISSION.KEY_WITHOUT_COLLECTION" | "PERMISSION.TOO_MANY" | "PERMISSION.NAMES_RECORD">>,
   Assert<Equal<PermissionBookingFilter, { type: "on_resources"; booking_resource_ids: string[] } | { type: "at_locations"; tenant_location_ids: string[] } | { type: "own" }>>,
@@ -175,8 +176,8 @@ export type MembershipDiscoveryContracts = [
   Assert<Equal<TenantRole["permissions"], RolePermission[]>>,
   Assert<Equal<CreateTenantRoleParams["permissions"], RolePermission[]>>,
   Assert<Equal<UpdateTenantRoleParams["permissions"], RolePermission[]>>,
-  Assert<Equal<keyof UpdateTenantRoleParams, "tenant_id" | "id" | "expected_updated_at" | "key" | "permissions">>,
-  Assert<Equal<keyof TenantRole, "id" | "tenant_id" | "key" | "permissions" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof UpdateTenantRoleParams, "tenant_id" | "id" | "expected_updated_at" | "role_group_position" | "key" | "fields" | "permissions">>,
+  Assert<Equal<keyof TenantRole, "id" | "tenant_id" | "role_group_id" | "role_group_position" | "key" | "fields" | "permissions" | "created_at" | "updated_at">>,
   Assert<Equal<keyof Admin["tenant"]["parentRole"], "find">>,
   Assert<Equal<Parameters<Admin["tenant"]["parentRole"]["find"]>[0], FindParentRolesParams>>,
   Assert<Equal<keyof FindParentRolesParams, "tenant_id" | "limit" | "cursor">>,

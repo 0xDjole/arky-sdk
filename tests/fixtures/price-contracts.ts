@@ -1,13 +1,26 @@
 import type {
-  PackageItemPrice,
-  PackageItemPriceChange,
-  PackagePriceComparison,
-  PackagePriceRef,
-  PackageItemPricePage,
-  EpochMilliseconds,
-  CreatePackageItemPriceParams,
-  UpdatePackageItemPriceParams,
-  FindPackageItemPricesParams,
+  Price,
+  PriceChange,
+  PriceComparison,
+  PriceRef,
+  FindPricesParams,
+  GetPriceParams,
+  CreatePriceParams,
+  UpdatePriceParams,
+  DeletePriceParams,
+  BatchPricesParams,
+  BatchPricesResult,
+  PriceBatchOperation,
+  CopyPricesParams,
+  PriceCopyResult,
+  PriceTarget,
+  CatalogAccess,
+  CatalogItem,
+  CatalogReadOptions,
+  FindClientCatalogItemsParams,
+  FindClientPricesParams,
+  GetClientCatalogAccessParams,
+  GetClientCatalogItemByParentParams,
   ProductVariant,
   BookingOffering,
   ClientProduct,
@@ -21,142 +34,102 @@ import type {
   OrderBookingSnapshot,
   OrderLinePrice,
   AcceptedPrice,
-  DeletePackageItemPriceParams,
-  SellableRef,
   Schedule,
-  PackageScheduleInput,
-  PackageItemPriceBatchOperation,
-  BatchPackageItemPricesParams,
   CartBookingLineItemInput,
-  CartPackageLineItemInput,
+  CartSubscriptionLineItemInput,
   CartProductLineItemInput,
   DeletedResponse,
+  PaginatedResponse,
 } from "arky-sdk";
 import type { createAdmin } from "arky-sdk/admin";
-import type { PackageItemPrice as PublicPackageItemPrice } from "arky-sdk/types";
+import type { createClient } from "arky-sdk/client";
+import type { Price as PublicPrice, EpochMilliseconds } from "arky-sdk/types";
 
 type True<T extends true> = T;
 type False<T extends false> = T;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type Eshop = ReturnType<typeof createAdmin>["commerce"];
-type PriceApi = Eshop["packageItemPrice"];
+type PriceApi = Eshop["price"];
+type ClientCatalogApi = ReturnType<typeof createClient>["commerce"]["catalog"];
 
 export type PriceContracts = [
-  True<Same<PublicPackageItemPrice, PackageItemPrice>>,
-  True<RequiredField<PackageItemPrice, "package_item_id">>,
-  True<RequiredField<PackageItemPrice, "sellable">>,
-  True<Same<PackageItemPrice["sellable"], SellableRef>>,
-  True<Same<PackageItemPrice["schedule"], Schedule>>,
-  False<"package_id" | "min_quantity" | "max_quantity" extends keyof PackageItemPrice ? true : false>,
-  False<"starts_at" | "ends_at" extends keyof PackageItemPrice ? true : false>,
-  False<
-    | "priced"
-    | "scope"
-    | "currency"
-    | "price_list_id"
-    | "market"
-    | "audience_id" extends keyof PackageItemPrice
-      ? true
-      : false
-  >,
-  True<Same<PackageItemPrice["status"]["type"], "active" | "archived">>,
-  True<RequiredField<CreatePackageItemPriceParams, "id">>,
-  True<RequiredField<CreatePackageItemPriceParams, "package_item_id">>,
-  True<RequiredField<CreatePackageItemPriceParams, "sellable">>,
-  True<RequiredField<CreatePackageItemPriceParams, "schedule">>,
-  True<Same<CreatePackageItemPriceParams["schedule"], PackageScheduleInput>>,
-  True<Same<UpdatePackageItemPriceParams["schedule"], PackageScheduleInput>>,
-  True<Same<Extract<PackageItemPriceBatchOperation, { type: "create" }>["schedule"], Schedule>>,
-  True<Same<Extract<PackageItemPriceBatchOperation, { type: "update" }>["schedule"], Schedule>>,
-  True<RequiredField<CreatePackageItemPriceParams, "compare_at">>,
-  False<"currency" | "package_id" | "min_quantity" | "max_quantity" extends keyof CreatePackageItemPriceParams ? true : false>,
-  False<
-    | "sellable"
-    | "package_item_id"
-    | "package_id"
-    | "currency"
-    | "billing" extends keyof UpdatePackageItemPriceParams
-      ? true
-      : false
-  >,
-  True<RequiredField<UpdatePackageItemPriceParams, "schedule">>,
-  True<RequiredField<UpdatePackageItemPriceParams, "expected_updated_at">>,
-  True<RequiredField<UpdatePackageItemPriceParams, "compare_at">>,
-  True<RequiredField<CreatePackageItemPriceParams, "changes">>,
-  True<RequiredField<UpdatePackageItemPriceParams, "changes">>,
-  True<RequiredField<PackageItemPrice, "changes">>,
-  True<Same<PackageItemPrice["changes"], PackageItemPriceChange[]>>,
-  True<Same<CreatePackageItemPriceParams["changes"], PackageItemPriceChange[]>>,
-  True<Same<UpdatePackageItemPriceParams["changes"], PackageItemPriceChange[]>>,
-  True<Same<PackageItemPriceChange, { starts_at: EpochMilliseconds; amount: number; compare_at: PackagePriceComparison }>>,
-  True<RequiredField<PackageItemPriceChange, "compare_at">>,
-  True<RequiredField<Extract<PackageItemPriceBatchOperation, { type: "create" }>, "changes">>,
-  True<RequiredField<Extract<PackageItemPriceBatchOperation, { type: "update" }>, "changes">>,
-  False<"changes" extends keyof Extract<PackageItemPriceBatchOperation, { type: "delete" }> ? true : false>,
-  True<RequiredField<DeletePackageItemPriceParams, "expected_updated_at">>,
+  True<Same<PublicPrice, Price>>,
+  True<RequiredField<Price, "tier">>,
+  True<RequiredField<Price, "market_id">>,
+  True<RequiredField<Price, "target">>,
+  True<Same<Price["target"], PriceTarget>>,
+  True<Same<PriceTarget["type"], "product_variant" | "booking_offering" | "role">>,
+  True<Same<Price["schedule"], Schedule>>,
+  False<"package_id" | "package_item_id" | "min_quantity" | "max_quantity" | "currency" | "price_list_id" extends keyof Price ? true : false>,
+  True<Same<Price["status"]["type"], "active" | "archived">>,
+  True<RequiredField<CreatePriceParams, "id">>,
+  True<RequiredField<CreatePriceParams, "tier">>,
+  True<RequiredField<CreatePriceParams, "market_id">>,
+  True<RequiredField<CreatePriceParams, "target">>,
+  True<RequiredField<CreatePriceParams, "schedule">>,
+  True<Same<CreatePriceParams["schedule"], Schedule>>,
+  True<Same<UpdatePriceParams["schedule"], Schedule>>,
+  True<Same<Extract<PriceBatchOperation, { type: "create" }>["schedule"], Schedule>>,
+  True<Same<Extract<PriceBatchOperation, { type: "update" }>["schedule"], Schedule>>,
+  True<RequiredField<CreatePriceParams, "compare_at">>,
+  True<Same<Price["compare_at"], PriceComparison>>,
+  True<RequiredField<UpdatePriceParams, "schedule">>,
+  True<RequiredField<UpdatePriceParams, "expected_updated_at">>,
+  True<RequiredField<UpdatePriceParams, "compare_at">>,
+  True<RequiredField<Price, "changes">>,
+  True<Same<Price["changes"], PriceChange[]>>,
+  True<Same<PriceChange, { effective_at: EpochMilliseconds; price: { amount: number; currency: PublicPrice["target"] extends never ? never : import("arky-sdk/types").Currency }; comparison: PriceComparison }>>,
+  True<RequiredField<PriceChange, "comparison">>,
+  False<"changes" extends keyof Extract<PriceBatchOperation, { type: "delete" }> ? true : false>,
+  True<RequiredField<DeletePriceParams, "expected_updated_at">>,
   True<Same<Awaited<ReturnType<PriceApi["delete"]>>, DeletedResponse>>,
-  True<Same<PackageItemPriceBatchOperation["type"], "create" | "update" | "delete">>,
-  True<Same<Parameters<PriceApi["batch"]>[0], BatchPackageItemPricesParams>>,
-  True<Same<Awaited<ReturnType<PriceApi["batch"]>>, PackageItemPrice[]>>,
-  True<Same<Parameters<PriceApi["find"]>[0], FindPackageItemPricesParams>>,
-  True<Same<Awaited<ReturnType<PriceApi["find"]>>, PackageItemPricePage>>,
-  True<Same<NonNullable<FindPackageItemPricesParams["sellable"]>, SellableRef>>,
-  False<
-    "base_only" | "currency" | "price_list_id" | "package_id" extends keyof FindPackageItemPricesParams
-      ? true
-      : false
-  >,
-  False<"price" extends keyof Eshop ? true : false>,
-  True<
-    Same<
-      OrderLinePrice["type"],
-      | "listed"
-      | "offer"
-      | "package_allocation"
-    >
-  >,
+  True<Same<PriceBatchOperation["type"], "create" | "update" | "delete">>,
+  True<Same<Parameters<PriceApi["batch"]>[0], BatchPricesParams>>,
+  True<Same<Awaited<ReturnType<PriceApi["batch"]>>, BatchPricesResult>>,
+  True<Same<Parameters<PriceApi["find"]>[0], FindPricesParams>>,
+  True<Same<Parameters<PriceApi["get"]>[0], GetPriceParams>>,
+  True<Same<Awaited<ReturnType<PriceApi["find"]>>, PaginatedResponse<Price>>>,
+  True<Same<Parameters<PriceApi["copy"]>[0], CopyPricesParams>>,
+  True<Same<Awaited<ReturnType<PriceApi["copy"]>>, PriceCopyResult>>,
+  True<Same<Parameters<ClientCatalogApi["getAccess"]>[0], GetClientCatalogAccessParams>>,
+  True<Same<Awaited<ReturnType<ClientCatalogApi["getAccess"]>>, CatalogAccess>>,
+  True<Same<Parameters<ClientCatalogApi["findItems"]>[0], FindClientCatalogItemsParams>>,
+  True<Same<Awaited<ReturnType<ClientCatalogApi["findItems"]>>, PaginatedResponse<CatalogItem>>>,
+  True<Same<Parameters<ClientCatalogApi["getItemByParent"]>[0], GetClientCatalogItemByParentParams>>,
+  True<Same<Awaited<ReturnType<ClientCatalogApi["getItemByParent"]>>, CatalogItem>>,
+  True<Same<Parameters<ClientCatalogApi["findPrices"]>[0], FindClientPricesParams>>,
+  True<Same<Awaited<ReturnType<ClientCatalogApi["findPrices"]>>, PaginatedResponse<ClientPrice>>>,
+  False<"packageItemPrice" extends keyof Eshop ? true : false>,
+  True<Same<OrderLinePrice["type"], "listed" | "offer" | "subscription_allocation">>,
   True<Same<Extract<OrderLinePrice, { type: "listed" }>["price_id"], string>>,
   True<Same<Extract<OrderLinePrice, { type: "offer" }>["price_id"], string>>,
-  True<Same<Extract<OrderLinePrice, { type: "listed" }>, { type: "listed" } & PackagePriceRef>>,
+  True<Same<Extract<OrderLinePrice, { type: "listed" }>, { type: "listed" } & PriceRef>>,
   False<"prices" extends keyof ProductVariant ? true : false>,
   False<"prices" extends keyof BookingOffering ? true : false>,
   False<"prices" extends keyof CreateProductVariantParams ? true : false>,
   False<"prices" extends keyof CreateBookingOfferingParams ? true : false>,
   False<"status" extends keyof ClientProduct ? true : false>,
-  False<"price" extends keyof ClientProduct ? true : false>,
-  False<"price" extends keyof ClientBookingService ? true : false>,
-  True<Same<ClientProduct["package_item_id"], string>>,
-  True<Same<ClientBookingService["package_item_id"], string>>,
-  True<Same<ClientProductVariant["package_item_id"], string>>,
-  True<Same<ClientBookingOffering["package_item_id"], string>>,
-  True<
-    ClientProductVariant["price"] extends ClientPrice | null
-      ? true
-      : false
-  >,
-  True<
-    ClientBookingOffering["price"] extends ClientPrice | null
-      ? true
-      : false
-  >,
-  False<
-    "purchase_allowed" extends keyof ClientProductVariant ? true : false
-  >,
+  False<"price" | "package_item_id" extends keyof ClientProduct ? true : false>,
+  False<"price" | "package_item_id" extends keyof ClientBookingService ? true : false>,
+  False<"package_item_id" extends keyof ClientProductVariant ? true : false>,
+  False<"package_item_id" extends keyof ClientBookingOffering ? true : false>,
+  True<ClientProductVariant["price"] extends ClientPrice | null ? true : false>,
+  True<ClientBookingOffering["price"] extends ClientPrice | null ? true : false>,
+  False<"purchase_allowed" extends keyof ClientProductVariant ? true : false>,
   False<"purchase_allowed" extends keyof ClientProduct ? true : false>,
-  False<
-    "purchase_allowed" extends keyof ClientBookingOffering ? true : false
-  >,
+  False<"purchase_allowed" extends keyof ClientBookingOffering ? true : false>,
   False<"source" extends keyof ClientPrice ? true : false>,
-  True<RequiredField<ClientPrice, "price_id">>,
+  True<RequiredField<ClientPrice, "id">>,
   True<Same<OrderProductSnapshot["price"], OrderLinePrice>>,
   True<Same<OrderBookingSnapshot["price"], AcceptedPrice>>,
   True<Same<AcceptedPrice["type"], "listed" | "offer">>,
   False<"price_override" extends keyof CartProductLineItemInput ? true : false>,
   False<"price_override" extends keyof CartBookingLineItemInput ? true : false>,
-  False<"price_override" extends keyof CartPackageLineItemInput ? true : false>,
-  True<Same<CartBookingLineItemInput["price"], PackagePriceRef>>,
-  True<Same<CartPackageLineItemInput["price"], PackagePriceRef>>,
-  True<Same<CartProductLineItemInput["price"], PackagePriceRef>>,
+  False<"price_override" extends keyof CartSubscriptionLineItemInput ? true : false>,
+  True<Same<CartBookingLineItemInput["price"], PriceRef>>,
+  True<Same<CartSubscriptionLineItemInput["price"], PriceRef>>,
+  True<Same<CartProductLineItemInput["price"], PriceRef>>,
   True<Same<keyof CartProductLineItemInput, "id" | "variant_id" | "quantity" | "record_id" | "price">>,
+  True<RequiredField<CatalogReadOptions, "sales_channel_id">>,
 ];

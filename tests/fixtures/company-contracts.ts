@@ -166,15 +166,15 @@ export type CompanyContracts = [
   True<Equal<Awaited<ReturnType<CompanyApi["location"]["reviewTaxRegistration"]>>, CompanyLocation>>,
   False<"setServedFrom" | "minimumProgress" | "setCommercePolicy" extends keyof CompanyApi["location"] ? true : false>,
   False<"minimumProgress" extends keyof CompanyApi ? true : false>,
-  True<Equal<keyof TenantRole, "id" | "tenant_id" | "key" | "permissions" | "created_at" | "updated_at">>,
+  True<Equal<keyof TenantRole, "id" | "tenant_id" | "role_group_id" | "role_group_position" | "key" | "fields" | "permissions" | "created_at" | "updated_at">>,
   True<Equal<TenantRole["permissions"], RolePermission[]>>,
   True<Equal<Extract<RolePermissionTypeName, `company_${string}`>,
     | "company_admin" | "company_profile" | "company_addresses" | "company_role_grants"
-    | "company_payment_methods" | "company_place_orders" | "company_join_packages" | "company_digital_products"
-    | "company_orders" | "company_bookings" | "company_packages">>,
+    | "company_payment_methods" | "company_place_orders" | "company_join_subscriptions" | "company_digital_products"
+    | "company_orders" | "company_bookings" | "company_subscriptions">>,
   True<Equal<Extract<RolePermission, { type: "company_place_orders" }>, { type: "company_place_orders" }>>,
   True<Equal<Extract<RolePermission, { type: "company_profile" }>, { type: "company_profile" }>>,
-  True<Equal<Extract<RolePermission, { type: "company_packages" }>, { type: "company_packages"; action: PermissionAction; scope: CompanyRecordScope }>>,
+  True<Equal<Extract<RolePermission, { type: "company_subscriptions" }>, { type: "company_subscriptions"; action: PermissionAction; scope: CompanyRecordScope }>>,
   True<Missing<CompanyApi, "role">>,
   True<Equal<keyof CompanyIdentityRoles, "id" | "tenant_id" | "company_id" | "role_ids" | "locations" | "status" | "access" | "created_at" | "updated_at">>,
   True<Equal<CompanyIdentityRoles["role_ids"], string[]>>,

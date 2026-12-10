@@ -4,7 +4,7 @@ import {
   createAdmin,
   orderBookingItems,
   orderProductItems,
-  orderPackageItems,
+  orderSubscriptionItems,
   orderRentalUseItems,
 } from "../dist/index.js";
 import { companyLocationOrder, retainedOrder as retained } from "./fixtures/retained-order.mjs";
@@ -24,12 +24,12 @@ test("an order read keeps its storefront source, the placed snapshot and every l
   const order = await client().commerce.order.get({ tenant_id: tenantId, id: retained.id });
   assert.deepEqual(order, retained);
   assert.deepEqual(order.source, { type: "storefront", cart_id: retained.source.cart_id, session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63", identity: { type: "existing_confirmed" } });
-  assert.deepEqual(order.line_items.map((line) => line.type), ["product", "booking", "package"]);
+  assert.deepEqual(order.line_items.map((line) => line.type), ["product", "booking", "subscription"]);
   assert.equal("placed_by" in order.source, false);
   assert.deepEqual(order.buyer, { type: "identity" });
   const [product] = orderProductItems(order);
   const [booking] = orderBookingItems(order);
-  const [packageLine] = orderPackageItems(order);
+  const [subscriptionLine] = orderSubscriptionItems(order);
   assert.equal(product.snapshot.product_key, "consultation-credit");
   assert.equal(product.money_runs[0].money.unit_price, 1000);
   assert.equal("type" in product, true);
@@ -39,8 +39,8 @@ test("an order read keeps its storefront source, the placed snapshot and every l
   assert.deepEqual(booking.add_ons, []);
   assert.equal("reschedules" in booking, false);
   assert.equal("attendance" in booking, false);
-  assert.equal(packageLine.package_member_id, ids.packageMember);
-  assert.equal("type" in packageLine, true);
+  assert.equal(subscriptionLine.role_grant_id, ids.roleGrant);
+  assert.equal("type" in subscriptionLine, true);
   assert.deepEqual(orderRentalUseItems(order), []);
   assert.deepEqual(orderProductItems(null), []);
   assert.equal(order.totals.total, 2900);

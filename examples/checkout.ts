@@ -1,7 +1,7 @@
 import { CheckoutFlowError, mountCheckoutAction, MonriCheckoutError } from "arky-sdk/client";
-import { arky, buyer, shopPackage } from "./setup.js";
+import { arky, buyer } from "./setup.js";
 
-const checkout = arky.commerce.checkoutFlow({ buyer, package_id: shopPackage.id });
+const checkout = arky.commerce.checkoutFlow({ buyer });
 
 checkout.state.subscribe((state) => {
   console.log(state.step, state.quote?.blockers, state.error?.code);

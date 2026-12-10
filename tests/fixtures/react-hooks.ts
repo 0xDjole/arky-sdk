@@ -132,7 +132,7 @@ export type ReactHookContracts = [
   Assert<Missing<typeof arky.identities.find, "mutation">>,
   Assert<Missing<typeof arky.identities.update, "query" | "key">>,
   Assert<Missing<typeof arky.commerce.cart.quote, "mutation">>,
-  Assert<Missing<typeof arky.commerce.packageMember.reviewSwitch, "mutation">>,
+  Assert<Missing<typeof arky.commerce.subscription.reviewSwitch, "mutation">>,
   Assert<Missing<typeof arky.companies.reviewTaxRegistration, "query" | "key">>,
   Assert<Missing<typeof arky.tenant.provider.checkStripeSetup, "mutation">>,
   Assert<Missing<typeof shop.commerce.order.fromLink, "mutation">>,
