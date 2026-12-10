@@ -5,10 +5,6 @@ import type { TenantAccess, TenantAccessLocations } from "../types/tenantRole";
 const notHeldByAdmin: readonly RolePermissionTypeName[] = [
   "network_tenants",
   "create_tenant",
-  "standard_tenants",
-  "standard_tenant_role_grants",
-  "verification_activity",
-  "usage_billing",
   "create_identity",
   "own_categories",
   "checkout",

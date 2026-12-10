@@ -204,7 +204,8 @@ test("addToCart creates the cart of the calendar's buyer and package and takes t
   assert.equal(store.commerce.cart(scope).booking_items.get().length, 1);
   assert.equal(store.commerce.checkoutFlow(scope).cart.booking_items.get().length, 1);
   const create = calls.find((call) => call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts");
-  assert.deepEqual(create.body, { id: factoryId(1), buyer: user, sales_channel_id: ids.channel, language: "en", package_id: ids.otherPackage, market_id: ids.market });
+  assert.deepEqual(create.query, { sales_channel_id: ids.channel, market_id: ids.market, language: "en" });
+  assert.deepEqual(create.body, { id: factoryId(1), buyer: user, package_id: ids.otherPackage, market_id: ids.market });
   const add = calls.find((call) => call.path.endsWith("/booking-items"));
   assert.equal(add.body.booking.id, factoryId(2));
   assert.equal(add.body.booking.tenant_location_id, locationId);

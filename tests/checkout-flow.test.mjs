@@ -565,7 +565,8 @@ test("opening the checkout names no contact: a billing email and a signed-in con
   const quotes = calls.filter((call) => call.path.endsWith("/quote"));
   assert.equal(quotes.length, 5);
   assert.ok(quotes.slice(0, 4).every((call) => !Object.hasOwn(call.body, "contact_email")));
-  assert.deepEqual(quotes[4].body, { language: "hr", contact_email: "ana@example.test" });
+  assert.deepEqual(quotes[4].query, { sales_channel_id: ids.channel, market_id: ids.market, language: "hr" });
+  assert.deepEqual(quotes[4].body, { contact_email: "ana@example.test" });
   const accept = calls.find((call) => call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
   assert.deepEqual(accept.body.contact_email, ana);
 });

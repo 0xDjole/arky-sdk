@@ -58,7 +58,7 @@ export interface FreeJoinDeps {
   ): Promise<PaginatedResponse<ClientPackageItemPrice>>;
   createCart(params: FreeJoinParamsWithoutScope<ClientCreateCartParams> & { market_id: string }, options?: RequestOptions): Promise<ClientCreatedCart>;
   addPackageLine(params: Omit<ClientAddCartPackageParams, "tenant_id">, options?: RequestOptions): Promise<ClientCart>;
-  quote(params: { id: string }, options?: RequestOptions): Promise<ClientCartQuote>;
+  quote(params: { id: string; language?: string }, options?: RequestOptions): Promise<ClientCartQuote>;
   accept(request: CartCheckoutRequest, options?: RequestOptions): Promise<ClientCheckoutAcceptance>;
   getOrder(id: string, orderToken: string, options?: RequestOptions): Promise<ClientOrder>;
 }
@@ -172,7 +172,7 @@ async function place(
       options,
     );
   }
-  const quote = await deps.quote({ id: cart.id }, options);
+  const quote = await deps.quote({ id: cart.id, language: contact.language }, options);
   if (quote.cart_id !== cart.id || !quote.ready || quote.totals.total !== 0 || quote.lines.length !== 1) {
     throw new PackageJoinError("not_free", "The sign-up isn't free right now; nothing was ordered");
   }

@@ -171,6 +171,7 @@ export type ApiTokenRefusalCode = "API_TOKEN.LIMIT" | "API_TOKEN.REVOKED" | "API
 
 export interface CreateApiTokenParams {
   id: string;
+  tenant_id: string;
   name: string;
   standard_tenants: ApiTokenStandardTenants;
   expiry: ApiTokenExpiry;

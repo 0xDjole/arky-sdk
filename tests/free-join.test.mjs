@@ -122,9 +122,13 @@ test("joinFree places one zero-price order with factory ids and refuses a visito
   assert.deepEqual(calls[3].body.package.start, { type: "on_acceptance" });
   assert.deepEqual(calls[3].body.package.price, { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price });
   assert.equal(calls[3].body.package.package_id, joinedId);
-  assert.equal(calls[2].body.sales_channel_id, ids.channel);
+  assert.deepEqual(calls[2].query, { sales_channel_id: ids.channel, market_id: ids.market });
+  assert.equal("sales_channel_id" in calls[2].body, false);
   assert.equal(calls[2].body.market_id, ids.market);
   assert.equal(calls[2].body.package_id, ids.package);
+  assert.deepEqual(calls[4].query, { sales_channel_id: ids.channel, market_id: ids.market, language: "en" });
+  assert.deepEqual(calls[4].body, {});
+  assert.deepEqual(calls[5].query, { sales_channel_id: ids.channel, market_id: ids.market, language: "en" });
   const accept = calls[5].body;
   assert.equal(accept.order_id, ids.order);
   assert.equal(accept.order_token, orderToken);
@@ -167,7 +171,8 @@ test("a sign-up kept for another market is dropped, so a retry there never repla
   api.setContext({ market: "at" });
   assert.deepEqual(await api.commerce.package.joinFree({ key: "newsletter", package_id: ids.package, language: "en" }), { type: "joined", order_id: ids.otherOrder });
   const create = marketCalls.find((call) => call.path === `${clientBase}/carts`);
-  assert.deepEqual(create.body, { id: factoryId(3), sales_channel_id: ids.channel, buyer: { type: "identity" }, package_id: ids.package, market_id: ids.otherTenant });
+  assert.deepEqual(create.query, { sales_channel_id: ids.channel, market_id: ids.otherTenant });
+  assert.deepEqual(create.body, { id: factoryId(3), buyer: { type: "identity" }, package_id: ids.package, market_id: ids.otherTenant });
   assert.equal(calls.filter((call) => call.path === `${clientBase}/carts`).at(-1).body.market_id, ids.market);
 });
 

@@ -9,13 +9,7 @@ import { isOrderToken } from "../utils/orderToken";
 import { requireId } from "../utils/ids";
 import { requireTenantId } from "../utils/tenantTarget";
 import { createClient, type ClientContext, type ClientTarget } from "../index";
-import type {
-  AnonymousAction,
-  EnterClientSignInPinParams,
-  OrderFromLinkParams,
-  RequestClientSignInCodeParams,
-  VerifyClientSignInCodeParams,
-} from "../api/client";
+import { bindStoreCartScope, type AnonymousAction, type EnterClientSignInPinParams, type OrderFromLinkParams, type RequestClientSignInCodeParams, type VerifyClientSignInCodeParams } from "../api/client";
 import type {
   ClientCompanyIdentityRoles,
   ClientCompanyLocation,
@@ -377,6 +371,13 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
     return value?.key === key ? value.id : undefined;
   }
 
+  bindStoreCartScope(client.commerce.cart, {
+    tenantId,
+    salesChannelId,
+    marketId: currentMarketId,
+    language: () => locale.get() || undefined,
+  });
+
   function commerceContext<T extends object, Result>(params: T): Result {
     const marketId = currentMarketId();
     const language = locale.get() || undefined;
@@ -570,8 +571,17 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
         client.content.loadRecords({ ...params, tenant_id: tenantId, locale: options?.locale ?? locale.get() }, options),
     },
     category: {
-      get: (params: WithoutTenant<ClientGetCategoryParams>, options?: RequestOptions) =>
-        client.category.get({ ...params, tenant_id: tenantId } as ClientGetCategoryParams, options),
+      get: (params: WithoutTenant<ClientGetCategoryParams>, options?: RequestOptions) => {
+        const language = params.language ?? options?.locale ?? (locale.get() || undefined);
+        return client.category.get(
+          {
+            ...params,
+            tenant_id: tenantId,
+            ...(language !== undefined ? { language } : {}),
+          } as ClientGetCategoryParams,
+          options,
+        );
+      },
       getByKey: (params: WithoutTenant<ClientGetCategoryByKeyParams>, options?: RequestOptions) =>
         client.category.getByKey({ tenant_id: tenantId, ...params }, options),
       findChildren: (params: WithoutTenant<ClientFindCategoryChildrenParams>, options?: RequestOptions) =>
@@ -693,7 +703,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
       },
       order: {
         find: (params: WithoutTenant<ClientFindOrdersParams> = {}, options?: RequestOptions) =>
-          client.commerce.order.find({ ...params, tenant_id: tenantId, sales_channel_id: salesChannelId } as ClientFindOrdersParams, options),
+          client.commerce.order.find({ ...params, tenant_id: tenantId } as ClientFindOrdersParams, options),
         get: (params: Omit<ClientGetOrderParams, "tenant_id">, options?: RequestOptions) =>
           client.commerce.order.get({ tenant_id: tenantId, ...params }, options),
         fromLink: (params: Omit<OrderFromLinkParams, "tenant_id">, options?: RequestOptions) =>

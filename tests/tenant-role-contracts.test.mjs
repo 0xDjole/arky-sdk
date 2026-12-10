@@ -214,12 +214,12 @@ test("a role and an API token give orders, payments and identities read-only or 
     : { id: roleId, tenant_id: tenantId, key: "bookkeeping", permissions, created_at: 1, updated_at: 1 });
   const admin = createAdmin({ apiUrl: baseUrl });
   await admin.tenant.role.create({ tenant_id: tenantId, id: roleId, key: "bookkeeping", permissions });
-  await admin.me.token.create({ id: tokenId, name: "Reports", standard_tenants: standardTenants, expiry: { type: "never" } });
-  await admin.me.token.create({ id: tokenId, name: "Reports", standard_tenants: standardTenants, expiry: { type: "at", expires_at: 1_900_000_000_000 } });
+  await admin.me.token.create({ id: tokenId, tenant_id: parentTenantId, name: "Reports", standard_tenants: standardTenants, expiry: { type: "never" } });
+  await admin.me.token.create({ id: tokenId, tenant_id: parentTenantId, name: "Reports", standard_tenants: standardTenants, expiry: { type: "at", expires_at: 1_900_000_000_000 } });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${tenantId}/roles`, { id: roleId, key: "bookkeeping", permissions }],
-    ["POST", "/v1/identities/me/tokens", { id: tokenId, name: "Reports", standard_tenants: standardTenants, expiry: { type: "never" } }],
-    ["POST", "/v1/identities/me/tokens", { id: tokenId, name: "Reports", standard_tenants: standardTenants, expiry: { type: "at", expires_at: 1_900_000_000_000 } }],
+    ["POST", "/v1/identities/me/tokens", { id: tokenId, tenant_id: parentTenantId, name: "Reports", standard_tenants: standardTenants, expiry: { type: "never" } }],
+    ["POST", "/v1/identities/me/tokens", { id: tokenId, tenant_id: parentTenantId, name: "Reports", standard_tenants: standardTenants, expiry: { type: "at", expires_at: 1_900_000_000_000 } }],
   ]);
 });
 
@@ -329,7 +329,23 @@ test("tenant access helpers follow the Server's tenant-wide and area checks", ()
 
   const admin = accessOf({ type: "admin" });
   assert.equal(tenantAccessIsAdmin(admin), true);
-  for (const type of ["admin", "orders", "fulfillment", "bookings", "identities", "collections", "create_records", "layouts", "conversations", "analytics", "transcription"]) {
+  for (const type of [
+    "admin",
+    "orders",
+    "fulfillment",
+    "bookings",
+    "identities",
+    "collections",
+    "create_records",
+    "layouts",
+    "conversations",
+    "analytics",
+    "transcription",
+    "standard_tenants",
+    "standard_tenant_role_grants",
+    "verification_activity",
+    "usage_billing",
+  ]) {
     assert.equal(tenantAccessHolds(admin, type), true, type);
     assert.equal(tenantAccessReads(admin, type), true, type);
     assert.equal(tenantAccessPermits(admin, type), true, type);
@@ -345,7 +361,6 @@ test("tenant access helpers follow the Server's tenant-wide and area checks", ()
     "own_categories",
     "parent_role_grants",
     "parent_delegates",
-    "standard_tenant_role_grants",
     "company_admin",
     "company_role_grants",
     "company_orders",

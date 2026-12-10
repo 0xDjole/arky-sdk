@@ -103,9 +103,10 @@ test("a fresh visitor's first cart load sends nothing, and a create opens the an
   assert.deepEqual(reloadedCart.cart.get(), cart);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${ids.tenant}/auth/anonymous`, { action: { type: "checkout" } }],
-    ["POST", `${clientBase}/carts`, { id: ids.cart, sales_channel_id: ids.channel, buyer: userBuyer, package_id: ids.package, market_id: ids.market }],
+    ["POST", `${clientBase}/carts`, { id: ids.cart, buyer: userBuyer, package_id: ids.package, market_id: ids.market }],
     ["GET", `${clientBase}/carts/${ids.cart}`, null],
   ]);
+  assert.deepEqual(calls[1].query, { sales_channel_id: ids.channel, market_id: ids.market });
   assert.equal(calls[0].headers.get("authorization"), null);
   assert.equal(calls[1].headers.get("authorization"), `Bearer ${visitorToken}`);
   assert.equal(calls[2].headers.get("authorization"), `Bearer ${visitorToken}`);

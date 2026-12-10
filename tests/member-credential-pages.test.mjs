@@ -107,7 +107,7 @@ test("an API token is made under the app's id with its scope, shown once, revoke
     return new Response(JSON.stringify(answer), { status: 200, headers: { "content-type": "application/json" } });
   });
   const api = createAdmin({ apiUrl: "https://credentials.test" }).me.token;
-  const request = { id: tokenId, name: "CI", standard_tenants: token.standard_tenants, expiry: { type: "never" } };
+  const request = { id: tokenId, tenant_id: loginNetworkTenantId, name: "CI", standard_tenants: token.standard_tenants, expiry: { type: "never" } };
   assert.deepEqual(await api.create(request), { type: "secret_created", token, value });
   assert.deepEqual(await api.create(request), { type: "existing", token });
   assert.deepEqual(await api.revoke({ id: tokenId, expected_updated_at: 1 }), revoked);
@@ -121,9 +121,12 @@ test("an API token is made under the app's id with its scope, shown once, revoke
   for (const invented of [undefined, "ci-token", tokenId.toUpperCase()]) {
     await assert.rejects(async () => api.create({ ...request, id: invented }), { name: "TypeError", message: /id must be a canonical UUID/ });
   }
+  for (const badTenant of [undefined, "network-one", loginNetworkTenantId.toUpperCase()]) {
+    await assert.rejects(async () => api.create({ ...request, tenant_id: badTenant }), { name: "TypeError", message: /Tenant target must be an explicit canonical UUID/ });
+  }
   assert.equal(calls.length, 4);
   await api.create({ ...request, expiry: { type: "at", expires_at: 1_900_000_000_000 } });
-  assert.deepEqual(calls[4].body, { id: tokenId, name: "CI", standard_tenants: token.standard_tenants, expiry: { type: "at", expires_at: 1_900_000_000_000 } });
+  assert.deepEqual(calls[4].body, { id: tokenId, tenant_id: loginNetworkTenantId, name: "CI", standard_tenants: token.standard_tenants, expiry: { type: "at", expires_at: 1_900_000_000_000 } });
   assert.equal("update" in api, false);
 });
 

@@ -494,8 +494,8 @@ export interface GetCategoryByKeyParams {
 }
 
 export type ClientGetCategoryParams =
-  | { tenant_id: string; id: string; type?: CategoryTypeName }
-  | { tenant_id: string; slug: string; type: CategoryTypeName };
+  | { tenant_id: string; id: string; type?: CategoryTypeName; language?: string }
+  | { tenant_id: string; slug: string; type: CategoryTypeName; language?: string };
 
 export interface ClientGetCategoryByKeyParams {
   tenant_id: string;

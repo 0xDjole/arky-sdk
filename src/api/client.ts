@@ -1,6 +1,8 @@
 import { isOrderToken, orderTokenOptions, readOrderToken, replaceOrderToken, retainOrderToken } from "../utils/orderToken";
+import { isRecord } from "../utils/record";
 import type { ClientApiConfig, ClientFlowContext } from "../services/clientTypes";
 import type { RequestOptions } from "../types/api";
+import type { TransportOptions } from "../types/httpClient";
 import type { PaginatedResponse } from "../types/common";
 import type {
   ClientCart,
@@ -324,6 +326,30 @@ export type CommonActionKey = (typeof COMMON_ACTION_KEYS)[number];
 
 const mediaIdsPerRead = 100;
 
+export interface StoreCartBinding {
+  tenantId: string;
+  salesChannelId: string;
+  marketId?: () => string | undefined;
+  language?: () => string | undefined;
+}
+
+const storeCartBindings = new WeakMap<object, StoreCartBinding>();
+
+export function bindStoreCartScope(cartApi: object, binding: StoreCartBinding): void {
+  storeCartBindings.set(cartApi, binding);
+}
+
+function stripUndefinedQuery(query: Record<string, unknown>): Record<string, unknown> | undefined {
+  const entries = Object.entries(query).filter(([, value]) => value !== undefined);
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+}
+
+function mergeQuery(baseOptions: RequestOptions, query: Record<string, unknown> | undefined): TransportOptions {
+  if (!query) return baseOptions;
+  const clean = stripUndefinedQuery(query);
+  return clean ? { ...baseOptions, params: clean } : baseOptions;
+}
+
 function sessionChanged(): ArkyError {
   return Object.assign(new ArkyError("session_changed", "The session changed while this request was pending"), {
     statusCode: 401,
@@ -357,11 +383,34 @@ export const createClientApi = (
   const checkoutScope = (tenantId: string) => `client:${apiConfig.apiUrl}:${requireTenantId(tenantId)}`;
   const cartPath = (tenantId: string, id: string) => clientTenantRecordPath(tenantId, "carts", id);
   const cartSelections = new Map<string, ReturnType<typeof createCartSelection>>();
+  const cartScopes = new Map<string, { sales_channel_id?: string; market_id?: string }>();
+  const tenantChannels = new Map<string, string>();
   const signInHistory = new Map<string, string>();
+
+  const rememberChannel = (tenantId: string, salesChannelId: string | undefined) => {
+    if (typeof salesChannelId === "string" && salesChannelId.trim()) {
+      tenantChannels.set(requireTenantId(tenantId), salesChannelId.trim());
+    }
+  };
+
+  const rememberCart = <T>(tenantId: string, value: T, fallbackChannelId?: string): T => {
+    if (isRecord(value) && typeof value.id === "string" && value.id) {
+      const cleanTenantId = requireTenantId(tenantId);
+      const sales_channel_id =
+        typeof value.sales_channel_id === "string" && value.sales_channel_id
+          ? value.sales_channel_id
+          : fallbackChannelId;
+      const market_id = typeof value.market_id === "string" && value.market_id ? value.market_id : undefined;
+      cartScopes.set(`${cleanTenantId}:${value.id}`, { sales_channel_id, market_id });
+      rememberChannel(cleanTenantId, sales_channel_id);
+    }
+    return value;
+  };
 
   const selectionFor = (tenantId: string, salesChannelId: string, marketId?: string) => {
     const cleanTenantId = requireTenantId(tenantId);
     const cleanChannelId = requireId(salesChannelId, "sales channel");
+    rememberChannel(cleanTenantId, cleanChannelId);
     const marketKey = marketId?.trim() || "";
     const namespace = `${checkoutScope(cleanTenantId)}:${cleanChannelId}:${marketKey || "default"}`;
     const existing = cartSelections.get(namespace);
@@ -378,36 +427,57 @@ export const createClientApi = (
       },
       () => keptCheckoutScopes(cleanTenantId),
       {
-        get: (params, options) => httpClient.get<ClientCart>(cartPath(cleanTenantId, params.id), cartTokenOptions(options, params.token)),
-        create: (params, options) =>
-          httpClient.post<ClientCreatedCart>(
+        get: async (params, options) =>
+          rememberCart(
+            cleanTenantId,
+            await httpClient.get<ClientCart>(cartPath(cleanTenantId, params.id), cartTokenOptions(options, params.token)),
+            cleanChannelId,
+          ),
+        create: async (params, options) => {
+          const query = {
+            sales_channel_id: cleanChannelId,
+            ...(params.market_id !== undefined ? { market_id: params.market_id } : {}),
+            ...(params.language !== undefined ? { language: params.language } : {}),
+          };
+          const created = await httpClient.post<ClientCreatedCart>(
             clientTenantPath(cleanTenantId, "carts"),
             {
               id: params.id,
-              sales_channel_id: cleanChannelId,
-              ...(params.market_id !== undefined ? { market_id: params.market_id } : {}),
-              ...(params.language !== undefined ? { language: params.language } : {}),
               buyer: params.buyer,
               package_id: params.package_id,
+              ...(params.market_id !== undefined ? { market_id: params.market_id } : {}),
               ...(params.place_of_sale !== undefined ? { place_of_sale: params.place_of_sale } : {}),
             },
-            cartTokenOptions(options, null),
-          ),
-        reorder: (params, options) =>
-          httpClient.post<ClientReorderedCart>(
+            mergeQuery(cartTokenOptions(options, null), query),
+          );
+          if (isRecord(created) && "cart" in created) {
+            rememberCart(cleanTenantId, created.cart, cleanChannelId);
+          }
+          return created;
+        },
+        reorder: async (params, options) => {
+          const query = {
+            sales_channel_id: cleanChannelId,
+            ...(params.market_id !== undefined ? { market_id: params.market_id } : {}),
+            ...(params.language !== undefined ? { language: params.language } : {}),
+          };
+          const reordered = await httpClient.post<ClientReorderedCart>(
             clientTenantPath(cleanTenantId, "carts/reorder"),
             {
               id: params.id,
               order_id: params.order_id,
-              sales_channel_id: cleanChannelId,
-              ...(params.market_id !== undefined ? { market_id: params.market_id } : {}),
-              ...(params.language !== undefined ? { language: params.language } : {}),
               buyer: params.buyer,
               package_id: params.package_id,
+              ...(params.market_id !== undefined ? { market_id: params.market_id } : {}),
               ...(params.place_of_sale !== undefined ? { place_of_sale: params.place_of_sale } : {}),
             },
-            cartTokenOptions(options, null),
-          ),
+            mergeQuery(cartTokenOptions(options, null), query),
+          );
+          if (isRecord(reordered) && isRecord(reordered.cart) && "cart" in reordered.cart) {
+            rememberCart(cleanTenantId, reordered.cart.cart, cleanChannelId);
+          }
+          return reordered;
+        },
       },
     );
     cartSelections.set(namespace, selection);
@@ -455,14 +525,46 @@ export const createClientApi = (
   const cartToken = (target: { tenant_id: string; id: string; token?: string | null }) =>
     target.token ?? selectionToken(target.tenant_id, target.id);
 
+  const cartScopeQuery = (
+    tenantId: string,
+    cartId?: string,
+    overrides?: { sales_channel_id?: string; market_id?: string; language?: string },
+    options?: RequestOptions,
+  ): Record<string, unknown> | undefined => {
+    const cleanTenantId = requireTenantId(tenantId);
+    const binding = storeCartBindings.get(cartApi);
+    const storeBinding = binding?.tenantId === cleanTenantId ? binding : undefined;
+    const cached = cartId ? cartScopes.get(`${cleanTenantId}:${cartId}`) : undefined;
+    const sales_channel_id =
+      overrides?.sales_channel_id ??
+      cached?.sales_channel_id ??
+      tenantChannels.get(cleanTenantId) ??
+      storeBinding?.salesChannelId;
+    const market_id = overrides?.market_id ?? cached?.market_id ?? storeBinding?.marketId?.();
+    const language = overrides?.language ?? options?.locale ?? storeBinding?.language?.();
+    return stripUndefinedQuery({ sales_channel_id, market_id, language });
+  };
+
   const cartMutation = <T>(
-    target: { tenant_id: string; id: string; token?: string | null },
+    target: { tenant_id: string; id: string; token?: string | null; market_id?: string },
     path: string,
     body: () => object,
     options?: RequestOptions,
+    queryOverrides?: { sales_channel_id?: string; market_id?: string; language?: string },
   ) =>
-    withCartMutation(keptCheckoutScopes(target.tenant_id), { type: "cart", cart_id: target.id }, () =>
-      httpClient.post<T>(`${cartPath(target.tenant_id, target.id)}/${path}`, body(), cartTokenOptions(options, cartToken(target))),
+    withCartMutation(keptCheckoutScopes(target.tenant_id), { type: "cart", cart_id: target.id }, async () =>
+      rememberCart(
+        target.tenant_id,
+        await httpClient.post<T>(
+          `${cartPath(target.tenant_id, target.id)}/${path}`,
+          body(),
+          mergeQuery(
+            cartTokenOptions(options, cartToken(target)),
+            cartScopeQuery(target.tenant_id, target.id, { market_id: target.market_id, ...queryOverrides }, options),
+          ),
+        ),
+        queryOverrides?.sales_channel_id,
+      ),
     );
 
   const keptSlot = (scope: { buyer?: ClientGetCurrentCartParams["buyer"]; package_id: string } | undefined, marketId?: string) => {
@@ -471,13 +573,31 @@ export const createClientApi = (
     return cartScopeKey(scope, marketId ?? null);
   };
 
-  const checkoutTransportFor = (tenantId: string): CartCheckoutTransport<CartCheckoutRequest> => ({
+  const checkoutTransportFor = (
+    tenantId: string,
+    overrides?: { sales_channel_id?: string; market_id?: string; language?: string },
+  ): CartCheckoutTransport<CartCheckoutRequest> => ({
     async post(request, options) {
       await lifecycle.ensureVisitorSession(tenantId, { type: "checkout" });
+      const contactLanguage =
+        isRecord(request.contact_email) && typeof request.contact_email.language === "string"
+          ? request.contact_email.language
+          : undefined;
       return httpClient.post<ClientCheckoutAcceptance>(
         clientTenantPath(tenantId, "carts/accept"),
         request,
-        cartTokenOptions(options, selectionToken(tenantId, request.cart_id)),
+        mergeQuery(
+          cartTokenOptions(options, selectionToken(tenantId, request.cart_id)),
+          cartScopeQuery(
+            tenantId,
+            request.cart_id,
+            {
+              ...overrides,
+              language: overrides?.language ?? contactLanguage,
+            },
+            options,
+          ),
+        ),
       );
     },
     async getOrder(id, options) {
@@ -638,65 +758,89 @@ export const createClientApi = (
     },
   };
 
-  const freeJoinDepsFor = (tenantId: string, salesChannelId: string, marketId: string): FreeJoinDeps => ({
-    verifiedContact: flows.verifiedContact,
-    confirmedEmail: flows.confirmedEmail,
-    pendingKey: (flow, target) => flows.pendingKey(flow, `${tenantId}:${target}`),
-    appId: flows.appId,
-    appOrderToken: flows.appOrderToken,
-    retainToken: (orderId, token) => retainOrderToken(checkoutScope(tenantId), orderId, token),
-    marketId: () => Promise.resolve(requireId(marketId, "market")),
-    getPackage: (params, options) =>
-      "id" in params
-        ? packages.package.get(
-            { ...params, tenant_id: tenantId, sales_channel_id: salesChannelId, market_id: marketId } as GetClientPackageParams,
-            options,
-          )
-        : packages.package.getByKey(
-            { ...params, tenant_id: tenantId, sales_channel_id: salesChannelId, market_id: marketId } as GetClientPackageByKeyParams,
-            options,
-          ),
-    findPrices: (params, options) =>
-      packageItems.findPrices(
-        { ...params, tenant_id: tenantId, sales_channel_id: salesChannelId, market_id: marketId } as FindClientPackageItemPricesParams,
-        options,
-      ),
-    async createCart(params, options) {
-      requireId(params.id, "cart");
-      const slot = cartScopeKey({ buyer: params.buyer, package_id: params.package_id }, params.market_id ?? null);
-      return withCartMutation(keptCheckoutScopes(tenantId), { type: "new_cart", slot }, () =>
-        httpClient.post<ClientCreatedCart>(
-          clientTenantPath(tenantId, "carts"),
-          {
-            id: params.id,
-            sales_channel_id: requireId(salesChannelId, "sales channel"),
-            buyer: params.buyer,
-            package_id: params.package_id,
-            market_id: params.market_id,
-            ...(params.language !== undefined ? { language: params.language } : {}),
-            ...(params.place_of_sale !== undefined ? { place_of_sale: params.place_of_sale } : {}),
-          },
-          cartTokenOptions(options, null),
+  const freeJoinDepsFor = (tenantId: string, salesChannelId: string, marketId: string): FreeJoinDeps => {
+    const cleanChannelId = requireId(salesChannelId, "sales channel");
+    rememberChannel(tenantId, cleanChannelId);
+    return {
+      verifiedContact: flows.verifiedContact,
+      confirmedEmail: flows.confirmedEmail,
+      pendingKey: (flow, target) => flows.pendingKey(flow, `${tenantId}:${target}`),
+      appId: flows.appId,
+      appOrderToken: flows.appOrderToken,
+      retainToken: (orderId, token) => retainOrderToken(checkoutScope(tenantId), orderId, token),
+      marketId: () => Promise.resolve(requireId(marketId, "market")),
+      getPackage: (params, options) =>
+        "id" in params
+          ? packages.package.get(
+              { ...params, tenant_id: tenantId, sales_channel_id: cleanChannelId, market_id: marketId } as GetClientPackageParams,
+              options,
+            )
+          : packages.package.getByKey(
+              { ...params, tenant_id: tenantId, sales_channel_id: cleanChannelId, market_id: marketId } as GetClientPackageByKeyParams,
+              options,
+            ),
+      findPrices: (params, options) =>
+        packageItems.findPrices(
+          { ...params, tenant_id: tenantId, sales_channel_id: cleanChannelId, market_id: marketId } as FindClientPackageItemPricesParams,
+          options,
         ),
-      );
-    },
-    addPackageLine: (params, options) =>
-      cartMutation<ClientCart>(
-        { tenant_id: tenantId, ...params },
-        "package-items",
-        () => ({ expected_updated_at: params.expected_updated_at, package: clientCartPackage(params.package) }),
-        options,
-      ),
-    quote: (params, options) =>
-      httpClient.post<ClientCartQuote>(
-        `${cartPath(tenantId, params.id)}/quote`,
-        {},
-        cartTokenOptions(options, selectionToken(tenantId, params.id)),
-      ),
-    accept: (request, options) => checkoutTransportFor(tenantId).post(request, options),
-    getOrder: (id, orderToken, options) =>
-      httpClient.get<ClientOrder>(orderPath(tenantId, id), orderTokenOptions({ ...options, order_token: orderToken })),
-  });
+      async createCart(params, options) {
+        requireId(params.id, "cart");
+        const slot = cartScopeKey({ buyer: params.buyer, package_id: params.package_id }, params.market_id ?? null);
+        const query = {
+          sales_channel_id: cleanChannelId,
+          market_id: params.market_id,
+          ...(params.language !== undefined ? { language: params.language } : {}),
+        };
+        return withCartMutation(keptCheckoutScopes(tenantId), { type: "new_cart", slot }, async () => {
+          const created = await httpClient.post<ClientCreatedCart>(
+            clientTenantPath(tenantId, "carts"),
+            {
+              id: params.id,
+              buyer: params.buyer,
+              package_id: params.package_id,
+              market_id: params.market_id,
+              ...(params.place_of_sale !== undefined ? { place_of_sale: params.place_of_sale } : {}),
+            },
+            mergeQuery(cartTokenOptions(options, null), query),
+          );
+          if (isRecord(created) && "cart" in created) {
+            rememberCart(tenantId, created.cart, cleanChannelId);
+          }
+          return created;
+        });
+      },
+      addPackageLine: (params, options) =>
+        cartMutation<ClientCart>(
+          { tenant_id: tenantId, ...params },
+          "package-items",
+          () => ({ expected_updated_at: params.expected_updated_at, package: clientCartPackage(params.package) }),
+          options,
+          { sales_channel_id: cleanChannelId, market_id: marketId },
+        ),
+      quote: (params, options) =>
+        httpClient.post<ClientCartQuote>(
+          `${cartPath(tenantId, params.id)}/quote`,
+          {},
+          mergeQuery(
+            cartTokenOptions(options, selectionToken(tenantId, params.id)),
+            stripUndefinedQuery({
+              sales_channel_id: cleanChannelId,
+              market_id: marketId,
+              language: params.language ?? options?.locale,
+            }),
+          ),
+        ),
+      accept: (request, options) =>
+        checkoutTransportFor(tenantId, {
+          sales_channel_id: cleanChannelId,
+          market_id: marketId,
+          language: options?.locale,
+        }).post(request, options),
+      getOrder: (id, orderToken, options) =>
+        httpClient.get<ClientOrder>(orderPath(tenantId, id), orderTokenOptions({ ...options, order_token: orderToken })),
+    };
+  };
 
   async function orderFromLink(params: OrderFromLinkParams, options?: RequestOptions): Promise<OrderFromLink> {
     const tenantId = requireTenantId(params.tenant_id);
@@ -757,6 +901,349 @@ export const createClientApi = (
     }
     return token;
   }
+
+  const cartApi = {
+    async create(params: ClientCreateCartParams, options?: RequestOptions): Promise<ClientCreatedCart> {
+      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
+      const { tenant_id, sales_channel_id, ...rest } = params;
+      return selectionFor(tenant_id, sales_channel_id, params.market_id).create(rest, options);
+    },
+
+    async getCurrent(params: ClientGetCurrentCartParams, options?: RequestOptions): Promise<ClientCart | null> {
+      requireId(params?.package_id, "package");
+      if (!lifecycle.hasSession()) return null;
+      return selectionFor(params.tenant_id, params.sales_channel_id, params.market_id).current(
+        { buyer: params.buyer, package_id: params.package_id },
+        options,
+      );
+    },
+
+    forget(params: ClientGetCurrentCartParams): void {
+      selectionFor(params.tenant_id, params.sales_channel_id, params.market_id).forget({
+        buyer: params.buyer,
+        package_id: params.package_id,
+      });
+    },
+
+    async get(params: ClientGetCartParams, options?: RequestOptions): Promise<ClientCart> {
+      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
+      return rememberCart(
+        params.tenant_id,
+        await httpClient.get<ClientCart>(cartPath(params.tenant_id, params.id), cartTokenOptions(options, cartToken(params))),
+      );
+    },
+
+    async getOrder(params: ClientGetCartOrderParams, options?: RequestOptions): Promise<ClientOrder | null> {
+      requireId(params.id, "cart");
+      if ("token" in params) throw new TypeError("A Cart-to-Order read uses current buyer authorization");
+      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
+      return httpClient.get<ClientOrder | null>(
+        `${cartPath(params.tenant_id, params.id)}/order`,
+        cartTokenOptions(options, null),
+      );
+    },
+
+    async findOffers(params: FindClientCartOffersParams, options?: RequestOptions): Promise<PaginatedResponse<ClientCart>> {
+      const offerQuery = cartOffersQuery(params);
+      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
+      const scope = cartScopeQuery(params.tenant_id, undefined, undefined, options);
+      return httpClient.get<PaginatedResponse<ClientCart>>(clientTenantPath(params.tenant_id, "carts/offers"), {
+        ...cartTokenOptions(options, null),
+        params: {
+          ...offerQuery,
+          ...(scope?.sales_channel_id ? { sales_channel_id: scope.sales_channel_id } : {}),
+          ...(scope?.market_id ? { market_id: scope.market_id } : {}),
+        },
+      });
+    },
+
+    async reorder(params: ClientReorderParams, options?: RequestOptions): Promise<ClientReorderedCart> {
+      requireId(params.id, "cart");
+      requireId(params.package_id, "package");
+      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
+      const { tenant_id, sales_channel_id, ...rest } = params;
+      return selectionFor(tenant_id, sales_channel_id, params.market_id).reorder(rest, options);
+    },
+
+    async update(params: ClientUpdateCartParams, options?: RequestOptions): Promise<ClientCart> {
+      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
+      return withCartMutation(keptCheckoutScopes(params.tenant_id), { type: "cart", cart_id: params.id }, async () =>
+        rememberCart(
+          params.tenant_id,
+          await httpClient.put<ClientCart>(
+            cartPath(params.tenant_id, params.id),
+            clientCartUpdateBody(params),
+            mergeQuery(
+              cartTokenOptions(options, cartToken(params)),
+              cartScopeQuery(params.tenant_id, params.id, { market_id: params.market_id }, options),
+            ),
+          ),
+        ),
+      );
+    },
+
+    async addProduct(params: ClientAddCartProductParams, options?: RequestOptions): Promise<ClientCart> {
+      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
+      return cartMutation<ClientCart>(
+        params,
+        "product-items",
+        () => ({ expected_updated_at: params.expected_updated_at, product: clientCartProduct(params.product) }),
+        options,
+      );
+    },
+
+    async addBooking(params: ClientAddCartBookingParams, options?: RequestOptions): Promise<ClientCart> {
+      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
+      return cartMutation<ClientCart>(
+        params,
+        "booking-items",
+        () => ({ expected_updated_at: params.expected_updated_at, booking: clientCartBooking(params.booking) }),
+        options,
+      );
+    },
+
+    async addPackage(params: ClientAddCartPackageParams, options?: RequestOptions): Promise<ClientCart> {
+      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
+      return cartMutation<ClientCart>(
+        params,
+        "package-items",
+        () => ({
+          expected_updated_at: params.expected_updated_at,
+          package: clientCartPackage(params.package),
+        }),
+        options,
+      );
+    },
+
+    async removeItem(params: ClientRemoveCartItemParams, options?: RequestOptions): Promise<ClientCart> {
+      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
+      return cartMutation<ClientCart>(
+        params,
+        "items/remove",
+        () => ({ expected_updated_at: params.expected_updated_at, line_item_id: params.line_item_id }),
+        options,
+      );
+    },
+
+    async clear(params: ClientClearCartParams, options?: RequestOptions): Promise<ClientCart> {
+      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
+      return cartMutation<ClientCart>(params, "clear", () => ({ expected_updated_at: params.expected_updated_at }), options);
+    },
+
+    async selectShippingMethod(params: ClientSelectCartShippingMethodParams, options?: RequestOptions): Promise<ClientCart> {
+      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
+      return cartMutation<ClientCart>(
+        params,
+        "shipping-method",
+        () => ({ expected_updated_at: params.expected_updated_at, shipping_method_id: params.shipping_method_id }),
+        options,
+      );
+    },
+
+    async setFutureDeliveries(params: ClientSetCartFutureDeliveriesParams, options?: RequestOptions): Promise<ClientCart> {
+      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
+      return withCartMutation(keptCheckoutScopes(params.tenant_id), { type: "cart", cart_id: params.id }, async () =>
+        rememberCart(
+          params.tenant_id,
+          await httpClient.put<ClientCart>(
+            `${cartPath(params.tenant_id, params.id)}/future-deliveries`,
+            { expected_updated_at: params.expected_updated_at, packages: params.packages },
+            mergeQuery(
+              cartTokenOptions(options, cartToken(params)),
+              cartScopeQuery(params.tenant_id, params.id, { market_id: params.market_id }, options),
+            ),
+          ),
+        ),
+      );
+    },
+
+    async quoteFutureDeliveries(
+      params: ClientQuoteCartFutureDeliveriesParams,
+      options?: RequestOptions,
+    ): Promise<PackageDeliveryOffers[]> {
+      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
+      return httpClient.post<PackageDeliveryOffers[]>(
+        `${cartPath(params.tenant_id, params.id)}/future-delivery-quote`,
+        { packages: params.packages },
+        mergeQuery(
+          cartTokenOptions(options, cartToken(params)),
+          cartScopeQuery(params.tenant_id, params.id, { market_id: params.market_id, language: params.language }, options),
+        ),
+      );
+    },
+
+    async quote(params: ClientQuoteCartParams, options?: RequestOptions): Promise<ClientCartQuote> {
+      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
+      return httpClient.post<ClientCartQuote>(
+        `${cartPath(params.tenant_id, params.id)}/quote`,
+        {
+          ...(params.contact_email !== undefined ? { contact_email: params.contact_email } : {}),
+          ...(params.contact_phone !== undefined ? { contact_phone: params.contact_phone } : {}),
+        },
+        mergeQuery(
+          cartTokenOptions(options, cartToken(params)),
+          cartScopeQuery(params.tenant_id, params.id, { market_id: params.market_id, language: params.language }, options),
+        ),
+      );
+    },
+
+    async checkout(params: ClientCheckoutCartRequest, options?: RequestOptions): Promise<ClientCheckoutAcceptance> {
+      const { tenant_id, token: _token, scope, order_id, order_token, ...draft } = params;
+      const transport = checkoutTransportFor(tenant_id, {
+        market_id: draft.market_id,
+        language: draft.language,
+      });
+      if (order_id !== undefined && order_token !== undefined) {
+        return checkoutCart({ ...draft, order_id, order_token }, transport, options);
+      }
+      if (order_id !== undefined || order_token !== undefined) {
+        throw new TypeError("A checkout names both its order_id and order_token, or neither so the app's factories pick them");
+      }
+      const slot = keptSlot(scope, draft.market_id);
+      await lifecycle.ensureVisitorSession(tenant_id, { type: "checkout" });
+      return checkoutCartWithAppIds(
+        keptCheckoutScopes(tenant_id),
+        checkoutScope(tenant_id),
+        slot,
+        draft,
+        flows,
+        transport,
+        options,
+      );
+    },
+
+    async retainCheckout(params: ClientCheckoutCartParams): Promise<CartCheckoutRequest> {
+      const { tenant_id, token: _token, scope, ...request } = params;
+      const slot = keptSlot(scope, request.market_id);
+      await lifecycle.ensureVisitorSession(tenant_id, { type: "checkout" });
+      return retainCartCheckout(keptCheckoutScopes(tenant_id), checkoutScope(tenant_id), slot, request);
+    },
+
+    async pendingCheckout(params: ClientKeptCheckoutParams): Promise<CartCheckoutRequest | null> {
+      const slot = keptSlot(params.scope, params.market_id);
+      if (!lifecycle.hasSession()) return null;
+      return pendingCartCheckout(keptCheckoutScopes(params.tenant_id), slot);
+    },
+
+    async recoverCheckout(
+      params: ClientKeptCheckoutParams,
+      options?: RequestOptions,
+    ): Promise<ClientCheckoutAcceptance | null> {
+      const slot = keptSlot(params.scope, params.market_id);
+      if (!lifecycle.hasSession()) return null;
+      return recoverCartCheckout(
+        keptCheckoutScopes(params.tenant_id),
+        slot,
+        checkoutTransportFor(params.tenant_id, { market_id: params.market_id }),
+        options,
+      );
+    },
+
+    async precheck(params: ClientPrecheckCartParams, options?: RequestOptions): Promise<CartConfirmation> {
+      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
+      return httpClient.post<CartConfirmation>(
+        `${cartPath(params.tenant_id, params.id)}/confirmation/precheck`,
+        {
+          phone: params.phone,
+          email: params.email,
+        },
+        mergeQuery(
+          cartTokenOptions(options, cartToken(params)),
+          cartScopeQuery(params.tenant_id, params.id, { market_id: params.market_id }, options),
+        ),
+      );
+    },
+
+    async review(params: ClientReviewCartParams, options?: RequestOptions): Promise<CartReview> {
+      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
+      return httpClient.post<CartReview>(
+        `${cartPath(params.tenant_id, params.id)}/confirmation/review`,
+        {
+          expected_updated_at: params.expected_updated_at,
+          presentation_digest: params.presentation_digest,
+          language: params.language,
+          phone: params.phone,
+          email: params.email,
+        },
+        mergeQuery(
+          cartTokenOptions(options, cartToken(params)),
+          cartScopeQuery(params.tenant_id, params.id, { market_id: params.market_id, language: params.language }, options),
+        ),
+      );
+    },
+
+    async issueChallenge(params: ClientIssueCartChallengeParams, options?: RequestOptions): Promise<CartConfirmation> {
+      requireId(params.confirmation_id, "cart confirmation");
+      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
+      return httpClient.post<CartConfirmation>(
+        `${cartPath(params.tenant_id, params.id)}/confirmation/challenges`,
+        {
+          confirmation_id: params.confirmation_id,
+          method: params.method,
+          language: params.language,
+        },
+        mergeQuery(
+          cartTokenOptions(options, cartToken(params)),
+          cartScopeQuery(params.tenant_id, params.id, { market_id: params.market_id, language: params.language }, options),
+        ),
+      );
+    },
+
+    async proveCode(params: ClientProveCartCodeParams, options?: RequestOptions): Promise<CartConfirmation> {
+      requireId(params.confirmation_id, "cart confirmation");
+      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
+      return httpClient.post<CartConfirmation>(
+        `${cartPath(params.tenant_id, params.id)}/confirmation/code`,
+        {
+          confirmation_id: params.confirmation_id,
+          code: params.code,
+          continuation: params.continuation,
+        },
+        mergeQuery(
+          cartTokenOptions(options, cartToken(params)),
+          cartScopeQuery(params.tenant_id, params.id, { market_id: params.market_id }, options),
+        ),
+      );
+    },
+
+    previewLink(params: ClientPreviewCartLinkParams, options?: RequestOptions): Promise<CartLinkPreview> {
+      const scope = cartScopeQuery(params.tenant_id, undefined, { language: params.language }, options);
+      return apiConfig.publicHttpClient.get<CartLinkPreview>(
+        clientTenantPath(params.tenant_id, `carts/links/${segment(params.token)}`),
+        {
+          ...options,
+          params: { language: params.language, ...scope },
+        },
+      );
+    },
+
+    async acceptLink(params: ClientAcceptCartLinkParams, options?: RequestOptions): Promise<CartLinkAcceptance> {
+      requireId(params.order_id, "order");
+      if (!isOrderToken(params.order_token)) throw new TypeError("A canonical order token is required");
+      await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
+      const { tenant_id, token } = params;
+      try {
+        return await httpClient.post<CartLinkAcceptance>(
+          clientTenantPath(tenant_id, `carts/links/${segment(token)}/accept`),
+          {
+            continuation: params.continuation,
+            order_id: params.order_id,
+            order_token: params.order_token,
+            expected_updated_at: params.expected_updated_at,
+            presentation_digest: params.presentation_digest,
+            language: params.language,
+            payment: params.payment,
+          },
+          mergeQuery(
+            cartTokenOptions(options, null),
+            cartScopeQuery(tenant_id, undefined, { language: params.language }, options),
+          ),
+        );
+      } catch (error) {
+        throw cartCheckoutPresentationChanged(error);
+      }
+    },
+  };
 
   return {
     identity: {
@@ -975,9 +1462,13 @@ export const createClientApi = (
       get(params: ClientGetCategoryParams, options?: RequestOptions): Promise<Category> {
         const identifier = "id" in params ? params.id : params.slug;
         if (!identifier) throw new TypeError("A category read needs its id or its slug; a key is read with getByKey");
+        const language = params.language ?? options?.locale;
         return httpClient.get<Category>(clientTenantRecordPath(params.tenant_id, "categories", identifier), {
           ...options,
-          params: { type: params.type },
+          params: {
+            ...(params.type !== undefined ? { type: params.type } : {}),
+            ...(language !== undefined ? { language } : {}),
+          },
         });
       },
       getByKey(params: ClientGetCategoryByKeyParams, options?: RequestOptions): Promise<Category> {
@@ -1002,9 +1493,11 @@ export const createClientApi = (
       package: {
         find(params: FindClientPackagesParams, options?: RequestOptions): Promise<ClientPackageChoice[]> {
           const { tenant_id, ...query } = params;
+          const sales_channel_id = requireId(params.sales_channel_id, "sales channel");
+          rememberChannel(tenant_id, sales_channel_id);
           return httpClient.get<ClientPackageChoice[]>(clientTenantPath(tenant_id, "packages"), {
             ...options,
-            params: { ...query, sales_channel_id: requireId(params.sales_channel_id, "sales channel") },
+            params: { ...query, sales_channel_id },
           });
         },
         ...packages.package,
@@ -1137,298 +1630,7 @@ export const createClientApi = (
         },
       },
 
-      cart: {
-        async create(params: ClientCreateCartParams, options?: RequestOptions): Promise<ClientCreatedCart> {
-          await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
-          const { tenant_id, sales_channel_id, ...rest } = params;
-          return selectionFor(tenant_id, sales_channel_id, params.market_id).create(rest, options);
-        },
-
-        async getCurrent(params: ClientGetCurrentCartParams, options?: RequestOptions): Promise<ClientCart | null> {
-          requireId(params?.package_id, "package");
-          if (!lifecycle.hasSession()) return null;
-          return selectionFor(params.tenant_id, params.sales_channel_id, params.market_id).current(
-            { buyer: params.buyer, package_id: params.package_id },
-            options,
-          );
-        },
-
-        forget(params: ClientGetCurrentCartParams): void {
-          selectionFor(params.tenant_id, params.sales_channel_id, params.market_id).forget({
-            buyer: params.buyer,
-            package_id: params.package_id,
-          });
-        },
-
-        async get(params: ClientGetCartParams, options?: RequestOptions): Promise<ClientCart> {
-          await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
-          return httpClient.get<ClientCart>(cartPath(params.tenant_id, params.id), cartTokenOptions(options, cartToken(params)));
-        },
-
-        async getOrder(params: ClientGetCartOrderParams, options?: RequestOptions): Promise<ClientOrder | null> {
-          requireId(params.id, "cart");
-          if ("token" in params) throw new TypeError("A Cart-to-Order read uses current buyer authorization");
-          await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
-          return httpClient.get<ClientOrder | null>(
-            `${cartPath(params.tenant_id, params.id)}/order`,
-            cartTokenOptions(options, null),
-          );
-        },
-
-        async findOffers(params: FindClientCartOffersParams, options?: RequestOptions): Promise<PaginatedResponse<ClientCart>> {
-          const query = cartOffersQuery(params);
-          await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
-          return httpClient.get<PaginatedResponse<ClientCart>>(clientTenantPath(params.tenant_id, "carts/offers"), {
-            ...cartTokenOptions(options, null),
-            params: query,
-          });
-        },
-
-        async reorder(params: ClientReorderParams, options?: RequestOptions): Promise<ClientReorderedCart> {
-          requireId(params.id, "cart");
-          requireId(params.package_id, "package");
-          await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
-          const { tenant_id, sales_channel_id, ...rest } = params;
-          return selectionFor(tenant_id, sales_channel_id, params.market_id).reorder(rest, options);
-        },
-
-        async update(params: ClientUpdateCartParams, options?: RequestOptions): Promise<ClientCart> {
-          await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
-          return withCartMutation(keptCheckoutScopes(params.tenant_id), { type: "cart", cart_id: params.id }, () =>
-            httpClient.put<ClientCart>(
-              cartPath(params.tenant_id, params.id),
-              clientCartUpdateBody(params),
-              cartTokenOptions(options, cartToken(params)),
-            ),
-          );
-        },
-
-        async addProduct(params: ClientAddCartProductParams, options?: RequestOptions): Promise<ClientCart> {
-          await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
-          return cartMutation<ClientCart>(
-            params,
-            "product-items",
-            () => ({ expected_updated_at: params.expected_updated_at, product: clientCartProduct(params.product) }),
-            options,
-          );
-        },
-
-        async addBooking(params: ClientAddCartBookingParams, options?: RequestOptions): Promise<ClientCart> {
-          await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
-          return cartMutation<ClientCart>(
-            params,
-            "booking-items",
-            () => ({ expected_updated_at: params.expected_updated_at, booking: clientCartBooking(params.booking) }),
-            options,
-          );
-        },
-
-        async addPackage(params: ClientAddCartPackageParams, options?: RequestOptions): Promise<ClientCart> {
-          await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
-          return cartMutation<ClientCart>(
-            params,
-            "package-items",
-            () => ({
-              expected_updated_at: params.expected_updated_at,
-              package: clientCartPackage(params.package),
-            }),
-            options,
-          );
-        },
-
-        async removeItem(params: ClientRemoveCartItemParams, options?: RequestOptions): Promise<ClientCart> {
-          await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
-          return cartMutation<ClientCart>(
-            params,
-            "items/remove",
-            () => ({ expected_updated_at: params.expected_updated_at, line_item_id: params.line_item_id }),
-            options,
-          );
-        },
-
-        async clear(params: ClientClearCartParams, options?: RequestOptions): Promise<ClientCart> {
-          await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
-          return cartMutation<ClientCart>(params, "clear", () => ({ expected_updated_at: params.expected_updated_at }), options);
-        },
-
-        async selectShippingMethod(params: ClientSelectCartShippingMethodParams, options?: RequestOptions): Promise<ClientCart> {
-          await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
-          return cartMutation<ClientCart>(
-            params,
-            "shipping-method",
-            () => ({ expected_updated_at: params.expected_updated_at, shipping_method_id: params.shipping_method_id }),
-            options,
-          );
-        },
-
-        async setFutureDeliveries(params: ClientSetCartFutureDeliveriesParams, options?: RequestOptions): Promise<ClientCart> {
-          await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
-          return withCartMutation(keptCheckoutScopes(params.tenant_id), { type: "cart", cart_id: params.id }, () =>
-            httpClient.put<ClientCart>(
-              `${cartPath(params.tenant_id, params.id)}/future-deliveries`,
-              { expected_updated_at: params.expected_updated_at, packages: params.packages },
-              cartTokenOptions(options, cartToken(params)),
-            ),
-          );
-        },
-
-        async quoteFutureDeliveries(
-          params: ClientQuoteCartFutureDeliveriesParams,
-          options?: RequestOptions,
-        ): Promise<PackageDeliveryOffers[]> {
-          await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
-          return httpClient.post<PackageDeliveryOffers[]>(
-            `${cartPath(params.tenant_id, params.id)}/future-delivery-quote`,
-            {
-              ...(params.language !== undefined ? { language: params.language } : {}),
-              packages: params.packages,
-            },
-            cartTokenOptions(options, cartToken(params)),
-          );
-        },
-
-        async quote(params: ClientQuoteCartParams, options?: RequestOptions): Promise<ClientCartQuote> {
-          await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
-          return httpClient.post<ClientCartQuote>(
-            `${cartPath(params.tenant_id, params.id)}/quote`,
-            {
-              ...(params.language !== undefined ? { language: params.language } : {}),
-              ...(params.contact_email !== undefined ? { contact_email: params.contact_email } : {}),
-              ...(params.contact_phone !== undefined ? { contact_phone: params.contact_phone } : {}),
-            },
-            cartTokenOptions(options, cartToken(params)),
-          );
-        },
-
-        async checkout(params: ClientCheckoutCartRequest, options?: RequestOptions): Promise<ClientCheckoutAcceptance> {
-          const { tenant_id, token: _token, scope, order_id, order_token, ...draft } = params;
-          const transport = checkoutTransportFor(tenant_id);
-          if (order_id !== undefined && order_token !== undefined) {
-            return checkoutCart({ ...draft, order_id, order_token }, transport, options);
-          }
-          if (order_id !== undefined || order_token !== undefined) {
-            throw new TypeError("A checkout names both its order_id and order_token, or neither so the app's factories pick them");
-          }
-          const slot = keptSlot(scope, draft.market_id);
-          await lifecycle.ensureVisitorSession(tenant_id, { type: "checkout" });
-          return checkoutCartWithAppIds(
-            keptCheckoutScopes(tenant_id),
-            checkoutScope(tenant_id),
-            slot,
-            draft,
-            flows,
-            transport,
-            options,
-          );
-        },
-
-        async retainCheckout(params: ClientCheckoutCartParams): Promise<CartCheckoutRequest> {
-          const { tenant_id, token: _token, scope, ...request } = params;
-          const slot = keptSlot(scope, request.market_id);
-          await lifecycle.ensureVisitorSession(tenant_id, { type: "checkout" });
-          return retainCartCheckout(keptCheckoutScopes(tenant_id), checkoutScope(tenant_id), slot, request);
-        },
-
-        async pendingCheckout(params: ClientKeptCheckoutParams): Promise<CartCheckoutRequest | null> {
-          const slot = keptSlot(params.scope, params.market_id);
-          if (!lifecycle.hasSession()) return null;
-          return pendingCartCheckout(keptCheckoutScopes(params.tenant_id), slot);
-        },
-
-        async recoverCheckout(
-          params: ClientKeptCheckoutParams,
-          options?: RequestOptions,
-        ): Promise<ClientCheckoutAcceptance | null> {
-          const slot = keptSlot(params.scope, params.market_id);
-          if (!lifecycle.hasSession()) return null;
-          return recoverCartCheckout(keptCheckoutScopes(params.tenant_id), slot, checkoutTransportFor(params.tenant_id), options);
-        },
-
-        async precheck(params: ClientPrecheckCartParams, options?: RequestOptions): Promise<CartConfirmation> {
-          await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
-          return httpClient.post<CartConfirmation>(
-            `${cartPath(params.tenant_id, params.id)}/confirmation/precheck`,
-            {
-              ...(params.market_id !== undefined ? { market_id: params.market_id } : {}),
-              phone: params.phone,
-              email: params.email,
-            },
-            cartTokenOptions(options, cartToken(params)),
-          );
-        },
-
-        async review(params: ClientReviewCartParams, options?: RequestOptions): Promise<CartReview> {
-          await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
-          return httpClient.post<CartReview>(
-            `${cartPath(params.tenant_id, params.id)}/confirmation/review`,
-            {
-              expected_updated_at: params.expected_updated_at,
-              presentation_digest: params.presentation_digest,
-              language: params.language,
-              ...(params.market_id !== undefined ? { market_id: params.market_id } : {}),
-              phone: params.phone,
-              email: params.email,
-            },
-            cartTokenOptions(options, cartToken(params)),
-          );
-        },
-
-        async issueChallenge(params: ClientIssueCartChallengeParams, options?: RequestOptions): Promise<CartConfirmation> {
-          requireId(params.confirmation_id, "cart confirmation");
-          await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
-          return httpClient.post<CartConfirmation>(
-            `${cartPath(params.tenant_id, params.id)}/confirmation/challenges`,
-            {
-              confirmation_id: params.confirmation_id,
-              method: params.method,
-              language: params.language,
-              ...(params.market_id !== undefined ? { market_id: params.market_id } : {}),
-            },
-            cartTokenOptions(options, cartToken(params)),
-          );
-        },
-
-        async proveCode(params: ClientProveCartCodeParams, options?: RequestOptions): Promise<CartConfirmation> {
-          requireId(params.confirmation_id, "cart confirmation");
-          await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
-          return httpClient.post<CartConfirmation>(
-            `${cartPath(params.tenant_id, params.id)}/confirmation/code`,
-            {
-              confirmation_id: params.confirmation_id,
-              code: params.code,
-              continuation: params.continuation,
-              ...(params.market_id !== undefined ? { market_id: params.market_id } : {}),
-            },
-            cartTokenOptions(options, cartToken(params)),
-          );
-        },
-
-        previewLink(params: ClientPreviewCartLinkParams, options?: RequestOptions): Promise<CartLinkPreview> {
-          return apiConfig.publicHttpClient.get<CartLinkPreview>(
-            clientTenantPath(params.tenant_id, `carts/links/${segment(params.token)}`),
-            {
-              ...options,
-              params: { language: params.language },
-            },
-          );
-        },
-
-        async acceptLink(params: ClientAcceptCartLinkParams, options?: RequestOptions): Promise<CartLinkAcceptance> {
-          requireId(params.order_id, "order");
-          if (!isOrderToken(params.order_token)) throw new TypeError("A canonical order token is required");
-          await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
-          const { tenant_id, token, ...body } = params;
-          try {
-            return await httpClient.post<CartLinkAcceptance>(
-              clientTenantPath(tenant_id, `carts/links/${segment(token)}/accept`),
-              body,
-              cartTokenOptions(options, null),
-            );
-          } catch (error) {
-            throw cartCheckoutPresentationChanged(error);
-          }
-        },
-      },
+      cart: cartApi,
 
       order: {
         async find(params: ClientFindOrdersParams, options?: RequestOptions): Promise<PaginatedResponse<ClientOrder>> {

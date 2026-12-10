@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAdmin, createClient } from "../dist/index.js";
-import { fixedIdFactories, SessionStorage } from "./helpers/arky-fixtures.mjs";
+import { initialize } from "../dist/client.js";
+import { fixedIdFactories, SessionStorage, storefrontIdentity } from "./helpers/arky-fixtures.mjs";
 
 const TENANT_ID = "4b6e2a91-0c5d-4f37-8a2e-1d9c7b3f5e08";
 const CATEGORY_ID = "1f3b5d7e-9a2c-4e6b-8d0f-2a4c6e8b0d1f";
@@ -131,4 +132,32 @@ test("category answers on a record name each schema field by its id, never by it
       assert.equal("key" in field, false);
     }
   }
+});
+
+test("category slug and id reads forward explicit language, request locale, and initialized store locale", async (context) => {
+  const calls = [];
+  context.mock.method(globalThis, "fetch", async (url, init = {}) => {
+    calls.push({ url: new URL(url), headers: new Headers(init.headers) });
+    return new Response(JSON.stringify({ id: CATEGORY_ID }), { headers: { "content-type": "application/json" } });
+  });
+  const client = createClient({ ...fixedIdFactories, apiUrl: "https://category.test" });
+  await client.category.get({ tenant_id: clientTenantId, slug: "usluge", type: "product", language: "bs" });
+  await client.category.get({ tenant_id: clientTenantId, slug: "services", type: "product" }, { locale: "en" });
+  const store = initialize(
+    { ...storefrontIdentity, tenantId: clientTenantId },
+    { ...fixedIdFactories, apiUrl: "https://category.test", locale: "de" },
+  );
+  await store.category.get({ slug: "produkte", type: "product" });
+  await store.category.get({ slug: "services", type: "product", language: "hr" });
+  await store.category.get({ id: CATEGORY_ID });
+  assert.deepEqual(
+    calls.map((call) => [call.url.pathname + call.url.search, call.headers.get("x-arky-locale")]),
+    [
+      [`/v1/client/tenants/${clientTenantId}/categories/usluge?type=product&language=bs`, null],
+      [`/v1/client/tenants/${clientTenantId}/categories/services?type=product&language=en`, null],
+      [`/v1/client/tenants/${clientTenantId}/categories/produkte?type=product&language=de`, null],
+      [`/v1/client/tenants/${clientTenantId}/categories/services?type=product&language=hr`, null],
+      [`/v1/client/tenants/${clientTenantId}/categories/${CATEGORY_ID}?language=de`, null],
+    ],
+  );
 });

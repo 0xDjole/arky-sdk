@@ -112,7 +112,7 @@ test("a changed checkout presentation is an ArkyApiError that carries the new qu
   assert.equal(error.code, "COMMERCE.PRESENTATION_CHANGED");
   assert.equal(error.statusCode, 409);
   assert.deepEqual(error.quote, quote);
-  assert.equal(error.url, `${apiUrl}/v1/client/tenants/${ids.tenant}/carts/accept`);
+  assert.equal(error.url, `${apiUrl}/v1/client/tenants/${ids.tenant}/carts/accept?language=en`);
   assert.equal(isDefiniteRefusal(error), true);
   assert.equal(new ArkyApiError({ message: "x", code: "GENERAL.CONFLICT", statusCode: 409 }) instanceof CartPresentationChangedError, false);
 });

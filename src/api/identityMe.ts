@@ -26,6 +26,7 @@ import type {
   Session,
 } from "../types/session";
 import { requireId } from "../utils/ids";
+import { requireTenantId } from "../utils/tenantTarget";
 import { segment } from "./paths";
 
 const mePath = "/v1/identities/me";
@@ -154,6 +155,7 @@ export const createIdentityMeApi = (apiConfig: ApiConfig) => ({
         tokensPath,
         {
           id: requireId(params.id, "API token"),
+          tenant_id: requireTenantId(params.tenant_id),
           name: params.name,
           standard_tenants: params.standard_tenants,
           expiry: params.expiry,

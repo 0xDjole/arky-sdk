@@ -113,7 +113,8 @@ test("a reorder builds its cart in the package it names and the passed market", 
   });
   const client = createClient({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
   await client.commerce.cart.reorder({ tenant_id: ids.tenant, sales_channel_id: ids.channel, id: ids.otherCart, order_id: ids.order, buyer: user, package_id: ids.otherPackage, market_id: germany });
-  assert.deepEqual(calls.at(-1).body, { id: ids.otherCart, order_id: ids.order, sales_channel_id: ids.channel, buyer: user, package_id: ids.otherPackage, market_id: germany });
+  assert.deepEqual(calls.at(-1).query, { sales_channel_id: ids.channel, market_id: germany });
+  assert.deepEqual(calls.at(-1).body, { id: ids.otherCart, order_id: ids.order, buyer: user, package_id: ids.otherPackage, market_id: germany });
 });
 
 test("the current cart of one market is another market's empty slot, and a merged cart in another market is dropped", async (context) => {
@@ -219,8 +220,10 @@ test("a client cart names its place of sale only when the page names one, on cre
     ["POST", `${clientBase}/carts/reorder`],
     ["PUT", `${clientBase}/carts/${ids.cart}`],
   ]);
-  assert.deepEqual(writes[0].body, { id: ids.cart, sales_channel_id: ids.channel, buyer: user, package_id: ids.package, market_id: germany, place_of_sale: place });
+  assert.deepEqual(writes[0].query, { sales_channel_id: ids.channel, market_id: germany });
+  assert.deepEqual(writes[0].body, { id: ids.cart, buyer: user, package_id: ids.package, market_id: germany, place_of_sale: place });
   assert.equal("place_of_sale" in writes[1].body, false, "a cart that names no place takes the Server's default");
-  assert.deepEqual(writes[2].body, { id: ids.thirdCart, order_id: ids.order, sales_channel_id: ids.channel, buyer: user, package_id: ids.package, market_id: germany, place_of_sale: { type: "none" } });
+  assert.deepEqual(writes[2].query, { sales_channel_id: ids.channel, market_id: germany });
+  assert.deepEqual(writes[2].body, { id: ids.thirdCart, order_id: ids.order, buyer: user, package_id: ids.package, market_id: germany, place_of_sale: { type: "none" } });
   assert.deepEqual(writes[3].body, { expected_updated_at: 1_700_000_000_001, place_of_sale: place });
 });

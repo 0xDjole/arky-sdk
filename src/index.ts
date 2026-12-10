@@ -219,7 +219,7 @@ export { CheckoutFlowError, initialize } from "./clientStore";
 export type * from "./clientStore";
 export type { AdminSessionStorage, CarriedSignIn, ParentSession, SessionCarrier } from "./services/clientTypes";
 
-export const SDK_VERSION = "0.28.1";
+export const SDK_VERSION = "0.28.3";
 
 export interface AdminSession {
   id: string;

@@ -26,7 +26,7 @@ export type CategoryDiscoveryContracts = [
   Assert<RequiredField<UpdateCategoryParams, "expected_updated_at">>,
   Assert<Equal<Category["slugs"], Record<string, string>>>,
   Assert<Equal<Parameters<typeof storefront.category.get>[0], ClientGetCategoryParams>>,
-  Assert<Equal<ClientGetCategoryParams, { tenant_id: string; id: string; type?: CategoryTypeName } | { tenant_id: string; slug: string; type: CategoryTypeName }>>,
+  Assert<Equal<ClientGetCategoryParams, { tenant_id: string; id: string; type?: CategoryTypeName; language?: string } | { tenant_id: string; slug: string; type: CategoryTypeName; language?: string }>>,
   Assert<Equal<keyof ClientGetCategoryByKeyParams, "tenant_id" | "type" | "key">>,
   Assert<RequiredField<ClientGetCategoryByKeyParams, "type">>,
   Assert<Equal<Parameters<typeof storefront.category.getByKey>[0], ClientGetCategoryByKeyParams>>,

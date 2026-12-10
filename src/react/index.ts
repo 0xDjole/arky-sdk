@@ -299,15 +299,51 @@ function hookName(path: readonly string[], name: string): string {
   return name;
 }
 
-function mirror(group: object, path: readonly string[], queryClient: QueryClient, context: ClientContext): Hooks {
+function isPlainObject(value: object): boolean {
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function isStoreAtom(value: object): boolean {
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.get === "function" &&
+    typeof record.subscribe === "function" &&
+    typeof record.listen === "function" &&
+    typeof record.lc === "number"
+  );
+}
+
+function isHookGroup(value: unknown, ancestors: Set<object>): value is object {
+  if (typeof value !== "object" || value === null || ancestors.has(value) || !isPlainObject(value) || isStoreAtom(value)) {
+    return false;
+  }
+  const nextAncestors = new Set<object>(ancestors);
+  nextAncestors.add(value);
+  for (const property of Object.values(Object.getOwnPropertyDescriptors(value))) {
+    if (!("value" in property)) continue;
+    if (isCallable(property.value) || isHookGroup(property.value, nextAncestors)) return true;
+  }
+  return false;
+}
+
+function mirror(
+  group: object,
+  path: readonly string[],
+  queryClient: QueryClient,
+  context: ClientContext,
+  ancestors: Set<object> = new Set<object>(),
+): Hooks {
   const hooks: Hooks = { key: (): QueryKey => ["arky", ...path] };
+  const nextAncestors = new Set<object>(ancestors);
+  nextAncestors.add(group);
   for (const [name, property] of Object.entries(Object.getOwnPropertyDescriptors(group))) {
     if (!("value" in property)) continue;
     const value: unknown = property.value;
     if (isCallable(value)) {
       hooks[hookName(path, name)] = methodHooks(group, value, path, name, queryClient, context);
-    } else if (typeof value === "object" && value !== null) {
-      hooks[hookName(path, name)] = mirror(value, [...path, name], queryClient, context);
+    } else if (isHookGroup(value, nextAncestors)) {
+      hooks[hookName(path, name)] = mirror(value, [...path, name], queryClient, context, nextAncestors);
     }
   }
   return hooks;

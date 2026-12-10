@@ -17,7 +17,7 @@ admin.auth.requestCode({ tenant_id: network_tenant_id, session_id, channel: { ty
 admin.auth.verify({ tenant_id, session_id: 'pending', code: '123456' });
 
 export const tokenClient = createAdmin({ apiUrl: 'https://api.example.test', apiToken: 'arky_mt_ttttttttttttttttttttttttttttttttttttttttttA' });
-export const madeToken: Promise<Public.ApiTokenCreated> = admin.me.token.create({ id: '9c4e1a73-2b58-4d06-8f3a-7e1d5b9c2a64', name: 'CI', standard_tenants: { type: 'ids', tenant_ids: [tenant_id] }, expiry: { type: 'never' } });
+export const madeToken: Promise<Public.ApiTokenCreated> = admin.me.token.create({ id: '9c4e1a73-2b58-4d06-8f3a-7e1d5b9c2a64', tenant_id: network_tenant_id, name: 'CI', standard_tenants: { type: 'ids', tenant_ids: [tenant_id] }, expiry: { type: 'never' } });
 
 export type AdminDomainContracts = [
   Assert<Missing<Public.Identity, 'test_tenants' | 'access' | 'email' | 'type'>>,
@@ -53,7 +53,7 @@ export type AdminDomainContracts = [
   Assert<Equal<Public.ApiToken['expiry'], Public.ApiTokenExpiry>>,
   Assert<Equal<Public.ApiTokenExpiry, { type: 'never' } | { type: 'at'; expires_at: Public.EpochMilliseconds }>>,
   Assert<Missing<Public.ApiToken, 'expires_at'>>,
-  Assert<Equal<Public.CreateApiTokenParams, { id: string; name: string; standard_tenants: Public.ApiTokenStandardTenants; expiry: Public.ApiTokenExpiry }>>,
+  Assert<Equal<Public.CreateApiTokenParams, { id: string; tenant_id: string; name: string; standard_tenants: Public.ApiTokenStandardTenants; expiry: Public.ApiTokenExpiry }>>,
   Assert<Equal<keyof Tokens, 'create' | 'find' | 'revoke' | 'delete'>>,
   Assert<Equal<Parameters<Tokens['create']>[0], Public.CreateApiTokenParams>>,
   Assert<Equal<Awaited<ReturnType<Tokens['create']>>, Public.ApiTokenCreated>>,

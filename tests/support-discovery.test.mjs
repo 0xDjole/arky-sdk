@@ -31,7 +31,6 @@ function storefrontConversation(state = { type: "flow", step_key: "start" }) {
 
 const at = 1_900_000_000_000;
 const sessionId = "1b7e3c95-4d28-4f60-b9a1-6c0e8f2d5a34";
-const staffActor = { type: "api_token", identity_id: ids.member, api_token_id: "4e2a8c61-7b39-4d05-9f1e-3a6c8e0b2d47" };
 const chatSender = { identity_id: ids.user, acting: { type: "self_only" }, session_id: sessionId };
 const mailbox = (email, name = null) => ({ email, name });
 
@@ -62,8 +61,8 @@ function emailHeaders(from, to, subject) {
   return { message_id: `<${messageId}@northwind.example>`, in_reply_to: [], references: [], from, reply_to: [], to: [to], cc: [], subject, auto_submitted: null, precedence: null };
 }
 
-function staffReply(text, delivery = { type: "chat", attachments: [] }) {
-  return { type: "reply", text, sender: { type: "operator", actor: staffActor }, delivery };
+function staffReply(text, delivery = { type: "none" }) {
+  return { type: "tenant_reply", identity_id: ids.member, text, media_ids: [], delivery };
 }
 
 const emailDelivery = {
@@ -78,11 +77,14 @@ const emailDelivery = {
 
 function callRecord(overrides = {}) {
   return {
-    phone_number_id: phoneNumberId,
-    caller: { type: "known", number: "+38761234567" },
+    provider_id: phoneNumberId,
+    caller: { type: "known", identity_id: ids.user, number: "+38761234567" },
     call_sid: `CA${"1".repeat(32)}`,
-    flow: { inbox_id: inboxId, step_key: "agent", steps: {}, answers: {}, failure: { type: "none" } },
-    agent_session: { type: "none" },
+    step_key: "agent",
+    ring: { type: "answered" },
+    callback_requested: false,
+    failure: { type: "none" },
+    agent_id: null,
     state: { type: "ended", handler: "agent", connected_at: at, outcome: "callback", at: at + 60_000 },
     transcript: [],
     proposals: [],
@@ -342,7 +344,7 @@ test("inboxes, agents, and conversation lifecycle carry app-picked ids and expec
 test("an account reply is one write of the app-picked message id, its text and its delivery", async (context) => {
   const answer = {
     conversation: conversationRecord({ tenant_id: ids.tenant, type: { type: "chat_and_email", chat_language: "bs", email: { contact, message_rule_id: replyRuleId }, subject: "Delivery" } }),
-    message: messageRecord(staffReply("I can help from here.", { type: "chat_and_email", email: emailDelivery.email }), { tenant_id: ids.tenant, sequence: 5 }),
+    message: messageRecord(staffReply("I can help from here.", emailDelivery), { tenant_id: ids.tenant, sequence: 5 }),
   };
   const calls = recordFetch(context, () => answer);
   const admin = createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
@@ -454,10 +456,8 @@ test("staff move their read mark with the newest message they read", async (cont
 });
 
 test("calls are listed with their filters, and a call's transcript and recording are read through the call routes", async (context) => {
-  const stored = { type: "stored", mime_type: "audio/mpeg", size_bytes: 48_000, sha256: "c".repeat(64), delete_at: at + 2_592_000_000 };
-  const login = { type: "network", provider_id: ids.picked };
-  const operation = { assistant_id: proposalId, settings: { status: { type: "active" }, login, languages: ["bs"], instructions: "Book check-ups only.", tools: {} } };
-  const answered = { assistant_session: { type: "session", step_key: "assistant", operation }, recording: stored, elevenlabs_conversation: { type: "kept", login, conversation_id: "conv_1" } };
+  const stored = { type: "stored", media_id: ids.picked, delete_at: at + 2_592_000_000 };
+  const answered = { agent_id: proposalId, callback_requested: true, recording: stored, elevenlabs_conversation: { type: "kept", provider_id: ids.picked, conversation_id: "conv_1" } };
   const item = { call: callMessage(answered, { type: "received" }), identity_id: ids.user, waiting_callback: true, access: "read" };
   const read = callMessage({ ...answered, transcript: [{ who: "caller", text: "Call me back, please.", at: 2_000 }] }, { type: "received" });
   const link = { url: "https://recordings.example.test/call.mp3?signature=x", expires_at: 1_900_000_300_000 };
@@ -601,7 +601,7 @@ test("staff start a chat with a user, with or without files, and a reply carries
 test("staff text a user straight into their Phone thread of one inbox and reopen a resolved conversation", async (context) => {
   const thread = conversationRecord({ type: { type: "phone" } });
   const reopened = conversationRecord({ type: { type: "phone" }, state: { type: "waiting_for_tenant", reason: "reopened" } });
-  const texted = { conversation: thread, message: messageRecord({ type: "phone_message", author: staffActor, text: "Vrijeme je za kontrolu.", outgoing_message_ids: [] }) };
+  const texted = { conversation: thread, message: messageRecord(staffReply("Vrijeme je za kontrolu.", { type: "outgoing", outgoing_message_ids: [] })) };
   const calls = recordFetch(context, (call) => call.path.endsWith("/reopen") ? reopened : texted);
   const api = support().conversation;
   assert.deepEqual(await api.sendIdentityPhoneMessage({ tenant_id: TENANT_ID, identity_id: ids.user, inbox_id: inboxId, id: messageId, text: "Vrijeme je za kontrolu." }), texted);

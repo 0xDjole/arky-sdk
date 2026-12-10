@@ -124,9 +124,9 @@ test("a client location-choice cart is created for the company and then picks on
   const client = storefront();
   await client.commerce.cart.create({ tenant_id: TENANT_ID, sales_channel_id: ids.channel, id: ids.cart, buyer: choice, package_id: ids.package, market_id: ids.market });
   assert.deepEqual((await client.commerce.cart.update({ tenant_id: TENANT_ID, id: ids.cart, expected_updated_at: 1_700_000_000_001, buyer: picked })).buyer, picked);
-  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `${clientBase}/carts`, { id: ids.cart, sales_channel_id: ids.channel, buyer: choice, package_id: ids.package, market_id: ids.market }],
-    ["PUT", `${clientBase}/carts/${ids.cart}`, { expected_updated_at: 1_700_000_000_001, buyer: picked }],
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
+    ["POST", `${clientBase}/carts`, { sales_channel_id: ids.channel, market_id: ids.market }, { id: ids.cart, buyer: choice, package_id: ids.package, market_id: ids.market }],
+    ["PUT", `${clientBase}/carts/${ids.cart}`, { sales_channel_id: ids.channel, market_id: ids.market }, { expected_updated_at: 1_700_000_000_001, buyer: picked }],
   ]);
   assert.equal(calls[1].headers.get("x-arky-cart-token"), "cart-recovery-token");
   for (const call of calls) assert.equal(call.headers.has("x-arky-sales-channel-id"), false);
@@ -206,16 +206,16 @@ test("Cart discovery preserves combined predicates, ordering and empty-page cont
   await assert.rejects(admin().commerce.cart.find(filters), (error) => error.statusCode === 503);
 });
 
-test("client quote and delivery quote carry optional body language and send no x-arky-locale header", async (context) => {
+test("client quote and delivery quote carry optional query language and send no x-arky-locale header", async (context) => {
   const calls = recordFetch(context, (call) => call.path.endsWith("/quote") ? quoteRecord({ language: "en" }) : []);
   const client = storefront();
   await client.commerce.cart.quote({ tenant_id: TENANT_ID, id: ids.cart, language: "en" });
   await client.commerce.cart.quote({ tenant_id: TENANT_ID, id: ids.cart, token: "explicit-cart-token" });
   await client.commerce.cart.quoteFutureDeliveries({ tenant_id: TENANT_ID, id: ids.cart, language: "en", packages: [{ cart_line_item_id: packageLineId, deliveries: [] }] });
-  assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
-    ["POST", `${clientBase}/carts/${ids.cart}/quote`, { language: "en" }],
-    ["POST", `${clientBase}/carts/${ids.cart}/quote`, {}],
-    ["POST", `${clientBase}/carts/${ids.cart}/future-delivery-quote`, { language: "en", packages: [{ cart_line_item_id: packageLineId, deliveries: [] }] }],
+  assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.body]), [
+    ["POST", `${clientBase}/carts/${ids.cart}/quote`, { language: "en" }, {}],
+    ["POST", `${clientBase}/carts/${ids.cart}/quote`, {}, {}],
+    ["POST", `${clientBase}/carts/${ids.cart}/future-delivery-quote`, { language: "en" }, { packages: [{ cart_line_item_id: packageLineId, deliveries: [] }] }],
   ]);
   for (const call of calls) {
     assert.equal(call.headers.get("x-arky-locale"), null);
@@ -340,7 +340,7 @@ test("initialize quotes and checks out a package-only cart through the reviewed 
     payment,
   });
   assert.equal(accept.headers.get("x-arky-cart-token"), "cart-recovery-token");
-  assert.equal(calls.filter((call) => call.path.endsWith("/quote")).every((call) => call.headers.get("x-arky-locale") === null && call.body.language === "bs"), true);
+  assert.equal(calls.filter((call) => call.path.endsWith("/quote")).every((call) => call.headers.get("x-arky-locale") === null && call.query.language === "bs"), true);
   assert.equal(calls.at(-1).path, `${clientBase}/orders/${ids.order}`);
   assert.deepEqual(cart.cart.get(), current);
   assert.equal("last_order" in cart, false);
@@ -366,9 +366,10 @@ test("Admin and client future delivery choices are quoted and saved with the exp
   assert.deepEqual(calls.map((call) => call.body), [
     { language: "bs", packages: choices },
     { expected_updated_at: 4, packages: saved },
-    { language: "bs", packages: choices },
+    { packages: choices },
     { expected_updated_at: 4, packages: saved },
   ]);
+  assert.equal(calls[2].query.language, "bs");
   assert.equal(calls[2].headers.get("x-arky-locale"), null);
 });
 

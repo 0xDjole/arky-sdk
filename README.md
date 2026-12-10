@@ -910,9 +910,11 @@ A script, CI job or agent works through an API token, passed as `createAdmin({ a
 A signed-in identity makes its own:
 
 ```typescript
+const network_tenant_id = "3b7e9d21-6c45-4f08-a1d3-9e2c5b7f4a16";
 const standard_tenant_id = "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19";
 const made = await admin.me.token.create({
   id: crypto.randomUUID(),
+  tenant_id: network_tenant_id,
   name: "CI",
   standard_tenants: { type: "ids", tenant_ids: [standard_tenant_id] },
   expiry: { type: "never" },

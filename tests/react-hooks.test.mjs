@@ -366,3 +366,27 @@ test("a person signed in at the Network tenant reads and deletes their own recor
   assert.equal(calls[0].headers.has("x-arky-tenant-id"), false);
   assert.equal(calls[1].headers.get("authorization"), calls[0].headers.get("authorization"));
 });
+
+test("initialized stores with signed-in session state and identity keys never fail mirror() in ArkyProvider", async (context) => {
+  const store = initialize(clientIdentity, {
+    apiUrl,
+    ...fixedIdFactories,
+    locale: "bs",
+    market: "bih",
+    sessionStorage: signedInStorage(),
+  });
+  assert.ok(store.session.init?.identity);
+  const queryClient = new QueryClient();
+  const { hooks } = hooksFor(store, queryClient);
+  assert.equal("session" in hooks, false);
+  assert.equal("setup" in hooks, false);
+  assert.equal("market" in hooks, false);
+  assert.deepEqual(hooks.commerce.order.find.key({ limit: 5 }), [
+    "arky", "commerce", "order", "find", { limit: 5 }, { locale: "bs", market: "bih" },
+  ]);
+  const calls = recordFetch(context, () => ({ items: [], cursor: null }));
+  await queryClient.fetchQuery(hooks.commerce.order.find.query({ limit: 5 }));
+  assert.deepEqual(calls.map((call) => [call.method, call.path, call.query]), [
+    ["GET", `/v1/client/tenants/${ids.tenant}/orders`, { limit: "5" }],
+  ]);
+});

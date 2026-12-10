@@ -6,11 +6,14 @@ import {
   apiUrl,
   cartRecord,
   checkoutRequest,
+  factoryOrderToken,
   userRecord,
   fixedIdFactories,
   ids,
   installGlobal,
   marketRecord,
+  placedAcceptance,
+  placedOrder,
   storefrontIdentity,
   quoteRecord,
   recordFetch,
@@ -107,7 +110,13 @@ test("promotion codes come from the reviewed quote with each code's state, drop 
   assert.equal(Object.hasOwn(puts[0].body, "promotion_codes"), false);
   assert.deepEqual(puts[1].body, { expected_updated_at: 1_700_000_000_002, market_id: ids.market, promotion_codes: [] });
   const quotes = calls.filter((call) => call.path.endsWith("/quote"));
-  assert.deepEqual(quotes.map((call) => [call.body, call.headers.has("x-arky-locale")]), [[{ language: "en" }, false], [{ language: "de" }, false]]);
+  assert.deepEqual(
+    quotes.map((call) => [call.query, call.body, call.headers.has("x-arky-locale")]),
+    [
+      [{ sales_channel_id: ids.channel, market_id: ids.market, language: "en" }, {}, false],
+      [{ sales_channel_id: ids.channel, market_id: ids.market, language: "de" }, {}, false],
+    ],
+  );
 });
 
 test("a market change clears the selected cart view, and a late read for the old market can't reset the new load", async (context) => {
@@ -230,4 +239,97 @@ test("a buyer or market change leaves an unresolved checkout request byte for by
   assert.equal(await scoped.pendingCheckout(), null);
   assert.equal(durable.getItem(key), retained);
   assert.equal(calls.filter((call) => call.path.endsWith("/carts/accept")).length, 1);
+});
+
+test("initialized cart and confirmation calls send StorefrontScope query params and clean server bodies", async (context) => {
+  const confirmationId = "6b2d8f14-3a97-4c5e-b1f0-9d7e2a4c6b38";
+  const calls = recordFetch(context, (call) => {
+    if (call.path.endsWith("/quote")) return quoteRecord({ language: "en" });
+    if (call.path.endsWith("/confirmation/precheck")) return { id: confirmationId };
+    if (call.path.endsWith("/confirmation/review")) return { confirmation: { id: confirmationId }, quote: quoteRecord({ language: "en" }) };
+    if (call.path.endsWith("/confirmation/challenges")) return { id: confirmationId };
+    if (call.path.endsWith("/confirmation/code")) return { id: confirmationId };
+    if (call.path.includes("/carts/links/")) return {};
+    if (call.path.endsWith("/carts/accept")) return placedAcceptance();
+    if (call.path.includes("/orders/")) return placedOrder();
+    return cartRecord({ line_items: [productLine], updated_at: 1_700_000_000_002 });
+  });
+  const store = initialize(storefrontIdentity, {
+    ...fixedIdFactories,
+    apiUrl,
+    locale: "en",
+    market: "market-a",
+    sessionStorage: visitorStorage(),
+  });
+  const cart = store.commerce.cart(scope);
+  cart.cart.set(cartRecord({ line_items: [productLine] }));
+  await cart.setBillingAddress({ billing_address: null });
+  await cart.quote({ contact_email: "ana@example.test" });
+  await store.client.commerce.cart.precheck({ tenant_id: ids.tenant, id: ids.cart, market_id: ids.market, phone: null, email: "ana@example.test" });
+  await store.client.commerce.cart.review({
+    tenant_id: ids.tenant,
+    id: ids.cart,
+    market_id: ids.market,
+    expected_updated_at: 1_700_000_000_002,
+    presentation_digest: "d".repeat(64),
+    language: "en",
+    phone: null,
+    email: "ana@example.test",
+  });
+  await store.client.commerce.cart.issueChallenge({
+    tenant_id: ids.tenant,
+    id: ids.cart,
+    market_id: ids.market,
+    confirmation_id: confirmationId,
+    method: { type: "email_code" },
+    language: "en",
+  });
+  await store.client.commerce.cart.proveCode({
+    tenant_id: ids.tenant,
+    id: ids.cart,
+    market_id: ids.market,
+    confirmation_id: confirmationId,
+    code: "123456",
+    continuation: null,
+  });
+  await store.client.commerce.cart.acceptLink({
+    tenant_id: ids.tenant,
+    token: "link-token",
+    continuation: null,
+    order_id: ids.order,
+    order_token: factoryOrderToken,
+    expected_updated_at: 1_700_000_000_002,
+    presentation_digest: "d".repeat(64),
+    language: "en",
+    payment: { type: "free" },
+  });
+  await store.client.commerce.cart.checkout({
+    tenant_id: ids.tenant,
+    ...checkoutRequest(),
+    order_id: ids.order,
+    order_token: factoryOrderToken,
+    language: "en",
+    market_id: ids.market,
+  });
+  const scopeCalls = calls.filter((call) => call.path.includes("/carts"));
+  for (const call of scopeCalls) {
+    assert.equal(call.query.sales_channel_id, ids.channel, call.path);
+  }
+  const quoteCall = calls.find((call) => call.path.endsWith("/quote"));
+  assert.deepEqual(quoteCall.query, { sales_channel_id: ids.channel, market_id: ids.market, language: "en" });
+  assert.deepEqual(quoteCall.body, { contact_email: "ana@example.test" });
+  const precheckCall = calls.find((call) => call.path.endsWith("/confirmation/precheck"));
+  assert.deepEqual(precheckCall.query, { sales_channel_id: ids.channel, market_id: ids.market, language: "en" });
+  assert.deepEqual(precheckCall.body, { phone: null, email: "ana@example.test" });
+  const reviewCall = calls.find((call) => call.path.endsWith("/confirmation/review"));
+  assert.equal("market_id" in reviewCall.body, false);
+  const challengeCall = calls.find((call) => call.path.endsWith("/confirmation/challenges"));
+  assert.equal("market_id" in challengeCall.body, false);
+  const codeCall = calls.find((call) => call.path.endsWith("/confirmation/code"));
+  assert.equal("market_id" in codeCall.body, false);
+  const acceptCall = calls.find((call) => call.path.endsWith("/carts/accept"));
+  assert.deepEqual(acceptCall.query, { sales_channel_id: ids.channel, market_id: ids.market, language: "en" });
+  assert.equal("sales_channel_id" in acceptCall.body, false);
+  assert.equal("market_id" in acceptCall.body, false);
+  assert.equal("language" in acceptCall.body, false);
 });

@@ -60,7 +60,8 @@ test("creation selects the app's cart and a reload reads the same cart with its 
   const calls = recordFetch(context, (call) => store.respond(call));
   const result = await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer, package_id: ids.package });
   assert.equal(result.type, "created");
-  assert.deepEqual(calls[0].body, { id: ids.cart, sales_channel_id: ids.channel, buyer: userBuyer, package_id: ids.package, market_id: ids.market });
+  assert.deepEqual(calls[0].query, { sales_channel_id: ids.channel, market_id: ids.market });
+  assert.deepEqual(calls[0].body, { id: ids.cart, buyer: userBuyer, package_id: ids.package, market_id: ids.market });
   const [selectionKey] = storage.keys(selectionPrefix);
   assert.ok(selectionKey.endsWith(`:${ids.user}:${ids.market}:identity:${ids.package}`));
   assert.equal(selectionKey.includes("[object Object]"), false);
@@ -482,7 +483,8 @@ test("a reordered cart is built in the package the reorder names, becomes its se
   });
   const answer = await client(storage).commerce.cart.reorder({ ...scopeBase, id: ids.otherCart, order_id: ids.order, buyer: userBuyer, package_id: ids.otherPackage });
   assert.deepEqual(answer, { cart: created(reordered, "reorder-token"), left_out: leftOut });
-  assert.deepEqual(calls[0].body, { id: ids.otherCart, order_id: ids.order, sales_channel_id: ids.channel, buyer: userBuyer, package_id: ids.otherPackage, market_id: ids.market });
+  assert.deepEqual(calls[0].query, { sales_channel_id: ids.channel, market_id: ids.market });
+  assert.deepEqual(calls[0].body, { id: ids.otherCart, order_id: ids.order, buyer: userBuyer, package_id: ids.otherPackage, market_id: ids.market });
   const [key] = storage.keys(selectionPrefix);
   assert.ok(key.endsWith(`:identity:${ids.otherPackage}`));
   const reloaded = await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer, package_id: ids.otherPackage });
