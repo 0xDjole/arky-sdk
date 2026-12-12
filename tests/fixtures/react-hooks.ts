@@ -5,7 +5,6 @@ import type {
   CartQuote,
   IdentityRead,
   OwnIdentity,
-  ClientMe,
   IdentitySearchSnapshot,
   PaginatedResponse,
   RequestOptions,
@@ -59,7 +58,7 @@ export function useHookContracts() {
   const tenants = useQuery(arky.tenant.find.query());
   const quote = useQuery(arky.commerce.cart.quote.query({ tenant_id, id, language: "en" }));
   const setup = useQuery(shop.getSetup.query({ tenant_id }));
-  const shopper = useQuery(shop.identity.getMe.query({ tenant_id }));
+  const shopper = useQuery(shop.identity.getMe.query());
   const order = useQuery(shop.commerce.order.get.query({ tenant_id, id }, { request: { order_token } }));
   const countries = useQuery(shop.tenant.country.find.query(undefined, { request: { locale: "bs" } }));
   const save = useMutation(arky.identities.update.mutation({
@@ -99,7 +98,7 @@ export type ReactHookContracts = [
   Assert<Equal<Used["tenants"]["data"], PaginatedResponse<Tenant> | undefined>>,
   Assert<Equal<Used["quote"]["data"], CartQuote | undefined>>,
   Assert<Equal<Used["setup"]["data"], ClientSetup | undefined>>,
-  Assert<Equal<Used["shopper"]["data"], ClientMe | null | undefined>>,
+  Assert<Equal<Used["shopper"]["data"], OwnIdentity | null | undefined>>,
   Assert<Equal<Used["order"]["data"], ClientOrder | undefined>>,
   Assert<Equal<Used["cached"], IdentityRead | undefined>>,
   Assert<Equal<Variables<Used["save"]["mutate"]>, Parameters<AdminClient["identities"]["update"]>[0]>>,

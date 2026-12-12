@@ -229,7 +229,7 @@ test('a refused member token keeps the native snake_case failure without refresh
   const admin = createAdmin({ apiUrl: 'https://api.example.test', apiToken: token });
   const payload = {
     id: TENANT_ID,
-    type: { type: 'standard', network_tenant_id: ids.network, owner: { type: 'caller' }, initial_package_id: ids.plan },
+    type: { type: 'standard', network_tenant_id: ids.network, owner: { type: 'caller' }, initial_plan_role_id: ids.plan },
     key: 'member-authorized',
     timezone: 'Europe/Sarajevo',
     languages: ['bs', 'en'],
@@ -488,4 +488,16 @@ test('the signed-in member picks its alert phone with a PUT on its own identity 
     ['PUT', '/v1/identities/me/alert-phone', { number: '+38761111111', expected_updated_at: 2 }],
     ['PUT', '/v1/identities/me/alert-phone', { number: null, expected_updated_at: 3 }],
   ]);
+});
+
+test('a signed-in identity exports its own data with a GET on its own identity', async (t) => {
+  const calls = [];
+  const exported = { identity: { id: ids.user }, company_identity_roles: [], booking_lines: [], records: [], conversations: [], cut: [], exported_at: 1_900_000_000_000 };
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push([init.method, new URL(url).pathname, new URL(url).search]);
+    return Response.json(exported);
+  });
+  const admin = createAdmin({ apiUrl: 'https://api.example.test', apiToken: 'arky_api_ttttttttttttttttttttttttttttttttttttttttttA' });
+  assert.deepEqual(await admin.me.export(), exported);
+  assert.deepEqual(calls, [['GET', '/v1/identities/me/export', '']]);
 });

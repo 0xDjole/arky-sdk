@@ -10,6 +10,7 @@ import type {
   GetOwnIdentityFileParams,
   Identity,
   IdentityBooking,
+  IdentityExport,
   OwnIdentity,
   SetAlertPhoneParams,
   UpdateIdentityProfileParams,
@@ -59,7 +60,7 @@ export const createOwnBookingResourceApi = (httpClient: HttpClient) => ({
         id: requireId(params.id, "booking resource"),
         slugs: params.slugs,
         fields: params.fields,
-        categories: params.categories,
+        records: params.records,
         timezone: params.timezone,
         hours: params.hours,
         time_off: params.time_off,
@@ -75,7 +76,7 @@ export const createOwnBookingResourceApi = (httpClient: HttpClient) => ({
         expected_updated_at: params.expected_updated_at,
         slugs: params.slugs,
         fields: params.fields,
-        categories: params.categories,
+        records: params.records,
         timezone: params.timezone,
         hours: params.hours,
         time_off: params.time_off,
@@ -112,6 +113,10 @@ export const createIdentityMeApi = (apiConfig: ApiConfig) => ({
     );
   },
 
+  export(options?: RequestOptions): Promise<IdentityExport> {
+    return apiConfig.httpClient.get<IdentityExport>(`${mePath}/export`, options);
+  },
+
   delete(options?: RequestOptions): Promise<OwnIdentity> {
     return apiConfig.httpClient.delete<OwnIdentity>(mePath, options);
   },
@@ -121,7 +126,7 @@ export const createIdentityMeApi = (apiConfig: ApiConfig) => ({
       mePath,
       {
         expected_updated_at: params.expected_updated_at,
-        ...(params.categories !== undefined ? { categories: params.categories } : {}),
+        ...(params.records !== undefined ? { records: params.records } : {}),
         ...(params.addresses !== undefined ? { addresses: params.addresses } : {}),
       },
       options,

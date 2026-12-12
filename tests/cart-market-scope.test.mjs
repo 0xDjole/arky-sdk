@@ -100,12 +100,11 @@ test("a market read that answers another key, or a cart created in another marke
   assert.deepEqual(storage.keys("arky:cart-token:v1:"), []);
 });
 
-test("without a market in context, create omits market_id rather than inventing one", async (context) => {
+test("without a market in context, create refuses before sending, since a cart names its market", async (context) => {
   const calls = marketServer(context);
   const api = storefront(visitorStorage(), { market: undefined });
-  await api.commerce.cart({ buyer: user }).create({ id: ids.cart });
-  assert.equal(calls.length, 1);
-  assert.equal("market_id" in calls[0].body, false);
+  await assert.rejects(api.commerce.cart({ buyer: user }).create({ id: ids.cart }), (error) => error instanceof CartError && error.code === "not_ready");
+  assert.equal(calls.length, 0);
 });
 
 test("a reorder builds its cart in the passed market", async (context) => {

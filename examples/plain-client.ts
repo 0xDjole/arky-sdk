@@ -12,15 +12,17 @@ const client = createClient({
 
 const market = await client.tenant.market.getByKey({ tenant_id: tenantId, key: "eu" });
 const access = await client.commerce.catalog.getAccess({ tenant_id: tenantId, sales_channel_id: salesChannelId, market_id: market.id });
-if (access.level.type === "none") throw new Error("The catalog is not open to this buyer");
+const defaultTier = access.tiers.find((tier) => tier.tier === "default");
+if (!defaultTier) throw new Error("The catalog is not open to this buyer");
 
 const items = await readAllPages((cursor) =>
   client.commerce.catalog.findItems({
     tenant_id: tenantId,
     sales_channel_id: salesChannelId,
     market_id: market.id,
+    tier: "default",
     include_price: true,
-    selection: "products",
+    selection: { types: ["product"], records: [], fields: [] },
     limit: 100,
     cursor,
   }),
@@ -29,15 +31,16 @@ const italian = await client.content.record.find({ tenant_id: tenantId, collecti
 
 const [item] = items;
 if (item?.item.type !== "product") throw new Error("The catalog lists no product");
-const { items: choices } = await client.commerce.catalog.findPrices({
+const variant = await client.commerce.productVariant.get({
   tenant_id: tenantId,
   sales_channel_id: salesChannelId,
   market_id: market.id,
-  target_type: "product_variant",
+  tier: "default",
   product_id: item.item.product_id,
+  id: "0195f7c2-6a4b-7d8e-9f01-23456789abcd",
+  include_price: true,
 });
-const [choice] = choices;
-if (choice?.target.type !== "product_variant") throw new Error("The product has no price in this market");
+if (!variant.price) throw new Error("The product variant has no price in this market");
 
 const created = await client.commerce.cart.create({
   tenant_id: tenantId,
@@ -53,9 +56,9 @@ const cart = await client.commerce.cart.addProduct({
   expected_updated_at: created.cart.updated_at,
   product: {
     id: crypto.randomUUID(),
-    variant_id: choice.target.variant_id,
+    variant_id: variant.id,
     quantity: 1,
-    price: { price_id: choice.id },
+    price: { price_id: variant.price.price_id },
   },
 });
 const quote = await client.commerce.cart.quote({ tenant_id: tenantId, id: cart.id, language: "en", contact_email: "ana@example.com" });

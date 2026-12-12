@@ -1,7 +1,7 @@
 import type { EpochMilliseconds } from "./time";
 import type { Field } from "./field";
 import type { Coordinates } from "./common";
-import type { CategoryAssignment } from "./content";
+import type { RecordAssignment } from "./content";
 
 export interface LayoutPoint {
   x_cm: number;
@@ -350,7 +350,7 @@ export interface LayoutElement {
   layout_id: string;
   key: string;
   fields: Field[];
-  categories: CategoryAssignment[];
+  records: RecordAssignment[];
   type: LayoutElementType;
   links: LayoutElementLink[];
   created_at: EpochMilliseconds;
@@ -414,7 +414,7 @@ export type LayoutElementChange =
       id: string;
       key: string;
       fields: Field[];
-      categories: CategoryAssignment[];
+      records: RecordAssignment[];
       type: LayoutElementType;
       links: LayoutElementLink[];
     }
@@ -424,7 +424,7 @@ export type LayoutElementChange =
       expected_updated_at: EpochMilliseconds;
       key: string;
       fields: Field[];
-      categories: CategoryAssignment[];
+      records: RecordAssignment[];
       type: LayoutElementType;
       links: LayoutElementLink[];
     }

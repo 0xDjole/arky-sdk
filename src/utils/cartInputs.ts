@@ -104,7 +104,6 @@ export function copyBookingLineSession(session: BookingLineSession): BookingLine
     type: "subscription_session",
     role_grant_id: session.role_grant_id,
     entitlement_id: session.entitlement_id,
-    ...(session.source !== undefined ? { source: session.source } : {}),
   };
 }
 

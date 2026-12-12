@@ -517,6 +517,44 @@ const removedIdentifiers = [
   "formValuesFromAnswers",
   "PrivateMediaContent",
   "PublicMediaContent",
+  "Category",
+  "CategoryAssignment",
+  "CategoryCondition",
+  "CategoryQuery",
+  "CategoryFieldQuery",
+  "CategoryNumberOperation",
+  "CategoryType",
+  "CategoryTypeName",
+  "CategoryStatus",
+  "CategoryEditableStatus",
+  "IdentityCategoryAction",
+  "FindCategoriesParams",
+  "GetCategoryParams",
+  "GetCategoryByKeyParams",
+  "ClientGetCategoryParams",
+  "ClientGetCategoryByKeyParams",
+  "FindClientNetworkCategoriesParams",
+  "ClientFindCategoryChildrenParams",
+  "FindCategoryChildrenParams",
+  "CreateCategoryParams",
+  "UpdateCategoryParams",
+  "DeleteCategoryParams",
+  "FindCategoryBookingResourcesParams",
+  "SetStandardTenantCategoriesParams",
+  "createCategoryApi",
+  "setStandardTenantCategories",
+  "findByCategory",
+  "IdentityKey",
+  "category_id",
+  "category_ids",
+  "category_query",
+  "category_field",
+  "own_categories",
+  "in_categories",
+  "not_in_categories",
+  "in_category_keys",
+  "category_condition_refused",
+  "categories_by_status",
 ];
 
 const removedIdentifierPattern = new RegExp(`\\b(?:${removedIdentifiers.join("|")})\\b`, "g");
@@ -658,22 +696,22 @@ requirePattern("api/client.ts", /recordSignInMerge\(/, "verify records the sign-
 requirePattern("api/client.ts", /\.reorder\(rest, options\)/, "a reordered cart becomes the cart selection, as a created one does");
 requirePattern("types/roleGroup.ts", /export interface RoleGroup\b[\s\S]*\bfields:\s*Field\[\];/, "RoleGroup carries fields directly on its record");
 requirePattern("types/tenantRole.ts", /export interface TenantRole\b[\s\S]*\brole_group_id:\s*string;[\s\S]*\brole_group_position:\s*number;[\s\S]*\bfields:\s*Field\[\];/, "Role is a flat 9-field record under its RoleGroup");
-requirePattern("types/subscription.ts", /export interface SwitchSubscriptionParams\b[\s\S]*\bprice:\s*PriceRef;/, "a subscription switch names the exact price reference it is priced from");
+requirePattern("types/subscription.ts", /export interface ReviewSwitchSubscriptionParams\b[\s\S]*\bprice:\s*PriceRef;/, "a subscription switch review names the exact price reference it is priced from");
 requirePattern("types/price.ts", /export interface PriceRef \{\s*price_id:\s*string;\s*\}/, "PriceRef carries the exact price_id");
 requirePattern("types/cart.ts", /export interface CartProductLineItem \{[^}]*\bprice:\s*PriceRef;/, "a product cart line names its exact price");
 requirePattern("types/cart.ts", /export interface CartProductLineItemInput \{[^}]*\bprice:\s*PriceRef;/, "a new product cart line names its exact price");
 requirePattern("services/cartSelection.ts", /export function cartScopeKey\(scope: ClientCurrentCartParams, market: string \| null\)/, "a cart scope is one buyer and market");
-requirePattern("services/freeJoin.ts", /group\.type\.type !== "subscription" \|\| group\.type\.renewal\.type !== "one_time_only"/, "a free sign-up requires a one-time-only subscription role group");
+requirePattern("services/freeJoin.ts", /group\.renewal\.type !== "one_time_only"/, "a free sign-up requires a one-time-only subscription role group");
 requirePattern("api/price.ts", /\/copy`/, "prices can be copied across tiers and markets");
 forbidPattern("api/cart.ts", /(?:member-price|access-product)-preview/, "member prices are ordinary items and promotions; no cart previews them");
 forbidPattern("api/client.ts", /(?:member-price|access-product)-preview/, "member prices are ordinary items and promotions; no cart previews them");
-requirePattern("types/roleGroup.ts", /type: "once_per_period"/, "deliveries use once_per_period or repeating_in_period");
-requirePattern("types/roleGroup.ts", /type: "repeating_in_period"/, "deliveries repeating in a period use repeating_in_period");
+requirePattern("types/roleGroup.ts", /type: "per_period"/, "deliveries use per_period or per_delivery");
+requirePattern("types/roleGroup.ts", /type: "per_delivery"/, "deliveries per delivery use per_delivery");
 requirePattern("types/roleGroup.ts", /\{ type: "variants"; variant_ids: string\[\] \}/, "a Variants minimum lists variants that count by their measure");
 requirePattern("types/price.ts", /export interface CatalogPriceSummary \{\s*basis:\s*CatalogPriceBasis;\s*min_amount:\s*number;\s*max_amount:\s*number;\s*price_count:\s*number;\s*\}/, "an item's price summary uses CatalogPriceSummary");
 requirePattern("types/subscription.ts", /type: "get_product";\s*entitlement_id:\s*string;\s*variant_id:\s*string;/, "frozen subscription get_product entitlement holds its chosen variant");
 forbidPattern("types/order.ts", /export type LineTaxTreatment =(?:(?!\n\nexport )[\s\S])*\b(?:reverse_charge|buyer_exempt)\b/, "a buyer's treatment is a LineTax of its own, never inside an own tax");
-requirePattern("api/subscription.ts", /\/switch-delivery-options\/\$\{segment\(params\.delivery_id\)\}`/, "a client lists the rates a switch's new delivery can take");
+requirePattern("api/subscription.ts", /\/switch-delivery-options\/\$\{segment\(delivery_id\)\}`/, "a client lists the rates a switch's new delivery can take");
 requirePattern("types/cart.ts", /\{ type: "subscription_change_refused"; line_item_id: string; code: string \}/, "a subscription change line's quote names its own refusal");
 requirePattern("types/cart.ts", /\{ type: "payment_unavailable"; code: string \}/, "a quote names why no payment option can pay its cart");
 for (const blocker of ["subscription_change_refused", "payment_unavailable"]) {
@@ -701,10 +739,10 @@ forbidPattern("types/webhook.ts", /order: Omit<Order\b/, "an Order webhook carri
 requirePattern("services/createHttpClient.ts", /redirect: cfg\.redirect \?\? "follow",/, "every request passes the client's redirect choice to fetch, following redirects as before when none is named");
 requirePattern("api/fiscalDevice.ts", /redirect: config\.redirect,/, "the desk agent's redirect choice reaches its HTTP client");
 
-for (const route of ["categories", "products", "booking-services"]) {
+for (const route of ["products", "booking-services"]) {
   requirePattern("api/client.ts", new RegExp(`${route}/by-key/`), `client ${route} are read by key through their by-key route`);
 }
-forbidPattern("api/client.ts", /"key" in params \? params\.key : params\.slug/, "the plain client category read takes an id or a slug, never a key");
+forbidPattern("api/client.ts", /"key" in params \? params\.key : params\.slug/, "the plain client product and booking service reads take an id or a slug, never a key");
 
 for (const path of ["react/index.ts", "react/methodTypes.ts"]) {
   forbidPattern(path, /\bProxy\b/, "the Arky hooks mirror the client with a plain walk, never a Proxy");

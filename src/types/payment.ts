@@ -9,7 +9,7 @@ import type {
   ProviderOperationClaim,
   SortDirection,
 } from "./common";
-import type { SubscriptionCard } from "./subscription";
+import type { CardPaymentBinding } from "./subscription";
 import type { EmailFailure } from "./notification";
 import type { ProviderStatus } from "./tenantProvider";
 import type { FiscalReceipt } from "./fiscalReceipt";
@@ -530,7 +530,7 @@ export type StripeCardPaymentStatus =
   | { type: "confirmed_not_made" };
 
 export interface StripeCardPayment {
-  payment_method: SubscriptionCard;
+  payment_method: CardPaymentBinding;
   purpose: CardPaymentPurpose;
   status: StripeCardPaymentStatus;
   refunds: StripePaymentRefund[];
@@ -565,7 +565,7 @@ export type MonriCardPaymentStatus =
   | { type: "confirmed_not_made" };
 
 export interface MonriCardPayment {
-  payment_method: SubscriptionCard;
+  payment_method: CardPaymentBinding;
   purpose: CardPaymentPurpose;
   status: MonriCardPaymentStatus;
   refunds: MonriRefund[];
@@ -683,7 +683,7 @@ export type ClientStripeCheckoutStatus =
   | { type: "failed" };
 
 export interface ClientStripeCardPayment {
-  payment_method: SubscriptionCard;
+  payment_method: CardPaymentBinding;
   purpose: CardPaymentPurpose;
   status: ClientStripeCardPaymentStatus;
   refunds: ClientStripeRefund[];
@@ -734,7 +734,7 @@ export interface ClientMonriTransaction {
 }
 
 export interface ClientMonriCardPayment {
-  payment_method: SubscriptionCard;
+  payment_method: CardPaymentBinding;
   purpose: CardPaymentPurpose;
   status: ClientMonriCardPaymentStatus;
   refunds: ClientMonriRefund[];
@@ -982,13 +982,6 @@ export type InstagramReceivedProviderEventType = {
   message: ReceivedInstagramMessage;
 };
 
-export type InstagramProviderEventType = {
-  type: "instagram";
-  provider_id: string;
-  outgoing_message_id: string;
-  event: PhoneMessageEvent;
-};
-
 export type WhatsAppReceivedProviderEventType = {
   type: "whats_app_received";
   provider_id: string;
@@ -1037,7 +1030,6 @@ export type ProviderEventType =
   | WhatsAppProviderEventType
   | TwilioSmsReceivedProviderEventType
   | WhatsAppReceivedProviderEventType
-  | InstagramProviderEventType
   | InstagramReceivedProviderEventType
   | TwilioCallProviderEventType
   | ElevenLabsCallProviderEventType
@@ -1104,7 +1096,7 @@ export type WhatsAppProviderEvent = ProviderEventOf<WhatsAppProviderEventType>;
 
 export type WhatsAppReceivedProviderEvent = ProviderEventOf<WhatsAppReceivedProviderEventType>;
 
-export type InstagramProviderEvent = ProviderEventOf<InstagramProviderEventType | InstagramReceivedProviderEventType>;
+export type InstagramProviderEvent = ProviderEventOf<InstagramReceivedProviderEventType>;
 
 export type ProviderEventResolution = "apply" | "ignore";
 

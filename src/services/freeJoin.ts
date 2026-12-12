@@ -1,6 +1,6 @@
 import type { RequestOptions } from "../types/httpClient";
 import { ArkyError } from "../types/apiError";
-import type { EmailContact, PaginatedResponse } from "../types/common";
+import type { EmailContact } from "../types/common";
 import type {
   ClientCart,
   ClientCartQuote,
@@ -10,8 +10,8 @@ import type {
   ClientAddCartSubscriptionParams,
 } from "../types/cart";
 import type { CartCheckoutRequest } from "../types/cartCheckout";
-import type { ClientPrice, FindClientPricesParams, PriceRef } from "../types/price";
-import type { ClientRoleGroup, GetClientRoleGroupParams } from "../types/roleGroup";
+import type { PriceRef } from "../types/price";
+import type { ClientRoleGroup, ClientRoleGroupPrice, GetClientRoleGroupParams } from "../types/roleGroup";
 import {
   SubscriptionJoinError,
   type JoinFreeSubscriptionParams,
@@ -46,10 +46,6 @@ export interface FreeJoinDeps {
     params: FreeJoinParamsWithoutScope<GetClientRoleGroupParams>,
     options?: RequestOptions,
   ): Promise<ClientRoleGroup>;
-  findPrices(
-    params: Omit<FreeJoinParamsWithoutScope<FindClientPricesParams>, "market_id"> & { market_id?: string },
-    options?: RequestOptions,
-  ): Promise<PaginatedResponse<ClientPrice>>;
   createCart(
     params: FreeJoinParamsWithoutScope<ClientCreateCartParams> & { market_id: string },
     options?: RequestOptions,
@@ -102,41 +98,27 @@ function savedJoin(request: DurableRequest): FreeJoinRequest {
   };
 }
 
-async function rolePrice(
-  deps: FreeJoinDeps,
-  roleGroupId: string,
+function rolePrice(
+  group: ClientRoleGroup,
   roleId: string,
+  marketId: string,
   tier: string | undefined,
-  options?: RequestOptions,
-): Promise<ClientPrice> {
-  let cursor: string | null = null;
-  do {
-    const page: PaginatedResponse<ClientPrice> = await deps.findPrices(
-      {
-        target_type: "role",
-        role_group_id: roleGroupId,
-        role_id: roleId,
-        ...(tier !== undefined ? { tier } : {}),
-        include_price: true,
-        ...(cursor === null ? {} : { cursor }),
-      },
-      options,
-    );
-    const choice = page.items.find(
-      (item) =>
-        item.target.type === "role" &&
-        item.target.role_group_id === roleGroupId &&
-        item.target.role_id === roleId &&
-        item.target.billing.type === "never" &&
-        item.unit_price.amount === 0,
-    );
-    if (choice) return choice;
-    if (page.cursor !== null && page.cursor === cursor) {
-      throw new ArkyError("answer_mismatch", "The subscription's price page didn't advance");
-    }
-    cursor = page.cursor;
-  } while (cursor !== null);
-  throw new SubscriptionJoinError("not_free", "This role has no free one-time price in this shop");
+): ClientRoleGroupPrice {
+  const role = group.roles.find((candidate) => candidate.id === roleId);
+  if (!role) {
+    throw new SubscriptionJoinError("not_free", "This role wasn't found in the subscription role group");
+  }
+  const choice = role.prices.find(
+    (price) =>
+      price.billing.type === "never" &&
+      price.amount === 0 &&
+      price.market_id === marketId &&
+      (tier === undefined || price.tier === tier),
+  );
+  if (!choice) {
+    throw new SubscriptionJoinError("not_free", "This role has no free one-time price in this shop");
+  }
+  return choice;
 }
 
 async function place(
@@ -176,7 +158,7 @@ async function place(
           target: { type: "self_subject" },
           quantity: 1,
           choices: [],
-          start: { type: "asap" },
+          start: { type: "on_acceptance" },
           price,
         },
       },
@@ -224,16 +206,12 @@ export async function joinFreeSubscription(
   const roleGroupId = requireId(params.role_group_id, "role group");
   const roleId = requireId(params.role_id, "role");
   const group = await deps.getRoleGroup({ id: roleGroupId }, options);
-  if (group.type.type !== "subscription" || group.type.renewal.type !== "one_time_only") {
+  if (group.renewal.type !== "one_time_only") {
     throw new SubscriptionJoinError("not_free", "This role group isn't a free sign-up in this shop");
   }
-  const role = group.roles.find((candidate) => candidate.id === roleId);
-  if (!role) {
-    throw new SubscriptionJoinError("not_free", "This role wasn't found in the subscription role group");
-  }
-  const choice = await rolePrice(deps, roleGroupId, roleId, params.tier, options);
-  const price: PriceRef = { price_id: choice.id };
   const marketId = await deps.marketId();
+  const choice = rolePrice(group, roleId, marketId, params.tier);
+  const price: PriceRef = { price_id: choice.id };
   const key = deps.pendingKey("free-join", `${roleGroupId}:${roleId}`);
   return withDurableRequestLock(key, label, async () => {
     const saved = readDurableRequest(key, label);

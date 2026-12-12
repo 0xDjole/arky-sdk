@@ -45,7 +45,7 @@ test("platform discovery keeps sorting and opaque continuation without hidden pa
 test("membership permissions use an exact Tenant read while own discovery preserves opaque pages", async (context) => {
   const calls = [];
   const cursor = "memberships:/+==";
-  const membership = { id: "member", tenant_id: tenantId, tenant_key: "contract-tenant", tenant_type: { type: "standard", network_tenant_id: parentTenantId, identity_id: identityId, domains: [], categories: [] }, role_ids: [roleId],
+  const membership = { id: "member", tenant_id: tenantId, tenant_key: "contract-tenant", tenant_type: { type: "standard", network_tenant_id: parentTenantId, identity_id: identityId, domains: [], records: [] }, role_ids: [roleId],
     access: accessOf({ type: "fulfillment", filters: atBranches([locationA]) }), status: { type: "active", identity_id: identityId },
     created_at: 1, updated_at: 1 };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
@@ -205,7 +205,7 @@ test("a role and an API token give orders, payments and identities read-only or 
     { type: "orders", action: "read" },
     { type: "payments", action: "write" },
     { type: "identities", action: "read", filters: [] },
-    { type: "packages" },
+    { type: "subscriptions", action: "write" },
   ];
   const tokenId = "6a1c3e85-7b29-4d04-9f6e-2c8a0d4b6e13";
   const standardTenants = { type: "ids", tenant_ids: [tenantId] };
@@ -249,6 +249,20 @@ test("a submit_forms grant names its mode, Instant or a challenge provider, and 
   ]);
 });
 
+test("a subscription role's product deliveries carry their offset and window, and a repeating one its cadence and count, both ways", async (context) => {
+  const permissions = [
+    { type: "get_product", id: "0c4e8a27-5b16-4d93-9f2a-7e1b3c6d8a40", key: "gift-box", variant_ids: ["6a1f3d58-2c94-4e07-b8d6-1f5a7c3e9b20"], quantity: 1, delivery: { type: "once_per_period", offset: 2, window: 5 }, allocation_weight: 1 },
+    { type: "get_product", id: "3d7b1e95-8a42-4c60-9e1f-2b6d4a8c0e73", key: "milk", variant_ids: ["9e2c4a71-6d38-4b15-a0f7-3c8e1d5b2a96"], quantity: 60, delivery: { type: "repeating_in_period", cadence: { interval: "month", interval_count: 1 }, count: { type: "per_period" }, offset: 0, window: 7 }, allocation_weight: 1 },
+    { type: "get_product", id: "7f5a2c18-4e93-4d06-b1a8-6c2e9f4b7d31", key: "beans", variant_ids: ["2b8e6f14-9c57-4a30-8d2e-5f1a7b3c9e64"], quantity: 2, delivery: { type: "repeating_in_period", cadence: { interval: "week", interval_count: 2 }, count: { type: "per_delivery" }, offset: 1, window: 3 }, allocation_weight: 0 },
+  ];
+  const calls = recordFetch(context, (call) => ({ id: roleId, tenant_id: tenantId, key: call.body.key, permissions: call.body.permissions, created_at: 1, updated_at: 1 }));
+  const admin = createAdmin({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  assert.deepEqual((await admin.tenant.role.create({ tenant_id: tenantId, id: roleId, key: "supply", permissions })).permissions, permissions);
+  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
+    ["POST", `/v1/tenants/${tenantId}/roles`, { id: roleId, key: "supply", permissions }],
+  ]);
+});
+
 test("tenant access helpers follow the Server's tenant-wide and area checks", () => {
   const resourceId = "3c7e1a95-2d48-4b06-8f3a-9e5c1b7d2a40";
   const otherRoleId = "6e2c4a80-1f39-4d75-b6a8-0c9e3d5f7b12";
@@ -287,12 +301,12 @@ test("tenant access helpers follow the Server's tenant-wide and area checks", ()
   const bookkeeping = accessOf(
     { type: "orders", action: "read" },
     { type: "payments", action: "write" },
-    { type: "packages" },
+    { type: "subscriptions", action: "write" },
   );
   assert.equal(tenantAccessReads(bookkeeping, "orders"), true);
   assert.equal(tenantAccessPermits(bookkeeping, "orders"), false);
   assert.equal(tenantAccessPermits(bookkeeping, "payments"), true);
-  assert.equal(tenantAccessPermits(bookkeeping, "packages"), true);
+  assert.equal(tenantAccessPermits(bookkeeping, "subscriptions"), true);
   assert.equal(tenantAccessHolds(bookkeeping, "marketing"), false);
 
   const atSarajevo = [{ type: "booked_at_locations", tenant_location_ids: [locationA] }];
@@ -305,7 +319,7 @@ test("tenant access helpers follow the Server's tenant-wide and area checks", ()
     },
     { type: "collections", action: "write", filters: [{ type: "in_collections", collection_ids: [resourceId] }, { type: "own", key: "doctor" }] },
     { type: "layouts", action: "read" },
-    { type: "identities_deny", filters: [{ type: "in_categories", category_ids: ["1b7d3f95-6c28-4a40-8e13-5f9a2c7e0d64"] }] },
+    { type: "identities_deny", filters: [{ type: "in_records", record_ids: ["1b7d3f95-6c28-4a40-8e13-5f9a2c7e0d64"] }] },
   );
   assert.equal(tenantAccessHolds(nurse, "identities"), true);
   assert.equal(tenantAccessReads(nurse, "identities"), true);
@@ -358,7 +372,7 @@ test("tenant access helpers follow the Server's tenant-wide and area checks", ()
     "receive_bookings",
     "create_identity",
     "network_tenants",
-    "own_categories",
+    "own_records",
     "parent_role_grants",
     "parent_delegates",
     "company_admin",
@@ -425,7 +439,7 @@ test("own workspace discovery retains each Tenant key and access without public 
 
 test("a nonexpiring email invite is explicitly resent and accepted with its current version", async (context) => {
   const status = { type: "invited_email", email: "packer@example.test", language: "en" };
-  const invited = { id: identityId, tenant_id: tenantId, tenant_key: "contract-tenant", tenant_type: { type: "standard", network_tenant_id: parentTenantId, identity_id: identityId, domains: [], categories: [] }, role_ids: [roleId], access: { owner: false, roles: [] }, status, created_at: 1, updated_at: 2 };
+  const invited = { id: identityId, tenant_id: tenantId, tenant_key: "contract-tenant", tenant_type: { type: "standard", network_tenant_id: parentTenantId, identity_id: identityId, domains: [], records: [] }, role_ids: [roleId], access: { owner: false, roles: [] }, status, created_at: 1, updated_at: 2 };
   const accepted = { id: identityId, tenant_id: tenantId, role_ids: [roleId], status: { type: "active", identity_id: identityId }, created_at: 1, updated_at: 3 };
   const membership = { id: identityId, tenant_id: tenantId, role_ids: [roleId], status, created_at: 1, updated_at: 2 };
   const calls = [];

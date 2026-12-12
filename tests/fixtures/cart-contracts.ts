@@ -12,7 +12,7 @@ import type {
   ClientCheckoutAcceptance, ClientCartQuote, ClientQuoteLine, ClientQuoteSubscriptionLine, ClientCartOffer,
   ClientCartOfferLine, ClientSubscriptionStart, SubscriptionSelfSnapshot, QuoteLine, PlaceOfSale,
   AcceptedPrice, SubscriptionSnapshot, RoleBilling, SubscriptionStay, SubscriptionEntitlement,
-  CheckoutSignIn,
+  CheckoutSignIn, ClientPreviewCartLinkParams, ClientAcceptCartLinkParams, GetClientBookingServiceByKeyParams,
 } from "arky-sdk";
 import type { ArkyCartCheckoutParams, ArkyCartStore } from "arky-sdk/client";
 import type * as Public from "arky-sdk/types";
@@ -92,6 +92,8 @@ export type CartContracts = [
   Assert<Equal<Extract<QuoteBlocker, { type: "documents_unavailable" }>, { type: "documents_unavailable"; code: string }>>,
   Assert<Equal<Extract<QuoteBlocker, { type: "fiscal_buyer_tax_id_required" }>, { type: "fiscal_buyer_tax_id_required" }>>,
   Assert<RequiredField<ClientCreateCartParams, "sales_channel_id">>,
+  Assert<RequiredField<ClientCreateCartParams, "market_id">>,
+  Assert<RequiredField<ClientReorderParams, "market_id">>,
   Assert<Missing<ClientUpdateCartParams, "sales_channel_id">>,
   Assert<Missing<ClientCreateCartParams, "package_id">>,
   Assert<Missing<ClientCurrentCartParams, "package_id">>,
@@ -177,6 +179,7 @@ export type CartContracts = [
   Assert<Equal<ClientCartQuote["lines"], ClientQuoteLine[]>>,
   Assert<Equal<Extract<ClientQuoteLine, { type: "subscription" }>["subscription"], SubscriptionSelfSnapshot>>,
   Assert<Equal<ClientQuoteSubscriptionLine["start"], ClientSubscriptionStart>>,
+  Assert<Equal<ClientSubscriptionStart, { type: "on_acceptance" } | { type: "scheduled"; starts_at: EpochMilliseconds } | { type: "switch"; role_grant_id: string } | { type: "amend"; role_grant_id: string; expected_updated_at: EpochMilliseconds }>>,
   Assert<Equal<Exclude<keyof CartQuote, "lines">, Exclude<keyof ClientCartQuote, "lines">>>,
   Assert<Omit<CartQuote, "lines"> extends Omit<ClientCartQuote, "lines"> ? true : false>,
   Assert<Exclude<QuoteLine, { type: "subscription" }> extends Exclude<ClientQuoteLine, { type: "subscription" }> ? true : false>,
@@ -196,4 +199,12 @@ export type CartContracts = [
   Assert<Missing<AdminCart, "acceptFutureDeliveries">>,
   Assert<Missing<AdminCart, "paymentAction" | "order">>,
   Assert<Missing<ClientCart, "current" | "order" | "offers">>,
+  Assert<Equal<Parameters<ClientCart["previewLink"]>[0], ClientPreviewCartLinkParams>>,
+  Assert<Equal<Parameters<ClientCart["acceptLink"]>[0], ClientAcceptCartLinkParams>>,
+  Assert<RequiredField<ClientPreviewCartLinkParams, "sales_channel_id">>,
+  Assert<RequiredField<ClientAcceptCartLinkParams, "sales_channel_id">>,
+  Assert<OptionalField<ClientPreviewCartLinkParams, "market_id">>,
+  Assert<OptionalField<ClientAcceptCartLinkParams, "market_id">>,
+  Assert<Equal<Pick<ClientPreviewCartLinkParams, "sales_channel_id" | "market_id">, Pick<GetClientBookingServiceByKeyParams, "sales_channel_id" | "market_id">>>,
+  Assert<Equal<Pick<ClientAcceptCartLinkParams, "sales_channel_id" | "market_id">, Pick<GetClientBookingServiceByKeyParams, "sales_channel_id" | "market_id">>>,
 ];

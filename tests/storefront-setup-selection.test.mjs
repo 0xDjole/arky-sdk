@@ -195,7 +195,7 @@ test("the setup names the tenant's seller by its legal name and postal address, 
 });
 
 test("a client served on its own domain resolves its tenant by that domain alone, with no session or tenant headers", async (context) => {
-  const resolved = { tenant_id: ids.tenant, network_tenant_id: ids.network, key: "clinic", categories: [], locations: [], sales_channels: [], markets: [] };
+  const resolved = { tenant_id: ids.tenant, network_tenant_id: ids.network, key: "clinic", records: [], locations: [], sales_channels: [], markets: [] };
   const calls = recordFetch(context, () => resolved);
   assert.deepEqual(await resolveClientTenant({ apiUrl, domain: " clinic.example.test " }), resolved);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.body]), [

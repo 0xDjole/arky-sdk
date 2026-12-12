@@ -284,10 +284,10 @@ test("account deletion returns the accepted deleting identity", async (context) 
   installWindow(context);
   const identity = {
     id: loginIdentityId,
-    key: { type: "none" },
+    key: loginIdentityId,
     tenant_id: loginNetworkTenantId,
     addresses: [],
-    categories: [],
+    records: [],
     status: { type: "deleting" },
     channels: [{ type: "email", email: "operator@example.test", language: "en", since: 1, last_used_at: 1 }],
     pin: { type: "set", since: 1 },

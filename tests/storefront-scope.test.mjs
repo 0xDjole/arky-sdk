@@ -10,7 +10,6 @@ import {
   otherStorefrontIdentity,
   recordFetch,
   SessionStorage,
-  signedInMe,
   storefrontIdentity,
   visitorSession,
 } from "./helpers/arky-fixtures.mjs";
@@ -43,9 +42,9 @@ test("storefront initialization requires canonical tenant and sales-channel ids 
 test("requests send no x-arky routing headers, and a caller can't send its own Authorization", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
   const client = createClient({ ...idFactories, apiUrl, sessionStorage: new SessionStorage(storedAnonymous()) });
-  await client.category.get({ tenant_id: ids.tenant, id: ids.picked }, { headers: { Authorization: "Bearer forged" } });
+  await client.content.record.get({ tenant_id: ids.tenant, id: ids.picked }, { headers: { Authorization: "Bearer forged" } });
   const sent = calls[0].headers;
-  assert.equal(calls[0].path, `/v1/client/tenants/${ids.tenant}/categories/${ids.picked}`);
+  assert.equal(calls[0].path, `/v1/client/tenants/${ids.tenant}/records/${ids.picked}`);
   assert.equal(sent.get("authorization"), `Bearer ${tokenA}`);
   assert.equal(sent.get("x-arky-tenant-id"), null);
   assert.equal(sent.get("x-arky-sales-channel-id"), null);
@@ -67,7 +66,7 @@ test("public reads open no session, and concurrent first stateful calls share on
   });
   const storage = new SessionStorage();
   const client = createClient({ ...idFactories, apiUrl, sessionStorage: storage });
-  await client.category.get({ tenant_id: ids.tenant, id: ids.picked });
+  await client.content.record.get({ tenant_id: ids.tenant, id: ids.picked });
   assert.equal(client.hasSession, false);
   const first = client.identity.ensureSession(ids.tenant, { type: "checkout" });
   const second = client.identity.ensureSession(ids.tenant, { type: "checkout" });
@@ -81,7 +80,7 @@ test("public reads open no session, and concurrent first stateful calls share on
 test("server-side rendering allows public reads but needs request-local storage for a session", async (context) => {
   recordFetch(context, () => ({ items: [], cursor: null }));
   const serverClient = createClient({ ...idFactories, apiUrl });
-  await serverClient.category.get({ tenant_id: ids.tenant, id: ids.picked });
+  await serverClient.content.record.get({ tenant_id: ids.tenant, id: ids.picked });
   await assert.rejects(async () => serverClient.identity.ensureSession(ids.tenant, { type: "checkout" }), /request-local sessionStorage adapter/);
   await assert.rejects(async () => serverClient.identity.requestCode({ tenant_id: ids.tenant, channel: { type: "email", email: "a@example.test", language: "bs" } }), /request-local sessionStorage adapter/);
 });
@@ -127,9 +126,9 @@ test("a late 401 for an older token retries with the newer session without repla
       );
       return errorResponse(401, "GENERAL.UNAUTHENTICATED", "Expired");
     }
-    return signedInMe(ids.otherUser, ids.otherSession);
+    return {};
   });
-  await client.identity.getMe({ tenant_id: ids.tenant });
+  await client.getSetup({ tenant_id: ids.tenant });
   assert.deepEqual(calls.map((call) => call.headers.get("authorization")), [`Bearer ${tokenA}`, `Bearer ${tokenB}`]);
   assert.equal(client.session.id, ids.otherSession);
 });
@@ -139,7 +138,7 @@ test("a first cart read and a me read open no anonymous session", async (context
     throw new Error("No request without a session");
   });
   const client = createClient({ ...idFactories, apiUrl, sessionStorage: new SessionStorage() });
-  assert.equal(await client.identity.getMe({ tenant_id: ids.tenant }), null);
-  assert.equal(await client.commerce.cart.getCurrent({ tenant_id: ids.tenant, sales_channel_id: ids.channel, market_id: ids.market, buyer: { type: "identity" }, package_id: ids.package }), null);
+  assert.equal(await client.identity.getMe(), null);
+  assert.equal(await client.commerce.cart.getCurrent({ tenant_id: ids.tenant, sales_channel_id: ids.channel, market_id: ids.market, buyer: { type: "identity" } }), null);
   assert.equal(calls.length, 0);
 });

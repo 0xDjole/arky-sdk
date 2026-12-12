@@ -85,6 +85,8 @@ export type OrderDiscoveryContracts = [
   Assert<Equal<{ tenant_id: string; ids: string[]; limit: number } extends FindOrdersParams ? true : false, false>>,
   Assert<Missing<ClientFindOrdersParams, "ids">>,
   Assert<Missing<ClientFindOrdersParams, "identity_id" | "subscription_id" | "package_member_id" | "package_member_ids">>,
+  Assert<Missing<ClientFindOrdersParams, "sales_channel_id">>,
+  Assert<Equal<ClientFindOrdersParams["role_grant_ids"], string[] | undefined>>,
   Assert<Equal<NonNullable<Parameters<ClientOrders["find"]>[0]>, ClientFindOrdersParams>>,
 ];
 

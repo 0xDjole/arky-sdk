@@ -7,7 +7,7 @@ import { MutationObserver, QueryClient, useQueryClient } from "@tanstack/react-q
 import { ARKY_METHOD_TYPES, ARKY_METHODS_WITHOUT_PARAMS, createArkyReact } from "../dist/react.js";
 import { createAdmin } from "../dist/admin.js";
 import { createClient, initialize } from "../dist/client.js";
-import { apiUrl, clientIdentity, factoryOrderToken, fixedIdFactories, ids, recordFetch, signedInMe, signedInStorage, userRecord, visitorStorage } from "./helpers/arky-fixtures.mjs";
+import { apiUrl, clientIdentity, factoryOrderToken, fixedIdFactories, ids, recordFetch, signedInStorage, signedInUser, userRecord, visitorStorage } from "./helpers/arky-fixtures.mjs";
 
 const reviewedWriteVerbs = new Set([
   "accept", "activate", "add", "allocate", "allow", "answer", "archive", "assign", "attach", "attend", "batch", "block", "call", "cancel", "change",
@@ -347,20 +347,20 @@ test("the walk never runs a getter and mirrors only methods and groups", () => {
   });
 });
 
-test("a person signed in at the Network tenant reads and deletes their own record with explicit tenant_id and no-param reads, and their delegate calls get hooks", async (context) => {
-  const me = signedInMe(ids.member, ids.session);
+test("a person signed in at the Network tenant reads and deletes their own record with no-param reads, and their delegate calls get hooks", async (context) => {
+  const me = signedInUser(ids.member);
   const deleting = { ...userRecord(ids.member), status: { type: "deleting" }, updated_at: 1_700_000_000_001 };
   const calls = recordFetch(context, (call) => (call.method === "DELETE" ? deleting : me));
   const queryClient = new QueryClient();
   const { hooks: portal } = hooksFor(networkClient(signedInStorage(ids.member, ids.session)), queryClient);
   assert.deepEqual(portal.identity.getMyTenants.key(), ["arky", "identity", "getMyTenants", undefined]);
-  assert.deepEqual(portal.identity.getMe.key({ tenant_id: ids.network }), ["arky", "identity", "getMe", { tenant_id: ids.network }]);
-  assert.deepEqual(await queryClient.fetchQuery(portal.identity.getMe.query({ tenant_id: ids.network })), me);
+  assert.deepEqual(portal.identity.getMe.key(), ["arky", "identity", "getMe", undefined]);
+  assert.deepEqual(await queryClient.fetchQuery(portal.identity.getMe.query()), me);
   assert.deepEqual(Object.keys(portal.delegates.find).sort(), ["key", "query"]);
   assert.deepEqual(Object.keys(portal.delegates.createIdentity).sort(), ["mutation"]);
   assert.deepEqual(await new MutationObserver(queryClient, portal.identity.deleteMe.mutation()).mutate(), deleting);
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [
-    ["GET", `/v1/client/tenants/${ids.network}/identities/me`],
+    ["GET", "/v1/identities/me"],
     ["DELETE", "/v1/identities/me"],
   ]);
   assert.equal(calls[0].headers.has("x-arky-tenant-id"), false);

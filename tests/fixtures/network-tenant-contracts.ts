@@ -1,6 +1,5 @@
 import type { createAdmin, createClient, initialize } from "arky-sdk";
 import type {
-  AllStandardTenantsIdentityRoles,
   ApiToken,
   ApiTokenExpiry,
   ApiTokenStandardTenants,
@@ -8,7 +7,7 @@ import type {
   CalendarDate,
   CalendarMonth,
   CarriedSignIn,
-  CategoryAssignment,
+  RecordAssignment,
   ClientNetworkTenant,
   ClientOptions,
   ClientTarget,
@@ -31,7 +30,6 @@ import type {
   GetStandardTenantsUsageParams,
   Identity,
   IdentityBooking,
-  ListedAllStandardTenantsIdentityRoles,
   MonthFeatureType,
   NetworkTenantDomain,
   NetworkTenantDomainStatus,
@@ -102,7 +100,7 @@ export type NetworkTenantContracts = [
           identity_id: string;
           status: StandardTenantStatus;
           domains: TenantDomain[];
-          categories: CategoryAssignment[];
+          records: RecordAssignment[];
           seller: TenantSellerState;
           invoicing: TenantInvoicing;
           fulfillment: TenantFulfillmentRouting;
@@ -169,9 +167,9 @@ export type NetworkTenantContracts = [
   Assert<Equal<Parameters<Admin["tenant"]["defaultRoleGrant"]["create"]>[0], CreateDefaultRoleGrantParams>>,
   Assert<Equal<Parameters<Admin["tenant"]["domains"]["setSubdomains"]>[0], SetDomainSubdomainsParams>>,
   Assert<Equal<SetDomainSubdomainsParams["subdomains"], StandardSubdomains>>,
-  Assert<Equal<Exclude<keyof StandardTenant, keyof Tenant>, "owner_email" | "city" | "counts" | "usage" | "plan_member">>,
+  Assert<Equal<Exclude<keyof StandardTenant, keyof Tenant>, "owner_email" | "city" | "counts" | "usage" | "plan_grant">>,
   Assert<Equal<StandardTenant["usage"], StandardTenantUsage>>,
-  Assert<Equal<StandardTenant["plan_member"], TenantPlan | null>>,
+  Assert<Equal<StandardTenant["plan_grant"], TenantPlan | null>>,
   Assert<
     Equal<
       StandardTenantUsage,
@@ -196,7 +194,7 @@ export type NetworkTenantContracts = [
   Assert<Equal<StandardTenantUsageField, Exclude<keyof StandardTenantUsage, "month">>>,
   Assert<Equal<StandardTenant["city"], string | null>>,
   Assert<Equal<StandardTenantCounts, { members: number; users: number }>>,
-  Assert<Equal<keyof Admin["tenant"]["standardTenants"], "find" | "search" | "get" | "getUsage" | "identityRoles">>,
+  Assert<Equal<keyof Admin["tenant"]["standardTenants"], "find" | "search" | "get" | "getUsage">>,
   Assert<Equal<keyof GetStandardTenantParams, "tenant_id" | "standard_tenant_id" | "month">>,
   Assert<Equal<keyof FindStandardTenantsParams, "tenant_id" | "month" | "limit" | "cursor">>,
   Assert<Equal<Awaited<ReturnType<Admin["tenant"]["standardTenants"]["get"]>>, StandardTenant>>,
@@ -236,10 +234,6 @@ export type NetworkTenantContracts = [
     >
   >,
   Assert<Equal<UsageByLogin, { own: number; parent: number }>>,
-  Assert<Equal<keyof Admin["tenant"]["standardTenants"]["identityRoles"], "find" | "invite" | "updateRoles" | "changeStatus" | "delete" | "getOwn" | "acceptInvite">>,
-  Assert<Equal<Awaited<ReturnType<Admin["tenant"]["standardTenants"]["identityRoles"]["find"]>>["items"][number], ListedAllStandardTenantsIdentityRoles>>,
-  Assert<Equal<Awaited<ReturnType<Admin["tenant"]["standardTenants"]["identityRoles"]["getOwn"]>>, AllStandardTenantsIdentityRoles | null>>,
-  Assert<Equal<keyof AllStandardTenantsIdentityRoles, "id" | "network_tenant_id" | "role_ids" | "status" | "created_at" | "updated_at">>,
   Assert<Equal<TenantPlan, { role_grant_id: string; role_id: string; end: When; features: PlanFeatures }>>,
   Assert<Equal<Awaited<ReturnType<Admin["tenant"]["plan"]["get"]>>, TenantPlan | null>>,
   Assert<Equal<Awaited<ReturnType<Admin["tenant"]["usage"]["get"]>>, TenantUsageSummary>>,
@@ -272,6 +266,7 @@ export type NetworkTenantContracts = [
   Assert<Missing<Admin["platform"], "administrator" | "networkProviderEvent" | "networkSmsPost" | "stripeBillingEvent" | "tenantPlanCharge" | "resendEvent">>,
   Assert<Equal<keyof ProviderEvent, "id" | "tenant_id" | "provider_event_id" | "type" | "status" | "created_at" | "updated_at">>,
   Assert<Equal<Extract<ProviderEventType, { type: `network_${string}` | "stripe_billing" }>, never>>,
+  Assert<Equal<Extract<ProviderEventType, { type: "instagram" }>, never>>,
   Assert<Equal<Extract<ProviderEventType, { type: "twilio_sms" }>, { type: "twilio_sms"; provider_id: string; outgoing_message_id: string; event: TwilioSmsEvent }>>,
   Assert<Equal<Extract<ProviderEventType, { type: "viber" }>["outgoing_message_id"], string>>,
   Assert<Equal<Extract<ProviderEventType, { type: "whats_app" }>["outgoing_message_id"], string>>,
@@ -279,12 +274,12 @@ export type NetworkTenantContracts = [
   Assert<Equal<Extract<ProviderEventType, { type: "whats_app_received" }>, { type: "whats_app_received"; provider_id: string; message: { message_id: string; from: string; to: string; text: string; received_at: EpochMilliseconds } }>>,
   Assert<Equal<TwilioSmsEvent, { type: "sent"; message_sid: string } | { type: "delivered"; message_sid: string } | { type: "failed"; message_sid: string; code: string }>>,
   Assert<Equal<Extract<OutgoingMessageType, { type: `network_${string}` }>, never>>,
-  Assert<Equal<keyof Client["network"], "get" | "tenants" | "bookingResources" | "bookingServices" | "categories">>,
+  Assert<Equal<keyof Client["network"], "get" | "tenants" | "bookingResources" | "bookingServices">>,
   Assert<Equal<Awaited<ReturnType<Client["network"]["get"]>>, ClientNetworkTenant>>,
   Assert<Equal<Parameters<Client["network"]["tenants"]["findByIds"]>[0], FindClientNetworkTenantsByIdsParams>>,
   Assert<Equal<FindClientNetworkTenantsByIdsParams, { network_tenant_id: string; ids: string[] }>>,
   Assert<Equal<Awaited<ReturnType<Client["network"]["tenants"]["findByIds"]>>, PaginatedResponse<ClientNetworkTenant>>>,
-  Assert<Equal<keyof SearchClientNetworkTenantsParams, "network_tenant_id" | "query" | "city" | "category_ids" | "limit" | "cursor">>,
+  Assert<Equal<keyof SearchClientNetworkTenantsParams, "network_tenant_id" | "query" | "city" | "record_ids" | "limit" | "cursor">>,
   Assert<Equal<ClientNetworkTenant["network_tenant_id"], string | null>>,
   Assert<Missing<ClientNetworkTenant, "network_id">>,
   Assert<Missing<Client["network"], "products">>,

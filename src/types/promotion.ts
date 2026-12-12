@@ -9,7 +9,7 @@ export type PromotionTarget =
   | { type: "role_groups"; role_group_ids: string[] }
   | { type: "roles"; role_ids: string[] }
   | { type: "price_tiers"; tiers: string[] }
-  | { type: "categories"; category_ids: string[] }
+  | { type: "records"; record_ids: string[] }
   | { type: "all_eligible_items" };
 
 export interface PromotionBuyRequirement {

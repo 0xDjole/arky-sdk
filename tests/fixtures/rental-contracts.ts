@@ -29,6 +29,7 @@ import type {
   RentalReturnState,
   RentalStatus,
   RentalTerms,
+  When,
 } from "arky-sdk";
 import type { Field, UserRental as PublicUserRental, Rental as PublicRental, RentalDetail as PublicDetail } from "arky-sdk/types";
 
@@ -48,7 +49,7 @@ type BuyerWithdrawn = Extract<UserRentalStatus, { type: "withdrawn" }>;
 export type RentalContract = [
   Assert<Equal<Rental, PublicRental>>,
   Assert<Equal<RentalDetail, PublicDetail>>,
-  Assert<Equal<keyof Rental, "id" | "tenant_id" | "role_grant_id" | "terms_id" | "entitlement_id" | "status" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof Rental, "id" | "tenant_id" | "role_grant_id" | "terms_id" | "variant_id" | "status" | "created_at" | "updated_at">>,
   Assert<Equal<Extract<RentalReturnState, { type: "missing" }>, { type: "missing" }>>,
   Assert<Equal<keyof FindRentalsParams, "tenant_id" | "ids" | "role_grant_ids" | "company_id" | "company_location_id" | "status" | "sort_field" | "sort_direction" | "limit" | "cursor">>,
   Assert<Equal<FindRentalsParams["role_grant_ids"], string[] | undefined>>,
@@ -71,11 +72,11 @@ export type RentalContract = [
   Assert<Equal<Withdrawn["withdrawn_at"], EpochMilliseconds>>,
   Assert<Equal<FindRentalsParams["status"], "waiting" | "active" | "ending" | "closed" | "withdrawn" | undefined>>,
   Assert<Equal<keyof EndingManual, "type" | "requested_at" | "reason" | "return_due">>,
-  Assert<Equal<EndingManual["return_due"], EpochMilliseconds | null>>,
+  Assert<Equal<EndingManual["return_due"], When>>,
   Assert<Missing<EndingManual, "actor">>,
-  Assert<Equal<keyof EndingArky, "type" | "requested_at" | "cause" | "return_due">>,
+  Assert<Equal<keyof EndingArky, "type" | "requested_at" | "cause">>,
   Assert<Equal<EndingArky["cause"], RentalEndCause>>,
-  Assert<Equal<RentalEndCause, { type: "subscription_changed" } | { type: "purchase_cancelled" } | { type: "subscription_ended" }>>,
+  Assert<Equal<RentalEndCause, { type: "role_changed" } | { type: "purchase_cancelled" } | { type: "subscription_ended" }>>,
   Assert<Equal<keyof RentalTerms, "product_id" | "variant_id" | "quantity" | "inventory_item_id" | "product_key" | "variant_sku">>,
   Assert<Equal<keyof RentalDetail, "rental" | "terms" | "product" | "units">>,
   Assert<Equal<RentalDetail["product"], ProductReference | null>>,
@@ -84,7 +85,8 @@ export type RentalContract = [
   Assert<Equal<Action<"request_replacement">["replacement"], RentalIssueReplacement>>,
   Assert<Equal<Action<"request_replacement">["method"], RentalReplacementMethod>>,
   Assert<Equal<RentalReplacementMethod, { type: "delivery"; destination: PostalAddress } | { type: "pickup" }>>,
-  Assert<RequiredField<Action<"end">, "return_due_at">>,
+  Assert<RequiredField<Action<"end">, "return_due">>,
+  Assert<Equal<Action<"end">["return_due"], When>>,
   Assert<Equal<keyof Action<"close">, "type">>,
   Assert<Equal<keyof Action<"resume">, "type">>,
   Assert<Equal<keyof RentalApi, "find" | "get" | "execute">>,
@@ -119,7 +121,7 @@ export type RentalWorkContract = [
   Assert<Equal<FindInventoryUnitsParams["rental_id"], string | undefined>>,
 ];
 
-const ending: RentalCommand = { type: "end", reason: "User ended the agreement", return_due_at: null };
+const ending: RentalCommand = { type: "end", reason: "User ended the agreement", return_due: { type: "never" } };
 const replacement: RentalCommand = {
   type: "request_replacement",
   fulfillment_job_id: "7f3c1a85-4e29-4b60-a1d7-9c2e5b8f0a36",

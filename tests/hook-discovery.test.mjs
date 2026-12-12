@@ -82,12 +82,12 @@ test("the webhook event list carries the ten subscription events and role_group 
   for (const added of ["refund.created", "refund.failed", "fulfillment.dispatched", "order_booking_item.attended", "product_variant.created", "inventory_level.updated", "promotion.created", "company_location.created"]) {
     assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(added), added);
   }
-  for (const retired of ["order.refunded", "fulfillment.sent", "order_booking_item.completed", "package.created", "package_item_price.deleted", "package_member.renewed", "tenant.created", "member.updated"]) {
+  for (const retired of ["order.refunded", "fulfillment.sent", "order_booking_item.completed", "package.created", "package_item_price.deleted", "package_member.renewed", "tenant.created", "member.updated", "category.created", "category.updated", "category.deleted"]) {
     assert.equal(WEBHOOK_UNIT_EVENT_TYPES.includes(retired), false, retired);
   }
 });
 
-test("the webhook event list carries the conversation, role_group, price, and booking offering events in the Server's order", () => {
+test("the webhook event list carries the conversation, role_group, role, price, and booking offering events in the Server's order", () => {
   const added = [
     "conversation.created", "conversation.updated", "conversation_message.created",
     "role_group.created", "role_group.updated", "role_group.deleted",
@@ -101,7 +101,8 @@ test("the webhook event list carries the conversation, role_group, price, and bo
     const start = WEBHOOK_UNIT_EVENT_TYPES.indexOf(anchor) + 1;
     assert.deepEqual(WEBHOOK_UNIT_EVENT_TYPES.slice(start, start + events.length), events, anchor);
   };
-  after("product_variant.deleted", added.slice(3, 9));
+  after("product_variant.deleted", added.slice(6, 9));
+  after("tenant.updated", [...added.slice(3, 6), "role.created", "role.updated", "role.deleted"]);
   after("booking_service.deleted", added.slice(9, 12));
   assert.equal(WEBHOOK_UNIT_EVENT_TYPES.filter((event) => event === "role_group.created").length, 1);
   for (const filtered of ["form_submission.created", "form_submission.stage_changed", "form_submission.deleted", "collection.created", "entry.updated"]) {

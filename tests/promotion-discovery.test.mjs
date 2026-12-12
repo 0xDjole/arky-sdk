@@ -54,9 +54,9 @@ test("promotion discovery keeps scoped filters, the opaque continuation and exac
   assert.deepEqual(policyQuery, { tenant_id: tenant, key: policy.key, status: "active", limit: 20 });
 });
 
-test("a promotion is created under the app-picked id and may target whole categories on a schedule", async (context) => {
+test("a promotion is created under the app-picked id and may target whole records on a schedule", async (context) => {
   const calls = recordFetch(context, () => ({ id }));
-  const effect = { type: "item_percentage", id: "effect", target: { type: "categories", category_ids: ["kitchen", "garden"] }, basis_points: 1000 };
+  const effect = { type: "item_percentage", id: "effect", target: { type: "records", record_ids: ["kitchen", "garden"] }, basis_points: 1000 };
   const create = {
     id,
     key: "warm-drinks",
@@ -94,7 +94,7 @@ test("a promotion is created under the app-picked id and may target whole catego
 test("an item quantity condition sends its target and both bounds, with an open maximum as null", async (context) => {
   const calls = recordFetch(context, () => ({ id }));
   const bounded = { type: "item_quantity", target: { type: "products", product_ids: [codeId] }, min_quantity: 2, max_quantity: 5 };
-  const open = { type: "item_quantity", target: { type: "categories", category_ids: ["kitchen"] }, min_quantity: 3, max_quantity: null };
+  const open = { type: "item_quantity", target: { type: "records", record_ids: ["kitchen"] }, min_quantity: 3, max_quantity: null };
   const create = {
     id,
     key: "bulk-coffee",
@@ -112,7 +112,7 @@ test("an item quantity condition sends its target and both bounds, with an open 
   await commerce().promotion.create({ tenant_id: tenant, ...create });
   assert.equal(calls.length, 1);
   assert.deepEqual(calls[0].body, create);
-  assert.deepEqual(calls[0].body.conditions[1], { type: "item_quantity", target: { type: "categories", category_ids: ["kitchen"] }, min_quantity: 3, max_quantity: null });
+  assert.deepEqual(calls[0].body.conditions[1], { type: "item_quantity", target: { type: "records", record_ids: ["kitchen"] }, min_quantity: 3, max_quantity: null });
 });
 
 test("a promotion code is created under the app-picked id and edited by version", async (context) => {

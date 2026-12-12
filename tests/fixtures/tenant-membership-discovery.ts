@@ -53,6 +53,10 @@ import type {
   UpdateTenantRoleParams,
   BookingResource,
   BookingResourceType,
+  Days,
+  EntitlementDelivery,
+  EntitlementDeliveryCount,
+  RecurringCadence,
 } from "arky-sdk";
 import type { createAdmin } from "arky-sdk/admin";
 import type { EpochMilliseconds } from "arky-sdk";
@@ -94,8 +98,8 @@ export type MembershipDiscoveryContracts = [
   Assert<Equal<ListedTenantIdentityRoles["user"], ListedIdentity | null>>,
   Assert<Equal<keyof ListedTenantIdentityRoles, "user" | "identity_roles">>,
   Assert<Equal<ListedTenantIdentityRoles["identity_roles"], TenantIdentityRoles>>,
-  Assert<Equal<keyof ListedIdentity, "id" | "email" | "number" | "categories">>,
-  Assert<Equal<keyof IdentityProfile, "identity_id" | "categories">>,
+  Assert<Equal<keyof ListedIdentity, "id" | "email" | "number" | "records">>,
+  Assert<Equal<keyof IdentityProfile, "identity_id" | "records">>,
   Assert<Equal<Parameters<Admin["tenant"]["identityRoles"]["findDirectory"]>[0], FindTenantIdentityDirectoryParams>>,
   Assert<Equal<ReturnType<Admin["tenant"]["identityRoles"]["findDirectory"]>, Promise<PaginatedResponse<IdentityProfile>>>>,
   Assert<Equal<Awaited<ReturnType<Admin["tenant"]["identityRoles"]["find"]>>["items"][number], ListedTenantIdentityRoles>>,
@@ -127,7 +131,7 @@ export type MembershipDiscoveryContracts = [
     | "admin" | "settings" | "audit_logs" | "network_tenants" | "create_tenant"
     | "standard_tenants" | "standard_tenant_role_grants" | "verification_activity" | "usage_billing"
     | "parent_identities" | "parent_role_grants" | "parent_delegates"
-    | "sign_in_phone" | "sign_in_email" | "own_categories" | "create_identity"
+    | "sign_in_phone" | "sign_in_email" | "own_records" | "create_identity"
     | "identity_recovery" | "identities" | "identities_deny" | "role_grants" | "delegates"
     | "collections" | "create_records" | "support" | "conversations" | "start_conversations"
     | "calls" | "email" | "transcription" | "bookings" | "booking_resources" | "booking_services"
@@ -138,6 +142,9 @@ export type MembershipDiscoveryContracts = [
     | "company_payment_methods" | "company_place_orders" | "company_join_subscriptions" | "company_digital_products"
     | "company_orders" | "company_subscriptions" | "company_bookings">>,
   Assert<Equal<Extract<RolePermission, { type: "company_orders" }>, { type: "company_orders"; scope: CompanyRecordScope }>>,
+  Assert<Equal<Extract<RolePermission, { type: "get_product" }>["delivery"], EntitlementDelivery>>,
+  Assert<Equal<EntitlementDelivery, { type: "none" } | { type: "once_per_period"; offset: Days; window: Days } | { type: "repeating_in_period"; cadence: RecurringCadence; count: EntitlementDeliveryCount; offset: Days; window: Days }>>,
+  Assert<Equal<EntitlementDeliveryCount, { type: "per_period" } | { type: "per_delivery" }>>,
   Assert<Equal<Extract<RolePermission, { type: "create_records" | "start_conversations" }>, { type: "create_records"; mode: CreateRecordMode; filters: PermissionCollectionFilter[] } | { type: "start_conversations"; filters: PermissionStartConversationFilter[] }>>,
   Assert<Equal<CreateRecordMode, { type: "instant" } | { type: "challenge"; provider_id: string }>>,
   Assert<Equal<CreateRecordModeTypeName, "instant" | "challenge">>,
@@ -168,15 +175,15 @@ export type MembershipDiscoveryContracts = [
   Assert<Missing<Extract<RolePermission, { type: "calls" | "identities_deny" }>, "action">>,
   Assert<RequiredField<Extract<RolePermission, { type: "orders" }>, "action">>,
   Assert<Missing<Extract<RolePermission, { type: "subscriptions" | "marketing" | "admin" | "support" | "email" | "analytics" | "transcription" }>, "filters">>,
-  Assert<Equal<PermissionIdentityFilter, { type: "ids"; identity_ids: string[] } | { type: "with_roles"; role_ids: string[] } | { type: "booked_on_resources"; booking_resource_ids: string[] } | { type: "booked_on_services"; booking_service_ids: string[] } | { type: "booked_on_service_keys"; keys: string[] } | { type: "booked_at_locations"; tenant_location_ids: string[] } | { type: "in_companies"; company_ids: string[] } | { type: "in_categories"; category_ids: string[] } | { type: "in_category_keys"; keys: string[] } | { type: "own" }>>,
+  Assert<Equal<PermissionIdentityFilter, { type: "ids"; identity_ids: string[] } | { type: "with_roles"; role_ids: string[] } | { type: "booked_on_resources"; booking_resource_ids: string[] } | { type: "booked_on_services"; booking_service_ids: string[] } | { type: "booked_on_service_keys"; keys: string[] } | { type: "booked_at_locations"; tenant_location_ids: string[] } | { type: "in_companies"; company_ids: string[] } | { type: "in_records"; record_ids: string[] } | { type: "own" }>>,
   Assert<Equal<PermissionFilterOperation, "equals" | "greater_than" | "greater_than_or_equal" | "less_than" | "less_than_or_equal">>,
-  Assert<Equal<Extract<PermissionRefusalCode, "PERMISSION.DENY_EMPTY" | "PERMISSION.KEY_WITHOUT_COLLECTION" | "PERMISSION.TOO_MANY" | "PERMISSION.NAMES_RECORD">, "PERMISSION.DENY_EMPTY" | "PERMISSION.KEY_WITHOUT_COLLECTION" | "PERMISSION.TOO_MANY" | "PERMISSION.NAMES_RECORD">>,
+  Assert<Equal<Extract<PermissionRefusalCode, "PERMISSION.DENY_EMPTY" | "PERMISSION.KEY_WITHOUT_COLLECTION" | "PERMISSION.TOO_MANY">, "PERMISSION.DENY_EMPTY" | "PERMISSION.KEY_WITHOUT_COLLECTION" | "PERMISSION.TOO_MANY">>,
   Assert<Equal<PermissionBookingFilter, { type: "on_resources"; booking_resource_ids: string[] } | { type: "at_locations"; tenant_location_ids: string[] } | { type: "own" }>>,
   Assert<Equal<PermissionBookingResourceFilter, { type: "ids"; booking_resource_ids: string[] } | { type: "at_locations"; tenant_location_ids: string[] } | { type: "own" }>>,
   Assert<Equal<TenantRole["permissions"], RolePermission[]>>,
   Assert<Equal<CreateTenantRoleParams["permissions"], RolePermission[]>>,
   Assert<Equal<UpdateTenantRoleParams["permissions"], RolePermission[]>>,
-  Assert<Equal<keyof UpdateTenantRoleParams, "tenant_id" | "id" | "expected_updated_at" | "role_group_position" | "key" | "fields" | "permissions">>,
+  Assert<Equal<keyof UpdateTenantRoleParams, "tenant_id" | "id" | "expected_updated_at" | "role_group_id" | "role_group_position" | "key" | "fields" | "permissions">>,
   Assert<Equal<keyof TenantRole, "id" | "tenant_id" | "role_group_id" | "role_group_position" | "key" | "fields" | "permissions" | "created_at" | "updated_at">>,
   Assert<Equal<keyof Admin["tenant"]["parentRole"], "find">>,
   Assert<Equal<Parameters<Admin["tenant"]["parentRole"]["find"]>[0], FindParentRolesParams>>,

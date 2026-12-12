@@ -31,11 +31,8 @@ import type {
   ClientCreateMediaParams,
   ClientRecord,
   ClientRecordFileLinkParams,
-  ClientFindCategoryChildrenParams,
   ClientFindMediaParams,
   ClientFindRecordsParams,
-  ClientGetCategoryByKeyParams,
-  ClientGetCategoryParams,
   ClientGetCollectionByKeyParams,
   ClientGetCollectionParams,
   ClientGetRecordByKeyParams,
@@ -77,9 +74,7 @@ import type {
 } from "../types/order";
 import type {
   FindClientCatalogItemsParams,
-  FindClientPricesParams,
   GetClientCatalogAccessParams,
-  GetClientCatalogItemByParentParams,
 } from "../types/price";
 import type {
   FindClientRoleGroupsParams,
@@ -88,16 +83,19 @@ import type {
 } from "../types/roleGroup";
 import type {
   ClientCancelSubscriptionParams,
+  ClientChangeSubscriptionTermsParams,
   ClientFindSubscriptionHistoryParams,
   ClientFindSubscriptionsParams,
   ClientGetSubscriptionDeliveryOptionsParams,
   ClientGetSubscriptionParams,
+  ClientGetSubscriptionTermsParams,
   ClientPauseSubscriptionParams,
-  ClientScheduleSubscriptionEndParams,
+  ClientReviewSwitchSubscriptionParams,
   ClientSelectSubscriptionPaymentMethodParams,
   ClientSkipNextSubscriptionRenewalParams,
   ClientSubscriptionActionParams,
   ClientSwitchSubscriptionParams,
+  ClientWithdrawSubscriptionTermsParams,
   JoinFreeSubscriptionParams,
   JoinNewsletterParams,
 } from "../types/subscription";
@@ -111,9 +109,13 @@ import type {
 import type {
   DownloadLibraryAssetParams,
   FindClientBookingOfferingsByIdsParams,
+  FindClientBookingOfferingsParams,
   FindClientBookingResourcesByIdsParams,
   FindClientBookingResourcesParams,
+  FindClientBookingServicesByIdsParams,
   FindClientProductsByIdsParams,
+  FindClientProductVariantsByIdsParams,
+  FindClientProductVariantsParams,
   FindLibraryAssetsParams,
   FindLibraryParams,
   GetClientAvailabilityParams,
@@ -123,6 +125,7 @@ import type {
   GetClientBookingServiceParams,
   GetClientProductByKeyParams,
   GetClientProductParams,
+  GetClientProductVariantByIdParams,
   GetClientProductVariantParams,
   GetLibraryProductParams,
 } from "../types/product";
@@ -153,7 +156,7 @@ import type {
 import type { TrackActionParams } from "../types/action";
 import type { SendPageViewParams } from "../types/pageView";
 import type { FindClientLocationsParams, FindClientMarketsParams, ClientGetLocationParams, ClientGetMarketByKeyParams, ClientGetMarketParams } from "../types/client";
-import type { GetOwnIdentityFileParams, OwnChannelParams, RemoveOwnChannelParams, UpdateIdentityMeParams, VerifyOwnChannelParams } from "../types/user";
+import type { OwnChannelParams } from "../types/user";
 import { cartScopeKey } from "../services/cartSelection";
 import { createBookingCalendar, type BookingCalendar } from "./bookingCalendar";
 import { createCartStore, type CartScope, type CartStore, type CartStoreContext } from "./cart";
@@ -470,10 +473,8 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
       enterPin: (params: Omit<EnterClientSignInPinParams, "tenant_id">) =>
         client.identity.enterPin({ tenant_id: tenantId, ...params }),
       requestChannelCode: client.identity.requestChannelCode,
-      verifyChannel: (params: VerifyOwnChannelParams, options?: RequestOptions) =>
-        client.identity.verifyChannel({ tenant_id: tenantId, ...params }, options),
-      removeChannel: (params: RemoveOwnChannelParams, options?: RequestOptions) =>
-        client.identity.removeChannel({ tenant_id: tenantId, ...params }, options),
+      verifyChannel: client.identity.verifyChannel,
+      removeChannel: client.identity.removeChannel,
       get visitorToken() {
         return client.identity.visitorToken;
       },
@@ -481,12 +482,11 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
       logout: client.identity.logout,
       changePin: client.identity.changePin,
       deleteMe: client.identity.deleteMe,
-      getMe: (options?: RequestOptions) => client.identity.getMe({ tenant_id: tenantId }, options),
-      updateMe: (params: UpdateIdentityMeParams, options?: RequestOptions) =>
-        client.identity.updateMe({ tenant_id: tenantId, ...params }, options),
+      getMe: client.identity.getMe,
+      updateMe: client.identity.updateMe,
       getMyTenants: client.identity.getMyTenants,
-      getFile: (params: GetOwnIdentityFileParams, options?: RequestOptions) =>
-        client.identity.getFile({ tenant_id: tenantId, ...params }, options),
+      getFile: client.identity.getFile,
+      exportMe: client.identity.exportMe,
       resubscribe: (params: OwnChannelParams, options?: RequestOptions) =>
         client.identity.resubscribe({ tenant_id: tenantId, ...params }, options),
       unsubscribe: (params: OwnChannelParams, options?: RequestOptions) =>
@@ -563,23 +563,6 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
       ): Promise<PaginatedResponse<LoadedContent<ClientRecord>>> =>
         client.content.loadRecords({ ...params, tenant_id: tenantId, locale: options?.locale ?? locale.get() }, options),
     },
-    category: {
-      get: (params: WithoutTenant<ClientGetCategoryParams>, options?: RequestOptions) => {
-        const language = params.language ?? options?.locale ?? (locale.get() || undefined);
-        return client.category.get(
-          {
-            ...params,
-            tenant_id: tenantId,
-            ...(language !== undefined ? { language } : {}),
-          } as ClientGetCategoryParams,
-          options,
-        );
-      },
-      getByKey: (params: WithoutTenant<ClientGetCategoryByKeyParams>, options?: RequestOptions) =>
-        client.category.getByKey({ tenant_id: tenantId, ...params }, options),
-      findChildren: (params: WithoutTenant<ClientFindCategoryChildrenParams>, options?: RequestOptions) =>
-        client.category.findChildren({ tenant_id: tenantId, ...params }, options),
-    },
     commerce: {
       roleGroup: {
         find: (params: WithoutCommerceScope<FindClientRoleGroupsParams> = {}, options?: RequestOptions) =>
@@ -609,19 +592,6 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
             commerceContext<WithoutCommerceScope<FindClientCatalogItemsParams>, FindClientCatalogItemsParams>(params),
             options,
           ),
-        getItemByParent: (
-          params: WithoutCommerceScope<GetClientCatalogItemByParentParams>,
-          options?: RequestOptions,
-        ) =>
-          client.commerce.catalog.getItemByParent(
-            commerceContext<WithoutCommerceScope<GetClientCatalogItemByParentParams>, GetClientCatalogItemByParentParams>(params),
-            options,
-          ),
-        findPrices: (params: WithoutCommerceScope<FindClientPricesParams>, options?: RequestOptions) =>
-          client.commerce.catalog.findPrices(
-            commerceContext<WithoutCommerceScope<FindClientPricesParams>, FindClientPricesParams>(params),
-            options,
-          ),
       },
       product: {
         get: (params: WithoutCommerceScope<GetClientProductParams>, options?: RequestOptions) =>
@@ -632,10 +602,21 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
           client.commerce.product.findByIds(commerceContext<WithoutCommerceScope<FindClientProductsByIdsParams>, FindClientProductsByIdsParams>(params), options),
       },
       productVariant: {
+        find: (params: WithoutCommerceScope<FindClientProductVariantsParams>, options?: RequestOptions) =>
+          client.commerce.productVariant.find(commerceContext<WithoutCommerceScope<FindClientProductVariantsParams>, FindClientProductVariantsParams>(params), options),
+        findByIds: (params: WithoutCommerceScope<FindClientProductVariantsByIdsParams>, options?: RequestOptions) =>
+          client.commerce.productVariant.findByIds(commerceContext<WithoutCommerceScope<FindClientProductVariantsByIdsParams>, FindClientProductVariantsByIdsParams>(params), options),
+        getById: (params: WithoutCommerceScope<GetClientProductVariantByIdParams>, options?: RequestOptions) =>
+          client.commerce.productVariant.getById(commerceContext<WithoutCommerceScope<GetClientProductVariantByIdParams>, GetClientProductVariantByIdParams>(params), options),
         get: (params: WithoutCommerceScope<GetClientProductVariantParams>, options?: RequestOptions) =>
           client.commerce.productVariant.get(commerceContext<WithoutCommerceScope<GetClientProductVariantParams>, GetClientProductVariantParams>(params), options),
       },
       bookingService: {
+        findByIds: (params: WithoutCommerceScope<FindClientBookingServicesByIdsParams>, options?: RequestOptions) =>
+          client.commerce.bookingService.findByIds(
+            commerceContext<WithoutCommerceScope<FindClientBookingServicesByIdsParams>, FindClientBookingServicesByIdsParams>(params),
+            options,
+          ),
         get: (params: WithoutCommerceScope<GetClientBookingServiceParams>, options?: RequestOptions) =>
           client.commerce.bookingService.get(commerceContext<WithoutCommerceScope<GetClientBookingServiceParams>, GetClientBookingServiceParams>(params), options),
         getByKey: (
@@ -660,6 +641,8 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
           client.commerce.promotion.get({ tenant_id: tenantId, ...params }, options),
       },
       bookingOffering: {
+        find: (params: WithoutCommerceScope<FindClientBookingOfferingsParams>, options?: RequestOptions) =>
+          client.commerce.bookingOffering.find(commerceContext<WithoutCommerceScope<FindClientBookingOfferingsParams>, FindClientBookingOfferingsParams>(params), options),
         get: (params: WithoutCommerceScope<GetClientBookingOfferingParams>, options?: RequestOptions) =>
           client.commerce.bookingOffering.get(commerceContext<WithoutCommerceScope<GetClientBookingOfferingParams>, GetClientBookingOfferingParams>(params), options),
         findByIds: (
@@ -756,12 +739,12 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
           client.commerce.subscription.get({ tenant_id: tenantId, ...params }, options),
         findHistory: (params: Omit<ClientFindSubscriptionHistoryParams, "tenant_id">, options?: RequestOptions) =>
           client.commerce.subscription.findHistory({ tenant_id: tenantId, ...params }, options),
+        getTerms: (params: Omit<ClientGetSubscriptionTermsParams, "tenant_id">, options?: RequestOptions) =>
+          client.commerce.subscription.getTerms({ tenant_id: tenantId, ...params }, options),
         findOrders: (params: Omit<ClientFindSubscriptionHistoryParams, "tenant_id">, options?: RequestOptions) =>
           client.commerce.subscription.findOrders({ tenant_id: tenantId, ...params }, options),
         cancel: (params: Omit<ClientCancelSubscriptionParams, "tenant_id">, options?: RequestOptions) =>
           client.commerce.subscription.cancel({ tenant_id: tenantId, ...params }, options),
-        scheduleEnd: (params: Omit<ClientScheduleSubscriptionEndParams, "tenant_id">, options?: RequestOptions) =>
-          client.commerce.subscription.scheduleEnd({ tenant_id: tenantId, ...params }, options),
         pause: (params: Omit<ClientPauseSubscriptionParams, "tenant_id">, options?: RequestOptions) =>
           client.commerce.subscription.pause({ tenant_id: tenantId, ...params }, options),
         resume: (params: Omit<ClientSubscriptionActionParams, "tenant_id">, options?: RequestOptions) =>
@@ -772,10 +755,16 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
           params: Omit<ClientSelectSubscriptionPaymentMethodParams, "tenant_id">,
           options?: RequestOptions,
         ) => client.commerce.subscription.selectPaymentMethod({ tenant_id: tenantId, ...params }, options),
-        reviewSwitch: (params: Omit<ClientSwitchSubscriptionParams, "tenant_id">, options?: RequestOptions) =>
+        reviewSwitch: (params: Omit<ClientReviewSwitchSubscriptionParams, "tenant_id">, options?: RequestOptions) =>
           client.commerce.subscription.reviewSwitch({ tenant_id: tenantId, ...params }, options),
         switch: (params: Omit<ClientSwitchSubscriptionParams, "tenant_id">, options?: RequestOptions) =>
           client.commerce.subscription.switch({ tenant_id: tenantId, ...params }, options),
+        reviewTerms: (params: Omit<ClientChangeSubscriptionTermsParams, "tenant_id">, options?: RequestOptions) =>
+          client.commerce.subscription.reviewTerms({ tenant_id: tenantId, ...params }, options),
+        changeTerms: (params: Omit<ClientChangeSubscriptionTermsParams, "tenant_id">, options?: RequestOptions) =>
+          client.commerce.subscription.changeTerms({ tenant_id: tenantId, ...params }, options),
+        withdrawTerms: (params: Omit<ClientWithdrawSubscriptionTermsParams, "tenant_id">, options?: RequestOptions) =>
+          client.commerce.subscription.withdrawTerms({ tenant_id: tenantId, ...params }, options),
         getSwitchDeliveryOptions: (
           params: Omit<ClientGetSubscriptionDeliveryOptionsParams, "tenant_id">,
           options?: RequestOptions,

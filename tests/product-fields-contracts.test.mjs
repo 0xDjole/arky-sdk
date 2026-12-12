@@ -13,11 +13,11 @@ test("a product and its variants describe themselves with fields only and send e
   const api = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce;
   const productFields = [{ id: "a3f1c6e2-7b84-4d05-9e2a-1c6b8d3f5a70", key: "size", type: { type: "localized_text", value: { en: "Large", bs: "Veliko" } } }];
   const variantFields = [{ id: "c8e2b4d6-1f37-4a95-8b0c-6d2e9f1a3b57", key: "grams", type: { type: "number", value: 250 } }];
-  await api.product.create({ tenant_id: tenant, id: product, key: "classic", slugs: { en: "classic" }, fields: productFields, categories: [] });
+  await api.product.create({ tenant_id: tenant, id: product, key: "classic", slugs: { en: "classic" }, fields: productFields, records: [] });
   await api.productVariant.create({ tenant_id: tenant, id: variant, product_id: product, sku: "CL-250", position: 0, barcode: "3871234567890", fields: variantFields, fulfillment: { type: "none" }, tax_category_id: taxCategory });
   await api.productVariant.update({ tenant_id: tenant, id: variant, expected_updated_at: 5, sku: null, position: 1, barcode: null, fields: [], fulfillment: { type: "none" }, tax_category_id: taxCategory, status: { type: "active" } });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/tenants/${tenant}/products`, { id: product, key: "classic", slugs: { en: "classic" }, fields: productFields, categories: [] }],
+    ["POST", `/v1/tenants/${tenant}/products`, { id: product, key: "classic", slugs: { en: "classic" }, fields: productFields, records: [] }],
     ["POST", `/v1/tenants/${tenant}/product-variants`, { id: variant, product_id: product, sku: "CL-250", position: 0, barcode: "3871234567890", fields: variantFields, fulfillment: { type: "none" }, tax_category_id: taxCategory }],
     ["PUT", `/v1/tenants/${tenant}/product-variants/${variant}`, { expected_updated_at: 5, sku: null, position: 1, barcode: null, fields: [], fulfillment: { type: "none" }, tax_category_id: taxCategory, status: { type: "active" } }],
   ]);
@@ -30,7 +30,7 @@ test("a product and its variants describe themselves with fields only and send e
 test("a product import sends up to a thousand app-picked rows in one call and answers each row's outcome", async (context) => {
   const other = "8e3b1f52-6c94-4d07-a2e8-5b1d9c7f3a46";
   const rows = [
-    { id: product, key: "classic", slugs: { en: "classic" }, fields: [], categories: [], status: { type: "draft" } },
+    { id: product, key: "classic", slugs: { en: "classic" }, fields: [], records: [], status: { type: "draft" } },
     { id: other, key: "seasonal" },
   ];
   const result = {

@@ -28,5 +28,5 @@ export type RequestOptionContracts = [
   Assert<Equal<AdminClient["session"], AdminSession | null>>,
   Assert<Equal<Parameters<ArkyClient["commerce"]["order"]["get"]>[1], RequestOptions | undefined>>,
   Assert<Equal<Parameters<ArkyClient["tenant"]["country"]["find"]>[0], RequestOptions | undefined>>,
-  Assert<Equal<Parameters<ArkyClient["identity"]["getMe"]>[1], RequestOptions | undefined>>,
+  Assert<Equal<Parameters<ArkyClient["identity"]["getMe"]>[0], RequestOptions | undefined>>,
 ];

@@ -27,7 +27,7 @@ import type {
 
 export type PermissionAction = "read" | "write";
 
-export type IdentityCategoryAction = "read" | "fill" | "write";
+export type IdentityRecordAction = "read" | "fill" | "write";
 
 export type CompanyRecordScope = "all" | "own";
 
@@ -42,7 +42,7 @@ export type CheckoutMode =
   | { type: "confirm_phone"; identity: ConfirmedIdentityEffect }
   | { type: "confirm_email"; identity: ConfirmedIdentityEffect }
   | { type: "confirm_phone_or_email"; identity: ConfirmedIdentityEffect }
-  | { type: "challenge"; provider_id: string };
+  | { type: "confirm_phone_and_email"; identity: ConfirmedIdentityEffect };
 
 export type CheckoutModeTypeName = CheckoutMode["type"];
 
@@ -65,8 +65,8 @@ export type RolePermission =
   | { type: "parent_delegates"; action: PermissionAction; filters: PermissionParentDelegateGrantFilter[] }
   | { type: "sign_in_phone"; signup: Signup; pin: Pin }
   | { type: "sign_in_email"; signup: Signup; pin: Pin }
-  | { type: "own_categories"; action: IdentityCategoryAction; category_ids: string[] }
-  | { type: "create_identity"; role_ids: string[]; conditions: CategoryCondition[] }
+  | { type: "own_records"; action: IdentityRecordAction; record_ids: string[] }
+  | { type: "create_identity"; role_ids: string[]; conditions: RecordCondition[] }
   | { type: "identity_recovery" }
   | { type: "identities"; action: PermissionAction; filters: PermissionIdentityFilter[] }
   | { type: "identities_deny"; filters: PermissionIdentityFilter[] }
@@ -128,20 +128,20 @@ export type RolePermission =
 
 export type RolePermissionTypeName = RolePermission["type"];
 
-export type CategoryCondition =
-  | { type: "in_categories"; category_ids: string[] }
-  | { type: "not_in_categories"; category_ids: string[] }
-  | { type: "field_present"; category_id: string; key: string }
-  | { type: "select_in"; category_id: string; key: string; option_keys: string[] }
-  | { type: "boolean_equals"; category_id: string; key: string; value: boolean }
-  | { type: "number_range"; category_id: string; key: string; min?: number; max?: number }
-  | { type: "date_years"; category_id: string; key: string; min?: number; max?: number };
+export type RecordCondition =
+  | { type: "in_records"; record_ids: string[] }
+  | { type: "not_in_records"; record_ids: string[] }
+  | { type: "field_present"; record_id: string; key: string }
+  | { type: "select_in"; record_id: string; key: string; option_keys: string[] }
+  | { type: "boolean_equals"; record_id: string; key: string; value: boolean }
+  | { type: "number_range"; record_id: string; key: string; min?: number; max?: number }
+  | { type: "date_years"; record_id: string; key: string; min?: number; max?: number };
 
 export type RoleCondition =
   | { type: "phone" }
   | { type: "email" }
   | { type: "pin" }
-  | CategoryCondition;
+  | RecordCondition;
 
 export type PermissionRefusalCode =
   | "PERMISSION.DUPLICATE"
@@ -163,7 +163,6 @@ export type PermissionRefusalCode =
   | "PERMISSION.TARGET_DELETING"
   | "PERMISSION.LOCATION_NOT_ACTIVE"
   | "PERMISSION.TOO_MANY"
-  | "PERMISSION.NAMES_RECORD"
   | "PERMISSION.NETWORK_ONLY"
   | "PERMISSION.NOT_DELEGABLE"
   | "PERMISSION.CHALLENGE_PROVIDER_UNUSABLE";

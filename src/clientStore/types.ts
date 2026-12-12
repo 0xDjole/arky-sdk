@@ -22,7 +22,7 @@ import type { ClientPrice, PriceRef } from "../types/price";
 import type { BookingLineSession } from "../types/order";
 import type { CheckoutPaymentAction, ClientPayment, ClientPaymentMethodSetupStart } from "../types/payment";
 import type { PaymentOutcome } from "../utils/paymentOutcome";
-import type { AvailabilityResponse, ClientBookingService } from "../types/product";
+import type { ClientBookingOffering, ClientBookingService, AvailabilityResponse } from "../types/product";
 import type { Field } from "../types/field";
 
 export type ArkyStoreConfig = ClientOptions & ClientContext;
@@ -217,7 +217,7 @@ export interface ArkyBookingCalendarResource {
 export interface ArkyBookingCalendarState {
   booking_service: ClientBookingService | null;
   tenant_location_id: string | null;
-  booking_choices: ClientPrice[];
+  booking_choices: ClientBookingOffering[];
   booking_choices_cursor: string | null;
   booking_resources: ArkyBookingCalendarResource[];
   selected_booking_resource_id: string | null;

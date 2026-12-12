@@ -1,9 +1,9 @@
 import type { EpochMilliseconds } from "./time";
-import type { Currency, Money, Schedule, SortDirection } from "./common";
-import type { CategoryAssignment } from "./content";
-import type { Field } from "./field";
+import type { Currency, Money, Schedule, SortDirection, TaxMode } from "./common";
+import type { RecordQuery } from "./content";
+import type { FieldQuery } from "./field";
 import type { DocumentItem } from "./invoice";
-import type { CheckoutMode } from "./permission";
+import type { CatalogLevel, CatalogTargets } from "./roleGroup";
 import type {
   RecurringCadence,
   SubscriptionStay,
@@ -68,28 +68,24 @@ export type AcceptedPrice =
   | { type: "offer"; price: PriceRef };
 
 export interface ClientPrice {
-  id: string;
   tier: string;
-  market_id: string;
-  target: PriceTarget;
+  price_id: string;
+  tax_mode: TaxMode;
   unit_price: Money;
-  compare_at_amount: number | null;
+  compare_at: number | null;
+  priced_at: EpochMilliseconds;
 }
+
+export type PriceParentFilter =
+  | { type: "product"; product_id: string }
+  | { type: "booking_service"; booking_service_id: string }
+  | { type: "role_group"; role_group_id: string };
 
 export interface FindPricesParams {
   tenant_id: string;
   tier?: string;
   market_id?: string;
-  target_type?: PriceTargetType;
-  product_id?: string;
-  variant_id?: string;
-  booking_service_id?: string;
-  offering_id?: string;
-  role_group_id?: string;
-  role_id?: string;
-  status?: PriceStatusName;
-  sort_field?: "position" | "created_at" | "updated_at";
-  sort_direction?: SortDirection;
+  parent?: PriceParentFilter;
   limit?: number;
   cursor?: string | null;
 }
@@ -107,7 +103,7 @@ export interface CreatePriceParams {
   target: PriceTarget;
   amount: number;
   compare_at: PriceComparison;
-  changes?: PriceChange[];
+  changes: PriceChange[];
   schedule: Schedule;
   status: PriceStatus;
   position: number;
@@ -117,12 +113,9 @@ export interface UpdatePriceParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  tier: string;
-  market_id: string;
-  target: PriceTarget;
   amount: number;
   compare_at: PriceComparison;
-  changes?: PriceChange[];
+  changes: PriceChange[];
   schedule: Schedule;
   status: PriceStatus;
   position: number;
@@ -131,57 +124,47 @@ export interface UpdatePriceParams {
 export interface DeletePriceParams {
   tenant_id: string;
   id: string;
-  expected_updated_at: EpochMilliseconds;
 }
 
 export type PriceBatchOperation =
   | ({ type: "create" } & Omit<CreatePriceParams, "tenant_id">)
   | ({ type: "update" } & Omit<UpdatePriceParams, "tenant_id">)
-  | ({ type: "delete" } & Omit<DeletePriceParams, "tenant_id">);
+  | { type: "delete"; id: string };
 
 export interface BatchPricesParams {
   tenant_id: string;
   operations: PriceBatchOperation[];
 }
 
-export interface BatchPricesResult {
-  created: Price[];
-  updated: Price[];
-  deleted: string[];
-}
-
-export type PriceCopyScope =
-  | { type: "all" }
-  | { type: "ids"; price_ids: string[] }
-  | { type: "products"; product_ids: string[] }
-  | { type: "booking_services"; booking_service_ids: string[] }
-  | { type: "roles"; role_ids: string[] };
+export type PriceBatchItemResult =
+  | ({ type: "saved" } & Price)
+  | { type: "deleted"; id: string; deleted: boolean };
 
 export interface CopyPricesParams {
   tenant_id: string;
-  from_tier: string;
-  from_market_id: string;
-  to_tier: string;
-  to_market_id: string;
-  scope?: PriceCopyScope;
-  factor?: number;
+  source_market_id: string;
+  source_tier: string;
+  target_market_id: string;
+  target_tier: string;
+  cursor?: string | null;
 }
 
 export interface PriceCopyResult {
   copied: number;
   skipped: number;
-  prices: Price[];
+  cursor: string | null;
 }
+
+export type CatalogItemRecordType = "product" | "booking_service";
 
 export type CatalogItemRef =
   | { type: "product"; product_id: string }
-  | { type: "booking_service"; booking_service_id: string }
-  | { type: "role"; role_group_id: string; role_id: string };
+  | { type: "booking_service"; booking_service_id: string };
 
 export type CatalogItemType = CatalogItemRef["type"];
 
 export type CatalogPriceBasis =
-  | { type: "product_variant" }
+  | { type: "product_unit" }
   | { type: "booking_offering" }
   | { type: "role_one_time" }
   | { type: "role_every"; cadence: RecurringCadence };
@@ -193,49 +176,47 @@ export interface CatalogPriceSummary {
   price_count: number;
 }
 
-export interface CatalogRoleDefinition {
-  role_group_id: string;
-  role_id: string;
-  key: string;
-  slugs: Record<string, string>;
-  fields: Field[];
-  categories: CategoryAssignment[];
+export type CatalogSort = "position" | "starting_price";
+
+export interface CatalogPriceFilter {
+  min_amount?: number | null;
+  max_amount?: number | null;
+}
+
+export interface CatalogItemsSelection {
+  types: CatalogItemRecordType[];
+  records: RecordQuery[];
+  fields: FieldQuery[];
+  price?: CatalogPriceFilter | null;
+  price_basis?: CatalogPriceBasis | null;
+  text?: string | null;
+  sort?: CatalogSort;
+  direction?: SortDirection;
 }
 
 export interface CatalogItem {
   id: string;
-  key: string;
-  slugs: Record<string, string>;
-  fields: Field[];
-  categories: CategoryAssignment[];
+  tenant_id: string;
+  market_id: string;
+  tier: string;
+  type: CatalogItemRecordType;
   item: CatalogItemRef;
   currency: Currency;
-  tier: string | null;
-  market_id: string;
-  eligible: boolean;
   sort_position: number;
-  role: CatalogRoleDefinition | null;
   price_summary: CatalogPriceSummary | null;
-  price: ClientPrice | null;
 }
 
 export interface CatalogAccessTier {
   tier: string;
-  market_ids: string[];
+  level: CatalogLevel;
+  targets: CatalogTargets;
 }
 
-export type CatalogAccessLevel =
-  | { type: "none" }
-  | { type: "browse" }
-  | { type: "see_prices" }
-  | { type: "buy"; mode: CheckoutMode };
-
 export interface CatalogAccess {
-  level: CatalogAccessLevel;
-  default_tier: string | null;
-  tiers: string[];
-  market_ids: string[];
-  role_group_ids: string[];
+  tenant_id: string;
+  market_id: string;
+  sales_channel_id: string;
+  tiers: CatalogAccessTier[];
 }
 
 export interface CatalogContext {
@@ -256,36 +237,21 @@ export interface GetClientCatalogAccessParams {
   tenant_id: string;
   sales_channel_id: string;
   market_id?: string;
-  tier?: string;
+  language?: string;
   company_id?: string;
   company_location_id?: string;
 }
 
-export type CatalogItemSelection = "all" | "products" | "booking_services";
-
-export interface FindClientCatalogItemsParams extends CatalogReadOptions {
-  selection?: CatalogItemSelection;
-  query?: string;
-  category_id?: string;
-  role_group_id?: string;
-  eligible_only?: boolean;
-  sort_direction?: SortDirection;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface GetClientCatalogItemByParentParams extends CatalogContext {
-  item: CatalogItemRef;
-}
-
-export interface FindClientPricesParams extends CatalogReadOptions {
-  target_type?: PriceTargetType;
-  product_id?: string;
-  variant_id?: string;
-  booking_service_id?: string;
-  offering_id?: string;
-  role_group_id?: string;
-  role_id?: string;
+export interface FindClientCatalogItemsParams {
+  tenant_id: string;
+  sales_channel_id: string;
+  market_id?: string;
+  language?: string;
+  tier: string;
+  company_id?: string;
+  company_location_id?: string;
+  include_price?: boolean;
+  selection?: CatalogItemsSelection;
   limit?: number;
   cursor?: string | null;
 }

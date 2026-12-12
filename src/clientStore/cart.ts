@@ -106,6 +106,7 @@ function quoteBody(
 }
 
 function subscriptionStartInput(start: ClientSubscriptionStart): SubscriptionStart {
+  if (start.type === "amend") throw new CartError("not_ready", "The cart holds the team's amend line, which only the team changes");
   return start;
 }
 
@@ -349,10 +350,11 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     const revision = ++cartRevision;
     try {
       const language = context.locale.get() || undefined;
+      if (started.marketId === undefined) throw new CartError("not_ready", "A cart names its market; set the store's market first");
       const created = await client.commerce.cart.create({
         tenant_id: tenantId,
         sales_channel_id: salesChannelId,
-        ...(started.marketId !== undefined ? { market_id: started.marketId } : {}),
+        market_id: started.marketId,
         ...(language !== undefined ? { language } : {}),
         id,
         buyer: scope.buyer ?? { type: "identity" },

@@ -67,7 +67,7 @@ export type ReturnDestination =
   | { type: "decided"; tenant_location_id: string };
 
 export type ReturnCancellation =
-  | { type: "buyer"; cancelled_at: EpochMilliseconds }
+  | { type: "identity"; cancelled_at: EpochMilliseconds }
   | { type: "tenant"; cancelled_at: EpochMilliseconds };
 
 export type ReturnStatus =
@@ -78,7 +78,7 @@ export type ReturnStatus =
   | { type: "cancelled"; cancellation: ReturnCancellation };
 
 export type ClientReturnCancellation =
-  | { type: "buyer"; cancelled_at: EpochMilliseconds }
+  | { type: "identity"; cancelled_at: EpochMilliseconds }
   | { type: "tenant"; cancelled_at: EpochMilliseconds };
 
 export type ClientReturnStatus =

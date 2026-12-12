@@ -1,11 +1,12 @@
-import { findField, formatPrice, getFieldTextValue } from "arky-sdk/client";
+import { formatPrice } from "arky-sdk/client";
 import { arky, buyer } from "./setup.js";
 
 const { items } = await arky.commerce.catalog.findItems({
-  selection: "booking_services",
+  tier: "default",
+  selection: { types: ["booking_service"], records: [], fields: [] },
   limit: 20,
 });
-console.log(items.map((item) => getFieldTextValue(findField(item, "name"), "en")));
+console.log(items.map((item) => (item.item.type === "booking_service" ? item.item.booking_service_id : item.id)));
 
 const calendar = arky.commerce.bookingCalendar({ buyer });
 calendar.state.subscribe((state) => console.log(state.loading, state.days.length, state.slots.length));

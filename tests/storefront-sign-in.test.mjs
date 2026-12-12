@@ -10,14 +10,14 @@ import {
   recordFetch,
   SessionStorage,
   signedInEmail,
-  signedInMe,
+  signedInUser,
   visitorSession,
   visitorToken,
 } from "./helpers/arky-fixtures.mjs";
 
 const apiUrl = "https://storefront-sign-in.test";
 const authBase = `/v1/tenants/${ids.tenant}/auth`;
-const mePath = `/v1/client/tenants/${ids.tenant}/identities/me`;
+const mePath = "/v1/identities/me";
 const channel = { type: "email", email: signedInEmail, language: "en" };
 
 function clientFor(storage = new SessionStorage()) {
@@ -47,7 +47,7 @@ test("a sign-in sends the code under the session id the app picks, then the PIN,
       return { type: "pin_needed", session_id: call.body.session_id, pin: { type: "choose" }, expires_at: 1_900_000_000_000 };
     }
     if (call.path === `${authBase}/pin`) return authToken(ids.user, call.body.session_id);
-    if (call.path === mePath) return signedInMe(ids.user, ids.otherSession);
+    if (call.path === mePath) return signedInUser(ids.user);
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
   const client = clientFor();
@@ -90,7 +90,7 @@ test("a code that signs in without a PIN keeps the session at once", async (cont
   recordFetch(context, (call) => {
     if (call.path === `${authBase}/code`) return { session_id: call.body.session_id, code_expires_at: 900 };
     if (call.path === `${authBase}/verify`) return { type: "signed_in", token: authToken(ids.user, call.body.session_id) };
-    if (call.path === mePath) return signedInMe(ids.user, ids.otherSession);
+    if (call.path === mePath) return signedInUser(ids.user);
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
   const client = clientFor();

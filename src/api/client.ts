@@ -52,9 +52,7 @@ import type {
 import type { ClientJoinFreeSubscriptionParams, JoinFreeSubscriptionResult } from "../types/subscription";
 import type {
   FindClientCatalogItemsParams,
-  FindClientPricesParams,
   GetClientCatalogAccessParams,
-  GetClientCatalogItemByParentParams,
 } from "../types/price";
 import type {
   FindClientRoleGroupsParams,
@@ -62,15 +60,11 @@ import type {
   GetClientRoleGroupParams,
 } from "../types/roleGroup";
 import type {
-  Category,
   ClientCollection,
   ClientCreateMediaParams,
   ClientCreateRecordParams,
-  ClientFindCategoryChildrenParams,
   ClientFindMediaParams,
   ClientFindRecordsParams,
-  ClientGetCategoryByKeyParams,
-  ClientGetCategoryParams,
   ClientGetCollectionByKeyParams,
   ClientGetCollectionParams,
   ClientGetRecordByKeyParams,
@@ -83,12 +77,13 @@ import type {
 } from "../types/content";
 import type {
   AddOwnChannelParams,
-  ClientGetOwnIdentityFileParams,
-  ClientMe,
   ClientOwnChannelParams,
-  ClientRemoveOwnChannelParams,
-  ClientUpdateIdentityMeParams,
-  ClientVerifyOwnChannelParams,
+  GetOwnIdentityFileParams,
+  IdentityExport,
+  OwnIdentity,
+  RemoveOwnChannelParams,
+  UpdateIdentityMeParams,
+  VerifyOwnChannelParams,
 } from "../types/user";
 import type {
   AnonymousSession,
@@ -150,9 +145,13 @@ import type {
   FindLibraryAssetsParams,
   FindLibraryParams,
   FindClientBookingOfferingsByIdsParams,
+  FindClientBookingOfferingsParams,
   FindClientBookingResourcesByIdsParams,
   FindClientBookingResourcesParams,
+  FindClientBookingServicesByIdsParams,
   FindClientProductsByIdsParams,
+  FindClientProductVariantsByIdsParams,
+  FindClientProductVariantsParams,
   GetLibraryProductParams,
   GetClientAvailabilityParams,
   GetClientBookingOfferingParams,
@@ -161,6 +160,7 @@ import type {
   GetClientBookingServiceParams,
   GetClientProductByKeyParams,
   GetClientProductParams,
+  GetClientProductVariantByIdParams,
   GetClientProductVariantParams,
   LibraryAsset,
   LibraryItem,
@@ -228,7 +228,6 @@ import {
   isAnonymousSession,
   isAuthToken,
   storedIdentityId,
-  storedSessionId,
   type StoredSession,
 } from "../services/clientSessions";
 import { clientTenantPath, clientTenantRecordPath, segment } from "./paths";
@@ -324,6 +323,7 @@ export const COMMON_ACTION_KEYS = [
 export type CommonActionKey = (typeof COMMON_ACTION_KEYS)[number];
 
 const mediaIdsPerRead = 100;
+const mePath = "/v1/identities/me";
 
 export interface StoreCartBinding {
   tenantId: string;
@@ -420,7 +420,7 @@ export const createClientApi = (
         create: async (params, options) => {
           const query = {
             sales_channel_id: cleanChannelId,
-            ...(params.market_id !== undefined ? { market_id: params.market_id } : {}),
+            market_id: params.market_id,
             ...(params.language !== undefined ? { language: params.language } : {}),
           };
           const created = await httpClient.post<ClientCreatedCart>(
@@ -428,7 +428,7 @@ export const createClientApi = (
             {
               id: params.id,
               buyer: params.buyer,
-              ...(params.market_id !== undefined ? { market_id: params.market_id } : {}),
+              market_id: params.market_id,
               ...(params.place_of_sale !== undefined ? { place_of_sale: params.place_of_sale } : {}),
             },
             mergeQuery(cartTokenOptions(options, null), query),
@@ -441,7 +441,7 @@ export const createClientApi = (
         reorder: async (params, options) => {
           const query = {
             sales_channel_id: cleanChannelId,
-            ...(params.market_id !== undefined ? { market_id: params.market_id } : {}),
+            market_id: params.market_id,
             ...(params.language !== undefined ? { language: params.language } : {}),
           };
           const reordered = await httpClient.post<ClientReorderedCart>(
@@ -450,7 +450,7 @@ export const createClientApi = (
               id: params.id,
               order_id: params.order_id,
               buyer: params.buyer,
-              ...(params.market_id !== undefined ? { market_id: params.market_id } : {}),
+              market_id: params.market_id,
               ...(params.place_of_sale !== undefined ? { place_of_sale: params.place_of_sale } : {}),
             },
             mergeQuery(cartTokenOptions(options, null), query),
@@ -526,6 +526,12 @@ export const createClientApi = (
     const language = overrides?.language ?? options?.locale ?? storeBinding?.language?.();
     return stripUndefinedQuery({ sales_channel_id, market_id, language });
   };
+
+  const cartLinkQuery = (params: { sales_channel_id: string; market_id?: string; language: string }) => ({
+    sales_channel_id: requireId(params.sales_channel_id, "sales channel"),
+    ...(params.market_id !== undefined ? { market_id: requireId(params.market_id, "market") } : {}),
+    language: params.language,
+  });
 
   const cartMutation = <T>(
     target: { tenant_id: string; id: string; token?: string | null; market_id?: string },
@@ -680,7 +686,7 @@ export const createClientApi = (
         input: {
           tenant_id: params.tenant_id,
           collection_id: params.collection_id,
-          key: params.key ?? null,
+          key: params.key,
           fields: params.fields,
           status: params.status ?? null,
           language: params.language ?? null,
@@ -731,16 +737,6 @@ export const createClientApi = (
       getRoleGroup: (params, options) =>
         roleGroups.get(
           { ...params, tenant_id: tenantId, sales_channel_id: cleanChannelId, market_id: marketId },
-          options,
-        ),
-      findPrices: (params, options) =>
-        catalog.findPrices(
-          {
-            ...params,
-            tenant_id: tenantId,
-            sales_channel_id: cleanChannelId,
-            market_id: params.market_id ?? marketId,
-          },
           options,
         ),
       async createCart(params, options) {
@@ -834,26 +830,24 @@ export const createClientApi = (
     return { order, url: link.toString(), order_token: retained };
   }
 
-  function persistIdentityRead(result: ClientMe): ClientMe {
+  async function persistIdentityRead(send: () => Promise<OwnIdentity>): Promise<OwnIdentity> {
     const actingFor = sessions.actAs();
+    const askedIdentityId = sessions.identityId();
+    const identity = await send();
     if (actingFor !== null) {
-      if (result.user.id !== actingFor) {
+      if (identity.id !== actingFor) {
         throw new ArkyError("answer_mismatch", "The identity answer is not the identity acted for");
       }
-      return result;
+      return identity;
     }
-    const state = result.session.state;
-    if (!("identity_id" in state) || state.identity_id !== result.user.id) {
+    if (identity.id !== askedIdentityId) {
       throw new ArkyError("answer_mismatch", "The identity answer does not match its session");
     }
     sessions.update((previous) => {
-      if (!previous || storedSessionId(previous) !== result.session.id || storedIdentityId(previous) !== result.user.id) {
-        return previous;
-      }
-      if (result.session.status.type !== "active") return null;
-      return { ...previous, identity: result.user };
+      if (!previous || storedIdentityId(previous) !== identity.id) return previous;
+      return { ...previous, identity };
     });
-    return result;
+    return identity;
   }
 
   function signedInToken(token: AuthToken, sessionId: string): AuthToken {
@@ -1165,12 +1159,11 @@ export const createClientApi = (
     },
 
     previewLink(params: ClientPreviewCartLinkParams, options?: RequestOptions): Promise<CartLinkPreview> {
-      const scope = cartScopeQuery(params.tenant_id, undefined, { language: params.language }, options);
       return apiConfig.publicHttpClient.get<CartLinkPreview>(
         clientTenantPath(params.tenant_id, `carts/links/${segment(params.token)}`),
         {
           ...options,
-          params: { language: params.language, ...scope },
+          params: cartLinkQuery(params),
         },
       );
     },
@@ -1192,10 +1185,7 @@ export const createClientApi = (
             language: params.language,
             payment: params.payment,
           },
-          mergeQuery(
-            cartTokenOptions(options, null),
-            cartScopeQuery(tenant_id, undefined, { language: params.language }, options),
-          ),
+          mergeQuery(cartTokenOptions(options, null), cartLinkQuery(params)),
         );
       } catch (error) {
         throw cartCheckoutPresentationChanged(error);
@@ -1265,12 +1255,12 @@ export const createClientApi = (
         return httpClient.post<ChannelCodeSent>("/v1/auth/channels/code", { channel: params.channel }, options);
       },
 
-      async verifyChannel(params: ClientVerifyOwnChannelParams, options?: RequestOptions): Promise<ClientMe> {
+      async verifyChannel(params: VerifyOwnChannelParams, options?: RequestOptions): Promise<OwnIdentity> {
         await httpClient.post<Session>("/v1/auth/channels/verify", { channel: params.channel, code: params.code }, options);
-        return persistIdentityRead(await httpClient.get<ClientMe>(clientTenantPath(params.tenant_id, "identities/me"), options));
+        return persistIdentityRead(() => httpClient.get<OwnIdentity>(mePath, options));
       },
 
-      async removeChannel(params: ClientRemoveOwnChannelParams, options?: RequestOptions): Promise<ClientMe | null> {
+      async removeChannel(params: RemoveOwnChannelParams, options?: RequestOptions): Promise<OwnIdentity | null> {
         await httpClient.post<Session>("/v1/auth/channels/remove", { channel: params.channel }, options);
         let ended = false;
         sessions.update((previous) => {
@@ -1280,7 +1270,7 @@ export const createClientApi = (
           return next;
         });
         if (ended) return null;
-        return persistIdentityRead(await httpClient.get<ClientMe>(clientTenantPath(params.tenant_id, "identities/me"), options));
+        return persistIdentityRead(() => httpClient.get<OwnIdentity>(mePath, options));
       },
 
       async refresh(options?: RequestOptions): Promise<AuthToken> {
@@ -1320,16 +1310,21 @@ export const createClientApi = (
         }
       },
 
-      async getMe(params: { tenant_id: string }, options?: RequestOptions): Promise<ClientMe> {
-        return persistIdentityRead(
-          await httpClient.get<ClientMe>(clientTenantPath(params.tenant_id, "identities/me"), options),
-        );
+      async getMe(options?: RequestOptions): Promise<OwnIdentity> {
+        return persistIdentityRead(() => httpClient.get<OwnIdentity>(mePath, options));
       },
 
-      async updateMe(params: ClientUpdateIdentityMeParams, options?: RequestOptions): Promise<ClientMe> {
-        const { tenant_id, ...body } = params;
-        return persistIdentityRead(
-          await httpClient.patch<ClientMe>(clientTenantPath(tenant_id, "identities/me"), body, options),
+      async updateMe(params: UpdateIdentityMeParams, options?: RequestOptions): Promise<OwnIdentity> {
+        return persistIdentityRead(() =>
+          httpClient.patch<OwnIdentity>(
+            mePath,
+            {
+              expected_updated_at: params.expected_updated_at,
+              ...(params.records !== undefined ? { records: params.records } : {}),
+              ...(params.addresses !== undefined ? { addresses: params.addresses } : {}),
+            },
+            options,
+          ),
         );
       },
 
@@ -1337,16 +1332,20 @@ export const createClientApi = (
         return httpClient.get<string[]>("/v1/identities/me/tenants", options);
       },
 
-      getFile(params: ClientGetOwnIdentityFileParams, options?: RequestOptions): Promise<PrivateFileLink> {
-        return httpClient.get<PrivateFileLink>(
-          clientTenantPath(params.tenant_id, `identities/me/files/${segment(requireId(params.media_id, "media"))}`),
-          { ...options, params: { variant: params.variant } },
-        );
+      exportMe(options?: RequestOptions): Promise<IdentityExport> {
+        return httpClient.get<IdentityExport>(`${mePath}/export`, options);
       },
 
-      async resubscribe(params: ClientOwnChannelParams, options?: RequestOptions): Promise<ClientMe> {
-        return persistIdentityRead(
-          await httpClient.post<ClientMe>(
+      getFile(params: GetOwnIdentityFileParams, options?: RequestOptions): Promise<PrivateFileLink> {
+        return httpClient.get<PrivateFileLink>(`${mePath}/files/${segment(requireId(params.media_id, "media"))}`, {
+          ...options,
+          params: { variant: params.variant },
+        });
+      },
+
+      async resubscribe(params: ClientOwnChannelParams, options?: RequestOptions): Promise<OwnIdentity> {
+        return persistIdentityRead(() =>
+          httpClient.post<OwnIdentity>(
             clientTenantPath(params.tenant_id, "identities/me/contacts/resubscribe"),
             { address: params.channel },
             options,
@@ -1354,9 +1353,9 @@ export const createClientApi = (
         );
       },
 
-      async unsubscribe(params: ClientOwnChannelParams, options?: RequestOptions): Promise<ClientMe> {
-        return persistIdentityRead(
-          await httpClient.post<ClientMe>(
+      async unsubscribe(params: ClientOwnChannelParams, options?: RequestOptions): Promise<OwnIdentity> {
+        return persistIdentityRead(() =>
+          httpClient.post<OwnIdentity>(
             clientTenantPath(params.tenant_id, "identities/me/contacts/unsubscribe"),
             { address: params.channel },
             options,
@@ -1416,37 +1415,6 @@ export const createClientApi = (
       },
     },
 
-    category: {
-      get(params: ClientGetCategoryParams, options?: RequestOptions): Promise<Category> {
-        const identifier = "id" in params ? params.id : params.slug;
-        if (!identifier) throw new TypeError("A category read needs its id or its slug; a key is read with getByKey");
-        const language = params.language ?? options?.locale;
-        return httpClient.get<Category>(clientTenantRecordPath(params.tenant_id, "categories", identifier), {
-          ...options,
-          params: {
-            ...(params.type !== undefined ? { type: params.type } : {}),
-            ...(language !== undefined ? { language } : {}),
-          },
-        });
-      },
-      getByKey(params: ClientGetCategoryByKeyParams, options?: RequestOptions): Promise<Category> {
-        return httpClient.get<Category>(
-          clientTenantPath(params.tenant_id, `categories/by-key/${segment(params.key)}`),
-          {
-            ...options,
-            params: { type: params.type },
-          },
-        );
-      },
-      findChildren(params: ClientFindCategoryChildrenParams, options?: RequestOptions): Promise<PaginatedResponse<Category>> {
-        const { tenant_id, id, ...query } = params;
-        return httpClient.get<PaginatedResponse<Category>>(
-          `${clientTenantRecordPath(tenant_id, "categories", id)}/children`,
-          { ...options, params: query },
-        );
-      },
-    },
-
     commerce: {
       roleGroup: roleGroups,
       catalog,
@@ -1475,6 +1443,37 @@ export const createClientApi = (
       },
 
       productVariant: {
+        find(
+          params: FindClientProductVariantsParams,
+          options?: RequestOptions,
+        ): Promise<PaginatedResponse<ClientProductVariant>> {
+          return httpClient.get<PaginatedResponse<ClientProductVariant>>(
+            `${clientTenantRecordPath(params.tenant_id, "products", params.product_id)}/variants`,
+            {
+              ...options,
+              params: {
+                ...catalogQuery(params),
+                ...(params.limit !== undefined ? { limit: params.limit } : {}),
+                ...(params.cursor !== undefined ? { cursor: params.cursor } : {}),
+              },
+            },
+          );
+        },
+        findByIds(
+          params: FindClientProductVariantsByIdsParams,
+          options?: RequestOptions,
+        ): Promise<PaginatedResponse<ClientProductVariant>> {
+          return httpClient.get<PaginatedResponse<ClientProductVariant>>(
+            clientTenantPath(params.tenant_id, "product-variants"),
+            { ...options, params: { ids: params.ids, ...catalogQuery(params) } },
+          );
+        },
+        getById(params: GetClientProductVariantByIdParams, options?: RequestOptions): Promise<ClientProductVariant> {
+          return httpClient.get<ClientProductVariant>(
+            clientTenantRecordPath(params.tenant_id, "product-variants", params.id),
+            { ...options, params: catalogQuery(params) },
+          );
+        },
         get(params: GetClientProductVariantParams, options?: RequestOptions): Promise<ClientProductVariant> {
           return httpClient.get<ClientProductVariant>(
             `${clientTenantRecordPath(params.tenant_id, "products", params.product_id)}/variants/${segment(params.id)}`,
@@ -1484,6 +1483,15 @@ export const createClientApi = (
       },
 
       bookingService: {
+        findByIds(
+          params: FindClientBookingServicesByIdsParams,
+          options?: RequestOptions,
+        ): Promise<PaginatedResponse<ClientBookingService>> {
+          return httpClient.get<PaginatedResponse<ClientBookingService>>(
+            clientTenantPath(params.tenant_id, "booking-services"),
+            { ...options, params: { ids: params.ids, ...catalogQuery(params) } },
+          );
+        },
         get(params: GetClientBookingServiceParams, options?: RequestOptions): Promise<ClientBookingService> {
           const identifier = "id" in params ? params.id : params.slug;
           if (!identifier) throw new TypeError("A booking service read needs its id or its slug; a key is read with getByKey");
@@ -1522,6 +1530,22 @@ export const createClientApi = (
       },
 
       bookingOffering: {
+        find(
+          params: FindClientBookingOfferingsParams,
+          options?: RequestOptions,
+        ): Promise<PaginatedResponse<ClientBookingOffering>> {
+          return httpClient.get<PaginatedResponse<ClientBookingOffering>>(
+            `${clientTenantRecordPath(params.tenant_id, "booking-services", params.booking_service_id)}/offerings`,
+            {
+              ...options,
+              params: {
+                ...catalogQuery(params),
+                ...(params.limit !== undefined ? { limit: params.limit } : {}),
+                ...(params.cursor !== undefined ? { cursor: params.cursor } : {}),
+              },
+            },
+          );
+        },
         get(params: GetClientBookingOfferingParams, options?: RequestOptions): Promise<ClientBookingOffering> {
           return httpClient.get<ClientBookingOffering>(
             clientTenantRecordPath(params.tenant_id, "booking-offerings", params.id),
@@ -1565,7 +1589,7 @@ export const createClientApi = (
               offering_id: params.offering_id,
               ...catalogContextQuery(params),
               query: params.query,
-              category_id: params.category_id,
+              record_id: params.record_id,
               limit: params.limit,
               cursor: params.cursor,
             },

@@ -63,8 +63,7 @@ test("initialize is the root API and exposes the module facade without tenant sw
     assert.equal(facade.sharedEntries, undefined);
     assert.equal("forms" in facade, false);
     assert.equal(typeof facade.actions.track, "function");
-    assert.equal(typeof facade.category.get, "function");
-    assert.equal(typeof facade.category.getByKey, "function");
+    assert.equal("category" in facade, false);
     assert.equal(typeof facade.commerce.cart, "function");
     assert.equal(typeof cart.load, "function");
     assert.equal(typeof cart.addSubscription, "function");
@@ -72,12 +71,10 @@ test("initialize is the root API and exposes the module facade without tenant sw
     assert.equal(typeof facade.commerce.roleGroup.get, "function");
     assert.equal(typeof facade.commerce.catalog.getAccess, "function");
     assert.equal(typeof facade.commerce.catalog.findItems, "function");
-    assert.equal(typeof facade.commerce.catalog.getItemByParent, "function");
-    assert.equal(typeof facade.commerce.catalog.findPrices, "function");
     assert.equal(typeof facade.commerce.bookingOffering.get, "function");
     assert.equal(typeof facade.commerce.subscription.find, "function");
     assert.equal(typeof facade.commerce.minimumProgress.get, "function");
-    for (const call of ["openAnonymous", "ensureSession", "requestCode", "verify", "enterPin", "requestChannelCode", "verifyChannel", "removeChannel", "refresh", "logout", "getMe", "updateMe", "resubscribe", "unsubscribe"]) {
+    for (const call of ["openAnonymous", "ensureSession", "requestCode", "verify", "enterPin", "requestChannelCode", "verifyChannel", "removeChannel", "refresh", "logout", "getMe", "updateMe", "exportMe", "resubscribe", "unsubscribe"]) {
       assert.equal(typeof facade.identity[call], "function", call);
     }
     for (const call of ["createIdentity", "find", "get", "invite", "findInvites", "acceptInvite", "resendInvite", "setStatus", "delete"]) {
@@ -99,9 +96,14 @@ test("initialize is the root API and exposes the module facade without tenant sw
       assert.equal(removed in facade, false, removed);
     }
     for (const removed of ["subscriptionPlan", "subscriptionOffering", "carts", "state"]) assert.equal(removed in facade.commerce, false, removed);
-    for (const owner of ["product", "productVariant", "bookingService", "bookingOffering"]) {
+    for (const owner of ["product", "bookingService"]) {
       assert.equal("find" in facade.commerce[owner], false, `${owner}.find`);
     }
+    assert.equal(typeof facade.commerce.productVariant.find, "function");
+    assert.equal(typeof facade.commerce.productVariant.findByIds, "function");
+    assert.equal(typeof facade.commerce.productVariant.getById, "function");
+    assert.equal(typeof facade.commerce.bookingService.findByIds, "function");
+    assert.equal(typeof facade.commerce.bookingOffering.find, "function");
     assert.equal(typeof facade.commerce.bookingResource.find, "function");
     for (const removed of ["addSubscriptionPlan", "subscription_plan_items", "payment", "paymentAction", "clearLocal"]) assert.equal(removed in cart, false, removed);
     assert.equal(facade.commerce.cart(scope), cart);

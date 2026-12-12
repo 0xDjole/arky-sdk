@@ -90,7 +90,7 @@ export type ClientCopyContracts = [
   Assert<Equal<ClientPayment["payment_option_key"], string>>,
   Assert<Equal<ClientOrderSource, { type: "client"; cart_id: string } | { type: "reorder"; cart_id: string; order_id: string } | { type: "tenant"; cart_id: string } | { type: "agent_call"; cart_id: string } | { type: "agent_chat"; cart_id: string } | { type: "renewal"; recovery: RenewalRecovery }>>,
   Assert<Assignable<Omit<Cart, "offer">, Omit<ClientCart, "offer">>>,
-  Assert<Assignable<Exclude<CartOfferLine, { type: "package" }>, Exclude<ClientCartOfferLine, { type: "package" }>>>,
+  Assert<Assignable<CartOfferLine, ClientCartOfferLine>>,
   Assert<Assignable<Return, ClientReturn>>,
   Assert<Assignable<PaymentMethod, ClientPaymentMethod>>,
   Assert<Assignable<CheckoutAcceptance, Exclude<ClientCheckoutAcceptance, { type: "placed" }> | Omit<Extract<ClientCheckoutAcceptance, { type: "placed" }>, "sign_in">>>,

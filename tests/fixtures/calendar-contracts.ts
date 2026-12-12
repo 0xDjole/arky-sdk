@@ -1,5 +1,5 @@
 import type {
-  AuditAction,
+  AuditLogType,
   AuditSubjectType,
   BookingOffering,
   BookingResource,
@@ -90,14 +90,14 @@ export type CalendarContracts = [
   Assert<RequiredField<BookingResource, "daily_limits">>,
   Assert<
     Equal<
-      Extract<AuditAction, { action: "order_booking_line_item_waiting" | "order_booking_line_item_in_progress" }>["action"],
+      Extract<AuditLogType, { type: "order_booking_line_item_waiting" | "order_booking_line_item_in_progress" }>["type"],
       "order_booking_line_item_waiting" | "order_booking_line_item_in_progress"
     >
   >,
   Assert<
     Equal<
-      Extract<AuditAction, { action: "order_booking_line_item_upcoming" }>,
-      { action: "order_booking_line_item_upcoming"; order_id: string; order_booking_line_item_id: string }
+      Extract<AuditLogType, { type: "order_booking_line_item_upcoming" }>,
+      { type: "order_booking_line_item_upcoming"; order_id: string; order_booking_line_item_id: string }
     >
   >,
   Assert<Equal<Parameters<OrderApi["stepBookingItem"]>[0]["step"], VisitStep>>,
@@ -111,28 +111,32 @@ export type CalendarContracts = [
   Assert<Missing<OrderApi, "markBookingItemWaiting" | "startBookingItem" | "attendBookingItem" | "markBookingItemNoShow">>,
   Assert<
     Equal<
-      Extract<AuditAction, { action: "order_booking_line_item_reminder_requested" }>,
-      { action: "order_booking_line_item_reminder_requested"; order_id: string; order_booking_line_item_id: string; message_rule_id: string }
+      Extract<AuditLogType, { type: "order_booking_line_item_reminder_requested" }>,
+      { type: "order_booking_line_item_reminder_requested"; order_id: string; order_booking_line_item_id: string; message_rule_id: string }
     >
   >,
-  Assert<Equal<Extract<AuditAction, { action: "tenant_role_grant_created" }>, { action: "tenant_role_grant_created"; role_grant_id: string; identity_id: string | null }>>,
-  Assert<Equal<Extract<AuditAction, { action: "identity_suspended" }>, { action: "identity_suspended"; identity_id: string; reason: string }>>,
-  Assert<Equal<Extract<AuditAction, { action: "api_token_created" }>, { action: "api_token_created"; identity_id: string; api_token_id: string }>>,
-  Assert<Equal<Extract<AuditAction, { action: "record_shared" }>, { action: "record_shared"; collection_id: string; record_id: string; target_tenant_id: string; target_record_id: string; identity_ids: string[] }>>,
-  Assert<Equal<Extract<AuditAction, { action: "company_role_grant_created" }>, { action: "company_role_grant_created"; company_id: string; role_grant_id: string; identity_id: string | null }>>,
-  Assert<Equal<Extract<AuditAction, { action: "tenant_plan_charge_settled" | "tenant_subscription_created" | "digital_asset_created" }>, never>>,
-  Assert<Equal<Extract<AuditAction, { action: "fiscal_receipt_delivery_requested" }>, { action: "fiscal_receipt_delivery_requested"; fiscal_receipt_id: string }>>,
-  Assert<Equal<Extract<AuditAction, { action: "order_receipt_resend_requested" }>, { action: "order_receipt_resend_requested"; order_id: string }>>,
+  Assert<Equal<Extract<AuditLogType, { type: "tenant_role_grant_created" }>, { type: "tenant_role_grant_created"; role_grant_id: string; identity_id: string | null }>>,
+  Assert<Equal<Extract<AuditLogType, { type: "identity_suspended" }>, { type: "identity_suspended"; identity_id: string; reason: string }>>,
+  Assert<Equal<Extract<AuditLogType, { type: "api_token_created" }>, { type: "api_token_created"; identity_id: string; api_token_id: string }>>,
+  Assert<Equal<Extract<AuditLogType, { type: "record_shared" }>, { type: "record_shared"; collection_id: string; record_id: string; target_tenant_id: string; target_record_id: string; identity_ids: string[] }>>,
+  Assert<Equal<Extract<AuditLogType, { type: "company_role_grant_created" }>, { type: "company_role_grant_created"; company_id: string; role_grant_id: string; identity_id: string | null }>>,
+  Assert<Equal<Extract<AuditLogType, { type: "tenant_plan_charge_settled" | "tenant_subscription_created" | "digital_asset_created" }>, never>>,
+  Assert<Equal<Extract<AuditLogType, { type: "fiscal_receipt_delivery_requested" }>, { type: "fiscal_receipt_delivery_requested"; fiscal_receipt_id: string }>>,
+  Assert<Equal<Extract<AuditLogType, { type: "order_receipt_resend_requested" }>, { type: "order_receipt_resend_requested"; order_id: string }>>,
   Assert<
     Equal<
-      Extract<AuditAction, { action: "invoice_reissued" }>,
-      { action: "invoice_reissued"; order_id: string; invoice_id: string; reversal_id: string; replacement_invoice_id: string }
+      Extract<AuditLogType, { type: "invoice_reissued" }>,
+      { type: "invoice_reissued"; order_id: string; invoice_id: string; reversal_id: string; replacement_invoice_id: string }
     >
   >,
-  Assert<Equal<Extract<AuditAction, { action: "identity_merged" }>, { action: "identity_merged"; identity_id: string; source_identity_id: string }>>,
-  Assert<Equal<Extract<AuditAction, { action: "tenant_wiped" }>, { action: "tenant_wiped" }>>,
+  Assert<Equal<Extract<AuditLogType, { type: "identity_merged" }>, { type: "identity_merged"; identity_id: string; source_identity_id: string }>>,
+  Assert<Equal<Extract<AuditLogType, { type: "tenant_wiped" }>, { type: "tenant_wiped" }>>,
+  Assert<Equal<Extract<AuditLogType, { type: "prices_copied" | "subscription_assigned" | "subscription_revoked" | `${"identity" | "company"}_direct_role_grant_${string}` }>, never>>,
+  Assert<Equal<Extract<AuditLogType, { type: "company_created" }>, { type: "company_created"; company_id: string }>>,
+  Assert<Equal<Extract<AuditLogType, { type: "subscription_cancellation_accepted" }>, { type: "subscription_cancellation_accepted"; role_grant_id: string }>>,
   Assert<Equal<Extract<AuditSubjectType, "default_role_grant" | "tenant_role_grant" | "agent_role_grant" | "company_role_grant" | "api_token">, "default_role_grant" | "tenant_role_grant" | "agent_role_grant" | "company_role_grant" | "api_token">>,
   Assert<Equal<Extract<AuditSubjectType, "all_standard_tenants_identity_roles" | "tenant_identity_roles" | "company_identity_roles">, never>>,
   Assert<Equal<Extract<AuditSubjectType, "tenant_plan_charge" | "tenant_subscription" | "digital_asset">, never>>,
   Assert<Equal<Extract<AuditSubjectType, "inbox" | "agent">, "inbox" | "agent">>,
+  Assert<Equal<Extract<AuditSubjectType, "identity_direct_role_grant" | "company_direct_role_grant">, never>>,
 ];

@@ -60,7 +60,7 @@ function bookingService() {
     key: "apartment",
     slugs: { en: "apartment" },
     fields: [],
-    categories: [],
+    records: [],
     length: 79_200_000,
     slot_interval: 86_400_000,
     booking_window: { opens: { type: "any_time" }, closes_before_start: 0 },
@@ -73,21 +73,27 @@ function bookingService() {
   };
 }
 
-function offeringChoice(bookingOfferingId = offeringId, priceId = ids.price) {
+function offeringChoice(bookingOfferingId = offeringId, priceId = ids.price, bookingServiceId = serviceId) {
   return {
-    id: priceId,
+    id: bookingOfferingId,
     tenant_id: ids.tenant,
-    sales_channel_id: ids.channel,
-    market_id: ids.market,
-    tier: "default",
-    target: { type: "booking_offering", booking_service_id: serviceId, offering_id: bookingOfferingId },
-    tax_mode: "inclusive",
-    unit_price: { amount: 5000, currency: "eur" },
-    comparison: { type: "none" },
-    schedule: [],
+    booking_service_id: bookingServiceId,
+    resources: { type: "ids", booking_resource_ids: [resourceId] },
+    times: [],
+    locations: { type: "all" },
+    hours: { type: "all" },
+    add_ons: [],
     status: { type: "active" },
     created_at: 1,
     updated_at: 1,
+    price: {
+      tier: "default",
+      price_id: priceId,
+      tax_mode: "inclusive",
+      unit_price: { amount: 5000, currency: "eur" },
+      compare_at: null,
+      priced_at: 1,
+    },
   };
 }
 
@@ -137,7 +143,10 @@ function calendarServer(context, { pages = [[stayEntry()]], choices = [offeringC
   let cart = null;
   return recordFetch(context, (call) => {
     if (call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/booking-services/${serviceId}`) return bookingService();
-    if (call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/prices") return { items: choices, cursor: null };
+    if (call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/booking-offerings") {
+      const wanted = new Set(JSON.parse(call.query.ids));
+      return { items: choices.filter((choice) => wanted.has(choice.id)), cursor: null };
+    }
     if (call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/booking-services/availability") {
       const from = Number(call.query.from);
       const to = Number(call.query.to);
@@ -318,7 +327,10 @@ test("slots show in their resource's timezone, and a chosen zone files them by i
 });
 
 test("month changes read the shown month while the cart holds a booking of another service", async (context) => {
-  const calls = calendarServer(context, { lines: [bookingLine(otherOfferingId, Date.UTC(year, month + 2, 3, 10))] });
+  const calls = calendarServer(context, {
+    choices: [offeringChoice(), offeringChoice(otherOfferingId, ids.otherPrice, ids.product)],
+    lines: [bookingLine(otherOfferingId, Date.UTC(year, month + 2, 3, 10))],
+  });
   const store = calendarStore(idSequence(factoryId(1)));
   const scope = { buyer: user };
   await store.commerce.cart(scope).create();

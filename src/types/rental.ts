@@ -1,11 +1,11 @@
 import type { EpochMilliseconds } from "./time";
-import type { PostalAddress, SortDirection } from "./common";
+import type { PostalAddress, SortDirection, When } from "./common";
 import type { RentalIssueReplacement } from "./fulfillment";
 import type { ProductReference } from "./product";
 import type { ReturnStatus } from "./return";
 
 export type RentalEndCause =
-  | { type: "subscription_changed" }
+  | { type: "role_changed" }
   | { type: "purchase_cancelled" }
   | { type: "subscription_ended" };
 
@@ -16,19 +16,18 @@ export type RentalStatus =
       type: "ending_manual";
       requested_at: EpochMilliseconds;
       reason: string;
-      return_due: EpochMilliseconds | null;
+      return_due: When;
     }
   | {
       type: "ending_arky";
       requested_at: EpochMilliseconds;
       cause: RentalEndCause;
-      return_due?: EpochMilliseconds | null;
     }
   | {
       type: "closed_manual";
       requested_at: EpochMilliseconds;
       reason: string;
-      return_due: EpochMilliseconds | null;
+      return_due: When;
       closed_at: EpochMilliseconds;
     }
   | { type: "closed_arky"; requested_at: EpochMilliseconds; cause: RentalEndCause; closed_at: EpochMilliseconds }
@@ -39,7 +38,7 @@ export interface Rental {
   tenant_id: string;
   role_grant_id: string;
   terms_id: string;
-  entitlement_id: string;
+  variant_id: string;
   status: RentalStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -76,7 +75,7 @@ export type RentalCommand =
       tenant_location_id: string;
       method: RentalReplacementMethod;
     }
-  | { type: "end"; reason: string; return_due_at: EpochMilliseconds | null }
+  | { type: "end"; reason: string; return_due: When }
   | { type: "close" }
   | { type: "resume" }
   | { type: "cancel_issue"; fulfillment_job_id: string; fulfillment_job_line_id: string };
@@ -122,7 +121,7 @@ export interface ActOnRentalParams extends GetRentalParams {
 export type UserRentalStatus =
   | { type: "waiting" }
   | { type: "active" }
-  | { type: "ending"; requested_at: EpochMilliseconds; return_due_at: EpochMilliseconds | null }
+  | { type: "ending"; requested_at: EpochMilliseconds; return_due: When }
   | { type: "closed"; closed_at: EpochMilliseconds }
   | { type: "withdrawn"; withdrawn_at: EpochMilliseconds };
 

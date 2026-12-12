@@ -73,16 +73,17 @@ const definitions = [
     route: "role-groups",
     create: { key: "wholesale", fields: [], type: { type: "subscription", conditions: [], renewal: { type: "one_time_only" }, switches: { type: "enabled" }, status: { type: "active" } } },
     update: { key: "wholesale", fields: detailBlocks, type: { type: "subscription", conditions: [], renewal: { type: "recurring", interval: { type: "months", count: 1 } }, switches: { type: "enabled" }, status: { type: "archived" } } },
-    query: { key: "wholesale", type: "subscription" },
+    query: {},
     deletion: "deleted",
   },
   {
     path: ["commerce", "price"],
     route: "prices",
-    create: { tier: "wholesale", market_id: otherId, target: { type: "role", role_group_id: otherId, role_id: selectedTenantId, billing: { type: "never" }, stay: { type: "any_time" }, fee_tax: { type: "none" } }, amount: 1500, compare_at: { type: "none" }, schedule: { type: "always" }, status: { type: "active" }, position: 0 },
-    update: { tier: "wholesale", market_id: otherId, target: { type: "role", role_group_id: otherId, role_id: selectedTenantId, billing: { type: "never" }, stay: { type: "any_time" }, fee_tax: { type: "none" } }, amount: 1800, compare_at: { type: "none" }, schedule: { type: "always" }, status: { type: "archived" }, position: 1 },
-    query: { tier: "wholesale", market_id: otherId, target_type: "role", status: "active" },
+    create: { tier: "wholesale", market_id: otherId, target: { type: "role", role_group_id: otherId, role_id: selectedTenantId, billing: { type: "never" }, stay: { type: "any_time" }, fee_tax: { type: "none" } }, amount: 1500, compare_at: { type: "none" }, changes: [], schedule: { type: "always" }, status: { type: "active" }, position: 0 },
+    update: { amount: 1800, compare_at: { type: "none" }, changes: [], schedule: { type: "always" }, status: { type: "archived" }, position: 1 },
+    query: { tier: "wholesale", market_id: otherId },
     deletion: "deleted",
+    versionedDelete: false,
   },
   {
     path: ["tenant", "salesChannel"],
@@ -195,10 +196,10 @@ for (const definition of definitions) {
       assert.equal("update" in api, false);
     }
     assert.equal("usage" in api, false);
-    assert.deepEqual(await api.delete({ id, tenant_id: selectedTenantId, expected_updated_at: now, ...scope }), deletionAnswer);
+    assert.deepEqual(await api.delete({ id, tenant_id: selectedTenantId, ...(definition.versionedDelete === false ? {} : { expected_updated_at: now }), ...scope }), deletionAnswer);
     assert.equal(calls.at(-1).method, "DELETE");
     assert.equal(calls.at(-1).body, null);
-    assert.equal(calls.at(-1).target.searchParams.get("expected_updated_at"), String(now));
+    assert.equal(calls.at(-1).target.searchParams.get("expected_updated_at"), definition.versionedDelete === false ? null : String(now));
     for (const [key, value] of Object.entries(scope)) assert.equal(calls.at(-1).target.searchParams.get(key), value, key);
     for (const call of calls) {
       assert.ok(call.target.pathname.startsWith(`/v1/tenants/${selectedTenantId}/${definition.route}`));
@@ -230,16 +231,16 @@ test("a company or one of its locations is assigned to a subscription under the 
   const api = createAdminClient().commerce.subscription;
   const company = { type: "company", company_id: selectedTenantId };
   const location = { type: "company_location", company_location_id: selectedTenantId };
-  assert.deepEqual((await api.assign({ tenant_id: tenantId, id, role_group_id: otherId, role_id: ids.role, subject: company, delivery: [], note: null })).subject, company);
-  await api.assign({ tenant_id: tenantId, id, role_group_id: otherId, role_id: ids.role, subject: location, delivery: [], note: null, ends_at: now });
+  assert.deepEqual((await api.assign({ tenant_id: tenantId, id, role_group_id: otherId, role_id: ids.role, subject: company, target: { type: "self_subject" }, access_end: { type: "never" }, timezone: "UTC" })).subject, company);
+  await api.assign({ tenant_id: tenantId, id, role_group_id: otherId, role_id: ids.role, subject: location, target: { type: "self_subject" }, access_end: { type: "until", at: now }, timezone: "UTC" });
   await api.find({ tenant_id: tenantId, company_id: selectedTenantId, role_group_id: otherId, limit: 10 });
   assert.deepEqual(calls, [
-    { method: "POST", path: `/v1/tenants/${tenantId}/subscriptions`, query: "", body: { id, role_group_id: otherId, role_id: ids.role, subject: company, delivery: [], note: null } },
-    { method: "POST", path: `/v1/tenants/${tenantId}/subscriptions`, query: "", body: { id, role_group_id: otherId, role_id: ids.role, subject: location, delivery: [], note: null, ends_at: now } },
+    { method: "POST", path: `/v1/tenants/${tenantId}/subscriptions/assign`, query: "", body: { id, role_group_id: otherId, role_id: ids.role, subject: company, target: { type: "self_subject" }, access_end: { type: "never" }, timezone: "UTC" } },
+    { method: "POST", path: `/v1/tenants/${tenantId}/subscriptions/assign`, query: "", body: { id, role_group_id: otherId, role_id: ids.role, subject: location, target: { type: "self_subject" }, access_end: { type: "until", at: now }, timezone: "UTC" } },
     { method: "GET", path: `/v1/tenants/${tenantId}/subscriptions`, query: `?company_id=${selectedTenantId}&role_group_id=${otherId}&limit=10`, body: null },
   ]);
   for (const removed of ["add", "remove", "join", "execute", "findCommands", "update", "delete"]) assert.equal(removed in api, false, removed);
-  await assert.rejects(async () => api.assign({ tenant_id: tenantId, id: "member-1", role_group_id: otherId, role_id: ids.role, subject: company, delivery: [], note: null }), TypeError);
+  await assert.rejects(async () => api.assign({ tenant_id: tenantId, id: "member-1", role_group_id: otherId, role_id: ids.role, subject: company, target: { type: "self_subject" }, access_end: { type: "never" }, timezone: "UTC" }), TypeError);
   assert.equal(calls.length, 3);
 });
 
@@ -297,7 +298,7 @@ test("B2B management keeps server denials and conflicts without replacing the mu
       let calls = 0;
       context.mock.method(globalThis, "fetch", async () => {
         calls += 1;
-        return response({ message: "Record 'company:x' is still referenced by package_access y (audience)", error: "GENERAL.CONFLICT", status_code: status }, status);
+        return response({ message: "Record 'company:x' is still referenced by role_grant y (company)", error: "GENERAL.CONFLICT", status_code: status }, status);
       });
       const api = getApi(createAdminClient(), definition.path);
       await assert.rejects(
@@ -316,7 +317,7 @@ test("a buyer reads their company access as the permissions of their roles, thei
     permissions: [
       { type: "company_place_orders" },
       { type: "company_orders", scope: "own" },
-      { type: "company_packages", action: "write", scope: "all" },
+      { type: "company_subscriptions", action: "write", scope: "all" },
     ],
   };
   const calls = [];
@@ -382,7 +383,7 @@ test("a company manager changes the company, its locations and its members throu
   await shop.identityRoles.update({ tenant_id, id, ...membershipUpdate });
   assert.deepEqual(await shop.identityRoles.delete({ tenant_id, id, expected_updated_at: now + 4 }), { deleted: true });
   await shop.identityRoles.resendInvite({ tenant_id, id: "membership/one", expected_updated_at: now + 5 });
-  await shop.findRoles({ tenant_id, id: selectedTenantId, key: "purchaser" });
+  await shop.findRoles({ tenant_id, id: selectedTenantId, limit: 10 });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["PUT", `${clientBase}/companies/${selectedTenantId}`, {}, companyUpdate],
     ["POST", `${clientBase}/company-locations`, {}, locationCreate],
@@ -393,7 +394,7 @@ test("a company manager changes the company, its locations and its members throu
     ["PUT", `${clientBase}/company-identity-roles/${id}`, {}, membershipUpdate],
     ["DELETE", `${clientBase}/company-identity-roles/${id}`, { expected_updated_at: String(now + 4) }, null],
     ["POST", `${clientBase}/company-identity-roles/membership%2Fone/resend-invite`, {}, { expected_updated_at: now + 5 }],
-    ["GET", `${clientBase}/companies/${selectedTenantId}/roles`, { key: "purchaser" }, null],
+    ["GET", `${clientBase}/companies/${selectedTenantId}/roles`, { limit: "10" }, null],
   ]);
   for (const removed of ["blocks", "status"]) assert.equal(removed in calls[0].body, false, removed);
   assert.equal("blocks" in calls[2].body, false);

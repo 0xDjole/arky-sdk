@@ -238,11 +238,11 @@ test("a refusal without Arky's error body is no Arky refusal: the SDK invents no
 });
 
 test("Tenant create carries the app-picked id, its languages, first market and channel; update carries the version", async (context) => {
-  const tenant = { id: tenantId, key: "client-contract", timezone: "Europe/Sarajevo", languages: ["en", "bs"], type: { type: "standard", network_tenant_id: ids.network, identity_id: ids.member, status: { type: "active" }, domains: [], categories: [], seller: { type: "none" }, invoicing: { type: "none" }, fulfillment: { type: "none" } }, created_at: 1, updated_at: 1 };
+  const tenant = { id: tenantId, key: "client-contract", timezone: "Europe/Sarajevo", languages: ["en", "bs"], type: { type: "standard", network_tenant_id: ids.network, identity_id: ids.member, status: { type: "active" }, domains: [], records: [], seller: { type: "none" }, invoicing: { type: "none" }, fulfillment: { type: "none" } }, created_at: 1, updated_at: 1 };
   const calls = recordFetch(context, () => tenant);
   const create = {
     id: tenantId,
-    type: { type: "standard", network_tenant_id: ids.network, owner: { type: "email", email: "owner@example.test", language: "bs" }, initial_package_id: ids.plan },
+    type: { type: "standard", network_tenant_id: ids.network, owner: { type: "email", email: "owner@example.test", language: "bs" }, initial_plan_role_id: ids.plan },
     key: "client-contract",
     timezone: "Europe/Sarajevo",
     languages: ["en", "bs"],
@@ -278,7 +278,7 @@ test("Tenant locations and webhook rules carry app-picked ids and versions; a we
   await client.tenant.location.create({ tenant_id: tenantId, id: ids.companyLocation, key: "main", address, timezone: "Europe/Sarajevo" });
   await client.tenant.location.update({ tenant_id: tenantId, id: ids.companyLocation, expected_updated_at: 4, status: { type: "archived" } });
   await client.tenant.location.delete({ tenant_id: tenantId, id: ids.companyLocation, expected_updated_at: 5 });
-  const webhook = { type: "webhook", url: "https://events.example.test/hook", events: [{ type: "identity.updated" }, { type: "form_submission.created", forms: { type: "ids", form_ids: [ids.form, ids.submission] } }, { type: "package_member.activated" }], headers: {}, secret: "s".repeat(32) };
+  const webhook = { type: "webhook", url: "https://events.example.test/hook", events: [{ type: "identity.updated" }, { type: "record.created", collections: { type: "ids", collection_ids: [ids.form, ids.submission] }, records: { type: "all" } }, { type: "subscription.activated" }], headers: {}, secret: "s".repeat(32) };
   await client.notification.messageRule.create({ tenant_id: tenantId, id: ids.form, name: "Events", type: webhook, status: "paused" });
   await client.notification.messageRule.update({ tenant_id: tenantId, id: ids.form, expected_updated_at: 6, name: "Events", type: webhook, status: "active" });
   await client.notification.messageRule.test({ tenant_id: tenantId, message_rule_id: ids.form, id: ids.submission, language: "en", wording: "main" });
@@ -374,12 +374,13 @@ test("admin market deletion sends the version and answers the market marked dele
   ]);
 });
 
-test("Category is top-level on both clients", () => {
+test("Neither client has a category surface; picked records are read through content records", () => {
   const client = createClient({ ...fixedIdFactories, apiUrl: baseUrl });
-  assert.equal("category" in admin().content, false);
-  assert.equal("category" in client.content, false);
-  assert.equal(typeof admin().category.find, "function");
-  assert.equal(typeof client.category.get, "function");
+  for (const api of [admin(), client]) {
+    assert.equal("category" in api, false);
+    assert.equal("category" in api.content, false);
+    assert.equal(typeof api.content.record.get, "function");
+  }
 });
 
 test("client collection lookup uses tenant paths with no routing headers", async (context) => {
@@ -397,7 +398,7 @@ test("client collection lookup uses tenant paths with no routing headers", async
 });
 
 test("admin Product writes carry the app-picked id and version and InventoryLevel reads pass their filters", async (context) => {
-  const create = { id: ids.product, key: "canonical-product", slugs: { en: "canonical-product" }, blocks: [{ id: "name-contract", key: "name", type: "localized_text", value: { en: "Product" } }], categories: [] };
+  const create = { id: ids.product, key: "canonical-product", slugs: { en: "canonical-product" }, blocks: [{ id: "name-contract", key: "name", type: "localized_text", value: { en: "Product" } }], records: [] };
   const product = { ...create, tenant_id: tenantId, status: { type: "active" }, created_at: 1, updated_at: 1 };
   const update = { id: ids.product, expected_updated_at: 1, slugs: { en: "canonical-product-updated" }, status: { type: "draft" } };
   const inventory = [{ id: ids.variant, tenant_id: tenantId, inventory_item_id: ids.order, tenant_location_id: ids.companyLocation, on_hand: 12, reserved: 13, set_aside: 2, available: -3, created_at: 1, updated_at: 2 }];
@@ -462,7 +463,7 @@ test("client money helpers preserve exact zero, need an explicit locale and reje
 test("SDK_VERSION equals the package version", async () => {
   const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   assert.equal(SDK_VERSION, packageJson.version);
-  assert.equal(SDK_VERSION, "0.29.0");
+  assert.equal(SDK_VERSION, "0.29.3");
 });
 
 test("recursive storefront declarations never degrade to any", async () => {

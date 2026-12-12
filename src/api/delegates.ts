@@ -30,7 +30,7 @@ function delegatesAt(httpClient: HttpClient, base: string) {
         `${base}/identities`,
         {
           id: requireId(params.id, "identity"),
-          ...(params.categories !== undefined ? { categories: params.categories } : {}),
+          ...(params.records !== undefined ? { records: params.records } : {}),
         },
         options,
       );

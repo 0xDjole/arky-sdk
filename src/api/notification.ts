@@ -4,17 +4,12 @@ import type { PaginatedResponse } from "../types/common";
 import type { ResendProviderEvent } from "../types/payment";
 import type {
   CreateEmailAddressParams,
-  CreateEmailLayoutParams,
   CreateTenantMessageRuleParams,
   DeleteEmailAddressParams,
-  DeleteEmailLayoutParams,
   DeleteTenantMessageRuleParams,
   EmailAddress,
   EmailAddressReadiness,
-  EmailLayout,
-  EmailLayoutSummary,
   FindEmailAddressesParams,
-  FindEmailLayoutsParams,
   FindOutgoingMessagesParams,
   FindTenantMessageRuleStartersParams,
   FindTenantMessageRulesParams,
@@ -22,7 +17,6 @@ import type {
   FindEmailAddressParentDomainsParams,
   GetEmailAddressParams,
   GetEmailAddressReadinessParams,
-  GetEmailLayoutParams,
   GetOutgoingMessageParams,
   GetTenantMessageRuleParams,
   MessageRule,
@@ -36,7 +30,6 @@ import type {
   ResolveTenantResendEventParams,
   SendBookingReminderParams,
   TestTenantMessageRuleParams,
-  UpdateEmailLayoutParams,
   UpdateTenantMessageRuleParams,
 } from "../types/notification";
 import { requireId } from "../utils/ids";
@@ -104,38 +97,6 @@ export const createTenantMessageRuleApi = (apiConfig: ApiConfig) => ({
       { message_rule_id: params.message_rule_id },
       options,
     );
-  },
-});
-
-export const createEmailLayoutApi = (apiConfig: ApiConfig) => ({
-  find(params: FindEmailLayoutsParams, options?: RequestOptions): Promise<PaginatedResponse<EmailLayoutSummary>> {
-    const { tenant_id, ...query } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<EmailLayoutSummary>>(tenantPath(tenant_id, "email-layouts"), {
-      ...options,
-      params: query,
-    });
-  },
-
-  get(params: GetEmailLayoutParams, options?: RequestOptions): Promise<EmailLayout> {
-    return apiConfig.httpClient.get<EmailLayout>(tenantRecordPath(params.tenant_id, "email-layouts", params.id), options);
-  },
-
-  create(params: CreateEmailLayoutParams, options?: RequestOptions): Promise<EmailLayout> {
-    requireId(params.id, "email layout");
-    const { tenant_id, ...body } = params;
-    return apiConfig.httpClient.post<EmailLayout>(tenantPath(tenant_id, "email-layouts"), body, options);
-  },
-
-  update(params: UpdateEmailLayoutParams, options?: RequestOptions): Promise<EmailLayout> {
-    const { tenant_id, id, ...body } = params;
-    return apiConfig.httpClient.put<EmailLayout>(tenantRecordPath(tenant_id, "email-layouts", id), body, options);
-  },
-
-  delete(params: DeleteEmailLayoutParams, options?: RequestOptions): Promise<boolean> {
-    return apiConfig.httpClient.delete<boolean>(tenantRecordPath(params.tenant_id, "email-layouts", params.id), {
-      ...options,
-      params: { expected_updated_at: params.expected_updated_at },
-    });
   },
 });
 

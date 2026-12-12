@@ -15,16 +15,15 @@ test("digital goods are products: client discovery searches the catalog and read
   const client = createClient({ ...fixedIdFactories, apiUrl: baseUrl });
   const scope = { tenant_id: tenantId, sales_channel_id: ids.channel, market_id: ids.market };
   const buyer = { tier: "default", company_location_id: "8f9a5793-561f-4655-8f6b-42f5d6ded327" };
-  const selection = "products";
-  assert.deepEqual(await client.commerce.catalog.findItems({ ...scope, ...buyer, include_price: true, selection, query: "Košulja linen", limit: 20, cursor: "opaque-current" }), { items: [], cursor: "opaque-next" });
+  const selection = { types: ["product"], records: [], fields: [], text: "Košulja linen" };
+  assert.deepEqual(await client.commerce.catalog.findItems({ ...scope, ...buyer, tier: "default", include_price: true, selection, limit: 20, cursor: "opaque-current" }), { items: [], cursor: "opaque-next" });
   await client.commerce.product.get({ ...scope, slug: "guide", ...buyer });
   const query = calls[0].url.searchParams;
   assert.equal(calls[0].path, `${clientBase}/catalog-items`);
   assert.equal(query.get("sales_channel_id"), ids.channel);
   assert.equal(query.get("market_id"), ids.market);
   assert.equal(query.get("tier"), "default");
-  assert.equal(query.get("selection"), selection);
-  assert.equal(query.get("query"), "Košulja linen");
+  assert.deepEqual(JSON.parse(query.get("selection")), selection);
   assert.equal(query.get("include_price"), "true");
   assert.equal(query.get("limit"), "20");
   assert.equal(query.get("cursor"), "opaque-current");
@@ -78,7 +77,7 @@ test("Admin digital variants carry their private media ids, and a digital file i
 test("a digital variant's files are read through the variant, each opening a short-lived link, and the product is read by key", async (context) => {
   const file = { id: mediaId, file_name: "guide.txt", content: { type: "binary", mime_type: "text/plain", original: { size_bytes: 9, sha256: "a".repeat(64) } }, created_at: 1 };
   const link = { url: "https://files.example.test/guide", expires_at: 300_001 };
-  const product = { id: ids.product, tenant_id: tenantId, key: "protected-guide", slugs: {}, blocks: [], categories: [], status: { type: "draft" }, created_at: 1, updated_at: 1 };
+  const product = { id: ids.product, tenant_id: tenantId, key: "protected-guide", slugs: {}, blocks: [], records: [], status: { type: "draft" }, created_at: 1, updated_at: 1 };
   const replies = [{ items: [file] }, link, product];
   const calls = recordFetch(context, () => replies.shift());
   const admin = createAdmin({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });

@@ -30,13 +30,16 @@ import {
 import type {
   AddOwnChannelParams,
   ChangeOwnPinParams,
-  ClientMe,
   ClientOwnChannelParams,
-  ClientRemoveOwnChannelParams,
-  ClientUpdateIdentityMeParams,
-  ClientVerifyOwnChannelParams,
+  GetOwnIdentityFileParams,
   Identity,
+  IdentityExport,
+  OwnIdentity,
+  RemoveOwnChannelParams,
+  UpdateIdentityMeParams,
+  VerifyOwnChannelParams,
 } from "./types/user";
+import type { PrivateFileLink } from "./types/content";
 import type {
   AnonymousSession,
   AuthToken,
@@ -77,7 +80,6 @@ import { createAuthApi } from "./api/auth";
 import { createBookingOfferingApi, createBookingResourceApi, createBookingServiceApi } from "./api/booking";
 import { createBroadcastApi, createClientBroadcastApi } from "./api/broadcast";
 import { createCartApi } from "./api/cart";
-import { createCategoryApi } from "./api/category";
 import {
   createCompanyApi,
   createCompanyLocationApi,
@@ -102,7 +104,6 @@ import { createMarketApi } from "./api/market";
 import { createMediaApi } from "./api/media";
 import {
   createEmailAddressApi,
-  createEmailLayoutApi,
   createOutgoingMessageApi,
   createTenantMessageRuleApi,
   createTenantResendEventApi,
@@ -221,7 +222,7 @@ export { CheckoutFlowError, initialize } from "./clientStore";
 export type * from "./clientStore";
 export type { AdminSessionStorage, CarriedSignIn, ParentSession, SessionCarrier } from "./services/clientTypes";
 
-export const SDK_VERSION = "0.29.0";
+export const SDK_VERSION = "0.29.3";
 
 export interface AdminSession {
   id: string;
@@ -412,7 +413,6 @@ function createAdminClient(config: CreateAdminConfig) {
       messageRule: createTenantMessageRuleApi(apiConfig),
       providerEvent: createPaymentProviderEventApi(apiConfig),
       outgoingMessage: createOutgoingMessageApi(apiConfig),
-      layout: createEmailLayoutApi(apiConfig),
       emailAddress: createEmailAddressApi(apiConfig),
       resendEvent: createTenantResendEventApi(apiConfig),
     },
@@ -421,7 +421,6 @@ function createAdminClient(config: CreateAdminConfig) {
     transcription: createTranscriptionApi(apiConfig),
     writtenText: createWrittenTextApi(apiConfig),
     media: createMediaApi(apiConfig),
-    category: createCategoryApi(apiConfig),
     layout: createLayoutApi(apiConfig),
     content: {
       collection: createCollectionApi(apiConfig),
@@ -1014,7 +1013,7 @@ function createClientCore(suppliedOptions: ClientOptions) {
       pendingSignIn = null;
       anonymousPromise = null;
       actingFor = null;
-      await identityApi.getMe({ tenant_id: request.tenant_id });
+      await identityApi.getMe();
       return result;
     } catch (error) {
       if (isArkyApiError(error) && error.code === "SIGN_IN.CODE_INVALID") {
@@ -1034,7 +1033,7 @@ function createClientCore(suppliedOptions: ClientOptions) {
     pendingSignIn = null;
     anonymousPromise = null;
     actingFor = null;
-    await identityApi.getMe({ tenant_id: request.tenant_id });
+    await identityApi.getMe();
     return result;
   }
 
@@ -1066,13 +1065,13 @@ function createClientCore(suppliedOptions: ClientOptions) {
     return identityApi.requestChannelCode(params, requestOptions);
   }
 
-  async function verifyChannel(params: ClientVerifyOwnChannelParams, requestOptions?: RequestOptions): Promise<ClientMe> {
+  async function verifyChannel(params: VerifyOwnChannelParams, requestOptions?: RequestOptions): Promise<OwnIdentity> {
     const result = await identityApi.verifyChannel(params, requestOptions);
     anonymousPromise = null;
     return result;
   }
 
-  async function removeChannel(params: ClientRemoveOwnChannelParams, requestOptions?: RequestOptions): Promise<ClientMe | null> {
+  async function removeChannel(params: RemoveOwnChannelParams, requestOptions?: RequestOptions): Promise<OwnIdentity | null> {
     if (!isSignedIn(storedSession())) {
       throw new ArkyError("no_session", "Removing a channel needs a signed-in session");
     }
@@ -1093,14 +1092,30 @@ function createClientCore(suppliedOptions: ClientOptions) {
     return result;
   }
 
-  async function me(params: { tenant_id: string }, requestOptions?: RequestOptions): Promise<ClientMe | null> {
-    if (!authorizationToken()) return null;
-    return identityApi.getMe(params, requestOptions);
+  async function me(requestOptions?: RequestOptions): Promise<OwnIdentity | null> {
+    if (!isSignedIn(storedSession())) return null;
+    return identityApi.getMe(requestOptions);
   }
 
-  async function updateMe(params: ClientUpdateIdentityMeParams, requestOptions?: RequestOptions): Promise<ClientMe> {
-    await ensureVisitorSession(params.tenant_id, { type: "checkout" });
+  async function updateMe(params: UpdateIdentityMeParams, requestOptions?: RequestOptions): Promise<OwnIdentity> {
+    if (!isSignedIn(storedSession())) {
+      throw new ArkyError("no_session", "Updating the profile needs a signed-in session");
+    }
     return identityApi.updateMe(params, requestOptions);
+  }
+
+  async function getFile(params: GetOwnIdentityFileParams, requestOptions?: RequestOptions): Promise<PrivateFileLink> {
+    if (!isSignedIn(storedSession())) {
+      throw new ArkyError("no_session", "Reading an own file needs a signed-in session");
+    }
+    return identityApi.getFile(params, requestOptions);
+  }
+
+  async function exportMe(requestOptions?: RequestOptions): Promise<IdentityExport> {
+    if (!isSignedIn(storedSession())) {
+      throw new ArkyError("no_session", "Exporting the account needs a signed-in session");
+    }
+    return identityApi.exportMe(requestOptions);
   }
 
   function requireSession(label: string): void {
@@ -1112,12 +1127,12 @@ function createClientCore(suppliedOptions: ClientOptions) {
     return identityApi.getMyTenants(requestOptions);
   }
 
-  async function resubscribe(params: ClientOwnChannelParams, requestOptions?: RequestOptions): Promise<ClientMe> {
+  async function resubscribe(params: ClientOwnChannelParams, requestOptions?: RequestOptions): Promise<OwnIdentity> {
     requireSession("Resubscribing");
     return identityApi.resubscribe(params, requestOptions);
   }
 
-  async function unsubscribe(params: ClientOwnChannelParams, requestOptions?: RequestOptions): Promise<ClientMe> {
+  async function unsubscribe(params: ClientOwnChannelParams, requestOptions?: RequestOptions): Promise<OwnIdentity> {
     requireSession("Unsubscribing");
     return identityApi.unsubscribe(params, requestOptions);
   }
@@ -1329,7 +1344,6 @@ function createClientCore(suppliedOptions: ClientOptions) {
     network: createClientNetworkApi(publicHttpClient),
 
     tenant: clientApi.tenant,
-    category: clientApi.category,
     media: clientApi.media,
     content: clientApi.content,
     commerce: clientApi.commerce,
@@ -1354,7 +1368,8 @@ function createClientCore(suppliedOptions: ClientOptions) {
       getMe: me,
       updateMe,
       getMyTenants,
-      getFile: identityApi.getFile,
+      getFile,
+      exportMe,
       resubscribe,
       unsubscribe,
       push: identityApi.push,

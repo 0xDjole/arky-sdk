@@ -1,8 +1,8 @@
 import type { CalendarDate, Duration, EpochMilliseconds } from "./time";
 import type { Field, FieldQuery } from "./field";
 import type { CompanyPartyQuery, PaginatedResponse, Schedule, SortDirection } from "./common";
-import type { CategoryAssignment, CategoryQuery, MediaContent } from "./content";
-import type { CategoryCondition } from "./permission";
+import type { MediaContent, RecordAssignment, RecordQuery } from "./content";
+import type { RecordCondition } from "./permission";
 import type { CatalogContext, CatalogReadOptions, ClientPrice, PriceChange, PriceComparison, PriceStatus } from "./price";
 import type { DocumentItem } from "./invoice";
 import type { PermissionAction } from "./permission";
@@ -22,7 +22,7 @@ export interface Product {
   key: string;
   slugs: Record<string, string>;
   fields: Field[];
-  categories: CategoryAssignment[];
+  records: RecordAssignment[];
   collection_id: string | null;
   status: ProductStatus;
   created_at: EpochMilliseconds;
@@ -94,7 +94,7 @@ export interface BookingService {
   key: string;
   slugs: Record<string, string>;
   fields: Field[];
-  categories: CategoryAssignment[];
+  records: RecordAssignment[];
   status: BookingServiceStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -102,7 +102,7 @@ export interface BookingService {
   slot_interval: Duration;
   booking_window: BookingWindow;
   self_changes: BookingSelfChanges;
-  conditions: CategoryCondition[];
+  conditions: RecordCondition[];
   collection_id: string | null;
   tax_category_id: string;
   document_item: DocumentItem;
@@ -183,7 +183,7 @@ export type BookingSelfChanges = { type: "not_allowed" } | { type: "until_before
 export type BookingOfferingHours = { type: "all" } | { type: "only"; hours: BookingHours };
 
 export type BookingOfferingResources =
-  | { type: "category"; category_id: string }
+  | { type: "record"; record_id: string; parent_key: string }
   | { type: "ids"; booking_resource_ids: string[] };
 
 export interface BookingOfferingTime {
@@ -198,7 +198,7 @@ export type BookingOfferingLocations =
 
 export type BookingOfferingAddOnResources =
   | { type: "all" }
-  | { type: "category"; category_id: string }
+  | { type: "record"; record_id: string; parent_key: string }
   | { type: "ids"; booking_resource_ids: string[] };
 
 export interface BookingOfferingAddOn {
@@ -246,7 +246,7 @@ export interface BookingResource {
   slugs: Record<string, string>;
   status: BookingResourceStatus;
   fields: Field[];
-  categories: CategoryAssignment[];
+  records: RecordAssignment[];
   timezone: string;
   capacity: number;
   hours: BookingResourceHours;
@@ -280,7 +280,7 @@ export interface ClientProduct {
   key: string;
   slugs: Record<string, string>;
   fields: Field[];
-  categories: CategoryAssignment[];
+  records: RecordAssignment[];
   collection_id: string | null;
 }
 
@@ -308,7 +308,7 @@ export interface ClientBookingService {
   key: string;
   slugs: Record<string, string>;
   fields: Field[];
-  categories: CategoryAssignment[];
+  records: RecordAssignment[];
   status: BookingServiceStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -316,7 +316,7 @@ export interface ClientBookingService {
   slot_interval: Duration;
   booking_window: BookingWindow;
   self_changes: BookingSelfChanges;
-  conditions: CategoryCondition[];
+  conditions: RecordCondition[];
   collection_id: string | null;
   tax_category_id: string;
   document_item: DocumentItem;
@@ -330,7 +330,7 @@ export interface ClientBookingResource {
   slugs: Record<string, string>;
   status: BookingResourceStatus;
   fields: Field[];
-  categories: CategoryAssignment[];
+  records: RecordAssignment[];
   timezone: string;
   capacity: number;
   hours: BookingResourceHours;
@@ -396,7 +396,7 @@ export interface FindProductsParams {
   tenant_id: string;
   ids?: string[];
   query?: string;
-  category_query?: CategoryQuery[];
+  record_query?: RecordQuery[];
   filters?: FieldQuery[];
   variant_filters?: FieldQuery[];
   status?: ProductStatus["type"];
@@ -424,7 +424,7 @@ export interface CreateProductParams {
   key: string;
   slugs: Record<string, string>;
   fields: Field[];
-  categories: CategoryAssignment[];
+  records: RecordAssignment[];
   collection_id?: string | null;
   status?: ProductEditableStatus;
 }
@@ -459,7 +459,7 @@ export interface ImportProductRow {
   key?: string;
   slugs?: Record<string, string>;
   fields?: Field[];
-  categories?: CategoryAssignment[];
+  records?: RecordAssignment[];
   status?: ProductEditableStatus;
   variants?: ImportProductVariant[];
   prices?: ImportProductPrice[];
@@ -496,7 +496,7 @@ export interface UpdateProductParams {
   key?: string;
   slugs?: Record<string, string>;
   fields?: Field[];
-  categories?: CategoryAssignment[];
+  records?: RecordAssignment[];
   collection_id?: string | null;
   status?: ProductEditableStatus;
 }
@@ -582,7 +582,7 @@ export interface FindBookingServicesParams {
   ids?: string[];
   query?: string;
   status?: BookingServiceStatus["type"];
-  category_query?: CategoryQuery[];
+  record_query?: RecordQuery[];
   sort_field?: "key" | "status" | "created_at" | "updated_at";
   sort_direction?: SortDirection;
   created_at_from?: EpochMilliseconds;
@@ -607,13 +607,13 @@ export interface CreateBookingServiceParams {
   key: string;
   slugs: Record<string, string>;
   fields: Field[];
-  categories: CategoryAssignment[];
+  records: RecordAssignment[];
   status?: BookingServiceEditableStatus;
   length: Duration;
   slot_interval: Duration;
   booking_window: BookingWindow;
   self_changes: BookingSelfChanges;
-  conditions?: CategoryCondition[];
+  conditions?: RecordCondition[];
   collection_id?: string | null;
   tax_category_id: string;
   document_item: DocumentItem;
@@ -626,13 +626,13 @@ export interface UpdateBookingServiceParams {
   key?: string;
   slugs?: Record<string, string>;
   fields?: Field[];
-  categories?: CategoryAssignment[];
+  records?: RecordAssignment[];
   status?: BookingServiceEditableStatus;
   length?: Duration;
   slot_interval?: Duration;
   booking_window?: BookingWindow;
   self_changes?: BookingSelfChanges;
-  conditions?: CategoryCondition[];
+  conditions?: RecordCondition[];
   collection_id?: string | null;
   tax_category_id?: string;
   document_item?: DocumentItem;
@@ -649,7 +649,7 @@ export interface FindBookingResourcesParams {
   ids?: string[];
   query?: string;
   status?: BookingResourceStatus["type"];
-  category_query?: CategoryQuery[];
+  record_query?: RecordQuery[];
   sort_field?: "key" | "status" | "created_at" | "updated_at";
   sort_direction?: SortDirection;
   created_at_from?: EpochMilliseconds;
@@ -676,7 +676,7 @@ export interface CreateBookingResourceParams {
   key: string;
   slugs: Record<string, string>;
   fields: Field[];
-  categories: CategoryAssignment[];
+  records: RecordAssignment[];
   timezone: string;
   capacity: number;
   status?: BookingResourceEditableStatus;
@@ -690,7 +690,7 @@ export interface UpdateBookingResourceParams {
   key?: string;
   slugs?: Record<string, string>;
   fields?: Field[];
-  categories?: CategoryAssignment[];
+  records?: RecordAssignment[];
   timezone?: string;
   capacity?: number;
   status?: BookingResourceEditableStatus;
@@ -723,7 +723,7 @@ export interface CreateOwnBookingResourceParams {
   id: string;
   slugs?: Record<string, string>;
   fields?: Field[];
-  categories?: CategoryAssignment[];
+  records?: RecordAssignment[];
   timezone: string;
   hours?: BookingResourceHours;
   time_off?: BookingTimeOff[];
@@ -733,7 +733,7 @@ export interface UpdateOwnBookingResourceParams {
   expected_updated_at: EpochMilliseconds;
   slugs?: Record<string, string>;
   fields?: Field[];
-  categories?: CategoryAssignment[];
+  records?: RecordAssignment[];
   timezone?: string;
   hours?: BookingResourceHours;
   time_off?: BookingTimeOff[];
@@ -839,9 +839,10 @@ export interface FindAllBookingResourcesParams {
   cursor?: string | null;
 }
 
-export interface FindCategoryBookingResourcesParams {
+export interface FindRecordBookingResourcesParams {
   tenant_id: string;
-  category_id: string;
+  record_id: string;
+  parent_key: string;
   limit?: number;
   cursor?: string | null;
 }
@@ -870,15 +871,39 @@ export type FindClientProductsByIdsParams = CatalogContext & {
   ids: string[];
 };
 
+export type FindClientProductVariantsParams = CatalogReadOptions & {
+  product_id: string;
+  limit?: number;
+  cursor?: string | null;
+};
+
+export type FindClientProductVariantsByIdsParams = CatalogReadOptions & {
+  ids: string[];
+};
+
+export type GetClientProductVariantByIdParams = CatalogReadOptions & {
+  id: string;
+};
+
 export type GetClientProductVariantParams = CatalogReadOptions & {
   product_id: string;
   id: string;
+};
+
+export type FindClientBookingServicesByIdsParams = CatalogReadOptions & {
+  ids: string[];
 };
 
 export type GetClientBookingServiceParams = CatalogContext & ({ id: string } | { slug: string });
 
 export type GetClientBookingServiceByKeyParams = CatalogContext & {
   key: string;
+};
+
+export type FindClientBookingOfferingsParams = CatalogReadOptions & {
+  booking_service_id: string;
+  limit?: number;
+  cursor?: string | null;
 };
 
 export type GetClientBookingOfferingParams = CatalogReadOptions & {
@@ -912,7 +937,7 @@ export type FindClientBookingResourcesByIdsParams = CatalogContext & {
 export type FindClientBookingResourcesParams = CatalogContext & {
   offering_id: string;
   query?: string;
-  category_id?: string;
+  record_id?: string;
   limit?: number;
   cursor?: string | null;
 };

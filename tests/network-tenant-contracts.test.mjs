@@ -22,7 +22,7 @@ function storeTenant(overrides = {}) {
       identity_id: ids.member,
       status: { type: "active" },
       domains: [],
-      categories: [],
+      records: [],
       seller: { type: "none" },
       invoicing: { type: "outside" },
       fulfillment: { rules: [], otherwise: { location_ids: [], assign: { type: "manual" } } },
@@ -46,13 +46,13 @@ test("a Standard tenant's create names its Network tenant, its owner and its fir
     location_address: { country: "BA" },
   };
   const client = admin();
-  const planned = { ...tenant, type: { type: "standard", network_tenant_id: ids.network, owner: { type: "caller" }, initial_package_id: ids.plan } };
+  const planned = { ...tenant, type: { type: "standard", network_tenant_id: ids.network, owner: { type: "caller" }, initial_plan_role_id: ids.plan } };
   assert.deepEqual(await client.tenant.create(planned), { id: ids.tenant, type: planned.type });
   assert.deepEqual(calls.at(-1).body, planned);
   const owned = { ...tenant, type: { type: "standard", network_tenant_id: ids.network, owner: { type: "email", email: "owner@clinic.example.test", language: "bs" } } };
   await client.tenant.create(owned);
   assert.deepEqual(calls.at(-1).body.type, { type: "standard", network_tenant_id: ids.network, owner: { type: "email", email: "owner@clinic.example.test", language: "bs" } });
-  await client.tenant.create({ ...tenant, type: { type: "standard", network_tenant_id: ids.network, owner: { type: "phone", number: "+38761222333", language: "bs" }, initial_package_id: ids.plan } });
+  await client.tenant.create({ ...tenant, type: { type: "standard", network_tenant_id: ids.network, owner: { type: "phone", number: "+38761222333", language: "bs" }, initial_plan_role_id: ids.plan } });
   assert.deepEqual(calls.at(-1).body.type.owner, { type: "phone", number: "+38761222333", language: "bs" });
   await client.tenant.create({ ...tenant, id: ids.otherTenant, key: "shop-test", type: { type: "standard_test", standard_tenant_id: ids.tenant } });
   assert.deepEqual(calls.at(-1).body.type, { type: "standard_test", standard_tenant_id: ids.tenant });
@@ -181,7 +181,7 @@ test("the tenant list filters by type and status, and the test tenants of a page
 
 test("a Network tenant's Standard tenants page by the Network tenant with the opaque continuation and an optional month", async (context) => {
   const usage = { month: "2026-11", agent_seconds: 0, web_searches: 0, model_input_tokens: 0, model_output_tokens: 0, transcriptions: 0, call_seconds: 0, sms: 0, viber_messages: 0, whatsapp_messages: 0, emails: 0 };
-  const tenant = { ...storeTenant(), owner_email: "owner@clinic.example.test", city: "Sarajevo", counts: { members: 5, users: 120 }, usage, plan_member: null };
+  const tenant = { ...storeTenant(), owner_email: "owner@clinic.example.test", city: "Sarajevo", counts: { members: 5, users: 120 }, usage, plan_grant: null };
   const calls = recordFetch(context, (_call, count) => count === 1 ? { items: [tenant], cursor: "next:+/=" } : { items: [], cursor: null });
   const tenants = admin().tenant.standardTenants;
   const first = await tenants.find({ tenant_id: ids.network, limit: 1 });
@@ -216,7 +216,7 @@ test("a Network tenant searches its Standard tenants by name, city and status, a
 
 test("a Network tenant sorts its Standard tenants by one usage number of a named month, most first, and each carries that month's usage", async (context) => {
   const usage = { month: "2026-11", agent_seconds: 5_400, web_searches: 0, model_input_tokens: 120_000, model_output_tokens: 9_000, transcriptions: 14, call_seconds: 7_200, sms: 40, viber_messages: 22, whatsapp_messages: 9, emails: 300 };
-  const tenant = { ...storeTenant(), owner_email: "owner@clinic.example.test", city: "Sarajevo", counts: { members: 5, users: 120 }, usage, plan_member: null };
+  const tenant = { ...storeTenant(), owner_email: "owner@clinic.example.test", city: "Sarajevo", counts: { members: 5, users: 120 }, usage, plan_grant: null };
   const calls = recordFetch(context, () => ({ items: [tenant], cursor: null }));
   const tenants = admin().tenant.standardTenants;
   const fields = ["agent_seconds", "web_searches", "model_input_tokens", "model_output_tokens", "transcriptions", "call_seconds", "sms", "viber_messages", "whatsapp_messages", "emails"];
@@ -257,32 +257,9 @@ test("a Network tenant reads its Standard tenants' usage of a named month by log
   ]);
 });
 
-test("a Network tenant's all-stores team keeps its Network tenant, target and version", async (context) => {
-  const calls = recordFetch(context, () => ({ id: ids.picked }));
-  const team = admin().tenant.standardTenants.identityRoles;
-  const tenant_id = ids.network;
-  const id = ids.picked;
-  const invite = { type: "email", email: "team@example.test", language: "bs" };
-  await team.find({ tenant_id, limit: 10, cursor: "members" });
-  await team.invite({ tenant_id, id, invite, role_ids: [ids.plan] });
-  await team.updateRoles({ tenant_id, id, expected_updated_at: 4, role_ids: [ids.plan] });
-  await team.changeStatus({ tenant_id, id, expected_updated_at: 5, status: { type: "disabled" } });
-  await team.delete({ tenant_id, id, expected_updated_at: 6 });
-  await team.getOwn({ tenant_id });
-  await team.acceptInvite({ tenant_id, id, expected_updated_at: 7 });
-  const path = `/v1/tenants/${tenant_id}/standard-tenants/identity-roles`;
-  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["GET", path, { limit: "10", cursor: "members" }, null],
-    ["POST", path, {}, { id, invite, role_ids: [ids.plan] }],
-    ["PUT", `${path}/${id}/roles`, {}, { expected_updated_at: 4, role_ids: [ids.plan] }],
-    ["PUT", `${path}/${id}/status`, {}, { expected_updated_at: 5, status: { type: "disabled" } }],
-    ["DELETE", `${path}/${id}`, { expected_updated_at: "6" }, null],
-    ["GET", `${path}/me`, {}, null],
-    ["POST", `${path}/${id}/accept`, {}, { expected_updated_at: 7 }],
-  ]);
-  await assert.rejects(async () => team.invite({ tenant_id, id: "member", invite, role_ids: [] }), TypeError);
+test("a Network tenant's Standard tenants hold no all-stores team API", () => {
+  assert.equal("identityRoles" in admin().tenant.standardTenants, false);
   assert.equal("agreement" in admin().tenant, false);
-  assert.equal(calls.length, 7);
 });
 
 test("a tenant's suspension and its lifting send only the reason and the version they read", async (context) => {
@@ -307,7 +284,7 @@ test("a Standard tenant's read names its Network tenant and itself and answers t
     city: "Sarajevo",
     counts: { members: 5, users: 120 },
     usage: { month: "2026-11", agent_seconds: 0, web_searches: 0, model_input_tokens: 0, model_output_tokens: 0, transcriptions: 0, call_seconds: 0, sms: 3, viber_messages: 1, whatsapp_messages: 0, emails: 9 },
-    plan_member: { package_member_id: ids.packageMember, package_id: ids.plan, end: { type: "never" }, features: { team_seats: { type: "max", count: 10 } } },
+    plan_grant: { role_grant_id: ids.roleGrant, role_id: ids.plan, end: { type: "never" }, features: { team_seats: { type: "max", count: 10 } } },
   };
   const calls = recordFetch(context, () => store);
   const tenants = admin().tenant.standardTenants;
@@ -331,7 +308,7 @@ test("a tenant's own domain is added, verified, activated and removed by name, e
       identity_id: ids.member,
       status: { type: "active" },
       domains: [pending],
-      categories: [],
+      records: [],
       seller: { type: "none" },
       invoicing: { type: "outside" },
       fulfillment: { rules: [], otherwise: { location_ids: [], assign: { type: "manual" } } },

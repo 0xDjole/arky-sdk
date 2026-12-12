@@ -30,7 +30,7 @@ export type AdminDomainContracts = [
   Assert<Equal<keyof Admin['networkTenant'], 'create' | 'find'>>,
   Assert<Equal<Awaited<ReturnType<Admin['networkTenant']['find']>>, Public.PaginatedResponse<Public.Tenant>>>,
   Assert<Equal<keyof Public.FindNetworkTenantsParams, 'limit' | 'cursor'>>,
-  Assert<Equal<keyof Admin['tenant']['standardTenants'], 'find' | 'search' | 'get' | 'getUsage' | 'identityRoles'>>,
+  Assert<Equal<keyof Admin['tenant']['standardTenants'], 'find' | 'search' | 'get' | 'getUsage'>>,
   Assert<Equal<Awaited<ReturnType<Admin['tenant']['standardTenants']['find']>>, Public.PaginatedResponse<Public.StandardTenant>>>,
   Assert<Equal<Public.PlanLimit, { type: 'unlimited' } | { type: 'max'; count: number }>>,
   Assert<Missing<Admin['tenant'], 'subscription' | 'open'>>,

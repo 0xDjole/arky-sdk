@@ -97,7 +97,7 @@ test("a PIN answer that names another session is refused and signs nobody in", a
 });
 
 test("opening one's own store sends the sign-in at the Network tenant, names the caller as owner and answers the store", async (context) => {
-  const tenant = { id: tenantId, key: "northwind", type: { type: "standard", network_tenant_id: ids.network, identity_id: ids.member, domains: [], categories: [] } };
+  const tenant = { id: tenantId, key: "northwind", type: { type: "standard", network_tenant_id: ids.network, identity_id: ids.member, domains: [], records: [] } };
   const calls = recordFetch(context, (call) => call.path.endsWith("/auth/verify") ? { type: "signed_in", token: authToken(ids.member, call.body.session_id) } : tenant);
   const admin = createAdmin({ apiUrl: baseUrl });
   await admin.auth.verify({ tenant_id: ids.network, session_id: sessionId, code: "123456" });

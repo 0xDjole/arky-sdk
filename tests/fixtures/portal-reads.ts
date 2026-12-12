@@ -13,7 +13,7 @@ type ClientRecords = ReturnType<typeof createClient>["content"]["record"];
 type TenantRecords = ReturnType<typeof initialize>["content"]["record"];
 
 export type PortalReadContracts = [
-  Assert<Equal<keyof ClientRecord, "id" | "tenant_id" | "collection_id" | "key" | "fields" | "status" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof ClientRecord, "id" | "tenant_id" | "collection_id" | "key" | "fields" | "schema" | "status" | "created_at" | "updated_at">>,
   Assert<Missing<ClientRecord, "identity_id" | "source" | "email_contact" | "stage_history" | "snapshot">>,
   Assert<Equal<Awaited<ReturnType<ClientRecords["find"]>>, PaginatedResponse<ClientRecord>>>,
   Assert<Equal<Awaited<ReturnType<TenantRecords["find"]>>, PaginatedResponse<ClientRecord>>>,

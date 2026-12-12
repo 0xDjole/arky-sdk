@@ -2,7 +2,7 @@ import type { Days, EpochMilliseconds } from "./time";
 import type { SortDirection } from "./common";
 import type { EmailContent, PhoneContent } from "./notification";
 
-export type BroadcastMembers =
+export type BroadcastSubscriptionTarget =
   | { type: "role_group"; role_group_id: string }
   | { type: "role"; role_id: string };
 
@@ -15,8 +15,8 @@ export type BroadcastCondition =
 export type BroadcastAudience =
   | {
       type: "subscribers";
-      include: BroadcastMembers[];
-      exclude: BroadcastMembers[];
+      include: BroadcastSubscriptionTarget[];
+      exclude: BroadcastSubscriptionTarget[];
       conditions: BroadcastCondition[];
     }
   | { type: "identities"; conditions: BroadcastCondition[] };
@@ -25,7 +25,6 @@ export interface BroadcastEmail {
   email_address_id: string;
   from_name: string;
   reply_to_address_id: string;
-  email_layout_id: string;
   default_language: string;
   content: Record<string, EmailContent>;
 }
@@ -63,7 +62,6 @@ export type BroadcastSummaryType =
       email_address_id: string;
       from_name: string;
       reply_to_address_id: string;
-      email_layout_id: string;
       audience: BroadcastAudience;
       status: BroadcastStatus;
     }

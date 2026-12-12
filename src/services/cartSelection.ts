@@ -331,8 +331,8 @@ export function createCartSelection(
     const selected = { buyer: params.buyer };
     const key = selectionKey(identityId, selected);
     return withCartMutation(checkoutScopes(), { type: "new_cart", slot: cartScopeKey(selected, context.market()) }, async () => {
-      const marketId = params.market_id ?? (await context.marketId());
-      const created = await transport.create({ ...params, ...(marketId ? { market_id: marketId } : {}) }, options);
+      const marketId = params.market_id;
+      const created = await transport.create(params, options);
       if (!created || !created.cart || created.cart.id !== params.id) {
         throw new CartError("answer_mismatch", "Cart creation returned a different cart");
       }
@@ -354,8 +354,8 @@ export function createCartSelection(
     const selected = { buyer: params.buyer };
     const key = selectionKey(identityId, selected);
     return withCartMutation(checkoutScopes(), { type: "new_cart", slot: cartScopeKey(selected, context.market()) }, async () => {
-      const marketId = params.market_id ?? (await context.marketId());
-      const reordered = await transport.reorder({ ...params, ...(marketId ? { market_id: marketId } : {}) }, options);
+      const marketId = params.market_id;
+      const reordered = await transport.reorder(params, options);
       const created = reordered?.cart;
       if (!created || !created.cart || created.cart.id !== params.id) {
         throw new CartError("answer_mismatch", "The reorder returned a different cart");

@@ -129,7 +129,7 @@ test("Record discovery preserves Field predicates, native ordering and opaque co
 
 test("a record is read by its key within its collection without x-arky routing headers or slug routes", async (context) => {
   const calls = [];
-  const record = { id: RECORD_ID, tenant_id: TENANT_ID, collection_id: COLLECTION_ID, key: { type: "key", key: "guide" }, fields: [], created_at: 1, updated_at: 1 };
+  const record = { id: RECORD_ID, tenant_id: TENANT_ID, collection_id: COLLECTION_ID, key: "guide", fields: [], schema: [], created_at: 1, updated_at: 1 };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ url: new URL(url), headers: new Headers(init.headers) });
     return new Response(JSON.stringify(record), { headers: { "content-type": "application/json" } });
@@ -152,18 +152,19 @@ test("a record is read by its key within its collection without x-arky routing h
   assert.equal(calls.length, 2);
 });
 
-test("Record writes use the app-picked id, send Key and Field[] with tagged status and exact id batches without list cursors", async (context) => {
+test("Record writes use the app-picked id, send the required key, Field[] and the pick schema with tagged status and exact id batches without list cursors", async (context) => {
   const calls = [];
   const fields = [{ id: "b1b1b1b1-0000-4000-8000-000000000001", key: "heading", type: { type: "localized_text", value: { en: "guide" } } }];
-  const record = { id: RECORD_ID, collection_id: COLLECTION_ID, tenant_id: TENANT_ID, key: { type: "key", key: "guide" }, fields, status: { type: "draft" }, created_at: 1, updated_at: 1, validation_errors: [], access: "write" };
+  const schema = [{ id: "b1b1b1b1-0000-4000-8000-000000000002", key: "diameter", label: { en: "Diameter" }, type: { type: "number", required: true, min: null, max: null } }];
+  const record = { id: RECORD_ID, collection_id: COLLECTION_ID, tenant_id: TENANT_ID, key: "guide", fields, schema, status: { type: "draft" }, created_at: 1, updated_at: 1, validation_errors: [], access: "write" };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ url: new URL(url), method: init.method, body: init.body ? JSON.parse(init.body) : undefined });
     if (init.method === "DELETE") return new Response(JSON.stringify({ deleted: true }), { headers: { "content-type": "application/json" } });
     return new Response(JSON.stringify(init.method === "GET" ? { items: [record], cursor: null } : record), { headers: { "content-type": "application/json" } });
   });
   const api = admin().content.record;
-  await api.create({ tenant_id: TENANT_ID, id: RECORD_ID, collection_id: COLLECTION_ID, key: { type: "key", key: "guide" }, fields });
-  assert.deepEqual(calls[0].body, { id: RECORD_ID, collection_id: COLLECTION_ID, key: { type: "key", key: "guide" }, fields });
+  await api.create({ tenant_id: TENANT_ID, id: RECORD_ID, collection_id: COLLECTION_ID, key: "guide", fields, schema });
+  assert.deepEqual(calls[0].body, { id: RECORD_ID, collection_id: COLLECTION_ID, key: "guide", fields, schema });
   assert.deepEqual((await api.update({ tenant_id: TENANT_ID, id: RECORD_ID, expected_updated_at: 1, status: { type: "draft" } })).status, { type: "draft" });
   assert.equal(calls[1].url.pathname, `/v1/tenants/${TENANT_ID}/records/${RECORD_ID}`);
   assert.deepEqual(calls[1].body, { expected_updated_at: 1, status: { type: "draft" } });

@@ -62,36 +62,47 @@ export const createRoleGroupApi = (apiConfig: ApiConfig) => ({
 export function createClientRoleGroupApi(httpClient: HttpClient) {
   return {
     find(params: FindClientRoleGroupsParams, options?: RequestOptions): Promise<PaginatedResponse<ClientRoleGroup>> {
-      const { tenant_id, ...query } = params;
+      const { tenant_id, company_id, company_location_id, limit, cursor, market_id, language } = params;
       return httpClient.get<PaginatedResponse<ClientRoleGroup>>(clientTenantPath(tenant_id, collection), {
         ...options,
         params: {
-          ...query,
           sales_channel_id: requireId(params.sales_channel_id, "sales channel"),
+          ...(market_id !== undefined ? { market_id } : {}),
+          ...(language !== undefined ? { language } : {}),
+          ...(company_id !== undefined ? { company_id } : {}),
+          ...(company_location_id !== undefined ? { company_location_id } : {}),
+          ...(limit !== undefined ? { limit } : {}),
+          ...(cursor !== undefined ? { cursor } : {}),
         },
       });
     },
 
     get(params: GetClientRoleGroupParams, options?: RequestOptions): Promise<ClientRoleGroup> {
-      const { tenant_id, id, ...query } = params;
+      const { tenant_id, id, company_id, company_location_id, market_id, language } = params;
       return httpClient.get<ClientRoleGroup>(clientTenantRecordPath(tenant_id, collection, id), {
         ...options,
         params: {
-          ...query,
           sales_channel_id: requireId(params.sales_channel_id, "sales channel"),
+          ...(market_id !== undefined ? { market_id } : {}),
+          ...(language !== undefined ? { language } : {}),
+          ...(company_id !== undefined ? { company_id } : {}),
+          ...(company_location_id !== undefined ? { company_location_id } : {}),
         },
       });
     },
 
     getByKey(params: GetClientRoleGroupByKeyParams, options?: RequestOptions): Promise<ClientRoleGroup> {
-      const { tenant_id, key, ...query } = params;
+      const { tenant_id, key, company_id, company_location_id, market_id, language } = params;
       return httpClient.get<ClientRoleGroup>(
         clientTenantPath(tenant_id, `${collection}/by-key/${segment(key)}`),
         {
           ...options,
           params: {
-            ...query,
             sales_channel_id: requireId(params.sales_channel_id, "sales channel"),
+            ...(market_id !== undefined ? { market_id } : {}),
+            ...(language !== undefined ? { language } : {}),
+            ...(company_id !== undefined ? { company_id } : {}),
+            ...(company_location_id !== undefined ? { company_location_id } : {}),
           },
         },
       );

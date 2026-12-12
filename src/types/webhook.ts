@@ -68,9 +68,6 @@ export const WEBHOOK_UNIT_EVENT_TYPES = [
   "product_variant.created",
   "product_variant.updated",
   "product_variant.deleted",
-  "role_group.created",
-  "role_group.updated",
-  "role_group.deleted",
   "price.created",
   "price.updated",
   "price.deleted",
@@ -93,10 +90,13 @@ export const WEBHOOK_UNIT_EVENT_TYPES = [
   "media.created",
   "media.updated",
   "media.deleted",
-  "category.created",
-  "category.updated",
-  "category.deleted",
   "tenant.updated",
+  "role_group.created",
+  "role_group.updated",
+  "role_group.deleted",
+  "role.created",
+  "role.updated",
+  "role.deleted",
   "identity.verified",
   "identity.updated",
   "identity.merged",
@@ -159,7 +159,7 @@ export type TenantField =
   | "seller"
   | "invoicing"
   | "fulfillment"
-  | "categories";
+  | "records";
 
 export interface TenantUpdated {
   id: string;

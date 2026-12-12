@@ -43,8 +43,6 @@ declare global {
   const arky: ArkyStore;
   const admin: AdminClient;
   const process: { env: Record<string, string | undefined> };
-  const package_id: string;
-  const package_item_id: string;
   const tenant_location_id: string;
   const collection_id: string;
   const variant_id: string;

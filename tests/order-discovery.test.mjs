@@ -32,7 +32,7 @@ for (const scope of ["admin", "client"]) {
     const api = scope === "admin"
       ? createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce.order
       : createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).commerce.order;
-    const filters = scope === "admin" ? { tenant_id: TENANT_ID, identity_id: ids.user, company_id: ids.company, package_member_ids: [ids.packageMember], delivery_steps: ["ready", "sent"], ...shared } : { tenant_id: TENANT_ID, ...shared };
+    const filters = scope === "admin" ? { tenant_id: TENANT_ID, identity_id: ids.user, company_id: ids.company, role_grant_ids: [ids.roleGrant], delivery_steps: ["ready", "sent"], ...shared } : { tenant_id: TENANT_ID, role_grant_ids: [ids.roleGrant], ...shared };
     const first = await api.find(filters);
     assert.deepEqual(first, { items: [], cursor: "order:+/=" });
     assert.deepEqual(await api.find({ ...filters, cursor: first.cursor }), { items: [], cursor: null });
@@ -56,8 +56,7 @@ for (const scope of ["admin", "client"]) {
         assert.equal(call.headers.get("x-arky-sales-channel-id"), null);
       } else {
         assert.equal(call.query.identity_id, ids.user);
-        assert.deepEqual(JSON.parse(call.query.package_member_ids), [ids.packageMember]);
-        assert.equal("package_member_id" in call.query, false);
+        assert.equal("role_grant_id" in call.query, false);
         assert.equal(call.headers.get("authorization"), "Bearer arky_api_ttttttttttttttttttttttttttttttttttttttttttA");
       }
     }

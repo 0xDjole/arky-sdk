@@ -28,7 +28,7 @@ import {
 
 const clientBase = `/v1/client/tenants/${storefrontIdentity.tenantId}`;
 const fields = [{ id: ids.line, key: "message", type: { type: "text", value: "Hello" } }];
-const recordParams = { tenant_id: storefrontIdentity.tenantId, collection_id: ids.form, fields, language: "en" };
+const recordParams = { tenant_id: storefrontIdentity.tenantId, collection_id: ids.form, key: "contact-message", fields, language: "en" };
 
 function browser(context) {
   const storage = new MemoryStorage();
@@ -47,8 +47,9 @@ function createdRecord(id, overrides = {}) {
     id,
     tenant_id: storefrontIdentity.tenantId,
     collection_id: ids.form,
-    key: { type: "none" },
+    key: "contact-message",
     fields,
+    schema: [],
     status: { type: "active" },
     created_at: 1,
     updated_at: 1,
@@ -136,9 +137,9 @@ test("store.content.record.create generates a factory id when none is provided a
   browser(context);
   const calls = recordFetch(context, (call) => createdRecord(call.body.id));
   const store = initialize(storefrontIdentity, { ...idFactories, createId: idSequence(factoryId(7)), apiUrl, locale: "en", sessionStorage: visitorStorage() });
-  const result = await store.content.record.create({ collection_id: ids.form, fields, language: "en" });
+  const result = await store.content.record.create({ collection_id: ids.form, key: "contact-message", fields, language: "en" });
   assert.equal(result.id, factoryId(7));
-  assert.deepEqual(calls[0].body, { id: factoryId(7), collection_id: ids.form, fields, language: "en" });
+  assert.deepEqual(calls[0].body, { id: factoryId(7), collection_id: ids.form, key: "contact-message", fields, language: "en" });
 });
 
 test("support start and send reuse their factory ids after a lost answer", async (context) => {

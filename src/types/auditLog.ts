@@ -22,8 +22,6 @@ export type AuditSubjectType =
   | "tenant_role_grant"
   | "agent_role_grant"
   | "default_role_grant"
-  | "identity_direct_role_grant"
-  | "company_direct_role_grant"
   | "api_token"
   | "role"
   | "conversation"
@@ -31,7 +29,6 @@ export type AuditSubjectType =
   | "collection"
   | "record"
   | "media"
-  | "category"
   | "identity"
   | "cart"
   | "order"
@@ -57,7 +54,6 @@ export type AuditSubjectType =
   | "suppression"
   | "phone_number"
   | "email_address"
-  | "email_layout"
   | "inbox"
   | "agent"
   | "sales_channel"
@@ -84,279 +80,272 @@ export interface AuditConfirmationProof {
   destination: string;
 }
 
-export type AuditAction =
-  | { action: "promotion_code_created"; promotion_code_id: string }
-  | { action: "promotion_code_updated"; promotion_code_id: string }
-  | { action: "promotion_code_deleted"; promotion_code_id: string }
-  | { action: "promotion_created"; promotion_id: string }
-  | { action: "promotion_updated"; promotion_id: string }
-  | { action: "promotion_deleted"; promotion_id: string }
-  | { action: "inventory_item_created"; inventory_item_id: string }
-  | { action: "inventory_item_updated"; inventory_item_id: string }
-  | { action: "inventory_item_deleted"; inventory_item_id: string }
-  | { action: "product_variant_created"; product_id: string; product_variant_id: string }
-  | { action: "product_variant_updated"; product_id: string; product_variant_id: string }
-  | { action: "product_variant_deleted"; product_id: string; product_variant_id: string }
-  | { action: "inventory_level_created"; inventory_level_id: string }
-  | { action: "inventory_level_updated"; inventory_level_id: string }
-  | { action: "inventory_level_deleted"; inventory_level_id: string }
-  | { action: "inventory_unit_created"; inventory_unit_id: string }
-  | { action: "inventory_unit_updated"; inventory_unit_id: string }
-  | { action: "inventory_movement_created"; inventory_movement_id: string }
-  | { action: "booking_offering_created"; booking_offering_id: string }
-  | { action: "booking_offering_updated"; booking_offering_id: string }
-  | { action: "booking_offering_deleted"; booking_offering_id: string }
-  | { action: "role_group_created"; role_group_id: string }
-  | { action: "role_group_updated"; role_group_id: string }
-  | { action: "role_group_deleted"; role_group_id: string }
-  | { action: "price_created"; price_id: string }
-  | { action: "price_updated"; price_id: string }
-  | { action: "price_deleted"; price_id: string }
-  | { action: "prices_copied"; from_tier: string; from_market_id: string; to_tier: string; to_market_id: string }
-  | { action: "identity_direct_role_grant_created"; role_grant_id: string; identity_id: string }
-  | { action: "identity_direct_role_grant_updated"; role_grant_id: string; identity_id: string }
-  | { action: "identity_direct_role_grant_deleted"; role_grant_id: string; identity_id: string }
-  | { action: "company_direct_role_grant_created"; company_id: string; role_grant_id: string }
-  | { action: "company_direct_role_grant_updated"; company_id: string; role_grant_id: string }
-  | { action: "company_direct_role_grant_deleted"; company_id: string; role_grant_id: string }
-  | { action: "subscription_assigned"; role_grant_id: string }
-  | { action: "subscription_cancelled"; role_grant_id: string }
-  | { action: "subscription_paused"; role_grant_id: string }
-  | { action: "subscription_resumed"; role_grant_id: string }
-  | { action: "subscription_switched"; role_grant_id: string }
-  | { action: "subscription_revoked"; role_grant_id: string }
-  | { action: "company_location_created"; company_id: string; company_location_id: string }
-  | { action: "company_location_updated"; company_id: string; company_location_id: string }
-  | { action: "company_location_deleted"; company_id: string; company_location_id: string }
-  | { action: "default_role_grant_created"; role_grant_id: string }
-  | { action: "default_role_grant_updated"; role_grant_id: string }
-  | { action: "default_role_grant_deleted"; role_grant_id: string }
-  | { action: "tenant_role_grant_created"; role_grant_id: string; identity_id: string | null }
-  | { action: "tenant_role_grant_updated"; role_grant_id: string; identity_id: string | null }
-  | { action: "tenant_role_grant_deleted"; role_grant_id: string; identity_id: string | null }
-  | { action: "agent_role_grant_created"; role_grant_id: string }
-  | { action: "agent_role_grant_updated"; role_grant_id: string }
-  | { action: "agent_role_grant_deleted"; role_grant_id: string }
-  | { action: "company_role_grant_created"; company_id: string; role_grant_id: string; identity_id: string | null }
-  | { action: "company_role_grant_updated"; company_id: string; role_grant_id: string; identity_id: string | null }
-  | { action: "company_role_grant_deleted"; company_id: string; role_grant_id: string; identity_id: string | null }
-  | { action: "role_created"; role_id: string }
-  | { action: "role_updated"; role_id: string }
-  | { action: "role_deleted"; role_id: string }
-  | { action: "conversation_created"; conversation_id: string; identity_id: string }
-  | { action: "conversation_updated"; conversation_id: string; identity_id: string }
-  | { action: "conversation_message_created"; conversation_id: string; conversation_message_id: string; identity_id: string }
-  | { action: "conversation_message_updated"; conversation_id: string; conversation_message_id: string; identity_id: string }
-  | { action: "conversation_message_list_read"; conversation_id: string; identity_id: string }
-  | { action: "conversation_message_file_read"; conversation_id: string; conversation_message_id: string; identity_id: string; sha256: string }
-  | { action: "call_read"; conversation_id: string; conversation_message_id: string; identity_id: string }
-  | { action: "call_recording_read"; conversation_id: string; conversation_message_id: string; identity_id: string }
-  | { action: "collection_created"; collection_id: string }
-  | { action: "collection_updated"; collection_id: string }
-  | { action: "collection_deleted"; collection_id: string }
-  | { action: "collection_audit_changed"; collection_id: string; from: AuditCollectionAudit; to: AuditCollectionAudit }
-  | { action: "record_read"; collection_id: string; record_id: string; identity_ids: string[] }
-  | { action: "record_file_read"; collection_id: string; record_id: string; media_id: string; identity_ids: string[] }
-  | { action: "record_created"; collection_id: string; record_id: string; identity_ids: string[] }
-  | { action: "record_updated"; collection_id: string; record_id: string; identity_ids: string[] }
-  | { action: "record_deleted"; collection_id: string; record_id: string; identity_ids: string[] }
-  | { action: "record_printed"; collection_id: string; record_id: string; identity_ids: string[] }
-  | { action: "record_finalized"; collection_id: string; record_id: string; identity_ids: string[] }
-  | { action: "record_withdrawn"; collection_id: string; record_id: string; identity_ids: string[] }
-  | { action: "record_shared"; collection_id: string; record_id: string; target_tenant_id: string; target_record_id: string; identity_ids: string[] }
-  | { action: "record_identity_deleted"; collection_id: string; record_id: string; identity_id: string }
-  | { action: "record_identity_erased"; collection_id: string; record_id: string; identity_id: string }
-  | { action: "record_identity_merged"; collection_id: string; record_id: string; identity_id: string; target_identity_id: string }
-  | { action: "transcription_started"; identity_ids: string[] }
-  | { action: "text_written"; identity_ids: string[] }
-  | { action: "category_created"; category_id: string }
-  | { action: "category_updated"; category_id: string }
-  | { action: "category_deleted"; category_id: string }
-  | { action: "identity_created"; identity_id: string }
-  | { action: "identity_read"; identity_id: string }
-  | { action: "identity_list_read" }
-  | { action: "identity_updated"; identity_id: string }
-  | { action: "identity_deleted"; identity_id: string }
-  | { action: "identity_erased"; identity_id: string }
-  | { action: "identity_merged"; identity_id: string; source_identity_id: string }
-  | { action: "identity_exported"; identity_id: string }
-  | { action: "identity_delegate_granted"; identity_id: string; delegate_identity_id: string; role_grant_id: string }
-  | { action: "identity_delegate_revoked"; identity_id: string; delegate_identity_id: string; role_grant_id: string }
-  | { action: "identity_recovery_started"; identity_id: string; recovery_id: string }
-  | { action: "identity_recovery_refused"; identity_id: string; recovery_id: string }
-  | { action: "identity_recovery_completed"; identity_id: string; recovery_id: string }
-  | { action: "identity_suspended"; identity_id: string; reason: string }
-  | { action: "identity_unsuspended"; identity_id: string }
-  | { action: "api_token_created"; identity_id: string; api_token_id: string }
-  | { action: "api_token_revoked"; identity_id: string; api_token_id: string }
-  | { action: "api_token_deleted"; identity_id: string; api_token_id: string }
-  | { action: "cart_created"; cart_id: string }
-  | { action: "cart_updated"; cart_id: string }
-  | { action: "cart_converted"; cart_id: string }
-  | { action: "cart_offer_sent"; cart_id: string }
+export type AuditLogType =
+  | { type: "promotion_code_created"; promotion_code_id: string }
+  | { type: "promotion_code_updated"; promotion_code_id: string }
+  | { type: "promotion_code_deleted"; promotion_code_id: string }
+  | { type: "promotion_created"; promotion_id: string }
+  | { type: "promotion_updated"; promotion_id: string }
+  | { type: "promotion_deleted"; promotion_id: string }
+  | { type: "inventory_item_created"; inventory_item_id: string }
+  | { type: "inventory_item_updated"; inventory_item_id: string }
+  | { type: "inventory_item_deleted"; inventory_item_id: string }
+  | { type: "product_variant_created"; product_id: string; product_variant_id: string }
+  | { type: "product_variant_updated"; product_id: string; product_variant_id: string }
+  | { type: "product_variant_deleted"; product_id: string; product_variant_id: string }
+  | { type: "inventory_level_created"; inventory_level_id: string }
+  | { type: "inventory_level_updated"; inventory_level_id: string }
+  | { type: "inventory_level_deleted"; inventory_level_id: string }
+  | { type: "inventory_unit_created"; inventory_unit_id: string }
+  | { type: "inventory_unit_updated"; inventory_unit_id: string }
+  | { type: "inventory_movement_created"; inventory_movement_id: string }
+  | { type: "booking_offering_created"; booking_offering_id: string }
+  | { type: "booking_offering_updated"; booking_offering_id: string }
+  | { type: "booking_offering_deleted"; booking_offering_id: string }
+  | { type: "role_group_created"; role_group_id: string }
+  | { type: "role_group_updated"; role_group_id: string }
+  | { type: "role_group_deleted"; role_group_id: string }
+  | { type: "price_created"; price_id: string }
+  | { type: "price_updated"; price_id: string }
+  | { type: "price_deleted"; price_id: string }
+  | { type: "subscription_activated"; role_grant_id: string }
+  | { type: "subscription_updated"; role_grant_id: string }
+  | { type: "subscription_paused"; role_grant_id: string }
+  | { type: "subscription_resumed"; role_grant_id: string }
+  | { type: "subscription_cancelled"; role_grant_id: string }
+  | { type: "subscription_cancellation_accepted"; role_grant_id: string }
+  | { type: "subscription_switched"; role_grant_id: string }
+  | { type: "subscription_renewal_skipped"; role_grant_id: string }
+  | { type: "subscription_payment_method_changed"; role_grant_id: string }
+  | { type: "company_created"; company_id: string }
+  | { type: "company_updated"; company_id: string }
+  | { type: "company_deleted"; company_id: string }
+  | { type: "company_location_created"; company_id: string; company_location_id: string }
+  | { type: "company_location_updated"; company_id: string; company_location_id: string }
+  | { type: "company_location_deleted"; company_id: string; company_location_id: string }
+  | { type: "default_role_grant_created"; role_grant_id: string }
+  | { type: "default_role_grant_updated"; role_grant_id: string }
+  | { type: "default_role_grant_deleted"; role_grant_id: string }
+  | { type: "tenant_role_grant_created"; role_grant_id: string; identity_id: string | null }
+  | { type: "tenant_role_grant_updated"; role_grant_id: string; identity_id: string | null }
+  | { type: "tenant_role_grant_deleted"; role_grant_id: string; identity_id: string | null }
+  | { type: "agent_role_grant_created"; role_grant_id: string }
+  | { type: "agent_role_grant_updated"; role_grant_id: string }
+  | { type: "agent_role_grant_deleted"; role_grant_id: string }
+  | { type: "company_role_grant_created"; company_id: string; role_grant_id: string; identity_id: string | null }
+  | { type: "company_role_grant_updated"; company_id: string; role_grant_id: string; identity_id: string | null }
+  | { type: "company_role_grant_deleted"; company_id: string; role_grant_id: string; identity_id: string | null }
+  | { type: "role_created"; role_id: string }
+  | { type: "role_updated"; role_id: string }
+  | { type: "role_deleted"; role_id: string }
+  | { type: "conversation_created"; conversation_id: string; identity_id: string }
+  | { type: "conversation_updated"; conversation_id: string; identity_id: string }
+  | { type: "conversation_message_created"; conversation_id: string; conversation_message_id: string; identity_id: string }
+  | { type: "conversation_message_updated"; conversation_id: string; conversation_message_id: string; identity_id: string }
+  | { type: "conversation_message_list_read"; conversation_id: string; identity_id: string }
+  | { type: "conversation_message_file_read"; conversation_id: string; conversation_message_id: string; identity_id: string; media_id: string }
+  | { type: "call_read"; conversation_id: string; conversation_message_id: string; identity_id: string }
+  | { type: "call_recording_read"; conversation_id: string; conversation_message_id: string; identity_id: string }
+  | { type: "collection_created"; collection_id: string }
+  | { type: "collection_updated"; collection_id: string }
+  | { type: "collection_deleted"; collection_id: string }
+  | { type: "collection_audit_changed"; collection_id: string; from: AuditCollectionAudit; to: AuditCollectionAudit }
+  | { type: "record_read"; collection_id: string; record_id: string; identity_ids: string[] }
+  | { type: "record_file_read"; collection_id: string; record_id: string; media_id: string; identity_ids: string[] }
+  | { type: "record_created"; collection_id: string; record_id: string; identity_ids: string[] }
+  | { type: "record_updated"; collection_id: string; record_id: string; identity_ids: string[] }
+  | { type: "record_deleted"; collection_id: string; record_id: string; identity_ids: string[] }
+  | { type: "record_printed"; collection_id: string; record_id: string; identity_ids: string[] }
+  | { type: "record_finalized"; collection_id: string; record_id: string; identity_ids: string[] }
+  | { type: "record_withdrawn"; collection_id: string; record_id: string; identity_ids: string[] }
+  | { type: "record_shared"; collection_id: string; record_id: string; target_tenant_id: string; target_record_id: string; identity_ids: string[] }
+  | { type: "record_identity_deleted"; collection_id: string; record_id: string; identity_id: string }
+  | { type: "record_identity_erased"; collection_id: string; record_id: string; identity_id: string }
+  | { type: "record_identity_merged"; collection_id: string; record_id: string; identity_id: string; target_identity_id: string }
+  | { type: "transcription_started"; identity_ids: string[] }
+  | { type: "text_written"; identity_ids: string[] }
+  | { type: "identity_created"; identity_id: string }
+  | { type: "identity_read"; identity_id: string }
+  | { type: "identity_list_read" }
+  | { type: "identity_updated"; identity_id: string }
+  | { type: "identity_deleted"; identity_id: string }
+  | { type: "identity_erased"; identity_id: string }
+  | { type: "identity_merged"; identity_id: string; source_identity_id: string }
+  | { type: "identity_exported"; identity_id: string }
+  | { type: "identity_delegate_granted"; identity_id: string; delegate_identity_id: string; role_grant_id: string }
+  | { type: "identity_delegate_revoked"; identity_id: string; delegate_identity_id: string; role_grant_id: string }
+  | { type: "identity_recovery_started"; identity_id: string; recovery_id: string }
+  | { type: "identity_recovery_refused"; identity_id: string; recovery_id: string }
+  | { type: "identity_recovery_completed"; identity_id: string; recovery_id: string }
+  | { type: "identity_suspended"; identity_id: string; reason: string }
+  | { type: "identity_unsuspended"; identity_id: string }
+  | { type: "api_token_created"; identity_id: string; api_token_id: string }
+  | { type: "api_token_revoked"; identity_id: string; api_token_id: string }
+  | { type: "api_token_deleted"; identity_id: string; api_token_id: string }
+  | { type: "cart_created"; cart_id: string }
+  | { type: "cart_updated"; cart_id: string }
+  | { type: "cart_converted"; cart_id: string }
+  | { type: "cart_offer_sent"; cart_id: string }
   | {
-      action: "cart_confirmed";
+      type: "cart_confirmed";
       cart_id: string;
       order_id: string;
       confirmation_id: string;
       mode: CheckoutMode;
       proofs: AuditConfirmationProof[];
     }
-  | { action: "order_created"; order_id: string }
-  | { action: "order_updated"; order_id: string }
-  | { action: "order_confirmed"; order_id: string }
-  | { action: "order_payment_received"; order_id: string }
-  | { action: "refund_created"; order_id: string; payment_id: string; refund_id: string }
-  | { action: "order_cancelled"; order_id: string }
-  | { action: "order_receipt_resend_requested"; order_id: string }
-  | { action: "order_product_line_item_updated"; order_id: string; order_product_line_item_id: string }
-  | { action: "order_product_line_item_cancelled"; order_id: string; order_product_line_item_id: string }
-  | { action: "order_booking_line_item_created"; order_id: string; order_booking_line_item_id: string }
-  | { action: "order_booking_line_item_updated"; order_id: string; order_booking_line_item_id: string }
-  | { action: "order_booking_line_item_upcoming"; order_id: string; order_booking_line_item_id: string }
-  | { action: "order_booking_line_item_attended"; order_id: string; order_booking_line_item_id: string }
-  | { action: "order_booking_line_item_waiting"; order_id: string; order_booking_line_item_id: string }
-  | { action: "order_booking_line_item_in_progress"; order_id: string; order_booking_line_item_id: string }
-  | { action: "order_booking_line_item_no_show"; order_id: string; order_booking_line_item_id: string }
-  | { action: "order_booking_line_item_cancelled"; order_id: string; order_booking_line_item_id: string }
-  | { action: "order_booking_line_item_reminder_requested"; order_id: string; order_booking_line_item_id: string; message_rule_id: string }
-  | { action: "payment_created"; payment_id: string }
-  | { action: "payment_updated"; payment_id: string }
-  | { action: "payment_paid"; payment_id: string }
-  | { action: "payment_failed"; payment_id: string }
-  | { action: "payment_hold_resolved"; payment_id: string }
-  | { action: "fulfillment_created"; fulfillment_id: string }
-  | { action: "fulfillment_ready"; fulfillment_id: string }
-  | { action: "fulfillment_dispatched"; fulfillment_id: string }
-  | { action: "fulfillment_collected"; fulfillment_id: string }
-  | { action: "fulfillment_delivered"; fulfillment_id: string }
-  | { action: "fulfillment_tracking_updated"; fulfillment_id: string }
-  | { action: "fulfillment_cancelled"; fulfillment_id: string }
-  | { action: "return_requested"; return_id: string }
-  | { action: "return_opened"; return_id: string }
-  | { action: "return_approved"; return_id: string }
-  | { action: "return_destination_decided"; return_id: string }
-  | { action: "return_declined"; return_id: string }
-  | { action: "return_cancelled"; return_id: string }
-  | { action: "return_received"; return_id: string }
-  | { action: "return_disposed"; return_id: string }
-  | { action: "return_missing"; return_id: string }
-  | { action: "return_tracking_updated"; return_id: string }
-  | { action: "return_closed"; return_id: string }
-  | { action: "rental_updated"; rental_id: string }
-  | { action: "fulfillment_job_created"; fulfillment_job_id: string }
-  | { action: "fulfillment_job_opened"; fulfillment_job_id: string }
-  | { action: "fulfillment_job_held"; fulfillment_job_id: string }
-  | { action: "fulfillment_job_released"; fulfillment_job_id: string }
-  | { action: "fulfillment_job_assigned"; fulfillment_job_id: string }
-  | { action: "fulfillment_job_moved"; fulfillment_job_id: string }
-  | { action: "fulfillment_job_completed"; fulfillment_job_id: string }
-  | { action: "fulfillment_job_cancelled"; fulfillment_job_id: string }
-  | { action: "product_created"; product_id: string }
-  | { action: "product_updated"; product_id: string }
-  | { action: "product_deleted"; product_id: string }
-  | { action: "booking_resource_created"; booking_resource_id: string }
-  | { action: "booking_resource_updated"; booking_resource_id: string }
-  | { action: "booking_resource_deleted"; booking_resource_id: string }
-  | { action: "booking_service_created"; booking_service_id: string }
-  | { action: "booking_service_updated"; booking_service_id: string }
-  | { action: "booking_service_deleted"; booking_service_id: string }
-  | { action: "media_created"; media_id: string }
-  | { action: "media_updated"; media_id: string }
-  | { action: "media_deleted"; media_id: string }
-  | { action: "broadcast_created"; broadcast_id: string }
-  | { action: "broadcast_updated"; broadcast_id: string }
-  | { action: "broadcast_deleted"; broadcast_id: string }
-  | { action: "payment_option_created"; payment_option_id: string }
-  | { action: "payment_option_updated"; payment_option_id: string }
-  | { action: "tenant_created" }
-  | { action: "tenant_updated" }
-  | { action: "tenant_deleted" }
-  | { action: "tenant_wiped" }
-  | { action: "tenant_location_created"; tenant_location_id: string }
-  | { action: "tenant_location_updated"; tenant_location_id: string }
-  | { action: "tenant_location_deleted"; tenant_location_id: string }
-  | { action: "market_created"; market_id: string }
-  | { action: "market_updated"; market_id: string }
-  | { action: "market_deleted"; market_id: string }
-  | { action: "tenant_provider_created"; provider_id: string }
-  | { action: "tenant_provider_updated"; provider_id: string }
-  | { action: "tenant_provider_deleted"; provider_id: string }
-  | { action: "fiscal_device_created"; fiscal_device_id: string }
-  | { action: "fiscal_device_updated"; fiscal_device_id: string }
-  | { action: "fiscal_device_archived"; fiscal_device_id: string }
-  | { action: "fiscal_device_token_created"; fiscal_device_id: string; fiscal_device_token_id: string }
-  | { action: "fiscal_device_token_revoked"; fiscal_device_id: string; fiscal_device_token_id: string }
-  | { action: "fiscal_receipt_copied"; fiscal_receipt_id: string }
-  | { action: "fiscal_receipt_corrected"; fiscal_receipt_id: string }
-  | { action: "fiscal_receipt_delivery_requested"; fiscal_receipt_id: string }
-  | { action: "fiscal_receipt_settled"; fiscal_receipt_id: string }
-  | { action: "fiscal_receipts_issued"; order_id: string }
-  | { action: "message_rule_created"; message_rule_id: string }
-  | { action: "message_rule_updated"; message_rule_id: string }
-  | { action: "message_rule_deleted"; message_rule_id: string }
-  | { action: "suppression_created"; suppression_id: string }
-  | { action: "suppression_released"; suppression_id: string }
-  | { action: "phone_number_created"; phone_number_id: string }
-  | { action: "phone_number_updated"; phone_number_id: string }
-  | { action: "phone_number_deleted"; phone_number_id: string }
-  | { action: "email_address_created"; email_address_id: string }
-  | { action: "email_address_deleted"; email_address_id: string }
-  | { action: "email_layout_created"; email_layout_id: string }
-  | { action: "email_layout_updated"; email_layout_id: string }
-  | { action: "email_layout_deleted"; email_layout_id: string }
-  | { action: "inbox_created"; inbox_id: string }
-  | { action: "inbox_updated"; inbox_id: string }
-  | { action: "inbox_deleted"; inbox_id: string }
-  | { action: "agent_created"; agent_id: string }
-  | { action: "agent_updated"; agent_id: string }
-  | { action: "agent_deleted"; agent_id: string }
-  | { action: "sales_channel_created"; sales_channel_id: string }
-  | { action: "sales_channel_updated"; sales_channel_id: string }
-  | { action: "sales_channel_deleted"; sales_channel_id: string }
-  | { action: "zone_created"; zone_id: string }
-  | { action: "zone_updated"; zone_id: string }
-  | { action: "zone_deleted"; zone_id: string }
-  | { action: "tax_category_created"; tax_category_id: string }
-  | { action: "tax_category_updated"; tax_category_id: string }
-  | { action: "tax_category_deleted"; tax_category_id: string }
-  | { action: "shipping_profile_created"; shipping_profile_id: string }
-  | { action: "shipping_profile_updated"; shipping_profile_id: string }
-  | { action: "shipping_profile_deleted"; shipping_profile_id: string }
-  | { action: "shipping_method_created"; shipping_method_id: string }
-  | { action: "shipping_method_updated"; shipping_method_id: string }
-  | { action: "shipping_method_deleted"; shipping_method_id: string }
-  | { action: "fulfillment_routing_updated" }
-  | { action: "order_credit_created"; order_id: string; order_credit_id: string }
-  | { action: "order_credit_voided"; order_id: string; order_credit_id: string; reason: string }
-  | { action: "invoice_issued"; order_id: string }
-  | { action: "invoice_reissued"; order_id: string; invoice_id: string; reversal_id: string; replacement_invoice_id: string }
-  | { action: "outside_invoice_attached"; order_id: string }
-  | { action: "outside_invoice_detached"; invoice_id: string }
-  | { action: "outside_credit_note_attached"; invoice_id: string }
-  | { action: "outside_credit_note_detached"; invoice_id: string }
-  | { action: "tenant_seller_created" }
-  | { action: "tenant_seller_updated" }
-  | { action: "tenant_seller_deleted" }
-  | { action: "invoice_numbers_confirmed"; count_id: string }
-  | { action: "payment_method_created"; payment_method_id: string }
-  | { action: "payment_method_updated"; payment_method_id: string }
-  | { action: "payment_method_revoked"; payment_method_id: string }
-  | { action: "experiment_created"; experiment_id: string }
-  | { action: "experiment_updated"; experiment_id: string }
-  | { action: "experiment_deleted"; experiment_id: string }
-  | { action: "session_updated"; identity_id: string; session_id: string }
-  | { action: "identity_channel_added"; identity_id: string }
-  | { action: "identity_channel_removed"; identity_id: string }
-  | { action: "provider_event_retried"; provider_event_id: string }
-  | { action: "provider_event_ignored"; provider_event_id: string }
-  | { action: "session_revoked"; identity_id: string; session_id: string }
-  | { action: "layout_created"; layout_id: string }
-  | { action: "layout_updated"; layout_id: string }
-  | { action: "layout_deleted"; layout_id: string }
-  | { action: "layout_element_created"; layout_element_id: string }
-  | { action: "layout_element_updated"; layout_element_id: string }
-  | { action: "layout_element_deleted"; layout_element_id: string };
+  | { type: "order_created"; order_id: string }
+  | { type: "order_updated"; order_id: string }
+  | { type: "order_confirmed"; order_id: string }
+  | { type: "order_payment_received"; order_id: string }
+  | { type: "refund_created"; order_id: string; payment_id: string; refund_id: string }
+  | { type: "order_cancelled"; order_id: string }
+  | { type: "order_receipt_resend_requested"; order_id: string }
+  | { type: "order_product_line_item_updated"; order_id: string; order_product_line_item_id: string }
+  | { type: "order_product_line_item_cancelled"; order_id: string; order_product_line_item_id: string }
+  | { type: "order_booking_line_item_created"; order_id: string; order_booking_line_item_id: string }
+  | { type: "order_booking_line_item_updated"; order_id: string; order_booking_line_item_id: string }
+  | { type: "order_booking_line_item_upcoming"; order_id: string; order_booking_line_item_id: string }
+  | { type: "order_booking_line_item_attended"; order_id: string; order_booking_line_item_id: string }
+  | { type: "order_booking_line_item_waiting"; order_id: string; order_booking_line_item_id: string }
+  | { type: "order_booking_line_item_in_progress"; order_id: string; order_booking_line_item_id: string }
+  | { type: "order_booking_line_item_no_show"; order_id: string; order_booking_line_item_id: string }
+  | { type: "order_booking_line_item_cancelled"; order_id: string; order_booking_line_item_id: string }
+  | { type: "order_booking_line_item_reminder_requested"; order_id: string; order_booking_line_item_id: string; message_rule_id: string }
+  | { type: "payment_created"; payment_id: string }
+  | { type: "payment_updated"; payment_id: string }
+  | { type: "payment_paid"; payment_id: string }
+  | { type: "payment_failed"; payment_id: string }
+  | { type: "payment_hold_resolved"; payment_id: string }
+  | { type: "fulfillment_created"; fulfillment_id: string }
+  | { type: "fulfillment_ready"; fulfillment_id: string }
+  | { type: "fulfillment_dispatched"; fulfillment_id: string }
+  | { type: "fulfillment_collected"; fulfillment_id: string }
+  | { type: "fulfillment_delivered"; fulfillment_id: string }
+  | { type: "fulfillment_tracking_updated"; fulfillment_id: string }
+  | { type: "fulfillment_cancelled"; fulfillment_id: string }
+  | { type: "return_requested"; return_id: string }
+  | { type: "return_opened"; return_id: string }
+  | { type: "return_approved"; return_id: string }
+  | { type: "return_destination_decided"; return_id: string }
+  | { type: "return_declined"; return_id: string }
+  | { type: "return_cancelled"; return_id: string }
+  | { type: "return_received"; return_id: string }
+  | { type: "return_disposed"; return_id: string }
+  | { type: "return_missing"; return_id: string }
+  | { type: "return_tracking_updated"; return_id: string }
+  | { type: "return_closed"; return_id: string }
+  | { type: "rental_updated"; rental_id: string }
+  | { type: "fulfillment_job_created"; fulfillment_job_id: string }
+  | { type: "fulfillment_job_opened"; fulfillment_job_id: string }
+  | { type: "fulfillment_job_held"; fulfillment_job_id: string }
+  | { type: "fulfillment_job_released"; fulfillment_job_id: string }
+  | { type: "fulfillment_job_assigned"; fulfillment_job_id: string }
+  | { type: "fulfillment_job_moved"; fulfillment_job_id: string }
+  | { type: "fulfillment_job_completed"; fulfillment_job_id: string }
+  | { type: "fulfillment_job_cancelled"; fulfillment_job_id: string }
+  | { type: "product_created"; product_id: string }
+  | { type: "product_updated"; product_id: string }
+  | { type: "product_deleted"; product_id: string }
+  | { type: "booking_resource_created"; booking_resource_id: string }
+  | { type: "booking_resource_updated"; booking_resource_id: string }
+  | { type: "booking_resource_deleted"; booking_resource_id: string }
+  | { type: "booking_service_created"; booking_service_id: string }
+  | { type: "booking_service_updated"; booking_service_id: string }
+  | { type: "booking_service_deleted"; booking_service_id: string }
+  | { type: "media_created"; media_id: string }
+  | { type: "media_updated"; media_id: string }
+  | { type: "media_deleted"; media_id: string }
+  | { type: "broadcast_created"; broadcast_id: string }
+  | { type: "broadcast_updated"; broadcast_id: string }
+  | { type: "broadcast_deleted"; broadcast_id: string }
+  | { type: "payment_option_created"; payment_option_id: string }
+  | { type: "payment_option_updated"; payment_option_id: string }
+  | { type: "tenant_created" }
+  | { type: "tenant_updated" }
+  | { type: "tenant_deleted" }
+  | { type: "tenant_wiped" }
+  | { type: "tenant_location_created"; tenant_location_id: string }
+  | { type: "tenant_location_updated"; tenant_location_id: string }
+  | { type: "tenant_location_deleted"; tenant_location_id: string }
+  | { type: "market_created"; market_id: string }
+  | { type: "market_updated"; market_id: string }
+  | { type: "market_deleted"; market_id: string }
+  | { type: "tenant_provider_created"; provider_id: string }
+  | { type: "tenant_provider_updated"; provider_id: string }
+  | { type: "tenant_provider_deleted"; provider_id: string }
+  | { type: "fiscal_device_created"; fiscal_device_id: string }
+  | { type: "fiscal_device_updated"; fiscal_device_id: string }
+  | { type: "fiscal_device_archived"; fiscal_device_id: string }
+  | { type: "fiscal_device_token_created"; fiscal_device_id: string; fiscal_device_token_id: string }
+  | { type: "fiscal_device_token_revoked"; fiscal_device_id: string; fiscal_device_token_id: string }
+  | { type: "fiscal_receipt_copied"; fiscal_receipt_id: string }
+  | { type: "fiscal_receipt_corrected"; fiscal_receipt_id: string }
+  | { type: "fiscal_receipt_delivery_requested"; fiscal_receipt_id: string }
+  | { type: "fiscal_receipt_settled"; fiscal_receipt_id: string }
+  | { type: "fiscal_receipts_issued"; order_id: string }
+  | { type: "message_rule_created"; message_rule_id: string }
+  | { type: "message_rule_updated"; message_rule_id: string }
+  | { type: "message_rule_deleted"; message_rule_id: string }
+  | { type: "suppression_created"; suppression_id: string }
+  | { type: "suppression_released"; suppression_id: string }
+  | { type: "phone_number_created"; phone_number_id: string }
+  | { type: "phone_number_updated"; phone_number_id: string }
+  | { type: "phone_number_deleted"; phone_number_id: string }
+  | { type: "email_address_created"; email_address_id: string }
+  | { type: "email_address_deleted"; email_address_id: string }
+  | { type: "inbox_created"; inbox_id: string }
+  | { type: "inbox_updated"; inbox_id: string }
+  | { type: "inbox_deleted"; inbox_id: string }
+  | { type: "agent_created"; agent_id: string }
+  | { type: "agent_updated"; agent_id: string }
+  | { type: "agent_deleted"; agent_id: string }
+  | { type: "sales_channel_created"; sales_channel_id: string }
+  | { type: "sales_channel_updated"; sales_channel_id: string }
+  | { type: "sales_channel_deleted"; sales_channel_id: string }
+  | { type: "zone_created"; zone_id: string }
+  | { type: "zone_updated"; zone_id: string }
+  | { type: "zone_deleted"; zone_id: string }
+  | { type: "tax_category_created"; tax_category_id: string }
+  | { type: "tax_category_updated"; tax_category_id: string }
+  | { type: "tax_category_deleted"; tax_category_id: string }
+  | { type: "shipping_profile_created"; shipping_profile_id: string }
+  | { type: "shipping_profile_updated"; shipping_profile_id: string }
+  | { type: "shipping_profile_deleted"; shipping_profile_id: string }
+  | { type: "shipping_method_created"; shipping_method_id: string }
+  | { type: "shipping_method_updated"; shipping_method_id: string }
+  | { type: "shipping_method_deleted"; shipping_method_id: string }
+  | { type: "fulfillment_routing_updated" }
+  | { type: "order_credit_created"; order_id: string; order_credit_id: string }
+  | { type: "order_credit_voided"; order_id: string; order_credit_id: string; reason: string }
+  | { type: "invoice_issued"; order_id: string }
+  | { type: "invoice_reissued"; order_id: string; invoice_id: string; reversal_id: string; replacement_invoice_id: string }
+  | { type: "outside_invoice_attached"; order_id: string }
+  | { type: "outside_invoice_detached"; invoice_id: string }
+  | { type: "outside_credit_note_attached"; invoice_id: string }
+  | { type: "outside_credit_note_detached"; invoice_id: string }
+  | { type: "tenant_seller_created" }
+  | { type: "tenant_seller_updated" }
+  | { type: "tenant_seller_deleted" }
+  | { type: "invoice_numbers_confirmed"; count_id: string }
+  | { type: "payment_method_created"; payment_method_id: string }
+  | { type: "payment_method_updated"; payment_method_id: string }
+  | { type: "payment_method_revoked"; payment_method_id: string }
+  | { type: "experiment_created"; experiment_id: string }
+  | { type: "experiment_updated"; experiment_id: string }
+  | { type: "experiment_deleted"; experiment_id: string }
+  | { type: "session_updated"; identity_id: string; session_id: string }
+  | { type: "identity_channel_added"; identity_id: string }
+  | { type: "identity_channel_removed"; identity_id: string }
+  | { type: "provider_event_retried"; provider_event_id: string }
+  | { type: "provider_event_ignored"; provider_event_id: string }
+  | { type: "session_revoked"; identity_id: string; session_id: string }
+  | { type: "layout_created"; layout_id: string }
+  | { type: "layout_updated"; layout_id: string }
+  | { type: "layout_deleted"; layout_id: string }
+  | { type: "layout_element_created"; layout_element_id: string }
+  | { type: "layout_element_updated"; layout_element_id: string }
+  | { type: "layout_element_deleted"; layout_element_id: string };
 
 export type AuditResult = "allowed" | "refused";
 
@@ -364,7 +353,7 @@ export interface AuditLog {
   id: string;
   tenant_id: string;
   actor: Actor;
-  action: AuditAction;
+  type: AuditLogType;
   result: AuditResult;
   ip: string | null;
   at: EpochMilliseconds;

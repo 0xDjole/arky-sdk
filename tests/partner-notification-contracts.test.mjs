@@ -72,7 +72,7 @@ test("message history and a message rule preview send only their own fields, and
 });
 
 test("minimum progress is read for exactly one user, company or company location by staff and by the buyer", async (context) => {
-  const month = (value) => ({ month: value, timezone: "Europe/Sarajevo", starts_at: 1, ends_at: 2, package_member_id: null, progress: { type: "unavailable", reason: "no_minimum" } });
+  const month = (value) => ({ month: value, timezone: "Europe/Sarajevo", starts_at: 1, ends_at: 2, role_grant_id: null, progress: { type: "unavailable", reason: "no_minimum" } });
   const userProgress = { party: { type: "identity", identity_id: ids.user }, state: { type: "available", current: month("2026-11"), history: [month("2026-10")] } };
   const locationProgress = { party: { type: "company_location", company_location_id: ids.companyLocation }, state: { type: "unavailable", reason: "no_minimum" } };
   const companyProgress = { party: { type: "company", company_id: ids.company }, state: { type: "unavailable", reason: "per_location" } };

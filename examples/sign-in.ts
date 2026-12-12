@@ -30,7 +30,7 @@ if (arky.session.get()?.type === "signed_in") {
   const me = await arky.identity.getMe();
   if (me) {
     await arky.identity.updateMe({
-      expected_updated_at: me.user.updated_at,
+      expected_updated_at: me.updated_at,
       addresses: [
         {
           id: crypto.randomUUID(),

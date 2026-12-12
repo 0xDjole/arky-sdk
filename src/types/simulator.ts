@@ -86,7 +86,9 @@ export type SimulatorPlannedOperation =
   | { provider: "open_ai"; operation: SimulatorOpenAiOperation }
   | { provider: "instagram"; operation: SimulatorInstagramOperation }
   | { provider: "whats_app"; operation: "deliver_webhook" }
-  | { provider: "viber"; operation: "deliver_webhook" };
+  | { provider: "viber"; operation: "deliver_webhook" }
+  | { provider: "dns"; operation: "deliver_webhook" }
+  | { provider: "push"; operation: "deliver_webhook" };
 
 export type SimulatorProvider = SimulatorPlannedOperation["provider"];
 

@@ -9,13 +9,13 @@ import {
   ids,
   otherStorefrontIdentity,
   recordFetch,
-  signedInMe,
+  signedInUser,
   visitorSession,
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
 
 const clientBase = `/v1/client/tenants/${ids.tenant}`;
-const mePath = `${clientBase}/identities/me`;
+const mePath = "/v1/identities/me";
 const authBase = `/v1/tenants/${ids.tenant}/auth`;
 const userBuyer = { type: "identity" };
 const scopeBase = { tenant_id: ids.tenant, sales_channel_id: ids.channel, market_id: ids.market };
@@ -377,7 +377,7 @@ test("a visitor who signs in as an existing user lands on the cart the server me
       store.records.set(ids.otherCart, target);
       return { type: "signed_in", token: authToken(ids.otherUser, call.body.session_id) };
     }
-    if (call.path === mePath) return signedInMe(ids.otherUser, ids.otherSession);
+    if (call.path === mePath) return signedInUser(ids.otherUser);
     if (call.path === "/v1/auth/logout") return true;
     return store.respond(call);
   });
@@ -426,7 +426,7 @@ test("an explicit new cart after sign-in is kept instead of being replaced by a 
       store.records.set(ids.otherCart, cartRecord({ id: ids.otherCart, identity_id: ids.otherUser }));
       return { type: "signed_in", token: authToken(ids.otherUser, call.body.session_id) };
     }
-    if (call.path === mePath) return signedInMe(ids.otherUser, ids.otherSession);
+    if (call.path === mePath) return signedInUser(ids.otherUser);
     if (call.method === "POST" && call.path === `${clientBase}/carts`) {
       const cart = cartRecord({ id: call.body.id, identity_id: call.body.id === ids.cart ? ids.user : ids.otherUser });
       store.records.set(cart.id, cart);
@@ -455,7 +455,7 @@ test("a merged guest cart is never followed into a cart the signed-in user does 
       store.records.set(ids.otherCart, cartRecord({ id: ids.otherCart, identity_id: ids.thirdCart }));
       return { type: "signed_in", token: authToken(ids.otherUser, call.body.session_id) };
     }
-    if (call.path === mePath) return signedInMe(ids.otherUser, ids.otherSession);
+    if (call.path === mePath) return signedInUser(ids.otherUser);
     return store.respond(call);
   });
   const arky = client(storage);

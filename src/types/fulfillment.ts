@@ -86,7 +86,7 @@ export type FulfillmentAssignmentSource =
   | { type: "served_from" }
   | { type: "routing_rule"; rule_id: string }
   | { type: "otherwise" }
-  | { type: "tenant" };
+  | { type: "manual" };
 
 export type FulfillmentJobMethod =
   | {

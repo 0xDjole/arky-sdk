@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createAdmin } from '../dist/admin.js';
 
 const TENANT_ID = '9c2e5b74-1f38-4a6d-8b05-3e7f0a9d6c12';
-const CATEGORY_ID = '2b6d8f10-4c3e-4a57-9d21-7e5f3a1c8b64';
+const RECORD_ID = '2b6d8f10-4c3e-4a57-9d21-7e5f3a1c8b64';
 const FIRST_ID = '5a7c9e1b-3d2f-4b68-8a0c-6e4d2f8b1a37';
 const SECOND_ID = '8e0a2c4f-6b1d-4e93-b7f5-1d3c5e7a9b20';
 
@@ -18,8 +18,8 @@ test('Identity discovery retains combined predicates, native ordering and empty-
   const filters = { query: 'buyer', type: 'verified', has_cart: false, has_user_action: true,
     limit: 1, sort_field: 'updated_at', sort_direction: 'asc',
     filters: [{ type: 'text', key: 'size', values: ['large'] }, { type: 'absent', key: 'allergies' }],
-    profile_filters: [{ type: 'date', key: 'birthday', operation: 'greater_than_or_equal', value: '1990-01-01' }],
-    category_ids: [CATEGORY_ID] };
+    delegate_identity_id: SECOND_ID,
+    record_ids: [RECORD_ID] };
   const first = await api.find({ tenant_id: TENANT_ID, ...filters });
   assert.deepEqual(first, { items: [], cursor: 'user:+/=' });
   assert.deepEqual(await api.find({ tenant_id: TENANT_ID, ...filters, cursor: first.cursor }), { items: [], cursor: null });
@@ -36,14 +36,36 @@ test('Identity discovery retains combined predicates, native ordering and empty-
   }
 });
 
+test('Identity search sends its field filters as one JSON value and its delegate as a plain id, the way the server reads them', async context => {
+  let request;
+  context.mock.method(globalThis, 'fetch', async url => {
+    request = new URL(url);
+    return new Response(JSON.stringify({ items: [], cursor: null }), { headers: { 'content-type': 'application/json' } });
+  });
+  const api = createAdmin({ apiUrl: 'https://users.test', apiToken: 'arky_api_ttttttttttttttttttttttttttttttttttttttttttA' }).identities;
+  const filters = [
+    { type: 'date', key: `record.${RECORD_ID}.birth_date`, operation: 'equals', value: '1990-05-01' },
+    { type: 'absent', key: `record.${RECORD_ID}.allergies` },
+  ];
+  assert.deepEqual(await api.find({ tenant_id: TENANT_ID, filters, delegate_identity_id: FIRST_ID, record_ids: [RECORD_ID] }), { items: [], cursor: null });
+  assert.equal(request.pathname, `/v1/tenants/${TENANT_ID}/identities`);
+  assert.equal(
+    request.search,
+    `?filters=${encodeURIComponent(JSON.stringify(filters))}&delegate_identity_id=${FIRST_ID}&record_ids=${encodeURIComponent(JSON.stringify([RECORD_ID]))}`,
+  );
+  assert.deepEqual(request.searchParams.getAll('filters').map(value => JSON.parse(value)), [filters]);
+  assert.equal(request.searchParams.get('delegate_identity_id'), FIRST_ID);
+  assert.deepEqual(JSON.parse(request.searchParams.get('record_ids')), [RECORD_ID]);
+});
+
 test('Identity exact-ID batches preserve request order without adding discovery controls', async context => {
   let request;
   const user = id => ({
     id,
     tenant_id: TENANT_ID,
-    key: { type: 'none' },
+    key: id,
     addresses: [],
-    categories: [],
+    records: [],
     status: { type: 'active' },
     channels: [],
     pin: { type: 'none' },
@@ -80,9 +102,9 @@ test('A list row names each of its identity channels as a verified or unverified
       user: {
         id: FIRST_ID,
         tenant_id: TENANT_ID,
-        key: { type: 'none' },
+        key: FIRST_ID,
         addresses: [],
-        categories: [],
+        records: [],
         status: { type: 'suspended', at: 4 },
         channels,
         pin: { type: 'set', since: 1 },

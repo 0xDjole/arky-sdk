@@ -12,7 +12,7 @@ import type {
   SortDirection,
   TimeRange,
 } from "./common";
-import type { CategoryAssignment, PrivateFileLink } from "./content";
+import type { PrivateFileLink, RecordAssignment } from "./content";
 import type { Field } from "./field";
 import type { BookingHours } from "./product";
 import type { ProviderEventResolution, ProviderEventStatusName } from "./payment";
@@ -154,9 +154,15 @@ export interface Inbox {
   updated_at: EpochMilliseconds;
 }
 
-export type AgentStatus = "active" | "paused";
+export type AgentStatus = { type: "active" } | { type: "paused" };
 
-export type AnthropicAgentModel = "claude-haiku-4-5" | "claude-sonnet-4-6" | "claude-opus-4-6";
+export type AnthropicAgentModel =
+  | "claude-haiku-4-5"
+  | "claude-sonnet-4-6"
+  | "claude-opus-4-6"
+  | "claude-haiku-5-5"
+  | "claude-sonnet-5-5"
+  | "claude-opus-5-5";
 
 export type AnthropicEffort = "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -174,7 +180,7 @@ export type AgentGrounding =
 
 export type AgentVerification =
   | { type: "none" }
-  | { type: "category_field"; category_id: string; key: string };
+  | { type: "record_field"; record_id: string; key: string };
 
 export type WebDomainFilter =
   | { type: "all" }
@@ -185,11 +191,11 @@ export type AgentTool =
   | { type: "save_record"; collection_id: string }
   | { type: "web_search"; max_uses: number; domains: WebDomainFilter }
   | { type: "web_fetch"; max_uses: number; domains: WebDomainFilter }
-  | { type: "find_items"; sales_channel_id: string; market_id: string; tier?: string }
+  | { type: "find_items"; sales_channel_id: string; market_id: string }
   | { type: "check_stock"; tenant_location_ids: string[] }
   | { type: "find_locations" }
-  | { type: "find_slots"; sales_channel_id: string; market_id: string; tier?: string }
-  | { type: "book"; sales_channel_id: string; market_id: string; tier?: string }
+  | { type: "find_slots"; sales_channel_id: string; market_id: string }
+  | { type: "book"; sales_channel_id: string; market_id: string }
   | { type: "move_booking" }
   | { type: "cancel_booking" }
   | { type: "confirm_attendance" }
@@ -197,10 +203,9 @@ export type AgentTool =
       type: "order";
       sales_channel_id: string;
       market_id: string;
-      tier?: string;
       place_of_sale: PlaceOfSale;
     }
-  | { type: "send_payment_link"; sales_channel_id: string; market_id: string; tier?: string }
+  | { type: "send_payment_link"; sales_channel_id: string; market_id: string }
   | { type: "find_orders" }
   | { type: "track_fulfillment" }
   | { type: "get_invoices" }
@@ -279,7 +284,7 @@ export interface Conversation {
   tenant_id: string;
   inbox_id: string;
   subject: string;
-  categories: CategoryAssignment[];
+  records: RecordAssignment[];
   fields: Field[];
   participants: Record<string, ConversationParticipant>;
   assigned_identity_id: string | null;
@@ -906,7 +911,6 @@ export interface DeleteInboxParams {
 export interface FindAgentsParams {
   tenant_id: string;
   key?: string;
-  status?: AgentStatus;
   query?: string;
   sort_field?: "created_at" | "updated_at";
   sort_direction?: SortDirection;
@@ -923,7 +927,7 @@ export interface CreateAgentParams {
   tenant_id: string;
   id: string;
   key: string;
-  status?: AgentStatus;
+  status: AgentStatus;
   model: AgentModel;
   grounding: AgentGrounding;
   gap_collection_id: string | null;
@@ -937,20 +941,13 @@ export interface UpdateAgentParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
-  status?: AgentStatus;
+  status: AgentStatus;
   model: AgentModel;
   grounding: AgentGrounding;
   gap_collection_id: string | null;
   instructions: string;
   verification: AgentVerification;
   tools: Record<string, AgentTool>;
-}
-
-export interface SetAgentStatusParams {
-  tenant_id: string;
-  id: string;
-  expected_updated_at: EpochMilliseconds;
-  status: AgentStatus;
 }
 
 export interface DeleteAgentParams {
@@ -974,12 +971,15 @@ export interface FindVoicesParams {
   cursor?: string | null;
 }
 
+export type SpokenVoice = { type: "eleven_labs"; voice_id: string };
+
 export interface SpeakMediaParams {
   tenant_id: string;
   media_id: string;
   text: string;
   language: string;
-  voice: CallVoice;
+  provider_id: string;
+  voice: SpokenVoice;
 }
 
 export interface FindCallPostsParams {
@@ -1142,7 +1142,7 @@ export interface UpdateConversationDetailsParams {
   conversation_id: string;
   expected_updated_at: EpochMilliseconds;
   subject?: string;
-  categories?: CategoryAssignment[];
+  records?: RecordAssignment[];
   fields?: Field[];
 }
 

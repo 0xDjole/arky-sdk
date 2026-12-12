@@ -22,7 +22,7 @@ const OTHER_TENANT_ID = ids.otherTenant;
 const clientBase = `/v1/client/tenants/${TENANT_ID}`;
 const subscriptionLineId = ids.otherLine;
 const priceRef = { price_id: ids.price };
-const subscriptionSelection = { id: subscriptionLineId, role_group_id: ids.roleGroup, role_id: ids.role, target: { type: "self_subject" }, quantity: 1, choices: [], start: { type: "asap" }, deliveries: [], price: priceRef };
+const subscriptionSelection = { id: subscriptionLineId, role_group_id: ids.roleGroup, role_id: ids.role, target: { type: "self_subject" }, quantity: 1, choices: [], start: { type: "on_acceptance" }, deliveries: [], price: priceRef };
 const companyBuyer = { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "number", number: "PO-7" } };
 const tenantLocationId = "3d7b9f15-2a64-4c80-9e1b-5f8a2c6d0e93";
 

@@ -1,6 +1,6 @@
 import type { EpochMilliseconds } from "./time";
 import type { Field, FieldQuery, FieldSchema } from "./field";
-import type { Coordinates, Key, LocalizedText, SortDirection } from "./common";
+import type { Coordinates, LocalizedText, SortDirection } from "./common";
 import type { PermissionAction } from "./permission";
 import type { ApiErrorResponse } from "./apiError";
 
@@ -83,8 +83,9 @@ export interface ContentRecord {
   id: string;
   tenant_id: string;
   collection_id: string;
-  key: Key;
+  key: string;
   fields: Field[];
+  schema: FieldSchema[];
   status: RecordStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -96,8 +97,9 @@ export interface ClientRecord {
   id: string;
   tenant_id: string;
   collection_id: string;
-  key: Key;
+  key: string;
   fields: Field[];
+  schema: FieldSchema[];
   status: RecordStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -108,60 +110,27 @@ export interface PrivateFileLink {
   expires_at: EpochMilliseconds;
 }
 
-export type CategoryStatus =
-  | { type: "active" }
-  | { type: "draft" }
-  | { type: "archived" }
-  | { type: "deleting" };
-
-export type CategoryEditableStatus = Exclude<CategoryStatus, { type: "deleting" }>;
-
-export interface CategoryAssignment {
-  category_id: string;
+export interface RecordAssignment {
+  record_id: string;
   fields: Field[];
 }
 
-export type CategoryNumberOperation =
+export type RecordNumberOperation =
   | "less_than"
   | "less_than_or_equal"
   | "equals"
   | "greater_than_or_equal"
   | "greater_than";
 
-export type CategoryFieldQuery =
+export type RecordFieldQuery =
   | { type: "select"; key: string; option_keys: string[] }
-  | { type: "number"; key: string; operation: CategoryNumberOperation; value: number }
+  | { type: "number"; key: string; operation: RecordNumberOperation; value: number }
   | { type: "boolean"; key: string; value: boolean }
   | { type: "geo_location"; key: string; center: Coordinates; radius_meters: number };
 
-export interface CategoryQuery {
-  category_id: string;
-  query: CategoryFieldQuery[];
-}
-
-export type CategoryType =
-  | { type: "standard_tenant" }
-  | { type: "booking_service" }
-  | { type: "booking_resource" }
-  | { type: "product" }
-  | { type: "identity" }
-  | { type: "layout_element" }
-  | { type: "conversation" };
-
-export type CategoryTypeName = CategoryType["type"];
-
-export interface Category {
-  id: string;
-  tenant_id: string;
-  type: CategoryType;
-  key: string;
-  parent_id: string | null;
-  slugs: Record<string, string>;
-  fields: Field[];
-  schema: FieldSchema[];
-  status: CategoryStatus;
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
+export interface RecordQuery {
+  record_id: string;
+  query: RecordFieldQuery[];
 }
 
 export type ImageFormat = "jpeg" | "png" | "webp" | "gif";
@@ -355,7 +324,7 @@ export interface ClientCreateRecordParams {
   tenant_id: string;
   id?: string;
   collection_id: string;
-  key?: Key;
+  key: string;
   fields: Field[];
   status?: RecordCreateStatus;
   language?: string;
@@ -402,15 +371,17 @@ export interface CreateRecordParams {
   tenant_id: string;
   id: string;
   collection_id: string;
-  key?: Key;
+  key: string;
   fields: Field[];
+  schema: FieldSchema[];
   status?: RecordCreateStatus;
 }
 
 export interface ImportRecordRow {
   id: string;
-  key?: Key;
+  key: string;
   fields: Field[];
+  schema: FieldSchema[];
   status?: RecordCreateStatus;
 }
 
@@ -443,8 +414,9 @@ export interface UpdateRecordParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  key?: Key;
+  key?: string;
   fields?: Field[];
+  schema?: FieldSchema[];
   status?: RecordEditableStatus;
 }
 
@@ -464,94 +436,6 @@ export interface RecordFileLinkParams {
   id: string;
   media_id: string;
   variant: MediaImageSize;
-}
-
-export interface FindCategoriesParams {
-  tenant_id: string;
-  type?: CategoryTypeName;
-  ids?: string[];
-  parent_id?: string;
-  key?: string;
-  query?: string;
-  status?: CategoryStatus["type"];
-  sort_field?: "key" | "status" | "created_at" | "updated_at";
-  sort_direction?: SortDirection;
-  created_at_from?: EpochMilliseconds;
-  created_at_to?: EpochMilliseconds;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface GetCategoryParams {
-  tenant_id: string;
-  id: string;
-}
-
-export interface GetCategoryByKeyParams {
-  tenant_id: string;
-  type: CategoryTypeName;
-  key: string;
-}
-
-export type ClientGetCategoryParams =
-  | { tenant_id: string; id: string; type?: CategoryTypeName; language?: string }
-  | { tenant_id: string; slug: string; type: CategoryTypeName; language?: string };
-
-export interface ClientGetCategoryByKeyParams {
-  tenant_id: string;
-  type: CategoryTypeName;
-  key: string;
-}
-
-export interface FindClientNetworkCategoriesParams {
-  network_tenant_id: string;
-  type?: CategoryTypeName;
-  parent_id?: string;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface ClientFindCategoryChildrenParams {
-  tenant_id: string;
-  id: string;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface FindCategoryChildrenParams {
-  tenant_id: string;
-  id: string;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface CreateCategoryParams {
-  tenant_id: string;
-  id: string;
-  type: CategoryTypeName;
-  key: string;
-  parent_id: string | null;
-  slugs: Record<string, string>;
-  fields: Field[];
-  schema: FieldSchema[];
-}
-
-export interface UpdateCategoryParams {
-  tenant_id: string;
-  id: string;
-  expected_updated_at: EpochMilliseconds;
-  key?: string;
-  parent_id?: string | null;
-  slugs?: Record<string, string>;
-  fields?: Field[];
-  schema?: FieldSchema[];
-  status?: CategoryEditableStatus;
-}
-
-export interface DeleteCategoryParams {
-  tenant_id: string;
-  id: string;
-  expected_updated_at: EpochMilliseconds;
 }
 
 export type CreateMediaParams =

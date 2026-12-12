@@ -276,6 +276,7 @@ export type CompanyContracts = [
   True<Equal<ClientResendCompanyInviteParams, { tenant_id: string; id: string; expected_updated_at: EpochMilliseconds }>>,
   True<Equal<Parameters<ClientCompanies["findRoles"]>[0], ClientFindCompanyAssignableRolesParams>>,
   True<RequiredField<ClientFindCompanyAssignableRolesParams, "id">>,
+  True<Missing<ClientFindCompanyAssignableRolesParams, "key">>,
   True<Equal<Awaited<ReturnType<ClientCompanies["findRoles"]>>, PaginatedResponse<TenantRole>>>,
   True<Equal<CompanyUserAccess["permissions"], RolePermission[]>>,
   True<Equal<SalesChannel["market_ids"], string[]>>,

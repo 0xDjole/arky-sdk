@@ -58,7 +58,6 @@ import type {
   SendConversationMessageParams,
   SendConversationSmsParams,
   SendIdentityPhoneMessageParams,
-  SetAgentStatusParams,
   SnoozeConversationParams,
   StartChatConversationParams,
   StartConversationParams,
@@ -527,14 +526,6 @@ export function createAdminSupportApi(apiConfig: ApiConfig) {
       update(params: UpdateAgentParams, options?: RequestOptions): Promise<Agent> {
         const { tenant_id, id, ...body } = params;
         return apiConfig.httpClient.put<Agent>(tenantRecordPath(tenant_id, "agents", id), body, options);
-      },
-
-      setStatus(params: SetAgentStatusParams, options?: RequestOptions): Promise<Agent> {
-        return apiConfig.httpClient.post<Agent>(
-          `${tenantRecordPath(params.tenant_id, "agents", params.id)}/status`,
-          { expected_updated_at: params.expected_updated_at, status: params.status },
-          options,
-        );
       },
 
       delete(params: DeleteAgentParams, options?: RequestOptions): Promise<{ deleted: boolean }> {

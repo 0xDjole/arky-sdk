@@ -11,7 +11,7 @@ import {
   installGlobal,
   recordFetch,
   refreshToken,
-  signedInMe,
+  signedInUser,
 } from "./helpers/arky-fixtures.mjs";
 
 const apiUrl = "https://parent-session.test";
@@ -19,6 +19,7 @@ const sessionId = "6f1d3b85-2c47-4e90-a8b3-5d7f9e1c3a62";
 const channel = { type: "email", email: "patient@example.test", language: "bs" };
 const rotatedAccess = `arky_access_${"n".repeat(43)}`;
 const rotatedRefresh = `arky_refresh_${"m".repeat(43)}`;
+const mePath = "/v1/identities/me";
 
 class MemoryStorage {
   constructor() {
@@ -56,9 +57,7 @@ function signInAnswers(call) {
     return { type: "pin_needed", session_id: call.body.session_id, pin: { type: "enter" }, expires_at: 1_900_000_000_000 };
   }
   if (call.path === `/v1/tenants/${ids.network}/auth/pin`) return authToken(ids.user, call.body.session_id);
-  if (call.path === `/v1/client/tenants/${ids.network}/identities/me`) {
-    return signedInMe(ids.user, sessionId, channel.email);
-  }
+  if (call.path === mePath) return signedInUser(ids.user, channel.email);
   return null;
 }
 
@@ -82,7 +81,7 @@ test("a person signs in once at the Network tenant's client, whose carrier holds
     [`/v1/tenants/${ids.network}/auth/code`, { session_id: sessionId, channel }],
     [`/v1/tenants/${ids.network}/auth/verify`, { session_id: sessionId, code: "123456" }],
     [`/v1/tenants/${ids.network}/auth/pin`, { session_id: sessionId, pin: "4821" }],
-    [`/v1/client/tenants/${ids.network}/identities/me`, null],
+    [mePath, null],
   ]);
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(seen, [{ id: sessionId, identity_id: ids.user }]);
@@ -129,7 +128,7 @@ test("a person reads their bookings in a time range, newest first, and a range t
 });
 
 test("the Network tenant's client reads named Standard tenants by ids in one public request, in the order Arky answers them", async (context) => {
-  const clinic = (tenantId, key) => ({ tenant_id: tenantId, network_tenant_id: ids.network, key, categories: [], locations: [], sales_channels: [], markets: [] });
+  const clinic = (tenantId, key) => ({ tenant_id: tenantId, network_tenant_id: ids.network, key, records: [], locations: [], sales_channels: [], markets: [] });
   const page = { items: [clinic(ids.otherTenant, "druga"), clinic(ids.tenant, "prva")], cursor: null };
   const calls = recordFetch(context, () => page);
   const network = networkClient();
@@ -178,7 +177,6 @@ test("a Standard tenant's client carrying the Network tenant's sign-in calls the
   const calls = recordFetch(context, (call) => {
     const signedIn = signInAnswers(call);
     if (signedIn) return signedIn;
-    if (call.path === `/v1/client/tenants/${ids.tenant}/identities/me`) return signedInMe(ids.user, sessionId, channel.email);
     if (call.path === "/v1/auth/logout") return true;
     return notFound();
   });
@@ -190,8 +188,8 @@ test("a Standard tenant's client carrying the Network tenant's sign-in calls the
   await signIn(network);
   assert.equal(clinic.isAuthenticated, true);
   assert.deepEqual(clinic.session, { type: "parent", id: sessionId, identity_id: ids.user, identity: null });
-  const me = await clinic.identity.getMe({ tenant_id: ids.tenant });
-  assert.equal(me.user.id, ids.user);
+  const me = await clinic.identity.getMe();
+  assert.equal(me.id, ids.user);
   const read = calls.at(-1);
   assert.equal(read.headers.get("authorization"), `Bearer ${accessToken}`);
   assert.equal(read.headers.get("x-arky-tenant-id"), null);
@@ -222,56 +220,60 @@ test("a Standard tenant's client carrying the Network tenant's sign-in calls the
 
 test("a Standard tenant's client request Arky refuses for an old access token rotates the Network tenant's session once, shared with its client", async (context) => {
   let rejected = false;
+  let signedIn = false;
   const calls = recordFetch(context, (call) => {
-    const signedIn = signInAnswers(call);
-    if (signedIn) return signedIn;
+    if (!signedIn) return signInAnswers(call) ?? notFound();
     if (call.path === "/v1/auth/refresh") {
       return authToken(ids.user, sessionId, { access_token: rotatedAccess, refresh_token: rotatedRefresh });
     }
-    if (call.path === `/v1/client/tenants/${ids.tenant}/identities/me`) {
+    if (call.path === mePath) {
       if (!rejected) {
         rejected = true;
         return errorResponse(401, "GENERAL.UNAUTHENTICATED", "Expired");
       }
-      return signedInMe(ids.user, sessionId, channel.email);
+      return signedInUser(ids.user, channel.email);
     }
     return notFound();
   });
   const network = networkClient();
   const clinic = clinicClient(network);
   await signIn(network);
-  await clinic.identity.getMe({ tenant_id: ids.tenant });
+  signedIn = true;
+  const signInCalls = calls.length;
+  await clinic.identity.getMe();
   assert.deepEqual(calls.filter((call) => call.path === "/v1/auth/refresh").map((call) => call.body), [{ refresh_token: refreshToken }]);
-  const reads = calls.filter((call) => call.path === `/v1/client/tenants/${ids.tenant}/identities/me`);
+  const reads = calls.slice(signInCalls).filter((call) => call.path === mePath);
   assert.deepEqual(reads.map((call) => call.headers.get("authorization")), [`Bearer ${accessToken}`, `Bearer ${rotatedAccess}`]);
   assert.deepEqual(network.carrier.credentials.getTokens(), { id: sessionId, access_token: rotatedAccess, refresh_token: rotatedRefresh });
-  assert.deepEqual(clinic.session, { type: "parent", id: sessionId, identity_id: ids.user, identity: signedInMe(ids.user, sessionId, channel.email).user });
+  assert.deepEqual(clinic.session, { type: "parent", id: sessionId, identity_id: ids.user, identity: signedInUser(ids.user, channel.email) });
 });
 
 test("on a phone, with neither Web Locks nor a document, clinic calls Arky refuses together rotate the Network tenant's session once", async (context) => {
   installGlobal(context, "window", globalThis);
   installGlobal(context, "navigator", { product: "ReactNative" });
   installGlobal(context, "localStorage", undefined);
+  let signedIn = false;
   const calls = recordFetch(context, (call) => {
-    const signedIn = signInAnswers(call);
-    if (signedIn) return signedIn;
+    if (!signedIn) return signInAnswers(call) ?? notFound();
     if (call.path === "/v1/auth/refresh") {
       return authToken(ids.user, sessionId, { access_token: rotatedAccess, refresh_token: rotatedRefresh });
     }
-    if (call.path === `/v1/client/tenants/${ids.tenant}/identities/me`) {
-      return call.headers.get("authorization") === `Bearer ${rotatedAccess}` ? signedInMe(ids.user, sessionId, channel.email) : errorResponse(401, "GENERAL.UNAUTHENTICATED", "Expired");
+    if (call.path === mePath) {
+      return call.headers.get("authorization") === `Bearer ${rotatedAccess}` ? signedInUser(ids.user, channel.email) : errorResponse(401, "GENERAL.UNAUTHENTICATED", "Expired");
     }
     return notFound();
   });
   const network = networkClient();
   const clinic = clinicClient(network);
   await signIn(network);
-  const [first, second] = await Promise.all([clinic.identity.getMe({ tenant_id: ids.tenant }), clinic.identity.getMe({ tenant_id: ids.tenant })]);
-  assert.equal(first.user.id, ids.user);
-  assert.equal(second.user.id, ids.user);
+  signedIn = true;
+  const signInCalls = calls.length;
+  const [first, second] = await Promise.all([clinic.identity.getMe(), clinic.identity.getMe()]);
+  assert.equal(first.id, ids.user);
+  assert.equal(second.id, ids.user);
   assert.deepEqual(calls.filter((call) => call.path === "/v1/auth/refresh").map((call) => call.body), [{ refresh_token: refreshToken }]);
   assert.deepEqual(
-    calls.filter((call) => call.path === `/v1/client/tenants/${ids.tenant}/identities/me`).map((call) => call.headers.get("authorization")).sort(),
+    calls.slice(signInCalls).filter((call) => call.path === mePath).map((call) => call.headers.get("authorization")).sort(),
     [`Bearer ${accessToken}`, `Bearer ${accessToken}`, `Bearer ${rotatedAccess}`, `Bearer ${rotatedAccess}`].sort(),
   );
   assert.deepEqual(network.carrier.signedIn, { id: sessionId, identity_id: ids.user });
@@ -280,7 +282,7 @@ test("on a phone, with neither Web Locks nor a document, clinic calls Arky refus
 test("a Standard tenant's client carrying the staff Admin client's sign-in at the Network tenant calls as that identity and leaves sign-in to the Admin client", async (context) => {
   const calls = recordFetch(context, (call) => {
     if (call.path === `/v1/tenants/${ids.network}/auth/verify`) return { type: "signed_in", token: authToken(ids.user, call.body.session_id) };
-    if (call.path === `/v1/client/tenants/${ids.tenant}/identities/me`) return signedInMe(ids.user, sessionId, channel.email);
+    if (call.path === mePath) return signedInUser(ids.user, channel.email);
     if (call.path === "/v1/auth/logout") return true;
     return notFound();
   });
@@ -291,7 +293,7 @@ test("a Standard tenant's client carrying the staff Admin client's sign-in at th
   await admin.auth.verify({ tenant_id: ids.network, session_id: sessionId, code: "123456" });
   assert.deepEqual(admin.carrier.signedIn, { id: sessionId, identity_id: ids.user });
   assert.deepEqual(clinic.session, { type: "parent", id: sessionId, identity_id: ids.user, identity: null });
-  await clinic.identity.getMe({ tenant_id: ids.tenant });
+  await clinic.identity.getMe();
   const read = calls.at(-1);
   assert.equal(read.headers.get("authorization"), `Bearer ${accessToken}`);
   assert.equal(read.headers.get("x-arky-tenant-id"), null);
@@ -309,22 +311,22 @@ test("a Standard tenant's client request Arky refuses for an old access token ro
     if (call.path === "/v1/auth/refresh") {
       return authToken(ids.user, sessionId, { access_token: rotatedAccess, refresh_token: rotatedRefresh });
     }
-    if (call.path === `/v1/client/tenants/${ids.tenant}/identities/me`) {
+    if (call.path === mePath) {
       if (!rejected) {
         rejected = true;
         return errorResponse(401, "GENERAL.UNAUTHENTICATED", "Expired");
       }
-      return signedInMe(ids.user, sessionId, channel.email);
+      return signedInUser(ids.user, channel.email);
     }
     return notFound();
   });
   const admin = createAdmin({ apiUrl });
   const clinic = clinicClient(admin);
   await admin.auth.verify({ tenant_id: ids.network, session_id: sessionId, code: "123456" });
-  await clinic.identity.getMe({ tenant_id: ids.tenant });
+  await clinic.identity.getMe();
   assert.deepEqual(calls.filter((call) => call.path === "/v1/auth/refresh").map((call) => call.body), [{ refresh_token: refreshToken }]);
   assert.deepEqual(
-    calls.filter((call) => call.path === `/v1/client/tenants/${ids.tenant}/identities/me`).map((call) => call.headers.get("authorization")),
+    calls.filter((call) => call.path === mePath).map((call) => call.headers.get("authorization")),
     [`Bearer ${accessToken}`, `Bearer ${rotatedAccess}`],
   );
   assert.equal(admin.getAccessToken(), rotatedAccess);

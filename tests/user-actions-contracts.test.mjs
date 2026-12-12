@@ -50,7 +50,7 @@ test("Admin reads the typed action timeline with only the identity filter and it
       tenant_id: ids.tenant,
       identity_id: ids.user,
       origin: { type: "arky" },
-      type: { type: "package_member_switched", from_package_id: ids.product, to_package_id: ids.variant },
+      type: { type: "subscription_switched", from_role_id: ids.role, to_role_id: ids.plan },
       occurred_at: 3,
     },
   ];
@@ -61,7 +61,7 @@ test("Admin reads the typed action timeline with only the identity filter and it
   const found = await admin.actions.find({ tenant_id: ids.tenant, identity_id: ids.user, limit: 20 });
   await admin.identities.find({ tenant_id: ids.tenant, has_user_action: true });
   assert.deepEqual(found, { items: actions, cursor: null });
-  assert.deepEqual(found.items.map((action) => action.type.type), ["custom", "order_placed", "package_member_switched"]);
+  assert.deepEqual(found.items.map((action) => action.type.type), ["custom", "order_placed", "subscription_switched"]);
   assert.deepEqual(calls.map((call) => [call.method, call.href]), [
     ["GET", `${apiUrl}/v1/tenants/${ids.tenant}/actions?identity_id=${ids.user}&limit=20`],
     ["GET", `${apiUrl}/v1/tenants/${ids.tenant}/identities?has_user_action=true`],
@@ -87,7 +87,7 @@ test("Admin lists the tenant's action keys and reads action analytics for up to 
   ]);
 });
 
-test("the server records commerce, support and package actions itself, so the storefront suggests only custom keys", () => {
+test("the server records commerce, support and subscription actions itself, so the storefront suggests only custom keys", () => {
   assert.deepEqual([...COMMON_ACTION_KEYS], [
     "product.view",
     "booking_service.view",

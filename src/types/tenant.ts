@@ -2,7 +2,7 @@ import type { CalendarDate, CalendarMonth, EpochMilliseconds } from "./time";
 import type { Currency, PostalAddressInput, SortDirection, TaxMode, When } from "./common";
 import type { TenantFulfillmentRouting } from "./fulfillment";
 import type { TenantInvoicing, TenantSellerState } from "./invoice";
-import type { CategoryAssignment } from "./content";
+import type { RecordAssignment } from "./content";
 
 export type TenantDomainStatus =
   | { type: "pending"; txt_token: string }
@@ -50,7 +50,7 @@ export type TenantType =
       identity_id: string;
       status: StandardTenantStatus;
       domains: TenantDomain[];
-      categories: CategoryAssignment[];
+      records: RecordAssignment[];
       seller: TenantSellerState;
       invoicing: TenantInvoicing;
       fulfillment: TenantFulfillmentRouting;
@@ -109,7 +109,6 @@ export type FeatureType =
   | "subscription_roles"
   | "media"
   | "team_seats"
-  | "categories"
   | "email_and_phone_rules"
   | "webhooks"
   | "inboxes"
@@ -230,10 +229,10 @@ export interface UpdateTenantParams {
   languages?: string[];
 }
 
-export interface SetStandardTenantCategoriesParams {
+export interface SetStandardTenantRecordsParams {
   tenant_id: string;
   expected_updated_at: EpochMilliseconds;
-  categories: CategoryAssignment[];
+  records: RecordAssignment[];
 }
 
 export interface ArchiveTenantParams {
@@ -286,7 +285,7 @@ export interface StandardTenant extends Tenant {
   city: string | null;
   counts: StandardTenantCounts;
   usage: StandardTenantUsage;
-  plan_member: TenantPlan | null;
+  plan_grant: TenantPlan | null;
 }
 
 export interface FindStandardTenantsParams {

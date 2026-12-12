@@ -28,7 +28,7 @@ const productLine = {
   variant_id: ids.variant,
   quantity: 1,
   form_submission_id: null,
-  price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price },
+  price: { price_id: ids.price },
 };
 const otherVisitorToken = `arky_access_${"w".repeat(43)}`;
 
@@ -48,7 +48,7 @@ function gate() {
   return { release, enter, waiting, started };
 }
 
-const scope = { buyer: userBuyer, package_id: ids.package };
+const scope = { buyer: userBuyer };
 
 function storeWithCart(options = {}) {
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "en", market: "market-a", sessionStorage: visitorStorage(), ...options });
@@ -127,7 +127,7 @@ test("a market change clears the selected cart view, and a late read for the old
     if (call.path.endsWith("/markets/by-key/market-b")) return { ...marketRecord("market-b"), id: otherMarketId };
     if (call.path === `/v1/client/tenants/${ids.tenant}/carts`) {
       const id = call.body.id;
-      return { type: "created", cart: cartRecord({ id, package_id: ids.package, market_id: call.body.market_id }), recovery_token: `token-${id}` };
+      return { type: "created", cart: cartRecord({ id, market_id: call.body.market_id }), recovery_token: `token-${id}` };
     }
     const id = call.path.split("/").at(-1);
     reads.get(id).enter();
@@ -295,6 +295,8 @@ test("initialized cart and confirmation calls send StorefrontScope query params 
   await store.client.commerce.cart.acceptLink({
     tenant_id: ids.tenant,
     token: "link-token",
+    sales_channel_id: ids.channel,
+    market_id: ids.market,
     continuation: null,
     order_id: ids.order,
     order_token: factoryOrderToken,

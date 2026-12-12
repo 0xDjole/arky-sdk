@@ -4,22 +4,19 @@ import type { DeletedResponse, PaginatedResponse } from "../types/common";
 import type { HttpClient } from "../types/httpClient";
 import type {
   BatchPricesParams,
-  BatchPricesResult,
   CatalogAccess,
   CatalogContext,
   CatalogItem,
   CatalogReadOptions,
-  ClientPrice,
   CopyPricesParams,
   CreatePriceParams,
   DeletePriceParams,
   FindClientCatalogItemsParams,
-  FindClientPricesParams,
   FindPricesParams,
   GetClientCatalogAccessParams,
-  GetClientCatalogItemByParentParams,
   GetPriceParams,
   Price,
+  PriceBatchItemResult,
   PriceCopyResult,
   UpdatePriceParams,
 } from "../types/price";
@@ -48,10 +45,16 @@ export function catalogQuery(params: CatalogReadOptions) {
 
 export const createPriceApi = (apiConfig: ApiConfig) => ({
   find(params: FindPricesParams, options?: RequestOptions): Promise<PaginatedResponse<Price>> {
-    const { tenant_id, ...query } = params;
+    const { tenant_id, tier, market_id, parent, limit, cursor } = params;
     return apiConfig.httpClient.get<PaginatedResponse<Price>>(tenantPath(tenant_id, collection), {
       ...options,
-      params: query,
+      params: {
+        ...(tier !== undefined ? { tier } : {}),
+        ...(market_id !== undefined ? { market_id } : {}),
+        ...(parent !== undefined ? { parent } : {}),
+        ...(limit !== undefined ? { limit } : {}),
+        ...(cursor !== undefined ? { cursor } : {}),
+      },
     });
   },
 
@@ -61,27 +64,39 @@ export const createPriceApi = (apiConfig: ApiConfig) => ({
 
   create(params: CreatePriceParams, options?: RequestOptions): Promise<Price> {
     requireId(params.id, "price");
-    const { tenant_id, ...body } = params;
-    return apiConfig.httpClient.post<Price>(tenantPath(tenant_id, collection), body, options);
+    const { tenant_id, changes, ...body } = params;
+    return apiConfig.httpClient.post<Price>(
+      tenantPath(tenant_id, collection),
+      { ...body, changes: changes ?? [] },
+      options,
+    );
   },
 
   update(params: UpdatePriceParams, options?: RequestOptions): Promise<Price> {
-    const { tenant_id, id, ...body } = params;
-    return apiConfig.httpClient.put<Price>(tenantRecordPath(tenant_id, collection, id), body, options);
+    const { tenant_id, id, changes, ...body } = params;
+    return apiConfig.httpClient.put<Price>(
+      tenantRecordPath(tenant_id, collection, id),
+      { ...body, changes: changes ?? [] },
+      options,
+    );
   },
 
   delete(params: DeletePriceParams, options?: RequestOptions): Promise<DeletedResponse> {
-    return apiConfig.httpClient.delete<DeletedResponse>(tenantRecordPath(params.tenant_id, collection, params.id), {
-      ...options,
-      params: { expected_updated_at: params.expected_updated_at },
-    });
+    return apiConfig.httpClient.delete<DeletedResponse>(
+      tenantRecordPath(params.tenant_id, collection, params.id),
+      options,
+    );
   },
 
-  batch(params: BatchPricesParams, options?: RequestOptions): Promise<BatchPricesResult> {
+  batch(params: BatchPricesParams, options?: RequestOptions): Promise<PriceBatchItemResult[]> {
     const { tenant_id, operations } = params;
-    return apiConfig.httpClient.post<BatchPricesResult>(
+    const normalized = operations.map((operation) => {
+      if (operation.type === "delete") return operation;
+      return { ...operation, changes: operation.changes ?? [] };
+    });
+    return apiConfig.httpClient.post<PriceBatchItemResult[]>(
       tenantPath(tenant_id, `${collection}/batch`),
-      { operations },
+      { operations: normalized },
       options,
     );
   },
@@ -104,7 +119,7 @@ export function createClientCatalogApi(httpClient: HttpClient) {
         params: {
           sales_channel_id: requireId(params.sales_channel_id, "sales channel"),
           ...(params.market_id !== undefined ? { market_id: params.market_id } : {}),
-          ...(params.tier !== undefined ? { tier: params.tier } : {}),
+          ...(params.language !== undefined ? { language: params.language } : {}),
           ...(params.company_id !== undefined ? { company_id: params.company_id } : {}),
           ...(params.company_location_id !== undefined ? { company_location_id: params.company_location_id } : {}),
         },
@@ -115,43 +130,16 @@ export function createClientCatalogApi(httpClient: HttpClient) {
       return httpClient.get<PaginatedResponse<CatalogItem>>(clientTenantPath(params.tenant_id, "catalog-items"), {
         ...options,
         params: {
-          ...catalogQuery(params),
-          selection: params.selection,
-          query: params.query,
-          category_id: params.category_id,
-          role_group_id: params.role_group_id,
-          eligible_only: params.eligible_only,
-          sort_direction: params.sort_direction,
-          limit: params.limit,
-          cursor: params.cursor,
-        },
-      });
-    },
-
-    getItemByParent(params: GetClientCatalogItemByParentParams, options?: RequestOptions): Promise<CatalogItem> {
-      return httpClient.get<CatalogItem>(clientTenantPath(params.tenant_id, "catalog-items/by-parent"), {
-        ...options,
-        params: {
-          ...catalogContextQuery(params),
-          item: params.item,
-        },
-      });
-    },
-
-    findPrices(params: FindClientPricesParams, options?: RequestOptions): Promise<PaginatedResponse<ClientPrice>> {
-      return httpClient.get<PaginatedResponse<ClientPrice>>(clientTenantPath(params.tenant_id, collection), {
-        ...options,
-        params: {
-          ...catalogQuery(params),
-          target_type: params.target_type,
-          product_id: params.product_id,
-          variant_id: params.variant_id,
-          booking_service_id: params.booking_service_id,
-          offering_id: params.offering_id,
-          role_group_id: params.role_group_id,
-          role_id: params.role_id,
-          limit: params.limit,
-          cursor: params.cursor,
+          sales_channel_id: requireId(params.sales_channel_id, "sales channel"),
+          tier: params.tier,
+          ...(params.market_id !== undefined ? { market_id: params.market_id } : {}),
+          ...(params.language !== undefined ? { language: params.language } : {}),
+          ...(params.company_id !== undefined ? { company_id: params.company_id } : {}),
+          ...(params.company_location_id !== undefined ? { company_location_id: params.company_location_id } : {}),
+          ...(params.include_price !== undefined ? { include_price: params.include_price } : {}),
+          ...(params.selection !== undefined ? { selection: params.selection } : {}),
+          ...(params.limit !== undefined ? { limit: params.limit } : {}),
+          ...(params.cursor !== undefined ? { cursor: params.cursor } : {}),
         },
       });
     },

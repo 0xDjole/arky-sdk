@@ -35,11 +35,12 @@ function isStoredIdentity(value: unknown): value is OwnIdentity {
     isRecord(value) &&
     typeof value.id === "string" &&
     typeof value.tenant_id === "string" &&
-    isRecord(value.key) &&
+    typeof value.key === "string" &&
+    isRecord(value.status) &&
     Array.isArray(value.channels) &&
     isRecord(value.pin) &&
     Array.isArray(value.addresses) &&
-    Array.isArray(value.categories) &&
+    Array.isArray(value.records) &&
     isEpochMilliseconds(value.created_at) &&
     isEpochMilliseconds(value.updated_at)
   );

@@ -1,8 +1,8 @@
 import type { Currency, PostalAddress, SortDirection, TaxMode } from "./common";
 import type { ClientPaymentOption } from "./payment";
 import type { Field } from "./field";
-import type { CategoryCondition, Pin, Signup } from "./permission";
-import type { CategoryAssignment } from "./content";
+import type { Pin, RecordCondition, Signup } from "./permission";
+import type { RecordAssignment } from "./content";
 import type { BookingSelfChanges, BookingServiceStatus, BookingWindow } from "./product";
 import type { DocumentItem } from "./invoice";
 import type { Duration, EpochMilliseconds } from "./time";
@@ -49,7 +49,7 @@ export interface ClientNetworkTenant {
   tenant_id: string;
   network_tenant_id: string | null;
   key: string;
-  categories: CategoryAssignment[];
+  records: RecordAssignment[];
   locations: ClientNetworkTenantLocation[];
   sales_channels: ClientTenantSalesChannel[];
   markets: ClientTenantMarket[];
@@ -59,7 +59,7 @@ export interface SearchClientNetworkTenantsParams {
   network_tenant_id: string;
   query?: string;
   city?: string;
-  category_ids?: string[];
+  record_ids?: string[];
   limit?: number;
   cursor?: string | null;
 }
@@ -79,7 +79,7 @@ export interface ClientNetworkBookingResource {
   key: string;
   slugs: Record<string, string>;
   fields: Field[];
-  categories: CategoryAssignment[];
+  records: RecordAssignment[];
   timezone: string;
   places: ClientBookingResourcePlace[];
   created_at: EpochMilliseconds;
@@ -92,7 +92,7 @@ export interface ClientNetworkBookingService {
   slugs: Record<string, string>;
   tenant_id: string;
   fields: Field[];
-  categories: CategoryAssignment[];
+  records: RecordAssignment[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
   status: BookingServiceStatus;
@@ -100,7 +100,7 @@ export interface ClientNetworkBookingService {
   slot_interval: Duration;
   booking_window: BookingWindow;
   self_changes: BookingSelfChanges;
-  conditions: CategoryCondition[];
+  conditions: RecordCondition[];
   collection_id: string | null;
   tax_category_id: string;
   document_item: DocumentItem;
@@ -109,7 +109,7 @@ export interface ClientNetworkBookingService {
 export interface SearchClientNetworkBookingResourcesParams {
   network_tenant_id: string;
   query?: string;
-  category_id?: string;
+  record_id?: string;
   limit?: number;
   cursor?: string | null;
 }
@@ -117,7 +117,7 @@ export interface SearchClientNetworkBookingResourcesParams {
 export interface SearchClientNetworkBookingServicesParams {
   network_tenant_id: string;
   query?: string;
-  category_id?: string;
+  record_id?: string;
   limit?: number;
   cursor?: string | null;
 }

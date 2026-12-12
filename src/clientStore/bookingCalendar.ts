@@ -1,9 +1,10 @@
 import { computed, map, type ReadableAtom } from "nanostores";
 import type { ClientCart } from "../types/cart";
-import type { CatalogContext, ClientPrice, PriceRef } from "../types/price";
+import type { CatalogContext, PriceRef } from "../types/price";
 import type {
   AvailabilityResponse,
   BookingResourceAvailability,
+  ClientBookingOffering,
   GetClientAvailabilityParams,
 } from "../types/product";
 import { ArkyError } from "../types/apiError";
@@ -42,7 +43,6 @@ export interface BookingCalendarContext {
   requireLocale(): string;
 }
 
-const choicesPerRead = 100;
 const offeringsPerRead = 20;
 const dayMilliseconds = 24 * 60 * 60 * 1_000;
 
@@ -83,16 +83,12 @@ function resourcesOf(availability: AvailabilityResponse): ArkyBookingCalendarRes
   }));
 }
 
-function mergeChoices(current: ClientPrice[], added: ClientPrice[]): ClientPrice[] {
+function mergeChoices(current: ClientBookingOffering[], added: ClientBookingOffering[]): ClientBookingOffering[] {
   return [...new Map([...current, ...added].map((choice) => [choice.id, choice])).values()];
 }
 
-function choiceFor(current: ArkyBookingCalendarState, bookingOfferingId: string): ClientPrice | null {
-  return (
-    current.booking_choices.find(
-      (choice) => choice.target.type === "booking_offering" && choice.target.offering_id === bookingOfferingId,
-    ) ?? null
-  );
+function choiceFor(current: ArkyBookingCalendarState, bookingOfferingId: string): ClientBookingOffering | null {
+  return current.booking_choices.find((choice) => choice.id === bookingOfferingId) ?? null;
 }
 
 function availabilityKey(resource: BookingResourceAvailability): string {
@@ -173,10 +169,8 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
     return filed.slots;
   }
 
-  function openingMonth(choices: readonly ClientPrice[]): Date {
-    const offeringIds = new Set(
-      choices.flatMap((choice) => (choice.target.type === "booking_offering" ? [choice.target.offering_id] : [])),
-    );
+  function openingMonth(choices: readonly ClientBookingOffering[]): Date {
+    const offeringIds = new Set(choices.map((choice) => choice.id));
     const ends = cart.booking_items
       .get()
       .filter((item) => offeringIds.has(item.booking_offering_id))
@@ -234,9 +228,9 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
     const language = context.requireLocale();
     return (filedSlots(current).get(date) ?? []).flatMap((slot, index) => {
       const choice = choiceFor(current, slot.bookingOfferingId);
-      if (!choice) return [];
+      if (!choice?.price) return [];
       const multiDay = slotSpansDays(slot.from, slot.to, slot.timezone);
-      const priceRef: PriceRef = { price_id: choice.id };
+      const priceRef: PriceRef = { price_id: choice.price.price_id };
       return [
         {
           id: `${slot.bookingOfferingId}-${slot.bookingResourceId}-${slot.from}-${index}`,
@@ -245,7 +239,7 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
           booking_resource_id: slot.bookingResourceId,
           booking_offering_id: slot.bookingOfferingId,
           price_ref: priceRef,
-          price: choice,
+          price: choice.price,
           from: slot.from,
           to: slot.to,
           timezone: slot.timezone,
@@ -314,6 +308,15 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
             : { ...page, booking_resources: mergeAvailability(availability.booking_resources, page.booking_resources) };
         cursor = page.cursor;
       } while (cursor !== null);
+      const loadedIds = new Set(state.get().booking_choices.map((choice) => choice.id));
+      const missingIds = [...new Set(availability.booking_resources.map((resource) => resource.booking_offering_id))].filter(
+        (id) => !loadedIds.has(id),
+      );
+      if (missingIds.length > 0) {
+        const loadedChoices = await readChoicesForIds(service.id, missingIds);
+        if (stale()) return;
+        patch({ booking_choices: mergeChoices(state.get().booking_choices, loadedChoices) });
+      }
       patch({ availability });
       refresh();
     } finally {
@@ -321,17 +324,20 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
     }
   }
 
-  async function readChoices(bookingServiceId: string, cursor: string | null) {
-    const page = await client.commerce.catalog.findPrices({
-      ...catalogContext(),
-      target_type: "booking_offering",
-      booking_service_id: bookingServiceId,
-      include_price: true,
-      limit: choicesPerRead,
-      ...(cursor === null ? {} : { cursor }),
-    });
-    if (cursor !== null && page.cursor === cursor) throw new ArkyError("answer_mismatch", "Price paging didn't advance");
-    return page;
+  async function readChoicesForIds(bookingServiceId: string, offeringIds: readonly string[]): Promise<ClientBookingOffering[]> {
+    const uniqueIds = [...new Set(offeringIds)];
+    if (!uniqueIds.length) return [];
+    const loaded: ClientBookingOffering[] = [];
+    for (let index = 0; index < uniqueIds.length; index += offeringsPerRead) {
+      const chunk = uniqueIds.slice(index, index + offeringsPerRead);
+      const page = await client.commerce.bookingOffering.findByIds({
+        ...catalogContext(),
+        ids: chunk,
+        include_price: true,
+      });
+      loaded.push(...page.items.filter((offering) => offering.booking_service_id === bookingServiceId));
+    }
+    return loaded;
   }
 
   function clearSelection(): Partial<ArkyBookingCalendarState> {
@@ -342,7 +348,7 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
     if (!slotAvailability(current, slot)) {
       throw new TypeError(`Booking resource ${slot.booking_resource_id} has no matching offering at this branch`);
     }
-    if (choiceFor(current, slot.booking_offering_id)?.id !== slot.price_ref.price_id) {
+    if (choiceFor(current, slot.booking_offering_id)?.price?.price_id !== slot.price_ref.price_id) {
       throw new TypeError(`Booking offering ${slot.booking_offering_id} has no matching price in this market`);
     }
   }
@@ -383,13 +389,14 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
         if (selection !== selectionRevision) return state.get();
         const service = await client.commerce.bookingService.get({ ...catalogContext(), id: params.booking_service_id });
         if (service.id !== params.booking_service_id) throw new ArkyError("answer_mismatch", "The booking service read answered another service");
-        const page = await readChoices(service.id, null);
+        const cartOfferingIds = [...new Set(cart.booking_items.get().map((item) => item.booking_offering_id))];
+        const cartChoices = await readChoicesForIds(service.id, cartOfferingIds);
         if (selection !== selectionRevision) return state.get();
         patch({
           booking_service: service,
-          booking_choices: page.items,
-          booking_choices_cursor: page.cursor,
-          month: openingMonth(page.items),
+          booking_choices: cartChoices,
+          booking_choices_cursor: null,
+          month: openingMonth(cartChoices),
           loading: false,
         });
         await loadMonth();
@@ -401,24 +408,6 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
     },
 
     async loadMoreChoices(): Promise<ArkyBookingCalendarState> {
-      const current = state.get();
-      if (!current.booking_service || !current.booking_choices_cursor || current.loading_choices) return current;
-      const service = current.booking_service;
-      const selection = selectionRevision;
-      patch({ loading_choices: true });
-      try {
-        await context.ensureMarketId();
-        const page = await readChoices(service.id, current.booking_choices_cursor);
-        const latest = state.get();
-        if (selection !== selectionRevision || latest.booking_service?.id !== service.id) return latest;
-        patch({
-          booking_choices: mergeChoices(latest.booking_choices, page.items),
-          booking_choices_cursor: page.cursor,
-        });
-        refresh();
-      } finally {
-        if (selection === selectionRevision) patch({ loading_choices: false });
-      }
       return state.get();
     },
 

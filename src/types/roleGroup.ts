@@ -1,9 +1,8 @@
 import type { Days, Duration, EpochMilliseconds } from "./time";
-import type { SortDirection } from "./common";
+import type { Currency, SortDirection } from "./common";
 import type { Field } from "./field";
-import type { CategoryCondition, CheckoutMode } from "./permission";
-import type { ClientPrice } from "./price";
-import type { RolePermission } from "./permission";
+import type { CheckoutMode, RecordCondition, RolePermission } from "./permission";
+import type { PriceComparison, RoleBilling, SubscriptionFeeTax } from "./price";
 
 export type BillingInterval = "day" | "week" | "month" | "year";
 
@@ -41,7 +40,7 @@ export type RoleGroupType =
   | { type: "access" }
   | {
       type: "subscription";
-      conditions: CategoryCondition[];
+      conditions: RecordCondition[];
       renewal: GroupRenewalPolicy;
       switches: GroupSwitchPolicy;
       status: RoleGroupStatus;
@@ -63,20 +62,26 @@ export type StayEnd = { type: "free_cancel" } | { type: "auto_end" };
 
 export type SubscriptionStay =
   | { type: "any_time" }
-  | { type: "at_least"; length: number; then: StayEnd };
+  | { type: "at_least"; length: RecurringCadence; then: StayEnd };
 
 export type MinimumCounts =
   | { type: "variants"; variant_ids: string[] }
-  | { type: "categories"; category_ids: string[] };
+  | { type: "records"; record_ids: string[] };
 
 export type MinimumScope = { type: "per_location" } | { type: "company_wide" };
 
 export type EntitlementDelivery =
   | { type: "none" }
-  | { type: "once_per_period" }
-  | { type: "repeating_in_period" };
+  | { type: "once_per_period"; offset: Days; window: Days }
+  | {
+      type: "repeating_in_period";
+      cadence: RecurringCadence;
+      count: EntitlementDeliveryCount;
+      offset: Days;
+      window: Days;
+    };
 
-export type EntitlementDeliveryCount = { type: "once_per_period" } | { type: "repeating_in_period" };
+export type EntitlementDeliveryCount = { type: "per_period" } | { type: "per_delivery" };
 
 export type SessionReset = { type: "once" } | { type: "every"; cadence: RecurringCadence };
 
@@ -87,7 +92,7 @@ export type CatalogLevel =
 
 export type CatalogTargetFilter =
   | { type: "products"; product_ids: string[] }
-  | { type: "categories"; category_ids: string[] }
+  | { type: "records"; record_ids: string[] }
   | { type: "booking_services"; booking_service_ids: string[] }
   | { type: "role_groups"; role_group_ids: string[] };
 
@@ -109,12 +114,6 @@ export type RoleGroupErrorCode =
 
 export interface FindRoleGroupsParams {
   tenant_id: string;
-  type?: RoleGroupTypeName;
-  query?: string;
-  key?: string;
-  status?: RoleGroupStatusName;
-  sort_field?: "created_at" | "updated_at";
-  sort_direction?: SortDirection;
   limit?: number;
   cursor?: string | null;
 }
@@ -152,23 +151,37 @@ export interface DeleteRoleGroupParams {
   expected_updated_at: EpochMilliseconds;
 }
 
+export interface ClientRoleGroupPrice {
+  id: string;
+  tier: string;
+  market_id: string;
+  currency: Currency;
+  amount: number;
+  compare_at: PriceComparison;
+  billing: RoleBilling;
+  stay: SubscriptionStay;
+  fee_tax: SubscriptionFeeTax;
+  position: number;
+}
+
 export interface ClientRoleGroupRole {
   id: string;
-  role_group_id: string;
   role_group_position: number;
   key: string;
   fields: Field[];
-  entitlements: RolePermission[];
-  prices: ClientPrice[];
+  permissions: RolePermission[];
+  prices: ClientRoleGroupPrice[];
 }
 
 export interface ClientRoleGroup {
   id: string;
+  tenant_id: string;
   key: string;
   fields: Field[];
-  type: RoleGroupType;
+  renewal: GroupRenewalPolicy;
+  switches: GroupSwitchPolicy;
+  status: RoleGroupStatus;
   roles: ClientRoleGroupRole[];
-  created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
@@ -176,11 +189,9 @@ export interface FindClientRoleGroupsParams {
   tenant_id: string;
   sales_channel_id: string;
   market_id?: string;
-  tier?: string;
   language?: string;
-  type?: RoleGroupTypeName;
-  query?: string;
-  key?: string;
+  company_id?: string;
+  company_location_id?: string;
   limit?: number;
   cursor?: string | null;
 }
@@ -189,8 +200,9 @@ export interface GetClientRoleGroupParams {
   tenant_id: string;
   sales_channel_id: string;
   market_id?: string;
-  tier?: string;
   language?: string;
+  company_id?: string;
+  company_location_id?: string;
   id: string;
 }
 
@@ -198,7 +210,8 @@ export interface GetClientRoleGroupByKeyParams {
   tenant_id: string;
   sales_channel_id: string;
   market_id?: string;
-  tier?: string;
   language?: string;
+  company_id?: string;
+  company_location_id?: string;
   key: string;
 }

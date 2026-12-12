@@ -15,16 +15,16 @@ import type {
   DeleteRoleGrantParams,
   DeleteTenantRoleParams,
   FindAgentIdentityRolesParams,
+  FindCompanyDirectRoleGrantsParams,
   FindDefaultRoleGrantsParams,
+  FindIdentityDirectRoleGrantsParams,
   FindParentRolesParams,
-  FindRoleGrantsParams,
   FindTenantRolesParams,
   GetAgentIdentityRolesParams,
   GetDefaultRoleGrantParams,
   GetRoleGrantParams,
   GetTenantRoleParams,
   IdentityDirectRoleGrant,
-  RoleGrant,
   TenantRole,
   UpdateAgentIdentityRolesParams,
   UpdateCompanyDirectRoleGrantParams,
@@ -37,8 +37,14 @@ import { tenantPath, tenantRecordPath } from "./paths";
 
 export const createTenantRoleApi = (apiConfig: ApiConfig) => ({
   find(params: FindTenantRolesParams, options?: RequestOptions): Promise<PaginatedResponse<TenantRole>> {
-    const { tenant_id, ...query } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<TenantRole>>(tenantPath(tenant_id, "roles"), { ...options, params: query });
+    const { tenant_id, limit, cursor } = params;
+    return apiConfig.httpClient.get<PaginatedResponse<TenantRole>>(tenantPath(tenant_id, "roles"), {
+      ...options,
+      params: {
+        ...(limit !== undefined ? { limit } : {}),
+        ...(cursor !== undefined ? { cursor } : {}),
+      },
+    });
   },
 
   get(params: GetTenantRoleParams, options?: RequestOptions): Promise<TenantRole> {
@@ -95,14 +101,11 @@ export const createDefaultRoleGrantApi = (apiConfig: ApiConfig) => ({
 
   update(params: UpdateDefaultRoleGrantParams, options?: RequestOptions): Promise<DefaultRoleGrant> {
     const { tenant_id, id, ...body } = params;
-    return apiConfig.httpClient.put<DefaultRoleGrant>(tenantRecordPath(tenant_id, "default-role-grants", id), body, options);
+    return apiConfig.httpClient.patch<DefaultRoleGrant>(tenantRecordPath(tenant_id, "default-role-grants", id), body, options);
   },
 
-  delete(params: DeleteDefaultRoleGrantParams, options?: RequestOptions): Promise<{ deleted: true }> {
-    return apiConfig.httpClient.delete<{ deleted: true }>(tenantRecordPath(params.tenant_id, "default-role-grants", params.id), {
-      ...options,
-      params: { expected_updated_at: params.expected_updated_at },
-    });
+  delete(params: DeleteDefaultRoleGrantParams, options?: RequestOptions): Promise<void> {
+    return apiConfig.httpClient.delete<void>(tenantRecordPath(params.tenant_id, "default-role-grants", params.id), options);
   },
 });
 
@@ -142,16 +145,22 @@ export const createAgentIdentityRolesApi = (apiConfig: ApiConfig) => ({
 });
 
 export const createRoleGrantApi = (apiConfig: ApiConfig) => ({
-  find(params: FindRoleGrantsParams, options?: RequestOptions): Promise<PaginatedResponse<RoleGrant>> {
+  findIdentityDirect(
+    params: FindIdentityDirectRoleGrantsParams,
+    options?: RequestOptions,
+  ): Promise<PaginatedResponse<IdentityDirectRoleGrant>> {
     const { tenant_id, ...query } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<RoleGrant>>(tenantPath(tenant_id, "role-grants"), {
-      ...options,
-      params: query,
-    });
+    return apiConfig.httpClient.get<PaginatedResponse<IdentityDirectRoleGrant>>(
+      tenantPath(tenant_id, "role-grants/identity-direct"),
+      { ...options, params: query },
+    );
   },
 
-  get(params: GetRoleGrantParams, options?: RequestOptions): Promise<RoleGrant> {
-    return apiConfig.httpClient.get<RoleGrant>(tenantRecordPath(params.tenant_id, "role-grants", params.id), options);
+  getIdentityDirect(params: GetRoleGrantParams, options?: RequestOptions): Promise<IdentityDirectRoleGrant> {
+    return apiConfig.httpClient.get<IdentityDirectRoleGrant>(
+      tenantRecordPath(params.tenant_id, "role-grants/identity-direct", params.id),
+      options,
+    );
   },
 
   createIdentityDirect(
@@ -173,8 +182,33 @@ export const createRoleGrantApi = (apiConfig: ApiConfig) => ({
   ): Promise<IdentityDirectRoleGrant> {
     const { tenant_id, id, ...body } = params;
     return apiConfig.httpClient.put<IdentityDirectRoleGrant>(
-      `${tenantRecordPath(tenant_id, "role-grants", id)}/identity-direct`,
+      tenantRecordPath(tenant_id, "role-grants/identity-direct", id),
       body,
+      options,
+    );
+  },
+
+  deleteIdentityDirect(params: DeleteRoleGrantParams, options?: RequestOptions): Promise<{ deleted: true }> {
+    return apiConfig.httpClient.delete<{ deleted: true }>(
+      tenantRecordPath(params.tenant_id, "role-grants/identity-direct", params.id),
+      { ...options, params: { expected_updated_at: params.expected_updated_at } },
+    );
+  },
+
+  findCompanyDirect(
+    params: FindCompanyDirectRoleGrantsParams,
+    options?: RequestOptions,
+  ): Promise<PaginatedResponse<CompanyDirectRoleGrant>> {
+    const { tenant_id, ...query } = params;
+    return apiConfig.httpClient.get<PaginatedResponse<CompanyDirectRoleGrant>>(
+      tenantPath(tenant_id, "role-grants/company-direct"),
+      { ...options, params: query },
+    );
+  },
+
+  getCompanyDirect(params: GetRoleGrantParams, options?: RequestOptions): Promise<CompanyDirectRoleGrant> {
+    return apiConfig.httpClient.get<CompanyDirectRoleGrant>(
+      tenantRecordPath(params.tenant_id, "role-grants/company-direct", params.id),
       options,
     );
   },
@@ -198,15 +232,15 @@ export const createRoleGrantApi = (apiConfig: ApiConfig) => ({
   ): Promise<CompanyDirectRoleGrant> {
     const { tenant_id, id, ...body } = params;
     return apiConfig.httpClient.put<CompanyDirectRoleGrant>(
-      `${tenantRecordPath(tenant_id, "role-grants", id)}/company-direct`,
+      tenantRecordPath(tenant_id, "role-grants/company-direct", id),
       body,
       options,
     );
   },
 
-  delete(params: DeleteRoleGrantParams, options?: RequestOptions): Promise<{ deleted: true }> {
+  deleteCompanyDirect(params: DeleteRoleGrantParams, options?: RequestOptions): Promise<{ deleted: true }> {
     return apiConfig.httpClient.delete<{ deleted: true }>(
-      tenantRecordPath(params.tenant_id, "role-grants", params.id),
+      tenantRecordPath(params.tenant_id, "role-grants/company-direct", params.id),
       { ...options, params: { expected_updated_at: params.expected_updated_at } },
     );
   },

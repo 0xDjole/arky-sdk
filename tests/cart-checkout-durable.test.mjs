@@ -120,7 +120,7 @@ test("an unresolved checkout blocks every cart change and a new cart until it is
     () => cart.update({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, promotion_codes: ["NEW"] }),
     () => cart.addProduct({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, product }),
     () => cart.addBooking({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, booking: { id: ids.otherLine, booking_offering_id: ids.product, requested_interval: { from: 1, to: 2 }, capacity_units: 1 } }),
-    () => cart.addSubscription({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, subscription: { id: ids.otherLine, role_group_id: ids.roleGroup, role_id: ids.role, target: { type: "commerce" }, quantity: 1, choices: [], start: { type: "asap" }, price: { price_id: ids.price } } }),
+    () => cart.addSubscription({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, subscription: { id: ids.otherLine, role_group_id: ids.roleGroup, role_id: ids.role, target: { type: "commerce" }, quantity: 1, choices: [], start: { type: "on_acceptance" }, price: { price_id: ids.price } } }),
     () => cart.removeItem({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, line_item_id: ids.line }),
     () => cart.clear({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1 }),
     () => cart.selectShippingMethod({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, shipping_method_id: ids.product }),
@@ -427,7 +427,7 @@ test("failed terminal storage clear does not notify success and retains recovery
 
 test("saved-method consent survives lost responses and exact recovery", async () => {
   const { storage } = browser();
-  const save = { type: "save", terms: "Save this card for later package charges." };
+  const save = { type: "save", terms: "Save this card for later subscription charges." };
   const consentRequest = { ...request, payment: { ...request.payment, save_payment_method: save } };
   await loseResponse(consentRequest);
   assert.deepEqual(await storefront().commerce.cart.pendingCheckout({ tenant_id: ids.tenant }), consentRequest);

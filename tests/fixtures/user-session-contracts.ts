@@ -1,5 +1,5 @@
 import { epochMilliseconds } from 'arky-sdk';
-import type { AnonymousAction, AnonymousSession, AuthToken, ChallengeChannel, ChannelCodeSent, ClientUpdateIdentityMeParams, EpochMilliseconds, OwnIdentity, ProvedChannel, RequestOptions, Session, SessionState, SessionStatus, SignInCodeSent, SignInStep, ClientMe, ClientSession, UpdateIdentityMeParams, VerifyOwnChannelParams } from 'arky-sdk';
+import type { AnonymousAction, AnonymousSession, AuthToken, ChallengeChannel, ChannelCodeSent, EpochMilliseconds, OwnIdentity, ProvedChannel, RequestOptions, Session, SessionState, SessionStatus, SignInCodeSent, SignInStep, ClientSession, UpdateIdentityMeParams, VerifyOwnChannelParams } from 'arky-sdk';
 import type { ArkyClient } from 'arky-sdk/client';
 
 type Assert<T extends true> = T;
@@ -46,17 +46,16 @@ export type UserSessionContracts = [
   Assert<Missing<Session, 'superseded_at'>>,
   Assert<Missing<Session, 'revoked_at'>>,
   Assert<Equal<typeof record, Session>>,
-  Assert<Equal<keyof ClientMe, 'user' | 'session'>>,
   Assert<Equal<keyof ClientSession, 'type' | 'id' | 'identity_id' | 'identity'>>,
   Assert<Equal<Extract<ClientSession, { type: 'signed_in' }>['signed_in_with'], ProvedChannel>>,
   Assert<Equal<keyof VerifyOwnChannelParams, 'channel' | 'code'>>,
-  Assert<Equal<Awaited<ReturnType<ArkyClient['identity']['verifyChannel']>>, ClientMe>>,
+  Assert<Equal<Awaited<ReturnType<ArkyClient['identity']['verifyChannel']>>, OwnIdentity>>,
   Assert<Missing<ArkyClient['identity'], 'changeEmail' | 'verifyNewLogin' | 'addLogin' | 'updateLogin' | 'deleteLogin'>>,
   Assert<Missing<UpdateIdentityMeParams, 'email'>>,
   Assert<Missing<UpdateIdentityMeParams, 'language'>>,
-  Assert<Equal<keyof UpdateIdentityMeParams, 'expected_updated_at' | 'categories' | 'addresses'>>,
+  Assert<Equal<keyof UpdateIdentityMeParams, 'expected_updated_at' | 'records' | 'addresses'>>,
   Assert<Missing<UpdateIdentityMeParams, 'birth_date'>>,
-  Assert<Equal<Parameters<ArkyClient['identity']['updateMe']>[0], ClientUpdateIdentityMeParams>>,
+  Assert<Equal<Parameters<ArkyClient['identity']['updateMe']>[0], UpdateIdentityMeParams>>,
 ];
 
 const refreshedAway: Session = {

@@ -160,8 +160,9 @@ test("content.record.create reads the collection anonymously, opens the create_r
         id: call.body.id,
         tenant_id: ids.tenant,
         collection_id: ids.form,
-        key: { type: "none" },
+        key: call.body.key,
         fields: call.body.fields,
+        schema: [],
         status: { type: "active" },
         created_at: 2,
         updated_at: 2,
@@ -174,6 +175,7 @@ test("content.record.create reads the collection anonymously, opens the create_r
   const created = await tenant.content.record.create({
     id: ids.submission,
     collection_id: collection.id,
+    key: ids.submission,
     fields,
     language: "it",
     challenge_token: "turnstile-token",
@@ -192,6 +194,7 @@ test("content.record.create reads the collection anonymously, opens the create_r
   assert.deepEqual(calls[2].body, {
     id: ids.submission,
     collection_id: ids.form,
+    key: ids.submission,
     fields,
     language: "it",
     challenge_token: "turnstile-token",

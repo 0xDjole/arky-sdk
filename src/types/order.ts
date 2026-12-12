@@ -172,7 +172,7 @@ export interface OrderProductSnapshot {
   variant_fields: Field[];
   price: OrderLinePrice;
   fulfillment: OrderProductFulfillmentSnapshot;
-  category_ids: string[];
+  record_ids: string[];
   measure: ProductVariantMeasure;
 }
 
@@ -379,7 +379,7 @@ export interface OrderBookingLineItem {
 
 export type BookingSessionSource =
   | { type: "assigned" }
-  | { type: "period"; order_subscription_line_item_id: string };
+  | { type: "period"; order_subscription_line_item_id: string; reset_index: number };
 
 export type BookingLineSession =
   | { type: "none" }
@@ -387,7 +387,6 @@ export type BookingLineSession =
       type: "subscription_session";
       role_grant_id: string;
       entitlement_id: string;
-      source?: BookingSessionSource;
     };
 
 export type OrderBookingLineSession =
@@ -399,11 +398,15 @@ export type OrderBookingLineSession =
       source: BookingSessionSource;
     };
 
+export interface OrderLineRoleGroup {
+  id: string;
+  key: string;
+  fields: Field[];
+}
+
 export interface OrderLineRole {
-  role_group_id: string;
-  role_id: string;
-  role_group_key: string;
-  role_key: string;
+  id: string;
+  key: string;
   fields: Field[];
 }
 
@@ -415,12 +418,16 @@ export interface OrderSubscriptionLineItem {
   id: string;
   role_grant_id: string;
   terms_id: string;
+  role_group_id: string;
+  role_id: string;
+  price_id: string;
   occurrence: SubscriptionOccurrence;
   fee: OrderSubscriptionFee;
   revocation: OrderAccessRevocation | null;
   status: OrderLineItemStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
+  role_group: OrderLineRoleGroup;
   role: OrderLineRole;
 }
 
@@ -591,7 +598,7 @@ export interface ClientOrderProductSnapshot {
   variant_fields: Field[];
   price: OrderLinePrice;
   fulfillment: ClientOrderProductFulfillmentSnapshot;
-  category_ids: string[];
+  record_ids: string[];
   measure: ProductVariantMeasure;
 }
 
@@ -693,6 +700,10 @@ export interface ClientOrderSubscriptionLineItem {
   id: string;
   role_grant_id: string;
   terms_id: string;
+  role_group_id: string;
+  role_id: string;
+  price_id: string;
+  role_group: OrderLineRoleGroup;
   role: OrderLineRole;
   occurrence: SubscriptionOccurrence;
   fee: OrderSubscriptionFee;
@@ -1169,8 +1180,7 @@ export interface ResumeOrderPaymentParams {
 
 export type ClientFindOrdersParams = CompanyPartyQuery & {
   tenant_id: string;
-  sales_channel_id?: string;
-} & Omit<FindOrdersBySearchParams, "tenant_id" | "ids" | "identity_id" | "company_id" | "company_location_id" | "role_grant_ids" | "delivery_steps">;
+} & Omit<FindOrdersBySearchParams, "tenant_id" | "ids" | "identity_id" | "company_id" | "company_location_id" | "delivery_steps">;
 
 export interface ClientGetOrderParams {
   tenant_id: string;

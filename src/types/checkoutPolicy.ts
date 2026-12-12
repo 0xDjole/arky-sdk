@@ -168,12 +168,16 @@ export interface ClientProveCartCodeParams {
 export interface ClientPreviewCartLinkParams {
   tenant_id: string;
   token: string;
+  sales_channel_id: string;
+  market_id?: string;
   language: string;
 }
 
 export interface ClientAcceptCartLinkParams {
   tenant_id: string;
   token: string;
+  sales_channel_id: string;
+  market_id?: string;
   continuation: string | null;
   order_id: string;
   order_token: string;

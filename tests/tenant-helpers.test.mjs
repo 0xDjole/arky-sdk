@@ -214,8 +214,8 @@ test("content.load and loadRecords never swallow a failed read", async (context)
   recordFetch(context, (call) => {
     if (call.path === `/v1/client/tenants/${ids.tenant}/records`) {
       return call.query.cursor
-        ? { items: [{ id: ids.otherLine, key: { type: "key", key: "two" }, fields: [], collection_id: ids.form, tenant_id: ids.tenant, status: { type: "active" }, created_at: 1, updated_at: 1 }], cursor: null }
-        : { items: [{ id: ids.line, key: { type: "key", key: "one" }, fields: [{ id: mediaId(1), key: "cover", type: { type: "media", media_id: mediaId(1) } }], collection_id: ids.form, tenant_id: ids.tenant, status: { type: "active" }, created_at: 1, updated_at: 1 }], cursor: "next" };
+        ? { items: [{ id: ids.otherLine, key: "two", fields: [], schema: [], collection_id: ids.form, tenant_id: ids.tenant, status: { type: "active" }, created_at: 1, updated_at: 1 }], cursor: null }
+        : { items: [{ id: ids.line, key: "one", fields: [{ id: mediaId(1), key: "cover", type: { type: "media", media_id: mediaId(1) } }], schema: [], collection_id: ids.form, tenant_id: ids.tenant, status: { type: "active" }, created_at: 1, updated_at: 1 }], cursor: "next" };
     }
     if (call.path === `/v1/client/tenants/${ids.tenant}/media`) return failMedia ? errorResponse(503, "GENERAL.UNAVAILABLE", "Media is down") : JSON.parse(call.query.ids).map(media);
     if (call.path === `/v1/client/tenants/${ids.tenant}/collections/by-key/broken`) return errorResponse(500, "GENERAL.INTERNAL", "Boom");
@@ -227,11 +227,11 @@ test("content.load and loadRecords never swallow a failed read", async (context)
   await assert.rejects(api.content.loadRecords({ tenant_id: ids.tenant, collection_id: ids.form }, { locale: "en" }), /Media is down/);
   failMedia = false;
   const first = await api.content.loadRecords({ tenant_id: ids.tenant, collection_id: ids.form, limit: 1 }, { locale: "en" });
-  assert.deepEqual(first.items.map((item) => item.record.key), [{ type: "key", key: "one" }]);
+  assert.deepEqual(first.items.map((item) => item.record.key), ["one"]);
   assert.equal(first.items[0].media("cover").id, mediaId(1));
   assert.equal(first.cursor, "next");
   const second = await api.content.loadRecords({ tenant_id: ids.tenant, collection_id: ids.form, limit: 1, cursor: first.cursor }, { locale: "en" });
-  assert.deepEqual(second.items.map((item) => item.record.key), [{ type: "key", key: "two" }]);
+  assert.deepEqual(second.items.map((item) => item.record.key), ["two"]);
   assert.equal(second.cursor, null);
   await assert.rejects(api.content.load({ tenant_id: ids.tenant, record: { collection_id: ids.form, key: "absent" } }, { locale: "en" }), { code: "RECORD.NOT_FOUND", statusCode: 404 });
 });
@@ -239,14 +239,14 @@ test("content.load and loadRecords never swallow a failed read", async (context)
 test("content.loadRecords reads one page of records and their media, never the whole collection", async (context) => {
   const calls = recordFetch(context, (call) => {
     if (call.path === `/v1/client/tenants/${ids.tenant}/records`) {
-      const item = (index) => ({ id: `00000000-0000-4000-a000-${String(index).padStart(12, "0")}`, key: { type: "key", key: `record-${index}` }, fields: [{ id: mediaId(index), key: "cover", type: { type: "media", media_id: mediaId(index) } }], collection_id: ids.form, tenant_id: ids.tenant, status: { type: "active" }, created_at: 1, updated_at: 1 });
+      const item = (index) => ({ id: `00000000-0000-4000-a000-${String(index).padStart(12, "0")}`, key: `record-${index}`, fields: [{ id: mediaId(index), key: "cover", type: { type: "media", media_id: mediaId(index) } }], schema: [], collection_id: ids.form, tenant_id: ids.tenant, status: { type: "active" }, created_at: 1, updated_at: 1 });
       return { items: [item(1), item(2)], cursor: "page-2" };
     }
     if (call.path === `/v1/client/tenants/${ids.tenant}/media`) return JSON.parse(call.query.ids).map(media);
     throw new Error(`Unexpected request ${call.path}`);
   });
   const page = await client().content.loadRecords({ tenant_id: ids.tenant, collection_id: ids.form, limit: 2 }, { locale: "en" });
-  assert.deepEqual(page.items.map((item) => item.record.key), [{ type: "key", key: "record-1" }, { type: "key", key: "record-2" }]);
+  assert.deepEqual(page.items.map((item) => item.record.key), ["record-1", "record-2"]);
   assert.equal(page.cursor, "page-2");
   assert.deepEqual(calls.map((call) => [call.path, call.query.limit ?? null, call.query.cursor ?? null]), [
     [`/v1/client/tenants/${ids.tenant}/records`, "2", null],

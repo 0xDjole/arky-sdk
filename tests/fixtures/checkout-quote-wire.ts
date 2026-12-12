@@ -1,7 +1,6 @@
 import { epochMilliseconds } from "arky-sdk";
 import type {
   BookingLineSession,
-  BookingSessionSource,
   CartBookingLineResource,
   CartQuote,
   LineMoney,
@@ -31,6 +30,7 @@ import type {
   PriceRef,
   SubscriptionEntitlement,
   SubscriptionOccurrence,
+  EpochMilliseconds,
   SubscriptionSnapshot,
   SubscriptionStart,
   QuoteBlocker,
@@ -79,7 +79,7 @@ export type CheckoutQuoteWireContracts = [
   Assert<Equal<Extract<OrderLinePrice, { type: "offer" }>, { type: "offer" } & PriceRef>>,
   Assert<Equal<Extract<OrderLinePrice, { type: "listed" }>, { type: "listed" } & PriceRef>>,
   Assert<Missing<OrderProductSnapshot, "options">>,
-  Assert<Equal<keyof OrderProductSnapshot, "product_key" | "variant_sku" | "variant_fields" | "price" | "fulfillment" | "category_ids" | "measure">>,
+  Assert<Equal<keyof OrderProductSnapshot, "product_key" | "variant_sku" | "variant_fields" | "price" | "fulfillment" | "record_ids" | "measure">>,
   Assert<Equal<keyof QuoteSubscriptionLine, "line_item_id" | "subscription" | "start" | "occurrence" | "items" | "fee" | "totals" | "deliveries" | "saves_card" | "rental_change">>,
   Assert<RequiredField<QuoteSubscriptionLine, "saves_card">>,
   Assert<Equal<QuoteSubscriptionLine["saves_card"], boolean>>,
@@ -93,6 +93,8 @@ export type CheckoutQuoteWireContracts = [
   Assert<Equal<QuoteSubscriptionLine["subscription"], SubscriptionSnapshot>>,
   Assert<Equal<QuoteSubscriptionLine["start"], SubscriptionStart>>,
   Assert<Equal<QuoteSubscriptionLine["occurrence"], SubscriptionOccurrence>>,
+  Assert<Equal<SubscriptionStart, { type: "on_acceptance" } | { type: "scheduled"; starts_at: EpochMilliseconds } | { type: "switch"; role_grant_id: string } | { type: "amend"; role_grant_id: string; expected_updated_at: EpochMilliseconds; reason: string }>>,
+  Assert<Equal<SubscriptionOccurrence, { type: "start"; starts_at: EpochMilliseconds } | { type: "period"; occurrence_index: number; period: TimeRange }>>,
   Assert<Equal<QuoteSubscriptionLine["deliveries"], SubscriptionDeliveryTerms[]>>,
   Assert<Equal<SubscriptionSnapshot["entitlements"], SubscriptionEntitlement[]>>,
   Assert<Missing<SubscriptionSnapshot, "plan_name" | "key" | "offering_key" | "subscription_plan_id">>,
@@ -121,12 +123,12 @@ export type CheckoutQuoteWireContracts = [
   Assert<Equal<Extract<QuoteBlocker, { type: "shipping_rate_unavailable" }>, { type: "shipping_rate_unavailable"; delivery_group_id: string; shipping_method_id: string; rate_id: string; code: string }>>,
   Assert<Equal<Extract<QuoteBlocker, { type: "subscription_shipping_rate_unavailable" }>, { type: "subscription_shipping_rate_unavailable"; line_item_id: string; delivery_id: string; shipping_method_id: string; rate_id: string; code: string }>>,
   Assert<Equal<Extract<QuoteBlocker, { type: "booking_unavailable" }>, { type: "booking_unavailable"; line_item_id: string; code: string }>>,
-  Assert<Equal<QuoteBlocker["type"], "units_without_delivery" | "billing_address_required" | "shipping_required" | "booking_unavailable" | "booking_session" | "tax_unavailable" | "delivery_unavailable" | "subscription_delivery_required" | "subscription_shipping_required" | "subscription_delivery_fee_varies" | "subscription_minimum_conflict" | "subscription_change_scheduled" | "subscription_change_refused" | "category_condition_refused" | "record_required" | "record_invalid" | "payment_unavailable" | "purchase_order_number_required" | "shipping_rate_unavailable" | "subscription_shipping_rate_unavailable" | "place_of_sale_required" | "place_of_sale_not_active" | "place_of_sale_jurisdiction" | "delivery_place_of_sale_jurisdiction" | "document_unavailable" | "subscription_document_unavailable" | "delivery_document_unavailable" | "documents_unavailable" | "fiscal_buyer_tax_id_required" | "insufficient_stock">>,
+  Assert<Equal<QuoteBlocker["type"], "units_without_delivery" | "billing_address_required" | "shipping_required" | "booking_unavailable" | "booking_session" | "tax_unavailable" | "delivery_unavailable" | "subscription_delivery_required" | "subscription_shipping_required" | "subscription_delivery_fee_varies" | "subscription_minimum_conflict" | "subscription_change_scheduled" | "subscription_change_refused" | "record_condition_refused" | "record_required" | "record_invalid" | "payment_unavailable" | "purchase_order_number_required" | "shipping_rate_unavailable" | "subscription_shipping_rate_unavailable" | "place_of_sale_required" | "place_of_sale_not_active" | "place_of_sale_jurisdiction" | "delivery_place_of_sale_jurisdiction" | "document_unavailable" | "subscription_document_unavailable" | "delivery_document_unavailable" | "documents_unavailable" | "fiscal_buyer_tax_id_required" | "insufficient_stock">>,
   Assert<Equal<Extract<QuoteBlocker["type"], `${string}place_of_sale${string}`>, "place_of_sale_required" | "place_of_sale_not_active" | "place_of_sale_jurisdiction" | "delivery_place_of_sale_jurisdiction">>,
   Assert<Equal<OrderBookingSnapshot["document_item"], DocumentItem>>,
   Assert<Equal<Extract<QuoteBlocker, { type: "booking_session" }>, { type: "booking_session"; line_item_id: string; code: string }>>,
   Assert<Equal<QuoteBookingLine["session"], BookingLineSession>>,
-  Assert<Equal<BookingLineSession, { type: "none" } | { type: "subscription_session"; role_grant_id: string; entitlement_id: string; source?: BookingSessionSource }>>,
+  Assert<Equal<BookingLineSession, { type: "none" } | { type: "subscription_session"; role_grant_id: string; entitlement_id: string }>>,
   Assert<Equal<Extract<QuoteBlocker, { type: "tax_unavailable" }>, { type: "tax_unavailable"; line_item_id: string; code: string }>>,
   Assert<Equal<Extract<QuoteBlocker, { type: "delivery_unavailable" }>, { type: "delivery_unavailable"; delivery_group_id: string; code: string }>>,
   Assert<Equal<QuoteTaxWait, "no_delivery" | "no_billing_address" | "fixed_above_price">>,
@@ -212,7 +214,7 @@ export function bookingUnitPrice(money: QuoteMoney): number {
 
 export const awaitingTaxUnitPrice: number = bookingUnitPrice(awaitingTaxBooking.money);
 
-export const packageChange: QuoteRentalChange = {
+export const rentalChange: QuoteRentalChange = {
   items: [
     { entitlement_id: "grinder", rental_id: "grinder-rental", kept_quantity: 1, shipped_quantity: 0 },
     { entitlement_id: "mill", rental_id: null, kept_quantity: 0, shipped_quantity: 1 },
@@ -224,5 +226,5 @@ export function shippedUnits(line: Pick<QuoteSubscriptionLine, "rental_change">)
   return line.rental_change?.items.reduce((sum, item) => sum + item.shipped_quantity, 0) ?? 0;
 }
 
-export const changeShips: number = shippedUnits({ rental_change: packageChange });
+export const changeShips: number = shippedUnits({ rental_change: rentalChange });
 export const joinShips: number = shippedUnits({ rental_change: null });

@@ -6,24 +6,30 @@ import type { ClientOrder, Order } from "../types/order";
 import type {
   AssignSubscriptionParams,
   CancelSubscriptionParams,
+  ChangeSubscriptionTermsParams,
   ClientCancelSubscriptionParams,
+  ClientChangeSubscriptionTermsParams,
   ClientFindSubscriptionHistoryParams,
   ClientFindSubscriptionsParams,
   ClientGetSubscriptionDeliveryOptionsParams,
   ClientGetSubscriptionParams,
+  ClientGetSubscriptionTermsParams,
   ClientPauseSubscriptionParams,
-  ClientScheduleSubscriptionEndParams,
+  ClientReviewSwitchSubscriptionParams,
   ClientSelectSubscriptionPaymentMethodParams,
   ClientSkipNextSubscriptionRenewalParams,
   ClientSubscription,
   ClientSubscriptionActionParams,
+  ClientSubscriptionDetail,
   ClientSwitchSubscriptionParams,
+  ClientWithdrawSubscriptionTermsParams,
   FindClientSubscriptionsParams,
   FindSubscriptionHistoryParams,
   FindSubscriptionsParams,
   GetClientSubscriptionParams,
   GetSubscriptionParams,
   PauseSubscriptionParams,
+  ReviewSwitchSubscriptionParams,
   RevokeSubscriptionParams,
   RoleGrantHistory,
   ScheduleSubscriptionEndParams,
@@ -31,9 +37,14 @@ import type {
   SkipNextSubscriptionRenewalParams,
   Subscription,
   SubscriptionActionParams,
-  SubscriptionDeliveryOption,
+  SubscriptionDeliveryOptions,
+  SubscriptionDetail,
+  SubscriptionListItem,
   SubscriptionSwitchReview,
+  SubscriptionTermsChange,
+  SubscriptionTermsDetail,
   SwitchSubscriptionParams,
+  WithdrawSubscriptionTermsParams,
 } from "../types/subscription";
 import { requireId } from "../utils/ids";
 import { clientTenantPath, clientTenantRecordPath, segment, tenantPath, tenantRecordPath } from "./paths";
@@ -44,22 +55,22 @@ export const createSubscriptionApi = (apiConfig: ApiConfig) => {
   const pathFor = (tenantId: string, id: string) => tenantRecordPath(tenantId, collection, id);
 
   return {
-    find(params: FindSubscriptionsParams, options?: RequestOptions): Promise<PaginatedResponse<Subscription>> {
+    find(params: FindSubscriptionsParams, options?: RequestOptions): Promise<PaginatedResponse<SubscriptionListItem>> {
       const { tenant_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<Subscription>>(tenantPath(tenant_id, collection), {
+      return apiConfig.httpClient.get<PaginatedResponse<SubscriptionListItem>>(tenantPath(tenant_id, collection), {
         ...options,
         params: query,
       });
     },
 
-    get(params: GetSubscriptionParams, options?: RequestOptions): Promise<Subscription> {
-      return apiConfig.httpClient.get<Subscription>(pathFor(params.tenant_id, params.id), options);
+    get(params: GetSubscriptionParams, options?: RequestOptions): Promise<SubscriptionDetail> {
+      return apiConfig.httpClient.get<SubscriptionDetail>(pathFor(params.tenant_id, params.id), options);
     },
 
     assign(params: AssignSubscriptionParams, options?: RequestOptions): Promise<Subscription> {
       requireId(params.id, "subscription");
       const { tenant_id, ...body } = params;
-      return apiConfig.httpClient.post<Subscription>(tenantPath(tenant_id, collection), body, options);
+      return apiConfig.httpClient.post<Subscription>(tenantPath(tenant_id, `${collection}/assign`), body, options);
     },
 
     cancel(params: CancelSubscriptionParams, options?: RequestOptions): Promise<Subscription> {
@@ -98,7 +109,7 @@ export const createSubscriptionApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.post<Subscription>(`${pathFor(tenant_id, id)}/payment-method`, body, options);
     },
 
-    reviewSwitch(params: SwitchSubscriptionParams, options?: RequestOptions): Promise<SubscriptionSwitchReview> {
+    reviewSwitch(params: ReviewSwitchSubscriptionParams, options?: RequestOptions): Promise<SubscriptionSwitchReview> {
       const { tenant_id, id, ...body } = params;
       return apiConfig.httpClient.post<SubscriptionSwitchReview>(`${pathFor(tenant_id, id)}/switch/review`, body, options);
     },
@@ -106,6 +117,21 @@ export const createSubscriptionApi = (apiConfig: ApiConfig) => {
     switch(params: SwitchSubscriptionParams, options?: RequestOptions): Promise<Subscription> {
       const { tenant_id, id, ...body } = params;
       return apiConfig.httpClient.post<Subscription>(`${pathFor(tenant_id, id)}/switch`, body, options);
+    },
+
+    reviewTerms(params: ChangeSubscriptionTermsParams, options?: RequestOptions): Promise<SubscriptionTermsChange> {
+      const { tenant_id, id, ...body } = params;
+      return apiConfig.httpClient.post<SubscriptionTermsChange>(`${pathFor(tenant_id, id)}/review-terms`, body, options);
+    },
+
+    changeTerms(params: ChangeSubscriptionTermsParams, options?: RequestOptions): Promise<SubscriptionTermsChange> {
+      const { tenant_id, id, ...body } = params;
+      return apiConfig.httpClient.post<SubscriptionTermsChange>(`${pathFor(tenant_id, id)}/change-terms`, body, options);
+    },
+
+    withdrawTerms(params: WithdrawSubscriptionTermsParams, options?: RequestOptions): Promise<SubscriptionTermsChange> {
+      const { tenant_id, id, ...body } = params;
+      return apiConfig.httpClient.post<SubscriptionTermsChange>(`${pathFor(tenant_id, id)}/withdraw-terms`, body, options);
     },
 
     revoke(params: RevokeSubscriptionParams, options?: RequestOptions): Promise<Subscription> {
@@ -144,33 +170,24 @@ export function createClientSubscriptionApi(
     async find(
       params: FindClientSubscriptionsParams,
       options?: RequestOptions,
-    ): Promise<PaginatedResponse<ClientSubscription>> {
+    ): Promise<PaginatedResponse<ClientSubscriptionDetail>> {
       const { tenant_id, ...query } = params;
       await ensureSession(tenant_id);
-      return httpClient.get<PaginatedResponse<ClientSubscription>>(clientTenantPath(tenant_id, collection), {
+      return httpClient.get<PaginatedResponse<ClientSubscriptionDetail>>(clientTenantPath(tenant_id, collection), {
         ...options,
         params: query,
       });
     },
 
-    async get(params: GetClientSubscriptionParams, options?: RequestOptions): Promise<ClientSubscription> {
+    async get(params: GetClientSubscriptionParams, options?: RequestOptions): Promise<ClientSubscriptionDetail> {
       await ensureSession(params.tenant_id);
-      return httpClient.get<ClientSubscription>(pathFor(params.tenant_id, params.id), options);
+      return httpClient.get<ClientSubscriptionDetail>(pathFor(params.tenant_id, params.id), options);
     },
 
     async cancel(params: ClientCancelSubscriptionParams, options?: RequestOptions): Promise<ClientSubscription> {
       await ensureSession(params.tenant_id);
       const { tenant_id, id, ...body } = params;
       return httpClient.post<ClientSubscription>(`${pathFor(tenant_id, id)}/cancel`, body, options);
-    },
-
-    async scheduleEnd(
-      params: ClientScheduleSubscriptionEndParams,
-      options?: RequestOptions,
-    ): Promise<ClientSubscription> {
-      await ensureSession(params.tenant_id);
-      const { tenant_id, id, ...body } = params;
-      return httpClient.post<ClientSubscription>(`${pathFor(tenant_id, id)}/schedule-end`, body, options);
     },
 
     async pause(params: ClientPauseSubscriptionParams, options?: RequestOptions): Promise<ClientSubscription> {
@@ -207,7 +224,7 @@ export function createClientSubscriptionApi(
     },
 
     async reviewSwitch(
-      params: ClientSwitchSubscriptionParams,
+      params: ClientReviewSwitchSubscriptionParams,
       options?: RequestOptions,
     ): Promise<SubscriptionSwitchReview> {
       await ensureSession(params.tenant_id);
@@ -221,6 +238,33 @@ export function createClientSubscriptionApi(
       return httpClient.post<ClientSubscription>(`${pathFor(tenant_id, id)}/switch`, body, options);
     },
 
+    async reviewTerms(
+      params: ClientChangeSubscriptionTermsParams,
+      options?: RequestOptions,
+    ): Promise<SubscriptionTermsChange> {
+      await ensureSession(params.tenant_id);
+      const { tenant_id, id, ...body } = params;
+      return httpClient.post<SubscriptionTermsChange>(`${pathFor(tenant_id, id)}/review-terms`, body, options);
+    },
+
+    async changeTerms(
+      params: ClientChangeSubscriptionTermsParams,
+      options?: RequestOptions,
+    ): Promise<SubscriptionTermsChange> {
+      await ensureSession(params.tenant_id);
+      const { tenant_id, id, ...body } = params;
+      return httpClient.post<SubscriptionTermsChange>(`${pathFor(tenant_id, id)}/change-terms`, body, options);
+    },
+
+    async withdrawTerms(
+      params: ClientWithdrawSubscriptionTermsParams,
+      options?: RequestOptions,
+    ): Promise<SubscriptionTermsChange> {
+      await ensureSession(params.tenant_id);
+      const { tenant_id, id, ...body } = params;
+      return httpClient.post<SubscriptionTermsChange>(`${pathFor(tenant_id, id)}/withdraw-terms`, body, options);
+    },
+
     async findHistory(
       params: ClientFindSubscriptionHistoryParams,
       options?: RequestOptions,
@@ -231,6 +275,12 @@ export function createClientSubscriptionApi(
         ...options,
         params: query,
       });
+    },
+
+    async getTerms(params: ClientGetSubscriptionTermsParams, options?: RequestOptions): Promise<SubscriptionTermsDetail> {
+      await ensureSession(params.tenant_id);
+      const { tenant_id, id, terms_id } = params;
+      return httpClient.get<SubscriptionTermsDetail>(`${pathFor(tenant_id, id)}/terms/${segment(terms_id)}`, options);
     },
 
     async findOrders(
@@ -248,10 +298,12 @@ export function createClientSubscriptionApi(
     async getSwitchDeliveryOptions(
       params: ClientGetSubscriptionDeliveryOptionsParams,
       options?: RequestOptions,
-    ): Promise<SubscriptionDeliveryOption[]> {
+    ): Promise<SubscriptionDeliveryOptions> {
       await ensureSession(params.tenant_id);
-      return httpClient.get<SubscriptionDeliveryOption[]>(
-        `${pathFor(params.tenant_id, params.id)}/switch-delivery-options/${segment(params.delivery_id)}`,
+      const { tenant_id, id, delivery_id, ...body } = params;
+      return httpClient.post<SubscriptionDeliveryOptions>(
+        `${pathFor(tenant_id, id)}/switch-delivery-options/${segment(delivery_id)}`,
+        body,
         options,
       );
     },

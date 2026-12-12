@@ -98,7 +98,7 @@ export type FulfillmentJobContract = [
   Assert<Equal<FulfillmentJob["method"], FulfillmentJobMethod>>,
   Assert<Equal<FulfillmentJobMethod["type"], "delivery" | "pickup">>,
   Assert<Equal<Extract<FulfillmentJobMethod, { type: "delivery" }>["source"], FulfillmentAssignmentSource>>,
-  Assert<Equal<FulfillmentAssignmentSource["type"], "served_from" | "routing_rule" | "otherwise" | "tenant">>,
+  Assert<Equal<FulfillmentAssignmentSource["type"], "served_from" | "routing_rule" | "otherwise" | "manual">>,
   Assert<Equal<FulfillmentJobStatus, "scheduled" | "on_hold" | "open" | "in_progress" | "completed" | "cancelled">>,
   Assert<Equal<keyof FulfillmentJob, "id" | "tenant_id" | "type" | "method" | "holds" | "order_number" | "contact" | "place_of_sale" | "status" | "created_at" | "updated_at">>,
   Assert<Equal<FulfillmentJob["order_number"], string | null>>,

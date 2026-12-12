@@ -15,7 +15,6 @@ const emailType = {
     email_address_id: "4b6d8f0a-2e3a-4b7d-9f1c-3e5a7b9d1f2a",
     from_name: "Shop News",
     reply_to_address_id: "4b6d8f0a-2e3a-4b7d-9f1c-3e5a7b9d1f2a",
-    email_layout_id: "3a5c7e9b-1d2f-4a6c-8e0b-2d4f6a8c0e1f",
     default_language: "en",
     content: {
       en: { subject: "Spring box", preheader: null, html: "<p>Hello {{user.email}}</p>", text: "Hello" },
@@ -130,15 +129,15 @@ test("an unsubscribe with a token the Server can't read comes back as its refusa
 });
 
 test("the broadcast list answers summary rows without the wording and reads up to 100 broadcasts by ids alone", async (context) => {
-  const { email_address_id, from_name, reply_to_address_id, email_layout_id } = emailType.email;
-  const summary = { type: "email", email_address_id, from_name, reply_to_address_id, email_layout_id, audience, status: { type: "sent", started_at: 1_700_000_000_000, recipient_count: 42 } };
+  const { email_address_id, from_name, reply_to_address_id } = emailType.email;
+  const summary = { type: "email", email_address_id, from_name, reply_to_address_id, audience, status: { type: "sent", started_at: 1_700_000_000_000, recipient_count: 42 } };
   const row = { id: broadcastId, tenant_id: tenantId, key: "spring", type: summary, created_at: 1, updated_at: 2 };
   const calls = recordFetch(context, () => ({ items: [row], cursor: null }));
   const page = await broadcasts().find({ tenant_id: tenantId, ids: [broadcastId, testId] });
   assert.deepEqual(page.items[0].type.status, { type: "sent", started_at: 1_700_000_000_000, recipient_count: 42 });
   assert.equal("content" in page.items[0].type, false);
   assert.equal("email" in page.items[0].type, false);
-  assert.equal(page.items[0].type.email_layout_id, emailType.email.email_layout_id);
+  assert.equal(page.items[0].type.reply_to_address_id, emailType.email.reply_to_address_id);
   await broadcasts().find({ tenant_id: tenantId, type: "phone", status: "draft", limit: 5 });
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", `/v1/tenants/${tenantId}/broadcasts`, { ids: JSON.stringify([broadcastId, testId]) }],

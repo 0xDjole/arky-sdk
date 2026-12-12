@@ -30,8 +30,8 @@ export interface SelectedCart {
 
 export interface CartSelectionTransport {
   get(params: Omit<ClientGetCartParams, "tenant_id">, options?: RequestOptions): Promise<ClientCart>;
-  create(params: Omit<ClientCreateCartParams, "tenant_id" | "sales_channel_id"> & { market_id?: string }, options?: RequestOptions): Promise<ClientCreatedCart>;
-  reorder(params: Omit<ClientReorderParams, "tenant_id" | "sales_channel_id"> & { market_id?: string }, options?: RequestOptions): Promise<ClientReorderedCart>;
+  create(params: Omit<ClientCreateCartParams, "tenant_id" | "sales_channel_id">, options?: RequestOptions): Promise<ClientCreatedCart>;
+  reorder(params: Omit<ClientReorderParams, "tenant_id" | "sales_channel_id">, options?: RequestOptions): Promise<ClientReorderedCart>;
 }
 
 export type CartErrorCode =

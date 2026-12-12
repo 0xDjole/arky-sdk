@@ -1,7 +1,6 @@
 import type { HttpClient } from "../types/httpClient";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
-import type { Category, FindClientNetworkCategoriesParams } from "../types/content";
 import type {
   ClientNetworkBookingResource,
   ClientNetworkBookingService,
@@ -32,7 +31,7 @@ export function createClientNetworkApi(publicHttpClient: HttpClient) {
             params: {
               query: params.query,
               city: params.city,
-              category_ids: params.category_ids,
+              record_ids: params.record_ids,
               limit: params.limit,
               cursor: params.cursor,
             },
@@ -63,7 +62,7 @@ export function createClientNetworkApi(publicHttpClient: HttpClient) {
           clientNetworkPath(params.network_tenant_id, "booking-resources"),
           {
             ...options,
-            params: { query: params.query, category_id: params.category_id, limit: params.limit, cursor: params.cursor },
+            params: { query: params.query, record_id: params.record_id, limit: params.limit, cursor: params.cursor },
           },
         );
       },
@@ -78,22 +77,7 @@ export function createClientNetworkApi(publicHttpClient: HttpClient) {
           clientNetworkPath(params.network_tenant_id, "booking-services"),
           {
             ...options,
-            params: { query: params.query, category_id: params.category_id, limit: params.limit, cursor: params.cursor },
-          },
-        );
-      },
-    },
-
-    categories: {
-      find(
-        params: FindClientNetworkCategoriesParams,
-        options?: RequestOptions,
-      ): Promise<PaginatedResponse<Category>> {
-        return publicHttpClient.get<PaginatedResponse<Category>>(
-          clientNetworkPath(params.network_tenant_id, "categories"),
-          {
-            ...options,
-            params: { type: params.type, parent_id: params.parent_id, limit: params.limit, cursor: params.cursor },
+            params: { query: params.query, record_id: params.record_id, limit: params.limit, cursor: params.cursor },
           },
         );
       },

@@ -9,15 +9,18 @@ cart.status.subscribe((status) => {
 });
 
 const product = await arky.commerce.product.get({ slug: "classic" });
-const { items: choices } = await arky.commerce.catalog.findPrices({ target_type: "product_variant", product_id: product.id });
-const [choice] = choices;
+const variant = await arky.commerce.productVariant.get({
+  product_id: product.id,
+  id: "0195f7c2-6a4b-7d8e-9f01-23456789abcd",
+  include_price: true,
+});
 
 await cart.ensure();
-if (choice?.target.type === "product_variant") {
+if (variant.price) {
   await cart.addProduct({
-    variant_id: choice.target.variant_id,
+    variant_id: variant.id,
     quantity: 1,
-    price: { price_id: choice.id },
+    price: { price_id: variant.price.price_id },
   });
 }
 

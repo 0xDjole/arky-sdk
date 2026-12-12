@@ -110,6 +110,7 @@ export type OutgoingMessageType =
       tried: OutgoingPhoneTried[];
       next: OutgoingPhoneLogin[];
     }
+  | { type: "conversation_message_instagram"; identity_id: string; provider_id: string }
   | { type: "broadcast_email"; broadcast_id: string; email_address_id: string }
   | {
       type: "broadcast_phone";
@@ -239,7 +240,12 @@ export type OutgoingMessageStatus =
   | { type: "push_waiting"; attempt: number; next_at: EpochMilliseconds }
   | { type: "push_sending"; attempt: number; until: EpochMilliseconds }
   | { type: "push_sent"; provider_message_id: string; at: EpochMilliseconds }
-  | { type: "push_not_sent"; reason: PushNotSentReason; at: EpochMilliseconds };
+  | { type: "push_not_sent"; reason: PushNotSentReason; at: EpochMilliseconds }
+  | { type: "instagram_waiting"; provider_id: string }
+  | { type: "instagram_sending"; provider_id: string; deadline_at: EpochMilliseconds }
+  | { type: "instagram_sent"; provider_id: string; provider_message_id: string; at: EpochMilliseconds }
+  | { type: "instagram_not_sent"; reason: PhoneNotSentReason; at: EpochMilliseconds }
+  | { type: "instagram_unknown"; provider_id: string; at: EpochMilliseconds };
 
 export type EmailFailureType = "hard_bounce" | "soft_bounce" | "rejected" | "other";
 
@@ -303,16 +309,10 @@ export interface EmailContent {
   text: string;
 }
 
-export interface EmailLayoutContent {
-  html: string;
-  text: string;
-}
-
 export interface MessageRuleEmail {
   email_address_id: string;
   from_name: string;
   reply_to_address_id: string;
-  email_layout_id: string;
   default_language: string;
   content: Record<string, EmailContent>;
 }
@@ -657,7 +657,6 @@ export type MessageRuleRefusalCode =
   | "MESSAGE_RULE.DATE_PATTERN"
   | "MESSAGE_RULE.LANGUAGE_LIMIT"
   | "MESSAGE_RULE.LANGUAGE_MISSING"
-  | "MESSAGE_RULE.LAYOUT_LANGUAGE_MISSING"
   | "MESSAGE_RULE.LIMIT"
   | "MESSAGE_RULE.MEDIA_NOT_IN_TENANT"
   | "MESSAGE_RULE.MISSING"
@@ -684,28 +683,6 @@ export interface SendBookingReminderParams {
   order_id: string;
   order_booking_item_id: string;
   message_rule_id: string;
-}
-
-export interface EmailLayout {
-  id: string;
-  tenant_id: string;
-  key: string;
-  name: string;
-  logo_media_id: string | null;
-  content: Record<string, EmailLayoutContent>;
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
-}
-
-export interface EmailLayoutSummary {
-  id: string;
-  tenant_id: string;
-  key: string;
-  name: string;
-  logo_media_id: string | null;
-  languages: string[];
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
 }
 
 export interface EmailAddress {
@@ -819,42 +796,6 @@ export interface TestTenantMessageRuleParams {
   id: string;
   language: string;
   wording: MessageRuleWording;
-}
-
-export interface FindEmailLayoutsParams {
-  tenant_id: string;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface GetEmailLayoutParams {
-  tenant_id: string;
-  id: string;
-}
-
-export interface CreateEmailLayoutParams {
-  tenant_id: string;
-  id: string;
-  key: string;
-  name: string;
-  logo_media_id?: string | null;
-  content: Record<string, EmailLayoutContent>;
-}
-
-export interface UpdateEmailLayoutParams {
-  tenant_id: string;
-  id: string;
-  expected_updated_at: EpochMilliseconds;
-  key: string;
-  name: string;
-  logo_media_id: string | null;
-  content: Record<string, EmailLayoutContent>;
-}
-
-export interface DeleteEmailLayoutParams {
-  tenant_id: string;
-  id: string;
-  expected_updated_at: EpochMilliseconds;
 }
 
 export interface FindEmailAddressesParams {

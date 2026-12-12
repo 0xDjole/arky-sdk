@@ -27,11 +27,13 @@ test("admin and client roleGroup endpoints use exact routes and query scopes", a
   };
   const clientRoleGroup = {
     id: groupId,
+    tenant_id: tenantId,
     key: "memberships",
     fields: [],
-    type: { type: "access" },
+    renewal: { type: "one_time_only" },
+    switches: { type: "enabled" },
+    status: { type: "active" },
     roles: [],
-    created_at: 1,
     updated_at: 2,
   };
   const calls = recordFetch(context, (call) => {
@@ -45,7 +47,7 @@ test("admin and client roleGroup endpoints use exact routes and query scopes", a
   const admin = createAdmin({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const client = createClient({ apiUrl: baseUrl, ...fixedIdFactories });
 
-  await admin.tenant.roleGroup.find({ tenant_id: tenantId, type: "access", status: "active", limit: 10 });
+  await admin.tenant.roleGroup.find({ tenant_id: tenantId, limit: 10 });
   await admin.tenant.roleGroup.get({ tenant_id: tenantId, id: groupId });
   await admin.tenant.roleGroup.getByKey({ tenant_id: tenantId, key: "memberships" });
   await admin.tenant.roleGroup.create({
@@ -69,7 +71,6 @@ test("admin and client roleGroup endpoints use exact routes and query scopes", a
     tenant_id: tenantId,
     sales_channel_id: salesChannelId,
     market_id: marketId,
-    tier: "vip",
     language: "en",
   });
   await client.commerce.roleGroup.get({
@@ -85,7 +86,7 @@ test("admin and client roleGroup endpoints use exact routes and query scopes", a
 
   assert.equal(calls[0].method, "GET");
   assert.equal(calls[0].url.pathname, `/v1/tenants/${tenantId}/role-groups`);
-  assert.deepEqual(Object.fromEntries(calls[0].url.searchParams), { type: "access", status: "active", limit: "10" });
+  assert.deepEqual(Object.fromEntries(calls[0].url.searchParams), { limit: "10" });
   assert.equal(calls[1].url.pathname, `/v1/tenants/${tenantId}/role-groups/${groupId}`);
   assert.equal(calls[2].url.pathname, `/v1/tenants/${tenantId}/role-groups/by-key/memberships`);
   assert.equal(calls[3].method, "POST");
@@ -98,7 +99,6 @@ test("admin and client roleGroup endpoints use exact routes and query scopes", a
   assert.deepEqual(Object.fromEntries(calls[6].url.searchParams), {
     sales_channel_id: salesChannelId,
     market_id: marketId,
-    tier: "vip",
     language: "en",
   });
   assert.equal(calls[7].url.pathname, `/v1/client/tenants/${tenantId}/role-groups/${groupId}`);
@@ -118,13 +118,15 @@ test("admin roleGrant endpoints manage identity-direct and company-direct grants
   };
   const calls = recordFetch(context, (call) => {
     if (call.method === "DELETE") return { deleted: true };
-    if (call.path === `/v1/tenants/${tenantId}/role-grants`) return { items: [roleGrant], cursor: null };
+    if (call.path.endsWith("/identity-direct") || call.path.endsWith("/company-direct")) {
+      if (call.method === "GET") return { items: [roleGrant], cursor: null };
+    }
     return roleGrant;
   });
 
   const admin = createAdmin({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  await admin.tenant.roleGrant.find({ tenant_id: tenantId, type: "identity_direct", identity_id: identityId });
-  await admin.tenant.roleGrant.get({ tenant_id: tenantId, id: roleGrantId });
+  await admin.tenant.roleGrant.findIdentityDirect({ tenant_id: tenantId, identity_id: identityId });
+  await admin.tenant.roleGrant.getIdentityDirect({ tenant_id: tenantId, id: roleGrantId });
   await admin.tenant.roleGrant.createIdentityDirect({
     tenant_id: tenantId,
     id: roleGrantId,
@@ -137,6 +139,13 @@ test("admin roleGrant endpoints manage identity-direct and company-direct grants
     expected_updated_at: 2,
     role_ids: [roleId],
   });
+  const deletedIdentity = await admin.tenant.roleGrant.deleteIdentityDirect({
+    tenant_id: tenantId,
+    id: roleGrantId,
+    expected_updated_at: 2,
+  });
+  await admin.tenant.roleGrant.findCompanyDirect({ tenant_id: tenantId, company_id: companyId });
+  await admin.tenant.roleGrant.getCompanyDirect({ tenant_id: tenantId, id: roleGrantId });
   await admin.tenant.roleGrant.createCompanyDirect({
     tenant_id: tenantId,
     id: roleGrantId,
@@ -151,25 +160,33 @@ test("admin roleGrant endpoints manage identity-direct and company-direct grants
     locations: { type: "all" },
     role_ids: [roleId],
   });
-  const deleted = await admin.tenant.roleGrant.delete({
+  const deletedCompany = await admin.tenant.roleGrant.deleteCompanyDirect({
     tenant_id: tenantId,
     id: roleGrantId,
     expected_updated_at: 2,
   });
 
-  assert.deepEqual(deleted, { deleted: true });
-  assert.equal(calls[0].url.pathname, `/v1/tenants/${tenantId}/role-grants`);
-  assert.deepEqual(Object.fromEntries(calls[0].url.searchParams), { type: "identity_direct", identity_id: identityId });
-  assert.equal(calls[1].url.pathname, `/v1/tenants/${tenantId}/role-grants/${roleGrantId}`);
+  assert.deepEqual(deletedIdentity, { deleted: true });
+  assert.deepEqual(deletedCompany, { deleted: true });
+  assert.equal(calls[0].url.pathname, `/v1/tenants/${tenantId}/role-grants/identity-direct`);
+  assert.deepEqual(Object.fromEntries(calls[0].url.searchParams), { identity_id: identityId });
+  assert.equal(calls[1].url.pathname, `/v1/tenants/${tenantId}/role-grants/identity-direct/${roleGrantId}`);
   assert.equal(calls[2].method, "POST");
   assert.equal(calls[2].url.pathname, `/v1/tenants/${tenantId}/role-grants/identity-direct`);
   assert.equal(calls[3].method, "PUT");
-  assert.equal(calls[3].url.pathname, `/v1/tenants/${tenantId}/role-grants/${roleGrantId}/identity-direct`);
-  assert.equal(calls[4].method, "POST");
-  assert.equal(calls[4].url.pathname, `/v1/tenants/${tenantId}/role-grants/company-direct`);
-  assert.deepEqual(calls[4].body.locations, { type: "ids", company_location_ids: [locationId] });
-  assert.equal(calls[5].method, "PUT");
-  assert.equal(calls[5].url.pathname, `/v1/tenants/${tenantId}/role-grants/${roleGrantId}/company-direct`);
-  assert.equal(calls[6].method, "DELETE");
-  assert.equal(calls[6].url.searchParams.get("expected_updated_at"), "2");
+  assert.equal(calls[3].url.pathname, `/v1/tenants/${tenantId}/role-grants/identity-direct/${roleGrantId}`);
+  assert.equal(calls[4].method, "DELETE");
+  assert.equal(calls[4].url.pathname, `/v1/tenants/${tenantId}/role-grants/identity-direct/${roleGrantId}`);
+  assert.equal(calls[4].url.searchParams.get("expected_updated_at"), "2");
+  assert.equal(calls[5].url.pathname, `/v1/tenants/${tenantId}/role-grants/company-direct`);
+  assert.deepEqual(Object.fromEntries(calls[5].url.searchParams), { company_id: companyId });
+  assert.equal(calls[6].url.pathname, `/v1/tenants/${tenantId}/role-grants/company-direct/${roleGrantId}`);
+  assert.equal(calls[7].method, "POST");
+  assert.equal(calls[7].url.pathname, `/v1/tenants/${tenantId}/role-grants/company-direct`);
+  assert.deepEqual(calls[7].body.locations, { type: "ids", company_location_ids: [locationId] });
+  assert.equal(calls[8].method, "PUT");
+  assert.equal(calls[8].url.pathname, `/v1/tenants/${tenantId}/role-grants/company-direct/${roleGrantId}`);
+  assert.equal(calls[9].method, "DELETE");
+  assert.equal(calls[9].url.pathname, `/v1/tenants/${tenantId}/role-grants/company-direct/${roleGrantId}`);
+  assert.equal(calls[9].url.searchParams.get("expected_updated_at"), "2");
 });

@@ -25,8 +25,7 @@ export type PermissionStandardTenantRoleFilter =
 export type PermissionParentIdentityFilter =
   | { type: "ids"; identity_ids: string[] }
   | { type: "with_roles"; role_ids: string[] }
-  | { type: "in_categories"; category_ids: string[] }
-  | { type: "in_category_keys"; keys: string[] }
+  | { type: "in_records"; record_ids: string[] }
   | { type: "own" };
 
 export type PermissionIdentityFilter =
@@ -37,8 +36,7 @@ export type PermissionIdentityFilter =
   | { type: "booked_on_service_keys"; keys: string[] }
   | { type: "booked_at_locations"; tenant_location_ids: string[] }
   | { type: "in_companies"; company_ids: string[] }
-  | { type: "in_categories"; category_ids: string[] }
-  | { type: "in_category_keys"; keys: string[] }
+  | { type: "in_records"; record_ids: string[] }
   | { type: "own" };
 
 export type PermissionTenantLocationFilter = { type: "at_locations"; tenant_location_ids: string[] };

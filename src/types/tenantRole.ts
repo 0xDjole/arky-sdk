@@ -1,10 +1,10 @@
 import type { EpochMilliseconds } from "./time";
 import type { CommerceParty, SortDirection } from "./common";
-import type { CategoryAssignment } from "./content";
+import type { RecordAssignment } from "./content";
 import type { TenantType } from "./tenant";
 import type { Field } from "./field";
 import type { RoleCondition, RolePermission } from "./permission";
-import type { SubscriptionRenewal, SubscriptionTarget, SubscriptionTermsState } from "./subscription";
+import type { RoleGrantSubscriptionRenewal, RoleGrantSubscriptionTermsState, SubscriptionTarget } from "./subscription";
 
 export interface TenantRole {
   id: string;
@@ -75,8 +75,8 @@ export type RoleGrantType =
       role_id: string;
       subject: CommerceParty;
       target: SubscriptionTarget;
-      renewal: SubscriptionRenewal;
-      terms: SubscriptionTermsState;
+      renewal: RoleGrantSubscriptionRenewal;
+      terms: RoleGrantSubscriptionTermsState;
     };
 
 export interface RoleGrant {
@@ -110,29 +110,6 @@ export interface TenantIdentityRolesWithTenant extends TenantIdentityRoles {
   tenant_key: string;
   tenant_type: TenantType;
   access: TenantAccess;
-}
-
-export interface AllStandardTenantsIdentityRoles {
-  id: string;
-  network_tenant_id: string;
-  role_ids: string[];
-  status: IdentityRolesStatus;
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
-}
-
-export interface AllStandardTenantsSeatUser {
-  id: string;
-  key: string | null;
-  email: string | null;
-  number: string | null;
-  categories: CategoryAssignment[];
-  pin: "set" | "none";
-}
-
-export interface ListedAllStandardTenantsIdentityRoles {
-  user: AllStandardTenantsSeatUser | null;
-  identity_roles: AllStandardTenantsIdentityRoles;
 }
 
 export interface AgentIdentityRoles {
@@ -177,22 +154,21 @@ export interface UpdateDefaultRoleGrantParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  party: DefaultGrantParty;
-  conditions: RoleCondition[];
-  role_ids: string[];
+  party?: DefaultGrantParty;
+  conditions?: RoleCondition[];
+  role_ids?: string[];
 }
 
 export interface DeleteDefaultRoleGrantParams {
   tenant_id: string;
   id: string;
-  expected_updated_at: EpochMilliseconds;
 }
 
 export interface ListedIdentity {
   id: string;
   email: string | null;
   number: string | null;
-  categories: CategoryAssignment[];
+  records: RecordAssignment[];
 }
 
 export interface ListedTenantIdentityRoles {
@@ -202,7 +178,7 @@ export interface ListedTenantIdentityRoles {
 
 export interface IdentityProfile {
   identity_id: string;
-  categories: CategoryAssignment[];
+  records: RecordAssignment[];
 }
 
 export interface FindTenantIdentityDirectoryParams {
@@ -243,12 +219,17 @@ export interface CompanyDirectRoleGrant {
   updated_at: EpochMilliseconds;
 }
 
-export interface FindRoleGrantsParams {
+export interface FindIdentityDirectRoleGrantsParams {
   tenant_id: string;
-  type?: RoleGrantType["type"];
-  identity_id?: string;
+  identity_id: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface FindCompanyDirectRoleGrantsParams {
+  tenant_id: string;
   company_id?: string;
-  role_id?: string;
+  company_location_id?: string;
   limit?: number;
   cursor?: string | null;
 }
@@ -313,6 +294,7 @@ export interface UpdateTenantRoleParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
+  role_group_id?: string;
   role_group_position: number;
   key: string;
   fields: Field[];
@@ -327,7 +309,6 @@ export interface DeleteTenantRoleParams {
 
 export interface FindTenantRolesParams {
   tenant_id: string;
-  role_group_id?: string;
   limit?: number;
   cursor?: string | null;
 }
@@ -421,12 +402,6 @@ export interface FindTenantIdentityRolesParams {
   identity_id?: string;
   sort_field?: IdentityRolesSortField;
   sort_direction?: SortDirection;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface FindAllStandardTenantsIdentityRolesParams {
-  tenant_id: string;
   limit?: number;
   cursor?: string | null;
 }

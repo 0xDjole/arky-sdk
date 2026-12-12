@@ -32,7 +32,7 @@ const addressA = { name: "Ana", company: null, street1: "Main 1", street2: null,
 const addressB = { ...addressA, street1: "Side 2" };
 
 function productLine(id, variantId, quantity = 1) {
-  return { type: "product", id, variant_id: variantId, quantity, form_submission_id: null, price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price } };
+  return { type: "product", id, variant_id: variantId, quantity, form_submission_id: null, price: { price_id: ids.price } };
 }
 
 function quoteLine(lineId, productId, variantId, profile) {
@@ -91,7 +91,7 @@ test("ensure keeps its cart id across a lost answer and loads an existing cart f
     throw new Error(`Unexpected request ${call.path}`);
   });
   const arky = store(idSequence(factoryId(1)));
-  const cart = arky.commerce.cart({ buyer: user, package_id: ids.package });
+  const cart = arky.commerce.cart({ buyer: user });
   await assert.rejects(cart.ensure(), /Lost response/);
   assert.equal((await cart.ensure()).id, factoryId(1));
   cart.reset();
@@ -111,9 +111,9 @@ test("addProduct takes its line id from the factory when none is given", async (
     return cartRecord({ updated_at: 1_700_000_000_002, line_items: [productLine(call.body.product.id, ids.variant)] });
   });
   const arky = store(idSequence(factoryId(5)));
-  const cart = arky.commerce.cart({ buyer: user, package_id: ids.package });
+  const cart = arky.commerce.cart({ buyer: user });
   await cart.create({ id: ids.cart });
-  await cart.addProduct({ variant_id: ids.variant, quantity: 1, price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price } });
+  await cart.addProduct({ variant_id: ids.variant, quantity: 1, price: { price_id: ids.price } });
   assert.equal(calls[1].body.product.id, factoryId(5));
   assert.equal(cart.item_count.get(), 1);
 });
@@ -140,10 +140,10 @@ test("a cart write whose answer is lost drops the cart view, so ensure reads the
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
   const arky = store(idSequence(factoryId(1)));
-  const scoped = arky.commerce.cart({ buyer: user, package_id: ids.package });
+  const scoped = arky.commerce.cart({ buyer: user });
   await scoped.create({ id: ids.cart });
 
-  await assert.rejects(scoped.addProduct({ variant_id: ids.variant, quantity: 1, price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price } }), /Lost response/);
+  await assert.rejects(scoped.addProduct({ variant_id: ids.variant, quantity: 1, price: { price_id: ids.price } }), /Lost response/);
   assert.equal(scoped.cart.get(), null);
   assert.equal(scoped.quote_result.get(), null);
   assert.equal(scoped.status.get().error.code, "network");
@@ -178,7 +178,7 @@ test("a write refused for a changed cart drops the view too, while a refused inp
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
   const arky = store(idSequence());
-  const scoped = arky.commerce.cart({ buyer: user, package_id: ids.package });
+  const scoped = arky.commerce.cart({ buyer: user });
   await scoped.create({ id: ids.cart });
 
   await assert.rejects(scoped.setPromotionCodes({ promotion_codes: ["NOPE"] }), /Unknown promotion code/);
@@ -224,7 +224,7 @@ test("shipTo groups shipped lines by shipping profile and keeps a group's choice
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
   const arky = store(idSequence(factoryId(1), factoryId(2)));
-  const cart = arky.commerce.cart({ buyer: user, package_id: ids.package });
+  const cart = arky.commerce.cart({ buyer: user });
   await cart.create({ id: ids.cart });
 
   await cart.shipTo({ destination: { type: "delivery", address: addressA } });
@@ -272,7 +272,7 @@ test("shipTo leaves a line the quote doesn't ship out of the deliveries and refu
     }
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
-  const cart = store(idSequence(factoryId(1), factoryId(2))).commerce.cart({ buyer: user, package_id: ids.package });
+  const cart = store(idSequence(factoryId(1), factoryId(2))).commerce.cart({ buyer: user });
   await cart.create({ id: ids.cart });
   await cart.shipTo({ destination: { type: "delivery", address: addressA } });
   assert.deepEqual(updates[0].delivery_groups.map((group) => group.items.map((item) => item.line_item.line_item_id)), [[lineA]]);
@@ -289,7 +289,7 @@ test("the market changes while a scoped cart has items, each market keeps its ow
     if (call.path.endsWith("/markets/by-key/hrv")) return marketRecord("hrv");
     if (call.path.endsWith("/markets/by-key/bih")) return { ...marketRecord("bih"), id: otherMarketId };
     if (call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") {
-      const created = cartRecord({ id: call.body.id, package_id: call.body.package_id, market_id: call.body.market_id, line_items: [productLine(ids.line, ids.variant)] });
+      const created = cartRecord({ id: call.body.id, market_id: call.body.market_id, line_items: [productLine(ids.line, ids.variant)] });
       carts.set(created.id, created);
       return { type: "created", cart: created, recovery_token: `token-${created.id}` };
     }
@@ -298,7 +298,7 @@ test("the market changes while a scoped cart has items, each market keeps its ow
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   }, { answerMarkets: false });
   const arky = store(idSequence(factoryId(1), factoryId(2)));
-  const scope = { buyer: user, package_id: ids.package };
+  const scope = { buyer: user };
   const croatia = arky.commerce.cart(scope);
   assert.equal((await croatia.ensure()).id, factoryId(1));
   assert.equal(croatia.item_count.get(), 1);
@@ -339,15 +339,15 @@ test("the cart store of a scope is the one its checkout flow and booking calenda
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
   const arky = store(idSequence(factoryId(1), factoryId(2)));
-  const scope = { buyer: user, package_id: ids.package };
+  const scope = { buyer: user };
   const cart = arky.commerce.cart(scope);
   const checkout = arky.commerce.checkoutFlow(scope);
   const calendar = arky.commerce.bookingCalendar(scope);
   assert.equal(checkout.cart, cart);
   assert.equal(calendar.scope, cart.scope);
-  assert.equal(arky.commerce.cart({ buyer: user, package_id: ids.package }), cart);
+  assert.equal(arky.commerce.cart({ buyer: user }), cart);
   await cart.ensure();
-  await cart.addProduct({ variant_id: ids.variant, quantity: 1, price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price } });
+  await cart.addProduct({ variant_id: ids.variant, quantity: 1, price: { price_id: ids.price } });
   assert.equal(checkout.state.get().cart.line_items.length, 1);
   assert.equal(checkout.cart.item_count.get(), 1);
   assert.equal("carts" in arky.commerce, false);
@@ -367,9 +367,9 @@ test("a signed-in shopper's token refresh during a cart write keeps the cart vie
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
   const arky = initialize(storefrontIdentity, { ...idFactories, createId: idSequence(factoryId(1)), apiUrl, locale: "en", market: "hrv", sessionStorage: signedInStorage() });
-  const scoped = arky.commerce.cart({ buyer: user, package_id: ids.package });
+  const scoped = arky.commerce.cart({ buyer: user });
   await scoped.create({ id: ids.cart });
-  const written = await scoped.addProduct({ variant_id: ids.variant, quantity: 1, price: { package_id: ids.package, package_item_id: ids.packageItem, price_id: ids.price } });
+  const written = await scoped.addProduct({ variant_id: ids.variant, quantity: 1, price: { price_id: ids.price } });
   assert.deepEqual(written.line_items.map((line) => line.id), [factoryId(1)]);
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(arky.client.session.id, ids.session);
@@ -408,7 +408,7 @@ test("after_logout_another_user_gets_a_new_cart", async (context) => {
     market: "hrv",
     sessionStorage: visitorStorage(),
   });
-  const cart = arky.commerce.cart({ buyer: user, package_id: ids.package });
+  const cart = arky.commerce.cart({ buyer: user });
   assert.equal((await cart.create()).id, ids.cart);
   const request = checkoutRequest({ cart_id: ids.cart });
   await arky.client.commerce.cart.retainCheckout({ tenant_id: ids.tenant, ...request, scope: cart.scope });
@@ -447,7 +447,7 @@ test("item_count counts each subscription's quantity the way it counts product u
     target: { type: "self_subject" },
     quantity: 3,
     choices: [],
-    start: { type: "asap" },
+    start: { type: "on_acceptance" },
     deliveries: [],
     price: { price_id: ids.otherPrice },
   };
@@ -461,10 +461,10 @@ test("setBuyer keeps the cart in the buyer scope that selects it, and refuses an
   const calls = recordFetch(context, (call) => {
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
-  const personal = store().commerce.cart({ buyer: user, package_id: ids.package });
+  const personal = store().commerce.cart({ buyer: user });
   personal.cart.set(cartRecord());
   await assert.rejects(personal.setBuyer({ buyer: { type: "company", company_id: ids.company } }), (error) => error.code === "not_ready");
-  const location = store().commerce.cart({ buyer: { type: "company_location", company_location_id: ids.companyLocation }, package_id: ids.package });
+  const location = store().commerce.cart({ buyer: { type: "company_location", company_location_id: ids.companyLocation } });
   location.cart.set(cartRecord({ buyer: { type: "company_location", company_location_id: ids.companyLocation } }));
   await assert.rejects(location.setBuyer({ buyer: { type: "company_location", company_location_id: ids.otherCompanyLocation } }), (error) => error.code === "not_ready");
   await assert.rejects(location.setBuyer({ buyer: user }), (error) => error.code === "not_ready");

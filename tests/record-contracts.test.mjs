@@ -33,8 +33,9 @@ function chart(overrides = {}) {
     id: recordId,
     tenant_id: ids.tenant,
     collection_id: collectionId,
-    key: { type: "key", key: recordId },
+    key: recordId,
     fields: [{ id: ids.line, key: "patient", type: { type: "identity", identity_id: ids.user } }],
+    schema: [],
     status: { type: "active" },
     created_at: 1,
     updated_at: 1,
@@ -48,13 +49,13 @@ test("a record that names a person is written and read through the one record fa
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? { deleted: true } : chart());
   const api = admin().content.record;
   const fields = chart().fields;
-  const key = { type: "key", key: recordId };
-  await api.create({ tenant_id: ids.tenant, id: recordId, collection_id: collectionId, key, fields, status: { type: "draft" } });
+  const key = recordId;
+  await api.create({ tenant_id: ids.tenant, id: recordId, collection_id: collectionId, key, fields, schema: [], status: { type: "draft" } });
   await api.get({ tenant_id: ids.tenant, id: recordId });
   await api.update({ tenant_id: ids.tenant, id: recordId, expected_updated_at: 6, fields, status: { type: "active" } });
   await api.delete({ tenant_id: ids.tenant, id: recordId, expected_updated_at: 7 });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", recordsPath, {}, { id: recordId, collection_id: collectionId, key, fields, status: { type: "draft" } }],
+    ["POST", recordsPath, {}, { id: recordId, collection_id: collectionId, key, fields, schema: [], status: { type: "draft" } }],
     ["GET", `${recordsPath}/${recordId}`, {}, null],
     ["PUT", `${recordsPath}/${recordId}`, {}, { expected_updated_at: 6, fields, status: { type: "active" } }],
     ["DELETE", `${recordsPath}/${recordId}`, { expected_updated_at: "7" }, null],
@@ -66,8 +67,8 @@ test("a record import sends app-picked rows for one collection in one call and a
   const otherRecordId = "2d6f9b14-8a37-4c05-b1e2-7f4a0c8d5e96";
   const fields = chart().fields;
   const rows = [
-    { id: recordId, key: { type: "key", key: "chart-1" }, fields, status: { type: "draft" } },
-    { id: otherRecordId, key: { type: "key", key: "chart-2" }, fields },
+    { id: recordId, key: "chart-1", fields, schema: [], status: { type: "draft" } },
+    { id: otherRecordId, key: "chart-2", fields, schema: [] },
   ];
   const result = {
     rows_total: 2,
@@ -95,14 +96,36 @@ test("a record is finished on create or update, withdrawn and finished again wit
   const calls = recordFetch(context, (call) => call.body?.status?.type === "withdrawn" ? withdrawn : finished);
   const api = admin().content.record;
   const fields = chart().fields;
-  const key = { type: "key", key: recordId };
-  assert.deepEqual((await api.create({ tenant_id: ids.tenant, id: recordId, collection_id: collectionId, key, fields, status: { type: "final" } })).status, finished.status);
+  const key = recordId;
+  assert.deepEqual((await api.create({ tenant_id: ids.tenant, id: recordId, collection_id: collectionId, key, fields, schema: [], status: { type: "final" } })).status, finished.status);
   assert.deepEqual((await api.update({ tenant_id: ids.tenant, id: recordId, expected_updated_at: 10, status: { type: "withdrawn" } })).status, withdrawn.status);
   assert.deepEqual((await api.update({ tenant_id: ids.tenant, id: recordId, expected_updated_at: 20, status: { type: "final" } })).status, finished.status);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", recordsPath, { id: recordId, collection_id: collectionId, key, fields, status: { type: "final" } }],
+    ["POST", recordsPath, { id: recordId, collection_id: collectionId, key, fields, schema: [], status: { type: "final" } }],
     ["PUT", `${recordsPath}/${recordId}`, { expected_updated_at: 10, status: { type: "withdrawn" } }],
     ["PUT", `${recordsPath}/${recordId}`, { expected_updated_at: 20, status: { type: "final" } }],
+  ]);
+});
+
+test("a pick names its record by id and carries the answers to that record's schema, sent as given on a product and a person", async (context) => {
+  const calls = recordFetch(context, () => chart());
+  const api = admin();
+  const productId = "6a8c0e2f-4b5d-4f7a-9c1e-3d5f7b9a1c2e";
+  const records = [{
+    record_id: recordId,
+    fields: [
+      { id: "0d2f4b6a-8c1e-4a3b-9d5f-7e9a1c3b5d70", key: "size", type: { type: "select_one", option_key: "large" } },
+      { id: "0d2f4b6a-8c1e-4a3b-9d5f-7e9a1c3b5d71", key: "tags", type: { type: "select_many", option_keys: ["organic", "local"] } },
+      { id: "0d2f4b6a-8c1e-4a3b-9d5f-7e9a1c3b5d72", key: "weight", type: { type: "number", value: 1.5 } },
+      { id: "0d2f4b6a-8c1e-4a3b-9d5f-7e9a1c3b5d73", key: "fragile", type: { type: "boolean", value: false } },
+      { id: "0d2f4b6a-8c1e-4a3b-9d5f-7e9a1c3b5d74", key: "origin", type: { type: "geo_location", value: { lat: 43.8563, lon: 18.4131 } } },
+    ],
+  }];
+  await api.commerce.product.update({ tenant_id: ids.tenant, id: productId, expected_updated_at: 1, records });
+  await api.identities.update({ tenant_id: ids.tenant, id: ids.user, expected_updated_at: 2, records });
+  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
+    ["PUT", `/v1/tenants/${ids.tenant}/products/${productId}`, { expected_updated_at: 1, records }],
+    ["PATCH", `/v1/tenants/${ids.tenant}/identities/${ids.user}`, { expected_updated_at: 2, records }],
   ]);
 });
 
@@ -142,10 +165,10 @@ test("staff print a record through its own call with no body, and read one file 
 
 test("a signed-in person creates and reads a file of a record the site opens to them, with their own session", async (context) => {
   const link = { url: "https://private.example.test/user?signature=limited", expires_at: 1_900_000_300_000 };
-  const record = { id: recordId, tenant_id: ids.tenant, collection_id: collectionId, key: { type: "none" }, fields: chart().fields, created_at: 1, updated_at: 1 };
+  const record = { id: recordId, tenant_id: ids.tenant, collection_id: collectionId, key: recordId, fields: chart().fields, schema: [], created_at: 1, updated_at: 1 };
   const calls = recordFetch(context, (call) => call.path.includes("/files/") ? link : record);
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: signedInStorage() });
-  assert.deepEqual(await store.content.record.create({ id: recordId, collection_id: collectionId, fields: chart().fields, language: "en" }), record);
+  assert.deepEqual(await store.content.record.create({ id: recordId, collection_id: collectionId, key: recordId, fields: chart().fields, language: "en" }), record);
   assert.deepEqual(await store.content.record.get({ id: recordId }), record);
   assert.deepEqual(await store.content.record.fileLink({ id: recordId, media_id: mediaId, variant: "small" }), link);
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [

@@ -204,7 +204,7 @@ test("inboxes and agents send their filters before paging", async (context) => {
   const inboxParams = { tenant_id: TENANT_ID, key: "welcome", query: "Bravo", sort_field: "updated_at", sort_direction: "asc", limit: 1 };
   const firstInbox = await support().inbox.find(inboxParams);
   await support().inbox.find({ ...inboxParams, cursor: firstInbox.cursor });
-  const agentParams = { tenant_id: TENANT_ID, key: "reception", status: "active", type: "chat", query: "Concierge", limit: 2 };
+  const agentParams = { tenant_id: TENANT_ID, key: "reception", query: "Concierge", limit: 2 };
   const firstAgent = await support().agent.find(agentParams);
   await support().agent.find({ ...agentParams, cursor: firstAgent.cursor });
   const [i1, i2, a1, a2] = calls;
@@ -216,8 +216,7 @@ test("inboxes and agents send their filters before paging", async (context) => {
     assert.equal(i2.query[key], String(value), key);
   }
   assert.equal(i2.query.cursor, "next:+/=");
-  assert.equal(a1.query.status, "active");
-  assert.equal(a1.query.type, "chat");
+  assert.deepEqual(a1.query, { key: "reception", query: "Concierge", limit: "2" });
   assert.equal(a2.query.cursor, "next:+/=");
   assert.equal(calls.length, 4);
   assert.ok(calls.every((call) => call.method === "GET" && call.body === null));
@@ -261,13 +260,14 @@ test("inboxes, agents, and conversation lifecycle carry app-picked ids and expec
   const savedAgent = (body) => ({
     id: body.id ?? proposalId,
     tenant_id: TENANT_ID,
-    key: body.key ?? "reception",
-    status: body.status ?? "active",
-    type: body.type ?? { type: "chat", provider_id: ids.picked, effort: "standard", grounding: { type: "off" }, gap_collection_id: null },
-    languages: body.languages ?? ["bs"],
-    instructions: body.instructions ?? "Book check-ups only.",
-    verification: body.verification ?? { type: "none" },
-    tools: body.tools ?? {},
+    key: body.key,
+    status: body.status,
+    model: body.model,
+    grounding: body.grounding,
+    gap_collection_id: body.gap_collection_id,
+    instructions: body.instructions,
+    verification: body.verification,
+    tools: body.tools,
     created_at: at,
     updated_at: at + 1,
   });
@@ -281,7 +281,7 @@ test("inboxes, agents, and conversation lifecycle carry app-picked ids and expec
           : conversationRecord(),
   );
   const api = support();
-  const sale = { sales_channel_id: ids.channel, market_id: ids.market, package_id: ids.package };
+  const sale = { sales_channel_id: ids.channel, market_id: ids.market };
   const steps = {
     start: { type: "choice", text: { en: "How can we help?" }, options: [{ label: { en: "Talk to a person" }, next_step_key: "contact" }, { label: { en: "Ask the doctor" }, next_step_key: "doctor" }] },
     contact: { type: "input", text: { en: "Your email?" }, field: { type: "email", reply: { type: "upgrade_thread", subject: { en: "Chat follow-up" }, reply_message_rule_id: replyRuleId } }, next_step_key: "thanks" },
@@ -303,22 +303,25 @@ test("inboxes, agents, and conversation lifecycle carry app-picked ids and expec
     messages: { type: "tenant", target: { type: "all" } },
     calls: { type: "line", phone_number_id: phoneNumberId, language: "bs", start_step_key: "hours", steps: phoneSteps },
   };
-  const receptionTools = { slots: { type: "find_slots", ...sale }, book: { type: "book", ...sale }, move: { type: "move" }, cancel: { type: "cancel" }, attendance: { type: "confirm_attendance" } };
-  const receptionAgent = {
-    id: proposalId,
+  const receptionTools = { slots: { type: "find_slots", ...sale }, book: { type: "book", ...sale }, move: { type: "move_booking" }, cancel: { type: "cancel_booking" }, attendance: { type: "confirm_attendance" } };
+  const receptionSettings = {
     key: "reception",
-    type: { type: "chat", provider_id: ids.picked, effort: "standard", grounding: { type: "off" }, gap_collection_id: null },
-    languages: ["bs"],
+    model: { type: "anthropic", provider_id: ids.picked, model: "claude-sonnet-4-6", effort: "medium" },
+    grounding: { type: "off" },
+    gap_collection_id: null,
     instructions: "Book check-ups only.",
     verification: { type: "none" },
     tools: receptionTools,
   };
+  const receptionAgent = { id: proposalId, status: { type: "active" }, ...receptionSettings };
+  const receptionUpdate = { expected_updated_at: 2, status: { type: "active" }, ...receptionSettings, key: "front-desk" };
   await api.inbox.create({ tenant_id: TENANT_ID, id: inboxId, key: "welcome", type: chatInbox });
   await api.inbox.create({ tenant_id: TENANT_ID, id: promptId, key: "phone", type: phoneInbox });
   await api.inbox.update({ tenant_id: TENANT_ID, id: inboxId, expected_updated_at: 3, key: "hello", type: chatInbox });
   await api.inbox.delete({ tenant_id: TENANT_ID, id: inboxId, expected_updated_at: 4 });
   await api.agent.create({ tenant_id: TENANT_ID, ...receptionAgent });
-  await api.agent.setStatus({ tenant_id: TENANT_ID, id: proposalId, expected_updated_at: 2, status: "paused" });
+  await api.agent.update({ tenant_id: TENANT_ID, id: proposalId, ...receptionUpdate });
+  await api.agent.update({ tenant_id: TENANT_ID, id: proposalId, ...receptionUpdate, expected_updated_at: 3, status: { type: "paused" } });
   await api.conversation.resolve({ tenant_id: TENANT_ID, conversation_id: conversationId, newest_message_sequence: 7 });
   await api.conversation.resolve({ tenant_id: TENANT_ID, conversation_id: conversationId, newest_message_sequence: null });
   await api.conversation.assign({ tenant_id: TENANT_ID, conversation_id: conversationId, expected_assigned_identity_id: ids.member, assigned_identity_id: null });
@@ -330,7 +333,8 @@ test("inboxes, agents, and conversation lifecycle carry app-picked ids and expec
     ["PUT", `/v1/tenants/${TENANT_ID}/inboxes/${inboxId}`, {}, { expected_updated_at: 3, key: "hello", type: chatInbox }],
     ["DELETE", `/v1/tenants/${TENANT_ID}/inboxes/${inboxId}`, { expected_updated_at: "4" }, null],
     ["POST", `/v1/tenants/${TENANT_ID}/agents`, {}, receptionAgent],
-    ["POST", `/v1/tenants/${TENANT_ID}/agents/${proposalId}/status`, {}, { expected_updated_at: 2, status: "paused" }],
+    ["PUT", `/v1/tenants/${TENANT_ID}/agents/${proposalId}`, {}, receptionUpdate],
+    ["PUT", `/v1/tenants/${TENANT_ID}/agents/${proposalId}`, {}, { ...receptionUpdate, expected_updated_at: 3, status: { type: "paused" } }],
     ["POST", `${base}/resolve`, {}, { newest_message_sequence: 7 }],
     ["POST", `${base}/resolve`, {}, { newest_message_sequence: null }],
     ["POST", `${base}/assign`, {}, { expected_assigned_identity_id: ids.member, assigned_identity_id: null }],
@@ -338,7 +342,7 @@ test("inboxes, agents, and conversation lifecycle carry app-picked ids and expec
   ]);
   await assert.rejects(async () => api.inbox.create({ tenant_id: TENANT_ID, id: "welcome", key: "welcome", type: chatInbox }), TypeError);
   await assert.rejects(async () => api.agent.create({ tenant_id: TENANT_ID, ...receptionAgent, id: "reception" }), TypeError);
-  assert.equal(calls.length, 10);
+  assert.equal(calls.length, 11);
 });
 
 test("an account reply is one write of the app-picked message id, its text and its delivery", async (context) => {

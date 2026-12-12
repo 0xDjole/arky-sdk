@@ -8,10 +8,10 @@ const IDENTITY_ID = '4f0c1d2e-8a6b-4c3d-9e5f-6a7b8c9d0e1f';
 test('A patient export is one GET on the identity that answers every part and names what was cut', async context => {
   const calls = [];
   const response = {
-    user: {
+    identity: {
       id: IDENTITY_ID,
-      key: { type: 'none' },
-      type: { type: 'tenant', tenant_id: TENANT_ID, addresses: [], categories: [] },
+      key: IDENTITY_ID,
+      type: { type: 'tenant', tenant_id: TENANT_ID, addresses: [], records: [] },
       status: { type: 'active' },
       channels: [{ type: 'email', email: 'patient@example.test', language: 'en', since: 1_700_000_000_000, last_used_at: 1_700_000_000_001 }],
       pin: { type: 'none' },
@@ -19,12 +19,16 @@ test('A patient export is one GET on the identity that answers every part and na
       created_at: 1_700_000_000_000,
       updated_at: 1_700_000_000_001,
     },
-    company_identity_roles: [{ company_id: 'company', company_name: 'Firma', status: { type: 'active', identity_id: IDENTITY_ID }, role_ids: ['buyer'], created_at: 1, updated_at: 2 }],
+    company_identity_roles: [{ company_id: 'company', company_name: 'Firma', locations: { type: 'all' }, status: { type: 'active', identity_id: IDENTITY_ID }, role_ids: ['buyer'], created_at: 1, updated_at: 2 }],
     booking_lines: [],
-    entries: [{ entry: { id: 'chart' }, files: [{ media_id: 'scan', link: { url: 'https://files.test/scan', expires_at: 300000 } }] }],
-    form_submissions: [],
-    conversations: [],
-    cut: [{ part: 'company_identity_roles', reason: 'grant' }, { part: 'calls', reason: 'grant' }, { part: 'form_submissions', reason: 'size' }],
+    records: [{ record: { id: 'chart' }, files: [{ media_id: 'scan', link: { url: 'https://files.test/scan', expires_at: 300000 } }] }],
+    conversations: [{
+      conversation: { id: 'conversation' },
+      messages: [{ id: 'message' }],
+      attachments: [{ conversation_message_id: 'message', media_id: 'photo', link: { url: 'https://files.test/photo', expires_at: 300000 } }],
+      recordings: [{ conversation_message_id: 'call', link: { url: 'https://files.test/call', expires_at: 300000 } }],
+    }],
+    cut: [{ part: 'company_identity_roles', reason: 'grant' }, { part: 'calls', reason: 'grant' }, { part: 'records', reason: 'size' }],
     exported_at: 1000,
   };
   context.mock.method(globalThis, 'fetch', async (url, init = {}) => {

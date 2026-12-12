@@ -91,7 +91,7 @@ const blockerSteps: Record<QuoteBlocker["type"], BlockerStep> = {
   subscription_minimum_conflict: "cart",
   subscription_change_scheduled: "cart",
   subscription_change_refused: "cart",
-  category_condition_refused: "cart",
+  record_condition_refused: "cart",
   record_required: "cart",
   record_invalid: "cart",
   payment_unavailable: "cart",

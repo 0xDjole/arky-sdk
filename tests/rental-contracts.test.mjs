@@ -50,8 +50,8 @@ test("rental commands send the loaded version and the typed command, and a repla
       tenant_location_id: "location",
       method: { type: "delivery", destination: { name: null, company: null, street1: "Hauptstrasse 1", street2: null, city: "Berlin", state: null, postal_code: "10115", country: "DE", phone: null, email: null } },
     },
-    { type: "end", reason: "User ended the agreement", return_due_at: null },
-    { type: "end", reason: "Agreed collection date", return_due_at: 1_700_000_100_000 },
+    { type: "end", reason: "User ended the agreement", return_due: { type: "never" } },
+    { type: "end", reason: "Agreed collection date", return_due: { type: "at", at: 1_700_000_100_000 } },
     { type: "close" },
     { type: "resume" },
     { type: "cancel_issue", fulfillment_job_id: jobId, fulfillment_job_line_id: jobLineId },
@@ -102,7 +102,7 @@ test("rental physical work uses fulfillment and job routes with exact unit selec
 });
 
 test("a rental that waits for its terms or never started reads as stored, and staff list rentals by those statuses", async (context) => {
-  const waiting = { id: rentalId, tenant_id: TENANT_ID, role_grant_id: ids.roleGrant, terms_id: jobId, entitlement_id: jobLineId, status: { type: "waiting" }, created_at: 1_700_000_000_000, updated_at: 1_700_000_000_000 };
+  const waiting = { id: rentalId, tenant_id: TENANT_ID, role_grant_id: ids.roleGrant, terms_id: jobId, variant_id: ids.variant, status: { type: "waiting" }, created_at: 1_700_000_000_000, updated_at: 1_700_000_000_000 };
   const withdrawn = { ...waiting, id: fulfillmentId, status: { type: "withdrawn", withdrawn_at: 1_700_000_100_000 }, updated_at: 1_700_000_100_000 };
   const terms = { product_id: ids.product, variant_id: ids.variant, quantity: 1, inventory_item_id: "unit-item", product_key: "milkpal", variant_sku: null };
   const machine = { id: rentalId, role_grant_id: ids.roleGrant, product_key: "milkpal", product: null, variant_sku: null, quantity: 1, units: [], created_at: 1_700_000_000_000 };
@@ -190,8 +190,8 @@ test("a subscription change's quote line states which rental continues with the 
   const quote = {
     cart_id: ids.cart,
     lines: [
-      subscriptionLine(ids.line, { type: "switch", subscription_id: ids.subscription }, rentalChange),
-      subscriptionLine(ids.otherLine, { type: "asap" }, null),
+      subscriptionLine(ids.line, { type: "switch", role_grant_id: ids.subscription }, rentalChange),
+      subscriptionLine(ids.otherLine, { type: "on_acceptance" }, null),
     ],
   };
   const sent = structuredClone(quote);
@@ -212,10 +212,10 @@ test("a subscription change's quote line states which rental continues with the 
 });
 
 test("the tenant team reads who ended a rental, manually with its reason or Arky with its cause, and finds both with status ending while the buyer reads one ending", async (context) => {
-  const base = { id: rentalId, tenant_id: TENANT_ID, role_grant_id: ids.roleGrant, terms_id: jobId, entitlement_id: jobLineId, created_at: 1_700_000_000_000, updated_at: 1_700_000_100_000 };
-  const byMember = { ...base, status: { type: "ending_manual", requested_at: 1_700_000_100_000, reason: "User ended the agreement", return_due: 1_700_600_000_000 } };
+  const base = { id: rentalId, tenant_id: TENANT_ID, role_grant_id: ids.roleGrant, terms_id: jobId, variant_id: ids.variant, created_at: 1_700_000_000_000, updated_at: 1_700_000_100_000 };
+  const byMember = { ...base, status: { type: "ending_manual", requested_at: 1_700_000_100_000, reason: "User ended the agreement", return_due: { type: "at", at: 1_700_600_000_000 } } };
   const bySystem = { ...base, id: fulfillmentId, status: { type: "ending_arky", requested_at: 1_700_000_100_000, cause: { type: "subscription_ended" } } };
-  const buyerEnding = { id: fulfillmentId, role_grant_id: ids.roleGrant, product_key: "milkpal", product: null, variant_sku: null, quantity: 1, units: [], status: { type: "ending", requested_at: 1_700_000_100_000, return_due: null }, created_at: 1_700_000_000_000, updated_at: 1_700_000_100_000 };
+  const buyerEnding = { id: fulfillmentId, role_grant_id: ids.roleGrant, product_key: "milkpal", product: null, variant_sku: null, quantity: 1, units: [], status: { type: "ending", requested_at: 1_700_000_100_000, return_due: { type: "never" } }, created_at: 1_700_000_000_000, updated_at: 1_700_000_100_000 };
   const calls = recordFetch(context, (call) => call.path.startsWith("/v1/client/") ? buyerEnding : { items: [byMember, bySystem], cursor: null });
   const page = await commerce().rental.find({ tenant_id: TENANT_ID, status: "ending" });
   assert.deepEqual(page.items.map(({ status }) => status.type), ["ending_manual", "ending_arky"]);
@@ -223,7 +223,7 @@ test("the tenant team reads who ended a rental, manually with its reason or Arky
   assert.equal("return_due" in page.items[1].status, false);
   assert.equal("revision_id" in page.items[0], false);
   const store = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  assert.deepEqual((await store.commerce.rental.get({ tenant_id: storefrontIdentity.tenantId, id: fulfillmentId })).status, { type: "ending", requested_at: 1_700_000_100_000, return_due: null });
+  assert.deepEqual((await store.commerce.rental.get({ tenant_id: storefrontIdentity.tenantId, id: fulfillmentId })).status, { type: "ending", requested_at: 1_700_000_100_000, return_due: { type: "never" } });
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", `/v1/tenants/${TENANT_ID}/rentals`, { status: "ending" }],
     ["GET", `${clientBase}/rentals/${fulfillmentId}`, {}],
@@ -231,9 +231,9 @@ test("the tenant team reads who ended a rental, manually with its reason or Arky
 });
 
 test("staff read rentals by ids with each rental's product, quantity and units, and a closed rental keeps the ending it closed", async (context) => {
-  const base = { id: rentalId, tenant_id: TENANT_ID, role_grant_id: ids.roleGrant, terms_id: jobId, entitlement_id: jobLineId, product: null, quantity: 1, units: [], created_at: 1_700_000_000_000, updated_at: 1_700_000_200_000 };
-  const afterMember = { ...base, status: { type: "closed_manual", requested_at: 1_700_000_100_000, reason: "User ended the agreement", return_due: null, closed_at: 1_700_000_200_000 } };
-  const afterSystem = { ...base, id: fulfillmentId, quantity: 3, status: { type: "closed_arky", requested_at: 1_700_000_100_000, cause: { type: "subscription_changed" }, closed_at: 1_700_000_200_000 } };
+  const base = { id: rentalId, tenant_id: TENANT_ID, role_grant_id: ids.roleGrant, terms_id: jobId, variant_id: ids.variant, product: null, quantity: 1, units: [], created_at: 1_700_000_000_000, updated_at: 1_700_000_200_000 };
+  const afterMember = { ...base, status: { type: "closed_manual", requested_at: 1_700_000_100_000, reason: "User ended the agreement", return_due: { type: "never" }, closed_at: 1_700_000_200_000 } };
+  const afterSystem = { ...base, id: fulfillmentId, quantity: 3, status: { type: "closed_arky", requested_at: 1_700_000_100_000, cause: { type: "role_changed" }, closed_at: 1_700_000_200_000 } };
   const calls = recordFetch(context, () => ({ items: [afterMember, afterSystem], cursor: null }));
   const page = await commerce().rental.find({ tenant_id: TENANT_ID, ids: [rentalId, fulfillmentId] });
   assert.deepEqual(page.items.map(({ status }) => [status.type, status.closed_at]), [["closed_manual", 1_700_000_200_000], ["closed_arky", 1_700_000_200_000]]);

@@ -24,11 +24,16 @@ import {
   jsonResponse,
   quoteRecord,
   recordFetch,
+  signedInStorage,
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
 
 function client() {
   return createClient({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
+}
+
+function signedInClient() {
+  return createClient({ ...idFactories, apiUrl, sessionStorage: signedInStorage() });
 }
 
 test("a refused request throws an ArkyApiError with the Server's code, status and message, and carries no request id", async (context) => {
@@ -39,7 +44,7 @@ test("a refused request throws an ArkyApiError with the Server's code, status an
     response.headers.set("x-request-id", "request-7");
     return response;
   });
-  const error = await client().identity.getMe({ tenant_id: ids.tenant }).catch((caught) => caught);
+  const error = await signedInClient().identity.getMe().catch((caught) => caught);
   assert.ok(error instanceof ArkyApiError);
   assert.ok(error instanceof RootApiError);
   assert.ok(error instanceof AdminApiError);
@@ -53,7 +58,7 @@ test("a refused request throws an ArkyApiError with the Server's code, status an
   assert.deepEqual(error.validationErrors, [{ field: "email", error: "GENERAL.INVALID_EMAIL" }]);
   assert.equal("requestId" in error, false);
   assert.equal(error.method, "GET");
-  assert.equal(error.url, `${apiUrl}/v1/client/tenants/${ids.tenant}/identities/me`);
+  assert.equal(error.url, `${apiUrl}/v1/identities/me`);
   assert.equal(error.response.error, "GENERAL.VALIDATION_FAILED");
   assert.equal(isDefiniteRefusal(error), true);
 });
@@ -62,7 +67,7 @@ test("network failures are ArkyNetworkErrors with a code, not ArkyApiErrors, and
   recordFetch(context, () => {
     throw new TypeError("socket closed");
   });
-  const error = await client().identity.getMe({ tenant_id: ids.tenant }).catch((caught) => caught);
+  const error = await signedInClient().identity.getMe().catch((caught) => caught);
   assert.equal(error.name, "NetworkError");
   assert.ok(error instanceof ArkyNetworkError);
   assert.ok(error instanceof ArkyError);

@@ -12,8 +12,8 @@ import {
   storefrontIdentity,
   recordFetch,
   refreshToken,
-  signedInMe,
   signedInStorage,
+  signedInUser,
   visitorStorage,
   visitorToken,
 } from "./helpers/arky-fixtures.mjs";
@@ -23,7 +23,7 @@ const firstSignInId = "0c4b8e21-7d36-4a95-b1f8-5e2a9c7d3b60";
 const secondSignInId = "5d1f9a73-2e48-4c06-8b3d-7a6c0e9f1b24";
 const rotatedAccess = `arky_access_${"n".repeat(43)}`;
 const authBase = `/v1/tenants/${ids.tenant}/auth`;
-const mePath = `/v1/client/tenants/${ids.tenant}/identities/me`;
+const mePath = "/v1/identities/me";
 const channel = { type: "email", email: "user@example.test", language: "en" };
 
 test("a client without every id factory is refused when it is created", () => {
@@ -56,7 +56,7 @@ test("a code request picks its sign-in session id from createSessionId, a wrong 
       if (verifications <= 3) return errorResponse(409, "SIGN_IN.CODE_INVALID", "Invalid or expired code");
       return { type: "signed_in", token: authToken(ids.user, call.body.session_id) };
     }
-    if (call.path === mePath) return signedInMe(ids.user, secondSignInId);
+    if (call.path === mePath) return signedInUser(ids.user);
     throw new Error(`Unexpected request: ${call.path}`);
   });
   const client = createClient({
@@ -122,14 +122,14 @@ test("a signed-in session that Arky refuses to refresh is cleared and reported a
   client.onAuthStateChanged((session) => reported.push(session));
   assert.equal(client.isAuthenticated, true);
 
-  await assert.rejects(client.identity.getMe({ tenant_id: ids.tenant }), (error) => error.statusCode === 401);
+  await assert.rejects(client.identity.getMe(), (error) => error.statusCode === 401);
   await new Promise((resolve) => setImmediate(resolve));
 
   assert.equal(client.session, null);
   assert.equal(client.hasSession, false);
   assert.deepEqual(storage.keys("arky_identity_session:"), []);
   assert.equal(reported.at(-1), null);
-  assert.equal(await client.identity.getMe({ tenant_id: ids.tenant }), null);
+  assert.equal(await client.identity.getMe(), null);
   assert.deepEqual(calls.map((call) => [call.path, call.headers.get("authorization"), call.body]), [
     [mePath, `Bearer ${accessToken}`, null],
     ["/v1/auth/refresh", null, { refresh_token: refreshToken }],
@@ -146,7 +146,7 @@ test("only Arky's own refusal of the automatic refresh signs the shopper out; a 
       return errorResponse(401, "GENERAL.UNAUTHENTICATED", "Access expired");
     });
     const client = createClient({ apiUrl, sessionStorage: signedInStorage(), ...idFactories });
-    await assert.rejects(client.identity.getMe({ tenant_id: ids.tenant }));
+    await assert.rejects(client.identity.getMe());
     assert.equal(client.isAuthenticated, true, String(outcome));
     assert.equal(calls.filter((call) => call.path === "/v1/auth/refresh").length, 1);
     context.mock.restoreAll();
@@ -162,13 +162,13 @@ test("a refused access token rotates once through the refresh route and the requ
         expired = false;
         return errorResponse(401, "GENERAL.UNAUTHENTICATED", "Access expired");
       }
-      return signedInMe(ids.user, ids.session);
+      return signedInUser(ids.user);
     }
     throw new Error(`Unexpected request: ${call.path}`);
   });
   const client = createClient({ apiUrl, sessionStorage: signedInStorage(), ...idFactories });
-  const me = await client.identity.getMe({ tenant_id: ids.tenant });
-  assert.equal(me.user.id, ids.user);
+  const me = await client.identity.getMe();
+  assert.equal(me.id, ids.user);
   assert.deepEqual(
     calls.filter((call) => call.path === mePath).map((call) => call.headers.get("authorization")),
     [`Bearer ${accessToken}`, `Bearer ${rotatedAccess}`],
@@ -179,6 +179,6 @@ test("a refused access token rotates once through the refresh route and the requ
 test("a 401 that Arky did not send keeps the signed-in session", async (context) => {
   recordFetch(context, () => new Response("upstream", { status: 401 }));
   const client = createClient({ apiUrl, sessionStorage: signedInStorage(), ...idFactories });
-  await assert.rejects(client.identity.getMe({ tenant_id: ids.tenant }));
+  await assert.rejects(client.identity.getMe());
   assert.equal(client.isAuthenticated, true);
 });

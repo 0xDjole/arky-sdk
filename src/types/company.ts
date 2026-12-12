@@ -507,7 +507,6 @@ export interface ClientResendCompanyInviteParams {
 export interface ClientFindCompanyAssignableRolesParams {
   tenant_id: string;
   id: string;
-  key?: string;
   limit?: number;
   cursor?: string | null;
 }

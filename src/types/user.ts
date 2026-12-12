@@ -1,13 +1,14 @@
 import type { EpochMilliseconds } from "./time";
-import type { EmailContact, Key, PostalAddress, PostalAddressInput, SortDirection, TimeRange } from "./common";
+import type { EmailContact, PostalAddress, PostalAddressInput, SortDirection, TimeRange } from "./common";
 import type { ApiErrorResponse } from "./apiError";
-import type { CategoryAssignment, CategoryQuery, ContentRecord, MediaImageSize, PrivateFileLink } from "./content";
+import type { ContentRecord, MediaImageSize, PrivateFileLink, RecordAssignment } from "./content";
+import type { FieldQuery } from "./field";
 import type { ClientOrderBookingLineStatus, OrderBookingItem } from "./order";
-import type { CallRecordingLink, Conversation, ConversationMessage } from "./support";
+import type { CallRecordingLink, Conversation, ConversationMediaLink, ConversationMessage } from "./support";
 import type { PermissionAction } from "./permission";
-import type { ChallengeChannel, ProvedChannel, RecoveryAction, Session } from "./session";
+import type { ChallengeChannel, ProvedChannel, RecoveryAction } from "./session";
 import type { StandardTenantStatus } from "./tenant";
-import type { IdentityRolesStatus } from "./tenantRole";
+import type { CompanyGrantLocations, IdentityRolesStatus } from "./tenantRole";
 
 export type IdentityAddressType = "saved" | "default_shipping" | "default_billing" | "default_shipping_and_billing";
 
@@ -22,8 +23,6 @@ export interface IdentityAddressInput {
   type: IdentityAddressType;
   address: PostalAddressInput;
 }
-
-export type IdentityKey = Key;
 
 export type IdentityStatus =
   | { type: "active" }
@@ -59,12 +58,12 @@ export type IdentityPin =
 export interface Identity {
   id: string;
   tenant_id: string;
-  key: IdentityKey;
+  key: string;
   status: IdentityStatus;
   channels: IdentityChannel[];
   pin: IdentityPin;
   addresses: IdentityAddress[];
-  categories: CategoryAssignment[];
+  records: RecordAssignment[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -98,12 +97,7 @@ export interface IdentitySearchSnapshot {
   latest_order_contact: IdentityOrderContact | null;
 }
 
-export type OwnIdentity = Omit<Identity, "status">;
-
-export interface ClientMe {
-  user: OwnIdentity;
-  session: Session;
-}
+export type OwnIdentity = Identity;
 
 export type SuppressionTypeName =
   | "email_unsubscribe"
@@ -157,8 +151,7 @@ export interface Suppression {
 export interface CreateIdentityParams {
   tenant_id: string;
   id: string;
-  addresses?: IdentityAddressInput[];
-  categories?: CategoryAssignment[];
+  records?: RecordAssignment[];
   channels?: ChallengeChannel[];
 }
 
@@ -166,7 +159,7 @@ export interface UpdateIdentityParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  categories?: CategoryAssignment[];
+  records?: RecordAssignment[];
   addresses?: IdentityAddressInput[];
 }
 
@@ -205,10 +198,6 @@ export interface GetIdentityFileParams {
 export interface GetOwnIdentityFileParams {
   media_id: string;
   variant: MediaImageSize;
-}
-
-export interface ClientGetOwnIdentityFileParams extends GetOwnIdentityFileParams {
-  tenant_id: string;
 }
 
 export interface StartIdentityRecoveryParams {
@@ -256,15 +245,18 @@ export interface FindOwnBookingsParams {
 
 export type IdentitySearchType = "anonymous" | "verified";
 
+export type IdentityFieldFilter = FieldQuery | { type: "absent"; key: string };
+
 export interface FindIdentitiesBySearchParams {
   tenant_id: string;
   type?: IdentitySearchType;
   ids?: never;
   query?: string;
-  category_query?: CategoryQuery[];
+  filters?: IdentityFieldFilter[];
   has_user_action?: boolean;
   has_cart?: boolean;
-  category_ids?: string[];
+  record_ids?: string[];
+  delegate_identity_id?: string;
   sort_field?: "id" | "email" | "created_at" | "updated_at";
   sort_direction?: SortDirection;
   contact_email?: never;
@@ -280,10 +272,11 @@ export interface FindIdentitiesByIdsParams {
   contact_email?: never;
   contact_number?: never;
   query?: never;
-  category_query?: never;
+  filters?: never;
   has_user_action?: never;
   has_cart?: never;
-  category_ids?: never;
+  record_ids?: never;
+  delegate_identity_id?: never;
   sort_field?: never;
   sort_direction?: never;
   limit?: never;
@@ -297,10 +290,11 @@ export interface FindIdentitiesByChannelEmailParams {
   contact_number?: never;
   ids?: never;
   query?: never;
-  category_query?: never;
+  filters?: never;
   has_user_action?: never;
   has_cart?: never;
-  category_ids?: never;
+  record_ids?: never;
+  delegate_identity_id?: never;
   sort_field?: never;
   sort_direction?: never;
   limit?: number;
@@ -314,10 +308,11 @@ export interface FindIdentitiesByChannelNumberParams {
   contact_email?: never;
   ids?: never;
   query?: never;
-  category_query?: never;
+  filters?: never;
   has_user_action?: never;
   has_cart?: never;
-  category_ids?: never;
+  record_ids?: never;
+  delegate_identity_id?: never;
   sort_field?: never;
   sort_direction?: never;
   limit?: number;
@@ -333,7 +328,7 @@ export type FindIdentitiesParams =
 export interface ImportIdentityRow {
   identity_id: string;
   addresses?: IdentityAddressInput[];
-  categories?: CategoryAssignment[];
+  records?: RecordAssignment[];
   phone?: string;
   email?: string;
   language?: string;
@@ -439,16 +434,12 @@ export interface ReleaseSuppressionParams {
 
 export interface UpdateIdentityMeParams {
   expected_updated_at: EpochMilliseconds;
-  categories?: CategoryAssignment[];
+  records?: RecordAssignment[];
   addresses?: IdentityAddressInput[];
 }
 
-export interface ClientUpdateIdentityMeParams extends UpdateIdentityMeParams {
-  tenant_id: string;
-}
-
 export interface UpdateIdentityProfileParams {
-  categories?: CategoryAssignment[];
+  records?: RecordAssignment[];
   addresses?: IdentityAddressInput[];
   expected_updated_at: EpochMilliseconds;
 }
@@ -467,16 +458,8 @@ export interface VerifyOwnChannelParams {
   code: string;
 }
 
-export interface ClientVerifyOwnChannelParams extends VerifyOwnChannelParams {
-  tenant_id: string;
-}
-
 export interface RemoveOwnChannelParams {
   channel: ProvedChannel;
-}
-
-export interface ClientRemoveOwnChannelParams extends RemoveOwnChannelParams {
-  tenant_id: string;
 }
 
 export interface EnterOwnPinParams {
@@ -539,6 +522,12 @@ export interface IdentityExportRecord {
   files: IdentityExportRecordFile[];
 }
 
+export interface IdentityExportAttachment {
+  conversation_message_id: string;
+  media_id: string;
+  link: ConversationMediaLink;
+}
+
 export interface IdentityExportRecording {
   conversation_message_id: string;
   link: CallRecordingLink;
@@ -547,13 +536,14 @@ export interface IdentityExportRecording {
 export interface IdentityExportConversation {
   conversation: Conversation;
   messages: ConversationMessage[];
-  files: IdentityExportRecordFile[];
+  attachments: IdentityExportAttachment[];
   recordings: IdentityExportRecording[];
 }
 
 export interface IdentityExportCompanyIdentityRoles {
   company_id: string;
   company_name: string;
+  locations: CompanyGrantLocations;
   status: IdentityRolesStatus;
   role_ids: string[];
   created_at: EpochMilliseconds;
@@ -561,7 +551,7 @@ export interface IdentityExportCompanyIdentityRoles {
 }
 
 export interface IdentityExport {
-  user: Identity;
+  identity: Identity;
   company_identity_roles: IdentityExportCompanyIdentityRoles[];
   booking_lines: OrderBookingItem[];
   records: IdentityExportRecord[];

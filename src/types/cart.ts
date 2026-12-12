@@ -593,7 +593,7 @@ export type QuoteBlocker =
   | { type: "subscription_minimum_conflict"; line_item_id: string }
   | { type: "subscription_change_scheduled"; line_item_id: string }
   | { type: "subscription_change_refused"; line_item_id: string; code: string }
-  | { type: "category_condition_refused"; line_item_id: string; code: string }
+  | { type: "record_condition_refused"; line_item_id: string; code: string }
   | { type: "record_required"; line_item_id: string; collection_id: string }
   | { type: "record_invalid"; line_item_id: string; code: string }
   | { type: "payment_unavailable"; code: string }
@@ -981,7 +981,7 @@ export interface ClientCartTarget {
 export interface ClientCreateCartParams {
   tenant_id: string;
   sales_channel_id: string;
-  market_id?: string;
+  market_id: string;
   language?: string;
   id: string;
   buyer: CartBuyer;
@@ -1081,7 +1081,7 @@ export interface ClientKeptCheckoutParams {
 export interface ClientReorderParams {
   tenant_id: string;
   sales_channel_id: string;
-  market_id?: string;
+  market_id: string;
   language?: string;
   id: string;
   order_id: string;

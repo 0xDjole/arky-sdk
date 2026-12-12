@@ -14,7 +14,7 @@ import type {
   RequestTenantDeletionParams,
   ResumeTenantParams,
   SetDomainSubdomainsParams,
-  SetStandardTenantCategoriesParams,
+  SetStandardTenantRecordsParams,
   SuspendTenantParams,
   Tenant,
   TenantDomainParams,
@@ -62,10 +62,10 @@ export const createTenantApi = (apiConfig: ApiConfig) => ({
     return apiConfig.httpClient.get<TenantRead>(`/v1/tenants/${requireTenantId(params.id)}`, options);
   },
 
-  setStandardTenantCategories(params: SetStandardTenantCategoriesParams, options?: RequestOptions): Promise<Tenant> {
+  setStandardTenantRecords(params: SetStandardTenantRecordsParams, options?: RequestOptions): Promise<Tenant> {
     return apiConfig.httpClient.put<Tenant>(
-      tenantPath(params.tenant_id, "standard-tenant-categories"),
-      { expected_updated_at: params.expected_updated_at, categories: params.categories },
+      tenantPath(params.tenant_id, "standard-tenant-records"),
+      { expected_updated_at: params.expected_updated_at, records: params.records },
       options,
     );
   },
