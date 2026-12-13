@@ -78,6 +78,8 @@ export type TenantProviderType =
   | { type: "arky_ofs_cloud" }
   | { type: "anthropic" }
   | { type: "arky_anthropic" }
+  | { type: "deepseek" }
+  | { type: "arky_deepseek" }
   | { type: "open_ai" }
   | { type: "arky_open_ai" }
   | { type: "whats_app"; phone_number_id: string; callback_url: string; verify_token: string }
@@ -116,6 +118,7 @@ export type TenantParentLoginType =
   | "instagram"
   | "eleven_labs"
   | "anthropic"
+  | "deepseek"
   | "open_ai"
   | "turnstile"
   | "push";
@@ -375,6 +378,17 @@ export interface ConnectArkyAnthropicTenantProviderParams {
   id: string;
 }
 
+export interface ConnectDeepSeekTenantProviderParams {
+  tenant_id: string;
+  id: string;
+  api_key: string;
+}
+
+export interface ConnectArkyDeepSeekTenantProviderParams {
+  tenant_id: string;
+  id: string;
+}
+
 export interface ConnectWhatsAppTenantProviderParams {
   tenant_id: string;
   id: string;
@@ -478,6 +492,13 @@ export interface ReplaceTurnstileKeyParams {
 }
 
 export interface ReplaceAnthropicKeyParams {
+  tenant_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  api_key: string;
+}
+
+export interface ReplaceDeepSeekKeyParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;

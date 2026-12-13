@@ -5,7 +5,9 @@ import type { StripeSetup } from "../types/payment";
 import type {
   CheckResendSetupParams,
   ConnectAnthropicTenantProviderParams,
+  ConnectDeepSeekTenantProviderParams,
   ConnectArkyAnthropicTenantProviderParams,
+  ConnectArkyDeepSeekTenantProviderParams,
   ConnectArkyInstagramTenantProviderParams,
   ConnectArkyOpenAiTenantProviderParams,
   ConnectArkyPushTenantProviderParams,
@@ -19,6 +21,7 @@ import type {
   ConnectViberTenantProviderParams,
   ConnectWhatsAppTenantProviderParams,
   ReplaceAnthropicKeyParams,
+  ReplaceDeepSeekKeyParams,
   ReplaceInstagramKeysParams,
   ReplaceOpenAiKeyParams,
   ReplacePushKeysParams,
@@ -383,6 +386,32 @@ export const createTenantProviderApi = (apiConfig: ApiConfig) => {
       requireId(params.id, "tenant provider");
       return apiConfig.httpClient.post<TenantProvider>(
         tenantPath(params.tenant_id, `${collection}/arky-anthropic`),
+        { id: params.id },
+        options,
+      );
+    },
+
+    connectDeepSeek(params: ConnectDeepSeekTenantProviderParams, options?: RequestOptions): Promise<TenantProvider> {
+      requireId(params.id, "tenant provider");
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/deepseek`),
+        { id: params.id, api_key: params.api_key },
+        options,
+      );
+    },
+
+    replaceDeepSeekKey(params: ReplaceDeepSeekKeyParams, options?: RequestOptions): Promise<TenantProvider> {
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/deepseek/${segment(params.id)}/replace-api-key`),
+        { expected_updated_at: params.expected_updated_at, api_key: params.api_key },
+        options,
+      );
+    },
+
+    connectArkyDeepSeek(params: ConnectArkyDeepSeekTenantProviderParams, options?: RequestOptions): Promise<TenantProvider> {
+      requireId(params.id, "tenant provider");
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.tenant_id, `${collection}/arky-deepseek`),
         { id: params.id },
         options,
       );

@@ -170,7 +170,10 @@ export type OpenAiAgentModel = "gpt-5.4-mini" | "gpt-5.4";
 
 export type OpenAiEffort = "none" | "low" | "medium" | "high" | "xhigh";
 
+export type DeepSeekAgentModel = "deepseek-flash";
+
 export type AgentModel =
+  | { type: "deepseek"; provider_id: string; model: DeepSeekAgentModel }
   | { type: "anthropic"; provider_id: string; model: AnthropicAgentModel; effort: AnthropicEffort }
   | { type: "open_ai"; provider_id: string; model: OpenAiAgentModel; effort: OpenAiEffort };
 

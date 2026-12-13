@@ -131,6 +131,25 @@ test("a tenant connects its own Anthropic key, and a test tenant the Anthropic t
   assert.equal(calls.length, 3);
 });
 
+test("a tenant connects its own DeepSeek key, and a test tenant the DeepSeek twin with no key", async (context) => {
+  const own = { id: loginId, tenant_id: tenantId, type: { type: "deepseek" }, status: "active", created_at: 1, updated_at: 2 };
+  const twin = { ...own, type: { type: "arky_deepseek" } };
+  const calls = recordFetch(context, (call) => call.path.endsWith("/arky-deepseek") ? twin : own);
+  const api = admin().tenant.provider;
+  assert.deepEqual(await api.connectDeepSeek({ tenant_id: tenantId, id: loginId, api_key: "sk-example-own" }), own);
+  assert.deepEqual(await api.connectArkyDeepSeek({ tenant_id: tenantId, id: loginId }), twin);
+  assert.deepEqual(await api.replaceDeepSeekKey({ tenant_id: tenantId, id: loginId, expected_updated_at: 2, api_key: "sk-example-next" }), own);
+  const base = `/v1/tenants/${tenantId}/tenant-providers`;
+  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
+    ["POST", `${base}/deepseek`, { id: loginId, api_key: "sk-example-own" }],
+    ["POST", `${base}/arky-deepseek`, { id: loginId }],
+    ["POST", `${base}/deepseek/${loginId}/replace-api-key`, { expected_updated_at: 2, api_key: "sk-example-next" }],
+  ]);
+  await assert.rejects(async () => api.connectDeepSeek({ tenant_id: tenantId, id: "own", api_key: "k" }), TypeError);
+  await assert.rejects(async () => api.connectArkyDeepSeek({ tenant_id: tenantId, id: "twin" }), TypeError);
+  assert.equal(calls.length, 3);
+});
+
 test("a tenant connects its own Viber sender with its keys, and a test tenant the Viber twin with no key", async (context) => {
   const own = { id: loginId, tenant_id: tenantId, type: { type: "viber", sender: "Klinika" }, status: "active", created_at: 1, updated_at: 2 };
   const twin = { ...own, type: { type: "arky_viber" } };
