@@ -162,8 +162,7 @@ export interface ArkyCheckoutShipToParams {
 
 export interface ArkySelectShippingParams {
   delivery_group_id: string;
-  shipping_method_id: string;
-  rate_id: string;
+  shipping_rate_id: string;
 }
 
 export interface ArkySelectPaymentOptionParams {

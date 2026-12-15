@@ -125,7 +125,7 @@ test("a recorded payment is voided with the version and reason, and a void a rec
 
 test("a refund Stripe started is allocated with the payment version, to the order's credits or as excess money with its reason", async (context) => {
   const refundId = "6e2a9d47-1b85-4c30-9f7e-2d4c8a1b5e93";
-  const credit = { type: "commercial_credit", allocations: [{ order_credit_id: ids.credit, order_credit_allocation_id: "7c4d1e92-5a38-4b06-9f2e-1d8b3c6a0e57", amount: 500 }] };
+  const credit = { type: "commercial_reduction", allocations: [{ reduction_line_item_id: "7c4d1e92-5a38-4b06-9f2e-1d8b3c6a0e57", amount: 500 }] };
   const excess = { type: "excess_collection", reason: "The user paid twice" };
   const allocated = (application) => ({
     id: ids.payment,

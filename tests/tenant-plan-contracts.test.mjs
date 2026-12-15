@@ -12,25 +12,25 @@ function admin() {
 }
 
 test("a Network tenant's staff assign a store its plan as a subscription and read the store's subscriptions by target_tenant_id", async (context) => {
-  const member = { id: ids.subscription, tenant_id: ids.network, role_group_id: ids.roleGroup, role_id: ids.plan, target: { type: "tenant", target_tenant_id: tenantId } };
+  const member = { id: ids.subscription, tenant_id: ids.network, offering_id: ids.accessOffering, access_id: ids.plan, target: { type: "tenant", target_tenant_id: tenantId } };
   const calls = recordFetch(context, (call) => call.method === "GET" ? { items: [member], cursor: null } : member);
   const api = admin().commerce.subscription;
   const plan = {
     tenant_id: ids.network,
     id: ids.subscription,
-    role_group_id: ids.roleGroup,
-    role_id: ids.plan,
+    offering_id: ids.accessOffering,
+    access_id: ids.plan,
     subject: { type: "identity", identity_id: ownerId },
     target: { type: "tenant", target_tenant_id: tenantId },
     access_end: { type: "never" },
     timezone: "UTC",
   };
   assert.deepEqual(await api.assign(plan), member);
-  await api.assign({ ...plan, id: ids.member, role_id: ids.role, access_end: { type: "until", at: 1_900_000_000_000 } });
+  await api.assign({ ...plan, id: ids.member, access_id: ids.access, access_end: { type: "until", at: 1_900_000_000_000 } });
   assert.deepEqual(await api.find({ tenant_id: ids.network, target_tenant_id: tenantId, status: "active" }), { items: [member], cursor: null });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `/v1/tenants/${ids.network}/subscriptions/assign`, {}, { id: ids.subscription, role_group_id: ids.roleGroup, role_id: ids.plan, subject: plan.subject, target: plan.target, access_end: { type: "never" }, timezone: "UTC" }],
-    ["POST", `/v1/tenants/${ids.network}/subscriptions/assign`, {}, { id: ids.member, role_group_id: ids.roleGroup, role_id: ids.role, subject: plan.subject, target: plan.target, access_end: { type: "until", at: 1_900_000_000_000 }, timezone: "UTC" }],
+    ["POST", `/v1/tenants/${ids.network}/subscriptions/assign`, {}, { id: ids.subscription, offering_id: ids.accessOffering, access_id: ids.plan, subject: plan.subject, target: plan.target, access_end: { type: "never" }, timezone: "UTC" }],
+    ["POST", `/v1/tenants/${ids.network}/subscriptions/assign`, {}, { id: ids.member, offering_id: ids.accessOffering, access_id: ids.access, subject: plan.subject, target: plan.target, access_end: { type: "until", at: 1_900_000_000_000 }, timezone: "UTC" }],
     ["GET", `/v1/tenants/${ids.network}/subscriptions`, { target_tenant_id: tenantId, status: "active" }, null],
   ]);
   await assert.rejects(async () => api.assign({ ...plan, id: "store-plan" }), TypeError);
@@ -77,8 +77,8 @@ test("a store without an active plan still reads its usage, every allowance none
 
 test("the plan read names its tenant and answers the store's active plan, or null without one", async (context) => {
   const plan = {
-    role_grant_id: ids.roleGrant,
-    role_id: ids.plan,
+    grant_id: ids.accessGrant,
+    access_id: ids.plan,
     end: { type: "at", at: 1_900_000_000_000 },
     features: { team_seats: { type: "max", count: 10 }, tenant_locations: { type: "max", count: 3 }, booking_resources: { type: "unlimited" } },
   };

@@ -17,7 +17,7 @@ const apiUrl = "https://delegates.test";
 const sessionId = "6f1d3b85-2c47-4e90-a8b3-5d7f9e1c3a62";
 const childId = "2d7b4f90-1c63-4e85-9a07-5f3e8b1d6c24";
 const delegateId = "8b1e5d73-4a29-4f06-b3c8-7e2d9a0f5c41";
-const roleId = "4c9e2a71-6b35-4d08-8f1e-3a7d5c9b2e60";
+const accessId = "4c9e2a71-6b35-4d08-8f1e-3a7d5c9b2e60";
 const networkBase = `/v1/tenants/${ids.network}/delegates`;
 const tenantBase = `/v1/tenants/${ids.tenant}/delegates`;
 const mePath = "/v1/identities/me";
@@ -41,7 +41,7 @@ function delegateRow(overrides = {}) {
   return {
     id: delegateId,
     identity_id: childId,
-    role_ids: [roleId],
+    access_ids: [accessId],
     status: { type: "active", identity_id: ids.user },
     created_at: 1_700_000_000_000,
     updated_at: 1_700_000_000_001,
@@ -76,7 +76,7 @@ test("a parent signed in at the Network tenant makes a child, invites a caregive
   await client.delegates.find({ tenant_id: ids.network, limit: 20 });
   await client.delegates.get({ tenant_id: ids.network, identity_id: childId });
   const invite = { type: "phone", number: "+38761444555", language: "bs" };
-  await client.delegates.invite({ tenant_id: ids.network, identity_id: childId, id: delegateId, invite, role_ids: [roleId] });
+  await client.delegates.invite({ tenant_id: ids.network, identity_id: childId, id: delegateId, invite, access_ids: [accessId] });
   await client.delegates.resendInvite({ tenant_id: ids.network, id: delegateId, expected_updated_at: 1 });
   await client.delegates.findInvites({ tenant_id: ids.network });
   await client.delegates.acceptInvite({ tenant_id: ids.network, id: delegateId, expected_updated_at: 1 });
@@ -88,7 +88,7 @@ test("a parent signed in at the Network tenant makes a child, invites a caregive
       ["POST", `${networkBase}/identities`, {}, { id: childId, records }],
       ["GET", networkBase, { limit: "20" }, null],
       ["GET", `${networkBase}/identities/${childId}`, {}, null],
-      ["POST", `${networkBase}/identities/${childId}`, {}, { id: delegateId, invite, role_ids: [roleId] }],
+      ["POST", `${networkBase}/identities/${childId}`, {}, { id: delegateId, invite, access_ids: [accessId] }],
       ["POST", `${networkBase}/${delegateId}/invitation`, {}, { expected_updated_at: 1 }],
       ["GET", `${networkBase}/invites`, {}, null],
       ["POST", `${networkBase}/invites/${delegateId}/accept`, {}, { expected_updated_at: 1 }],
@@ -151,11 +151,11 @@ test("reception's admin client reaches the delegates of the Network tenant's peo
   const token = `arky_api_${"a".repeat(43)}`;
   const admin = createAdmin({ apiUrl, apiToken: token });
   const invite = { type: "phone", number: "+38761444555", language: "bs" };
-  await admin.tenant.delegates.invite({ tenant_id: ids.network, identity_id: childId, id: delegateId, invite, role_ids: [roleId] });
+  await admin.tenant.delegates.invite({ tenant_id: ids.network, identity_id: childId, id: delegateId, invite, access_ids: [accessId] });
   await admin.tenant.delegates.get({ tenant_id: ids.tenant, identity_id: childId });
   await admin.tenant.delegates.resendInvite({ tenant_id: ids.tenant, id: delegateId, expected_updated_at: 4 });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `${networkBase}/identities/${childId}`, { id: delegateId, invite, role_ids: [roleId] }],
+    ["POST", `${networkBase}/identities/${childId}`, { id: delegateId, invite, access_ids: [accessId] }],
     ["GET", `${tenantBase}/identities/${childId}`, null],
     ["POST", `${tenantBase}/${delegateId}/invitation`, { expected_updated_at: 4 }],
   ]);

@@ -1,7 +1,7 @@
 import type { EpochMilliseconds } from "./time";
 import type { RecordAssignment } from "./content";
 import type { ChallengeChannel, ProvedChannel } from "./session";
-import type { IdentityRolesStatus, ListedIdentity } from "./tenantRole";
+import type { IdentityAccessStatus, ListedIdentity } from "./access";
 import type { Identity } from "./user";
 
 export type DelegateInvite =
@@ -18,7 +18,7 @@ export type IdentityDelegateRefusalCode =
   | "IDENTITY_DELEGATE.NOT_JOINED"
   | "IDENTITY_DELEGATE.NOT_INVITED"
   | "IDENTITY_DELEGATE.OWN_IDENTITY"
-  | "IDENTITY_DELEGATE.ROLE_SCOPE";
+  | "IDENTITY_DELEGATE.ACCESS_SCOPE";
 
 export type ActAsRefusalCode =
   | "ACT_AS.SESSION_REQUIRED"
@@ -30,8 +30,8 @@ export type ActAsRefusalCode =
 export interface IdentityDelegate {
   id: string;
   identity_id: string;
-  role_ids: string[];
-  status: IdentityRolesStatus;
+  access_ids: string[];
+  status: IdentityAccessStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -77,7 +77,7 @@ export interface InviteDelegateParams {
   identity_id: string;
   id: string;
   invite: DelegateInvite;
-  role_ids: string[];
+  access_ids: string[];
 }
 
 export interface FindDelegateInvitesParams {

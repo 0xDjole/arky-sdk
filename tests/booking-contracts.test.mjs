@@ -14,8 +14,8 @@ const resourceId = "b4d6f8a0-2c3e-4a79-9b1d-3f5a7b9d1c2e";
 const offeringId = "c5e7a9b1-3d4f-4b8a-8c2e-4a6b8c0e2d3f";
 const taxCategoryId = "d6f8b0c2-4e5a-4c9b-9d3f-5b7c9d1f3e4a";
 const locationId = "e7a9c1d3-5f6b-4dac-8e4a-6c8d0e2a4f5b";
-const addOnId = "f9b1d3e5-7a2c-4b6d-8e0f-1a3c5e7b9d2f";
-const bookedAddOnId = "10000000-0000-4000-8000-000000000055";
+const childServiceId = "f9b1d3e5-7a2c-4b6d-8e0f-1a3c5e7b9d2f";
+const bookingId = "10000000-0000-4000-8000-000000000055";
 const addOnOfferingId = "0a2c4e6b-8d1f-4a3c-9e5b-7d9f1b3c5e8a";
 const resourceRecordId = "2b4d6f8a-0c1e-4b3d-9f5a-7c9e1b3d5f7a";
 const lineId = ids.line;
@@ -61,6 +61,7 @@ function bookingResource(overrides = {}) {
     records: [],
     timezone: "Europe/Sarajevo",
     capacity: 3,
+    hard_capacity: true,
     daily_limits: [{ booking_service_id: serviceId, bookings: 8 }],
     status: { type: "active" },
     created_at: 1,
@@ -83,7 +84,7 @@ function bookingOffering(overrides = {}) {
     times: [{ from: 0, to: 3_600_000 }],
     locations: { type: "ids", tenant_location_ids: [locationId] },
     hours: { type: "all" },
-    add_ons: [{ id: addOnId, booking_service_id: serviceId, resources: { type: "all" }, from: 3_600_000 }],
+    add_ons: [{ required: true, booking_service_id: childServiceId, resources: { type: "all" }, from: 0 }],
     status: { type: "active" },
     created_at: 1,
     updated_at: 1,
@@ -121,18 +122,18 @@ function bookingLine() {
     tenant_location_id: locationId,
     identity_id: ids.user,
     interval: { from: 1_800_000_000_000, to: 1_800_003_600_000 },
-    total_interval: { from: 1_800_000_000_000, to: 1_800_007_200_000 },
+    total_interval: { from: 1_800_000_000_000, to: 1_800_003_600_000 },
     capacity_intervals: [{ from: 1_800_000_000_000, to: 1_800_003_600_000 }],
     add_ons: [{
-      booked_add_on_id: bookedAddOnId,
-      add_on_id: addOnId,
+      booking_id: bookingId,
+      from: 0,
       booking_offering_id: addOnOfferingId,
-      booking_service_id: serviceId,
+      booking_service_id: childServiceId,
       booking_resource_id: resourceId,
       service_key: "consultation",
       resource_key: "room-one",
-      interval: { from: 1_800_003_600_000, to: 1_800_007_200_000 },
-      capacity_intervals: [{ from: 1_800_003_600_000, to: 1_800_007_200_000 }],
+      interval: { from: 1_800_000_000_000, to: 1_800_003_600_000 },
+      capacity_intervals: [{ from: 1_800_000_000_000, to: 1_800_003_600_000 }],
       price: { type: "listed", price: { price_id: ids.otherPrice }, amount: 900 },
       record_id: null,
       add_ons: [],
@@ -143,7 +144,7 @@ function bookingLine() {
     snapshot: { service_key: "consultation", resource_key: "room-one", timezone: "Europe/Sarajevo", price: { type: "listed", price: { price_id: ids.price } }, document_item: { type: "named", name: "Consultation", unit: "h" } },
     status: { type: "confirmed", attendance: { type: "upcoming" } },
     changes: [],
-    money: { unit_price: 5000, discounts: [], tax: { type: "own", tax_category_id: taxCategoryId, rule_id: ids.variant, treatment: { type: "rates", lines: [] } } },
+    money: { unit_price: 5000, discounts: [], tax: { type: "own", tax_category_id: taxCategoryId, tax_rule_id: ids.variant, treatment: { type: "rates", lines: [] } } },
     created_at: 1,
     updated_at: 2,
   };
@@ -225,7 +226,7 @@ test("Admin booking runtime creates service, resource and offering under app-pic
   const loadedOrder = await admin.commerce.order.get({ tenant_id: tenantId, id: ids.order });
   const line = orderBookingItems(loadedOrder)[0];
   assert.equal(line.id, lineId);
-  await admin.commerce.order.cancelBookingItem({ tenant_id: tenantId, order_id: loadedOrder.id, order_booking_item_id: line.id, credit_id: creditId, expected_updated_at: 2 });
+  await admin.commerce.order.cancelBookingItem({ tenant_id: tenantId, order_id: loadedOrder.id, order_booking_item_id: line.id, reduction_id: creditId, expected_updated_at: 2 });
   await admin.commerce.order.stepBookingItem({ tenant_id: tenantId, order_id: loadedOrder.id, order_booking_item_id: line.id, expected_updated_at: 3, step: "attended", fiscal_device_id: ids.picked });
   await admin.commerce.order.stepBookingItem({ tenant_id: tenantId, order_id: loadedOrder.id, order_booking_item_id: line.id, expected_updated_at: 4, step: "no_show", fiscal_device_id: null });
   const { id: _updatedId, type: _updatedType, ...resourceUpdate } = { ...resource, hours: resourceHours, capacity: 2, daily_limits: [], expected_updated_at: 5 };
@@ -237,14 +238,14 @@ test("Admin booking runtime creates service, resource and offering under app-pic
   }
   assert.equal("getByServiceAndResource" in admin.commerce.bookingOffering, false);
   assert.equal(line.tenant_location_id, locationId);
-  assert.deepEqual(line.total_interval, { from: 1_800_000_000_000, to: 1_800_007_200_000 });
-  assert.deepEqual(line.add_ons.map((addOn) => [addOn.booked_add_on_id, addOn.add_on_id, addOn.price.type, addOn.status.type]), [[bookedAddOnId, addOnId, "listed", "held"]]);
+  assert.deepEqual(line.total_interval, { from: 1_800_000_000_000, to: 1_800_003_600_000 });
+  assert.deepEqual(line.add_ons.map((addOn) => [addOn.booking_id, addOn.booking_service_id, addOn.price.type, addOn.status.type]), [[bookingId, childServiceId, "listed", "held"]]);
   assert.deepEqual(calls.map((call) => [call.url.pathname, call.method, call.body]), [
     [`/v1/tenants/${tenantId}/booking-services`, "POST", service],
     [`/v1/tenants/${tenantId}/booking-resources`, "POST", resource],
     [`/v1/tenants/${tenantId}/booking-offerings`, "POST", offering],
     [`/v1/tenants/${tenantId}/orders/${ids.order}`, "GET", null],
-    [`/v1/tenants/${tenantId}/orders/${ids.order}/booking-items/${lineId}/cancel`, "POST", { credit_id: creditId, expected_updated_at: 2 }],
+    [`/v1/tenants/${tenantId}/orders/${ids.order}/booking-items/${lineId}/cancel`, "POST", { reduction_id: creditId, expected_updated_at: 2 }],
     [`/v1/tenants/${tenantId}/orders/${ids.order}/booking-items/${lineId}/attend`, "POST", { expected_updated_at: 3, fiscal_device_id: ids.picked }],
     [`/v1/tenants/${tenantId}/orders/${ids.order}/booking-items/${lineId}/no-show`, "POST", { expected_updated_at: 4, fiscal_device_id: null }],
     [`/v1/tenants/${tenantId}/booking-resources/${resourceId}`, "PUT", resourceUpdate],
@@ -301,7 +302,7 @@ test("client booking runtime reads one offering and its resource and sends the s
     tenant_location_id: locationId,
     resource: { type: "resource", booking_resource_id: resourceId },
     requested_interval: { from: 1_800_000_000_000, to: 1_800_003_600_000 },
-    add_ons: [{ add_on_id: addOnId, resource: { type: "any" }, add_ons: [] }],
+    add_ons: [{ booking_service_id: childServiceId, from: 0, resource: { type: "any" }, add_ons: [] }],
     capacity_units: 1,
     price: { price_id: ids.price },
     record_id: ids.submission,
@@ -316,7 +317,7 @@ test("client booking runtime reads one offering and its resource and sends the s
   const loadedOrder = await client.commerce.order.get({ tenant_id: tenantId, id: ids.order });
   assert.equal(orderBookingItems(loadedOrder)[0].booking_resource_id, resourceId);
   assert.equal(orderBookingItems(loadedOrder)[0].tenant_location_id, locationId);
-  await client.commerce.order.cancelBookingItem({ tenant_id: tenantId, order_id: loadedOrder.id, order_booking_item_id: lineId, credit_id: creditId, expected_updated_at: 2 });
+  await client.commerce.order.cancelBookingItem({ tenant_id: tenantId, order_id: loadedOrder.id, order_booking_item_id: lineId, reduction_id: creditId, expected_updated_at: 2 });
 
   assert.equal("service" in client.commerce, false);
   assert.equal("provider" in client.commerce, false);
@@ -332,7 +333,7 @@ test("client booking runtime reads one offering and its resource and sends the s
   assert.deepEqual(addition.body, { expected_updated_at: 7, booking });
   const cancellation = calls.at(-1);
   assert.equal(cancellation.url.pathname, `${clientBase}/orders/${ids.order}/booking-items/${lineId}/cancel`);
-  assert.deepEqual(cancellation.body, { credit_id: creditId, expected_updated_at: 2 });
+  assert.deepEqual(cancellation.body, { reduction_id: creditId, expected_updated_at: 2 });
   for (const call of calls) {
     assert.equal(call.headers.has("x-arky-market"), false);
     assert.equal(call.headers.has("x-arky-sales-channel-id"), false);
@@ -351,16 +352,16 @@ test("booking cancellation resends the caller's credit id after an uncertain res
   const admin = createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const client = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
   for (const arky of [admin, client]) {
-    const request = { tenant_id: tenantId, order_id: "order/booking", order_booking_item_id: "item/booking", credit_id: creditId, expected_updated_at: 9 };
+    const request = { tenant_id: tenantId, order_id: "order/booking", order_booking_item_id: "item/booking", reduction_id: creditId, expected_updated_at: 9 };
     await assert.rejects(arky.commerce.order.cancelBookingItem(request), (error) => error.statusCode === 503);
     assert.equal((await arky.commerce.order.cancelBookingItem(request)).id, ids.order);
-    await assert.rejects(async () => arky.commerce.order.cancelBookingItem({ ...request, credit_id: "booking-cancel" }), TypeError);
-    await assert.rejects(async () => arky.commerce.order.cancelBookingItem({ ...request, credit_id: undefined }), TypeError);
+    await assert.rejects(async () => arky.commerce.order.cancelBookingItem({ ...request, reduction_id: "booking-cancel" }), TypeError);
+    await assert.rejects(async () => arky.commerce.order.cancelBookingItem({ ...request, reduction_id: undefined }), TypeError);
   }
   assert.equal(calls.length, 4);
   for (const call of calls) {
     assert.equal(call.method, "POST");
-    assert.deepEqual(call.body, { credit_id: creditId, expected_updated_at: 9 });
+    assert.deepEqual(call.body, { reduction_id: creditId, expected_updated_at: 9 });
     assert.ok(call.url.pathname.endsWith("/orders/order%2Fbooking/booking-items/item%2Fbooking/cancel"));
   }
   assert.equal(calls[0].url.href, calls[1].url.href);
@@ -659,13 +660,13 @@ test("a booking offering sends its resources, times, branches, hours and add-ons
   assert.deepEqual(created.locations, { type: "ids", tenant_location_ids: [locationId] });
   const elsewhere = { type: "elsewhere", tenant_location_id: locationId };
   const onlyHours = { type: "only", hours: { weekly_availability: { friday: [{ from: 32_400_000, to: 43_200_000 }] }, date_overrides: {} } };
-  await admin.commerce.bookingOffering.update({ tenant_id: tenantId, id: offeringId, expected_updated_at: 2, locations: elsewhere, hours: onlyHours });
+  await admin.commerce.bookingOffering.update({ tenant_id: tenantId, id: offeringId, expected_updated_at: 2, locations: elsewhere, hours: onlyHours, resource_demand: { type: "fixed", units: 1 } });
   await admin.commerce.bookingOffering.update({ tenant_id: tenantId, id: offeringId, expected_updated_at: 3, resources: { type: "record", record_id: ids.picked, parent_key: "parents" }, add_ons: [] });
   await admin.commerce.bookingOffering.update({ tenant_id: tenantId, id: offeringId, expected_updated_at: 4, status: { type: "archived" } });
   await admin.commerce.bookingOffering.create({ tenant_id: tenantId, id: offeringId, ...fields, add_ons: undefined, status: { type: "draft" } });
   assert.deepEqual(calls.map((call) => [call.url.pathname, call.method, call.body]), [
     [`/v1/tenants/${tenantId}/booking-offerings`, "POST", { id: offeringId, ...fields, status: { type: "active" } }],
-    [`/v1/tenants/${tenantId}/booking-offerings/${offeringId}`, "PUT", { locations: elsewhere, hours: onlyHours, expected_updated_at: 2 }],
+    [`/v1/tenants/${tenantId}/booking-offerings/${offeringId}`, "PUT", { locations: elsewhere, hours: onlyHours, resource_demand: { type: "fixed", units: 1 }, expected_updated_at: 2 }],
     [`/v1/tenants/${tenantId}/booking-offerings/${offeringId}`, "PUT", { resources: { type: "record", record_id: ids.picked, parent_key: "parents" }, add_ons: [], expected_updated_at: 3 }],
     [`/v1/tenants/${tenantId}/booking-offerings/${offeringId}`, "PUT", { status: { type: "archived" }, expected_updated_at: 4 }],
     [`/v1/tenants/${tenantId}/booking-offerings`, "POST", { id: offeringId, ...fields, add_ons: [], status: { type: "draft" } }],
@@ -686,22 +687,22 @@ test("staff change a booking line through one update route and take an add-on of
     { type: "start", starts_at: 1_800_000_000_000 },
     { type: "branch", tenant_location_id: locationId },
     { type: "resource", booking_resource_id: resourceId },
-    { type: "add_on", booked_add_on_id: bookedAddOnId, starts_at: 1_800_003_600_000, booking_resource_id: resourceId },
-    { type: "add_add_on", add_on_id: addOnId, offering: { type: "any" }, resource: { type: "any" } },
+    { type: "add_on", booking_id: bookingId, starts_at: 1_800_003_600_000, booking_resource_id: resourceId },
+    { type: "add_add_on", booking_service_id: childServiceId, from: 0, offering: { type: "any" }, resource: { type: "any" } },
   ];
   for (const [index, update] of updates.entries()) {
     await admin.commerce.order.updateBookingItem({ ...target, expected_updated_at: index + 1, update, notify_user: index === 0 });
   }
   await assert.rejects(async () => admin.commerce.order.updateBookingItem({ ...target, expected_updated_at: 9, update: updates[0] }), TypeError);
-  await admin.commerce.order.takeOffBookingAddOn({ ...target, booked_add_on_id: bookedAddOnId, credit_id: creditId, expected_updated_at: 6 });
-  await assert.rejects(async () => admin.commerce.order.takeOffBookingAddOn({ ...target, booked_add_on_id: bookedAddOnId, credit_id: "take-off", expected_updated_at: 6 }), TypeError);
+  await admin.commerce.order.takeOffBookingAddOn({ ...target, booking_id: bookingId, reduction_id: creditId, expected_updated_at: 6 });
+  await assert.rejects(async () => admin.commerce.order.takeOffBookingAddOn({ ...target, booking_id: bookingId, reduction_id: "take-off", expected_updated_at: 6 }), TypeError);
   assert.deepEqual(calls.map((call) => [call.method, call.url.pathname, call.body]), [
     ...updates.map((update, index) => [
       "PATCH",
       `/v1/tenants/${tenantId}/orders/${ids.order}/booking-items/${lineId}`,
       { expected_updated_at: index + 1, update, notify_user: index === 0 },
     ]),
-    ["POST", `/v1/tenants/${tenantId}/orders/${ids.order}/booking-items/${lineId}/add-ons/${bookedAddOnId}/take-off`, { credit_id: creditId, expected_updated_at: 6 }],
+    ["POST", `/v1/tenants/${tenantId}/orders/${ids.order}/booking-items/${lineId}/add-ons/${bookingId}/take-off`, { reduction_id: creditId, expected_updated_at: 6 }],
   ]);
 });
 

@@ -106,7 +106,7 @@ export type FeatureType =
   | "booking_services"
   | "products"
   | "booking_resources"
-  | "subscription_roles"
+  | "subscription_access"
   | "media"
   | "team_seats"
   | "email_and_phone_rules"
@@ -149,8 +149,8 @@ export interface TenantUsageSummary {
 }
 
 export interface TenantPlan {
-  role_grant_id: string;
-  role_id: string;
+  grant_id: string;
+  access_id: string;
   end: When;
   features: PlanFeatures;
 }
@@ -160,8 +160,14 @@ export type CreateTenantOwner =
   | { type: "email"; email: string; language: string }
   | { type: "phone"; number: string; language: string };
 
+export interface InitialPlan {
+  offering_id: string;
+  plan_id: string;
+  sale?: { sales_channel_id: string; price_id: string };
+}
+
 export type CreateTenantType =
-  | { type: "standard"; network_tenant_id: string; owner: CreateTenantOwner; initial_plan_role_id?: string }
+  | { type: "standard"; network_tenant_id: string; owner: CreateTenantOwner; initial_plan?: InitialPlan }
   | { type: "standard_test"; standard_tenant_id: string };
 
 export interface CreateTenantMarketInput {
@@ -196,7 +202,7 @@ export interface CreateNetworkTenantResend {
   id: string;
   api_key: string;
   webhook_secret: string;
-  email_address_id: string;
+  sender_provider_id: string;
   from_address: string;
   from_name: string;
   sign_in_rule_id: string;

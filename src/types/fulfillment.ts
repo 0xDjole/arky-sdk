@@ -4,7 +4,7 @@ import type { CommerceParty, EmailContact, Money, PlaceOfSale, PostalAddress, So
 import type { FiscalJurisdiction } from "./market";
 import type { InventoryRequirement } from "./product";
 import type { OrderDeliveryTiming } from "./order";
-import type { MinimumScope } from "./roleGroup";
+import type { GrantUnit, MinimumScope } from "./accessOffering";
 
 export type RoutingCondition =
   | { type: "markets"; market_ids: string[] }
@@ -407,6 +407,7 @@ export type MinimumProgressMonthState =
   | {
       type: "available";
       scope: MinimumScope;
+      unit: GrantUnit;
       delivered_quantity: number;
       returned_quantity: number;
       current_quantity: number;
@@ -424,7 +425,7 @@ export interface MinimumProgressMonth {
   timezone: string;
   starts_at: EpochMilliseconds;
   ends_at: EpochMilliseconds;
-  role_grant_id: string | null;
+  grant_id: string | null;
   progress: MinimumProgressMonthState;
 }
 

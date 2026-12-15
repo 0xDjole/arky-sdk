@@ -47,7 +47,7 @@ test("Admin reads need no Market or Tenant context and invent none", async (cont
 });
 
 test("emails and webhook posts are both outgoing messages, found by type, and keep their public delivery states", async (context) => {
-  const email = { id: ids.payment, tenant_id: tenantId, type: { type: "order_created_resend_email", message_rule_id: ids.credit, email_address_id: ids.paymentOption, order_id: ids.order }, to: "buyer@example.test", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "waiting" }, created_at: 1, updated_at: 1 };
+  const email = { id: ids.payment, tenant_id: tenantId, type: { type: "order_created_resend_email", message_rule_id: ids.credit, sender_provider_id: ids.paymentOption, order_id: ids.order }, to: "buyer@example.test", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "waiting" }, created_at: 1, updated_at: 1 };
   const webhook = { id: ids.credit, tenant_id: tenantId, type: { type: "webhook", message_rule_id: ids.form, event_id: ids.submission, event_type: "order.created" }, to: "https://events.example.test/hook", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "webhook_acknowledged", at: 2 }, created_at: 1, updated_at: 2 };
   const responses = [{ items: [email], cursor: null }, email, { items: [webhook], cursor: null }];
   const calls = recordFetch(context, () => responses.shift());
@@ -242,7 +242,7 @@ test("Tenant create carries the app-picked id, its languages, first market and c
   const calls = recordFetch(context, () => tenant);
   const create = {
     id: tenantId,
-    type: { type: "standard", network_tenant_id: ids.network, owner: { type: "email", email: "owner@example.test", language: "bs" }, initial_plan_role_id: ids.plan },
+    type: { type: "standard", network_tenant_id: ids.network, owner: { type: "email", email: "owner@example.test", language: "bs" }, initial_plan: { offering_id: ids.accessOffering, plan_id: ids.plan } },
     key: "client-contract",
     timezone: "Europe/Sarajevo",
     languages: ["en", "bs"],
@@ -330,17 +330,17 @@ test("admin Order reads by user and cancels product units under the app's credit
   });
   const client = admin();
   await client.commerce.order.find({ tenant_id: tenantId, identity_id: ids.user });
-  const request = { tenant_id: otherTenantId, order_id: "order/one", line_item_id: "line/one", credit_id: ids.credit, expected_updated_at: 1789990000000, notify_user: false, units: [{ first_unit: 1, quantity: 2 }, { first_unit: 5, quantity: 1 }] };
+  const request = { tenant_id: otherTenantId, order_id: "order/one", line_item_id: "line/one", reduction_id: ids.credit, expected_updated_at: 1789990000000, notify_user: false, units: [{ first_unit: 1, quantity: 2 }, { first_unit: 5, quantity: 1 }] };
   await assert.rejects(client.commerce.order.cancelProductItem(request), (error) => error.statusCode === 503);
   assert.deepEqual(await client.commerce.order.cancelProductItem(request), { id: ids.order });
   assert.equal(calls.length, 3);
   assert.deepEqual(calls[1].body, calls[2].body);
   assert.deepEqual(calls.map((call) => [call.method, call.href, call.body]), [
     ["GET", `${baseUrl}/v1/tenants/${tenantId}/orders?identity_id=${ids.user}`, null],
-    ["POST", `${baseUrl}/v1/tenants/${otherTenantId}/orders/order%2Fone/product-items/line%2Fone/cancel`, { credit_id: ids.credit, expected_updated_at: 1789990000000, notify_user: false, units: request.units }],
-    ["POST", `${baseUrl}/v1/tenants/${otherTenantId}/orders/order%2Fone/product-items/line%2Fone/cancel`, { credit_id: ids.credit, expected_updated_at: 1789990000000, notify_user: false, units: request.units }],
+    ["POST", `${baseUrl}/v1/tenants/${otherTenantId}/orders/order%2Fone/product-items/line%2Fone/cancel`, { reduction_id: ids.credit, expected_updated_at: 1789990000000, notify_user: false, units: request.units }],
+    ["POST", `${baseUrl}/v1/tenants/${otherTenantId}/orders/order%2Fone/product-items/line%2Fone/cancel`, { reduction_id: ids.credit, expected_updated_at: 1789990000000, notify_user: false, units: request.units }],
   ]);
-  await assert.rejects(async () => client.commerce.order.cancelProductItem({ ...request, credit_id: "cancellation-command" }), TypeError);
+  await assert.rejects(async () => client.commerce.order.cancelProductItem({ ...request, reduction_id: "cancellation-command" }), TypeError);
   await assert.rejects(async () => client.commerce.order.cancelProductItem({ ...request, tenant_id: "tenant/one" }), TypeError);
   await assert.rejects(async () => client.commerce.order.cancelProductItem({ ...request, notify_user: undefined }), TypeError);
   assert.equal(calls.length, 3);
@@ -463,7 +463,7 @@ test("client money helpers preserve exact zero, need an explicit locale and reje
 test("SDK_VERSION equals the package version", async () => {
   const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   assert.equal(SDK_VERSION, packageJson.version);
-  assert.equal(SDK_VERSION, "0.29.3");
+  assert.equal(SDK_VERSION, "0.32.0");
 });
 
 test("recursive storefront declarations never degrade to any", async () => {

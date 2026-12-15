@@ -74,7 +74,7 @@ export const createInvoiceApi = (apiConfig: ApiConfig) => {
           reason: params.reason,
           buyer: params.buyer,
           memo: params.memo,
-          void_credit_ids: params.void_credit_ids,
+          void_reduction_ids: params.void_reduction_ids,
         },
         options,
       );
@@ -100,7 +100,7 @@ export const createInvoiceApi = (apiConfig: ApiConfig) => {
       requireId(params.id, "credit note");
       return apiConfig.httpClient.post<Invoice>(
         `${invoicePath(params.tenant_id, params.invoice_id)}/credit-notes`,
-        { id: params.id, order_credit_id: params.order_credit_id, number: params.number, document: params.document },
+        { id: params.id, order_reduction_id: params.order_reduction_id, number: params.number, document: params.document },
         options,
       );
     },

@@ -43,12 +43,24 @@ function copyAddOnResource(resource: CartBookingLineAddOnResource): CartBookingL
 
 export function copyBookingAddOns(addOns: readonly CartBookingLineAddOnInput[]): CartBookingLineAddOnInput[] {
   if (!Array.isArray(addOns)) throw new TypeError("A booking line names its add_ons as a list, empty when it has none");
-  return addOns.map((addOn) => ({
-    add_on_id: requireId(addOn.add_on_id, "booking add-on"),
-    resource: copyAddOnResource(addOn.resource),
-    ...(addOn.record_id !== undefined ? { record_id: addOn.record_id } : {}),
-    add_ons: copyBookingAddOns(addOn.add_ons),
-  }));
+  const seen = new Set<string>();
+  return addOns.map((addOn) => {
+    const booking_service_id = requireId(addOn.booking_service_id, "booking service");
+    if (!Number.isSafeInteger(addOn.from) || addOn.from < 0 || addOn.from % 60_000 !== 0) {
+      throw new TypeError("A booking service starts a whole number of minutes from its parent");
+    }
+    const occurrence = [booking_service_id, addOn.from].join("/");
+    if (seen.has(occurrence)) throw new TypeError("Select a booked service only once at a given start");
+    seen.add(occurrence);
+    return {
+      booking_service_id,
+      from: addOn.from,
+      ...(addOn.booking_offering_id != null ? { booking_offering_id: requireId(addOn.booking_offering_id, "booking offering") } : {}),
+      resource: copyAddOnResource(addOn.resource),
+      ...(addOn.record_id !== undefined ? { record_id: addOn.record_id } : {}),
+      add_ons: copyBookingAddOns(addOn.add_ons),
+    };
+  });
 }
 
 export function refusePerCallMarket(options?: RequestOptions): void {
@@ -102,8 +114,8 @@ export function copyBookingLineSession(session: BookingLineSession): BookingLine
   if (session.type === "none") return { type: "none" };
   return {
     type: "subscription_session",
-    role_grant_id: session.role_grant_id,
-    entitlement_id: session.entitlement_id,
+    grant_id: session.grant_id,
+    grant_item_id: session.grant_item_id,
   };
 }
 
@@ -127,13 +139,15 @@ export function clientCartSubscription(item: CartSubscriptionLineItemInput): Car
   requireId(item.id, "cart line");
   return {
     id: item.id,
-    role_group_id: item.role_group_id,
-    role_id: item.role_id,
+    offering_id: item.offering_id,
+    plan_id: requireId(item.plan_id, "access plan"),
+    access_id: item.access_id,
     target:
       item.target.type === "tenant"
         ? { type: "tenant", target_tenant_id: requireId(item.target.target_tenant_id, "target tenant") }
         : { type: "self_subject" },
     quantity: item.quantity,
+    ...(item.minimum_amount != null ? { minimum_amount: item.minimum_amount } : {}),
     choices: item.choices.map(({ entitlement_id, variant_id }) => ({ entitlement_id, variant_id })),
     start: item.start,
     price: copyPriceRef(item.price),

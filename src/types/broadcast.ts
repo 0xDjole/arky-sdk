@@ -3,8 +3,8 @@ import type { SortDirection } from "./common";
 import type { EmailContent, PhoneContent } from "./notification";
 
 export type BroadcastSubscriptionTarget =
-  | { type: "role_group"; role_group_id: string }
-  | { type: "role"; role_id: string };
+  | { type: "access_offering"; offering_id: string }
+  | { type: "access"; access_id: string };
 
 export type BroadcastCondition =
   | { type: "ordered_product"; product_id: string }
@@ -22,9 +22,9 @@ export type BroadcastAudience =
   | { type: "identities"; conditions: BroadcastCondition[] };
 
 export interface BroadcastEmail {
-  email_address_id: string;
+  sender_provider_id: string;
   from_name: string;
-  reply_to_address_id: string;
+  reply_to_provider_id: string;
   default_language: string;
   content: Record<string, EmailContent>;
 }
@@ -59,9 +59,9 @@ export interface Broadcast {
 export type BroadcastSummaryType =
   | {
       type: "email";
-      email_address_id: string;
+      sender_provider_id: string;
       from_name: string;
-      reply_to_address_id: string;
+      reply_to_provider_id: string;
       audience: BroadcastAudience;
       status: BroadcastStatus;
     }

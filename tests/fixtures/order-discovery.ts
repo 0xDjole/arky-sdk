@@ -42,7 +42,7 @@ const filters: FindOrdersParams = {
   sort_direction: "asc",
   cursor: null,
   limit: 1,
-  role_grant_ids: ["d397ff50-690b-4da7-9fb9-17740e535d69"],
+  grant_ids: ["d397ff50-690b-4da7-9fb9-17740e535d69"],
 };
 const buyerFilters: ClientFindOrdersParams = { tenant_id: filters.tenant_id, query: "ORD-2026", sort_field: "number" };
 
@@ -79,14 +79,14 @@ export type OrderDiscoveryContracts = [
   Assert<Equal<OrderItemStatusFilter, "pending" | "confirmed" | "cancelled">>,
   Assert<Equal<OrderBookingStatusFilter, "pending" | "confirmed" | "waiting" | "in_progress" | "attended" | "no_show" | "cancelled">>,
   Assert<Equal<NonNullable<FindOrdersParams["query"]>, string>>,
-  Assert<Equal<FindOrdersParams["role_grant_ids"], string[] | undefined>>,
+  Assert<Equal<FindOrdersParams["grant_ids"], string[] | undefined>>,
   Assert<Equal<FindOrdersParams["ids"], string[] | undefined>>,
   Assert<Equal<{ tenant_id: string; ids: string[]; query: string } extends FindOrdersParams ? true : false, false>>,
   Assert<Equal<{ tenant_id: string; ids: string[]; limit: number } extends FindOrdersParams ? true : false, false>>,
   Assert<Missing<ClientFindOrdersParams, "ids">>,
   Assert<Missing<ClientFindOrdersParams, "identity_id" | "subscription_id" | "package_member_id" | "package_member_ids">>,
   Assert<Missing<ClientFindOrdersParams, "sales_channel_id">>,
-  Assert<Equal<ClientFindOrdersParams["role_grant_ids"], string[] | undefined>>,
+  Assert<Equal<ClientFindOrdersParams["grant_ids"], string[] | undefined>>,
   Assert<Equal<NonNullable<Parameters<ClientOrders["find"]>[0]>, ClientFindOrdersParams>>,
 ];
 

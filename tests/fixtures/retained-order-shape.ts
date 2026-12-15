@@ -20,14 +20,14 @@ const billingAddress: PostalAddress = {
 
 const productMoney: LineMoney = {
   unit_price: 1000,
-  discounts: [{ promotion_id: "promotion", effect_id: "effect", amount: 100 }],
-  tax: { type: "own", tax_category_id: "standard", rule_id: "rule", treatment: { type: "zero_rated", reason: "synthetic fixture" } },
+  discounts: [{ promotion_id: "promotion", amount: 100 }],
+  tax: { type: "own", tax_category_id: "standard", tax_rule_id: "rule", treatment: { type: "zero_rated", reason: "synthetic fixture" } },
 };
 
 const bookingMoney: LineMoney = {
   unit_price: 2000,
   discounts: [],
-  tax: { type: "own", tax_category_id: "services", rule_id: "rule", treatment: { type: "not_taxable", reason: "synthetic fixture" } },
+  tax: { type: "own", tax_category_id: "services", tax_rule_id: "rule", treatment: { type: "not_taxable", reason: "synthetic fixture" } },
 };
 
 export const typedRetainedOrder: Order = {
@@ -72,6 +72,7 @@ export const typedRetainedOrder: Order = {
       },
       document_item: { type: "named", name: "Consultation credit", unit: "pcs" },
       status: { type: "confirmed" },
+      grant_draws: [],
       money_runs: [{ span: { first_unit: 0, quantity: 1 }, taxed_at: { type: "billing" }, money: productMoney }],
       created_at: placedAt,
       updated_at: placedAt,
@@ -82,6 +83,7 @@ export const typedRetainedOrder: Order = {
       id: "19f4bc18-4259-46b8-b5ef-3579d1dac971",
       booking_offering_id: "offering",
       booking_service_id: "service",
+      resource_demand: { type: "party" },
       booking_resource_id: "resource",
       tenant_location_id: "0d4f6a8c-2e1b-4c3d-9a5e-7f9b1d3c5e7a",
       identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
@@ -108,7 +110,35 @@ export const typedRetainedOrder: Order = {
     {
       type: "subscription",
       id: "6ef796c1-e503-4679-b0d7-79966c193ca2",
-      role_grant_id: "d397ff50-690b-4da7-9fb9-17740e535d69",
+      grant_id: "d397ff50-690b-4da7-9fb9-17740e535d69",
+      renewal_of_grant_id: null,
+      switch_adjustment: null,
+      applied_grant_id: "d397ff50-690b-4da7-9fb9-17740e535d69",
+      applied_at: placedAt,
+      accepted_terms: {
+        access_id: "7b2a6c90-1e45-4f80-9a12-3d5c7e9b0a12",
+        features: null,
+        billing: { type: "never" },
+        stay: { type: "any_time" },
+        fee_tax: { type: "none" },
+        schedule: { type: "never", effective_at: placedAt, timezone: "UTC" },
+        entitlements: [],
+        origin: {
+          type: "priced",
+          priced: {
+            plan_id: "90069008-1be0-42f5-9950-706606040321",
+            price: { type: "listed", price: { price_id: "3f8d1c52-6a9e-4b07-8c31-d5e2a7f90b64" } },
+            renewal: { type: "one_time_only" },
+            fresh_on_switch: false,
+            restart_commitment: false,
+            unit_price: 0,
+            quantity: 1,
+            deliveries: [],
+            billing_address: { type: "none" },
+            purchase_order: { type: "none" },
+          },
+        },
+      },
       terms_id: "terms",
       occurrence: { type: "start", starts_at: placedAt },
       fee: { type: "none" },
@@ -116,11 +146,11 @@ export const typedRetainedOrder: Order = {
       status: { type: "confirmed" },
       created_at: placedAt,
       updated_at: placedAt,
-      role_group_id: "e4c8a2f6-1b73-4d95-a0e7-5f2c9b6d3a18",
-      role_id: "7b2a6c90-1e45-4f80-9a12-3d5c7e9b0a12",
+      offering_id: "e4c8a2f6-1b73-4d95-a0e7-5f2c9b6d3a18",
+      access_id: "7b2a6c90-1e45-4f80-9a12-3d5c7e9b0a12",
       price_id: "3f8d1c52-6a9e-4b07-8c31-d5e2a7f90b64",
-      role_group: { id: "e4c8a2f6-1b73-4d95-a0e7-5f2c9b6d3a18", key: "plans", fields: [] },
-      role: { id: "7b2a6c90-1e45-4f80-9a12-3d5c7e9b0a12", key: "consultation-plan", fields: [] },
+      access_offering: { id: "e4c8a2f6-1b73-4d95-a0e7-5f2c9b6d3a18", key: "plans", fields: [] },
+      access: { id: "7b2a6c90-1e45-4f80-9a12-3d5c7e9b0a12", key: "consultation-plan", fields: [] },
     },
   ],
   delivery_groups: [],

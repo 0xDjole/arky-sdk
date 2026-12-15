@@ -111,7 +111,7 @@ test("an email address names its login, is deleted without a version and reports
 test("sent history lists summaries and reads one message with its rendered preview", async (context) => {
   const summary = {
     id: event,
-    type: { type: "member_sign_in_email", message_rule_id: provider, email_address_id: address },
+    type: { type: "member_sign_in_email", message_rule_id: provider, sender_provider_id: address },
     to: "owner@example.test",
     delivery_report: { type: "delivered", at: 3 },
     complained_at: null,
@@ -122,15 +122,15 @@ test("sent history lists summaries and reads one message with its rendered previ
     updated_at: 3,
   };
   const preview = { from_email: "orders@example.test", from_name: "Shop", reply_to_email: "help@example.test", rendered_language: "en", subject: "Order 42" };
-  const detail = { ...summary, type: { type: "event_email", message_rule_id: provider, email_address_id: address, event_id: "event" }, preview: { ...preview, html: "<p>Thanks</p>", text: "Thanks" } };
+  const detail = { ...summary, type: { type: "event_email", message_rule_id: provider, sender_provider_id: address, event_id: "event" }, preview: { ...preview, html: "<p>Thanks</p>", text: "Thanks" } };
   const calls = recordFetch(context, (call) => call.path.endsWith("/outgoing-messages") ? { items: [summary, { ...detail, preview }], cursor: null } : detail);
   const api = notification().outgoingMessage;
-  const page = await api.find({ tenant_id: tenant, type: "tenant_identity_roles_invite_email", limit: 2 });
+  const page = await api.find({ tenant_id: tenant, type: "tenant_identity_access_invite_email", limit: 2 });
   assert.equal(page.items[1].preview.subject, "Order 42");
   assert.equal("html" in page.items[1].preview, false);
   assert.deepEqual(await api.get({ tenant_id: tenant, id: event }), detail);
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
-    ["GET", `/v1/tenants/${tenant}/outgoing-messages`, { type: "tenant_identity_roles_invite_email", limit: "2" }],
+    ["GET", `/v1/tenants/${tenant}/outgoing-messages`, { type: "tenant_identity_access_invite_email", limit: "2" }],
     ["GET", `/v1/tenants/${tenant}/outgoing-messages/${event}`, {}],
   ]);
 });

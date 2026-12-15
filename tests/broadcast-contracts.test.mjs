@@ -7,14 +7,14 @@ import { apiUrl, errorResponse, idFactories, storefrontIdentity, recordFetch, Se
 const tenantId = "4f2a9c61-7e3b-4d85-a0c9-1b6e8d3f5a27";
 const broadcastId = "6e2b9d41-3c58-4a07-9f1e-2d7c5b0a8e63";
 const testId = "1a5c8e27-4b39-4d60-a2f7-9e3d0c6b5a18";
-const memberRoleGroupId = "2d8f4b16-9c37-4e05-a1b8-6f3d0c2e7a94";
-const audience = { type: "subscribers", include: [{ type: "role_group", role_group_id: memberRoleGroupId }], exclude: [], conditions: [{ type: "ordered_within", within: 30 }] };
+const memberOfferingId = "2d8f4b16-9c37-4e05-a1b8-6f3d0c2e7a94";
+const audience = { type: "subscribers", include: [{ type: "access_offering", offering_id: memberOfferingId }], exclude: [], conditions: [{ type: "ordered_within", within: 30 }] };
 const emailType = {
   type: "email",
   email: {
-    email_address_id: "4b6d8f0a-2e3a-4b7d-9f1c-3e5a7b9d1f2a",
+    sender_provider_id: "4b6d8f0a-2e3a-4b7d-9f1c-3e5a7b9d1f2a",
     from_name: "Shop News",
-    reply_to_address_id: "4b6d8f0a-2e3a-4b7d-9f1c-3e5a7b9d1f2a",
+    reply_to_provider_id: "4b6d8f0a-2e3a-4b7d-9f1c-3e5a7b9d1f2a",
     default_language: "en",
     content: {
       en: { subject: "Spring box", preheader: null, html: "<p>Hello {{user.email}}</p>", text: "Hello" },
@@ -61,8 +61,8 @@ test("an email broadcast carries its own sender, layout and wording per language
   ]);
   assert.deepEqual(calls[0].body.type.email, emailType.email);
   assert.equal("email_template_id" in calls[0].body.type.email, false);
-  for (const field of ["email_address_id", "from_name", "reply_to_address_id", "content"]) assert.equal(field in calls[0].body.type, false, field);
-  for (const removed of ["email", "audience", "sending_address_id", "content"]) assert.equal(removed in calls[0].body, false, removed);
+  for (const field of ["sender_provider_id", "from_name", "reply_to_provider_id", "content"]) assert.equal(field in calls[0].body.type, false, field);
+  for (const removed of ["email", "audience", "sender_provider_id", "content"]) assert.equal(removed in calls[0].body, false, removed);
 });
 
 test("a phone broadcast carries its wording per language and previews one language's phone wording", async (context) => {
@@ -129,15 +129,15 @@ test("an unsubscribe with a token the Server can't read comes back as its refusa
 });
 
 test("the broadcast list answers summary rows without the wording and reads up to 100 broadcasts by ids alone", async (context) => {
-  const { email_address_id, from_name, reply_to_address_id } = emailType.email;
-  const summary = { type: "email", email_address_id, from_name, reply_to_address_id, audience, status: { type: "sent", started_at: 1_700_000_000_000, recipient_count: 42 } };
+  const { sender_provider_id, from_name, reply_to_provider_id } = emailType.email;
+  const summary = { type: "email", sender_provider_id, from_name, reply_to_provider_id, audience, status: { type: "sent", started_at: 1_700_000_000_000, recipient_count: 42 } };
   const row = { id: broadcastId, tenant_id: tenantId, key: "spring", type: summary, created_at: 1, updated_at: 2 };
   const calls = recordFetch(context, () => ({ items: [row], cursor: null }));
   const page = await broadcasts().find({ tenant_id: tenantId, ids: [broadcastId, testId] });
   assert.deepEqual(page.items[0].type.status, { type: "sent", started_at: 1_700_000_000_000, recipient_count: 42 });
   assert.equal("content" in page.items[0].type, false);
   assert.equal("email" in page.items[0].type, false);
-  assert.equal(page.items[0].type.reply_to_address_id, emailType.email.reply_to_address_id);
+  assert.equal(page.items[0].type.reply_to_provider_id, emailType.email.reply_to_provider_id);
   await broadcasts().find({ tenant_id: tenantId, type: "phone", status: "draft", limit: 5 });
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", `/v1/tenants/${tenantId}/broadcasts`, { ids: JSON.stringify([broadcastId, testId]) }],

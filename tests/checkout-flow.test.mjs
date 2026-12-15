@@ -34,7 +34,7 @@ const offer = {
   shipping_method_id: ids.paymentOption,
   shipping_method_key: "courier",
   shipping_method_blocks: [],
-  rate_id: ids.otherPaymentOption,
+  shipping_rate_id: ids.otherPaymentOption,
   amount: 500,
   free_shipping_applied: false,
   delivery_estimate: { type: "none" },
@@ -145,7 +145,7 @@ async function readyCheckout(sessionStorage = visitorStorage(), openedContact = 
   state = await checkout.shipTo({ destination: { type: "delivery", address } });
   assert.equal(state.step, "shipping");
   assert.equal(state.cart.delivery_groups[0].id, factoryId(1));
-  state = await checkout.selectShipping({ delivery_group_id: factoryId(1), shipping_method_id: offer.shipping_method_id, rate_id: offer.rate_id });
+  state = await checkout.selectShipping({ delivery_group_id: factoryId(1), shipping_rate_id: offer.shipping_rate_id });
   assert.equal(state.step, "payment");
   assert.equal(state.payment_option_id, ids.paymentOption);
   return { arky, checkout };
@@ -175,7 +175,7 @@ test("the headless checkout walks details, shipping and payment, then places wit
   });
   assert.equal(state.placed.payment_method_id, null);
   assert.equal(state.placed.payment_method_setup, null);
-  await assert.rejects(checkout.selectShipping({ delivery_group_id: factoryId(9), shipping_method_id: offer.shipping_method_id, rate_id: offer.rate_id }), (error) => {
+  await assert.rejects(checkout.selectShipping({ delivery_group_id: factoryId(9), shipping_rate_id: offer.shipping_rate_id }), (error) => {
     assert.ok(error instanceof CheckoutFlowError);
     assert.equal(error.code, "not_ready");
     return true;
@@ -378,6 +378,7 @@ test("a taken booking slot, a price that can't hold its fixed fee or a subscript
     { type: "booking_unavailable", line_item_id: ids.line, code: "BOOKING.SLOT_TAKEN" },
     { type: "tax_unavailable", line_item_id: ids.line, code: "TAX.FIXED_ABOVE_PRICE" },
     { type: "subscription_minimum_conflict", line_item_id: ids.line },
+    { type: "purchase_limit", line_item_id: ids.line, code: "SUBSCRIPTION.PURCHASE_LIMIT_EXCEEDED" },
   ]) {
     checkout.cart.quote_result.set(quoteRecord({ ready: false, blockers: [blocker] }));
     assert.equal(checkout.state.get().step, "cart", blocker.type);
@@ -406,7 +407,7 @@ test("a switch line whose change Arky refuses, or a cart none of its payment opt
   checkout.setContact({ contact_email: ana });
   const refused = { type: "subscription_change_refused", line_item_id: ids.line, code: "SUBSCRIPTION.HIGHER_PRICE" };
   const unpayable = { type: "payment_unavailable", code: "CART.CARD_REQUIRED" };
-  const deliveryRequired = { type: "subscription_delivery_required", line_item_id: ids.line, entitlement_id: ids.role };
+  const deliveryRequired = { type: "subscription_delivery_required", line_item_id: ids.line, entitlement_id: ids.access };
   const shippingRequired = { type: "shipping_required", delivery_group_id: ids.otherCart };
   for (const blocker of [refused, unpayable]) {
     checkout.cart.quote_result.set(quoteRecord({ ready: false, blockers: [blocker] }));
@@ -423,7 +424,7 @@ test("a switch line whose change Arky refuses, or a cart none of its payment opt
 test("placing a subscription that a waiting subscription change holds is refused with its own code and keeps no checkout", async (context) => {
   browser(context);
   const code = "SUBSCRIPTION.CHANGE_SCHEDULED";
-  const calls = server(context, () => errorResponse(409, code, "A subscription change is already scheduled in this role group"));
+  const calls = server(context, () => errorResponse(409, code, "A subscription change is already scheduled in this access offering"));
   const { checkout } = await readyCheckout();
   await assert.rejects(checkout.place(), (error) => {
     assert.ok(error instanceof CheckoutFlowError);
@@ -549,7 +550,7 @@ test("opening the checkout names no contact: a billing email and a signed-in con
   assert.deepEqual(state.contact_name, { type: "none" });
   assert.equal(state.step, "details");
   state = await checkout.shipTo({ destination: { type: "delivery", address } });
-  state = await checkout.selectShipping({ delivery_group_id: factoryId(1), shipping_method_id: offer.shipping_method_id, rate_id: offer.rate_id });
+  state = await checkout.selectShipping({ delivery_group_id: factoryId(1), shipping_rate_id: offer.shipping_rate_id });
   assert.equal(state.quote.ready, true);
   assert.equal(state.contact_email, null);
   assert.equal(state.step, "details");
@@ -583,7 +584,7 @@ test("a signed-in checkout whose saved language the tenant dropped sends the pag
   const pageContact = { email: "user@example.test", language: "en" };
   checkout.setContact({ contact_email: pageContact });
   state = await checkout.shipTo({ destination: { type: "delivery", address } });
-  state = await checkout.selectShipping({ delivery_group_id: factoryId(1), shipping_method_id: offer.shipping_method_id, rate_id: offer.rate_id });
+  state = await checkout.selectShipping({ delivery_group_id: factoryId(1), shipping_rate_id: offer.shipping_rate_id });
   assert.equal(state.step, "payment");
   state = await checkout.place();
   assert.equal(state.step, "placed");
@@ -708,7 +709,7 @@ test("a line its place of sale can't supply or whose document Arky can't issue s
   const shippingRequired = { type: "shipping_required", delivery_group_id: ids.otherCart };
   for (const blocker of [
     { type: "document_unavailable", line_item_id: ids.line, code: "DOCUMENT.NO_ITEM" },
-    { type: "subscription_document_unavailable", line_item_id: ids.line, entitlement_id: ids.role, code: "DOCUMENT.RENTAL_UNSUPPORTED" },
+    { type: "subscription_document_unavailable", line_item_id: ids.line, entitlement_id: ids.access, code: "DOCUMENT.RENTAL_UNSUPPORTED" },
     { type: "place_of_sale_jurisdiction", line_item_id: ids.line },
   ]) {
     checkout.cart.quote_result.set(quoteRecord({ ready: false, blockers: [shippingRequired, blocker] }));

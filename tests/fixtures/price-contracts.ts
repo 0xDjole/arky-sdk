@@ -1,4 +1,5 @@
 import type {
+  CatalogLevel,
   Price,
   PriceChange,
   PriceComparison,
@@ -57,7 +58,10 @@ export type PriceContracts = [
   True<RequiredField<Price, "market_id">>,
   True<RequiredField<Price, "target">>,
   True<Same<Price["target"], PriceTarget>>,
-  True<Same<PriceTarget["type"], "product_variant" | "booking_offering" | "role">>,
+  True<Same<PriceTarget["type"], "product_variant" | "booking_offering" | "access_plan">>,
+  True<Same<keyof Extract<PriceTarget, { type: "access_plan" }>, "type" | "offering_id" | "plan_id" | "fee_tax">>,
+  True<Same<CatalogItem["level"], CatalogLevel>>,
+  True<Same<ClientPrice["level"], CatalogLevel>>,
   True<Same<Price["schedule"], Schedule>>,
   False<"package_id" | "package_item_id" | "min_quantity" | "max_quantity" | "currency" | "price_list_id" extends keyof Price ? true : false>,
   True<Same<Price["status"]["type"], "active" | "archived">>,

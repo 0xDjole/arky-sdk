@@ -1,8 +1,8 @@
 import type { Days, EpochMilliseconds } from "./time";
 import type { Field } from "./field";
 import type { EmailContact, OptionalAddress, PostalAddress, PostalAddressInput, SortDirection } from "./common";
-import type { PermissionAction, RolePermission } from "./permission";
-import type { CompanyGrantLocations, IdentityRolesStatus } from "./tenantRole";
+import type { PermissionAction, AccessRule } from "./permission";
+import type { CompanyGrantLocations, IdentityAccessStatus } from "./access";
 
 export type CompanyStatus =
   | { type: "active" }
@@ -144,25 +144,25 @@ export interface CompanyLocation {
   updated_at: EpochMilliseconds;
 }
 
-export interface CompanyIdentityRoles {
+export interface CompanyIdentityAccess {
   id: string;
   tenant_id: string;
   company_id: string;
-  role_ids: string[];
+  access_ids: string[];
   locations: CompanyGrantLocations;
-  status: IdentityRolesStatus;
+  status: IdentityAccessStatus;
   access: PermissionAction;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface ClientCompanyIdentityRoles {
+export interface ClientCompanyIdentityAccess {
   id: string;
   tenant_id: string;
   company_id: string;
-  role_ids: string[];
+  access_ids: string[];
   locations: CompanyGrantLocations;
-  status: IdentityRolesStatus;
+  status: IdentityAccessStatus;
   access: PermissionAction;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -175,7 +175,7 @@ export type ClientAccessCompany =
 export interface CompanyUserAccess {
   company: ClientAccessCompany;
   locations: CompanyGrantLocations;
-  permissions: RolePermission[];
+  rules: AccessRule[];
 }
 
 export interface CreateCompanyParams {
@@ -399,100 +399,100 @@ export interface ClientDeleteCompanyLocationParams {
   expected_updated_at: EpochMilliseconds;
 }
 
-export type CompanyIdentityRolesInvite =
+export type CompanyIdentityAccessInvite =
   | { type: "email"; email: string; language: string }
   | { type: "phone"; number: string; language: string }
   | { type: "key_by_email"; key: string; email: string; language: string }
   | { type: "key_by_phone"; key: string; number: string; language: string };
 
-export interface CreateCompanyIdentityRolesParams {
+export interface CreateCompanyIdentityAccessParams {
   tenant_id: string;
   id: string;
   company_id: string;
-  invite: CompanyIdentityRolesInvite;
-  role_ids: string[];
+  invite: CompanyIdentityAccessInvite;
+  access_ids: string[];
   locations: CompanyGrantLocations;
 }
 
-export interface GetCompanyIdentityRolesParams {
+export interface GetCompanyIdentityAccessParams {
   tenant_id: string;
   id: string;
 }
 
-export interface UpdateCompanyIdentityRolesParams {
+export interface UpdateCompanyIdentityAccessParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  role_ids: string[];
+  access_ids: string[];
   locations: CompanyGrantLocations;
   status?: { type: "active" } | { type: "disabled" };
 }
 
-export interface DeleteCompanyIdentityRolesParams {
+export interface DeleteCompanyIdentityAccessParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export type FindCompanyIdentityRolesBySearchParams = {
+export type FindCompanyIdentityAccessBySearchParams = {
   tenant_id: string;
   email?: never;
-  role_id?: string;
+  access_id?: string;
   limit?: number;
   cursor?: string | null;
 } & ({ company_id?: string; identity_id?: never } | { company_id?: never; identity_id?: string });
 
-export interface FindCompanyIdentityRolesByIdentityParams {
+export interface FindCompanyIdentityAccessByIdentityParams {
   tenant_id: string;
   company_id: string;
   identity_id: string;
   email?: never;
-  role_id?: never;
+  access_id?: never;
   limit?: never;
   cursor?: never;
 }
 
-export interface FindCompanyIdentityRolesByEmailParams {
+export interface FindCompanyIdentityAccessByEmailParams {
   tenant_id: string;
   company_id: string;
   email: string;
   identity_id?: never;
-  role_id?: never;
+  access_id?: never;
   limit?: never;
   cursor?: never;
 }
 
-export type FindCompanyIdentityRolesParams =
-  | FindCompanyIdentityRolesBySearchParams
-  | FindCompanyIdentityRolesByIdentityParams
-  | FindCompanyIdentityRolesByEmailParams;
+export type FindCompanyIdentityAccessParams =
+  | FindCompanyIdentityAccessBySearchParams
+  | FindCompanyIdentityAccessByIdentityParams
+  | FindCompanyIdentityAccessByEmailParams;
 
-export interface ClientFindCompanyIdentityRolesParams {
+export interface ClientFindCompanyIdentityAccessParams {
   tenant_id: string;
   company_id?: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface ClientCreateCompanyIdentityRolesParams {
+export interface ClientCreateCompanyIdentityAccessParams {
   tenant_id: string;
   id: string;
   company_id: string;
-  invite: CompanyIdentityRolesInvite;
-  role_ids: string[];
+  invite: CompanyIdentityAccessInvite;
+  access_ids: string[];
   locations: CompanyGrantLocations;
 }
 
-export interface ClientUpdateCompanyIdentityRolesParams {
+export interface ClientUpdateCompanyIdentityAccessParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  role_ids: string[];
+  access_ids: string[];
   locations: CompanyGrantLocations;
   status?: { type: "active" } | { type: "disabled" };
 }
 
-export interface ClientDeleteCompanyIdentityRolesParams {
+export interface ClientDeleteCompanyIdentityAccessParams {
   tenant_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
@@ -504,7 +504,7 @@ export interface ClientResendCompanyInviteParams {
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface ClientFindCompanyAssignableRolesParams {
+export interface ClientFindCompanyAssignableAccessParams {
   tenant_id: string;
   id: string;
   limit?: number;

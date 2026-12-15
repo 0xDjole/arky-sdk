@@ -29,7 +29,7 @@ const adminSurface = {
   carrier: ["onSignedInChanged"],
   "carrier.credentials": ["getTokens", "refresh"],
   companies: ["create", "delete", "find", "get", "reviewTaxRegistration", "setPurchasing", "setTax", "submitTaxRegistration", "update"],
-  "companies.identityRoles": ["create", "delete", "find", "get", "resendInvite", "update"],
+  "companies.identityAccess": ["create", "delete", "find", "get", "resendInvite", "update"],
   "companies.location": ["create", "delete", "find", "get", "reviewTaxRegistration", "setFulfillment", "setPurchasing", "setTax", "submitTaxRegistration", "update"],
   "content.collection": ["create", "delete", "find", "findRecords", "get", "getByKey", "getCleanup", "update"],
   "content.record": ["create", "delete", "fileLink", "find", "get", "getByKey", "import", "print", "update"],
@@ -48,7 +48,7 @@ const adminSurface = {
   "commerce.inventoryUnit": ["allocate", "correctSerial", "find", "get", "makeAvailable", "move", "receive", "setAside", "unassign", "writeOff"],
   "commerce.minimumProgress": ["get"],
   "commerce.order": ["answerBookingItem", "cancel", "cancelBookingItem", "cancelBookingSeries", "cancelProductItem", "correctDeliveryAddress", "find", "findBookingItems", "findBookingReminders", "findFinancialSummaries", "findPayments", "findProducts", "get", "getFinancialSummary", "getPayment", "rescheduleBookingItem", "rescheduleBookingSeries", "resendReceipt", "resizeBookingItem", "resumePayment", "revokeAccess", "stepBookingItem", "takeOffBookingAddOn", "update", "updateBookingItem"],
-  "commerce.order.credit": ["create", "find", "get", "void"],
+  "commerce.order.reduction": ["create", "find", "get", "void"],
   "commerce.order.fiscalReceipt": ["copy", "correct", "deliver", "find", "get", "issue", "settle"],
   "commerce.order.invoice": ["attachOutside", "createOutsideCreditNote", "deleteOutsideCreditNote", "detachOutside", "find", "findUnissued", "get", "issue", "reissue"],
   "commerce.payment": ["allocateRefund", "cancelRefund", "createRefund", "find", "get", "record", "recordMadeRefund", "recordRefundReceipt", "resolveCharge", "resolveHold", "resolveRefund", "void"],
@@ -59,8 +59,8 @@ const adminSurface = {
   "commerce.promotion": ["create", "delete", "find", "get", "getByKey", "update"],
   "commerce.promotionCode": ["create", "createBatch", "delete", "find", "get", "getByCode", "update"],
   "commerce.rental": ["execute", "find", "get"],
-  "commerce.return": ["create", "credit", "execute", "find", "findRentalOptions", "get", "getDestinationOptions", "getInspectionUnit", "getOrderOptions"],
-  "commerce.subscription": ["assign", "cancel", "changeTerms", "find", "findHistory", "findOrders", "get", "pause", "resume", "reviewSwitch", "reviewTerms", "revoke", "scheduleEnd", "selectPaymentMethod", "skipNext", "switch", "withdrawTerms"],
+  "commerce.return": ["create", "execute", "find", "findRentalOptions", "get", "getDestinationOptions", "getInspectionUnit", "getOrderOptions", "reduction"],
+  "commerce.subscription": ["assign", "cancel", "changeTerms", "find", "findHistory", "findOrders", "get", "pause", "resume", "reviewCancellation", "reviewSwitch", "reviewTerms", "revoke", "scheduleEnd", "selectPaymentMethod", "skipNext", "switch", "withdrawTerms"],
   experiments: ["complete", "create", "delete", "find", "get", "getResults", "pause", "resume", "start", "update"],
   identities: ["addChannel", "block", "create", "erase", "export", "find", "findSessions", "get", "getFile", "import", "merge", "previewImport", "removeChannel", "revokeAllSessions", "revokeSession", "startRecovery", "unblock", "update", "verifyRecovery"],
   "identities.suppression": ["blockEmail", "blockPhone", "find", "get", "recordResubscribe", "recordUnsubscribe", "releasePhone", "unblockEmail"],
@@ -90,27 +90,27 @@ const adminSurface = {
   "support.viberPost": ["find", "resolve"],
   "support.whatsAppPost": ["find", "resolve"],
   tenant: ["archive", "create", "find", "get", "getVerificationActivity", "requestDeletion", "resume", "setStandardTenantRecords", "suspend", "update", "wipe"],
-  "tenant.agentIdentityRoles": ["create", "delete", "find", "get", "update"],
+  "tenant.agentIdentityAccess": ["create", "delete", "find", "get", "update"],
   "tenant.auditLog": ["find"],
   "tenant.country": ["find", "get"],
-  "tenant.defaultRoleGrant": ["create", "delete", "find", "get", "update"],
+  "tenant.defaultAccessGrant": ["create", "delete", "find", "get", "update"],
   "tenant.delegates": ["acceptInvite", "createIdentity", "delete", "find", "findInvites", "get", "handoverChannel", "invite", "resendInvite", "setStatus", "verifyHandoverChannel"],
   "tenant.domains": ["activate", "add", "remove", "setSubdomains", "verify"],
   "tenant.fiscalDevice": ["archive", "create", "find", "get", "release", "rename"],
   "tenant.fiscalDevice.token": ["create", "find", "revoke"],
-  "tenant.identityRoles": ["acceptInvite", "changeStatus", "delete", "find", "findDirectory", "findOwn", "findSessions", "getOwn", "invite", "resendInvite", "revokeSession", "updateRoles"],
+  "tenant.identityAccess": ["acceptInvite", "changeStatus", "delete", "find", "findDirectory", "findOwn", "findSessions", "getOwn", "invite", "resendInvite", "revokeSession", "updateAccess"],
   "tenant.invoiceNumbers": ["confirm", "find"],
   "tenant.invoicing": ["set"],
   "tenant.location": ["create", "delete", "find", "get", "getByKey", "setFiscal", "update"],
   "tenant.market": ["create", "delete", "find", "get", "getByKey", "update"],
-  "tenant.parentRole": ["find"],
+  "tenant.parentAccess": ["find"],
   "tenant.paymentOption": ["create", "createArkyMonri", "createArkyStripe", "createMonri", "createStripe", "find", "get", "getByKey", "update"],
   "tenant.phoneNumber": ["create", "delete", "find", "get", "setUpAgain"],
   "tenant.plan": ["get"],
   "tenant.provider": ["checkResendSetup", "checkStripeSetup", "connectAnthropic", "connectArkyAnthropic", "connectArkyCroatiaCis", "connectArkyDeepSeek", "connectArkyElevenLabs", "connectArkyInstagram", "connectArkyMonri", "connectArkyOfsCloud", "connectArkyOpenAi", "connectArkyPush", "connectArkyResend", "connectArkyStripe", "connectArkyTurnstile", "connectArkyTwilio", "connectArkyViber", "connectArkyWhatsApp", "connectCroatiaCis", "connectDeepSeek", "connectElevenLabs", "connectInstagram", "connectMonri", "connectOfsCloud", "connectOpenAi", "connectPush", "connectResend", "connectSmsName", "connectSmsNumber", "connectStripe", "connectTurnstile", "connectTwilio", "connectViber", "connectWhatsApp", "delete", "find", "findLogins", "findParentLogins", "findResendDomains", "get", "refreshStripe", "replaceAnthropicKey", "replaceCroatiaCisCertificate", "replaceDeepSeekKey", "replaceInstagramKeys", "replaceMonriMerchantKey", "replaceOpenAiKey", "replacePushKeys", "replaceResendKey", "replaceStripeKeys", "replaceTurnstileKey", "replaceTwilioAuthToken", "replaceViberKeys", "replaceWhatsAppKeys", "saveStripeWebhookSecret", "setResendStandardAddresses", "setStatus", "setUpElevenLabsAgain"],
-  "tenant.role": ["create", "delete", "find", "get", "update"],
-  "tenant.roleGrant": ["createCompanyDirect", "createIdentityDirect", "deleteCompanyDirect", "deleteIdentityDirect", "findCompanyDirect", "findIdentityDirect", "getCompanyDirect", "getIdentityDirect", "updateCompanyDirect", "updateIdentityDirect"],
-  "tenant.roleGroup": ["create", "delete", "find", "get", "getByKey", "update"],
+  "tenant.access": ["create", "delete", "find", "get", "update"],
+  "tenant.accessGrant": ["createCompanyDirect", "createIdentityDirect", "deleteCompanyDirect", "deleteIdentityDirect", "findCompanyDirect", "findIdentityDirect", "getCompanyDirect", "getIdentityDirect", "updateCompanyDirect", "updateIdentityDirect"],
+  "tenant.accessOffering": ["create", "createPlan", "delete", "find", "findPlans", "get", "getByKey", "getPlan", "pauseMigration", "previewMigration", "resumeMigration", "startMigration", "stopMigration", "update", "updatePlan"],
   "tenant.salesChannel": ["create", "delete", "find", "get", "getByKey", "update"],
   "tenant.seller": ["create", "delete", "get", "update"],
   "tenant.shippingMethod": ["create", "delete", "find", "get", "getByKey", "update"],
@@ -190,7 +190,7 @@ test("deleted features and tenant switching are absent from the Admin client", (
   for (const removed of ["channel", "ai", "desk", "assistant"]) assert.equal(removed in client.support, false, removed);
   assert.equal("category" in client.content, false);
   for (const removed of ["network", "delegates"]) assert.equal(removed in client, false, removed);
-  for (const removed of ["subscription", "open", "networkCategory", "networkRole"]) assert.equal(removed in client.tenant, false, removed);
+  for (const removed of ["subscription", "open", "networkCategory", "networkAccess"]) assert.equal(removed in client.tenant, false, removed);
   assert.equal("digitalAsset" in client.commerce, false);
   assert.equal("requestEmailProof" in client.auth, false);
   for (const removed of ["networkProviderEvent", "resendEvent", "stripeBillingEvent", "tenantPlanCharge", "admin"]) assert.equal(removed in client.platform, false, removed);
@@ -209,10 +209,10 @@ test("broadcasts are created under the app-picked id, scheduled, sent and tested
   const testId = "1a5c8e27-4b39-4d60-a2f7-9e3d0c6b5a18";
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? { deleted: true } : call.path.endsWith("/broadcasts") && call.method === "GET" ? { items: [], cursor: null } : { id: broadcastId });
   const api = admin().broadcast;
-  const audience = { type: "subscribers", include: [{ type: "role_group", role_group_id: "roleGroup" }], exclude: [], conditions: [] };
-  const offeringAudience = { type: "subscribers", include: [{ type: "role", role_id: "role" }], exclude: [{ type: "role_group", role_group_id: "roleGroup" }], conditions: [{ type: "ordered_within", days: 30 }] };
+  const audience = { type: "subscribers", include: [{ type: "access_offering", offering_id: "accessOffering" }], exclude: [], conditions: [] };
+  const offeringAudience = { type: "subscribers", include: [{ type: "access", access_id: "access" }], exclude: [{ type: "access_offering", offering_id: "accessOffering" }], conditions: [{ type: "ordered_within", days: 30 }] };
   const content = { en: { subject: "Spring", preheader: null, html: "<p>Spring</p>", text: "Spring" } };
-  const emailType = { type: "email", email: { email_address_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", from_name: "Shop", reply_to_address_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", default_language: "en", content }, audience };
+  const emailType = { type: "email", email: { sender_provider_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", from_name: "Shop", reply_to_provider_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", default_language: "en", content }, audience };
   const otherType = { ...emailType, email: { ...emailType.email, from_name: "Shop team" }, audience: offeringAudience };
   await api.find({ tenant_id: TENANT_ID, query: "spring", status: "draft", limit: 5 });
   await api.create({ tenant_id: TENANT_ID, id: broadcastId, key: "spring", type: emailType });

@@ -3,19 +3,19 @@ import type { Currency, Money, Schedule, SortDirection, TaxMode } from "./common
 import type { RecordQuery } from "./content";
 import type { FieldQuery } from "./field";
 import type { DocumentItem } from "./invoice";
-import type { CatalogLevel, CatalogTargets } from "./roleGroup";
+import type { CatalogLevel, CatalogTargets } from "./accessOffering";
 import type {
   RecurringCadence,
   SubscriptionStay,
-} from "./roleGroup";
+} from "./accessOffering";
 
-export type { BillingInterval, RecurringCadence, SubscriptionStay, StayEnd } from "./roleGroup";
+export type { BillingInterval, RecurringCadence, SubscriptionStay, StayEnd } from "./accessOffering";
 
 export type PriceStatus = { type: "active" } | { type: "archived" };
 
 export type PriceStatusName = PriceStatus["type"];
 
-export type RoleBilling = { type: "never" } | { type: "every"; cadence: RecurringCadence };
+export type AccessBilling = { type: "never" } | { type: "every"; cadence: RecurringCadence };
 
 export type SubscriptionFeeTax =
   | { type: "none" }
@@ -25,11 +25,9 @@ export type PriceTarget =
   | { type: "product_variant"; product_id: string; variant_id: string }
   | { type: "booking_offering"; booking_service_id: string; offering_id: string }
   | {
-      type: "role";
-      role_group_id: string;
-      role_id: string;
-      billing: RoleBilling;
-      stay: SubscriptionStay;
+      type: "access_plan";
+      offering_id: string;
+      plan_id: string;
       fee_tax: SubscriptionFeeTax;
     };
 
@@ -68,6 +66,7 @@ export type AcceptedPrice =
   | { type: "offer"; price: PriceRef };
 
 export interface ClientPrice {
+  level: CatalogLevel;
   tier: string;
   price_id: string;
   tax_mode: TaxMode;
@@ -79,7 +78,7 @@ export interface ClientPrice {
 export type PriceParentFilter =
   | { type: "product"; product_id: string }
   | { type: "booking_service"; booking_service_id: string }
-  | { type: "role_group"; role_group_id: string };
+  | { type: "access_offering"; offering_id: string };
 
 export interface FindPricesParams {
   tenant_id: string;
@@ -166,8 +165,8 @@ export type CatalogItemType = CatalogItemRef["type"];
 export type CatalogPriceBasis =
   | { type: "product_unit" }
   | { type: "booking_offering" }
-  | { type: "role_one_time" }
-  | { type: "role_every"; cadence: RecurringCadence };
+  | { type: "access_one_time" }
+  | { type: "access_every"; cadence: RecurringCadence };
 
 export interface CatalogPriceSummary {
   basis: CatalogPriceBasis;
@@ -195,6 +194,7 @@ export interface CatalogItemsSelection {
 }
 
 export interface CatalogItem {
+  level: CatalogLevel;
   id: string;
   tenant_id: string;
   market_id: string;

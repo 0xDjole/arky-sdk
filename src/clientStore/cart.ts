@@ -111,8 +111,10 @@ function subscriptionStartInput(start: ClientSubscriptionStart): SubscriptionSta
 }
 
 function addOnInputs(addOns: readonly CartBookingLineAddOn[]): CartBookingLineAddOnInput[] {
-  return addOns.map((addOn) => ({
-    add_on_id: addOn.add_on_id,
+  return addOns.filter((addOn) => addOn.selected).map((addOn) => ({
+    booking_service_id: addOn.booking_service_id,
+    from: addOn.from,
+    booking_offering_id: addOn.booking_offering_id,
     resource: addOn.resource.type === "resource" ? { type: "resource", booking_resource_id: addOn.resource.booking_resource_id } : { type: "any" },
     record_id: addOn.record_id,
     add_ons: addOnInputs(addOn.add_ons),
@@ -156,10 +158,12 @@ function cartLineInput(line: ClientCartLineItem): CartLineItemInput {
       return {
         type: "subscription",
         id: line.id,
-        role_group_id: line.role_group_id,
-        role_id: line.role_id,
+        offering_id: line.offering_id,
+        plan_id: line.plan_id,
+        access_id: line.access_id,
         target: line.target,
         quantity: line.quantity,
+        ...(line.minimum_amount != null ? { minimum_amount: line.minimum_amount } : {}),
         choices: line.choices.map(({ entitlement_id, variant_id }) => ({ entitlement_id, variant_id })),
         start: subscriptionStartInput(line.start),
         deliveries: line.deliveries,

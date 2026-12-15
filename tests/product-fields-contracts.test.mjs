@@ -31,7 +31,19 @@ test("a product import sends up to a thousand app-picked rows in one call and an
   const other = "8e3b1f52-6c94-4d07-a2e8-5b1d9c7f3a46";
   const rows = [
     { id: product, key: "classic", slugs: { en: "classic" }, fields: [], records: [], status: { type: "draft" } },
-    { id: other, key: "seasonal" },
+    {
+      id: other, key: "seasonal", collection_id: null,
+      prices: [{
+        tier: "retail", market_id: "05d89014-66bc-483b-8f1c-213c4dfa6ea4",
+        prices: [{
+          variant_id: variant,
+          price: {
+            id: "8563594b-b589-4774-9666-72d225c2eb22", amount: 250, compare_at: { type: "none" },
+            changes: [], schedule: { type: "always" }, status: { type: "active" },
+          },
+        }],
+      }],
+    },
   ];
   const result = {
     rows_total: 2,
@@ -52,11 +64,11 @@ test("a product import sends up to a thousand app-picked rows in one call and an
 });
 
 test("staff read product variants by ids in one request, and a physical variant's measure sits in its fulfillment", async (context) => {
-  const physical = { type: "physical", shipping_profile_id: "1b3d5f7a-9c2e-4a6b-8d0f-2e4a6c8e0b1d", inventory_requirements: [{ inventory_item_id: "5a8d2f61-3b7e-4c09-9f14-6d2b8e0a4c73", quantity: 1 }], backorder: { type: "disallow" }, measure: { type: "counts", amount: 250 } };
+  const physical = { type: "physical", shipping_profile_id: "1b3d5f7a-9c2e-4a6b-8d0f-2e4a6c8e0b1d", inventory_requirements: [{ inventory_item_id: "5a8d2f61-3b7e-4c09-9f14-6d2b8e0a4c73", quantity: 1 }], backorder: { type: "disallow" }, measure: { type: "counts", amount: 250, unit: { type: "gram" } } };
   const calls = recordFetch(context, (call) => (call.method === "GET" ? { items: [{ id: variant, fulfillment: physical }], cursor: null } : { id: variant }));
   const api = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce;
   const page = await api.productVariant.find({ tenant_id: tenant, ids: [variant] });
-  assert.deepEqual(page.items[0].fulfillment.measure, { type: "counts", amount: 250 });
+  assert.deepEqual(page.items[0].fulfillment.measure, { type: "counts", amount: 250, unit: { type: "gram" } });
   const create = { id: variant, product_id: product, sku: null, position: 0, barcode: null, fields: [], fulfillment: physical, tax_category_id: taxCategory };
   await api.productVariant.create({ tenant_id: tenant, ...create });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [

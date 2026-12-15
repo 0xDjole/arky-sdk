@@ -231,7 +231,7 @@ async function submit(
     throw cartCheckoutPresentationChanged(error);
   }
   if (isRecord(result) && result.type === "already_subscribed") {
-    if (!isCanonicalId(result.role_grant_id)) {
+    if (!isCanonicalId(result.grant_id)) {
       throw new DurableRequestError("answer_mismatch", "Cart checkout did not name the subscription the buyer already holds");
     }
     return { result, success };

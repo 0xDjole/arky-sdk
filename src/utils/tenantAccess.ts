@@ -1,8 +1,8 @@
-import type { RolePermission, RolePermissionTypeName } from "../types/permission";
+import type { AccessRule, AccessRuleTypeName } from "../types/permission";
 import type { PermissionTenantLocationFilter } from "../types/permissionFilter";
-import type { TenantAccess, TenantAccessLocations } from "../types/tenantRole";
+import type { TenantAccess, TenantAccessLocations } from "../types/access";
 
-const notHeldByAdmin: readonly RolePermissionTypeName[] = [
+const notHeldByAdmin: readonly AccessRuleTypeName[] = [
   "network_tenants",
   "create_tenant",
   "create_identity",
@@ -11,20 +11,22 @@ const notHeldByAdmin: readonly RolePermissionTypeName[] = [
   "get_product",
   "rent_product",
   "booking_sessions",
+  "product_allowance",
+  "purchase_limit",
   "purchase_minimum",
   "tenant_features",
   "receive_bookings",
   "identities_deny",
   "parent_identities",
   "identity_recovery",
-  "parent_role_grants",
+  "parent_access_grants",
   "parent_delegates",
   "start_conversations",
   "calls",
   "company_admin",
   "company_profile",
   "company_addresses",
-  "company_role_grants",
+  "company_access_grants",
   "company_payment_methods",
   "company_place_orders",
   "company_join_subscriptions",
@@ -34,20 +36,20 @@ const notHeldByAdmin: readonly RolePermissionTypeName[] = [
   "company_bookings",
 ];
 
-function heldPermissions(access: TenantAccess): RolePermission[] {
-  return access.roles.flatMap((role) => role.permissions);
+function heldPermissions(access: TenantAccess): AccessRule[] {
+  return access.access_definitions.flatMap((entry) => entry.rules);
 }
 
-function isAreaWide(permission: RolePermission): boolean {
+function isAreaWide(permission: AccessRule): boolean {
   if (permission.type === "identities_deny") return false;
   return !("filters" in permission) || permission.filters.length === 0;
 }
 
-function writes(permission: RolePermission): boolean {
+function writes(permission: AccessRule): boolean {
   return !("action" in permission) || permission.action === "write";
 }
 
-function heldByAdmin(access: TenantAccess, type: RolePermissionTypeName): boolean {
+function heldByAdmin(access: TenantAccess, type: AccessRuleTypeName): boolean {
   return !notHeldByAdmin.includes(type) && tenantAccessIsAdmin(access);
 }
 
@@ -77,14 +79,14 @@ export function tenantAccessIsAdmin(access: TenantAccess | null | undefined): bo
   return access.owner || heldPermissions(access).some((permission) => permission.type === "admin");
 }
 
-export function tenantAccessHolds(access: TenantAccess | null | undefined, type: RolePermissionTypeName): boolean {
+export function tenantAccessHolds(access: TenantAccess | null | undefined, type: AccessRuleTypeName): boolean {
   if (!access) return false;
   return heldByAdmin(access, type) || heldPermissions(access).some((permission) => permission.type === type);
 }
 
 export function tenantAccessReads(
   access: TenantAccess | null | undefined,
-  type: Exclude<RolePermissionTypeName, "identities_deny">,
+  type: Exclude<AccessRuleTypeName, "identities_deny">,
 ): boolean {
   if (!access) return false;
   return (
@@ -95,7 +97,7 @@ export function tenantAccessReads(
 
 export function tenantAccessPermits(
   access: TenantAccess | null | undefined,
-  type: Exclude<RolePermissionTypeName, "identities_deny">,
+  type: Exclude<AccessRuleTypeName, "identities_deny">,
 ): boolean {
   if (!access) return false;
   return (

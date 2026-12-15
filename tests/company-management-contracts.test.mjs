@@ -48,11 +48,11 @@ const definitions = [
     deletion: "deleting",
   },
   {
-    path: ["companies", "identityRoles"],
-    route: "company-identity-roles",
-    create: { company_id: selectedTenantId, invite: { type: "key_by_phone", key: "buyer-7", number: "+38761222333", language: "en" }, role_ids: [otherId], locations: { type: "all" } },
-    update: { role_ids: [selectedTenantId, otherId], locations: { type: "ids", company_location_ids: [otherId] }, status: { type: "disabled" } },
-    query: { company_id: selectedTenantId, identity_id: otherId, role_id: otherId },
+    path: ["companies", "identityAccess"],
+    route: "company-identity-access",
+    create: { company_id: selectedTenantId, invite: { type: "key_by_phone", key: "buyer-7", number: "+38761222333", language: "en" }, access_ids: [otherId], locations: { type: "all" } },
+    update: { access_ids: [selectedTenantId, otherId], locations: { type: "ids", company_location_ids: [otherId] }, status: { type: "disabled" } },
+    query: { company_id: selectedTenantId, identity_id: otherId, access_id: otherId },
     deletion: "deleted",
   },
   {
@@ -69,17 +69,17 @@ const definitions = [
     deletion: "deleted",
   },
   {
-    path: ["tenant", "roleGroup"],
-    route: "role-groups",
-    create: { key: "wholesale", fields: [], type: { type: "subscription", conditions: [], renewal: { type: "one_time_only" }, switches: { type: "enabled" }, status: { type: "active" } } },
-    update: { key: "wholesale", fields: detailBlocks, type: { type: "subscription", conditions: [], renewal: { type: "recurring", interval: { type: "months", count: 1 } }, switches: { type: "enabled" }, status: { type: "archived" } } },
+    path: ["tenant", "accessOffering"],
+    route: "access-offerings",
+    create: { key: "wholesale", fields: [], ownership: "exclusive", conditions: [], status: { type: "active" } },
+    update: { key: "wholesale", fields: detailBlocks, ownership: "multiple", conditions: [], status: { type: "archived" } },
     query: {},
     deletion: "deleted",
   },
   {
     path: ["commerce", "price"],
     route: "prices",
-    create: { tier: "wholesale", market_id: otherId, target: { type: "role", role_group_id: otherId, role_id: selectedTenantId, billing: { type: "never" }, stay: { type: "any_time" }, fee_tax: { type: "none" } }, amount: 1500, compare_at: { type: "none" }, changes: [], schedule: { type: "always" }, status: { type: "active" }, position: 0 },
+    create: { tier: "wholesale", market_id: otherId, target: { type: "access_plan", offering_id: otherId, plan_id: selectedTenantId, fee_tax: { type: "none" } }, amount: 1500, compare_at: { type: "none" }, changes: [], schedule: { type: "always" }, status: { type: "active" }, position: 0 },
     update: { amount: 1800, compare_at: { type: "none" }, changes: [], schedule: { type: "always" }, status: { type: "archived" }, position: 1 },
     query: { tier: "wholesale", market_id: otherId },
     deletion: "deleted",
@@ -99,24 +99,24 @@ const getApi = (client, path) => path.reduce((owner, key) => owner[key], client)
 const createAdminClient = () => createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 const response = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-test("a company membership names the company's roles for an invited contact and survives exact reads", async (context) => {
-  const role_ids = [otherId, id];
+test("a company membership names the company's access_definitions for an invited contact and survives exact reads", async (context) => {
+  const access_ids = [otherId, id];
   const invite = { type: "email", email: "buyer@example.test", language: "bs" };
-  const record = { id, tenant_id: tenantId, company_id: selectedTenantId, role_ids, status: { type: "invited_email", email: invite.email, language: invite.language }, created_at: now, updated_at: now };
+  const record = { id, tenant_id: tenantId, company_id: selectedTenantId, access_ids, status: { type: "invited_email", email: invite.email, language: invite.language }, created_at: now, updated_at: now };
   const calls = [];
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ path: new URL(url).pathname, body: init.body ? JSON.parse(init.body) : null });
     return response(record);
   });
-  const api = createAdminClient().companies.identityRoles;
-  assert.deepEqual(await api.create({ tenant_id: tenantId, id, company_id: selectedTenantId, invite, role_ids }), record);
-  assert.deepEqual(calls[0].body, { id, company_id: selectedTenantId, invite, role_ids });
+  const api = createAdminClient().companies.identityAccess;
+  assert.deepEqual(await api.create({ tenant_id: tenantId, id, company_id: selectedTenantId, invite, access_ids }), record);
+  assert.deepEqual(calls[0].body, { id, company_id: selectedTenantId, invite, access_ids });
   for (const removed of ["grants", "scope", "locations", "email", "language", "identity_id"]) assert.equal(removed in calls[0].body, false, removed);
-  assert.equal(calls[0].path, `/v1/tenants/${tenantId}/company-identity-roles`);
+  assert.equal(calls[0].path, `/v1/tenants/${tenantId}/company-identity-access`);
   assert.deepEqual(await api.get({ tenant_id: tenantId, id }), record);
-  assert.equal(calls[1].path, `/v1/tenants/${tenantId}/company-identity-roles/${id}`);
+  assert.equal(calls[1].path, `/v1/tenants/${tenantId}/company-identity-access/${id}`);
   assert.deepEqual(await api.resendInvite({ tenant_id: tenantId, id, expected_updated_at: now }), record);
-  assert.deepEqual(calls[2], { path: `/v1/tenants/${tenantId}/company-identity-roles/${id}/resend-invite`, body: { expected_updated_at: now } });
+  assert.deepEqual(calls[2], { path: `/v1/tenants/${tenantId}/company-identity-access/${id}/resend-invite`, body: { expected_updated_at: now } });
   assert.equal(calls.length, 3);
 });
 
@@ -222,7 +222,7 @@ for (const definition of definitions) {
 
 test("a company or one of its locations is assigned to a subscription under the app's subscription id", async (context) => {
   const calls = [];
-  const member = (subject) => ({ id, tenant_id: tenantId, role_group_id: otherId, role_id: ids.role, subject, status: { type: "active" }, created_at: now, updated_at: now });
+  const member = (subject) => ({ id, tenant_id: tenantId, offering_id: otherId, access_id: ids.access, subject, status: { type: "active" }, created_at: now, updated_at: now });
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     const call = { method: init.method, path: new URL(url).pathname, query: new URL(url).search, body: init.body ? JSON.parse(init.body) : null };
     calls.push(call);
@@ -231,16 +231,16 @@ test("a company or one of its locations is assigned to a subscription under the 
   const api = createAdminClient().commerce.subscription;
   const company = { type: "company", company_id: selectedTenantId };
   const location = { type: "company_location", company_location_id: selectedTenantId };
-  assert.deepEqual((await api.assign({ tenant_id: tenantId, id, role_group_id: otherId, role_id: ids.role, subject: company, target: { type: "self_subject" }, access_end: { type: "never" }, timezone: "UTC" })).subject, company);
-  await api.assign({ tenant_id: tenantId, id, role_group_id: otherId, role_id: ids.role, subject: location, target: { type: "self_subject" }, access_end: { type: "until", at: now }, timezone: "UTC" });
-  await api.find({ tenant_id: tenantId, company_id: selectedTenantId, role_group_id: otherId, limit: 10 });
+  assert.deepEqual((await api.assign({ tenant_id: tenantId, id, offering_id: otherId, access_id: ids.access, subject: company, target: { type: "self_subject" }, access_end: { type: "never" }, timezone: "UTC" })).subject, company);
+  await api.assign({ tenant_id: tenantId, id, offering_id: otherId, access_id: ids.access, subject: location, target: { type: "self_subject" }, access_end: { type: "until", at: now }, timezone: "UTC" });
+  await api.find({ tenant_id: tenantId, company_id: selectedTenantId, offering_id: otherId, limit: 10 });
   assert.deepEqual(calls, [
-    { method: "POST", path: `/v1/tenants/${tenantId}/subscriptions/assign`, query: "", body: { id, role_group_id: otherId, role_id: ids.role, subject: company, target: { type: "self_subject" }, access_end: { type: "never" }, timezone: "UTC" } },
-    { method: "POST", path: `/v1/tenants/${tenantId}/subscriptions/assign`, query: "", body: { id, role_group_id: otherId, role_id: ids.role, subject: location, target: { type: "self_subject" }, access_end: { type: "until", at: now }, timezone: "UTC" } },
-    { method: "GET", path: `/v1/tenants/${tenantId}/subscriptions`, query: `?company_id=${selectedTenantId}&role_group_id=${otherId}&limit=10`, body: null },
+    { method: "POST", path: `/v1/tenants/${tenantId}/subscriptions/assign`, query: "", body: { id, offering_id: otherId, access_id: ids.access, subject: company, target: { type: "self_subject" }, access_end: { type: "never" }, timezone: "UTC" } },
+    { method: "POST", path: `/v1/tenants/${tenantId}/subscriptions/assign`, query: "", body: { id, offering_id: otherId, access_id: ids.access, subject: location, target: { type: "self_subject" }, access_end: { type: "until", at: now }, timezone: "UTC" } },
+    { method: "GET", path: `/v1/tenants/${tenantId}/subscriptions`, query: `?company_id=${selectedTenantId}&offering_id=${otherId}&limit=10`, body: null },
   ]);
   for (const removed of ["add", "remove", "join", "execute", "findCommands", "update", "delete"]) assert.equal(removed in api, false, removed);
-  await assert.rejects(async () => api.assign({ tenant_id: tenantId, id: "member-1", role_group_id: otherId, role_id: ids.role, subject: company, target: { type: "self_subject" }, access_end: { type: "never" }, timezone: "UTC" }), TypeError);
+  await assert.rejects(async () => api.assign({ tenant_id: tenantId, id: "member-1", offering_id: otherId, access_id: ids.access, subject: company, target: { type: "self_subject" }, access_end: { type: "never" }, timezone: "UTC" }), TypeError);
   assert.equal(calls.length, 3);
 });
 
@@ -298,7 +298,7 @@ test("B2B management keeps server denials and conflicts without replacing the mu
       let calls = 0;
       context.mock.method(globalThis, "fetch", async () => {
         calls += 1;
-        return response({ message: "Record 'company:x' is still referenced by role_grant y (company)", error: "GENERAL.CONFLICT", status_code: status }, status);
+        return response({ message: "Record 'company:x' is still referenced by access_grant y (company)", error: "GENERAL.CONFLICT", status_code: status }, status);
       });
       const api = getApi(createAdminClient(), definition.path);
       await assert.rejects(
@@ -310,11 +310,11 @@ test("B2B management keeps server denials and conflicts without replacing the mu
   }
 });
 
-test("a buyer reads their company access as the permissions of their roles, their memberships and the locations they may buy for", async (context) => {
+test("a buyer reads their company access as the rules of their access_definitions, their memberships and the locations they may buy for", async (context) => {
   const access = {
     company: { type: "company", id: selectedTenantId, tenant_id: tenantId, name: "Buyer", contact: { email: "members@example.test", language: "en" }, tax: { type: "standard", registrations: [{ country: "BA", region: null, identifier: "4200000000000", status: { type: "rejected", rejected_at: now } }] }, purchasing: standardCheckout, status: { type: "active" }, access: "write", created_at: now, updated_at: now },
     locations: { type: "ids", company_location_ids: [otherId] },
-    permissions: [
+    rules: [
       { type: "company_place_orders" },
       { type: "company_orders", scope: "own" },
       { type: "company_subscriptions", action: "write", scope: "all" },
@@ -325,24 +325,24 @@ test("a buyer reads their company access as the permissions of their roles, thei
     const target = new URL(url);
     calls.push({ method: init.method ?? "GET", path: target.pathname, query: Object.fromEntries(target.searchParams), headers: new Headers(init.headers) });
     if (target.pathname.endsWith("/access")) return response(access);
-    if (target.pathname.endsWith("/company-identity-roles") || target.pathname.endsWith("/company-locations")) return response({ items: [], cursor: null });
+    if (target.pathname.endsWith("/company-identity-access") || target.pathname.endsWith("/company-locations")) return response({ items: [], cursor: null });
     return response({ id: otherId });
   });
   const shop = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).companies;
   const tenant_id = storefrontIdentity.tenantId;
   const clientBase = `/v1/client/tenants/${tenant_id}`;
   assert.deepEqual(await shop.getAccess({ tenant_id, id: selectedTenantId }), access);
-  const locationsOnly = { company: { type: "locations", id: selectedTenantId, name: "Buyer", status: { type: "active" } }, locations: { type: "ids", company_location_ids: [otherId] }, permissions: access.permissions.slice(1) };
+  const locationsOnly = { company: { type: "locations", id: selectedTenantId, name: "Buyer", status: { type: "active" } }, locations: { type: "ids", company_location_ids: [otherId] }, rules: access.rules.slice(1) };
   access.company = locationsOnly.company;
-  access.permissions = locationsOnly.permissions;
+  access.rules = locationsOnly.rules;
   assert.deepEqual(await shop.getAccess({ tenant_id, id: selectedTenantId }), locationsOnly);
-  await shop.identityRoles.find({ tenant_id, limit: 10 });
+  await shop.identityAccess.find({ tenant_id, limit: 10 });
   await shop.location.find({ tenant_id, company_id: selectedTenantId, limit: 5 });
   await shop.location.get({ tenant_id, id: otherId });
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", `${clientBase}/companies/${selectedTenantId}/access`, {}],
     ["GET", `${clientBase}/companies/${selectedTenantId}/access`, {}],
-    ["GET", `${clientBase}/company-identity-roles`, { limit: "10" }],
+    ["GET", `${clientBase}/company-identity-access`, { limit: "10" }],
     ["GET", `${clientBase}/company-locations`, { company_id: selectedTenantId, limit: "5" }],
     ["GET", `${clientBase}/company-locations/${otherId}`, {}],
   ]);
@@ -368,33 +368,33 @@ test("a company manager changes the company, its locations and its members throu
   });
   const shop = storefrontCompanies();
   const invite = { type: "email", email: "buyer@example.test", language: "bs" };
-  const role_ids = [id];
+  const access_ids = [id];
   const companyUpdate = { expected_updated_at: now, name: "Buyer 2", contact: null, billing_address: address };
   const locationCreate = { id: otherId, company_id: selectedTenantId, name: "Depot", contact: { email: "depot@example.test", language: "bs" }, shipping_address: address, billing_address: null, status: { type: "active" }, blocks: [] };
   const locationUpdate = { expected_updated_at: now + 1, name: "Depot 2", contact: null, shipping_address: null, billing_address: address, status: { type: "archived" } };
-  const membershipCreate = { id, company_id: selectedTenantId, invite, role_ids, locations: { type: "all" } };
-  const membershipUpdate = { expected_updated_at: now + 3, role_ids, locations: { type: "ids", company_location_ids: [otherId] }, status: { type: "disabled" } };
+  const membershipCreate = { id, company_id: selectedTenantId, invite, access_ids, locations: { type: "all" } };
+  const membershipUpdate = { expected_updated_at: now + 3, access_ids, locations: { type: "ids", company_location_ids: [otherId] }, status: { type: "disabled" } };
   await shop.update({ tenant_id, id: selectedTenantId, ...companyUpdate });
   await shop.location.create({ tenant_id, ...locationCreate });
   await shop.location.update({ tenant_id, id: otherId, ...locationUpdate });
   assert.deepEqual(await shop.location.delete({ tenant_id, id: otherId, expected_updated_at: now + 2 }), { deleted: true });
-  await shop.identityRoles.find({ tenant_id, company_id: selectedTenantId, limit: 10 });
-  await shop.identityRoles.create({ tenant_id, ...membershipCreate });
-  await shop.identityRoles.update({ tenant_id, id, ...membershipUpdate });
-  assert.deepEqual(await shop.identityRoles.delete({ tenant_id, id, expected_updated_at: now + 4 }), { deleted: true });
-  await shop.identityRoles.resendInvite({ tenant_id, id: "membership/one", expected_updated_at: now + 5 });
-  await shop.findRoles({ tenant_id, id: selectedTenantId, limit: 10 });
+  await shop.identityAccess.find({ tenant_id, company_id: selectedTenantId, limit: 10 });
+  await shop.identityAccess.create({ tenant_id, ...membershipCreate });
+  await shop.identityAccess.update({ tenant_id, id, ...membershipUpdate });
+  assert.deepEqual(await shop.identityAccess.delete({ tenant_id, id, expected_updated_at: now + 4 }), { deleted: true });
+  await shop.identityAccess.resendInvite({ tenant_id, id: "membership/one", expected_updated_at: now + 5 });
+  await shop.findAccess({ tenant_id, id: selectedTenantId, limit: 10 });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["PUT", `${clientBase}/companies/${selectedTenantId}`, {}, companyUpdate],
     ["POST", `${clientBase}/company-locations`, {}, locationCreate],
     ["PUT", `${clientBase}/company-locations/${otherId}`, {}, locationUpdate],
     ["DELETE", `${clientBase}/company-locations/${otherId}`, { expected_updated_at: String(now + 2) }, null],
-    ["GET", `${clientBase}/company-identity-roles`, { company_id: selectedTenantId, limit: "10" }, null],
-    ["POST", `${clientBase}/company-identity-roles`, {}, membershipCreate],
-    ["PUT", `${clientBase}/company-identity-roles/${id}`, {}, membershipUpdate],
-    ["DELETE", `${clientBase}/company-identity-roles/${id}`, { expected_updated_at: String(now + 4) }, null],
-    ["POST", `${clientBase}/company-identity-roles/membership%2Fone/resend-invite`, {}, { expected_updated_at: now + 5 }],
-    ["GET", `${clientBase}/companies/${selectedTenantId}/roles`, { limit: "10" }, null],
+    ["GET", `${clientBase}/company-identity-access`, { company_id: selectedTenantId, limit: "10" }, null],
+    ["POST", `${clientBase}/company-identity-access`, {}, membershipCreate],
+    ["PUT", `${clientBase}/company-identity-access/${id}`, {}, membershipUpdate],
+    ["DELETE", `${clientBase}/company-identity-access/${id}`, { expected_updated_at: String(now + 4) }, null],
+    ["POST", `${clientBase}/company-identity-access/membership%2Fone/resend-invite`, {}, { expected_updated_at: now + 5 }],
+    ["GET", `${clientBase}/companies/${selectedTenantId}/assignable-access`, { limit: "10" }, null],
   ]);
   for (const removed of ["blocks", "status"]) assert.equal(removed in calls[0].body, false, removed);
   assert.equal("blocks" in calls[2].body, false);
@@ -406,10 +406,10 @@ test("a company manager changes the company, its locations and its members throu
     assert.equal(call.body?.tenant_id, undefined);
   }
   for (const index of [0, 2, 6]) assert.equal("id" in calls[index].body, false);
-  assert.deepEqual(Object.keys(shop).sort(), ["findRoles", "getAccess", "identityRoles", "location", "update"]);
+  assert.deepEqual(Object.keys(shop).sort(), ["findAccess", "getAccess", "identityAccess", "location", "update"]);
   assert.deepEqual(Object.keys(shop.location).sort(), ["create", "delete", "find", "get", "update"]);
-  assert.deepEqual(Object.keys(shop.identityRoles).sort(), ["create", "delete", "find", "resendInvite", "update"]);
-  assert.equal("role" in shop, false);
+  assert.deepEqual(Object.keys(shop.identityAccess).sort(), ["create", "delete", "find", "resendInvite", "update"]);
+  assert.equal("access" in shop, false);
 });
 
 test("a client company location or membership is created only under the app's canonical id, before any request", async (context) => {
@@ -425,9 +425,9 @@ test("a client company location or membership is created only under the app's ca
       name: "TypeError",
       message: "The company location id must be a canonical UUID v4 picked by the app",
     });
-    await assert.rejects(async () => shop.identityRoles.create({ tenant_id, id: invented, company_id: selectedTenantId, invite: { type: "email", email: "buyer@example.test", language: "bs" }, role_ids: [id], locations: { type: "all" } }), {
+    await assert.rejects(async () => shop.identityAccess.create({ tenant_id, id: invented, company_id: selectedTenantId, invite: { type: "email", email: "buyer@example.test", language: "bs" }, access_ids: [id], locations: { type: "all" } }), {
       name: "TypeError",
-      message: "The company identity roles id must be a canonical UUID v4 picked by the app",
+      message: "The company identity access id must be a canonical UUID v4 picked by the app",
     });
   }
   assert.equal(calls.length, 0);
@@ -437,7 +437,7 @@ function tenantCompanies() {
   return initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).companies;
 }
 
-test("the tenant's companies has the client's getAccess, findRoles, update, location and membership, and each call reaches its tenant client route", async (context) => {
+test("the tenant's companies has the client's getAccess, findAccess, update, location and membership, and each call reaches its tenant client route", async (context) => {
   const tenant_id = storefrontIdentity.tenantId;
   const clientBase = `/v1/client/tenants/${tenant_id}`;
   const calls = [];
@@ -450,15 +450,15 @@ test("the tenant's companies has the client's getAccess, findRoles, update, loca
     return response({ id: otherId });
   });
   const shop = tenantCompanies();
-  assert.deepEqual(Object.keys(shop).sort(), ["findRoles", "getAccess", "identityRoles", "location", "update"]);
+  assert.deepEqual(Object.keys(shop).sort(), ["findAccess", "getAccess", "identityAccess", "location", "update"]);
   assert.deepEqual(Object.keys(shop.location).sort(), ["create", "delete", "find", "get", "update"]);
-  assert.deepEqual(Object.keys(shop.identityRoles).sort(), ["create", "delete", "find", "resendInvite", "update"]);
-  assert.equal("role" in shop, false);
+  assert.deepEqual(Object.keys(shop.identityAccess).sort(), ["create", "delete", "find", "resendInvite", "update"]);
+  assert.equal("access" in shop, false);
   const companyUpdate = { expected_updated_at: now, name: "Buyer 2", contact: null, billing_address: address };
   const locationCreate = { id: otherId, company_id: selectedTenantId, name: "Depot", contact: { email: "depot@example.test", language: "bs" }, shipping_address: address, billing_address: null, status: { type: "active" }, blocks: [] };
   const locationUpdate = { expected_updated_at: now + 1, name: "Depot 2", contact: null, shipping_address: null, billing_address: address, status: { type: "archived" } };
-  const membershipCreate = { id, company_id: selectedTenantId, invite: { type: "email", email: "buyer@example.test", language: "bs" }, role_ids: [otherId], locations: { type: "all" } };
-  const membershipUpdate = { expected_updated_at: now + 3, role_ids: [otherId], locations: { type: "ids", company_location_ids: [otherId] }, status: { type: "disabled" } };
+  const membershipCreate = { id, company_id: selectedTenantId, invite: { type: "email", email: "buyer@example.test", language: "bs" }, access_ids: [otherId], locations: { type: "all" } };
+  const membershipUpdate = { expected_updated_at: now + 3, access_ids: [otherId], locations: { type: "ids", company_location_ids: [otherId] }, status: { type: "disabled" } };
   await shop.getAccess({ id: selectedTenantId });
   await shop.update({ id: selectedTenantId, ...companyUpdate });
   await shop.location.find({ company_id: selectedTenantId });
@@ -466,12 +466,12 @@ test("the tenant's companies has the client's getAccess, findRoles, update, loca
   await shop.location.create(locationCreate);
   await shop.location.update({ id: otherId, ...locationUpdate });
   assert.deepEqual(await shop.location.delete({ id: otherId, expected_updated_at: now + 2 }), { deleted: true });
-  await shop.identityRoles.find({ company_id: selectedTenantId });
-  await shop.identityRoles.create(membershipCreate);
-  await shop.identityRoles.update({ id, ...membershipUpdate });
-  assert.deepEqual(await shop.identityRoles.delete({ id, expected_updated_at: now + 4 }), { deleted: true });
-  await shop.identityRoles.resendInvite({ id, expected_updated_at: now + 5 });
-  await shop.findRoles({ id: selectedTenantId });
+  await shop.identityAccess.find({ company_id: selectedTenantId });
+  await shop.identityAccess.create(membershipCreate);
+  await shop.identityAccess.update({ id, ...membershipUpdate });
+  assert.deepEqual(await shop.identityAccess.delete({ id, expected_updated_at: now + 4 }), { deleted: true });
+  await shop.identityAccess.resendInvite({ id, expected_updated_at: now + 5 });
+  await shop.findAccess({ id: selectedTenantId });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", `${clientBase}/companies/${selectedTenantId}/access`, {}, null],
     ["PUT", `${clientBase}/companies/${selectedTenantId}`, {}, companyUpdate],
@@ -480,12 +480,12 @@ test("the tenant's companies has the client's getAccess, findRoles, update, loca
     ["POST", `${clientBase}/company-locations`, {}, locationCreate],
     ["PUT", `${clientBase}/company-locations/${otherId}`, {}, locationUpdate],
     ["DELETE", `${clientBase}/company-locations/${otherId}`, { expected_updated_at: String(now + 2) }, null],
-    ["GET", `${clientBase}/company-identity-roles`, { company_id: selectedTenantId }, null],
-    ["POST", `${clientBase}/company-identity-roles`, {}, membershipCreate],
-    ["PUT", `${clientBase}/company-identity-roles/${id}`, {}, membershipUpdate],
-    ["DELETE", `${clientBase}/company-identity-roles/${id}`, { expected_updated_at: String(now + 4) }, null],
-    ["POST", `${clientBase}/company-identity-roles/${id}/resend-invite`, {}, { expected_updated_at: now + 5 }],
-    ["GET", `${clientBase}/companies/${selectedTenantId}/roles`, {}, null],
+    ["GET", `${clientBase}/company-identity-access`, { company_id: selectedTenantId }, null],
+    ["POST", `${clientBase}/company-identity-access`, {}, membershipCreate],
+    ["PUT", `${clientBase}/company-identity-access/${id}`, {}, membershipUpdate],
+    ["DELETE", `${clientBase}/company-identity-access/${id}`, { expected_updated_at: String(now + 4) }, null],
+    ["POST", `${clientBase}/company-identity-access/${id}/resend-invite`, {}, { expected_updated_at: now + 5 }],
+    ["GET", `${clientBase}/companies/${selectedTenantId}/assignable-access`, {}, null],
   ]);
   for (const call of calls) {
     assert.equal(call.headers.get("authorization"), `Bearer ${visitorToken}`);
@@ -499,14 +499,14 @@ test("staff read companies and company locations by ids, companies by one tax re
   const admin = createAdmin({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).companies;
   await admin.find({ tenant_id: ids.tenant, ids: [ids.company] });
   await admin.location.find({ tenant_id: ids.tenant, ids: [ids.companyLocation, ids.otherCompanyLocation] });
-  await admin.identityRoles.find({ tenant_id: ids.tenant, company_id: ids.company, email: "buyer@example.test" });
-  await admin.identityRoles.find({ tenant_id: ids.tenant, company_id: ids.company, identity_id: ids.user });
+  await admin.identityAccess.find({ tenant_id: ids.tenant, company_id: ids.company, email: "buyer@example.test" });
+  await admin.identityAccess.find({ tenant_id: ids.tenant, company_id: ids.company, identity_id: ids.user });
   await admin.find({ tenant_id: ids.tenant, tax_registration_country: "HR", tax_registration_identifier: "HR12345678901", limit: 2 });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query]), [
     ["GET", `/v1/tenants/${ids.tenant}/companies`, { ids: JSON.stringify([ids.company]) }],
     ["GET", `/v1/tenants/${ids.tenant}/company-locations`, { ids: JSON.stringify([ids.companyLocation, ids.otherCompanyLocation]) }],
-    ["GET", `/v1/tenants/${ids.tenant}/company-identity-roles`, { company_id: ids.company, email: "buyer@example.test" }],
-    ["GET", `/v1/tenants/${ids.tenant}/company-identity-roles`, { company_id: ids.company, identity_id: ids.user }],
+    ["GET", `/v1/tenants/${ids.tenant}/company-identity-access`, { company_id: ids.company, email: "buyer@example.test" }],
+    ["GET", `/v1/tenants/${ids.tenant}/company-identity-access`, { company_id: ids.company, identity_id: ids.user }],
     ["GET", `/v1/tenants/${ids.tenant}/companies`, { tax_registration_country: "HR", tax_registration_identifier: "HR12345678901", limit: "2" }],
   ]);
 });
@@ -519,7 +519,7 @@ test("the site's company, location and member answers say what the caller itself
   const membership = { id, company_id: selectedTenantId, access: "read" };
   context.mock.method(globalThis, "fetch", async (url) => {
     const target = new URL(url);
-    if (target.pathname === `${clientBase}/company-identity-roles`) return response({ items: [membership], cursor: null });
+    if (target.pathname === `${clientBase}/company-identity-access`) return response({ items: [membership], cursor: null });
     if (target.pathname.startsWith(`${clientBase}/company-locations/`)) return response(location);
     return response(company);
   });
@@ -527,5 +527,5 @@ test("the site's company, location and member answers say what the caller itself
 
   assert.equal((await shop.update({ tenant_id, id: selectedTenantId, expected_updated_at: now, name: "Buyer", contact: null, billing_address: null })).access, "write");
   assert.equal((await shop.location.get({ tenant_id, id: otherId })).access, "read");
-  assert.deepEqual((await shop.identityRoles.find({ tenant_id, limit: 10 })).items.map((item) => item.access), ["read"]);
+  assert.deepEqual((await shop.identityAccess.find({ tenant_id, limit: 10 })).items.map((item) => item.access), ["read"]);
 });

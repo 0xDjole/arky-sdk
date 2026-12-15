@@ -36,12 +36,12 @@ import type {
   VisitStep,
 } from "../types/order";
 import type {
-  CreateOrderCreditParams,
-  FindOrderCreditsParams,
-  GetOrderCreditParams,
-  OrderCredit,
-  VoidOrderCreditParams,
-} from "../types/orderCredit";
+  CreateOrderReductionParams,
+  FindOrderReductionsParams,
+  GetOrderReductionParams,
+  OrderReduction,
+  VoidOrderReductionParams,
+} from "../types/orderReduction";
 import type { CheckoutPaymentAction, Payment } from "../types/payment";
 import { requireId } from "../utils/ids";
 import { segment, tenantPath, tenantRecordPath } from "./paths";
@@ -54,7 +54,7 @@ export const createOrderApi = (apiConfig: ApiConfig) => {
     `${orderPath(tenantId, orderId)}/booking-items/${segment(orderBookingItemId)}`;
   const bookingItemPath = (tenantId: string, orderId: string, orderBookingItemId: string, verb: string) =>
     `${bookingItemRoot(tenantId, orderId, orderBookingItemId)}/${verb}`;
-  const creditsPath = (tenantId: string, orderId: string) => `${orderPath(tenantId, orderId)}/credits`;
+  const reductionsPath = (tenantId: string, orderId: string) => `${orderPath(tenantId, orderId)}/reductions`;
 
   return {
     find(params: FindOrdersParams, options?: RequestOptions): Promise<PaginatedResponse<Order>> {
@@ -136,12 +136,12 @@ export const createOrderApi = (apiConfig: ApiConfig) => {
     },
 
     cancelProductItem(params: CancelOrderProductItemParams, options?: RequestOptions): Promise<Order> {
-      requireId(params.credit_id, "credit");
+      requireId(params.reduction_id, "credit");
       if (typeof params.notify_user !== "boolean") throw new TypeError("Cancellation requires an explicit user email choice");
       return apiConfig.httpClient.post<Order>(
         `${orderPath(params.tenant_id, params.order_id)}/product-items/${segment(params.line_item_id)}/cancel`,
         {
-          credit_id: params.credit_id,
+          reduction_id: params.reduction_id,
           expected_updated_at: params.expected_updated_at,
           notify_user: params.notify_user,
           units: params.units,
@@ -153,11 +153,11 @@ export const createOrderApi = (apiConfig: ApiConfig) => {
     },
 
     cancelBookingItem(params: CancelOrderBookingItemParams, options?: RequestOptions): Promise<Order> {
-      requireId(params.credit_id, "credit");
+      requireId(params.reduction_id, "credit");
       return apiConfig.httpClient.post<Order>(
         bookingItemPath(params.tenant_id, params.order_id, params.order_booking_item_id, "cancel"),
         {
-          credit_id: params.credit_id,
+          reduction_id: params.reduction_id,
           expected_updated_at: params.expected_updated_at,
           notify_user: params.notify_user,
           ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
@@ -181,12 +181,12 @@ export const createOrderApi = (apiConfig: ApiConfig) => {
     },
 
     cancelBookingSeries(params: CancelOrderBookingItemParams, options?: RequestOptions): Promise<Order> {
-      requireId(params.credit_id, "credit");
+      requireId(params.reduction_id, "credit");
       if (typeof params.notify_user !== "boolean") throw new TypeError("Cancellation requires an explicit user email choice");
       return apiConfig.httpClient.post<Order>(
         bookingItemPath(params.tenant_id, params.order_id, params.order_booking_item_id, "series/cancel"),
         {
-          credit_id: params.credit_id,
+          reduction_id: params.reduction_id,
           expected_updated_at: params.expected_updated_at,
           notify_user: params.notify_user,
           ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
@@ -232,11 +232,11 @@ export const createOrderApi = (apiConfig: ApiConfig) => {
     },
 
     takeOffBookingAddOn(params: TakeOffOrderBookingAddOnParams, options?: RequestOptions): Promise<Order> {
-      requireId(params.credit_id, "credit");
+      requireId(params.reduction_id, "credit");
       return apiConfig.httpClient.post<Order>(
-        bookingItemPath(params.tenant_id, params.order_id, params.order_booking_item_id, `add-ons/${segment(params.booked_add_on_id)}/take-off`),
+        bookingItemPath(params.tenant_id, params.order_id, params.order_booking_item_id, `add-ons/${segment(params.booking_id)}/take-off`),
         {
-          credit_id: params.credit_id,
+          reduction_id: params.reduction_id,
           expected_updated_at: params.expected_updated_at,
           ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
           fiscal_device_id: params.fiscal_device_id,
@@ -306,28 +306,28 @@ export const createOrderApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    credit: {
-      find(params: FindOrderCreditsParams, options?: RequestOptions): Promise<PaginatedResponse<OrderCredit>> {
+    reduction: {
+      find(params: FindOrderReductionsParams, options?: RequestOptions): Promise<PaginatedResponse<OrderReduction>> {
         const { tenant_id, ...query } = params;
-        return apiConfig.httpClient.get<PaginatedResponse<OrderCredit>>(tenantPath(tenant_id, "credits"), { ...options, params: query });
+        return apiConfig.httpClient.get<PaginatedResponse<OrderReduction>>(tenantPath(tenant_id, "reductions"), { ...options, params: query });
       },
 
-      get(params: GetOrderCreditParams, options?: RequestOptions): Promise<OrderCredit> {
-        return apiConfig.httpClient.get<OrderCredit>(
-          `${creditsPath(params.tenant_id, params.order_id)}/${segment(params.credit_id)}`,
+      get(params: GetOrderReductionParams, options?: RequestOptions): Promise<OrderReduction> {
+        return apiConfig.httpClient.get<OrderReduction>(
+          `${reductionsPath(params.tenant_id, params.order_id)}/${segment(params.reduction_id)}`,
           options,
         );
       },
 
-      create(params: CreateOrderCreditParams, options?: RequestOptions): Promise<OrderCredit> {
+      create(params: CreateOrderReductionParams, options?: RequestOptions): Promise<OrderReduction> {
         requireId(params.id, "credit");
         const { tenant_id, order_id, ...body } = params;
-        return apiConfig.httpClient.post<OrderCredit>(creditsPath(tenant_id, order_id), body, options);
+        return apiConfig.httpClient.post<OrderReduction>(reductionsPath(tenant_id, order_id), body, options);
       },
 
-      void(params: VoidOrderCreditParams, options?: RequestOptions): Promise<OrderCredit> {
-        return apiConfig.httpClient.post<OrderCredit>(
-          `${creditsPath(params.tenant_id, params.order_id)}/${segment(params.credit_id)}/void`,
+      void(params: VoidOrderReductionParams, options?: RequestOptions): Promise<OrderReduction> {
+        return apiConfig.httpClient.post<OrderReduction>(
+          `${reductionsPath(params.tenant_id, params.order_id)}/${segment(params.reduction_id)}/void`,
           { expected_updated_at: params.expected_updated_at, reason: params.reason },
           options,
         );

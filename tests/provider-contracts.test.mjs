@@ -12,8 +12,8 @@ const refundId = "6e2a9d47-1b85-4c30-9f7e-2d4c8a1b5e93";
 const eventId = "d8b35cf1-6867-49b0-863d-fdc1a6a6e6dc";
 const money = { amount: 1200, currency: "eur" };
 const application = {
-  type: "commercial_credit",
-  allocations: [{ order_credit_id: ids.credit, order_credit_allocation_id: "allocation", amount: 1200 }],
+  type: "commercial_reduction",
+  allocations: [{ reduction_line_item_id: "allocation", amount: 1200 }],
 };
 
 function payments() {

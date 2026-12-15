@@ -7,11 +7,16 @@ import type {
   GetBookingResourceByKeyParams,
   GetBookingServiceByKeyParams,
   GetProductByKeyParams,
-  GetRoleGroupByKeyParams,
+  ImportProductRow,
+  ImportProductItem,
+  ImportProductPrice,
+  ImportProductPriceFields,
+  GetAccessOfferingByKeyParams,
   Product,
-  RoleGroup,
+  AccessOffering,
+  AccessOfferingDetail,
 } from "arky-sdk";
-import type { GetRoleGroupByKeyParams as PublicRoleGroupKey } from "arky-sdk/types";
+import type { GetAccessOfferingByKeyParams as PublicAccessOfferingKey } from "arky-sdk/types";
 
 type Admin = ReturnType<typeof createAdmin>;
 type Assert<T extends true> = T;
@@ -19,9 +24,16 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ?
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 
 export type ExactDefinitions = [
-  Assert<Equal<PublicRoleGroupKey, GetRoleGroupByKeyParams>>,
-  Assert<Equal<Parameters<Admin["tenant"]["roleGroup"]["getByKey"]>[0], GetRoleGroupByKeyParams>>,
-  Assert<Equal<Awaited<ReturnType<Admin["tenant"]["roleGroup"]["getByKey"]>>, RoleGroup>>,
+  Assert<Equal<ImportProductRow["collection_id"], string | null | undefined>>,
+  Assert<Equal<ImportProductRow["prices"], ImportProductItem[] | undefined>>,
+  Assert<Equal<keyof ImportProductItem, "tier" | "market_id" | "prices">>,
+  Assert<Equal<ImportProductItem["prices"], ImportProductPrice[]>>,
+  Assert<Equal<ImportProductPrice, { variant_id: string; price: ImportProductPriceFields }>>,
+  Assert<Equal<keyof ImportProductPriceFields, "id" | "amount" | "compare_at" | "changes" | "schedule" | "status">>,
+  Assert<Equal<Required<ImportProductPriceFields>, ImportProductPriceFields>>,
+  Assert<Equal<PublicAccessOfferingKey, GetAccessOfferingByKeyParams>>,
+  Assert<Equal<Parameters<Admin["tenant"]["accessOffering"]["getByKey"]>[0], GetAccessOfferingByKeyParams>>,
+  Assert<Equal<Awaited<ReturnType<Admin["tenant"]["accessOffering"]["getByKey"]>>, AccessOfferingDetail>>,
   Assert<Missing<Admin["commerce"], "fulfillmentRoutingPolicy">>,
   Assert<Equal<Parameters<Admin["commerce"]["product"]["getByKey"]>[0], GetProductByKeyParams>>,
   Assert<Equal<keyof GetProductByKeyParams, "tenant_id" | "key">>,

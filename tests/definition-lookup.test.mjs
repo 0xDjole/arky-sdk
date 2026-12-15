@@ -37,7 +37,7 @@ test("known commerce definitions use exact key/binding reads without discovery o
   try {
     const admin = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
     const api = admin.commerce;
-    for (const owner of [api.product, api.bookingService, api.bookingResource, admin.tenant.roleGroup]) {
+    for (const owner of [api.product, api.bookingService, api.bookingResource, admin.tenant.accessOffering]) {
       assert.equal((await owner.getByKey({ tenant_id: TENANT_ID, key: "demo-key" })).id, "retained");
     }
     assert.equal("getByServiceAndResource" in api.bookingOffering, false, "an offering names many resources, so no service and resource pair finds one");
@@ -45,7 +45,7 @@ test("known commerce definitions use exact key/binding reads without discovery o
       `/v1/tenants/${TENANT_ID}/products/by-key/demo-key`,
       `/v1/tenants/${TENANT_ID}/booking-services/by-key/demo-key`,
       `/v1/tenants/${TENANT_ID}/booking-resources/by-key/demo-key`,
-      `/v1/tenants/${TENANT_ID}/role-groups/by-key/demo-key`,
+      `/v1/tenants/${TENANT_ID}/access-offerings/by-key/demo-key`,
     ]);
     assert.ok(calls.every(({ method }) => method === "GET"));
     for (const status of [403, 404, 409, 503]) {
@@ -54,7 +54,7 @@ test("known commerce definitions use exact key/binding reads without discovery o
         count += 1;
         return new Response(JSON.stringify({ message: "lookup failed" }), { status, headers: { "content-type": "application/json" } });
       };
-      for (const owner of [api.product, api.bookingService, api.bookingResource, admin.tenant.roleGroup]) {
+      for (const owner of [api.product, api.bookingService, api.bookingResource, admin.tenant.accessOffering]) {
         await assert.rejects(owner.getByKey({ tenant_id: TENANT_ID, key: "demo-key" }), (error) => error.statusCode === status);
       }
       assert.equal(count, 4);

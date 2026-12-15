@@ -41,7 +41,7 @@ export type UserSessionContracts = [
   Assert<Equal<ChallengeChannel['type'], 'email' | 'phone'>>,
   Assert<Equal<SignInCodeSent, { session_id: string; code_expires_at: EpochMilliseconds }>>,
   Assert<Equal<ChannelCodeSent, { channel: ProvedChannel; code_expires_at: EpochMilliseconds }>>,
-  Assert<Equal<Parameters<ArkyClient['identity']['openAnonymous']>, [params: { tenant_id: string; action: AnonymousAction }, requestOptions?: RequestOptions]>>,
+  Assert<Equal<Parameters<ArkyClient['identity']['openAnonymous']>, [params: { tenant_id: string; action: AnonymousAction; challenge_token?: string }, requestOptions?: RequestOptions]>>,
   Assert<Missing<ArkyClient['identity'], 'captureEmail'>>,
   Assert<Missing<Session, 'superseded_at'>>,
   Assert<Missing<Session, 'revoked_at'>>,

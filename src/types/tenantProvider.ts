@@ -5,11 +5,6 @@ import type { PhoneNumberSetup } from "./phoneNumber";
 
 export type ProviderStatus = "active" | "disabled";
 
-export interface TenantProviderEmailAddress {
-  id: string;
-  email: string;
-}
-
 export type StandardAddresses = { type: "off" } | { type: "domain"; domain: string };
 
 export interface SetResendStandardAddressesParams {
@@ -58,11 +53,11 @@ export type PushConnection =
   | { type: "web_push"; public_key: string; subject: string };
 
 export type TenantProviderType =
-  | { type: "resend"; webhook_id: string; addresses: TenantProviderEmailAddress[]; standard_addresses: StandardAddresses }
-  | { type: "parent_resend"; provider_id: string; addresses: TenantProviderEmailAddress[] }
+  | { type: "resend"; webhook_id: string; email: string | null; standard_addresses: StandardAddresses }
+  | { type: "parent_resend"; provider_id: string; email: string | null }
   | ({ type: "stripe" } & TenantStripeLogin)
   | { type: "monri"; environment: MonriEnvironment }
-  | { type: "arky_resend"; addresses: TenantProviderEmailAddress[] }
+  | { type: "arky_resend"; email: string | null }
   | ({ type: "arky_stripe" } & TenantStripeLogin)
   | { type: "arky_monri"; environment: MonriEnvironment }
   | { type: "twilio"; account_sid: string }

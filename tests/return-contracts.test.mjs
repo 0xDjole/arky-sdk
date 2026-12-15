@@ -72,7 +72,7 @@ test("return discovery carries every filter and keeps the empty continuation", a
   assert.deepEqual(calls[0].query, expected);
   assert.deepEqual(calls[1].query, { ...expected, cursor: "next" });
   assert.equal(calls.length, 2);
-  assert.deepEqual(Object.keys(api).sort(), ["create", "credit", "execute", "find", "findRentalOptions", "get", "getDestinationOptions", "getInspectionUnit", "getOrderOptions"]);
+  assert.deepEqual(Object.keys(api).sort(), ["create", "execute", "find", "findRentalOptions", "get", "getDestinationOptions", "getInspectionUnit", "getOrderOptions", "reduction"]);
 });
 
 test("staff returns are created under the app-picked id, and every action goes to execute with the return version", async (context) => {
@@ -166,20 +166,20 @@ test("approving or declining a return needs an explicit user email choice and se
 
 test("a return credit carries the app-picked credit id and the return version, and the option reads name their owner", async (context) => {
   const inspection = { tenant_id: TENANT_ID, return_id: returnId, line_id: lineId, inventory_item_id: "item", inventory_unit_id: "unit/1" };
-  const calls = recordFetch(context, (call) => call.path.endsWith("/credit") ? { id: ids.credit } : call.path.includes("/inspection-units/") ? inspection : call.path.includes("/rentals/") ? { items: [], cursor: null } : { return_id: returnId });
+  const calls = recordFetch(context, (call) => call.path.endsWith("/reduction") ? { id: ids.credit } : call.path.includes("/inspection-units/") ? inspection : call.path.includes("/rentals/") ? { items: [], cursor: null } : { return_id: returnId });
   const api = returns();
-  await api.credit({ tenant_id: TENANT_ID, return_id: returnId, id: ids.credit, expected_updated_at: 5 });
+  await api.reduction({ tenant_id: TENANT_ID, return_id: returnId, id: ids.credit, expected_updated_at: 5 });
   await api.getDestinationOptions({ tenant_id: TENANT_ID, return_id: returnId });
   assert.deepEqual(await api.getInspectionUnit({ tenant_id: TENANT_ID, return_id: returnId, inventory_unit_id: "unit/1" }), inspection);
   await api.getOrderOptions({ tenant_id: TENANT_ID, order_id: ids.order });
   await api.findRentalOptions({ tenant_id: TENANT_ID, rental_id: "rental", limit: 3 });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `/v1/tenants/${TENANT_ID}/returns/${returnId}/credit`, {}, { id: ids.credit, expected_updated_at: 5 }],
+    ["POST", `/v1/tenants/${TENANT_ID}/returns/${returnId}/reduction`, {}, { id: ids.credit, expected_updated_at: 5 }],
     ["GET", `/v1/tenants/${TENANT_ID}/returns/${returnId}/destination-options`, {}, null],
     ["GET", `/v1/tenants/${TENANT_ID}/returns/${returnId}/inspection-units/unit%2F1`, {}, null],
     ["GET", `/v1/tenants/${TENANT_ID}/orders/${ids.order}/return-options`, {}, null],
     ["GET", `/v1/tenants/${TENANT_ID}/rentals/rental/return-options`, { limit: "3" }, null],
   ]);
-  await assert.rejects(async () => api.credit({ tenant_id: TENANT_ID, return_id: returnId, id: "credit", expected_updated_at: 5 }), TypeError);
+  await assert.rejects(async () => api.reduction({ tenant_id: TENANT_ID, return_id: returnId, id: "credit", expected_updated_at: 5 }), TypeError);
   assert.equal(calls.length, 5);
 });

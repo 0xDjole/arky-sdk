@@ -107,7 +107,7 @@ test("a signed-in identity saves its addresses with its profile", async (context
 test("a signed-in identity reads itself, a Private file of its picks and its own export on the one /me surface", async (context) => {
   const me = signedInUser(identityId);
   const link = { url: "https://files.test/own", expires_at: 1_900_000_000_000 };
-  const exported = { identity: me, company_identity_roles: [], booking_lines: [], records: [], conversations: [], cut: [], exported_at: 1_900_000_000_000 };
+  const exported = { identity: me, company_identity_access: [], booking_lines: [], records: [], conversations: [], cut: [], exported_at: 1_900_000_000_000 };
   const calls = recordFetch(context, (call) => (call.path === mePath ? me : call.path === `${mePath}/export` ? exported : link));
   const client = clientFor(signedInStorage());
   assert.deepEqual(await client.identity.getMe(), me);

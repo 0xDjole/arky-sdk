@@ -1,11 +1,11 @@
 import type { ApiConfig } from "../services/clientTypes";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
-import type { OrderCredit } from "../types/orderCredit";
+import type { OrderReduction } from "../types/orderReduction";
 import type {
   ActOnReturnParams,
   CreateReturnParams,
-  CreditReturnParams,
+  ReduceReturnParams,
   FindReturnsParams,
   GetOrderReturnOptionsParams,
   GetReturnInspectionUnitParams,
@@ -91,10 +91,10 @@ export const createReturnApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    credit(params: CreditReturnParams, options?: RequestOptions): Promise<OrderCredit> {
+    reduction(params: ReduceReturnParams, options?: RequestOptions): Promise<OrderReduction> {
       requireId(params.id, "credit");
-      return apiConfig.httpClient.post<OrderCredit>(
-        `${returnPath(params.tenant_id, params.return_id)}/credit`,
+      return apiConfig.httpClient.post<OrderReduction>(
+        `${returnPath(params.tenant_id, params.return_id)}/reduction`,
         { id: params.id, expected_updated_at: params.expected_updated_at, ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}) },
         options,
       );

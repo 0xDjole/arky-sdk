@@ -32,8 +32,7 @@ for (const delivery of state.quote?.deliveries ?? []) {
   if (offer) {
     state = await checkout.selectShipping({
       delivery_group_id: delivery.delivery_group_id,
-      shipping_method_id: offer.shipping_method_id,
-      rate_id: offer.rate_id,
+      shipping_rate_id: offer.shipping_rate_id,
     });
   }
 }

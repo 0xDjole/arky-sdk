@@ -187,7 +187,7 @@ test("a reissue reverses the invoice and issues a new one under two app-picked i
     reason: "Wrong buyer",
     buyer: { type: "person", name: "Ana Buyer", address },
     memo: { type: "text", text: "Zamjena za 2026-000017" },
-    void_credit_ids: [creditId],
+    void_reduction_ids: [creditId],
   };
   assert.deepEqual(await api.reissue(request), answer);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
@@ -198,7 +198,7 @@ test("a reissue reverses the invoice and issues a new one under two app-picked i
       reason: "Wrong buyer",
       buyer: { type: "person", name: "Ana Buyer", address },
       memo: { type: "text", text: "Zamjena za 2026-000017" },
-      void_credit_ids: [creditId],
+      void_reduction_ids: [creditId],
     }],
   ]);
   await assert.rejects(async () => api.reissue({ ...request, reversal_id: "reversal-1" }), {
@@ -219,7 +219,7 @@ test("a credit note's answer carries its own frozen document, the invoice it cor
       type: "credit_note",
       document: invoiceDocument(20, "2026-000020"),
       corrects: { invoice_id: invoiceId, number: "2026-000017", issued_on: "2026-09-08" },
-      order_credit_id: creditId,
+      order_reduction_id: creditId,
       source: "cancellation",
     },
   };
@@ -235,21 +235,21 @@ test("an outside invoice number is attached with a link or as paper and detached
   await api.attachOutside({ tenant_id: tenantId, order_id: orderId, number: "R-2026-17", document: link });
   await api.attachOutside({ tenant_id: tenantId, order_id: orderId, number: "R-2026-18", document: { type: "paper" } });
   await api.detachOutside({ tenant_id: tenantId, invoice_id: invoiceId, expected_updated_at: 8 });
-  await api.createOutsideCreditNote({ tenant_id: tenantId, invoice_id: invoiceId, id: creditNoteId, order_credit_id: creditId, number: "CN-2026-3", document: { type: "link", url: "https://accounting.example.test/cn-2026-3" } });
-  await api.createOutsideCreditNote({ tenant_id: tenantId, invoice_id: invoiceId, id: creditNoteId, order_credit_id: creditId, number: "CN-2026-4", document: { type: "paper" } });
+  await api.createOutsideCreditNote({ tenant_id: tenantId, invoice_id: invoiceId, id: creditNoteId, order_reduction_id: creditId, number: "CN-2026-3", document: { type: "link", url: "https://accounting.example.test/cn-2026-3" } });
+  await api.createOutsideCreditNote({ tenant_id: tenantId, invoice_id: invoiceId, id: creditNoteId, order_reduction_id: creditId, number: "CN-2026-4", document: { type: "paper" } });
   assert.deepEqual(await api.deleteOutsideCreditNote({ tenant_id: tenantId, invoice_id: creditNoteId, expected_updated_at: 9 }), { deleted: true });
   const base = `/v1/tenants/${tenantId}/invoices`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `${base}/outside`, {}, { order_id: orderId, number: "R-2026-17", document: link }],
     ["POST", `${base}/outside`, {}, { order_id: orderId, number: "R-2026-18", document: { type: "paper" } }],
     ["POST", `${base}/${invoiceId}/detach`, {}, { expected_updated_at: 8 }],
-    ["POST", `${base}/${invoiceId}/credit-notes`, {}, { id: creditNoteId, order_credit_id: creditId, number: "CN-2026-3", document: { type: "link", url: "https://accounting.example.test/cn-2026-3" } }],
-    ["POST", `${base}/${invoiceId}/credit-notes`, {}, { id: creditNoteId, order_credit_id: creditId, number: "CN-2026-4", document: { type: "paper" } }],
+    ["POST", `${base}/${invoiceId}/credit-notes`, {}, { id: creditNoteId, order_reduction_id: creditId, number: "CN-2026-3", document: { type: "link", url: "https://accounting.example.test/cn-2026-3" } }],
+    ["POST", `${base}/${invoiceId}/credit-notes`, {}, { id: creditNoteId, order_reduction_id: creditId, number: "CN-2026-4", document: { type: "paper" } }],
     ["DELETE", `${base}/${creditNoteId}`, { expected_updated_at: "9" }, null],
   ]);
   for (const call of calls) assert.equal("url" in (call.body ?? {}), false, "an outside document's link travels inside its document");
   await assert.rejects(
-    async () => api.createOutsideCreditNote({ tenant_id: tenantId, invoice_id: invoiceId, id: "cn-1", order_credit_id: creditId, number: "CN-1", document: { type: "paper" } }),
+    async () => api.createOutsideCreditNote({ tenant_id: tenantId, invoice_id: invoiceId, id: "cn-1", order_reduction_id: creditId, number: "CN-1", document: { type: "paper" } }),
     { name: "TypeError", message: "The credit note id must be a canonical UUID v4 picked by the app" },
   );
   assert.equal(calls.length, 6);

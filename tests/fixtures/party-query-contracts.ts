@@ -28,7 +28,7 @@ export type PartyQueryContracts = [
   Assert<Refuses<CommercePartyQuery, BothParties>>,
   Assert<Takes<CommercePartyQuery, { identity_id: string }>>,
 
-  Assert<Takes<Parameters<Shop["roleGroup"]["find"]>[0], { tenant_id: string; sales_channel_id: string; company_location_id: string }>>,
+  Assert<Takes<Parameters<Shop["accessOffering"]["find"]>[0], { tenant_id: string; sales_channel_id: string; company_location_id: string }>>,
   Assert<Takes<Parameters<Shop["product"]["get"]>[0], { tenant_id: string; sales_channel_id: string; id: string; company_location_id: string }>>,
   Assert<Takes<Parameters<Shop["product"]["getByKey"]>[0], { tenant_id: string; sales_channel_id: string; key: string; company_location_id: string }>>,
   Assert<Takes<Parameters<Shop["catalog"]["findItems"]>[0], { tenant_id: string; sales_channel_id: string; tier: string; selection: { types: "product"[]; records: never[]; fields: never[] }; company_location_id: string; include_price: true }>>,
@@ -44,8 +44,8 @@ export type PartyQueryContracts = [
   Assert<Takes<Parameters<Shop["bookingOffering"]["find"]>[0], { tenant_id: string; sales_channel_id: string; booking_service_id: string; company_location_id: string; include_price: true }>>,
   Assert<Takes<Parameters<Shop["bookingOffering"]["get"]>[0], { tenant_id: string; sales_channel_id: string; id: string; company_location_id: string }>>,
   Assert<Takes<Parameters<Shop["bookingResource"]["get"]>[0], { tenant_id: string; sales_channel_id: string; id: string; offering_id: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Shop["roleGroup"]["get"]>[0], { tenant_id: string; sales_channel_id: string; id: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Shop["roleGroup"]["getByKey"]>[0], { tenant_id: string; sales_channel_id: string; key: string; company_location_id: string }>>,
+  Assert<Takes<Parameters<Shop["accessOffering"]["get"]>[0], { tenant_id: string; sales_channel_id: string; id: string; company_location_id: string }>>,
+  Assert<Takes<Parameters<Shop["accessOffering"]["getByKey"]>[0], { tenant_id: string; sales_channel_id: string; key: string; company_location_id: string }>>,
   Assert<Takes<Parameters<Facade["catalog"]["findItems"]>[0], { tier: string; selection: { types: "product"[]; records: never[]; fields: never[] }; company_location_id: string; include_price: true }>>,
   Assert<Takes<Parameters<Facade["bookingService"]["getAvailability"]>[0], { booking_service_id: string; tenant_location_id: string; from: EpochMilliseconds; to: EpochMilliseconds; company_location_id: string }>>,
 
@@ -63,7 +63,7 @@ export type PartyQueryContracts = [
   Assert<Takes<Parameters<Shop["library"]["download"]>[0], { tenant_id: string; product_id: string; media_id: string; reference: string; company_location_id: string }>>,
   Assert<Takes<Parameters<Shop["library"]["download"]>[0], { tenant_id: string; product_id: string; media_id: string; reference: string; company_id: string }>>,
 
-  Assert<Takes<Parameters<Admin["subscription"]["find"]>[0], { tenant_id: string; identity_id: string; role_id: string }>>,
+  Assert<Takes<Parameters<Admin["subscription"]["find"]>[0], { tenant_id: string; identity_id: string; access_id: string }>>,
   Assert<Takes<Parameters<Admin["subscription"]["find"]>[0], { tenant_id: string; company_location_id: string; status: "active" }>>,
   Assert<Takes<Parameters<Admin["subscription"]["find"]>[0], { tenant_id: string }>>,
   Assert<Takes<Parameters<Shop["subscription"]["find"]>[0], { tenant_id: string; company_location_id: string; status: "active" }>>,

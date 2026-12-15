@@ -157,7 +157,7 @@ export interface CorrectedInvoice {
   issued_on: CalendarDate;
 }
 
-export type CreditNoteSource = "cancellation" | "return" | "tenant" | "add_on_taken_off" | "arky";
+export type CreditNoteSource = "cancellation" | "return" | "tenant" | "booking_removed" | "arky";
 
 export type OutsideInvoiceDocument =
   | { type: "link"; url: string }
@@ -200,7 +200,7 @@ export type InvoiceType =
       type: "credit_note";
       document: InvoiceDocument;
       corrects: CorrectedInvoice;
-      order_credit_id: string;
+      order_reduction_id: string;
       source: CreditNoteSource;
     }
   | { type: "reversal"; document: InvoiceDocument; corrects: CorrectedInvoice; reason: string }
@@ -208,7 +208,7 @@ export type InvoiceType =
   | {
       type: "outside_credit_note";
       invoice_id: string;
-      order_credit_id: string;
+      order_reduction_id: string;
       number: string;
       document: OutsideCreditNoteDocument;
     };
@@ -316,7 +316,7 @@ export interface ReissueInvoiceParams {
   reason: string;
   buyer: InvoiceBuyerInput;
   memo: OptionalText;
-  void_credit_ids: string[];
+  void_reduction_ids: string[];
 }
 
 export interface ReissuedInvoice {
@@ -342,7 +342,7 @@ export interface CreateOutsideCreditNoteParams {
   tenant_id: string;
   invoice_id: string;
   id: string;
-  order_credit_id: string;
+  order_reduction_id: string;
   number: string;
   document: OutsideCreditNoteDocument;
 }

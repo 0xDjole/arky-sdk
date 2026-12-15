@@ -9,19 +9,29 @@ const tenantId = ids.tenant;
 const salesChannelId = ids.channel;
 const marketId = ids.market;
 const subscriptionId = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
-const roleGroupId = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
-const roleId = "3c4d5e6f-7a8b-4c9d-0e1f-2a3b4c5d6e7f";
+const offeringId = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
+const planId = "015b9ad2-a52d-48bb-b6fd-d09df6b996d1";
+const accessId = "3c4d5e6f-7a8b-4c9d-0e1f-2a3b4c5d6e7f";
 const priceId = "4d5e6f7a-8b9c-4d0e-1f2a-3b4c5d6e7f80";
 const deliveryId = "5e6f7a8b-9c0d-4e1f-2a3b-4c5d6e7f8091";
 const identityId = ids.user;
 const paymentMethodId = "7a8b9c0d-1e2f-4a3b-4c5d-6e7f8091a2b3";
 const termsId = "8b9c0d1e-2f3a-4b4c-8d6e-7f8091a2b3c4";
 
+const buyerPolicy = {
+  to_plan_id: "0297a4ae-a7b9-4883-988e-d4c523f5f942",
+  actor: "buyer",
+  timing: "next_renewal",
+  billing: { type: "at_renewal" },
+  commitment: "keep",
+  usage: "continue_compatible",
+};
+const operatorPolicy = { ...buyerPolicy, actor: "operator", usage: "fresh" };
 const sampleSubscription = {
   id: subscriptionId,
   tenant_id: tenantId,
-  role_group_id: roleGroupId,
-  role_id: roleId,
+  offering_id: offeringId,
+  access_id: accessId,
   subject: { type: "identity", identity_id: identityId },
   target: { type: "self_subject" },
   renewal: {
@@ -29,13 +39,12 @@ const sampleSubscription = {
     next_occurrence_index: 1,
     payment_method: { type: "none" },
     status: { type: "active", renewal_end: { type: "at", at: 2_000_000 } },
-    sessions_used: [],
   },
   terms: {
     type: "current",
     current: {
-      role_id: roleId,
-      origin: { type: "assigned", assigned: { assigned_at: 1, by_identity_id: identityId } },
+      access_id: accessId,
+      origin: { type: "assigned", assigned: { plan_id: planId, assigned_at: 1, by_identity_id: identityId } },
       billing: { type: "never" },
       stay: { type: "any_time" },
       fee_tax: { type: "none" },
@@ -83,13 +92,14 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
   });
 
   const admin = createAdmin({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  await admin.commerce.subscription.find({ tenant_id: tenantId, role_group_id: roleGroupId, status: "active" });
+  await admin.commerce.subscription.find({ tenant_id: tenantId, offering_id: offeringId, status: "active" });
   await admin.commerce.subscription.get({ tenant_id: tenantId, id: subscriptionId });
   await admin.commerce.subscription.assign({
     tenant_id: tenantId,
     id: subscriptionId,
-    role_group_id: roleGroupId,
-    role_id: roleId,
+    offering_id: offeringId,
+    plan_id: planId,
+    access_id: accessId,
     subject: { type: "identity", identity_id: identityId },
     target: { type: "self_subject" },
     access_end: { type: "never" },
@@ -123,17 +133,19 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
     payment_method_id: paymentMethodId,
   });
   await admin.commerce.subscription.reviewSwitch({
+    policy: operatorPolicy,
     tenant_id: tenantId,
     id: subscriptionId,
     expected_updated_at: 10,
-    role_id: roleId,
+    access_id: accessId,
     price: { price_id: priceId },
   });
   await admin.commerce.subscription.switch({
+    policy: operatorPolicy,
     tenant_id: tenantId,
     id: subscriptionId,
     expected_updated_at: 10,
-    target_role_id: roleId,
+    target_access_id: accessId,
     price_id: priceId,
   });
   assert.deepEqual(await admin.commerce.subscription.reviewTerms({ tenant_id: tenantId, id: subscriptionId, ...termsBody }), sampleChange);
@@ -174,6 +186,9 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
       `GET /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/orders`,
     ],
   );
+  assert.equal(calls[2].body.plan_id, planId);
+  assert.deepEqual(calls[9].body.policy, operatorPolicy);
+  assert.deepEqual(calls[10].body.policy, operatorPolicy);
   assert.deepEqual(calls.find((c) => c.url.pathname.endsWith("/schedule-end")).body, { expected_updated_at: 10, end_at: 2_000_000 });
   assert.deepEqual(calls.find((c) => c.url.pathname.endsWith("/payment-method")).body, {
     expected_updated_at: 10,
@@ -186,6 +201,23 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
     reason: "Stays monthly.",
     cashier_name: "Ana",
   });
+});
+
+test("admin reviews and confirms the exact cancellation refund", async (context) => {
+  const refund = { currency: "eur", amount: 1250 };
+  const review = { settlement: "refund_unused", effective_at: 1000, refund };
+  const calls = recordFetch(context, (call) => call.path.endsWith("/cancel/review") ? review : sampleSubscription);
+  const admin = createAdmin({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const base = { tenant_id: tenantId, id: subscriptionId };
+  const body = { expected_updated_at: 10, horizon: { type: "immediate" }, settlement: "refund_unused" };
+  const result = await admin.commerce.subscription.reviewCancellation({ ...base, ...body });
+  assert.deepEqual(result, review);
+  await admin.commerce.subscription.cancel({ ...base, ...body, expected_refund: result.refund });
+  const path = `/v1/tenants/${tenantId}/subscriptions/${subscriptionId}/cancel`;
+  assert.deepEqual(calls.map(({ method, url, body }) => [method, url.pathname, body]), [
+    ["POST", `${path}/review`, body],
+    ["POST", path, { ...body, expected_refund: refund }],
+  ]);
 });
 
 test("client subscription lifecycle ensures session and calls client routes cleanly", async (context) => {
@@ -211,7 +243,12 @@ test("client subscription lifecycle ensures session and calls client routes clea
 
   await client.commerce.subscription.find({ tenant_id: tenantId });
   await client.commerce.subscription.get({ tenant_id: tenantId, id: subscriptionId });
-  await client.commerce.subscription.cancel({ tenant_id: tenantId, id: subscriptionId, expected_updated_at: 10, horizon: { type: "period_end" } });
+  assert.equal("reviewCancellation" in client.commerce.subscription, false);
+  await client.commerce.subscription.cancel({
+    tenant_id: tenantId, id: subscriptionId, expected_updated_at: 10, horizon: { type: "period_end" },
+    settlement: "refund_full", expected_refund: { currency: "eur", amount: 1250 },
+  });
+  assert.deepEqual(calls[2].body, { expected_updated_at: 10, horizon: { type: "period_end" } });
   await client.commerce.subscription.pause({
     tenant_id: tenantId,
     id: subscriptionId,
@@ -228,17 +265,19 @@ test("client subscription lifecycle ensures session and calls client routes clea
     payment_method_id: paymentMethodId,
   });
   await client.commerce.subscription.reviewSwitch({
+    policy: buyerPolicy,
     tenant_id: tenantId,
     id: subscriptionId,
     expected_updated_at: 10,
-    role_id: roleId,
+    access_id: accessId,
     price: { price_id: priceId },
   });
   await client.commerce.subscription.switch({
+    policy: buyerPolicy,
     tenant_id: tenantId,
     id: subscriptionId,
     expected_updated_at: 10,
-    target_role_id: roleId,
+    target_access_id: accessId,
     price_id: priceId,
   });
   assert.deepEqual(await client.commerce.subscription.reviewTerms({ tenant_id: tenantId, id: subscriptionId, ...ownTermsBody }), sampleChange);
@@ -255,13 +294,14 @@ test("client subscription lifecycle ensures session and calls client routes clea
   await client.commerce.subscription.findHistory({ tenant_id: tenantId, id: subscriptionId });
   await client.commerce.subscription.findOrders({ tenant_id: tenantId, id: subscriptionId });
   await client.commerce.subscription.getSwitchDeliveryOptions({
+    policy: buyerPolicy,
     tenant_id: tenantId,
     id: subscriptionId,
     delivery_id: deliveryId,
     expected_updated_at: 10,
     terms_id: subscriptionId,
     language: "en",
-    to_role_id: roleId,
+    to_access_id: accessId,
     price: { price_id: priceId },
   });
 
@@ -295,6 +335,9 @@ test("client subscription lifecycle ensures session and calls client routes clea
     expected_updated_at: 10,
     reason: "Stays monthly.",
   });
+  assert.deepEqual(calls[7].body.policy, buyerPolicy);
+  assert.deepEqual(calls[8].body.policy, buyerPolicy);
+  assert.deepEqual(calls[14].body.policy, buyerPolicy);
   assert.equal("scheduleEnd" in client.commerce.subscription, false);
   assert.equal(typeof client.commerce.subscription.joinFree, "function");
   assert.ok(salesChannelId && marketId);
@@ -320,13 +363,13 @@ test("the store's own terms actions call the client routes of the store's tenant
   assert.deepEqual(calls[2].body, { expected_updated_at: 10, reason: "Stays monthly." });
 });
 
-test("the client and the store read one terms revision by id with the current names of its role and role group", async (context) => {
+test("the client and the store read one terms revision by id with the current names of its access and access offering", async (context) => {
   const termsDetail = {
     terms_id: termsId,
-    role_group_id: roleGroupId,
+    offering_id: offeringId,
     terms: sampleSubscription.terms.current,
-    role_group: { id: roleGroupId, key: "coffee-plans", fields: [] },
-    role: { id: roleId, key: "monthly-milk", fields: [] },
+    access_offering: { id: offeringId, key: "coffee-plans", fields: [] },
+    access: { id: accessId, key: "monthly-milk", fields: [] },
   };
   const calls = recordFetch(context, () => termsDetail);
   const client = createClient({

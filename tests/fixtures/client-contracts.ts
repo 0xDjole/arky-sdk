@@ -99,14 +99,14 @@ import type {
 import type * as Public from "arky-sdk/types";
 export type { FieldContracts } from "./field-contracts.js";
 import type { PriceContracts } from "./price-contracts.js";
-import type { RoleGroupContracts } from "./role-group-contracts.js";
+import type { AccessOfferingContracts } from "./access-offering-contracts.js";
 import type { SubscriptionContracts } from "./subscription-contracts.js";
 import type { CompanyContracts } from "./company-contracts.js";
 import type { OrderContracts } from "./order-contracts.js";
 import type { CartContracts } from "./cart-contracts.js";
 import type { InventoryContracts } from "./inventory-contracts.js";
 export type { ShippingProfileContracts } from "./shipping-profile-contracts.js";
-export type { PriceContracts, RoleGroupContracts, SubscriptionContracts, CompanyContracts, OrderContracts, CartContracts, InventoryContracts };
+export type { PriceContracts, AccessOfferingContracts, SubscriptionContracts, CompanyContracts, OrderContracts, CartContracts, InventoryContracts };
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -145,7 +145,7 @@ export type AdminSurfaceContracts = [
   Assert<Missing<Admin["commerce"], "refund">>,
   Assert<Missing<Admin["commerce"], "dispute">>,
   Assert<Missing<Admin["commerce"], "digital">>,
-  Assert<Missing<Admin["commerce"], "orderCredit">>,
+  Assert<Missing<Admin["commerce"], "orderReduction">>,
   Assert<Missing<Admin["tenant"], "commerce">>,
   Assert<Equal<keyof Admin["notification"], "messageRule" | "providerEvent" | "outgoingMessage" | "emailAddress" | "resendEvent">>,
   Assert<Equal<keyof Admin["notification"]["emailAddress"], "find" | "get" | "create" | "delete" | "getReadiness" | "findParentDomains">>,
@@ -252,12 +252,12 @@ export type AdminSurfaceContracts = [
   Assert<Equal<Broadcast["type"], BroadcastType>>,
   Assert<Equal<BroadcastType["type"], "email" | "phone">>,
   Assert<Equal<Extract<BroadcastType, { type: "email" }>["email"], BroadcastEmail>>,
-  Assert<Missing<Extract<BroadcastType, { type: "email" }>, "email_template_id" | "email_address_id" | "from_name" | "reply_to_address_id" | "content">>,
-  Assert<Equal<keyof BroadcastEmail, "email_address_id" | "from_name" | "reply_to_address_id" | "default_language" | "content">>,
+  Assert<Missing<Extract<BroadcastType, { type: "email" }>, "email_template_id" | "sender_provider_id" | "from_name" | "reply_to_provider_id" | "content">>,
+  Assert<Equal<keyof BroadcastEmail, "sender_provider_id" | "from_name" | "reply_to_provider_id" | "default_language" | "content">>,
   Assert<Equal<BroadcastEmail["content"], Record<string, EmailContent>>>,
   Assert<Equal<Extract<BroadcastType, { type: "phone" }>["content"], Record<string, PhoneContent>>>,
   Assert<Equal<Extract<BroadcastPreview, { type: "phone" }>["content"], PhoneContent>>,
-  Assert<Missing<Broadcast, "sender_id" | "sending_address_id" | "content">>,
+  Assert<Missing<Broadcast, "sender_id" | "sender_provider_id" | "content">>,
   Assert<Equal<Answer<Admin["broadcast"]["find"]>["items"][number], BroadcastSummary>>,
   Assert<Equal<Extract<BroadcastSummary["type"], { type: "email" }>["status"], BroadcastStatus>>,
   Assert<Missing<Extract<BroadcastSummary["type"], { type: "email" }>, "email" | "content" | "default_language">>,

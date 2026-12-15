@@ -10,8 +10,8 @@ const cursor = "opaque:page/+=binding";
 for (const definition of [
   {
     name: "order credits",
-    find: (admin, query) => admin.commerce.order.credit.find(query), limit: 25,
-    pathname: `/v1/tenants/${selectedTenantId}/credits`, scope: { order_id: orderId },
+    find: (admin, query) => admin.commerce.order.reduction.find(query), limit: 25,
+    pathname: `/v1/tenants/${selectedTenantId}/reductions`, scope: { order_id: orderId },
   },
   {
     name: "fulfillment jobs",
@@ -49,7 +49,7 @@ test("tenant-wide credit history needs no order, lists by last change, and credi
     return new Response(JSON.stringify(init.method === "GET" ? { items: [], cursor: null } : { id: creditId }), { status: 200, headers: { "content-type": "application/json" } });
   });
   const admin = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  await admin.commerce.order.credit.find({ tenant_id: selectedTenantId, sort_field: "updated_at", sort_direction: "desc", limit: 10 });
+  await admin.commerce.order.reduction.find({ tenant_id: selectedTenantId, sort_field: "updated_at", sort_direction: "desc", limit: 10 });
   const create = {
     id: creditId,
     reason: "Damaged in transit",
@@ -59,22 +59,22 @@ test("tenant-wide credit history needs no order, lists by last change, and credi
     ],
     fiscal_device_id: "2d7f9b14-6c38-4a05-9e21-8b4c0f6a3d57",
   };
-  await admin.commerce.order.credit.create({ tenant_id: selectedTenantId, order_id: orderId, ...create });
-  await admin.commerce.order.credit.get({ tenant_id: selectedTenantId, order_id: orderId, credit_id: creditId });
-  await admin.commerce.order.credit.void({ tenant_id: selectedTenantId, order_id: orderId, credit_id: creditId, expected_updated_at: 5, reason: "Credit entered by mistake" });
+  await admin.commerce.order.reduction.create({ tenant_id: selectedTenantId, order_id: orderId, ...create });
+  await admin.commerce.order.reduction.get({ tenant_id: selectedTenantId, order_id: orderId, reduction_id: creditId });
+  await admin.commerce.order.reduction.void({ tenant_id: selectedTenantId, order_id: orderId, reduction_id: creditId, expected_updated_at: 5, reason: "Credit entered by mistake" });
   assert.deepEqual(calls.map(({ method, url, body }) => [method, url.pathname, url.search, body]), [
-    ["GET", `/v1/tenants/${selectedTenantId}/credits`, "?sort_field=updated_at&sort_direction=desc&limit=10", null],
-    ["POST", `/v1/tenants/${selectedTenantId}/orders/${orderId}/credits`, "", create],
-    ["GET", `/v1/tenants/${selectedTenantId}/orders/${orderId}/credits/${creditId}`, "", null],
-    ["POST", `/v1/tenants/${selectedTenantId}/orders/${orderId}/credits/${creditId}/void`, "", { expected_updated_at: 5, reason: "Credit entered by mistake" }],
+    ["GET", `/v1/tenants/${selectedTenantId}/reductions`, "?sort_field=updated_at&sort_direction=desc&limit=10", null],
+    ["POST", `/v1/tenants/${selectedTenantId}/orders/${orderId}/reductions`, "", create],
+    ["GET", `/v1/tenants/${selectedTenantId}/orders/${orderId}/reductions/${creditId}`, "", null],
+    ["POST", `/v1/tenants/${selectedTenantId}/orders/${orderId}/reductions/${creditId}/void`, "", { expected_updated_at: 5, reason: "Credit entered by mistake" }],
   ]);
   assert.deepEqual(calls[1].body.targets[0], { target: { type: "delivery", delivery_group_id: "4d2b8f61-9c37-4a05-b1e8-6f3a0c7d5e92" }, amount: { type: "part", subtotal_reduction: 500 } });
   assert.deepEqual(calls[1].body.targets[1].amount, { type: "remaining" });
-  await admin.commerce.order.credit.create({ tenant_id: selectedTenantId, order_id: orderId, id: creditId, reason: "Goodwill", targets: [], fiscal_device_id: null });
+  await admin.commerce.order.reduction.create({ tenant_id: selectedTenantId, order_id: orderId, id: creditId, reason: "Goodwill", targets: [], fiscal_device_id: null });
   assert.deepEqual(calls[4].body, { id: creditId, reason: "Goodwill", targets: [], fiscal_device_id: null });
-  await assert.rejects(async () => admin.commerce.order.credit.create({ tenant_id: selectedTenantId, order_id: orderId, ...create, id: "credit-1" }), TypeError);
+  await assert.rejects(async () => admin.commerce.order.reduction.create({ tenant_id: selectedTenantId, order_id: orderId, ...create, id: "credit-1" }), TypeError);
   assert.equal(calls.length, 5);
-  assert.equal("orderCredit" in admin.commerce, false);
+  assert.equal("orderReduction" in admin.commerce, false);
 });
 
 test("the staff order read carries the money left to credit and refund, as the credit and refund writes count it", async (context) => {
@@ -82,8 +82,8 @@ test("the staff order read carries the money left to credit and refund, as the c
   const allocationId = "1f3b5d7e-9a2c-4e6a-8b0d-2c4e6a8b0d1f";
   const shown = {
     type: "shown",
-    credit_left: [{ target: { type: "product", line_item_id: lineId, span: { first_unit: 0, quantity: 2 } }, subtotal: 100, total: 100 }],
-    refund_allocation_maximums: [{ order_credit_id: creditId, order_credit_allocation_id: allocationId, target: { type: "product", line_item_id: lineId, span: { first_unit: 2, quantity: 1 } }, maximum: 100 }],
+    reduction_left: [{ target: { type: "product", line_item_id: lineId, span: { first_unit: 0, quantity: 2 } }, subtotal: 100, total: 100 }],
+    refund_allocation_maximums: [{ order_reduction_id: creditId, reduction_line_item_id: allocationId, target: { type: "product", line_item_id: lineId, span: { first_unit: 2, quantity: 1 } }, maximum: 100 }],
   };
   const answers = [{ id: orderId, money_left: shown }, { id: orderId, money_left: { type: "not_shown" } }];
   const calls = [];

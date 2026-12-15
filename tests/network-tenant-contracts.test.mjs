@@ -46,13 +46,13 @@ test("a Standard tenant's create names its Network tenant, its owner and its fir
     location_address: { country: "BA" },
   };
   const client = admin();
-  const planned = { ...tenant, type: { type: "standard", network_tenant_id: ids.network, owner: { type: "caller" }, initial_plan_role_id: ids.plan } };
+  const planned = { ...tenant, type: { type: "standard", network_tenant_id: ids.network, owner: { type: "caller" }, initial_plan: { offering_id: ids.accessOffering, plan_id: ids.plan } } };
   assert.deepEqual(await client.tenant.create(planned), { id: ids.tenant, type: planned.type });
   assert.deepEqual(calls.at(-1).body, planned);
   const owned = { ...tenant, type: { type: "standard", network_tenant_id: ids.network, owner: { type: "email", email: "owner@clinic.example.test", language: "bs" } } };
   await client.tenant.create(owned);
   assert.deepEqual(calls.at(-1).body.type, { type: "standard", network_tenant_id: ids.network, owner: { type: "email", email: "owner@clinic.example.test", language: "bs" } });
-  await client.tenant.create({ ...tenant, type: { type: "standard", network_tenant_id: ids.network, owner: { type: "phone", number: "+38761222333", language: "bs" }, initial_plan_role_id: ids.plan } });
+  await client.tenant.create({ ...tenant, type: { type: "standard", network_tenant_id: ids.network, owner: { type: "phone", number: "+38761222333", language: "bs" }, initial_plan: { offering_id: ids.accessOffering, plan_id: ids.plan } } });
   assert.deepEqual(calls.at(-1).body.type.owner, { type: "phone", number: "+38761222333", language: "bs" });
   await client.tenant.create({ ...tenant, id: ids.otherTenant, key: "shop-test", type: { type: "standard_test", standard_tenant_id: ids.tenant } });
   assert.deepEqual(calls.at(-1).body.type, { type: "standard_test", standard_tenant_id: ids.tenant });
@@ -89,7 +89,7 @@ test("a platform admin opens a Network tenant with its owner and its first Resen
       id: ids.otherCart,
       api_key: "re_fixture",
       webhook_secret: "whsec_fixture",
-      email_address_id: ids.thirdCart,
+      sender_provider_id: ids.thirdCart,
       from_address: "sign-in@clinics.example.test",
       from_name: "Klinike",
       sign_in_rule_id: ids.form,
@@ -108,13 +108,13 @@ test("a platform admin opens a Network tenant with its owner and its first Resen
   assert.equal("network" in admin(), false);
 });
 
-test("default role grants, a domain's subdomains, its Resend login's standard addresses and its phone channel keys change by version", async (context) => {
+test("default access grants, a domain's subdomains, its Resend login's standard addresses and its phone channel keys change by version", async (context) => {
   const calls = recordFetch(context, () => ({ id: ids.network }));
   const client = admin();
   const tenant_id = ids.network;
   const id = ids.picked;
-  assert.equal("replaceStandardRoles" in client.tenant, false);
-  await client.tenant.defaultRoleGrant.create({ tenant_id, id, scope: { type: "standard_tenants" }, conditions: [{ type: "phone" }, { type: "pin" }], role_ids: [ids.plan] });
+  assert.equal("replaceStandardAccesss" in client.tenant, false);
+  await client.tenant.defaultAccessGrant.create({ tenant_id, id, scope: { type: "standard_tenants" }, conditions: [{ type: "phone" }, { type: "pin" }], access_ids: [ids.plan] });
   await client.tenant.domains.setSubdomains({ tenant_id, domain: "clinics.example.test", expected_updated_at: 4, subdomains: { type: "enabled", reserved_keys: ["www", "admin"] } });
   await client.tenant.domains.setSubdomains({ tenant_id, domain: "clinics.example.test", expected_updated_at: 5, subdomains: { type: "off" } });
   await client.tenant.provider.setResendStandardAddresses({ tenant_id, id, expected_updated_at: 6, standard_addresses: { type: "domain", domain: "shops.clinics.example.test" } });
@@ -123,7 +123,7 @@ test("default role grants, a domain's subdomains, its Resend login's standard ad
   const path = `/v1/tenants/${tenant_id}`;
   const providers = `${path}/tenant-providers`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `${path}/default-role-grants`, {}, { id, scope: { type: "standard_tenants" }, conditions: [{ type: "phone" }, { type: "pin" }], role_ids: [ids.plan] }],
+    ["POST", `${path}/default-access-grants`, {}, { id, scope: { type: "standard_tenants" }, conditions: [{ type: "phone" }, { type: "pin" }], access_ids: [ids.plan] }],
     ["PUT", `${path}/domains/clinics.example.test/subdomains`, {}, { expected_updated_at: 4, subdomains: { type: "enabled", reserved_keys: ["www", "admin"] } }],
     ["PUT", `${path}/domains/clinics.example.test/subdomains`, {}, { expected_updated_at: 5, subdomains: { type: "off" } }],
     ["PUT", `${providers}/resend/${id}/standard-addresses`, {}, { expected_updated_at: 6, standard_addresses: { type: "domain", domain: "shops.clinics.example.test" } }],
@@ -131,12 +131,12 @@ test("default role grants, a domain's subdomains, its Resend login's standard ad
     ["PUT", `${providers}/${id}/viber-keys`, {}, { expected_updated_at: 8, api_key: "viber-next", webhook_secret: "viber-secret-next" }],
   ]);
   await assert.rejects(async () => client.tenant.provider.replaceWhatsAppKeys({ tenant_id, id: "login", expected_updated_at: 7, access_token: "wa", webhook_secret: "wa" }), TypeError);
-  await assert.rejects(async () => client.tenant.defaultRoleGrant.create({ tenant_id: "network", id, scope: { type: "tenant" }, conditions: [], role_ids: [ids.plan] }), TypeError);
+  await assert.rejects(async () => client.tenant.defaultAccessGrant.create({ tenant_id: "network", id, scope: { type: "tenant" }, conditions: [], access_ids: [ids.plan] }), TypeError);
   assert.equal(calls.length, 6);
 });
 
-test("a Network tenant's Turnstile login a role still asks for is refused as PROVIDER.IN_USE when disabled or deleted", async (context) => {
-  const refusal = () => errorResponse(409, "PROVIDER.IN_USE", "A role asks for this provider's challenge; give those roles another challenge provider or Instant first");
+test("a Network tenant's Turnstile login a access still asks for is refused as PROVIDER.IN_USE when disabled or deleted", async (context) => {
+  const refusal = () => errorResponse(409, "PROVIDER.IN_USE", "A access asks for this provider's challenge; give those access_definitions another challenge provider or Instant first");
   const calls = recordFetch(context, refusal);
   const provider = admin().tenant.provider;
   const tenant_id = ids.network;
@@ -258,7 +258,7 @@ test("a Network tenant reads its Standard tenants' usage of a named month by log
 });
 
 test("a Network tenant's Standard tenants hold no all-stores team API", () => {
-  assert.equal("identityRoles" in admin().tenant.standardTenants, false);
+  assert.equal("identityAccess" in admin().tenant.standardTenants, false);
   assert.equal("agreement" in admin().tenant, false);
 });
 
@@ -284,7 +284,7 @@ test("a Standard tenant's read names its Network tenant and itself and answers t
     city: "Sarajevo",
     counts: { members: 5, users: 120 },
     usage: { month: "2026-11", agent_seconds: 0, web_searches: 0, model_input_tokens: 0, model_output_tokens: 0, transcriptions: 0, call_seconds: 0, sms: 3, viber_messages: 1, whatsapp_messages: 0, emails: 9 },
-    plan_grant: { role_grant_id: ids.roleGrant, role_id: ids.plan, end: { type: "never" }, features: { team_seats: { type: "max", count: 10 } } },
+    plan_grant: { grant_id: ids.accessGrant, access_id: ids.plan, end: { type: "never" }, features: { team_seats: { type: "max", count: 10 } } },
   };
   const calls = recordFetch(context, () => store);
   const tenants = admin().tenant.standardTenants;

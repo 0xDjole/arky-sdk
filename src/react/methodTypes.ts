@@ -2,6 +2,7 @@ export type ArkyMethodType = "read" | "write";
 
 export const ARKY_METHOD_TYPES = {
   "broadcast.fields": "read",
+  "tenant.accessOffering.previewMigration": "read",
   "broadcast.preview": "read",
   "companies.location.reviewTaxRegistration": "write",
   "companies.reviewTaxRegistration": "write",
@@ -26,6 +27,7 @@ export const ARKY_METHOD_TYPES = {
   "commerce.order.downloadAsset": "read",
   "commerce.order.fromLink": "read",
   "commerce.order.retainedToken": "read",
+  "commerce.subscription.reviewCancellation": "read",
   "commerce.subscription.reviewSwitch": "read",
   "commerce.subscription.reviewTerms": "read",
   "me.export": "read",

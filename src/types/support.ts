@@ -75,14 +75,14 @@ export type ConversationRefusalCode =
 
 export type InboxCollectionReply =
   | { type: "none" }
-  | { type: "email"; email_field_key: string; reply_message_rule_id: string };
+  | { type: "email"; email_field_id: string; reply_message_rule_id: string };
 
 export type InboxChannel =
   | { type: "chat"; step_key: string }
   | { type: "collection"; collection_id: string; reply: InboxCollectionReply; step_key: string }
   | {
       type: "email";
-      email_address_id: string;
+      receiving_provider_id: string;
       reply_language: string;
       reply_message_rule_id: string;
       step_key: string;
@@ -138,17 +138,24 @@ export type InboxStep =
       recording: CallRecordingSetting;
       transfer_step_key: string;
     }
-  | { type: "move_inbox"; inbox_id: string; step_key: string }
+  | { type: "move_inbox"; step_id: string }
   | { type: "tenant" }
   | { type: "resolve" };
 
 export type InboxStepType = InboxStep["type"];
+
+export interface PublishedInboxChannel {
+  id: string;
+  entry_step_id: string;
+  step_ids: Record<string, string>;
+}
 
 export interface Inbox {
   id: string;
   tenant_id: string;
   key: string;
   channels: InboxChannel[];
+  published_channels: PublishedInboxChannel[];
   steps: Record<string, InboxStep>;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -241,8 +248,8 @@ export interface Agent {
 export type WaitingReason = "message" | "agent_hand_over" | "callback_requested" | "reopened";
 
 export type ConversationState =
-  | { type: "step"; step_key: string }
-  | { type: "agent"; agent_id: string; hand_over_step_key: string }
+  | { type: "step"; step_id: string }
+  | { type: "agent"; agent_id: string; hand_over_step_id: string | null }
   | { type: "waiting_for_tenant"; reason: WaitingReason }
   | { type: "waiting_for_identity" }
   | { type: "snoozed"; until: EpochMilliseconds }
@@ -325,7 +332,7 @@ export interface EmailHeaders {
 }
 
 export interface ReceivedEmail {
-  receiving_address_id: string;
+  receiving_provider_id: string;
   provider_email_id: string;
   received_at: EpochMilliseconds;
   headers: EmailHeaders;
@@ -361,7 +368,7 @@ export type ConversationEmailSendStatus =
   | { type: "maybe_sent"; at: EpochMilliseconds };
 
 export interface ReplyEmail {
-  email_address_id: string;
+  sender_provider_id: string;
   outgoing_message_id: string;
   headers: EmailHeaders;
   send_status: ConversationEmailSendStatus;
@@ -417,10 +424,22 @@ export interface AgentReturnLine {
 
 export type AgentTarget = { type: "caller" } | { type: "delegate_for"; identity_id: string };
 
+export interface AgentBookingTerms {
+  booking_service_id: string;
+  service_updated_at: EpochMilliseconds;
+  offering_updated_at: EpochMilliseconds;
+  price_id: string;
+  price_updated_at: EpochMilliseconds;
+  unit_price: number;
+}
+
 export type AgentCommand =
   | {
       type: "book";
+      sales_channel_id: string;
+      market_id: string;
       booking_offering_id: string;
+      terms: AgentBookingTerms;
       tenant_location_id: string;
       interval: TimeRange;
       contact_name: ContactName | null;
@@ -429,7 +448,10 @@ export type AgentCommand =
     }
   | {
       type: "book_by_phone_link";
+      sales_channel_id: string;
+      market_id: string;
       booking_offering_id: string;
+      terms: AgentBookingTerms;
       tenant_location_id: string;
       interval: TimeRange;
       contact_name: ContactName | null;
@@ -448,6 +470,9 @@ export type AgentCommand =
   | { type: "confirm_attendance"; order_id: string; order_booking_line_item_id: string; target: AgentTarget }
   | {
       type: "order";
+      sales_channel_id: string;
+      market_id: string;
+      place_of_sale: PlaceOfSale;
       line_items: AgentOrderLine[];
       destination: AgentOrderDestination;
       presentation_digest: string;
@@ -462,7 +487,7 @@ export type AgentCommand =
     }
   | {
       type: "cancel_subscription";
-      role_grant_id: string;
+      grant_id: string;
       target: AgentTarget;
     };
 
@@ -484,7 +509,8 @@ export type AgentRefusal =
   | "order_changed"
   | "contact_proof_required"
   | "link_unavailable"
-  | "too_many_links";
+  | "too_many_links"
+  | "authority_changed";
 
 export type AgentProposalClosure = "declined" | "expired" | "replaced" | "tenant_took_over" | "call_ended";
 
@@ -505,7 +531,6 @@ export type AgentProposalState =
 
 export interface AgentProposal {
   id: string;
-  tool_key: string;
   command: AgentCommand;
   state: AgentProposalState;
 }
@@ -525,7 +550,7 @@ export type CallFailureReason =
 
 export type CallFailure =
   | { type: "none" }
-  | { type: "failed"; step_key: string; reason: CallFailureReason; at: EpochMilliseconds };
+  | { type: "failed"; step_label: string; reason: CallFailureReason; at: EpochMilliseconds };
 
 export type Caller =
   | { type: "known"; identity_id: string; number: string }
@@ -586,7 +611,8 @@ export interface Call {
   provider_id: string;
   caller: Caller;
   call_sid: string;
-  step_key: string | null;
+  step_id: string | null;
+  turn: number;
   ring: CallRing;
   callback_requested: boolean;
   failure: CallFailure;
@@ -603,7 +629,7 @@ export interface Call {
 export type ConversationMessageType =
   | { type: "chat"; identity_id: string; acting: Acting; text: string; media_ids: string[] }
   | { type: "record"; collection_id: string; record_id: string }
-  | { type: "step_prompt"; step_key: string; prompt: StepPromptContent; delivery: MessageDelivery }
+  | { type: "step_prompt"; step_id: string; prompt: StepPromptContent; delivery: MessageDelivery }
   | { type: "tenant_reply"; identity_id: string; text: string; media_ids: string[]; delivery: MessageDelivery }
   | {
       type: "agent_reply";
@@ -746,7 +772,7 @@ export type ClientConversationMessageType =
   | { type: "chat"; text: string; identity_id: string; acting: Acting; media_ids: string[] }
   | { type: "record"; collection_id: string; record_id: string }
   | { type: "received_email"; text: string; media_ids: string[] }
-  | { type: "step_prompt"; step_key: string; prompt: StepPromptContent }
+  | { type: "step_prompt"; step_id: string; prompt: StepPromptContent }
   | { type: "tenant_reply"; identity_id: string; text: string; media_ids: string[]; booking_resource_id: string | null }
   | {
       type: "agent_reply";

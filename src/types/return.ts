@@ -276,7 +276,7 @@ export interface ActOnReturnParams extends GetReturnParams {
   command: ReturnCommand;
 }
 
-export interface CreditReturnParams extends GetReturnParams {
+export interface ReduceReturnParams extends GetReturnParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   cashier_name?: string | null;

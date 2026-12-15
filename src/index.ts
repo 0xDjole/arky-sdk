@@ -83,7 +83,7 @@ import { createCartApi } from "./api/cart";
 import {
   createCompanyApi,
   createCompanyLocationApi,
-  createCompanyIdentityRolesApi,
+  createCompanyIdentityAccessApi,
 } from "./api/company";
 import { createCollectionApi, createRecordApi } from "./api/content";
 import { createIdentitiesApi, createIdentityRecoveryApi } from "./api/identities";
@@ -123,7 +123,7 @@ import { createProductApi, createProductVariantApi } from "./api/product";
 import { createPromotionApi, createPromotionCodeApi } from "./api/promotion";
 import { createRentalApi } from "./api/rental";
 import { createReturnApi } from "./api/return";
-import { createRoleGroupApi } from "./api/roleGroup";
+import { createAccessOfferingApi } from "./api/accessOffering";
 import { createSalesChannelApi } from "./api/salesChannel";
 import { createShippingMethodApi } from "./api/shippingMethod";
 import { createShippingProfileApi } from "./api/shippingProfile";
@@ -132,12 +132,12 @@ import { createSubscriptionApi } from "./api/subscription";
 import { createTenantApi } from "./api/tenant";
 import { createTenantProviderApi } from "./api/tenantProvider";
 import {
-  createAgentIdentityRolesApi,
-  createDefaultRoleGrantApi,
-  createParentRoleApi,
-  createRoleGrantApi,
-  createTenantRoleApi,
-} from "./api/tenantRole";
+  createAgentIdentityAccessApi,
+  createDefaultAccessGrantApi,
+  createParentAccessApi,
+  createAccessGrantApi,
+  createAccessApi,
+} from "./api/access";
 import { createSuppressionApi } from "./api/suppression";
 import {
   createClientApi,
@@ -222,7 +222,7 @@ export { CheckoutFlowError, initialize } from "./clientStore";
 export type * from "./clientStore";
 export type { AdminSessionStorage, CarriedSignIn, ParentSession, SessionCarrier } from "./services/clientTypes";
 
-export const SDK_VERSION = "0.29.3";
+export const SDK_VERSION = "0.32.0";
 
 export interface AdminSession {
   id: string;
@@ -386,12 +386,12 @@ function createAdminClient(config: CreateAdminConfig) {
       standardTenants: createStandardTenantApi(apiConfig),
       delegates: createTenantDelegatesApi(httpClient),
       country: createCountryApi(apiConfig),
-      roleGroup: createRoleGroupApi(apiConfig),
-      role: createTenantRoleApi(apiConfig),
-      parentRole: createParentRoleApi(apiConfig),
-      roleGrant: createRoleGrantApi(apiConfig),
-      defaultRoleGrant: createDefaultRoleGrantApi(apiConfig),
-      agentIdentityRoles: createAgentIdentityRolesApi(apiConfig),
+      accessOffering: createAccessOfferingApi(apiConfig),
+      access: createAccessApi(apiConfig),
+      parentAccess: createParentAccessApi(apiConfig),
+      accessGrant: createAccessGrantApi(apiConfig),
+      defaultAccessGrant: createDefaultAccessGrantApi(apiConfig),
+      agentIdentityAccess: createAgentIdentityAccessApi(apiConfig),
       location: createLocationApi(apiConfig),
       market: createMarketApi(apiConfig),
       salesChannel: createSalesChannelApi(apiConfig),
@@ -429,7 +429,7 @@ function createAdminClient(config: CreateAdminConfig) {
     companies: {
       ...createCompanyApi(apiConfig),
       location: createCompanyLocationApi(apiConfig),
-      identityRoles: createCompanyIdentityRolesApi(apiConfig),
+      identityAccess: createCompanyIdentityAccessApi(apiConfig),
     },
     identities: {
       ...createIdentitiesApi(apiConfig),
@@ -938,7 +938,7 @@ function createClientCore(suppliedOptions: ClientOptions) {
     actingFor = requireId(identityId, "acted-on identity");
   }
 
-  function openAnonymous(params: { tenant_id: string; action: AnonymousAction }, requestOptions?: RequestOptions): Promise<AnonymousSession> {
+  function openAnonymous(params: Parameters<typeof identityApi.openAnonymous>[0], requestOptions?: RequestOptions): Promise<AnonymousSession> {
     refuseParentCarried("Opening an anonymous session");
     requireVisitorSessionCapability();
     if (anonymousPromise) return anonymousPromise;
@@ -1183,8 +1183,9 @@ function createClientCore(suppliedOptions: ClientOptions) {
         tenant_id: params.tenant_id,
         sales_channel_id: params.sales_channel_id,
         market_id: params.market_id,
-        role_group_id: params.role_group_id,
-        role_id: params.role_id,
+        offering_id: params.offering_id,
+        access_id: params.access_id,
+        ...(params.plan_id !== undefined ? { plan_id: params.plan_id } : {}),
         ...(params.tier !== undefined ? { tier: params.tier } : {}),
         language: params.language,
         email: params.email,

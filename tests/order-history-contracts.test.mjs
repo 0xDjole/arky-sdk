@@ -5,7 +5,7 @@ import {
   orderBookingItems,
   orderProductItems,
   orderSubscriptionItems,
-  orderRentalUseItems,
+  orderRentalItems,
 } from "../dist/index.js";
 import { companyLocationOrder, retainedOrder as retained } from "./fixtures/retained-order.mjs";
 import { createClient } from "../dist/client.js";
@@ -39,9 +39,9 @@ test("an order read keeps its storefront source, the placed snapshot and every l
   assert.deepEqual(booking.add_ons, []);
   assert.equal("reschedules" in booking, false);
   assert.equal("attendance" in booking, false);
-  assert.equal(subscriptionLine.role_grant_id, ids.roleGrant);
+  assert.equal(subscriptionLine.grant_id, ids.accessGrant);
   assert.equal("type" in subscriptionLine, true);
-  assert.deepEqual(orderRentalUseItems(order), []);
+  assert.deepEqual(orderRentalItems(order), []);
   assert.deepEqual(orderProductItems(null), []);
   assert.equal(order.totals.total, 2900);
   for (const retired of ["product_items", "booking_items", "digital_items", "payment_id", "shipping_lines", "market_snapshot", "money"]) {
@@ -130,13 +130,13 @@ test("contact, blocks, delivery address and sold booking changes carry the exact
   await api.update({ tenant_id: tenantId, id: retained.id, expected_updated_at: 10, contact, blocks });
   await api.correctDeliveryAddress({ tenant_id: tenantId, order_id: retained.id, delivery_group_id: delivery, expected_updated_at: 11, address });
   await api.rescheduleBookingItem({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: booking, expected_updated_at: 12, starts_at: 1_800_000_000_000, notify_user: false });
-  await api.cancelBookingItem({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: booking, credit_id: ids.credit, expected_updated_at: 13, notify_user: true });
+  await api.cancelBookingItem({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: booking, reduction_id: ids.credit, expected_updated_at: 13, notify_user: true });
   const base = `/v1/tenants/${tenantId}/orders/${retained.id}`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["PATCH", base, { expected_updated_at: 10, contact, blocks }],
     ["PATCH", `${base}/deliveries/${delivery}/address`, { expected_updated_at: 11, address }],
     ["POST", `${base}/booking-items/${booking}/reschedule`, { expected_updated_at: 12, starts_at: 1_800_000_000_000, notify_user: false }],
-    ["POST", `${base}/booking-items/${booking}/cancel`, { credit_id: ids.credit, expected_updated_at: 13, notify_user: true }],
+    ["POST", `${base}/booking-items/${booking}/cancel`, { reduction_id: ids.credit, expected_updated_at: 13, notify_user: true }],
   ]);
 });
 
@@ -147,7 +147,7 @@ test("order history retains the actual newly shipped rental quantity", async (co
     destination: { type: "delivery", address: { country: "BA" } },
     shipping_method_id: "a190e61c-1e30-4b7f-8a3c-1ca9c67e6057",
     shipping_profile_id: "ba6c50d7-ed46-4fd1-bf80-76c7aac3de4d",
-    pricing: { type: "rate", rate_id: "aa785c79-bd77-423a-b405-03c98a81d379" },
+    pricing: { type: "rate", shipping_rate_id: "aa785c79-bd77-423a-b405-03c98a81d379" },
     timing: { type: "asap" },
     delivery_estimate: { type: "none" },
     rentals: [rental],
@@ -189,7 +189,7 @@ test("visit steps, a new length and this-one-and-after changes each name the lin
   await api.stepBookingItem({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: line, expected_updated_at: 6, step: "no_show", fiscal_device_id: null });
   await api.resizeBookingItem({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: line, expected_updated_at: 7, ends_at: 1_800_000_900_000 });
   await api.rescheduleBookingSeries({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: line, expected_updated_at: 8, starts_at: 1_800_000_000_000, notify_user: false });
-  await api.cancelBookingSeries({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: line, credit_id: ids.credit, expected_updated_at: 9, notify_user: true });
+  await api.cancelBookingSeries({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: line, reduction_id: ids.credit, expected_updated_at: 9, notify_user: true });
   const base = `/v1/tenants/${tenantId}/orders/${retained.id}/booking-items/${line}`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `${base}/waiting`, { expected_updated_at: 3 }],
@@ -199,14 +199,14 @@ test("visit steps, a new length and this-one-and-after changes each name the lin
     ["POST", `${base}/no-show`, { expected_updated_at: 6, fiscal_device_id: null }],
     ["POST", `${base}/resize`, { expected_updated_at: 7, ends_at: 1_800_000_900_000 }],
     ["POST", `${base}/series/reschedule`, { expected_updated_at: 8, starts_at: 1_800_000_000_000, notify_user: false }],
-    ["POST", `${base}/series/cancel`, { credit_id: ids.credit, expected_updated_at: 9, notify_user: true }],
+    ["POST", `${base}/series/cancel`, { reduction_id: ids.credit, expected_updated_at: 9, notify_user: true }],
   ]);
   await assert.rejects(
-    async () => api.cancelBookingSeries({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: line, credit_id: "credit", expected_updated_at: 9, notify_user: true }),
+    async () => api.cancelBookingSeries({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: line, reduction_id: "credit", expected_updated_at: 9, notify_user: true }),
     TypeError,
   );
   await assert.rejects(
-    async () => api.cancelBookingSeries({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: line, credit_id: ids.credit, expected_updated_at: 9 }),
+    async () => api.cancelBookingSeries({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: line, reduction_id: ids.credit, expected_updated_at: 9 }),
     TypeError,
   );
   assert.equal(calls.length, 8);
@@ -215,20 +215,21 @@ test("visit steps, a new length and this-one-and-after changes each name the lin
 test("an order read keeps each booking line's branch, add-ons, changes and the visit's marks as sent", async (context) => {
   const mark = { at: 1_800_000_100_000 };
   const addOn = {
-    add_on_id: "4a6c8e0b-2d4f-4b6a-8c0e-2a4c6e8a0b2d",
+    from: 0,
+    booking_id: "4a6c8e0b-2d4f-4b6a-8c0e-2a4c6e8a0b2d",
     booking_offering_id: ids.otherLine,
     booking_service_id: "5b7d9f1c-3e5a-4c7b-9d1f-3b5d7f9b1c3e",
     booking_resource_id: "6c8e0a2d-4f6b-4d8c-8e2a-4c6e8a0c2d4f",
     service_key: "room",
     resource_key: "room-two",
-    interval: { from: 1_800_003_600_000, to: 1_800_005_400_000 },
-    capacity_intervals: [{ from: 1_800_003_600_000, to: 1_800_005_400_000 }],
+    interval: { from: 1_800_000_000_000, to: 1_800_001_800_000 },
+    capacity_intervals: [{ from: 1_800_000_000_000, to: 1_800_001_800_000 }],
     price: { type: "free" },
-    form_submission_id: null,
+    record_id: null,
     add_ons: [],
     status: { type: "taken_off", at: 1_800_000_300_000 },
   };
-  const change = { type: { type: "add_on_added", add_on_id: addOn.add_on_id }, at: 1_800_000_050_000 };
+  const change = { type: { type: "add_on_added", booking_id: addOn.booking_id }, at: 1_800_000_050_000 };
   const visit = {
     ...orderBookingItems(retained)[0],
     add_ons: [addOn],

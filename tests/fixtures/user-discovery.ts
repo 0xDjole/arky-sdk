@@ -1,5 +1,5 @@
 import { createAdmin, createClient } from 'arky-sdk';
-import type { Actor, EpochMilliseconds, RecordedSuppressionStatus, SuppressionType, SuppressionTypeName, UnsubscribeCause, UnsubscribeRelease, UnsubscribeStatus, ChallengeChannel, IdentityChannel, IdentityContactAddress, IdentityContactStatus, IdentityContactSummary, IdentityExport, IdentityExportCut, IdentityOrderContact, IdentitySearchSnapshot, EmailContact, ExportIdentityParams, FindIdentitiesParams, IdentityFieldFilter, ProvedChannel, FieldQuery, RecordAssignment, CreateIdentityParams, IdentityRead, UpdateIdentityParams, IdentitySearchType, IdentityExportCompanyIdentityRoles, PermissionAction } from 'arky-sdk';
+import type { Actor, EpochMilliseconds, RecordedSuppressionStatus, SuppressionType, SuppressionTypeName, UnsubscribeCause, UnsubscribeRelease, UnsubscribeStatus, ChallengeChannel, IdentityChannel, IdentityContactAddress, IdentityContactStatus, IdentityContactSummary, IdentityExport, IdentityExportCut, IdentityOrderContact, IdentitySearchSnapshot, EmailContact, ExportIdentityParams, FindIdentitiesParams, IdentityFieldFilter, ProvedChannel, FieldQuery, RecordAssignment, CreateIdentityParams, IdentityRead, UpdateIdentityParams, IdentitySearchType, IdentityExportCompanyIdentityAccess, PermissionAction } from 'arky-sdk';
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -66,15 +66,15 @@ export type UserDiscoveryContracts = [
   Assert<Equal<Awaited<ReturnType<typeof client.identity.exportMe>>, IdentityExport>>,
   Assert<Equal<Awaited<ReturnType<typeof admin.me.export>>, IdentityExport>>,
   Assert<Equal<ExportIdentityParams, { tenant_id: string; id: string }>>,
-  Assert<Equal<keyof IdentityExport, 'identity' | 'company_identity_roles' | 'booking_lines' | 'records' | 'conversations' | 'cut' | 'exported_at'>>,
+  Assert<Equal<keyof IdentityExport, 'identity' | 'company_identity_access' | 'booking_lines' | 'records' | 'conversations' | 'cut' | 'exported_at'>>,
   Assert<Equal<keyof IdentityExport['conversations'][number], 'conversation' | 'messages' | 'attachments' | 'recordings'>>,
   Assert<Equal<IdentityExport['conversations'][number]['attachments'][number], { conversation_message_id: string; media_id: string; link: { url: string; expires_at: EpochMilliseconds } }>>,
   Assert<Missing<IdentityExport['identity'], 'access'>>,
   Assert<Equal<IdentityRead['access'], PermissionAction>>,
   Assert<Equal<IdentitySearchSnapshot['user']['access'], PermissionAction>>,
-  Assert<Equal<keyof IdentityExportCompanyIdentityRoles, 'company_id' | 'company_name' | 'locations' | 'status' | 'role_ids' | 'created_at' | 'updated_at'>>,
+  Assert<Equal<keyof IdentityExportCompanyIdentityAccess, 'company_id' | 'company_name' | 'locations' | 'status' | 'access_ids' | 'created_at' | 'updated_at'>>,
   Assert<Missing<IdentityExport['records'][number]['record'], 'access' | 'validation_errors'>>,
-  Assert<Equal<IdentityExportCut, { part: 'company_identity_roles' | 'booking_lines' | 'records' | 'conversations' | 'calls'; reason: 'grant' | 'size' }>>,
+  Assert<Equal<IdentityExportCut, { part: 'company_identity_access' | 'booking_lines' | 'records' | 'conversations' | 'calls'; reason: 'grant' | 'size' }>>,
   Assert<Equal<IdentityRead['records'], RecordAssignment[]>>,
   Assert<Equal<CreateIdentityParams['records'], RecordAssignment[] | undefined>>,
   Assert<Equal<{} extends Pick<CreateIdentityParams, 'records'> ? true : false, true>>,

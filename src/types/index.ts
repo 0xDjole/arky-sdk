@@ -13,7 +13,7 @@ export type * from "./phoneNumber";
 export type * from "./auditLog";
 export type * from "./simulator";
 export type * from "./session";
-export type * from "./tenantRole";
+export type * from "./access";
 export type * from "./permission";
 export type * from "./permissionFilter";
 export type * from "./checkoutPolicy";
@@ -36,7 +36,7 @@ export type * from "./inventory";
 export type * from "./return";
 export type * from "./rental";
 export type * from "./user";
-export type * from "./roleGroup";
+export type * from "./accessOffering";
 export type * from "./price";
 export type * from "./promotion";
 export type * from "./company";
@@ -58,9 +58,9 @@ export {
   orderProductItems,
   orderBookingItems,
   orderSubscriptionItems,
-  orderRentalUseItems,
+  orderRentalItems,
 } from "./order";
-export type * from "./orderCredit";
+export type * from "./orderReduction";
 export type * from "./invoice";
 export type * from "./payment";
 export type * from "./experiment";

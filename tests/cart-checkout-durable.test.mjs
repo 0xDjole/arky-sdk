@@ -120,7 +120,7 @@ test("an unresolved checkout blocks every cart change and a new cart until it is
     () => cart.update({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, promotion_codes: ["NEW"] }),
     () => cart.addProduct({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, product }),
     () => cart.addBooking({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, booking: { id: ids.otherLine, booking_offering_id: ids.product, requested_interval: { from: 1, to: 2 }, capacity_units: 1 } }),
-    () => cart.addSubscription({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, subscription: { id: ids.otherLine, role_group_id: ids.roleGroup, role_id: ids.role, target: { type: "commerce" }, quantity: 1, choices: [], start: { type: "on_acceptance" }, price: { price_id: ids.price } } }),
+    () => cart.addSubscription({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, subscription: { id: ids.otherLine, offering_id: ids.accessOffering, plan_id: ids.plan, access_id: ids.access, target: { type: "commerce" }, quantity: 1, choices: [], start: { type: "on_acceptance" }, price: { price_id: ids.price } } }),
     () => cart.removeItem({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, line_item_id: ids.line }),
     () => cart.clear({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1 }),
     () => cart.selectShippingMethod({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, shipping_method_id: ids.product }),
@@ -349,8 +349,8 @@ test("malformed checkout answers never clear the kept request", async () => {
     { ...placedAcceptance(), payment_action: "none" },
     { ...placedAcceptance(), payment_id: "payment-1" },
     { type: "already_subscribed" },
-    { type: "already_subscribed", role_grant_id: "grant-1" },
-    { type: "already_subscribed", role_grant_id: ids.roleGrant.toUpperCase() },
+    { type: "already_subscribed", grant_id: "grant-1" },
+    { type: "already_subscribed", grant_id: ids.accessGrant.toUpperCase() },
   ];
   for (const body of invalid) {
     const { storage } = browser();
@@ -363,7 +363,7 @@ test("malformed checkout answers never clear the kept request", async () => {
 
 test("an already_subscribed answer finishes the kept checkout without reading an order", async () => {
   const { storage } = browser();
-  const answer = { type: "already_subscribed", role_grant_id: ids.roleGrant };
+  const answer = { type: "already_subscribed", grant_id: ids.accessGrant };
   let notified = 0;
   const calls = capture(() => Response.json(answer));
   assert.deepEqual(await retainAndRecover(request, { onSuccess: () => { notified += 1; } }), answer);

@@ -56,7 +56,7 @@ function delegatesAt(httpClient: HttpClient, base: string) {
     invite(params: InviteDelegateParams, options?: RequestOptions): Promise<IdentityDelegate> {
       return httpClient.post<IdentityDelegate>(
         `${base}/identities/${segment(requireId(params.identity_id, "identity"))}`,
-        { id: requireId(params.id, "delegate"), invite: params.invite, role_ids: params.role_ids },
+        { id: requireId(params.id, "delegate"), invite: params.invite, access_ids: params.access_ids },
         options,
       );
     },

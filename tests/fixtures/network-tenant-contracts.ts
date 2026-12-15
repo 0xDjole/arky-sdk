@@ -12,7 +12,7 @@ import type {
   ClientOptions,
   ClientTarget,
   CreateApiTokenParams,
-  CreateDefaultRoleGrantParams,
+  CreateDefaultAccessGrantParams,
   CreateNetworkTenantOwner,
   CreateNetworkTenantParams,
   CreateNetworkTenantResend,
@@ -149,22 +149,22 @@ export type NetworkTenantContracts = [
   Assert<
     Equal<
       CreateTenantType,
-      { type: "standard"; network_tenant_id: string; owner: CreateTenantOwner; initial_plan_role_id?: string } | { type: "standard_test"; standard_tenant_id: string }
+      { type: "standard"; network_tenant_id: string; owner: CreateTenantOwner; initial_plan?: import("arky-sdk").InitialPlan } | { type: "standard_test"; standard_tenant_id: string }
     >
   >,
   Assert<Equal<CreateTenantOwner, { type: "caller" } | { type: "email"; email: string; language: string } | { type: "phone"; number: string; language: string }>>,
   Assert<Missing<CreateTenantParams, "agreement" | "name">>,
-  Assert<Missing<Admin["tenant"], "open" | "subscription" | "agreement" | "apiKey" | "networkRole" | "networkCategory" | "replaceStandardRoles">>,
+  Assert<Missing<Admin["tenant"], "open" | "subscription" | "agreement" | "apiKey" | "networkAccess" | "networkCategory" | "replaceStandardAccesss">>,
   Assert<Equal<keyof Admin["networkTenant"], "find" | "create">>,
   Assert<Equal<Parameters<Admin["networkTenant"]["create"]>[0], CreateNetworkTenantParams>>,
   Assert<Equal<Awaited<ReturnType<Admin["networkTenant"]["create"]>>, Tenant>>,
   Assert<Equal<CreateNetworkTenantParams["owner"], CreateNetworkTenantOwner>>,
   Assert<Equal<CreateNetworkTenantOwner, { type: "email"; email: string; language: string } | { type: "phone"; number: string; language: string }>>,
   Assert<Equal<CreateNetworkTenantParams["resend"], CreateNetworkTenantResend>>,
-  Assert<Equal<keyof CreateNetworkTenantResend, "id" | "api_key" | "webhook_secret" | "email_address_id" | "from_address" | "from_name" | "sign_in_rule_id">>,
+  Assert<Equal<keyof CreateNetworkTenantResend, "id" | "api_key" | "webhook_secret" | "sender_provider_id" | "from_address" | "from_name" | "sign_in_rule_id">>,
   Assert<Equal<Parameters<Admin["networkTenant"]["find"]>[0], FindNetworkTenantsParams | undefined>>,
   Assert<Equal<Awaited<ReturnType<Admin["networkTenant"]["find"]>>, PaginatedResponse<Tenant>>>,
-  Assert<Equal<Parameters<Admin["tenant"]["defaultRoleGrant"]["create"]>[0], CreateDefaultRoleGrantParams>>,
+  Assert<Equal<Parameters<Admin["tenant"]["defaultAccessGrant"]["create"]>[0], CreateDefaultAccessGrantParams>>,
   Assert<Equal<Parameters<Admin["tenant"]["domains"]["setSubdomains"]>[0], SetDomainSubdomainsParams>>,
   Assert<Equal<SetDomainSubdomainsParams["subdomains"], StandardSubdomains>>,
   Assert<Equal<Exclude<keyof StandardTenant, keyof Tenant>, "owner_email" | "city" | "counts" | "usage" | "plan_grant">>,
@@ -234,7 +234,7 @@ export type NetworkTenantContracts = [
     >
   >,
   Assert<Equal<UsageByLogin, { own: number; parent: number }>>,
-  Assert<Equal<TenantPlan, { role_grant_id: string; role_id: string; end: When; features: PlanFeatures }>>,
+  Assert<Equal<TenantPlan, { grant_id: string; access_id: string; end: When; features: PlanFeatures }>>,
   Assert<Equal<Awaited<ReturnType<Admin["tenant"]["plan"]["get"]>>, TenantPlan | null>>,
   Assert<Equal<Awaited<ReturnType<Admin["tenant"]["usage"]["get"]>>, TenantUsageSummary>>,
   Assert<Equal<TenantUsageAllowance, { type: "limited"; limit: number } | { type: "unlimited" } | { type: "none" }>>,

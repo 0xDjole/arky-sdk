@@ -26,6 +26,7 @@ import type {
   PaginatedResponse,
   ProductFulfillment,
   ProductVariantMeasure,
+  GrantUnit,
 } from "arky-sdk";
 import type { GetClientProductVariantParams as PublicGet } from "arky-sdk/types";
 import type { createClient } from "arky-sdk/client";
@@ -81,6 +82,7 @@ export type ClientVariantContracts = [
   Assert<Missing<CreateProductVariantParams, "measure">>,
   Assert<Missing<UpdateProductVariantParams, "measure">>,
   Assert<Equal<Extract<ProductFulfillment, { type: "physical" }>["measure"], ProductVariantMeasure>>,
+  Assert<Equal<Extract<ProductVariantMeasure, { type: "counts" }>, { type: "counts"; amount: number; unit: GrantUnit }>>,
   Assert<Missing<Extract<ProductFulfillment, { type: "digital" }>, "measure">>,
   Assert<Equal<Parameters<Client["commerce"]["product"]["findByIds"]>[0], FindClientProductsByIdsParams>>,
   Assert<Equal<Awaited<ReturnType<Client["commerce"]["product"]["findByIds"]>>, PaginatedResponse<ClientProduct>>>,

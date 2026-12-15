@@ -49,16 +49,16 @@ export type PartnerNotificationContracts = [
   Assert<Equal<Extract<OutgoingMessageStatus, { type: `instagram_${string}` }>["type"], "instagram_waiting" | "instagram_sending" | "instagram_sent" | "instagram_not_sent" | "instagram_unknown">>,
   Assert<Equal<OutgoingMessageTypeName,
     | "identity_code_email" | "identity_code_phone" | "identity_pin_locked_email" | "identity_pin_locked_phone"
-    | "tenant_identity_roles_invite_email" | "tenant_identity_roles_invite_phone" | "company_identity_roles_invite_phone" | "event_email" | "event_phone"
+    | "tenant_identity_access_invite_email" | "tenant_identity_access_invite_phone" | "company_identity_access_invite_phone" | "event_email" | "event_phone"
     | "order_booking_item_reminder_email" | "order_booking_item_reminder_phone" | "order_booking_item_reminder_push"
     | "order_booking_item_recall_email" | "order_booking_item_recall_phone"
     | "order_booking_item_after_visit_email" | "order_booking_item_after_visit_phone"
     | "order_created_resend_email" | "conversation_message_email" | "conversation_message_phone" | "conversation_message_instagram"
     | "broadcast_email" | "broadcast_phone" | "broadcast_test_email" | "message_rule_test_email" | "webhook" | "push">>,
   Assert<Equal<Extract<OutgoingMessageTypeName, `network_${string}`>, never>>,
-  Assert<Equal<Extract<OutgoingMessageType, { type: "tenant_identity_roles_invite_email" }>["email_address_id"], string>>,
-  Assert<Equal<Extract<OutgoingMessageType, { type: "conversation_message_email" }>["email_address_id"], string>>,
-  Assert<Equal<Extract<OutgoingMessageType, { type: "broadcast_test_email" }>, { type: "broadcast_test_email"; broadcast_id: string; email_address_id: string }>>,
+  Assert<Equal<Extract<OutgoingMessageType, { type: "tenant_identity_access_invite_email" }>["sender_provider_id"], string>>,
+  Assert<Equal<Extract<OutgoingMessageType, { type: "conversation_message_email" }>["sender_provider_id"], string>>,
+  Assert<Equal<Extract<OutgoingMessageType, { type: "broadcast_test_email" }>, { type: "broadcast_test_email"; broadcast_id: string; sender_provider_id: string }>>,
   Assert<Missing<Extract<OutgoingMessageType, { type: "order_created_resend_email" }>, "sender_id">>,
   Assert<Equal<NonNullable<FindOutgoingMessagesParams["type"]>, OutgoingMessageTypeName>>,
   Assert<Equal<OutgoingMessageStatus["type"], "waiting" | "sending" | "retrying" | "sent" | "not_sent" | "maybe_sent" | "phone_waiting" | "phone_sending" | "phone_accepted" | "phone_not_sent" | "phone_unknown" | "webhook_waiting" | "webhook_sending" | "webhook_retrying" | "webhook_acknowledged" | "webhook_unacknowledged" | "push_waiting" | "push_sending" | "push_sent" | "push_not_sent" | "instagram_waiting" | "instagram_sending" | "instagram_sent" | "instagram_not_sent" | "instagram_unknown">>,
@@ -74,7 +74,7 @@ export type PartnerNotificationContracts = [
   Assert<Equal<Awaited<ReturnType<Shop["commerce"]["minimumProgress"]["get"]>>, MinimumProgress>>,
   Assert<Equal<ClientGetMinimumProgressParams, { tenant_id: string; identity_id: string; company_id?: never; company_location_id?: never } | { tenant_id: string; identity_id?: never; company_id: string; company_location_id?: never } | { tenant_id: string; identity_id?: never; company_id?: never; company_location_id: string }>>,
   Assert<Equal<MinimumProgress["party"], CommerceParty>>,
-  Assert<Equal<keyof MinimumProgressMonth, "month" | "timezone" | "starts_at" | "ends_at" | "role_grant_id" | "progress">>,
+  Assert<Equal<keyof MinimumProgressMonth, "month" | "timezone" | "starts_at" | "ends_at" | "grant_id" | "progress">>,
   Assert<Equal<MinimumProgressMonth["month"], CalendarMonth>>,
   Assert<Equal<CalendarMonth, string>>,
   Assert<Equal<MinimumProgressUnavailableReason, "no_minimum" | "incomplete_source_evidence" | "incomplete_return_evidence" | "arithmetic_overflow" | "history_limit" | "per_location">>,

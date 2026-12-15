@@ -8,7 +8,7 @@ import type { CallRecordingLink, Conversation, ConversationMediaLink, Conversati
 import type { PermissionAction } from "./permission";
 import type { ChallengeChannel, ProvedChannel, RecoveryAction } from "./session";
 import type { StandardTenantStatus } from "./tenant";
-import type { CompanyGrantLocations, IdentityRolesStatus } from "./tenantRole";
+import type { CompanyGrantLocations, IdentityAccessStatus } from "./access";
 
 export type IdentityAddressType = "saved" | "default_shipping" | "default_billing" | "default_shipping_and_billing";
 
@@ -499,7 +499,7 @@ export interface ExportIdentityParams {
 }
 
 export type IdentityExportPart =
-  | "company_identity_roles"
+  | "company_identity_access"
   | "booking_lines"
   | "records"
   | "conversations"
@@ -540,19 +540,19 @@ export interface IdentityExportConversation {
   recordings: IdentityExportRecording[];
 }
 
-export interface IdentityExportCompanyIdentityRoles {
+export interface IdentityExportCompanyIdentityAccess {
   company_id: string;
   company_name: string;
   locations: CompanyGrantLocations;
-  status: IdentityRolesStatus;
-  role_ids: string[];
+  status: IdentityAccessStatus;
+  access_ids: string[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
 export interface IdentityExport {
   identity: Identity;
-  company_identity_roles: IdentityExportCompanyIdentityRoles[];
+  company_identity_access: IdentityExportCompanyIdentityAccess[];
   booking_lines: OrderBookingItem[];
   records: IdentityExportRecord[];
   conversations: IdentityExportConversation[];

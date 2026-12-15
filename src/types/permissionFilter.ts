@@ -5,32 +5,32 @@ export type PermissionFilterOperation =
   | "less_than"
   | "less_than_or_equal";
 
-export type PermissionRoleFilter =
-  | { type: "roles"; role_ids: string[] }
-  | { type: "role_keys"; keys: string[] };
+export type PermissionAccessFilter =
+  | { type: "access_definitions"; access_ids: string[] }
+  | { type: "access_keys"; keys: string[] };
 
 export type PermissionDelegateGrantFilter =
-  | { type: "roles"; role_ids: string[] }
-  | { type: "role_keys"; keys: string[] }
+  | { type: "access_definitions"; access_ids: string[] }
+  | { type: "access_keys"; keys: string[] }
   | { type: "on_identity"; filters: PermissionIdentityFilter[] };
 
 export type PermissionParentDelegateGrantFilter =
-  | { type: "roles"; role_ids: string[] }
+  | { type: "access_definitions"; access_ids: string[] }
   | { type: "on_identity"; filters: PermissionParentIdentityFilter[] };
 
-export type PermissionStandardTenantRoleFilter =
+export type PermissionStandardAccessFilter =
   | { type: "tenants"; tenant_ids: string[] }
-  | { type: "roles"; role_ids: string[] };
+  | { type: "access_definitions"; access_ids: string[] };
 
 export type PermissionParentIdentityFilter =
   | { type: "ids"; identity_ids: string[] }
-  | { type: "with_roles"; role_ids: string[] }
+  | { type: "with_access"; access_ids: string[] }
   | { type: "in_records"; record_ids: string[] }
   | { type: "own" };
 
 export type PermissionIdentityFilter =
   | { type: "ids"; identity_ids: string[] }
-  | { type: "with_roles"; role_ids: string[] }
+  | { type: "with_access"; access_ids: string[] }
   | { type: "booked_on_resources"; booking_resource_ids: string[] }
   | { type: "booked_on_services"; booking_service_ids: string[] }
   | { type: "booked_on_service_keys"; keys: string[] }

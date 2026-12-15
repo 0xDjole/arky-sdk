@@ -1,138 +1,139 @@
+import type { TaxLine } from "./order";
 import type { EpochMilliseconds } from "./time";
 import type { Currency, SortDirection, UnitSpan } from "./common";
 
-export type OrderCreditSource =
+export type OrderReductionSource =
   | { type: "cancellation" }
   | { type: "return"; return_id: string }
-  | { type: "tenant"; reason: string }
-  | { type: "add_on_taken_off"; booked_add_on_id: string }
+  | { type: "merchant"; reason: string }
+  | { type: "booking_removed"; booking_id: string }
   | { type: "arky" };
 
-export type CreditTarget =
+export type ReductionTarget =
   | { type: "product"; line_item_id: string; span: UnitSpan }
   | { type: "booking"; line_item_id: string }
-  | { type: "rental_use"; line_item_id: string }
+  | { type: "rental"; line_item_id: string }
   | { type: "subscription"; line_item_id: string }
   | { type: "delivery"; delivery_group_id: string };
 
-export type OrderCreditAmount =
+export type OrderReductionAmount =
   | { type: "remaining" }
   | { type: "part"; subtotal_reduction: number };
 
-export interface OrderCreditLeft {
-  target: CreditTarget;
+export interface OrderReductionLeft {
+  target: ReductionTarget;
   subtotal: number;
   total: number;
 }
 
 export interface OrderRefundAllocationMaximum {
-  order_credit_id: string;
-  order_credit_allocation_id: string;
-  target: CreditTarget;
+  order_reduction_id: string;
+  reduction_line_item_id: string;
+  target: ReductionTarget;
   maximum: number;
 }
 
 export type OrderMoneyLeft =
   | {
       type: "shown";
-      credit_left: OrderCreditLeft[];
+      reduction_left: OrderReductionLeft[];
       refund_allocation_maximums: OrderRefundAllocationMaximum[];
     }
   | { type: "not_shown" };
 
-export interface OrderCreditRequestTarget {
-  target: CreditTarget;
-  amount: OrderCreditAmount;
+export interface OrderReductionRequestTarget {
+  target: ReductionTarget;
+  amount: OrderReductionAmount;
 }
 
 export interface DiscountReversal {
   promotion_id: string;
-  effect_id: string;
+  charged_amount: number;
   amount: number;
 }
 
 export interface TaxReversal {
-  component_id: string;
+  charge: TaxLine;
   amount: number;
 }
 
-export interface CreditMoney {
+export interface ReductionMoney {
   subtotal_reduction: number;
   discount_reversals: DiscountReversal[];
   tax_reversals: TaxReversal[];
 }
 
-export interface OrderCreditAllocation {
+export interface OrderReductionLine {
   id: string;
-  target: CreditTarget;
-  money: CreditMoney;
+  target: ReductionTarget;
+  money: ReductionMoney;
 }
 
-export type OrderCreditStatus =
+export type OrderReductionStatus =
   | { type: "active" }
   | { type: "voided"; voided_at: EpochMilliseconds; reason: string };
 
-export interface OrderCredit {
+export interface OrderReduction {
   id: string;
   tenant_id: string;
   order_id: string;
-  source: OrderCreditSource;
-  allocations: OrderCreditAllocation[];
-  status: OrderCreditStatus;
+  source: OrderReductionSource;
+  allocations: OrderReductionLine[];
+  status: OrderReductionStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
   currency: Currency;
   total: number;
 }
 
-export type ClientOrderCreditSource =
+export type ClientOrderReductionSource =
   | { type: "cancellation" }
   | { type: "return"; return_id: string }
-  | { type: "tenant" }
-  | { type: "add_on_taken_off"; booked_add_on_id: string }
+  | { type: "merchant" }
+  | { type: "booking_removed"; booking_id: string }
   | { type: "arky" };
 
-export type ClientOrderCreditStatus =
+export type ClientOrderReductionStatus =
   | { type: "active" }
   | { type: "voided"; voided_at: EpochMilliseconds };
 
-export interface ClientOrderCredit {
+export interface ClientOrderReduction {
   id: string;
   tenant_id: string;
   order_id: string;
-  source: ClientOrderCreditSource;
-  status: ClientOrderCreditStatus;
+  source: ClientOrderReductionSource;
+  status: ClientOrderReductionStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
   currency: Currency;
   total: number;
 }
 
-export interface CreateOrderCreditParams {
+export interface CreateOrderReductionParams {
   tenant_id: string;
   order_id: string;
   id: string;
-  targets: OrderCreditRequestTarget[];
+  targets: OrderReductionRequestTarget[];
   reason: string;
   fiscal_device_id: string | null;
   cashier_name?: string | null;
 }
 
-export interface GetOrderCreditParams {
+export interface GetOrderReductionParams {
   tenant_id: string;
   order_id: string;
-  credit_id: string;
+  reduction_id: string;
 }
 
-export interface VoidOrderCreditParams {
+export interface VoidOrderReductionParams {
   reason: string;
   tenant_id: string;
   order_id: string;
-  credit_id: string;
+  reduction_id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface FindOrderCreditsParams {
+export interface FindOrderReductionsParams {
   tenant_id: string;
   order_id?: string;
   updated_at_from?: EpochMilliseconds;

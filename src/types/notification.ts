@@ -3,7 +3,7 @@ import type { ProviderEventResolution, ProviderEventStatusName } from "./payment
 import type { WebhookEvent } from "./webhook";
 
 export type OutgoingMessageType =
-  | { type: "identity_code_email"; message_rule_id: string; email_address_id: string }
+  | { type: "identity_code_email"; message_rule_id: string; sender_provider_id: string }
   | {
       type: "identity_code_phone";
       message_rule_id: string;
@@ -21,7 +21,7 @@ export type OutgoingMessageType =
       next: OutgoingPhoneLogin[];
     }
   | {
-      type: "tenant_identity_roles_invite_phone";
+      type: "tenant_identity_access_invite_phone";
       message_rule_id: string;
       identity_id: string;
       language: string;
@@ -29,16 +29,16 @@ export type OutgoingMessageType =
       next: OutgoingPhoneLogin[];
     }
   | {
-      type: "company_identity_roles_invite_phone";
+      type: "company_identity_access_invite_phone";
       message_rule_id: string;
       identity_id: string;
       language: string;
       tried: OutgoingPhoneTried[];
       next: OutgoingPhoneLogin[];
     }
-  | { type: "tenant_identity_roles_invite_email"; message_rule_id: string; email_address_id: string }
-  | { type: "identity_pin_locked_email"; message_rule_id: string; email_address_id: string }
-  | { type: "event_email"; message_rule_id: string; email_address_id: string; event_id: string }
+  | { type: "tenant_identity_access_invite_email"; message_rule_id: string; sender_provider_id: string }
+  | { type: "identity_pin_locked_email"; message_rule_id: string; sender_provider_id: string }
+  | { type: "event_email"; message_rule_id: string; sender_provider_id: string; event_id: string }
   | {
       type: "event_phone";
       message_rule_id: string;
@@ -51,7 +51,7 @@ export type OutgoingMessageType =
   | {
       type: "order_booking_item_reminder_email";
       message_rule_id: string;
-      email_address_id: string;
+      sender_provider_id: string;
       order_id: string;
       order_booking_line_item_id: string;
       starts_at: EpochMilliseconds;
@@ -70,7 +70,7 @@ export type OutgoingMessageType =
   | {
       type: "order_booking_item_recall_email";
       message_rule_id: string;
-      email_address_id: string;
+      sender_provider_id: string;
       order_id: string;
       order_booking_line_item_id: string;
     }
@@ -87,7 +87,7 @@ export type OutgoingMessageType =
   | {
       type: "order_booking_item_after_visit_email";
       message_rule_id: string;
-      email_address_id: string;
+      sender_provider_id: string;
       order_id: string;
       order_booking_line_item_id: string;
     }
@@ -101,8 +101,8 @@ export type OutgoingMessageType =
       tried: OutgoingPhoneTried[];
       next: OutgoingPhoneLogin[];
     }
-  | { type: "order_created_resend_email"; message_rule_id: string; email_address_id: string; order_id: string }
-  | { type: "conversation_message_email"; message_rule_id: string; email_address_id: string }
+  | { type: "order_created_resend_email"; message_rule_id: string; sender_provider_id: string; order_id: string }
+  | { type: "conversation_message_email"; message_rule_id: string; sender_provider_id: string }
   | {
       type: "conversation_message_phone";
       identity_id: string;
@@ -111,7 +111,7 @@ export type OutgoingMessageType =
       next: OutgoingPhoneLogin[];
     }
   | { type: "conversation_message_instagram"; identity_id: string; provider_id: string }
-  | { type: "broadcast_email"; broadcast_id: string; email_address_id: string }
+  | { type: "broadcast_email"; broadcast_id: string; sender_provider_id: string }
   | {
       type: "broadcast_phone";
       broadcast_id: string;
@@ -120,8 +120,8 @@ export type OutgoingMessageType =
       tried: OutgoingPhoneTried[];
       next: OutgoingPhoneLogin[];
     }
-  | { type: "broadcast_test_email"; broadcast_id: string; email_address_id: string }
-  | { type: "message_rule_test_email"; message_rule_id: string; email_address_id: string }
+  | { type: "broadcast_test_email"; broadcast_id: string; sender_provider_id: string }
+  | { type: "message_rule_test_email"; message_rule_id: string; sender_provider_id: string }
   | { type: "webhook"; message_rule_id: string; event_id: string; event_type: string }
   | {
       type: "push";
@@ -310,9 +310,9 @@ export interface EmailContent {
 }
 
 export interface MessageRuleEmail {
-  email_address_id: string;
+  sender_provider_id: string;
   from_name: string;
-  reply_to_address_id: string;
+  reply_to_provider_id: string;
   default_language: string;
   content: Record<string, EmailContent>;
 }
@@ -331,13 +331,13 @@ export interface PushContent {
   body: string;
 }
 
-export type AlertPushRecipient = { type: "role"; role_id: string } | { type: "assigned_identity" };
+export type AlertPushRecipient = { type: "access"; access_id: string } | { type: "assigned_identity" };
 
 export type AlertEmailRecipient =
-  | { type: "role"; role_id: string; language: string }
+  | { type: "access"; access_id: string; language: string }
   | { type: "email"; email: string; language: string };
 
-export type AlertPhoneRecipient = { type: "role"; role_id: string; language: string } | { type: "assigned_identity" };
+export type AlertPhoneRecipient = { type: "access"; access_id: string; language: string } | { type: "assigned_identity" };
 
 export type MessageServices = { type: "all" } | { type: "ids"; booking_service_ids: string[] };
 
@@ -352,15 +352,15 @@ export type MessageRuleType =
   | { type: "identity_channel_changed_phone"; content: Record<string, PhoneContent> }
   | { type: "identity_pin_locked_email"; email: MessageRuleEmail }
   | { type: "identity_pin_locked_phone"; content: Record<string, PhoneContent> }
-  | { type: "tenant_identity_roles_invite_email"; email: MessageRuleEmail }
-  | { type: "tenant_identity_roles_invite_phone"; content: Record<string, PhoneContent> }
-  | { type: "identity_roles_invite_email"; email: MessageRuleEmail }
-  | { type: "identity_roles_invite_phone"; content: Record<string, PhoneContent> }
-  | { type: "identity_roles_changed_email"; email: MessageRuleEmail }
-  | { type: "identity_roles_changed_phone"; content: Record<string, PhoneContent> }
-  | { type: "company_identity_roles_invite_email"; email: MessageRuleEmail }
-  | { type: "company_identity_roles_invite_phone"; content: Record<string, PhoneContent> }
-  | { type: "company_identity_roles_notice_email"; email: MessageRuleEmail }
+  | { type: "tenant_identity_access_invite_email"; email: MessageRuleEmail }
+  | { type: "tenant_identity_access_invite_phone"; content: Record<string, PhoneContent> }
+  | { type: "identity_access_invite_email"; email: MessageRuleEmail }
+  | { type: "identity_access_invite_phone"; content: Record<string, PhoneContent> }
+  | { type: "identity_access_changed_email"; email: MessageRuleEmail }
+  | { type: "identity_access_changed_phone"; content: Record<string, PhoneContent> }
+  | { type: "company_identity_access_invite_email"; email: MessageRuleEmail }
+  | { type: "company_identity_access_invite_phone"; content: Record<string, PhoneContent> }
+  | { type: "company_identity_access_notice_email"; email: MessageRuleEmail }
   | { type: "offer_sent_email"; email: MessageRuleEmail }
   | { type: "offer_revised_email"; email: MessageRuleEmail }
   | { type: "offer_reminder_email"; after: Days; email: MessageRuleEmail }
@@ -582,14 +582,14 @@ export type MessageRuleType =
   | { type: "record_shared_email"; email: MessageRuleEmail }
   | { type: "record_shared_phone"; content: Record<string, PhoneContent> }
   | { type: "record_shared_push"; app_keys: string[]; content: Record<string, PushContent> }
-  | { type: "record_created_email"; collection_id: string; email_field_key: string; email: MessageRuleEmail }
+  | { type: "record_created_email"; collection_id: string; email_field_id: string; email: MessageRuleEmail }
   | {
       type: "record_created_alert_email";
       collection_id: string;
       recipients: AlertEmailRecipient[];
       email: MessageRuleEmail;
     }
-  | { type: "record_updated_email"; collection_id: string; watched_field_key: string | null; email: MessageRuleEmail }
+  | { type: "record_updated_email"; collection_id: string; watched_field_id: string | null; email: MessageRuleEmail }
   | {
       type: "daily_overview_alert_email";
       at: Duration;

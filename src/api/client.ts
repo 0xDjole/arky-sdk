@@ -55,10 +55,10 @@ import type {
   GetClientCatalogAccessParams,
 } from "../types/price";
 import type {
-  FindClientRoleGroupsParams,
-  GetClientRoleGroupByKeyParams,
-  GetClientRoleGroupParams,
-} from "../types/roleGroup";
+  FindClientAccessOfferingsParams,
+  GetClientAccessOfferingByKeyParams,
+  GetClientAccessOfferingParams,
+} from "../types/accessOffering";
 import type {
   ClientCollection,
   ClientCreateMediaParams,
@@ -97,7 +97,7 @@ import type {
   SignInStep,
 } from "../types/session";
 import type { TrackActionParams } from "../types/action";
-import type { ExperimentUseResponse, UseExperimentParams, UseExperimentsParams, UsedExperiments } from "../types/experiment";
+import type { ExperimentExposure, RecordExperimentExposureParams, ExperimentUseResponse, UseExperimentParams, UseExperimentsParams, UsedExperiments } from "../types/experiment";
 import type {
   UserOrderFulfillment,
   FindUserOrderFulfillmentsParams,
@@ -220,7 +220,7 @@ import { requireId } from "../utils/ids";
 import { requireTenantId } from "../utils/tenantTarget";
 import { createClientCompanyApi } from "./company";
 import { catalogContextQuery, catalogQuery, createClientCatalogApi } from "./price";
-import { createClientRoleGroupApi } from "./roleGroup";
+import { createClientAccessOfferingApi } from "./accessOffering";
 import { createClientSubscriptionApi } from "./subscription";
 import { createClientPaymentMethodApi } from "./paymentMethod";
 import {
@@ -594,7 +594,7 @@ export const createClientApi = (
   });
 
   const paymentMethods = createClientPaymentMethodApi(httpClient);
-  const roleGroups = createClientRoleGroupApi(httpClient);
+  const accessOfferings = createClientAccessOfferingApi(httpClient);
   const catalog = createClientCatalogApi(httpClient);
   const subscriptions = createClientSubscriptionApi(httpClient, (tenantId) =>
     lifecycle.ensureVisitorSession(tenantId, { type: "checkout" }),
@@ -729,13 +729,13 @@ export const createClientApi = (
     return {
       verifiedContact: flows.verifiedContact,
       confirmedEmail: flows.confirmedEmail,
-      pendingKey: (flow, target) => flows.pendingKey(flow, `${tenantId}:${target}`),
+      pendingKey: (flow, target) => flows.pendingKey(flow, `${tenantId}:${cleanChannelId}:${target}`),
       appId: flows.appId,
       appOrderToken: flows.appOrderToken,
       retainToken: (orderId, token) => retainOrderToken(checkoutScope(tenantId), orderId, token),
       marketId: () => Promise.resolve(requireId(marketId, "market")),
-      getRoleGroup: (params, options) =>
-        roleGroups.get(
+      getAccessOffering: (params, options) =>
+        accessOfferings.get(
           { ...params, tenant_id: tenantId, sales_channel_id: cleanChannelId, market_id: marketId },
           options,
         ),
@@ -1195,11 +1195,11 @@ export const createClientApi = (
 
   return {
     identity: {
-      async openAnonymous(params: { tenant_id: string; action: AnonymousAction }, options?: RequestOptions): Promise<AnonymousSession> {
+      async openAnonymous(params: { tenant_id: string; action: AnonymousAction; challenge_token?: string }, options?: RequestOptions): Promise<AnonymousSession> {
         const sentWith = apiConfig.authStorage.getTokens()?.access_token ?? null;
         const result = await ownHttpClient.post<AnonymousSession>(
           `${authBase(params.tenant_id)}/anonymous`,
-          { action: params.action },
+          { action: params.action, challenge_token: params.challenge_token },
           options,
         );
         const current = apiConfig.authStorage.getTokens()?.access_token ?? null;
@@ -1416,7 +1416,7 @@ export const createClientApi = (
     },
 
     commerce: {
-      roleGroup: roleGroups,
+      accessOffering: accessOfferings,
       catalog,
 
       product: {
@@ -1510,7 +1510,8 @@ export const createClientApi = (
           return httpClient.get<AvailabilityResponse>(clientTenantPath(params.tenant_id, "booking-services/availability"), {
             ...options,
             params: {
-              ...catalogContextQuery(params),
+              ...catalogQuery(params),
+              ...(params.selection ? { selection: JSON.stringify(params.selection) } : {}),
               booking_service_id: params.booking_service_id,
               tenant_location_id: params.tenant_location_id,
               booking_resource_id: params.booking_resource_id,
@@ -1698,11 +1699,11 @@ export const createClientApi = (
         },
 
         async cancelBookingItem(params: ClientCancelOrderBookingItemParams, options?: RequestOptions): Promise<ClientOrder> {
-          requireId(params.credit_id, "credit");
+          requireId(params.reduction_id, "credit");
           await lifecycle.ensureVisitorSession(params.tenant_id, { type: "checkout" });
           return httpClient.post<ClientOrder>(
             `${orderPath(params.tenant_id, params.order_id)}/booking-items/${segment(params.order_booking_item_id)}/cancel`,
-            { credit_id: params.credit_id, expected_updated_at: params.expected_updated_at },
+            { reduction_id: params.reduction_id, expected_updated_at: params.expected_updated_at },
             orderTokenOptions(options),
           );
         },
@@ -1973,6 +1974,15 @@ export const createClientApi = (
         return httpClient.post<ExperimentUseResponse>(
           clientTenantPath(params.tenant_id, `experiments/${segment(params.key)}/use`),
           undefined,
+          options,
+        );
+      },
+
+      async recordExposure(params: RecordExperimentExposureParams, options?: RequestOptions): Promise<ExperimentExposure> {
+        const { tenant_id, id, identity_id, experiment_id, variant_key } = params;
+        return httpClient.post<ExperimentExposure>(
+          clientTenantPath(tenant_id, "experiments/exposures"),
+          { id, identity_id, experiment_id, variant_key },
           options,
         );
       },

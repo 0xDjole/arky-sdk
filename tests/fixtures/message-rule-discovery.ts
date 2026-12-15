@@ -6,18 +6,18 @@ type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type NetworkRuleName =
   | 'network_identity_code_email' | 'network_identity_code_phone'
   | 'network_identity_channel_changed_email' | 'network_identity_channel_changed_phone' | 'network_identity_pin_locked_email' | 'network_identity_pin_locked_phone'
-  | 'network_identity_roles_invite_email' | 'network_identity_roles_invite_phone' | 'network_identity_roles_changed_email' | 'network_identity_roles_changed_phone'
+  | 'network_identity_access_invite_email' | 'network_identity_access_invite_phone' | 'network_identity_access_changed_email' | 'network_identity_access_changed_phone'
   | 'network_tenant_charge_action_required_email' | 'network_tenant_charge_action_required_phone' | 'network_tenant_charge_declined_email' | 'network_tenant_charge_declined_phone'
   | 'network_tenant_charge_paid_email';
 const tenant_id = '5f0e7d93-2b46-4c18-9a7d-e1c3b5f82a06';
 const network_tenant_id = '2d4f6a8c-0e1b-4c3d-8f5a-7b9c1d3e5f60';
 const address_id = '4b6d8f0a-2e3a-4b7d-9f1c-3e5a7b9d1f2a';
 const content = { en: { subject: 'Welcome', preheader: null, html: '<p>Welcome {{code}}</p>', text: 'Welcome {{code}}' } };
-const email: MessageRuleEmail = { email_address_id: address_id, from_name: 'Shop', reply_to_address_id: address_id, default_language: 'en', content };
+const email: MessageRuleEmail = { sender_provider_id: address_id, from_name: 'Shop', reply_to_provider_id: address_id, default_language: 'en', content };
 const phone: PhoneContent = { channels: [{ type: 'sms', text: 'See you at {{time}}' }] };
 const signIn: CreateTenantMessageRuleParams = { tenant_id, id: '3a5c7e9b-1d2f-4a6c-8e0b-2d4f6a8c0e1f', name: 'Sign-in code', type: { type: 'identity_code_email', email }, status: 'active' };
 const reminder: CreateTenantMessageRuleParams = { tenant_id, id: '9b1d3f5a-7c2e-4a8b-b0d2-6f8a0c2e4b6d', name: 'Reminder', type: { type: 'order_booking_item_reminder_phone', before: 86400, services: { type: 'all' }, content: { en: phone } }, status: 'paused' };
-const recipients: AlertEmailRecipient[] = [{ type: 'email', email: 'owner@example.test', language: 'en' }, { type: 'role', role_id: '5b7e2c94-1d38-4f60-a9e5-3c8d0f2b6a17', language: 'bs' }];
+const recipients: AlertEmailRecipient[] = [{ type: 'email', email: 'owner@example.test', language: 'en' }, { type: 'access', access_id: '5b7e2c94-1d38-4f60-a9e5-3c8d0f2b6a17', language: 'bs' }];
 const alert: MessageRuleType = { type: 'order_confirmed_alert_email', recipients, email };
 const networkCode: CreateTenantMessageRuleParams = { tenant_id: network_tenant_id, id: '1c3e5a7b-9d2f-4b6c-8e0a-2c4e6a8b0d1f', name: 'Network code', type: { type: 'identity_code_phone', content: { en: phone } }, status: 'active' };
 const client = createAdmin({ apiUrl: 'https://rules.test' });
@@ -51,14 +51,14 @@ export type MessageRuleContracts = [
   Assert<Equal<UpdateTenantMessageRuleParams['type'], MessageRuleType>>,
   Assert<Equal<keyof UpdateTenantMessageRuleParams, 'tenant_id' | 'id' | 'expected_updated_at' | 'name' | 'type' | 'status'>>,
   Assert<Equal<Extract<MessageRuleType['type'], NetworkRuleName>, never>>,
-  Assert<Equal<keyof MessageRuleEmail, 'email_address_id' | 'from_name' | 'reply_to_address_id' | 'default_language' | 'content'>>,
+  Assert<Equal<keyof MessageRuleEmail, 'sender_provider_id' | 'from_name' | 'reply_to_provider_id' | 'default_language' | 'content'>>,
   Assert<Equal<MessageRuleEmail['content'], Record<string, EmailContent>>>,
   Assert<Equal<Extract<MessageRuleType, { type: 'identity_code_email' }>, { type: 'identity_code_email'; email: MessageRuleEmail }>>,
   Assert<Equal<Extract<MessageRuleType, { type: 'identity_code_phone' }>, { type: 'identity_code_phone'; content: Record<string, PhoneContent> }>>,
   Assert<Equal<PhoneContent, { channels: PhoneChannel[] }>>,
   Assert<Equal<PhoneChannel, { type: 'viber'; name: string; values: Record<string, string> } | { type: 'whats_app'; name: string; values: Record<string, string> } | { type: 'sms'; text: string }>>,
-  Assert<Equal<AlertEmailRecipient, { type: 'role'; role_id: string; language: string } | { type: 'email'; email: string; language: string }>>,
-  Assert<Equal<AlertPhoneRecipient, { type: 'role'; role_id: string; language: string } | { type: 'assigned_identity' }>>,
+  Assert<Equal<AlertEmailRecipient, { type: 'access'; access_id: string; language: string } | { type: 'email'; email: string; language: string }>>,
+  Assert<Equal<AlertPhoneRecipient, { type: 'access'; access_id: string; language: string } | { type: 'assigned_identity' }>>,
   Assert<Equal<Extract<MessageRuleType, { type: 'order_confirmed_alert_email' }>, { type: 'order_confirmed_alert_email'; recipients: AlertEmailRecipient[]; email: MessageRuleEmail }>>,
   Assert<Equal<Extract<MessageRuleType, { type: 'order_booking_item_reminder_phone' }>, { type: 'order_booking_item_reminder_phone'; before: Duration; services: MessageServices; content: Record<string, PhoneContent> }>>,
   Assert<Equal<Extract<MessageRuleType, { type: 'cart_confirmation_requested_email' }>, { type: 'cart_confirmation_requested_email'; code: MessageRuleEmail; link: MessageRuleEmail }>>,
@@ -78,7 +78,7 @@ export type MessageRuleContracts = [
   Assert<Missing<typeof client, 'network'>>,
   Assert<Missing<typeof client.tenant, 'webhook'>>,
   Assert<Equal<Extract<OutgoingMessageType, { type: 'identity_code_phone' }>, { type: 'identity_code_phone'; message_rule_id: string; identity_id: string; language: string; tried: OutgoingPhoneTried[]; next: OutgoingPhoneLogin[] }>>,
-  Assert<Equal<Extract<OutgoingMessageType, { type: 'identity_code_email' }>, { type: 'identity_code_email'; message_rule_id: string; email_address_id: string }>>,
+  Assert<Equal<Extract<OutgoingMessageType, { type: 'identity_code_email' }>, { type: 'identity_code_email'; message_rule_id: string; sender_provider_id: string }>>,
   Assert<Equal<OutgoingPhoneLogin, { type: 'viber'; provider_id: string; attribution: PhoneAttribution } | { type: 'whats_app'; provider_id: string; attribution: PhoneAttribution } | { type: 'sms'; provider_id: string; attribution: PhoneAttribution }>>,
   Assert<Equal<PhoneAttribution, { type: 'own' } | { type: 'parent'; standard_tenant_id: string }>>,
   Assert<Equal<keyof OutgoingPhoneTried, 'login' | 'code' | 'at'>>,

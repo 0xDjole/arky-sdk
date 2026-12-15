@@ -6,8 +6,8 @@ export type PromotionTarget =
   | { type: "products"; product_ids: string[] }
   | { type: "product_variants"; variant_ids: string[] }
   | { type: "booking_services"; booking_service_ids: string[] }
-  | { type: "role_groups"; role_group_ids: string[] }
-  | { type: "roles"; role_ids: string[] }
+  | { type: "access_offerings"; offering_ids: string[] }
+  | { type: "access_definitions"; access_ids: string[] }
   | { type: "price_tiers"; tiers: string[] }
   | { type: "records"; record_ids: string[] }
   | { type: "all_eligible_items" };
@@ -35,8 +35,8 @@ export type PromotionEffect =
 export type PromotionCondition =
   | { type: "signed_in" }
   | { type: "identity"; identity_ids: string[] }
-  | { type: "role_group"; role_group_ids: string[] }
-  | { type: "role"; role_ids: string[] }
+  | { type: "access_offering"; offering_ids: string[] }
+  | { type: "access"; access_ids: string[] }
   | { type: "company"; company_ids: string[] }
   | { type: "company_location"; company_location_ids: string[] }
   | { type: "market"; market_ids: string[] }

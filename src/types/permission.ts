@@ -9,8 +9,8 @@ import type {
   PermissionIdentityFilter,
   PermissionParentDelegateGrantFilter,
   PermissionParentIdentityFilter,
-  PermissionRoleFilter,
-  PermissionStandardTenantRoleFilter,
+  PermissionAccessFilter,
+  PermissionStandardAccessFilter,
   PermissionStartConversationFilter,
   PermissionTenantLocationFilter,
 } from "./permissionFilter";
@@ -20,10 +20,12 @@ import type {
   CatalogLevel,
   CatalogTargets,
   EntitlementDelivery,
+  MinimumAmount,
   MinimumCounts,
   MinimumScope,
-  SessionReset,
-} from "./roleGroup";
+  GrantUnit,
+  ItemReset,
+} from "./accessOffering";
 
 export type PermissionAction = "read" | "write";
 
@@ -50,27 +52,27 @@ export type CreateRecordMode = { type: "instant" } | { type: "challenge"; provid
 
 export type CreateRecordModeTypeName = CreateRecordMode["type"];
 
-export type RolePermission =
+export type AccessRule =
   | { type: "admin" }
   | { type: "settings"; action: PermissionAction }
   | { type: "audit_logs" }
   | { type: "network_tenants"; action: PermissionAction }
   | { type: "create_tenant" }
   | { type: "standard_tenants"; action: PermissionAction }
-  | { type: "standard_tenant_role_grants"; action: PermissionAction; filters: PermissionStandardTenantRoleFilter[] }
+  | { type: "standard_tenant_access_grants"; action: PermissionAction; filters: PermissionStandardAccessFilter[] }
   | { type: "verification_activity" }
   | { type: "usage_billing" }
   | { type: "parent_identities"; action: PermissionAction; filters: PermissionParentIdentityFilter[] }
-  | { type: "parent_role_grants"; action: PermissionAction; filters: PermissionRoleFilter[] }
+  | { type: "parent_access_grants"; action: PermissionAction; filters: PermissionAccessFilter[] }
   | { type: "parent_delegates"; action: PermissionAction; filters: PermissionParentDelegateGrantFilter[] }
   | { type: "sign_in_phone"; signup: Signup; pin: Pin }
   | { type: "sign_in_email"; signup: Signup; pin: Pin }
   | { type: "own_records"; action: IdentityRecordAction; record_ids: string[] }
-  | { type: "create_identity"; role_ids: string[]; conditions: RecordCondition[] }
+  | { type: "create_identity"; access_ids: string[]; conditions: RecordCondition[] }
   | { type: "identity_recovery" }
   | { type: "identities"; action: PermissionAction; filters: PermissionIdentityFilter[] }
   | { type: "identities_deny"; filters: PermissionIdentityFilter[] }
-  | { type: "role_grants"; action: PermissionAction; filters: PermissionRoleFilter[] }
+  | { type: "access_grants"; action: PermissionAction; filters: PermissionAccessFilter[] }
   | { type: "delegates"; action: PermissionAction; filters: PermissionDelegateGrantFilter[] }
   | { type: "collections"; action: PermissionAction; filters: PermissionCollectionFilter[] }
   | { type: "create_records"; mode: CreateRecordMode; filters: PermissionCollectionFilter[] }
@@ -90,8 +92,6 @@ export type RolePermission =
   | { type: "catalog"; level: CatalogLevel; price_tiers: string[]; targets: CatalogTargets; channels: CatalogChannels }
   | {
       type: "get_product";
-      id: string;
-      key: string;
       variant_ids: string[];
       quantity: number;
       delivery: EntitlementDelivery;
@@ -100,13 +100,13 @@ export type RolePermission =
   | { type: "rent_product"; variant_id: string; quantity: number; tax_category_id: string; allocation_weight: number }
   | {
       type: "booking_sessions";
-      id: string;
-      key: string;
       booking_service_ids: string[];
       sessions: number;
-      reset: SessionReset;
+      reset: ItemReset;
     }
-  | { type: "purchase_minimum"; quantity: number; counts: MinimumCounts; scope: MinimumScope }
+  | { type: "product_allowance"; variant_ids: string[]; amount: number; unit: GrantUnit; reset: ItemReset }
+  | { type: "purchase_limit"; variant_ids: string[]; amount: number; unit: GrantUnit; reset: ItemReset }
+  | { type: "purchase_minimum"; amount: MinimumAmount; unit: GrantUnit; counts: MinimumCounts; scope: MinimumScope }
   | { type: "tenant_features"; features: PlanFeatures }
   | { type: "orders"; action: PermissionAction }
   | { type: "payments"; action: PermissionAction }
@@ -117,7 +117,7 @@ export type RolePermission =
   | { type: "company_admin" }
   | { type: "company_profile" }
   | { type: "company_addresses" }
-  | { type: "company_role_grants" }
+  | { type: "company_access_grants" }
   | { type: "company_payment_methods" }
   | { type: "company_place_orders" }
   | { type: "company_join_subscriptions" }
@@ -126,7 +126,7 @@ export type RolePermission =
   | { type: "company_subscriptions"; action: PermissionAction; scope: CompanyRecordScope }
   | { type: "company_bookings"; action: PermissionAction; scope: CompanyRecordScope };
 
-export type RolePermissionTypeName = RolePermission["type"];
+export type AccessRuleTypeName = AccessRule["type"];
 
 export type RecordCondition =
   | { type: "in_records"; record_ids: string[] }
@@ -137,7 +137,7 @@ export type RecordCondition =
   | { type: "number_range"; record_id: string; key: string; min?: number; max?: number }
   | { type: "date_years"; record_id: string; key: string; min?: number; max?: number };
 
-export type RoleCondition =
+export type AccessCondition =
   | { type: "phone" }
   | { type: "email" }
   | { type: "pin" }
@@ -145,9 +145,9 @@ export type RoleCondition =
 
 export type PermissionRefusalCode =
   | "PERMISSION.DUPLICATE"
-  | "PERMISSION.ONCE_PER_ROLE"
+  | "PERMISSION.ONCE_PER_ACCESS"
   | "PERMISSION.ADMIN_ALONE"
-  | "PERMISSION.ROLE_EMPTY"
+  | "PERMISSION.ACCESS_EMPTY"
   | "PERMISSION.IDS_EMPTY"
   | "PERMISSION.IDS_REPEATED"
   | "PERMISSION.KEYS_EMPTY"

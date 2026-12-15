@@ -22,7 +22,7 @@ export {
   orderProductItems,
   orderBookingItems,
   orderSubscriptionItems,
-  orderRentalUseItems,
+  orderRentalItems,
   ArkyError,
   ArkyApiError,
   ArkyNetworkError,

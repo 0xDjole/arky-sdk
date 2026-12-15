@@ -59,7 +59,7 @@ test("webhook rules keep scoped event types, carry the app-picked id and the ver
   assert.equal(calls.length, 4);
 });
 
-test("the webhook event list carries the ten subscription events and role_group and price events", () => {
+test("the webhook event list carries the ten subscription events and access_offering and price events", () => {
   const subscriptionEvents = [
     "subscription.activated",
     "subscription.paused",
@@ -76,7 +76,7 @@ test("the webhook event list carries the ten subscription events and role_group 
   for (const added of ["promotion_code.updated", "credit_note.outside_number_removed"]) assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(added), added);
   assert.equal(new Set(WEBHOOK_UNIT_EVENT_TYPES).size, WEBHOOK_UNIT_EVENT_TYPES.length);
   assert.deepEqual(WEBHOOK_UNIT_EVENT_TYPES.filter((event) => event.startsWith("subscription.")), subscriptionEvents);
-  for (const kept of ["role_group.created", "role_group.updated", "role_group.deleted", "price.created", "price.updated", "price.deleted"]) {
+  for (const kept of ["access_offering.created", "access_offering.updated", "access_offering.deleted", "price.created", "price.updated", "price.deleted"]) {
     assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(kept), kept);
   }
   for (const added of ["refund.created", "refund.failed", "fulfillment.dispatched", "order_booking_item.attended", "product_variant.created", "inventory_level.updated", "promotion.created", "company_location.created"]) {
@@ -87,10 +87,10 @@ test("the webhook event list carries the ten subscription events and role_group 
   }
 });
 
-test("the webhook event list carries the conversation, role_group, role, price, and booking offering events in the Server's order", () => {
+test("the webhook event list carries the conversation, access_offering, access, price, and booking offering events in the Server's order", () => {
   const added = [
     "conversation.created", "conversation.updated", "conversation_message.created",
-    "role_group.created", "role_group.updated", "role_group.deleted",
+    "access_offering.created", "access_offering.updated", "access_offering.deleted",
     "price.created", "price.updated", "price.deleted",
     "booking_offering.created", "booking_offering.updated", "booking_offering.deleted",
   ];
@@ -102,9 +102,9 @@ test("the webhook event list carries the conversation, role_group, role, price, 
     assert.deepEqual(WEBHOOK_UNIT_EVENT_TYPES.slice(start, start + events.length), events, anchor);
   };
   after("product_variant.deleted", added.slice(6, 9));
-  after("tenant.updated", [...added.slice(3, 6), "role.created", "role.updated", "role.deleted"]);
+  after("tenant.updated", [...added.slice(3, 6), "access.created", "access.updated", "access.deleted"]);
   after("booking_service.deleted", added.slice(9, 12));
-  assert.equal(WEBHOOK_UNIT_EVENT_TYPES.filter((event) => event === "role_group.created").length, 1);
+  assert.equal(WEBHOOK_UNIT_EVENT_TYPES.filter((event) => event === "access_offering.created").length, 1);
   for (const filtered of ["form_submission.created", "form_submission.stage_changed", "form_submission.deleted", "collection.created", "entry.updated"]) {
     assert.equal(WEBHOOK_UNIT_EVENT_TYPES.includes(filtered), false, filtered);
   }

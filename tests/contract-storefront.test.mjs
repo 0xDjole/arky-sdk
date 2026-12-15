@@ -68,7 +68,7 @@ test("initialize is the root API and exposes the module facade without tenant sw
     assert.equal(typeof cart.load, "function");
     assert.equal(typeof cart.addSubscription, "function");
     assert.equal(typeof facade.commerce.order.resumePayment, "function");
-    assert.equal(typeof facade.commerce.roleGroup.get, "function");
+    assert.equal(typeof facade.commerce.accessOffering.get, "function");
     assert.equal(typeof facade.commerce.catalog.getAccess, "function");
     assert.equal(typeof facade.commerce.catalog.findItems, "function");
     assert.equal(typeof facade.commerce.bookingOffering.get, "function");
@@ -295,7 +295,7 @@ test("payment resume carries the client's own return page, and a saved-card conf
 test("a client assigns several experiments in one call and reads each result by its key", async (context) => {
   const answer = {
     items: [
-      { key: "hero", result: { type: "assigned", experiment_id: ids.picked, experiment_key: "hero", variant_key: "b" } },
+      { key: "hero", result: { type: "assigned", identity_id: ids.picked, experiment_id: ids.picked, experiment_key: "hero", variant_key: "b" } },
       { key: "pricing", result: { type: "inactive" } },
     ],
   };
@@ -306,6 +306,18 @@ test("a client assigns several experiments in one call and reads each result by 
     ["POST", `${clientBase}/experiments/use`, {}, { keys: ["hero", "pricing"] }],
   ]);
   assert.equal(calls[0].headers.get("authorization"), `Bearer ${visitorToken}`);
+});
+
+test("reporting the same display retries its chosen identity, variant and original ID", async (context) => {
+  const shown = { id: ids.order, identity_id: ids.picked, experiment_id: ids.cart, variant_key: "b" };
+  const calls = recordFetch(context, () => ({ ...shown, state: { type: "seen" } }));
+  const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  await store.experiments.recordExposure(shown);
+  await store.experiments.recordExposure(shown);
+  assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
+    ["POST", `${clientBase}/experiments/exposures`, shown],
+    ["POST", `${clientBase}/experiments/exposures`, shown],
+  ]);
 });
 
 test("client order, payment, return and cart reads are typed as the buyer's copies", async () => {

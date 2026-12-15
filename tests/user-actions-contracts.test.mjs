@@ -50,7 +50,7 @@ test("Admin reads the typed action timeline with only the identity filter and it
       tenant_id: ids.tenant,
       identity_id: ids.user,
       origin: { type: "arky" },
-      type: { type: "subscription_switched", from_role_id: ids.role, to_role_id: ids.plan },
+      type: { type: "subscription_switched", from_access_id: ids.access, to_access_id: ids.plan },
       occurred_at: 3,
     },
   ];

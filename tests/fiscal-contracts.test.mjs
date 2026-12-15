@@ -305,7 +305,7 @@ test("a buyer's order carries its fiscal receipts as light copies, oldest first,
     { id: copyId, type: "advance_settle", document: { type: "tax_core", state: { type: "done_on_other_device", invoice_number: "BLOCK-17" } }, created_at: 4 },
     { id: correctionId, type: "final", document: { type: "tax_core", state: { type: "requested" } }, created_at: 5 },
   ];
-  const order = { id: ids.order, number: "1001", tenant_id: ids.tenant, invoices: [], receipts, credits: [], created_at: 1, updated_at: 5 };
+  const order = { id: ids.order, number: "1001", tenant_id: ids.tenant, invoices: [], receipts, reductions: [], created_at: 1, updated_at: 5 };
   const calls = recordFetch(context, (call) => (call.path.endsWith("/orders") ? { items: [order], cursor: null } : order));
   const client = createClient({ ...fixedIdFactories, apiUrl: storefrontApiUrl, sessionStorage: visitorStorage() });
   const read = await client.commerce.order.get({ tenant_id: storefrontIdentity.tenantId, id: ids.order }, { order_token: factoryOrderToken });
@@ -508,7 +508,7 @@ test("a buyer's order carries the hand-path receipt copies a printer and TaxCore
     { id: correctionId, type: "sale", document: { type: "fbih_printer", state: { type: "done_on_other_device", receipt_number: "BLOCK-17" } }, created_at: 5 },
     { id: tokenId, type: "sale", document: { type: "tax_core", state: { type: "done_on_other_device", invoice_number: "AB12CD34-AB12CD34-17" } }, created_at: 6 },
   ];
-  const order = { id: ids.order, number: "1001", tenant_id: ids.tenant, invoices: [], receipts, credits: [], created_at: 1, updated_at: 6 };
+  const order = { id: ids.order, number: "1001", tenant_id: ids.tenant, invoices: [], receipts, reductions: [], created_at: 1, updated_at: 6 };
   recordFetch(context, () => order);
   const client = createClient({ ...fixedIdFactories, apiUrl: storefrontApiUrl, sessionStorage: visitorStorage() });
   const read = await client.commerce.order.get({ tenant_id: storefrontIdentity.tenantId, id: ids.order }, { order_token: factoryOrderToken });

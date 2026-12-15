@@ -86,7 +86,7 @@ test("Admin checkouts carry the buyer's proved confirmation when staff place a c
 });
 
 test("an already_subscribed answer is passed through unchanged for the Admin to show as finished", async (context) => {
-  const answer = { type: "already_subscribed", role_grant_id: ids.roleGrant };
+  const answer = { type: "already_subscribed", grant_id: ids.accessGrant };
   recordFetch(context, () => answer);
   assert.deepEqual(await admin().commerce.cart.checkoutOnAccount({ ...target, ...onAccount }), answer);
   assert.deepEqual(await admin().commerce.cart.checkout({ ...target, ...checkoutRequest(), language: "en" }), answer);

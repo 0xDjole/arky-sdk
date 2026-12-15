@@ -4,7 +4,7 @@ import type {
   BlockPlatformIdentityParams,
   GetPlatformIdentityStatusParams,
   UnblockPlatformIdentityParams,
-} from "../types/tenantRole";
+} from "../types/access";
 import type { IdentityStatusReview } from "../types/user";
 import type { WebhookEventMetadata } from "../types/webhook";
 import { requireId } from "../utils/ids";

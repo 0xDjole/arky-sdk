@@ -5,7 +5,7 @@ import type { ProductReference } from "./product";
 import type { ReturnStatus } from "./return";
 
 export type RentalEndCause =
-  | { type: "role_changed" }
+  | { type: "access_changed" }
   | { type: "purchase_cancelled" }
   | { type: "subscription_ended" };
 
@@ -36,7 +36,8 @@ export type RentalStatus =
 export interface Rental {
   id: string;
   tenant_id: string;
-  role_grant_id: string;
+  grant_id: string;
+  grant_item_id: string | null;
   terms_id: string;
   variant_id: string;
   status: RentalStatus;
@@ -88,7 +89,7 @@ export interface GetRentalParams {
 export interface FindRentalsBySearchParams {
   tenant_id: string;
   ids?: never;
-  role_grant_ids?: string[];
+  grant_ids?: string[];
   company_id?: string;
   company_location_id?: string;
   status?: "waiting" | "active" | "ending" | "closed" | "withdrawn";
@@ -101,7 +102,7 @@ export interface FindRentalsBySearchParams {
 export interface FindRentalsByIdsParams {
   tenant_id: string;
   ids: string[];
-  role_grant_ids?: never;
+  grant_ids?: never;
   company_id?: never;
   company_location_id?: never;
   status?: never;
@@ -176,7 +177,8 @@ export interface UserRentalUnit {
 
 export interface UserRental {
   id: string;
-  role_grant_id: string;
+  grant_id: string;
+  grant_item_id: string | null;
   product_key: string;
   product: ProductReference | null;
   variant_sku: string | null;
@@ -193,9 +195,9 @@ interface FindUserRentalsPage {
 }
 
 export type FindUserRentalsParams = FindUserRentalsPage & { tenant_id: string } & (
-    | { role_grant_ids: string[]; company_id?: string; company_location_id?: string }
-    | { role_grant_ids?: string[]; company_id: string; company_location_id?: string }
-    | { role_grant_ids?: string[]; company_id?: string; company_location_id: string }
+    | { grant_ids: string[]; company_id?: string; company_location_id?: string }
+    | { grant_ids?: string[]; company_id: string; company_location_id?: string }
+    | { grant_ids?: string[]; company_id?: string; company_location_id: string }
   );
 
 export interface GetUserRentalParams {

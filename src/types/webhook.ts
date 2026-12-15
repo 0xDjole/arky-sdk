@@ -1,12 +1,12 @@
 import type { MessageCollections, MessageKeys } from "./notification";
-import type { Order, OrderBookingLineItem, OrderProductLineItem, OrderRentalUseLineItem, OrderSubscriptionLineItem } from "./order";
+import type { Order, OrderBookingLineItem, OrderProductLineItem, OrderRentalLineItem, OrderSubscriptionLineItem } from "./order";
 import type { ClientSeller } from "./client";
 
 export type WebhookOrderLineItem =
   | ({ type: "product" } & Omit<OrderProductLineItem, "product_id">)
   | ({ type: "booking" } & OrderBookingLineItem)
-  | ({ type: "subscription" } & Omit<OrderSubscriptionLineItem, "role">)
-  | ({ type: "rental_use" } & Omit<OrderRentalUseLineItem, "product_id">);
+  | ({ type: "subscription" } & Omit<OrderSubscriptionLineItem, "access" | "access_offering">)
+  | ({ type: "rental" } & Omit<OrderRentalLineItem, "product_id">);
 
 export type WebhookOrder = Omit<Order, "status" | "totals" | "line_items" | "access"> & { line_items: WebhookOrderLineItem[] };
 
@@ -91,12 +91,12 @@ export const WEBHOOK_UNIT_EVENT_TYPES = [
   "media.updated",
   "media.deleted",
   "tenant.updated",
-  "role_group.created",
-  "role_group.updated",
-  "role_group.deleted",
-  "role.created",
-  "role.updated",
-  "role.deleted",
+  "access_offering.created",
+  "access_offering.updated",
+  "access_offering.deleted",
+  "access.created",
+  "access.updated",
+  "access.deleted",
   "identity.verified",
   "identity.updated",
   "identity.merged",
@@ -117,9 +117,9 @@ export const WEBHOOK_UNIT_EVENT_TYPES = [
   "company_location.created",
   "company_location.updated",
   "company_location.deleted",
-  "company_identity_roles.created",
-  "company_identity_roles.updated",
-  "company_identity_roles.deleted",
+  "company_identity_access.created",
+  "company_identity_access.updated",
+  "company_identity_access.deleted",
   "return.requested",
   "return.opened",
   "return.approved",

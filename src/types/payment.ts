@@ -289,13 +289,13 @@ export type RefundReason =
   "buyer_request" | "duplicate" | "fraudulent" | "tenant_closure" | "other";
 
 export interface RefundAllocation {
-  order_credit_id: string;
-  order_credit_allocation_id: string;
+
+  reduction_line_item_id: string;
   amount: number;
 }
 
 export type RefundApplication =
-  | { type: "commercial_credit"; allocations: RefundAllocation[] }
+  | { type: "commercial_reduction"; allocations: RefundAllocation[] }
   | { type: "excess_collection"; reason: string };
 
 export type FiscalCashier = { type: "none" } | { type: "named"; name: string; tax_id?: string | null };
@@ -924,8 +924,8 @@ export type TwilioCallStatus = "ringing" | "in_progress" | "completed" | "busy" 
 export type TwilioCallEvent =
   | { type: "incoming"; call_sid: string; from: string | null }
   | { type: "status"; call_sid: string; status: TwilioCallStatus }
-  | { type: "menu_answered"; call_sid: string; step_key: string; digit: number | null }
-  | { type: "ring_ended"; call_sid: string; step_key: string; answered: boolean }
+  | { type: "menu_answered"; call_sid: string; step_id: string; turn: number; digit: number | null }
+  | { type: "ring_ended"; call_sid: string; step_id: string; turn: number; answered: boolean }
   | { type: "recording_completed"; call_sid: string; recording_sid: string };
 
 export type ElevenLabsCallEvent = { type: "transcription"; conversation_id: string };

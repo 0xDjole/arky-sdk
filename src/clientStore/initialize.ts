@@ -11,19 +11,19 @@ import { requireTenantId } from "../utils/tenantTarget";
 import { createClient, type ClientContext, type ClientTarget } from "../index";
 import { bindStoreCartScope, type AnonymousAction, type EnterClientSignInPinParams, type OrderFromLinkParams, type RequestClientSignInCodeParams, type VerifyClientSignInCodeParams } from "../api/client";
 import type {
-  ClientCompanyIdentityRoles,
+  ClientCompanyIdentityAccess,
   ClientCompanyLocation,
-  ClientCreateCompanyIdentityRolesParams,
+  ClientCreateCompanyIdentityAccessParams,
   ClientCreateCompanyLocationParams,
-  ClientDeleteCompanyIdentityRolesParams,
+  ClientDeleteCompanyIdentityAccessParams,
   ClientDeleteCompanyLocationParams,
-  ClientFindCompanyIdentityRolesParams,
+  ClientFindCompanyIdentityAccessParams,
   ClientFindCompanyLocationsParams,
-  ClientFindCompanyAssignableRolesParams,
+  ClientFindCompanyAssignableAccessParams,
   ClientGetCompanyAccessParams,
   ClientGetCompanyLocationParams,
   ClientResendCompanyInviteParams,
-  ClientUpdateCompanyIdentityRolesParams,
+  ClientUpdateCompanyIdentityAccessParams,
   ClientUpdateCompanyLocationParams,
   ClientUpdateCompanyParams,
 } from "../types/company";
@@ -53,7 +53,7 @@ import type {
   SetDelegateStatusParams,
   VerifyDelegateHandoverChannelParams,
 } from "../types/delegate";
-import type { UseExperimentParams, UseExperimentsParams } from "../types/experiment";
+import type { RecordExperimentExposureParams, UseExperimentParams, UseExperimentsParams } from "../types/experiment";
 import type { ClientGetMinimumProgressParams, FindUserOrderFulfillmentsParams } from "../types/fulfillment";
 import type {
   AnswerBookingByLinkParams,
@@ -77,10 +77,10 @@ import type {
   GetClientCatalogAccessParams,
 } from "../types/price";
 import type {
-  FindClientRoleGroupsParams,
-  GetClientRoleGroupByKeyParams,
-  GetClientRoleGroupParams,
-} from "../types/roleGroup";
+  FindClientAccessOfferingsParams,
+  GetClientAccessOfferingByKeyParams,
+  GetClientAccessOfferingParams,
+} from "../types/accessOffering";
 import type {
   ClientCancelSubscriptionParams,
   ClientChangeSubscriptionTermsParams,
@@ -564,20 +564,20 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
         client.content.loadRecords({ ...params, tenant_id: tenantId, locale: options?.locale ?? locale.get() }, options),
     },
     commerce: {
-      roleGroup: {
-        find: (params: WithoutCommerceScope<FindClientRoleGroupsParams> = {}, options?: RequestOptions) =>
-          client.commerce.roleGroup.find(
-            commerceContext<WithoutCommerceScope<FindClientRoleGroupsParams>, FindClientRoleGroupsParams>(params),
+      accessOffering: {
+        find: (params: WithoutCommerceScope<FindClientAccessOfferingsParams> = {}, options?: RequestOptions) =>
+          client.commerce.accessOffering.find(
+            commerceContext<WithoutCommerceScope<FindClientAccessOfferingsParams>, FindClientAccessOfferingsParams>(params),
             options,
           ),
-        get: (params: WithoutCommerceScope<GetClientRoleGroupParams>, options?: RequestOptions) =>
-          client.commerce.roleGroup.get(
-            commerceContext<WithoutCommerceScope<GetClientRoleGroupParams>, GetClientRoleGroupParams>(params),
+        get: (params: WithoutCommerceScope<GetClientAccessOfferingParams>, options?: RequestOptions) =>
+          client.commerce.accessOffering.get(
+            commerceContext<WithoutCommerceScope<GetClientAccessOfferingParams>, GetClientAccessOfferingParams>(params),
             options,
           ),
-        getByKey: (params: WithoutCommerceScope<GetClientRoleGroupByKeyParams>, options?: RequestOptions) =>
-          client.commerce.roleGroup.getByKey(
-            commerceContext<WithoutCommerceScope<GetClientRoleGroupByKeyParams>, GetClientRoleGroupByKeyParams>(params),
+        getByKey: (params: WithoutCommerceScope<GetClientAccessOfferingByKeyParams>, options?: RequestOptions) =>
+          client.commerce.accessOffering.getByKey(
+            commerceContext<WithoutCommerceScope<GetClientAccessOfferingByKeyParams>, GetClientAccessOfferingByKeyParams>(params),
             options,
           ),
       },
@@ -824,20 +824,20 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
         delete: (params: Omit<ClientDeleteCompanyLocationParams, "tenant_id">, options?: RequestOptions) =>
           client.companies.location.delete({ tenant_id: tenantId, ...params }, options),
       },
-      identityRoles: {
-        find: (params: Omit<ClientFindCompanyIdentityRolesParams, "tenant_id">, options?: RequestOptions) =>
-          client.companies.identityRoles.find({ tenant_id: tenantId, ...params }, options),
-        create: (params: Omit<ClientCreateCompanyIdentityRolesParams, "tenant_id">, options?: RequestOptions) =>
-          client.companies.identityRoles.create({ tenant_id: tenantId, ...params }, options),
-        update: (params: Omit<ClientUpdateCompanyIdentityRolesParams, "tenant_id">, options?: RequestOptions) =>
-          client.companies.identityRoles.update({ tenant_id: tenantId, ...params }, options),
-        delete: (params: Omit<ClientDeleteCompanyIdentityRolesParams, "tenant_id">, options?: RequestOptions) =>
-          client.companies.identityRoles.delete({ tenant_id: tenantId, ...params }, options),
+      identityAccess: {
+        find: (params: Omit<ClientFindCompanyIdentityAccessParams, "tenant_id">, options?: RequestOptions) =>
+          client.companies.identityAccess.find({ tenant_id: tenantId, ...params }, options),
+        create: (params: Omit<ClientCreateCompanyIdentityAccessParams, "tenant_id">, options?: RequestOptions) =>
+          client.companies.identityAccess.create({ tenant_id: tenantId, ...params }, options),
+        update: (params: Omit<ClientUpdateCompanyIdentityAccessParams, "tenant_id">, options?: RequestOptions) =>
+          client.companies.identityAccess.update({ tenant_id: tenantId, ...params }, options),
+        delete: (params: Omit<ClientDeleteCompanyIdentityAccessParams, "tenant_id">, options?: RequestOptions) =>
+          client.companies.identityAccess.delete({ tenant_id: tenantId, ...params }, options),
         resendInvite: (params: Omit<ClientResendCompanyInviteParams, "tenant_id">, options?: RequestOptions) =>
-          client.companies.identityRoles.resendInvite({ tenant_id: tenantId, ...params }, options),
+          client.companies.identityAccess.resendInvite({ tenant_id: tenantId, ...params }, options),
       },
-      findRoles: (params: WithoutTenant<ClientFindCompanyAssignableRolesParams>, options?: RequestOptions) =>
-        client.companies.findRoles({ tenant_id: tenantId, ...params }, options),
+      findAccess: (params: WithoutTenant<ClientFindCompanyAssignableAccessParams>, options?: RequestOptions) =>
+        client.companies.findAccess({ tenant_id: tenantId, ...params }, options),
     },
     delegates: {
       createIdentity: (params: CreateDelegateIdentityParams, options?: RequestOptions) =>
@@ -870,6 +870,8 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
     experiments: {
       use: (params: Omit<UseExperimentParams, "tenant_id">, options?: RequestOptions) =>
         client.experiments.use({ tenant_id: tenantId, ...params }, options),
+      recordExposure: (params: Omit<RecordExperimentExposureParams, "tenant_id">, options?: RequestOptions) =>
+        client.experiments.recordExposure({ tenant_id: tenantId, ...params }, options),
       useMany: (params: Omit<UseExperimentsParams, "tenant_id">, options?: RequestOptions) =>
         client.experiments.useMany({ tenant_id: tenantId, ...params }, options),
     },

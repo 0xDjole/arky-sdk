@@ -89,6 +89,7 @@ const blockerSteps: Record<QuoteBlocker["type"], BlockerStep> = {
   subscription_shipping_required: "shipping",
   subscription_delivery_fee_varies: "shipping",
   subscription_minimum_conflict: "cart",
+  purchase_limit: "cart",
   subscription_change_scheduled: "cart",
   subscription_change_refused: "cart",
   record_condition_refused: "cart",
@@ -445,7 +446,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
           !current ||
           !reviewed ||
           reviewed.cart_id !== current.id ||
-          !delivery?.offers.some((offer) => offer.rate_id === params.rate_id && offer.shipping_method_id === params.shipping_method_id) ||
+          !delivery?.offers.some((offer) => offer.shipping_rate_id === params.shipping_rate_id) ||
           !current.delivery_groups.some((group) => group.id === params.delivery_group_id)
         ) {
           throw new CheckoutFlowError("not_ready", "Choose one of the quoted offers for that delivery");
@@ -453,7 +454,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
         await cart.setDeliveryGroups({
           delivery_groups: current.delivery_groups.map((group) =>
             group.id === params.delivery_group_id
-              ? { ...group, shipping: { type: "selected", shipping_method_id: params.shipping_method_id, rate_id: params.rate_id } }
+              ? { ...group, shipping: { type: "selected", shipping_rate_id: params.shipping_rate_id } }
               : group,
           ),
         });

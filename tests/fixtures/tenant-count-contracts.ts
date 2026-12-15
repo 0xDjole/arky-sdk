@@ -85,7 +85,7 @@ export type TenantCountContracts = [
   Assert<Accepts<TenantCountTotalRead, { type: "booked_minutes_by_location_resource_day"; tenant_location_id: string; segment: string }>>,
   Assert<Accepts<TenantCountTotalRead, { type: "paid_value_by_method_day"; market_id: string; segment: string }>>,
   Assert<Accepts<TenantCountBreakdownRead, { type: "payments_by_cashier_day"; limit: number }>>,
-  Assert<Accepts<TenantCountReportType, "sales_by_role_group_day">>,
+  Assert<Accepts<TenantCountReportType, "sales_by_access_offering_day">>,
   Assert<Accepts<TenantCountSegmentedDayType, "booking_lines_by_start_hour_day">>,
   Assert<Accepts<TenantCountSeriesRead, { type: "booking_lines_by_start_hour_day"; segment: "9" }>>,
   Assert<Equal<Accepts<TenantCountSeriesRead, { type: "booking_lines_by_start_hour_day"; market_id: string; segment: "9" }>, false>>,
@@ -94,7 +94,7 @@ export type TenantCountContracts = [
   Assert<Accepts<TenantCountReportType, "invoices_issued_by_location_day">>,
   Assert<Accepts<TenantCountReportType, "invoiced_value_by_service_day">>,
   Assert<Accepts<TenantCountReportType, "paid_value_by_resource_day">>,
-  Assert<Equal<Accepts<TenantCountReportType, "sales_by_role_group_month">, false>>,
+  Assert<Equal<Accepts<TenantCountReportType, "sales_by_access_offering_month">, false>>,
   Assert<Equal<TenantCountTotal["booking_resource_id"], string | null>>,
   Assert<Equal<TenantCountBreakdown["booking_resource_id"], string | null>>,
 ];

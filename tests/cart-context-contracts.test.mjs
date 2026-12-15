@@ -22,7 +22,7 @@ const OTHER_TENANT_ID = ids.otherTenant;
 const clientBase = `/v1/client/tenants/${TENANT_ID}`;
 const subscriptionLineId = ids.otherLine;
 const priceRef = { price_id: ids.price };
-const subscriptionSelection = { id: subscriptionLineId, role_group_id: ids.roleGroup, role_id: ids.role, target: { type: "self_subject" }, quantity: 1, choices: [], start: { type: "on_acceptance" }, deliveries: [], price: priceRef };
+const subscriptionSelection = { id: subscriptionLineId, offering_id: ids.accessOffering, plan_id: ids.plan, access_id: ids.access, target: { type: "self_subject" }, quantity: 1, choices: [], minimum_amount: 12000, start: { type: "on_acceptance" }, deliveries: [], price: priceRef };
 const companyBuyer = { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "number", number: "PO-7" } };
 const tenantLocationId = "3d7b9f15-2a64-4c80-9e1b-5f8a2c6d0e93";
 
@@ -435,7 +435,7 @@ test("Order capability is sent only with the named Order request and never eleva
   const client = storefront();
   await client.commerce.order.get({ tenant_id: TENANT_ID, id: ids.order }, { order_token: token });
   await client.commerce.order.find({ tenant_id: TENANT_ID }, { order_token: token });
-  await client.companies.identityRoles.find({ tenant_id: TENANT_ID }, { order_token: token });
+  await client.companies.identityAccess.find({ tenant_id: TENANT_ID }, { order_token: token });
   assert.equal(calls[0].headers.get("x-arky-order-token"), token);
   assert.equal(calls[1].headers.has("x-arky-order-token"), false);
   assert.equal(calls[2].headers.has("x-arky-order-token"), false);

@@ -77,6 +77,19 @@ test("public reads open no session, and concurrent first stateful calls share on
   assert.equal(sessionValues(storage)[0].session.session.token, tokenA);
 });
 
+test("chat sends the visitor challenge only when opening its session", async (context) => {
+  const calls = recordFetch(context, (call) => call.path === anonymousPath ? visitorSession(ids.user, ids.session, tokenA) : {});
+  const storage = new SessionStorage();
+  const client = createClient({ ...idFactories, apiUrl, sessionStorage: storage });
+  const action = { type: "start_conversation" };
+  await client.identity.openAnonymous({ tenant_id: ids.tenant, action, challenge_token: "proof-for-chat" });
+  await client.identity.ensureSession(ids.tenant, action);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].path, anonymousPath);
+  assert.deepEqual(calls[0].body, { action, challenge_token: "proof-for-chat" });
+  assert.ok(!JSON.stringify(sessionValues(storage)).includes("proof-for-chat"));
+});
+
 test("server-side rendering allows public reads but needs request-local storage for a session", async (context) => {
   recordFetch(context, () => ({ items: [], cursor: null }));
   const serverClient = createClient({ ...idFactories, apiUrl });

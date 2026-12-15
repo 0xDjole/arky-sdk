@@ -114,6 +114,28 @@ const removedIdentifiers = [
   "MediaVisibility",
   "ProviderLogin",
   "RoleScope",
+  "Role",
+  "TenantRole",
+  "RoleGroup",
+  "RoleGrant",
+  "RoleBilling",
+  "RoleSource",
+  "ClientRoleGroup",
+  "ClientRoleGroupRole",
+  "ClientRoleGroupPrice",
+  "TenantIdentityRoles",
+  "CompanyIdentityRoles",
+  "AgentIdentityRoles",
+  "PermissionTenantRoleFilter",
+  "role_group_id",
+  "role_group_ids",
+  "role_group_position",
+  "role_grant_id",
+  "role_grant_ids",
+  "role_id",
+  "role_ids",
+  "identity_roles",
+  "subscription_roles",
   "StopNotificationParams",
   "createOutgoingWebhookApi",
   "createWebhookApi",
@@ -488,7 +510,7 @@ const removedIdentifiers = [
   "createCompanyRoleApi",
   "PermissionCompanyLocationFilter",
   "PermissionCompanyScopeFilter",
-  "PermissionTenantRoleFilter",
+  "PermissionAccessDefinitionFilter",
   "PermissionParentRoleFilter",
   "CreateCompanyRoleParams",
   "UpdateCompanyRoleParams",
@@ -647,7 +669,7 @@ forbidPattern("api/client.ts", /\bbot_check_token\b/, "user sign-in uses the ser
 forbidPattern("types/market.ts", /export interface CreateStorefrontKeyParams\s*\{[^}]*publishable_key/,
   "Arky generates the publishable key; the create carries none");
 requirePattern("api/order.ts", /resend-receipt`,\s*\{\s*id:\s*params\.id,\s*expected_updated_at:\s*params\.expected_updated_at\s*\}/, "a receipt resend posts the app's id and exact retained Order version");
-forbidPattern("types/tenantRole.ts", /"contact"/, "tenant permissions use \"email\"");
+forbidPattern("types/access.ts", /"contact"/, "tenant permissions use \"email\"");
 requirePattern("api/tenant.ts", /tenantPath\(params\.tenant_id, "usage"\)/, "the owner's billing screen reads the tenant's usage");
 requirePattern("api/order.ts", /attended: "attend"/, "staff mark a booking attended through its attend route");
 requirePattern("api/fulfillment.ts", /\/cash-collections`/, "a pickup clerk records collected cash on the fulfillment job");
@@ -683,31 +705,33 @@ requirePattern("api/content.ts", /"collections", params\.id\)\}\/cleanup`/, "sta
 requirePattern("api/broadcast.ts", /"\/v1\/broadcasts\/unsubscribe"/, "a tenant's own unsubscribe page posts the token through the SDK");
 requirePattern("index.ts", /broadcast: createClientBroadcastApi\(publicHttpClient\)/, "broadcast unsubscribe uses the public client without a user session");
 requirePattern("api/company.ts", /export function createClientCompanyApi\b/, "company members manage their company from the client");
-requirePattern("api/company.ts", /findRoles\b[\s\S]*companies\/\$\{segment\(id\)\}\/roles/, "company members list assignable tenant Company roles via /v1/client/tenants/{tenant_id}/companies/{id}/roles");
-forbidPattern("api/company.ts", /company-roles/, "company-roles endpoint is deleted; tenant Role carries unified Company* permissions");
+requirePattern("api/company.ts", /findAccess\b[\s\S]*companies\/\$\{segment\(id\)\}\/assignable-access/, "company members list assignable company access definitions via /v1/client/tenants/{tenant_id}/companies/{id}/assignable-access");
+forbidPattern("api/company.ts", /company-roles/, "company-roles endpoint is deleted; Access carries unified Company* rules");
 requirePattern("api/client.ts", /companies: createClientCompanyApi\(/, "client company calls answer the member copies without fields");
 forbidPattern("api/client.ts", /orders\/\$\{segment\(params\.order_id\)\}\/product-items/, "users cancel booking items only; staff cancel product items");
-requirePattern("api/return.ts", /\/credit`/, "a received return is credited through its own route");
+requirePattern("api/return.ts", /\/reduction`/, "a received return is credited through its own route");
 requirePattern("api/payment.ts", /\/resolve-charge`/, "a team member settles an unknown Monri card charge");
 requirePattern("api/media.ts", /isDefiniteRefusal\(error\)/, "a refused upload releases the saved media create");
 requirePattern("services/createHttpClient.ts", /payload\.validation_errors/, "the Server sends validation_errors in snake_case");
 requirePattern("services/cartSelection.ts", /target_cart_id/, "a signed-in user's cart selection follows the merged guest cart");
 requirePattern("api/client.ts", /recordSignInMerge\(/, "verify records the sign-in so the cart selection can follow the merged guest cart");
 requirePattern("api/client.ts", /\.reorder\(rest, options\)/, "a reordered cart becomes the cart selection, as a created one does");
-requirePattern("types/roleGroup.ts", /export interface RoleGroup\b[\s\S]*\bfields:\s*Field\[\];/, "RoleGroup carries fields directly on its record");
-requirePattern("types/tenantRole.ts", /export interface TenantRole\b[\s\S]*\brole_group_id:\s*string;[\s\S]*\brole_group_position:\s*number;[\s\S]*\bfields:\s*Field\[\];/, "Role is a flat 9-field record under its RoleGroup");
+requirePattern("types/accessOffering.ts", /export interface AccessOffering\b[^}]*\bownership:\s*AccessOfferingOwnership;\s*conditions:\s*RecordCondition\[\];/, "an offering owns the entry conditions");
+requirePattern("types/accessOffering.ts", /export interface AccessPlan\b[^}]*\boffering_id:\s*string;\s*access_id:\s*string;\s*position:\s*number;/, "a plan links and orders its access in one offering");
+requirePattern("types/access.ts", /export interface Access\b[^}]*\bfields:\s*Field\[\];\s*rules:\s*AccessRule\[\];/, "Access carries its fields and rules");
+forbidPattern("types/access.ts", /export interface (?:Access|(?:Create|Update)AccessParams)\s*\{[^}]*\b(?:offering_id|position|product_choices)\b/, "Access is independent of offerings and plans");
 requirePattern("types/subscription.ts", /export interface ReviewSwitchSubscriptionParams\b[\s\S]*\bprice:\s*PriceRef;/, "a subscription switch review names the exact price reference it is priced from");
 requirePattern("types/price.ts", /export interface PriceRef \{\s*price_id:\s*string;\s*\}/, "PriceRef carries the exact price_id");
 requirePattern("types/cart.ts", /export interface CartProductLineItem \{[^}]*\bprice:\s*PriceRef;/, "a product cart line names its exact price");
 requirePattern("types/cart.ts", /export interface CartProductLineItemInput \{[^}]*\bprice:\s*PriceRef;/, "a new product cart line names its exact price");
 requirePattern("services/cartSelection.ts", /export function cartScopeKey\(scope: ClientCurrentCartParams, market: string \| null\)/, "a cart scope is one buyer and market");
-requirePattern("services/freeJoin.ts", /group\.renewal\.type !== "one_time_only"/, "a free sign-up requires a one-time-only subscription role group");
+requirePattern("services/freeJoin.ts", /price\.level\.type === "buy" &&\s*price\.billing\.type === "never" &&\s*price\.amount === 0/, "a free sign-up requires authority to buy a free one-time plan");
 requirePattern("api/price.ts", /\/copy`/, "prices can be copied across tiers and markets");
 forbidPattern("api/cart.ts", /(?:member-price|access-product)-preview/, "member prices are ordinary items and promotions; no cart previews them");
 forbidPattern("api/client.ts", /(?:member-price|access-product)-preview/, "member prices are ordinary items and promotions; no cart previews them");
-requirePattern("types/roleGroup.ts", /type: "per_period"/, "deliveries use per_period or per_delivery");
-requirePattern("types/roleGroup.ts", /type: "per_delivery"/, "deliveries per delivery use per_delivery");
-requirePattern("types/roleGroup.ts", /\{ type: "variants"; variant_ids: string\[\] \}/, "a Variants minimum lists variants that count by their measure");
+requirePattern("types/accessOffering.ts", /type: "per_period"/, "deliveries use per_period or per_delivery");
+requirePattern("types/accessOffering.ts", /type: "per_delivery"/, "deliveries per delivery use per_delivery");
+requirePattern("types/accessOffering.ts", /\{ type: "variants"; variant_ids: string\[\] \}/, "a Variants minimum lists variants that count by their measure");
 requirePattern("types/price.ts", /export interface CatalogPriceSummary \{\s*basis:\s*CatalogPriceBasis;\s*min_amount:\s*number;\s*max_amount:\s*number;\s*price_count:\s*number;\s*\}/, "an item's price summary uses CatalogPriceSummary");
 requirePattern("types/subscription.ts", /type: "get_product";\s*entitlement_id:\s*string;\s*variant_id:\s*string;/, "frozen subscription get_product entitlement holds its chosen variant");
 forbidPattern("types/order.ts", /export type LineTaxTreatment =(?:(?!\n\nexport )[\s\S])*\b(?:reverse_charge|buyer_exempt)\b/, "a buyer's treatment is a LineTax of its own, never inside an own tax");
@@ -725,9 +749,9 @@ requirePattern("types/fiscalReceipt.ts", /export interface FiscalReceiptDetail e
 forbidPattern("types/fiscalReceipt.ts", /export interface FiscalReceipt \{[^}]*\bdeliverable\b/, "the desk agent's claim and recorded payments answer the plain receipt, with no deliverable");
 forbidPattern("api/fiscalReceipt.ts", /Promise<(?:PaginatedResponse<)?FiscalReceipt(?:\[\])?>/, "the staff receipt routes answer FiscalReceiptDetail");
 requirePattern("types/order.ts", /export interface OrderProductLineItem \{[^}]*\bproduct_id: string \| null;/, "a staff product line names its product, null only for a cancelled line whose variant is gone");
-requirePattern("types/order.ts", /export interface OrderRentalUseLineItem \{[^}]*\bproduct_id: string;/, "a staff rental-use line names the product it rents");
-requirePattern("types/order.ts", /export interface OrderSubscriptionLineItem \{[^}]*\brole: OrderLineRole;/, "a staff subscription line carries its role summary");
-requirePattern("types/order.ts", /export interface ClientOrderSubscriptionLineItem \{[^}]*\brole: OrderLineRole;/, "a buyer's subscription line carries its role summary");
+requirePattern("types/order.ts", /export interface OrderRentalLineItem \{[^}]*\bproduct_id: string;/, "a staff rental line names the product it rents");
+requirePattern("types/order.ts", /export interface OrderSubscriptionLineItem \{[^}]*\baccess: OrderLineAccess;/, "a staff subscription line carries its access summary");
+requirePattern("types/order.ts", /export interface ClientOrderSubscriptionLineItem \{[^}]*\baccess: OrderLineAccess;/, "a buyer's subscription line carries its access summary");
 requirePattern("api/content.ts", /records\/by-key\//, "content records are read by key through records/by-key");
 requirePattern("api/client.ts", /clientTenantPath\(tenant_id, "records"\)/, "storefront creates records via /v1/client/tenants/{tenant_id}/records");
 requirePattern("types/content.ts", /export interface ContentRecord\b/, "records use ContentRecord cleanly without shadowing built-in Record<K, V>");

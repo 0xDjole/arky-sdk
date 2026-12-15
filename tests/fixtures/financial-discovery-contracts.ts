@@ -120,7 +120,7 @@ export type FinancialContracts = [
   Assert<Equal<StripeRefund["type"], "stripe">>,
   Assert<Equal<StripeDashboardRefund["type"], "stripe_dashboard">>,
   Assert<Equal<Extract<PaymentType, { type: "stripe_checkout" }>["refunds"], StripePaymentRefund[]>>,
-  Assert<Equal<RefundApplication, { type: "commercial_credit"; allocations: RefundAllocation[] } | { type: "excess_collection"; reason: string }>>,
+  Assert<Equal<RefundApplication, { type: "commercial_reduction"; allocations: RefundAllocation[] } | { type: "excess_collection"; reason: string }>>,
   Assert<
     Equal<
       NonNullable<FindPaymentsParams["sort_field"]>,

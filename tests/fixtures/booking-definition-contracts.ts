@@ -127,7 +127,7 @@ export type BookingDefinitionContracts = [
   Assert<Equal<BookingOfferingResources, { type: "record"; record_id: string; parent_key: string } | { type: "ids"; booking_resource_ids: string[] }>>,
   Assert<Equal<BookingOfferingLocations, { type: "all" } | { type: "ids"; tenant_location_ids: string[] } | { type: "elsewhere"; tenant_location_id: string }>>,
   Assert<Equal<BookingOfferingTime, { from: Duration; to: Duration }>>,
-  Assert<Equal<BookingOfferingAddOn, { id: string; booking_service_id: string; resources: BookingOfferingAddOnResources; from: Duration }>>,
+  Assert<Equal<BookingOfferingAddOn, { required: boolean; booking_service_id: string; resources: BookingOfferingAddOnResources; from: Duration }>>,
   Assert<Equal<BookingOfferingAddOnResources, { type: "all" } | { type: "record"; record_id: string; parent_key: string } | { type: "ids"; booking_resource_ids: string[] }>>,
   Assert<Equal<BookingOffering["add_ons"], BookingOfferingAddOn[]>>,
   Assert<Missing<BookingOffering, "booking_resource_id" | "venue" | "segments" | "tax_category_id" | "weekly_availability" | "reminder_offsets_minutes">>,

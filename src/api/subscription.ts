@@ -29,14 +29,16 @@ import type {
   GetClientSubscriptionParams,
   GetSubscriptionParams,
   PauseSubscriptionParams,
+  ReviewSubscriptionCancellationParams,
   ReviewSwitchSubscriptionParams,
   RevokeSubscriptionParams,
-  RoleGrantHistory,
+  AccessGrantHistory,
   ScheduleSubscriptionEndParams,
   SelectSubscriptionPaymentMethodParams,
   SkipNextSubscriptionRenewalParams,
   Subscription,
   SubscriptionActionParams,
+  SubscriptionCancellationReview,
   SubscriptionDeliveryOptions,
   SubscriptionDetail,
   SubscriptionListItem,
@@ -71,6 +73,14 @@ export const createSubscriptionApi = (apiConfig: ApiConfig) => {
       requireId(params.id, "subscription");
       const { tenant_id, ...body } = params;
       return apiConfig.httpClient.post<Subscription>(tenantPath(tenant_id, `${collection}/assign`), body, options);
+    },
+
+    reviewCancellation(
+      params: ReviewSubscriptionCancellationParams,
+      options?: RequestOptions,
+    ): Promise<SubscriptionCancellationReview> {
+      const { tenant_id, id, ...body } = params;
+      return apiConfig.httpClient.post<SubscriptionCancellationReview>(`${pathFor(tenant_id, id)}/cancel/review`, body, options);
     },
 
     cancel(params: CancelSubscriptionParams, options?: RequestOptions): Promise<Subscription> {
@@ -142,9 +152,9 @@ export const createSubscriptionApi = (apiConfig: ApiConfig) => {
     findHistory(
       params: FindSubscriptionHistoryParams,
       options?: RequestOptions,
-    ): Promise<PaginatedResponse<RoleGrantHistory>> {
+    ): Promise<PaginatedResponse<AccessGrantHistory>> {
       const { tenant_id, id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<RoleGrantHistory>>(`${pathFor(tenant_id, id)}/history`, {
+      return apiConfig.httpClient.get<PaginatedResponse<AccessGrantHistory>>(`${pathFor(tenant_id, id)}/history`, {
         ...options,
         params: query,
       });
@@ -186,8 +196,12 @@ export function createClientSubscriptionApi(
 
     async cancel(params: ClientCancelSubscriptionParams, options?: RequestOptions): Promise<ClientSubscription> {
       await ensureSession(params.tenant_id);
-      const { tenant_id, id, ...body } = params;
-      return httpClient.post<ClientSubscription>(`${pathFor(tenant_id, id)}/cancel`, body, options);
+      const { tenant_id, id, expected_updated_at, horizon } = params;
+      return httpClient.post<ClientSubscription>(
+        `${pathFor(tenant_id, id)}/cancel`,
+        { expected_updated_at, horizon },
+        options,
+      );
     },
 
     async pause(params: ClientPauseSubscriptionParams, options?: RequestOptions): Promise<ClientSubscription> {
@@ -268,10 +282,10 @@ export function createClientSubscriptionApi(
     async findHistory(
       params: ClientFindSubscriptionHistoryParams,
       options?: RequestOptions,
-    ): Promise<PaginatedResponse<RoleGrantHistory>> {
+    ): Promise<PaginatedResponse<AccessGrantHistory>> {
       await ensureSession(params.tenant_id);
       const { tenant_id, id, ...query } = params;
-      return httpClient.get<PaginatedResponse<RoleGrantHistory>>(`${pathFor(tenant_id, id)}/history`, {
+      return httpClient.get<PaginatedResponse<AccessGrantHistory>>(`${pathFor(tenant_id, id)}/history`, {
         ...options,
         params: query,
       });

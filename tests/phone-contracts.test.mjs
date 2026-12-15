@@ -98,7 +98,7 @@ test("a phone line is made on a provider, set up again and deleted with its vers
   assert.equal(calls.length, 6);
 });
 
-test("a phone line a desk or a role still names is refused with the holder the Server names", async (context) => {
+test("a phone line a desk or a access still names is refused with the holder the Server names", async (context) => {
   const refusal = errorResponse(409, "REFERENCE.STILL_REFERENCED", "Phone line is used by desk", {
     validation_errors: [{ field: "holder_type", error: "desk" }, { field: "holder_id", error: ids.form }],
   });

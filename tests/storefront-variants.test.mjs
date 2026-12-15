@@ -41,7 +41,7 @@ test("every client browse read sends the named tier, and only priced reads name 
   const calls = sink;
   recordFetch(context, (call) => {
     sink.push(call.url);
-    const page = call.path.endsWith("/catalog-items") || call.path.endsWith("/availability") || call.path.endsWith("/role-groups");
+    const page = call.path.endsWith("/catalog-items") || call.path.endsWith("/availability") || call.path.endsWith("/access-offerings");
     return page ? { items: [], cursor: null } : { id: "exact", price: null };
   });
   const client = clientApi();
@@ -54,7 +54,7 @@ test("every client browse read sends the named tier, and only priced reads name 
   await client.commerce.bookingService.getAvailability({ booking_service_id: "service", from: 1, to: 2, limit: 5, ...scope });
   await client.commerce.bookingOffering.get({ id: "offering", ...scope, include_price: true });
   await client.commerce.bookingResource.get({ id: "resource", offering_id: "offering", ...scope });
-  await client.commerce.roleGroup.get({ id: "monthly", ...scope });
+  await client.commerce.accessOffering.get({ id: "monthly", ...scope });
   assert.deepEqual(calls.map((call) => call.pathname), [
     `${clientBase}/catalog-items`,
     `${clientBase}/products/product`,
@@ -63,12 +63,12 @@ test("every client browse read sends the named tier, and only priced reads name 
     `${clientBase}/booking-services/availability`,
     `${clientBase}/booking-offerings/offering`,
     `${clientBase}/booking-resources/resource`,
-    `${clientBase}/role-groups/monthly`,
+    `${clientBase}/access-offerings/monthly`,
   ]);
   for (const call of calls) {
     assert.equal(call.searchParams.get("sales_channel_id"), ids.channel, call.pathname);
     assert.equal(call.searchParams.get("market_id"), ids.market, call.pathname);
-    if (!call.pathname.endsWith("/role-groups/monthly")) {
+    if (!call.pathname.endsWith("/access-offerings/monthly")) {
       assert.equal(call.searchParams.get("tier"), "default", call.pathname);
       assert.equal(call.searchParams.get("company_id"), "company", call.pathname);
     }

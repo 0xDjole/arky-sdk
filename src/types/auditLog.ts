@@ -13,17 +13,17 @@ export type AuditSubjectType =
   | "inventory_unit"
   | "inventory_movement"
   | "booking_offering"
-  | "role_group"
+  | "access_offering"
   | "price"
   | "company_location"
-  | "company_role_grant"
+  | "company_access_grant"
   | "subscription"
   | "company"
-  | "tenant_role_grant"
-  | "agent_role_grant"
-  | "default_role_grant"
+  | "tenant_access_grant"
+  | "agent_access_grant"
+  | "default_access_grant"
   | "api_token"
-  | "role"
+  | "access"
   | "conversation"
   | "conversation_message"
   | "collection"
@@ -61,7 +61,7 @@ export type AuditSubjectType =
   | "tax_category"
   | "shipping_profile"
   | "shipping_method"
-  | "order_credit"
+  | "order_reduction"
   | "invoice"
   | "count"
   | "payment_method"
@@ -102,42 +102,42 @@ export type AuditLogType =
   | { type: "booking_offering_created"; booking_offering_id: string }
   | { type: "booking_offering_updated"; booking_offering_id: string }
   | { type: "booking_offering_deleted"; booking_offering_id: string }
-  | { type: "role_group_created"; role_group_id: string }
-  | { type: "role_group_updated"; role_group_id: string }
-  | { type: "role_group_deleted"; role_group_id: string }
+  | { type: "access_offering_created"; offering_id: string }
+  | { type: "access_offering_updated"; offering_id: string }
+  | { type: "access_offering_deleted"; offering_id: string }
   | { type: "price_created"; price_id: string }
   | { type: "price_updated"; price_id: string }
   | { type: "price_deleted"; price_id: string }
-  | { type: "subscription_activated"; role_grant_id: string }
-  | { type: "subscription_updated"; role_grant_id: string }
-  | { type: "subscription_paused"; role_grant_id: string }
-  | { type: "subscription_resumed"; role_grant_id: string }
-  | { type: "subscription_cancelled"; role_grant_id: string }
-  | { type: "subscription_cancellation_accepted"; role_grant_id: string }
-  | { type: "subscription_switched"; role_grant_id: string }
-  | { type: "subscription_renewal_skipped"; role_grant_id: string }
-  | { type: "subscription_payment_method_changed"; role_grant_id: string }
+  | { type: "subscription_activated"; grant_id: string }
+  | { type: "subscription_updated"; grant_id: string }
+  | { type: "subscription_paused"; grant_id: string }
+  | { type: "subscription_resumed"; grant_id: string }
+  | { type: "subscription_cancelled"; grant_id: string }
+  | { type: "subscription_cancellation_accepted"; grant_id: string }
+  | { type: "subscription_switched"; grant_id: string }
+  | { type: "subscription_renewal_skipped"; grant_id: string }
+  | { type: "subscription_payment_method_changed"; grant_id: string }
   | { type: "company_created"; company_id: string }
   | { type: "company_updated"; company_id: string }
   | { type: "company_deleted"; company_id: string }
   | { type: "company_location_created"; company_id: string; company_location_id: string }
   | { type: "company_location_updated"; company_id: string; company_location_id: string }
   | { type: "company_location_deleted"; company_id: string; company_location_id: string }
-  | { type: "default_role_grant_created"; role_grant_id: string }
-  | { type: "default_role_grant_updated"; role_grant_id: string }
-  | { type: "default_role_grant_deleted"; role_grant_id: string }
-  | { type: "tenant_role_grant_created"; role_grant_id: string; identity_id: string | null }
-  | { type: "tenant_role_grant_updated"; role_grant_id: string; identity_id: string | null }
-  | { type: "tenant_role_grant_deleted"; role_grant_id: string; identity_id: string | null }
-  | { type: "agent_role_grant_created"; role_grant_id: string }
-  | { type: "agent_role_grant_updated"; role_grant_id: string }
-  | { type: "agent_role_grant_deleted"; role_grant_id: string }
-  | { type: "company_role_grant_created"; company_id: string; role_grant_id: string; identity_id: string | null }
-  | { type: "company_role_grant_updated"; company_id: string; role_grant_id: string; identity_id: string | null }
-  | { type: "company_role_grant_deleted"; company_id: string; role_grant_id: string; identity_id: string | null }
-  | { type: "role_created"; role_id: string }
-  | { type: "role_updated"; role_id: string }
-  | { type: "role_deleted"; role_id: string }
+  | { type: "default_access_grant_created"; grant_id: string }
+  | { type: "default_access_grant_updated"; grant_id: string }
+  | { type: "default_access_grant_deleted"; grant_id: string }
+  | { type: "tenant_access_grant_created"; grant_id: string; identity_id: string | null }
+  | { type: "tenant_access_grant_updated"; grant_id: string; identity_id: string | null }
+  | { type: "tenant_access_grant_deleted"; grant_id: string; identity_id: string | null }
+  | { type: "agent_access_grant_created"; grant_id: string }
+  | { type: "agent_access_grant_updated"; grant_id: string }
+  | { type: "agent_access_grant_deleted"; grant_id: string }
+  | { type: "company_access_grant_created"; company_id: string; grant_id: string; identity_id: string | null }
+  | { type: "company_access_grant_updated"; company_id: string; grant_id: string; identity_id: string | null }
+  | { type: "company_access_grant_deleted"; company_id: string; grant_id: string; identity_id: string | null }
+  | { type: "access_created"; access_id: string }
+  | { type: "access_updated"; access_id: string }
+  | { type: "access_deleted"; access_id: string }
   | { type: "conversation_created"; conversation_id: string; identity_id: string }
   | { type: "conversation_updated"; conversation_id: string; identity_id: string }
   | { type: "conversation_message_created"; conversation_id: string; conversation_message_id: string; identity_id: string }
@@ -172,8 +172,8 @@ export type AuditLogType =
   | { type: "identity_erased"; identity_id: string }
   | { type: "identity_merged"; identity_id: string; source_identity_id: string }
   | { type: "identity_exported"; identity_id: string }
-  | { type: "identity_delegate_granted"; identity_id: string; delegate_identity_id: string; role_grant_id: string }
-  | { type: "identity_delegate_revoked"; identity_id: string; delegate_identity_id: string; role_grant_id: string }
+  | { type: "identity_delegate_granted"; identity_id: string; delegate_identity_id: string; grant_id: string }
+  | { type: "identity_delegate_revoked"; identity_id: string; delegate_identity_id: string; grant_id: string }
   | { type: "identity_recovery_started"; identity_id: string; recovery_id: string }
   | { type: "identity_recovery_refused"; identity_id: string; recovery_id: string }
   | { type: "identity_recovery_completed"; identity_id: string; recovery_id: string }
@@ -292,8 +292,8 @@ export type AuditLogType =
   | { type: "phone_number_created"; phone_number_id: string }
   | { type: "phone_number_updated"; phone_number_id: string }
   | { type: "phone_number_deleted"; phone_number_id: string }
-  | { type: "email_address_created"; email_address_id: string }
-  | { type: "email_address_deleted"; email_address_id: string }
+  | { type: "email_address_created"; provider_id: string }
+  | { type: "email_address_deleted"; provider_id: string }
   | { type: "inbox_created"; inbox_id: string }
   | { type: "inbox_updated"; inbox_id: string }
   | { type: "inbox_deleted"; inbox_id: string }
@@ -316,8 +316,8 @@ export type AuditLogType =
   | { type: "shipping_method_updated"; shipping_method_id: string }
   | { type: "shipping_method_deleted"; shipping_method_id: string }
   | { type: "fulfillment_routing_updated" }
-  | { type: "order_credit_created"; order_id: string; order_credit_id: string }
-  | { type: "order_credit_voided"; order_id: string; order_credit_id: string; reason: string }
+  | { type: "order_reduction_created"; order_id: string; order_reduction_id: string }
+  | { type: "order_reduction_voided"; order_id: string; order_reduction_id: string; reason: string }
   | { type: "invoice_issued"; order_id: string }
   | { type: "invoice_reissued"; order_id: string; invoice_id: string; reversal_id: string; replacement_invoice_id: string }
   | { type: "outside_invoice_attached"; order_id: string }

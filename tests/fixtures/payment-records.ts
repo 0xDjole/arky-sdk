@@ -62,11 +62,10 @@ const refund: MonriRefund = {
     cashier: { type: "none" },
     reason: "buyer_request",
     application: {
-      type: "commercial_credit",
+      type: "commercial_reduction",
       allocations: [
         {
-          order_credit_id: "credit",
-          order_credit_allocation_id: "allocation",
+          reduction_line_item_id: "allocation",
           amount: 4000,
         },
       ],
@@ -224,7 +223,7 @@ export type PaymentRecordContracts = [
     >
   >,
   Assert<
-    Equal<RefundApplication["type"], "commercial_credit" | "excess_collection">
+    Equal<RefundApplication["type"], "commercial_reduction" | "excess_collection">
   >,
   Assert<Equal<StripeDashboardRefundSource["type"], "unallocated" | "allocated">>,
   Assert<Equal<StripeDashboardRefundStatus["type"], "unknown" | "pending" | "succeeded" | "returned" | "failed" | "cancelled">>,

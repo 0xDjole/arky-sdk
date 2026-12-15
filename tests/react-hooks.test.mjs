@@ -11,7 +11,7 @@ import { apiUrl, clientIdentity, factoryOrderToken, fixedIdFactories, ids, recor
 
 const reviewedWriteVerbs = new Set([
   "accept", "activate", "add", "allocate", "allow", "answer", "archive", "assign", "attach", "attend", "batch", "block", "call", "cancel", "change",
-  "checkout", "clear", "close", "complete", "confirm", "connect", "copy", "correct", "create", "credit", "decline", "delete", "deliver", "detach", "dispute", "end", "enter",
+  "checkout", "clear", "close", "complete", "confirm", "connect", "copy", "correct", "create", "reduction", "decline", "delete", "deliver", "detach", "dispute", "end", "enter",
   "ensure", "erase", "execute", "expire", "finish", "forget", "grant", "identify", "import", "invite", "issue", "join", "logout", "make", "mark", "merge",
   "move", "name", "new", "on", "open", "pause", "pay", "print", "receive", "record", "recover", "refresh", "register", "reissue", "release", "remove",
   "rename", "reopen", "reorder", "replace", "reply", "report", "request", "reschedule", "resend", "reset", "resize", "resolve", "resubscribe",
@@ -270,22 +270,22 @@ test("a write invalidates its group's prefix and the keys it names, then runs th
 });
 
 test("a write in a nested group invalidates only that group's prefix", async (context) => {
-  const role = { id: ids.picked, key: "staff", permissions: [] };
-  const calls = recordFetch(context, () => role);
+  const access = { id: ids.picked, key: "staff", rules: [] };
+  const calls = recordFetch(context, () => access);
   const queryClient = new QueryClient();
   const { hooks: arky } = hooksFor(admin(), queryClient);
   const tenant_id = ids.tenant;
   const tenantKey = arky.tenant.get.key({ id: tenant_id });
-  const rolesKey = arky.tenant.role.find.key({ tenant_id });
+  const accessKey = arky.tenant.access.find.key({ tenant_id });
   queryClient.setQueryData(tenantKey, { seeded: true });
-  queryClient.setQueryData(rolesKey, { seeded: true });
+  queryClient.setQueryData(accessKey, { seeded: true });
 
-  const variables = { tenant_id, id: ids.picked, key: "staff", permissions: [] };
-  assert.deepEqual(await new MutationObserver(queryClient, arky.tenant.role.create.mutation()).mutate(variables), role);
-  assert.equal(queryClient.getQueryState(rolesKey).isInvalidated, true);
+  const variables = { tenant_id, id: ids.picked, key: "staff", rules: [] };
+  assert.deepEqual(await new MutationObserver(queryClient, arky.tenant.access.create.mutation()).mutate(variables), access);
+  assert.equal(queryClient.getQueryState(accessKey).isInvalidated, true);
   assert.equal(queryClient.getQueryState(tenantKey).isInvalidated, false);
   assert.deepEqual(calls.map((call) => [call.method, call.href, call.body]), [
-    ["POST", `${apiUrl}/v1/tenants/${tenant_id}/roles`, { id: ids.picked, key: "staff", permissions: [] }],
+    ["POST", `${apiUrl}/v1/tenants/${tenant_id}/access`, { id: ids.picked, key: "staff", rules: [] }],
   ]);
 });
 

@@ -16,8 +16,8 @@ import {
 const clientBase = `/v1/client/tenants/${ids.tenant}`;
 const doctorOffering = "6a1f2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b";
 const roomOffering = "7b2a3c4d-5e6f-4a71-9b8c-0d1e2f3a4b5c";
-const roomAddOn = "8c3b4d5e-6f7a-4b82-8c9d-1e2f3a4b5c6d";
-const nurseAddOn = "9d4c5e6f-7a8b-4c93-9daf-2f3a4b5c6d7e";
+const roomService = "8c3b4d5e-6f7a-4b82-8c9d-1e2f3a4b5c6d";
+const nurseService = "9d4c5e6f-7a8b-4c93-9daf-2f3a4b5c6d7e";
 const branch = "ae5d6f7a-8b9c-4da4-8eb0-3a4b5c6d7e8f";
 const roomResource = "bf6e7a8b-9cad-4eb5-9fc1-4b5c6d7e8f90";
 const price = { price_id: ids.price };
@@ -31,11 +31,11 @@ const visit = {
   requested_interval: { from: 1_800_000_000_000, to: 1_800_001_800_000 },
   add_ons: [
     {
-      add_on_id: roomAddOn,
+      selected: true, from: 0, booking_service_id: roomService,
       booking_offering_id: roomOffering,
       resource: { type: "resource", booking_resource_id: roomResource },
       record_id: null,
-      add_ons: [{ add_on_id: nurseAddOn, booking_offering_id: roomOffering, resource: { type: "any" }, record_id: null, add_ons: [] }],
+      add_ons: [{ selected: true, from: 0, booking_service_id: nurseService, booking_offering_id: roomOffering, resource: { type: "any" }, record_id: null, add_ons: [] }],
     },
   ],
   capacity_units: 1,
@@ -54,9 +54,9 @@ function visitInput() {
     requested_interval: { from: 1_800_000_000_000, to: 1_800_001_800_000 },
     add_ons: [
       {
-        add_on_id: roomAddOn,
+        from: 0, booking_service_id: roomService,
         resource: { type: "resource", booking_resource_id: roomResource },
-        add_ons: [{ add_on_id: nurseAddOn, resource: { type: "any" }, add_ons: [] }],
+        add_ons: [{ from: 0, booking_service_id: nurseService, resource: { type: "any" }, add_ons: [] }],
       },
     ],
     capacity_units: 1,
@@ -86,8 +86,11 @@ test("a booking line without its branch, its resource or its add-on list is refu
     { ...input, resource: undefined },
     { ...input, resource: { type: "resource", booking_resource_id: "room" } },
     { ...input, add_ons: undefined },
-    { ...input, add_ons: [{ add_on_id: "room", resource: { type: "any" }, add_ons: [] }] },
-    { ...input, add_ons: [{ add_on_id: roomAddOn, resource: { type: "chosen" }, add_ons: [] }] },
+    { ...input, add_ons: [{ ...input.add_ons[0], from: -60_000 }] },
+    { ...input, add_ons: [{ ...input.add_ons[0], from: 30_000 }] },
+    { ...input, add_ons: [input.add_ons[0], input.add_ons[0]] },
+    { ...input, add_ons: [{ from: 0, booking_service_id: "room", resource: { type: "any" }, add_ons: [] }] },
+    { ...input, add_ons: [{ from: 0, booking_service_id: roomService, resource: { type: "chosen" }, add_ons: [] }] },
   ]) {
     await assert.rejects(async () => client.commerce.cart.addBooking({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, booking }), TypeError);
   }
@@ -113,12 +116,12 @@ test("a store cart with a booking and its add-ons saves them unchanged when it s
   assert.ok(saved, "the quantity change saves the cart's lines");
   assert.deepEqual(saved.body.line_items, [{ ...coffee, quantity: 2 }, { type: "booking", ...visitInput(), record_id: null, add_ons: [
     {
-      add_on_id: roomAddOn,
+      booking_offering_id: roomOffering, from: 0, booking_service_id: roomService,
       resource: { type: "resource", booking_resource_id: roomResource },
       record_id: null,
-      add_ons: [{ add_on_id: nurseAddOn, resource: { type: "any" }, record_id: null, add_ons: [] }],
+      add_ons: [{ booking_offering_id: roomOffering, from: 0, booking_service_id: nurseService, resource: { type: "any" }, record_id: null, add_ons: [] }],
     },
   ], session: { type: "none" } }]);
-  assert.equal("booking_offering_id" in saved.body.line_items[1].add_ons[0], false, "an add-on's offering is Arky's pick, never sent back");
+  assert.equal(saved.body.line_items[1].add_ons[0].booking_offering_id, roomOffering, "a saved choice keeps its accepted offering");
   assert.equal(cart.item_count.get(), 3);
 });

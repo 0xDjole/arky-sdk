@@ -6,46 +6,46 @@ import type {
   Company,
   CompanyUserAccess,
   CompanyLocation,
-  CompanyIdentityRoles,
+  CompanyIdentityAccess,
   CreateCompanyLocationParams,
-  CreateCompanyIdentityRolesParams,
+  CreateCompanyIdentityAccessParams,
   ResendCompanyInviteParams,
   CreateCompanyParams,
   DeleteCompanyLocationParams,
-  DeleteCompanyIdentityRolesParams,
+  DeleteCompanyIdentityAccessParams,
   DeleteCompanyParams,
   FindCompaniesParams,
   FindCompanyLocationsParams,
-  FindCompanyIdentityRolesParams,
+  FindCompanyIdentityAccessParams,
   GetCompanyLocationParams,
-  GetCompanyIdentityRolesParams,
+  GetCompanyIdentityAccessParams,
   GetCompanyParams,
   ReviewCompanyTaxRegistrationParams,
   SetCompanyLocationFulfillmentParams,
   SetCompanyPurchasingParams,
   SetCompanyTaxParams,
   ClientCompany,
-  ClientCompanyIdentityRoles,
+  ClientCompanyIdentityAccess,
   ClientCompanyLocation,
-  ClientCreateCompanyIdentityRolesParams,
+  ClientCreateCompanyIdentityAccessParams,
   ClientCreateCompanyLocationParams,
-  ClientDeleteCompanyIdentityRolesParams,
+  ClientDeleteCompanyIdentityAccessParams,
   ClientDeleteCompanyLocationParams,
-  ClientFindCompanyAssignableRolesParams,
-  ClientFindCompanyIdentityRolesParams,
+  ClientFindCompanyAssignableAccessParams,
+  ClientFindCompanyIdentityAccessParams,
   ClientFindCompanyLocationsParams,
   ClientGetCompanyAccessParams,
   ClientGetCompanyLocationParams,
   ClientResendCompanyInviteParams,
-  ClientUpdateCompanyIdentityRolesParams,
+  ClientUpdateCompanyIdentityAccessParams,
   ClientUpdateCompanyLocationParams,
   ClientUpdateCompanyParams,
   SubmitCompanyTaxRegistrationParams,
   UpdateCompanyLocationParams,
-  UpdateCompanyIdentityRolesParams,
+  UpdateCompanyIdentityAccessParams,
   UpdateCompanyParams,
 } from "../types/company";
-import type { TenantRole } from "../types/tenantRole";
+import type { AccessDetail } from "../types/access";
 import { requireId } from "../utils/ids";
 import { clientTenantPath, clientTenantRecordPath, segment, tenantPath, tenantRecordPath } from "./paths";
 
@@ -149,41 +149,41 @@ export const createCompanyLocationApi = (apiConfig: ApiConfig) => {
   };
 };
 
-export const createCompanyIdentityRolesApi = (apiConfig: ApiConfig) => ({
-  find(params: FindCompanyIdentityRolesParams, options?: RequestOptions): Promise<PaginatedResponse<CompanyIdentityRoles>> {
+export const createCompanyIdentityAccessApi = (apiConfig: ApiConfig) => ({
+  find(params: FindCompanyIdentityAccessParams, options?: RequestOptions): Promise<PaginatedResponse<CompanyIdentityAccess>> {
     const { tenant_id, ...query } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<CompanyIdentityRoles>>(tenantPath(tenant_id, "company-identity-roles"), {
+    return apiConfig.httpClient.get<PaginatedResponse<CompanyIdentityAccess>>(tenantPath(tenant_id, "company-identity-access"), {
       ...options,
       params: query,
     });
   },
 
-  get(params: GetCompanyIdentityRolesParams, options?: RequestOptions): Promise<CompanyIdentityRoles> {
-    return apiConfig.httpClient.get<CompanyIdentityRoles>(
-      tenantRecordPath(params.tenant_id, "company-identity-roles", params.id),
+  get(params: GetCompanyIdentityAccessParams, options?: RequestOptions): Promise<CompanyIdentityAccess> {
+    return apiConfig.httpClient.get<CompanyIdentityAccess>(
+      tenantRecordPath(params.tenant_id, "company-identity-access", params.id),
       options,
     );
   },
 
-  create(params: CreateCompanyIdentityRolesParams, options?: RequestOptions): Promise<CompanyIdentityRoles> {
-    requireId(params.id, "company identity roles");
+  create(params: CreateCompanyIdentityAccessParams, options?: RequestOptions): Promise<CompanyIdentityAccess> {
+    requireId(params.id, "company identity access");
     const { tenant_id, ...body } = params;
-    return apiConfig.httpClient.post<CompanyIdentityRoles>(tenantPath(tenant_id, "company-identity-roles"), body, options);
+    return apiConfig.httpClient.post<CompanyIdentityAccess>(tenantPath(tenant_id, "company-identity-access"), body, options);
   },
 
-  resendInvite(params: ResendCompanyInviteParams, options?: RequestOptions): Promise<CompanyIdentityRoles> {
+  resendInvite(params: ResendCompanyInviteParams, options?: RequestOptions): Promise<CompanyIdentityAccess> {
     const { tenant_id, id, ...body } = params;
-    return apiConfig.httpClient.post<CompanyIdentityRoles>(`${tenantRecordPath(tenant_id, "company-identity-roles", id)}/resend-invite`, body, options);
+    return apiConfig.httpClient.post<CompanyIdentityAccess>(`${tenantRecordPath(tenant_id, "company-identity-access", id)}/resend-invite`, body, options);
   },
 
-  update(params: UpdateCompanyIdentityRolesParams, options?: RequestOptions): Promise<CompanyIdentityRoles> {
+  update(params: UpdateCompanyIdentityAccessParams, options?: RequestOptions): Promise<CompanyIdentityAccess> {
     const { tenant_id, id, ...body } = params;
-    return apiConfig.httpClient.put<CompanyIdentityRoles>(tenantRecordPath(tenant_id, "company-identity-roles", id), body, options);
+    return apiConfig.httpClient.put<CompanyIdentityAccess>(tenantRecordPath(tenant_id, "company-identity-access", id), body, options);
   },
 
-  delete(params: DeleteCompanyIdentityRolesParams, options?: RequestOptions): Promise<DeletedResponse> {
+  delete(params: DeleteCompanyIdentityAccessParams, options?: RequestOptions): Promise<DeletedResponse> {
     return apiConfig.httpClient.delete<DeletedResponse>(
-      tenantRecordPath(params.tenant_id, "company-identity-roles", params.id),
+      tenantRecordPath(params.tenant_id, "company-identity-access", params.id),
       { ...options, params: { expected_updated_at: params.expected_updated_at } },
     );
   },
@@ -191,7 +191,7 @@ export const createCompanyIdentityRolesApi = (apiConfig: ApiConfig) => ({
 
 export function createClientCompanyApi(httpClient: HttpClient, ensureVisitorSession: (tenantId: string) => Promise<void>) {
   const locationPath = (tenantId: string, id: string) => clientTenantRecordPath(tenantId, "company-locations", id);
-  const membershipPath = (tenantId: string, id: string) => clientTenantRecordPath(tenantId, "company-identity-roles", id);
+  const membershipPath = (tenantId: string, id: string) => clientTenantRecordPath(tenantId, "company-identity-access", id);
 
   return {
     async getAccess(params: ClientGetCompanyAccessParams, options?: RequestOptions): Promise<CompanyUserAccess> {
@@ -199,10 +199,10 @@ export function createClientCompanyApi(httpClient: HttpClient, ensureVisitorSess
       return httpClient.get<CompanyUserAccess>(clientTenantPath(params.tenant_id, `companies/${segment(params.id)}/access`), options);
     },
 
-    async findRoles(params: ClientFindCompanyAssignableRolesParams, options?: RequestOptions): Promise<PaginatedResponse<TenantRole>> {
+    async findAccess(params: ClientFindCompanyAssignableAccessParams, options?: RequestOptions): Promise<PaginatedResponse<AccessDetail>> {
       await ensureVisitorSession(params.tenant_id);
       const { tenant_id, id, ...query } = params;
-      return httpClient.get<PaginatedResponse<TenantRole>>(clientTenantPath(tenant_id, `companies/${segment(id)}/roles`), {
+      return httpClient.get<PaginatedResponse<AccessDetail>>(clientTenantPath(tenant_id, `companies/${segment(id)}/assignable-access`), {
         ...options,
         params: query,
       });
@@ -251,30 +251,30 @@ export function createClientCompanyApi(httpClient: HttpClient, ensureVisitorSess
       },
     },
 
-    identityRoles: {
+    identityAccess: {
       async find(
-        params: ClientFindCompanyIdentityRolesParams,
+        params: ClientFindCompanyIdentityAccessParams,
         options?: RequestOptions,
-      ): Promise<PaginatedResponse<ClientCompanyIdentityRoles>> {
+      ): Promise<PaginatedResponse<ClientCompanyIdentityAccess>> {
         await ensureVisitorSession(params.tenant_id);
         const { tenant_id, ...query } = params;
-        return httpClient.get<PaginatedResponse<ClientCompanyIdentityRoles>>(clientTenantPath(tenant_id, "company-identity-roles"), { ...options, params: query });
+        return httpClient.get<PaginatedResponse<ClientCompanyIdentityAccess>>(clientTenantPath(tenant_id, "company-identity-access"), { ...options, params: query });
       },
 
-      async create(params: ClientCreateCompanyIdentityRolesParams, options?: RequestOptions): Promise<ClientCompanyIdentityRoles> {
-        requireId(params.id, "company identity roles");
+      async create(params: ClientCreateCompanyIdentityAccessParams, options?: RequestOptions): Promise<ClientCompanyIdentityAccess> {
+        requireId(params.id, "company identity access");
         await ensureVisitorSession(params.tenant_id);
         const { tenant_id, ...body } = params;
-        return httpClient.post<ClientCompanyIdentityRoles>(clientTenantPath(tenant_id, "company-identity-roles"), body, options);
+        return httpClient.post<ClientCompanyIdentityAccess>(clientTenantPath(tenant_id, "company-identity-access"), body, options);
       },
 
-      async update(params: ClientUpdateCompanyIdentityRolesParams, options?: RequestOptions): Promise<ClientCompanyIdentityRoles> {
+      async update(params: ClientUpdateCompanyIdentityAccessParams, options?: RequestOptions): Promise<ClientCompanyIdentityAccess> {
         await ensureVisitorSession(params.tenant_id);
         const { tenant_id, id, ...body } = params;
-        return httpClient.put<ClientCompanyIdentityRoles>(membershipPath(tenant_id, id), body, options);
+        return httpClient.put<ClientCompanyIdentityAccess>(membershipPath(tenant_id, id), body, options);
       },
 
-      async delete(params: ClientDeleteCompanyIdentityRolesParams, options?: RequestOptions): Promise<DeletedResponse> {
+      async delete(params: ClientDeleteCompanyIdentityAccessParams, options?: RequestOptions): Promise<DeletedResponse> {
         await ensureVisitorSession(params.tenant_id);
         return httpClient.delete<DeletedResponse>(membershipPath(params.tenant_id, params.id), {
           ...options,
@@ -282,9 +282,9 @@ export function createClientCompanyApi(httpClient: HttpClient, ensureVisitorSess
         });
       },
 
-      async resendInvite(params: ClientResendCompanyInviteParams, options?: RequestOptions): Promise<ClientCompanyIdentityRoles> {
+      async resendInvite(params: ClientResendCompanyInviteParams, options?: RequestOptions): Promise<ClientCompanyIdentityAccess> {
         await ensureVisitorSession(params.tenant_id);
-        return httpClient.post<ClientCompanyIdentityRoles>(
+        return httpClient.post<ClientCompanyIdentityAccess>(
           `${membershipPath(params.tenant_id, params.id)}/resend-invite`,
           { expected_updated_at: params.expected_updated_at },
           options,

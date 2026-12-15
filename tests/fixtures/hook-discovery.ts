@@ -36,7 +36,7 @@ export type HookDiscoveryContracts = [
   True<Equal<Extract<WebhookEvent, { type: 'record.deleted' }>['collections'], { type: 'all' } | { type: 'ids'; collection_ids: string[] }>>,
   True<Equal<Extract<WebhookEvent['type'], `record.${string}`>, 'record.created' | 'record.updated' | 'record.deleted'>>,
   True<Equal<Extract<WebhookEvent['type'], `conversation${string}`>, 'conversation.created' | 'conversation.updated' | 'conversation_message.created'>>,
-  True<Equal<Extract<WebhookEvent['type'], `role_group.${string}` | `price.${string}`>, 'role_group.created' | 'role_group.updated' | 'role_group.deleted' | 'price.created' | 'price.updated' | 'price.deleted'>>,
+  True<Equal<Extract<WebhookEvent['type'], `access_offering.${string}` | `price.${string}`>, 'access_offering.created' | 'access_offering.updated' | 'access_offering.deleted' | 'price.created' | 'price.updated' | 'price.deleted'>>,
   True<Equal<Extract<WebhookEvent['type'], `booking_offering.${string}`>, 'booking_offering.created' | 'booking_offering.updated' | 'booking_offering.deleted'>>,
   True<Equal<Extract<WebhookEvent['type'], `subscription.${string}`>,
     | 'subscription.activated' | 'subscription.paused' | 'subscription.resumed'

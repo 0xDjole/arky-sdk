@@ -52,7 +52,7 @@ export type TenantCountSegmentedDayType =
   | "payments_by_method_day"
   | "payments_by_cashier_day"
   | "receivables_by_market_due_day"
-  | "sales_by_role_group_day";
+  | "sales_by_access_offering_day";
 
 export type TenantCountMarketDayType =
   | "paid_value_by_location_day"

@@ -10,8 +10,7 @@ import type {
   ClientAddCartSubscriptionParams,
 } from "../types/cart";
 import type { CartCheckoutRequest } from "../types/cartCheckout";
-import type { PriceRef } from "../types/price";
-import type { ClientRoleGroup, ClientRoleGroupPrice, GetClientRoleGroupParams } from "../types/roleGroup";
+import type { ClientAccessOffering, GetClientAccessOfferingParams } from "../types/accessOffering";
 import {
   SubscriptionJoinError,
   type JoinFreeSubscriptionParams,
@@ -42,10 +41,10 @@ export interface FreeJoinDeps {
   appOrderToken(): string;
   retainToken(orderId: string, token: string): void;
   marketId(): Promise<string>;
-  getRoleGroup(
-    params: FreeJoinParamsWithoutScope<GetClientRoleGroupParams>,
+  getAccessOffering(
+    params: FreeJoinParamsWithoutScope<GetClientAccessOfferingParams>,
     options?: RequestOptions,
-  ): Promise<ClientRoleGroup>;
+  ): Promise<ClientAccessOffering>;
   createCart(
     params: FreeJoinParamsWithoutScope<ClientCreateCartParams> & { market_id: string },
     options?: RequestOptions,
@@ -65,8 +64,11 @@ interface FreeJoinRequest {
   order_id: string;
   order_token: string;
   market_id: string;
-  role_group_id: string;
-  role_id: string;
+  offering_id: string;
+  plan_id: string;
+  price_id: string;
+  access_id: string;
+  minimum_amount?: number;
 }
 
 const label = "free subscription sign-up";
@@ -76,14 +78,17 @@ function savedJoin(request: DurableRequest): FreeJoinRequest {
   const fields = isRecord(value) ? value : null;
   if (
     !fields ||
-    Object.keys(fields).length !== 7 ||
+    Object.keys(fields).length !== (fields.minimum_amount === undefined ? 9 : 10) ||
+    (fields.minimum_amount !== undefined && (typeof fields.minimum_amount !== "number" || !Number.isSafeInteger(fields.minimum_amount) || fields.minimum_amount <= 0)) ||
     !isCanonicalId(fields.cart_id) ||
     !isCanonicalId(fields.line_item_id) ||
     !isCanonicalId(fields.order_id) ||
     !isOrderToken(fields.order_token) ||
     !isCanonicalId(fields.market_id) ||
-    !isCanonicalId(fields.role_group_id) ||
-    !isCanonicalId(fields.role_id)
+    !isCanonicalId(fields.offering_id) ||
+    !isCanonicalId(fields.plan_id) ||
+    !isCanonicalId(fields.price_id) ||
+    !isCanonicalId(fields.access_id)
   ) {
     throw new DurableRequestError("storage", `The saved ${label} can't be read; nothing was sent`);
   }
@@ -93,38 +98,46 @@ function savedJoin(request: DurableRequest): FreeJoinRequest {
     order_id: fields.order_id,
     order_token: fields.order_token,
     market_id: fields.market_id,
-    role_group_id: fields.role_group_id,
-    role_id: fields.role_id,
+    offering_id: fields.offering_id,
+    plan_id: fields.plan_id,
+    price_id: fields.price_id,
+    access_id: fields.access_id,
+    ...(fields.minimum_amount !== undefined ? { minimum_amount: fields.minimum_amount } : {}),
   };
 }
 
-function rolePrice(
-  group: ClientRoleGroup,
-  roleId: string,
+function freeChoice(
+  group: ClientAccessOffering,
+  accessId: string,
+  planId: string | undefined,
   marketId: string,
   tier: string | undefined,
-): ClientRoleGroupPrice {
-  const role = group.roles.find((candidate) => candidate.id === roleId);
-  if (!role) {
-    throw new SubscriptionJoinError("not_free", "This role wasn't found in the subscription role group");
+): Pick<FreeJoinRequest, "plan_id" | "price_id"> {
+  const choices = group.plans
+    .filter((candidate) => candidate.id === accessId && (planId === undefined || candidate.plan_id === planId))
+    .flatMap((candidate) => candidate.prices
+      .filter((price) =>
+        price.level.type === "buy" &&
+        price.billing.type === "never" &&
+        price.amount === 0 &&
+        price.market_id === marketId &&
+        (tier === undefined || price.tier === tier),
+      )
+      .map((price) => ({ plan_id: candidate.plan_id, price_id: price.id })),
+    );
+  if (choices.length !== 1) {
+    throw new SubscriptionJoinError("not_free", "Choose one available free one-time plan and price tier");
   }
-  const choice = role.prices.find(
-    (price) =>
-      price.billing.type === "never" &&
-      price.amount === 0 &&
-      price.market_id === marketId &&
-      (tier === undefined || price.tier === tier),
-  );
-  if (!choice) {
-    throw new SubscriptionJoinError("not_free", "This role has no free one-time price in this shop");
-  }
-  return choice;
+  return {
+    plan_id: requireId(choices[0].plan_id, "access plan"),
+    price_id: requireId(choices[0].price_id, "price"),
+  };
 }
 
 async function place(
   deps: FreeJoinDeps,
   request: FreeJoinRequest,
-  price: PriceRef,
+  recheck: (() => Promise<void>) | null,
   contact: EmailContact,
   options?: RequestOptions,
 ): Promise<JoinFreeSubscriptionResult> {
@@ -146,6 +159,7 @@ async function place(
   if (cart.status.type !== "active" && cart.status.type !== "abandoned") {
     throw new SubscriptionJoinError("sign_up_expired", "The saved sign-up expired; join again");
   }
+  if (recheck) await recheck();
   if (!cart.line_items.some((line) => line.id === request.line_item_id)) {
     cart = await deps.addSubscriptionLine(
       {
@@ -153,20 +167,39 @@ async function place(
         expected_updated_at: cart.updated_at,
         subscription: {
           id: request.line_item_id,
-          role_group_id: request.role_group_id,
-          role_id: request.role_id,
+          offering_id: request.offering_id,
+          access_id: request.access_id,
+          plan_id: request.plan_id,
           target: { type: "self_subject" },
           quantity: 1,
           choices: [],
+          ...(request.minimum_amount !== undefined ? { minimum_amount: request.minimum_amount } : {}),
           start: { type: "on_acceptance" },
-          price,
+          price: { price_id: request.price_id },
         },
       },
       options,
     );
   }
+  const line = cart.line_items[0];
+  if (
+    cart.id !== request.cart_id || cart.line_items.length !== 1 ||
+    line?.type !== "subscription" || line.id !== request.line_item_id ||
+    line.offering_id !== request.offering_id || line.access_id !== request.access_id ||
+    (line.minimum_amount ?? undefined) !== request.minimum_amount ||
+    line.plan_id !== request.plan_id || line.price.price_id !== request.price_id ||
+    line.target.type !== "self_subject" || line.start.type !== "on_acceptance" || line.quantity !== 1
+  ) {
+    throw new DurableRequestError("answer_mismatch", "The sign-up cart does not hold the selected plan and price");
+  }
   const quote = await deps.quote({ id: cart.id, language: contact.language }, options);
-  if (quote.cart_id !== cart.id || !quote.ready || quote.totals.total !== 0 || quote.lines.length !== 1) {
+  const quoted = quote.lines[0];
+  if (
+    quote.cart_id !== cart.id || !quote.ready || quote.totals.total !== 0 || quote.lines.length !== 1 ||
+    quoted?.type !== "subscription" || quoted.line_item_id !== request.line_item_id ||
+    quoted.subscription.plan_id !== request.plan_id || quoted.subscription.access_id !== request.access_id ||
+    quoted.subscription.offering_id !== request.offering_id || quoted.subscription.billing.type !== "never"
+  ) {
     throw new SubscriptionJoinError("not_free", "The sign-up isn't free right now; nothing was ordered");
   }
   const acceptance = await deps.accept(
@@ -182,7 +215,7 @@ async function place(
     options,
   );
   if (acceptance.type === "already_subscribed") {
-    return { type: "already_subscribed", role_grant_id: acceptance.role_grant_id };
+    return { type: "already_subscribed", grant_id: acceptance.grant_id };
   }
   if (acceptance.order_id !== request.order_id) {
     throw new DurableRequestError("answer_mismatch", "The sign-up answer names another order");
@@ -203,16 +236,29 @@ export async function joinFreeSubscription(
     );
   }
   const contact: EmailContact = { email: verified.email, language: params.language };
-  const roleGroupId = requireId(params.role_group_id, "role group");
-  const roleId = requireId(params.role_id, "role");
-  const group = await deps.getRoleGroup({ id: roleGroupId }, options);
-  if (group.renewal.type !== "one_time_only") {
-    throw new SubscriptionJoinError("not_free", "This role group isn't a free sign-up in this shop");
-  }
+  const offeringId = requireId(params.offering_id, "access offering");
+  const accessId = requireId(params.access_id, "access");
   const marketId = await deps.marketId();
-  const choice = rolePrice(group, roleId, marketId, params.tier);
-  const price: PriceRef = { price_id: choice.id };
-  const key = deps.pendingKey("free-join", `${roleGroupId}:${roleId}`);
+  const planId = params.plan_id === undefined ? undefined : requireId(params.plan_id, "access plan");
+  async function selectPlan(wanted: string | undefined) {
+    const group = await deps.getAccessOffering({ id: offeringId }, options);
+    if (group.id !== offeringId || group.status.type !== "active") {
+      throw new SubscriptionJoinError("not_free", "This offering isn't a free sign-up in this shop");
+    }
+    const choice = freeChoice(group, accessId, wanted, marketId, params.tier);
+    const minimum = group.plans.find((plan) => plan.plan_id === choice.plan_id)?.rules.find(
+      (rule) => rule.type === "purchase_minimum" && rule.amount.type === "negotiated",
+    );
+    if (minimum?.type === "purchase_minimum" && minimum.amount.type === "negotiated") {
+      const amount = params.minimum_amount;
+      if (amount === undefined || !Number.isSafeInteger(amount) || amount < minimum.amount.min || amount > minimum.amount.max)
+        throw new TypeError("Choose an agreed purchase minimum within the plan's range");
+    } else if (params.minimum_amount !== undefined) {
+      throw new TypeError("This plan does not accept a negotiated purchase minimum");
+    }
+    return choice;
+  }
+  const key = deps.pendingKey("free-join", JSON.stringify([offeringId, accessId, marketId, planId, params.tier, params.minimum_amount]));
   return withDurableRequestLock(key, label, async () => {
     const saved = readDurableRequest(key, label);
     const savedRequest = saved ? savedJoin(saved) : null;
@@ -220,21 +266,25 @@ export async function joinFreeSubscription(
     if (
       saved &&
       savedRequest &&
-      savedRequest.role_group_id === roleGroupId &&
-      savedRequest.role_id === roleId &&
+      savedRequest.offering_id === offeringId &&
+      savedRequest.access_id === accessId &&
+      (planId === undefined || savedRequest.plan_id === planId) &&
+      savedRequest.minimum_amount === params.minimum_amount &&
       savedRequest.market_id === marketId
     ) {
       kept = { durable: saved, request: savedRequest };
     } else if (saved) clearDurableRequest(saved, label);
     if (!kept) {
       const request: FreeJoinRequest = {
+        ...await selectPlan(planId),
         cart_id: deps.appId("cart"),
         line_item_id: deps.appId("cart line"),
         order_id: deps.appId("order"),
         order_token: deps.appOrderToken(),
         market_id: marketId,
-        role_group_id: roleGroupId,
-        role_id: roleId,
+        offering_id: offeringId,
+        access_id: accessId,
+        ...(params.minimum_amount !== undefined ? { minimum_amount: params.minimum_amount } : {}),
       };
       kept = { durable: getOrCreateDurableRequest(key, request, label), request };
       deps.retainToken(request.order_id, request.order_token);
@@ -242,7 +292,13 @@ export async function joinFreeSubscription(
     const { durable, request } = kept;
     let result: JoinFreeSubscriptionResult;
     try {
-      result = await place(deps, request, price, contact, options);
+      const recheck = saved && durable === saved ? async () => {
+        const available = await selectPlan(request.plan_id);
+        if (available.price_id !== request.price_id) {
+          throw new SubscriptionJoinError("not_free", "The price of the saved sign-up is no longer offered");
+        }
+      } : null;
+      result = await place(deps, request, recheck, contact, options);
     } catch (error) {
       if (refusalClearsKeptRequest(error) || error instanceof SubscriptionJoinError) clearDurableRequest(durable, label);
       throw error;
