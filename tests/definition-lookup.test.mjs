@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAdmin } from "../dist/admin.js";
+import { createArky } from "../dist/index.js";
 
 const TENANT_ID = "3d8f1b62-7c49-4e05-a2b6-9f0d4c7e1a83";
 
@@ -13,8 +13,8 @@ test("Admin payment resume targets the placed Order without creating a new reque
     return new Response(JSON.stringify(action), { headers: { "content-type": "application/json" } });
   };
   try {
-    const api = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce;
-    assert.deepEqual(await api.order.resumePayment({ tenant_id: TENANT_ID, order_id: "order/one" }), action);
+    const api = createArky({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce;
+    assert.deepEqual(await api.order.resumePayment({ space_id: TENANT_ID, order_id: "order/one" }), action);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].url.pathname, `/v1/tenants/${TENANT_ID}/orders/order%2Fone/payment-action`);
     assert.equal(calls[0].url.search, "");
@@ -35,10 +35,10 @@ test("known commerce definitions use exact key/binding reads without discovery o
     return new Response(JSON.stringify({ id: "retained", key: "selected" }), { headers: { "content-type": "application/json" } });
   };
   try {
-    const admin = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+    const admin = createArky({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
     const api = admin.commerce;
-    for (const owner of [api.product, api.bookingService, api.bookingResource, admin.tenant.accessOffering]) {
-      assert.equal((await owner.getByKey({ tenant_id: TENANT_ID, key: "demo-key" })).id, "retained");
+    for (const owner of [api.product, api.bookingService, api.bookingResource, api.accessOffering]) {
+      assert.equal((await owner.getByKey({ space_id: TENANT_ID, key: "demo-key" })).id, "retained");
     }
     assert.equal("getByServiceAndResource" in api.bookingOffering, false, "an offering names many resources, so no service and resource pair finds one");
     assert.deepEqual(calls.map(({ url }) => url.pathname), [
@@ -54,8 +54,8 @@ test("known commerce definitions use exact key/binding reads without discovery o
         count += 1;
         return new Response(JSON.stringify({ message: "lookup failed" }), { status, headers: { "content-type": "application/json" } });
       };
-      for (const owner of [api.product, api.bookingService, api.bookingResource, admin.tenant.accessOffering]) {
-        await assert.rejects(owner.getByKey({ tenant_id: TENANT_ID, key: "demo-key" }), (error) => error.statusCode === status);
+      for (const owner of [api.product, api.bookingService, api.bookingResource, api.accessOffering]) {
+        await assert.rejects(owner.getByKey({ space_id: TENANT_ID, key: "demo-key" }), (error) => error.statusCode === status);
       }
       assert.equal(count, 4);
     }
@@ -73,8 +73,8 @@ test("a known booking offering is read by its exact id for price labels", async 
     return new Response(JSON.stringify(offering), { headers: { "content-type": "application/json" } });
   };
   try {
-    const api = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce;
-    assert.deepEqual(await api.bookingOffering.get({ tenant_id: TENANT_ID, id: "offering/one" }), offering);
+    const api = createArky({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce;
+    assert.deepEqual(await api.bookingOffering.get({ space_id: TENANT_ID, id: "offering/one" }), offering);
     assert.deepEqual(calls.map(({ url, method }) => [method, url.pathname, url.search]), [
       ["GET", `/v1/tenants/${TENANT_ID}/booking-offerings/offering%2Fone`, ""],
     ]);

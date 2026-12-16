@@ -1,9 +1,9 @@
-import { formatPrice } from "arky-sdk/client";
+import { formatPrice } from "arky-sdk";
 import { arky, buyer } from "./setup.js";
 
-const { items } = await arky.commerce.catalog.findItems({
-  tier: "default",
-  selection: { types: ["booking_service"], records: [], fields: [] },
+const { items } = await arky.commerce.catalog.find({
+  index: "storefront-eu",
+  types: ["booking_service"],
   limit: 20,
 });
 console.log(items.map((item) => (item.item.type === "booking_service" ? item.item.booking_service_id : item.id)));
@@ -11,7 +11,10 @@ console.log(items.map((item) => (item.item.type === "booking_service" ? item.ite
 const calendar = arky.commerce.bookingCalendar({ buyer });
 calendar.state.subscribe((state) => console.log(state.loading, state.days.length, state.slots.length));
 
-const { items: branches } = await arky.tenant.location.find();
+const { items: branches } = await arky.space.location.find({
+  index: "locations",
+  limit: 20,
+});
 const [service] = items;
 const [branch] = branches;
 if (service?.item.type === "booking_service" && branch) {

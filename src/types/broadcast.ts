@@ -49,7 +49,7 @@ export type BroadcastTypeRequest =
 
 export interface Broadcast {
   id: string;
-  tenant_id: string;
+  space_id: string;
   key: string;
   type: BroadcastType;
   created_at: EpochMilliseconds;
@@ -69,7 +69,7 @@ export type BroadcastSummaryType =
 
 export interface BroadcastSummary {
   id: string;
-  tenant_id: string;
+  space_id: string;
   key: string;
   type: BroadcastSummaryType;
   created_at: EpochMilliseconds;
@@ -81,7 +81,7 @@ export type BroadcastPreview =
   | { type: "phone"; language: string; content: PhoneContent };
 
 export interface FindBroadcastsBySearchParams {
-  tenant_id: string;
+  space_id: string;
   ids?: never;
   type?: BroadcastTypeName;
   query?: string;
@@ -93,7 +93,7 @@ export interface FindBroadcastsBySearchParams {
 }
 
 export interface FindBroadcastsByIdsParams {
-  tenant_id: string;
+  space_id: string;
   ids: string[];
   type?: never;
   query?: never;
@@ -106,13 +106,18 @@ export interface FindBroadcastsByIdsParams {
 
 export type FindBroadcastsParams = FindBroadcastsBySearchParams | FindBroadcastsByIdsParams;
 
+export interface BroadcastFindParams extends Omit<FindBroadcastsBySearchParams, "ids"> {
+  index: string;
+  ids?: string[];
+}
+
 export interface GetBroadcastParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface GetBroadcastFieldsParams {
-  tenant_id: string;
+  space_id: string;
 }
 
 export interface BroadcastWordingFields {
@@ -126,14 +131,14 @@ export interface BroadcastFields {
 }
 
 export interface CreateBroadcastParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   key: string;
   type: BroadcastTypeRequest;
 }
 
 export interface UpdateBroadcastParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
@@ -141,38 +146,38 @@ export interface UpdateBroadcastParams {
 }
 
 export interface DeleteBroadcastParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface ScheduleBroadcastParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   send_at: EpochMilliseconds;
 }
 
 export interface UnscheduleBroadcastParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface SendBroadcastParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface PreviewBroadcastParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   language: string;
 }
 
 export interface SendBroadcastTestParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   outgoing_message_id: string;
   language: string;

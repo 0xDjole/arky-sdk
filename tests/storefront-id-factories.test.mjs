@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createClient, initialize } from "../dist/client.js";
+import { createArky, initialize } from "../dist/index.js";
 import {
   accessToken,
   apiUrl,
@@ -18,7 +18,7 @@ import {
   visitorToken,
 } from "./helpers/arky-fixtures.mjs";
 
-const missingFactories = /createSessionId, createId and createOrderToken/;
+const missingSessionFactory = /createSessionId/;
 const firstSignInId = "0c4b8e21-7d36-4a95-b1f8-5e2a9c7d3b60";
 const secondSignInId = "5d1f9a73-2e48-4c06-8b3d-7a6c0e9f1b24";
 const rotatedAccess = `arky_access_${"n".repeat(43)}`;
@@ -26,23 +26,16 @@ const authBase = `/v1/tenants/${ids.tenant}/auth`;
 const mePath = "/v1/identities/me";
 const channel = { type: "email", email: "user@example.test", language: "en" };
 
-test("a client without every id factory is refused when it is created", () => {
-  const { createSessionId, createId, createOrderToken } = idFactories;
-  for (const options of [
-    undefined,
-    {},
-    { apiUrl, locale: "it", market: "ita" },
-    { apiUrl, locale: "en", createSessionId },
-    { apiUrl, createSessionId, createId },
-    { apiUrl, createSessionId, createOrderToken },
-    { apiUrl, createId, createOrderToken },
-  ]) {
-    assert.throws(() => createClient(options), missingFactories);
-    assert.throws(() => initialize(storefrontIdentity, options), missingFactories);
-  }
-  assert.throws(() => createClient({ ...idFactories, createSessionId: "1d9e7b35-4a62-4c18-8e0f-5b3a7c2d9e14" }), missingFactories);
-  assert.equal(createClient({ ...idFactories, apiUrl }).session, null);
-  assert.equal(initialize(storefrontIdentity, { ...idFactories, apiUrl }).session.get(), null);
+test("missing id factories are refused only when a client or store operation needs them", async () => {
+  const client = createArky({ apiUrl });
+  const store = initialize(storefrontIdentity, { apiUrl });
+  assert.equal(client.session, null);
+  assert.equal(store.session.get(), null);
+  await assert.rejects(client.auth.requestCode({ space_id: ids.tenant, channel }), missingSessionFactory);
+  await assert.rejects(store.identity.requestCode({ channel }), missingSessionFactory);
+  await assert.rejects(createArky({ ...idFactories, createSessionId: () => "bad" }).auth.requestCode({ space_id: ids.tenant, channel }), {
+    name: "TypeError",
+  });
 });
 
 test("a code request picks its sign-in session id from createSessionId, a wrong code is retried under that same id, and a code asked again after a refused one starts a new id", async (context) => {
@@ -59,19 +52,19 @@ test("a code request picks its sign-in session id from createSessionId, a wrong 
     if (call.path === mePath) return signedInUser(ids.user);
     throw new Error(`Unexpected request: ${call.path}`);
   });
-  const client = createClient({
+  const client = createArky({
     apiUrl,
     sessionStorage: visitorStorage(),
     ...idFactories,
     createSessionId: () => picked.shift(),
   });
 
-  await client.identity.requestCode({ tenant_id: ids.tenant, channel });
-  await assert.rejects(client.identity.verify({ tenant_id: ids.tenant, code: "111111" }), /Lost response/);
-  await assert.rejects(client.identity.verify({ tenant_id: ids.tenant, code: "111111" }), (error) => error.code === "SIGN_IN.CODE_INVALID");
-  await assert.rejects(client.identity.verify({ tenant_id: ids.tenant, code: "111112" }), (error) => error.code === "SIGN_IN.CODE_INVALID");
-  await client.identity.requestCode({ tenant_id: ids.tenant, channel });
-  const verified = await client.identity.verify({ tenant_id: ids.tenant, code: "222222" });
+  await client.auth.requestCode({ space_id: ids.tenant, channel });
+  await assert.rejects(client.auth.verify({ space_id: ids.tenant, code: "111111" }), /Lost response/);
+  await assert.rejects(client.auth.verify({ space_id: ids.tenant, code: "111111" }), (error) => error.code === "SIGN_IN.CODE_INVALID");
+  await assert.rejects(client.auth.verify({ space_id: ids.tenant, code: "111112" }), (error) => error.code === "SIGN_IN.CODE_INVALID");
+  await client.auth.requestCode({ space_id: ids.tenant, channel });
+  const verified = await client.auth.verify({ space_id: ids.tenant, code: "222222" });
   assert.equal(verified.type, "signed_in");
   assert.equal(picked.length, 0);
   assert.deepEqual(
@@ -97,15 +90,15 @@ test("too many wrong codes end the sign-in, so checking another code needs a new
     if (call.path === `${authBase}/verify`) return errorResponse(409, "SIGN_IN.ATTEMPTS_EXHAUSTED", "Too many wrong codes");
     throw new Error(`Unexpected request: ${call.path}`);
   });
-  const client = createClient({
+  const client = createArky({
     apiUrl,
     sessionStorage: visitorStorage(),
     ...idFactories,
     createSessionId: () => firstSignInId,
   });
-  await client.identity.requestCode({ tenant_id: ids.tenant, channel });
-  await assert.rejects(client.identity.verify({ tenant_id: ids.tenant, code: "111111" }), (error) => error.code === "SIGN_IN.ATTEMPTS_EXHAUSTED");
-  await assert.rejects(client.identity.verify({ tenant_id: ids.tenant, code: "111111" }), (error) => error.code === "no_session");
+  await client.auth.requestCode({ space_id: ids.tenant, channel });
+  await assert.rejects(client.auth.verify({ space_id: ids.tenant, code: "111111" }), (error) => error.code === "SIGN_IN.ATTEMPTS_EXHAUSTED");
+  await assert.rejects(client.auth.verify({ space_id: ids.tenant, code: "111111" }), (error) => error.code === "no_session");
   assert.equal(calls.filter((call) => call.path === `${authBase}/verify`).length, 1);
   assert.equal(client.isAuthenticated, false);
 });
@@ -117,19 +110,19 @@ test("a signed-in session that Arky refuses to refresh is cleared and reported a
     throw new Error(`Unexpected request: ${call.path}`);
   });
   const storage = signedInStorage();
-  const client = createClient({ apiUrl, sessionStorage: storage, ...idFactories });
+  const client = createArky({ apiUrl, sessionStorage: storage, ...idFactories });
   const reported = [];
   client.onAuthStateChanged((session) => reported.push(session));
   assert.equal(client.isAuthenticated, true);
 
-  await assert.rejects(client.identity.getMe(), (error) => error.statusCode === 401);
+  await assert.rejects(client.me.getMe(), (error) => error.statusCode === 401);
   await new Promise((resolve) => setImmediate(resolve));
 
   assert.equal(client.session, null);
   assert.equal(client.hasSession, false);
   assert.deepEqual(storage.keys("arky_identity_session:"), []);
   assert.equal(reported.at(-1), null);
-  assert.equal(await client.identity.getMe(), null);
+  assert.equal(client.isAuthenticated, false);
   assert.deepEqual(calls.map((call) => [call.path, call.headers.get("authorization"), call.body]), [
     [mePath, `Bearer ${accessToken}`, null],
     ["/v1/auth/refresh", null, { refresh_token: refreshToken }],
@@ -145,8 +138,8 @@ test("only Arky's own refusal of the automatic refresh signs the shopper out; a 
       }
       return errorResponse(401, "GENERAL.UNAUTHENTICATED", "Access expired");
     });
-    const client = createClient({ apiUrl, sessionStorage: signedInStorage(), ...idFactories });
-    await assert.rejects(client.identity.getMe());
+    const client = createArky({ apiUrl, sessionStorage: signedInStorage(), ...idFactories });
+    await assert.rejects(client.me.getMe());
     assert.equal(client.isAuthenticated, true, String(outcome));
     assert.equal(calls.filter((call) => call.path === "/v1/auth/refresh").length, 1);
     context.mock.restoreAll();
@@ -166,8 +159,8 @@ test("a refused access token rotates once through the refresh route and the requ
     }
     throw new Error(`Unexpected request: ${call.path}`);
   });
-  const client = createClient({ apiUrl, sessionStorage: signedInStorage(), ...idFactories });
-  const me = await client.identity.getMe();
+  const client = createArky({ apiUrl, sessionStorage: signedInStorage(), ...idFactories });
+  const me = await client.me.getMe();
   assert.equal(me.id, ids.user);
   assert.deepEqual(
     calls.filter((call) => call.path === mePath).map((call) => call.headers.get("authorization")),
@@ -178,7 +171,7 @@ test("a refused access token rotates once through the refresh route and the requ
 
 test("a 401 that Arky did not send keeps the signed-in session", async (context) => {
   recordFetch(context, () => new Response("upstream", { status: 401 }));
-  const client = createClient({ apiUrl, sessionStorage: signedInStorage(), ...idFactories });
-  await assert.rejects(client.identity.getMe());
+  const client = createArky({ apiUrl, sessionStorage: signedInStorage(), ...idFactories });
+  await assert.rejects(client.me.getMe());
   assert.equal(client.isAuthenticated, true);
 });

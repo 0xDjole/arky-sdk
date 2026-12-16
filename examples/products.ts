@@ -1,23 +1,28 @@
-import { findField, formatMinor, formatPrice, getFieldTextValue, getImageUrl } from "arky-sdk/client";
-import type { CatalogItem, ClientProduct, Media } from "arky-sdk/client";
+import { findField, formatMinor, formatPrice, getFieldTextValue, getImageUrl } from "arky-sdk";
+import type { CatalogItem, ClientProduct, Media } from "arky-sdk";
 import { arky } from "./setup.js";
 
-const page = await arky.commerce.catalog.findItems({
-  tier: "default",
+const page = await arky.commerce.catalog.find({
+  index: "storefront-eu",
   include_price: true,
-  selection: { types: ["product"], records: [], fields: [], text: "coffee" },
+  types: ["product"],
+  query: "coffee",
   limit: 24,
 });
 
 const productIds = page.items.flatMap((item) => (item.item.type === "product" ? [item.item.product_id] : []));
-const { items: products } = await arky.commerce.product.findByIds({ ids: productIds });
+const { items: products } = await arky.commerce.catalog.findProductsByIds({ ids: productIds });
 const productById = new Map<string, ClientProduct>(products.map((item) => [item.id, item]));
 
-const imageIds = products.flatMap((item) => {
-  const image = findField(item, "image");
-  return image?.type.type === "media" ? [image.type.media_id] : [];
-});
-const images = await arky.media.find({ ids: imageIds });
+const imageIds = [
+  ...new Set(
+    products.flatMap((item) => {
+      const image = findField(item, "image");
+      return image?.type.type === "media" ? [image.type.media_id] : [];
+    }),
+  ),
+];
+const images = await Promise.all(imageIds.map((id) => arky.media.get({ id })));
 const imageById = new Map<string, Media>(images.map((image) => [image.id, image]));
 
 function startingPrice(item: CatalogItem): string {
@@ -38,8 +43,8 @@ function productRow(item: CatalogItem) {
 
 console.log(page.items.map(productRow), page.cursor);
 
-const product = await arky.commerce.product.get({ slug: "classic" });
-const variant = await arky.commerce.productVariant.get({
+const product = await arky.commerce.catalog.getProduct({ slug: "classic" });
+const variant = await arky.commerce.catalog.getProductVariant({
   product_id: product.id,
   id: "0195f7c2-6a4b-7d8e-9f01-23456789abcd",
   include_price: true,

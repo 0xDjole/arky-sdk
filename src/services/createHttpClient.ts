@@ -1,12 +1,24 @@
 import { buildQueryString, type QueryParams } from "../utils/queryParams";
+import { orderTokenOptions } from "../utils/orderToken";
 import { ArkyApiError, ArkyNetworkError } from "../types/apiError";
+import { sessionChanged } from "./requestAuthority";
 import { isRecord } from "../utils/record";
 
-import type { TokenSet, HttpClient, HttpClientConfig, ServerError, TransportOptions } from "../types/httpClient";
+import type { HttpClient, HttpClientConfig, ServerError, TransportOptions } from "../types/httpClient";
 export type { TokenSet, AuthStorage, RequestSuccessContext, RequestErrorContext, RequestOptions, HttpClient, HttpClientConfig } from "../types/httpClient";
 
-function sessionEnded(message: string): ArkyApiError {
-  return new ArkyApiError({ message, code: "GENERAL.UNAUTHENTICATED", statusCode: 401 });
+export function callerHeaders(
+  supplied?: Record<string, string>,
+  forced: Record<string, string> = {},
+  allowCartToken = false,
+): Record<string, string> {
+  const reserved = new Set([
+    "authorization",
+    "x-arky-act-as",
+    ...(allowCartToken ? [] : ["x-arky-cart-token"]),
+    ...Object.keys(forced).map((key) => key.toLowerCase()),
+  ]);
+  return Object.fromEntries(Object.entries(supplied ?? {}).filter(([key]) => !reserved.has(key.toLowerCase())));
 }
 
 function isValidationError(value: unknown): value is { field: string; error: string } {
@@ -39,24 +51,14 @@ export function refusedByArky(response: { status: number; data: unknown }): bool
 export function createHttpClient(cfg: HttpClientConfig): HttpClient {
   const { authStorage } = cfg;
 
-  async function refreshedTokens(expected: TokenSet): Promise<TokenSet | null> {
-    if (!cfg.refreshCredentials) return expected;
-    await cfg.refreshCredentials(expected);
-    const refreshed = authStorage.getTokens();
-    if (expected.id && refreshed?.id !== expected.id) {
-      throw sessionEnded("The session changed");
-    }
-    return refreshed;
-  }
-
   async function request<T>(
     method: string,
     path: string,
     body?: unknown,
     options?: TransportOptions<T>,
-    retried = false,
     answer: "json" | "html" = "json",
   ): Promise<T> {
+    cfg.assertTarget?.(path);
     if (!cfg.clientMode && (options?.locale !== undefined || options?.market !== undefined)) {
       throw new TypeError("A per-call locale or market is a client request option");
     }
@@ -65,22 +67,27 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
       typeof cfg.forcedHeaders === "function"
         ? cfg.forcedHeaders({ locale: options?.locale, market: options?.market })
         : cfg.forcedHeaders || {};
-    const callerHeaders = { ...(options?.headers || {}) };
-    const protectedHeaderNames = new Set(
-      Object.keys(forcedHeaders).map((name) => name.toLowerCase()),
-    );
-    if (cfg.clientMode) protectedHeaderNames.add("authorization");
-    for (const name of Object.keys(callerHeaders)) {
-      if (protectedHeaderNames.has(name.toLowerCase())) {
-        delete callerHeaders[name];
-      }
-    }
+    const read = method === "GET" || (method === "POST" && /\/(query|quote|future-delivery-quote)$/.test(path));
+    const lifetime = cfg.authority?.();
+    const assertCurrent = () => {
+      if (lifetime !== cfg.authority?.()) throw sessionChanged();
+    };
 
+    const canCarryOrderToken =
+      !path.endsWith("/query") &&
+      /^\/v1\/tenants\/[^/]+\/(orders|returns|invoices|fiscal-receipts)(\/|$)|^\/v1\/tenants\/[^/]+\/carts\/(links\/|accept$)/.test(
+        path,
+      );
+    const normalizedOptions =
+      canCarryOrderToken && options?.order_token !== undefined
+        ? (orderTokenOptions(options as unknown as Parameters<typeof orderTokenOptions>[0]) as TransportOptions<T>)
+        : options;
+    const canCarryCartToken = !path.endsWith("/query") && /^\/v1\/tenants\/[^/]+\/carts(\/|$)/.test(path);
     const multipart = typeof FormData !== "undefined" && body instanceof FormData;
     const headers: Record<string, string> = {
       Accept: answer === "html" ? "text/html" : "application/json",
       ...(multipart ? {} : { "Content-Type": "application/json" }),
-      ...callerHeaders,
+      ...callerHeaders(normalizedOptions?.headers, forcedHeaders, canCarryCartToken),
       ...forcedHeaders,
     };
 
@@ -100,7 +107,7 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
     const fetchOptions: RequestInit = {
       method,
       headers,
-      signal: options?.signal,
+      signal: options?.signal ?? (read ? lifetime : undefined),
       redirect: cfg.redirect ?? "follow",
     };
     if (method !== "GET" && body !== undefined) {
@@ -112,106 +119,43 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
     }
 
     const fullUrl = `${cfg.baseUrl}${finalPath}`;
-    let res: Response;
-    let data: unknown;
-    const startedAt = performance.now();
+    async function attempt(retried: boolean): Promise<T> {
+      let res: Response;
+      let data: unknown;
+      const startedAt = performance.now();
 
-    try {
-      res = await fetch(fullUrl, fetchOptions);
-    } catch (error) {
-      const aborted =
-        options?.signal?.aborted ||
-        (error instanceof Error && error.name === "AbortError");
-      const err = new ArkyNetworkError(
-        aborted ? "aborted" : "network",
-        error instanceof Error ? error.message : "Network request failed",
-        { method, url: fullUrl },
-      );
-      if (options?.onError && method !== "GET") {
-        Promise.resolve(
-          options.onError({ error: err, method, url: fullUrl, aborted }),
-        ).catch(reportHookFailure);
-      }
-      throw err;
-    }
-
-    const contentLength = res.headers.get("content-length");
-    const contentType = res.headers.get("content-type");
-    const page = res.ok && answer === "html";
-    const readable = contentLength !== "0" && Boolean(contentType?.includes(page ? "text/html" : "application/json"));
-    if (res.ok && res.status !== 204 && !readable) {
-      const err = new ArkyNetworkError("unreadable_answer", page ? "Arky answered without a readable page" : "Arky answered without a readable JSON body", {
-        method,
-        url: fullUrl,
-        statusCode: res.status,
-      });
-      if (options?.onError && method !== "GET") {
-        Promise.resolve(
-          options.onError({
-            error: err,
-            method,
-            url: fullUrl,
-            status: res.status,
-          }),
-        ).catch(reportHookFailure);
-      }
-      throw err;
-    }
-
-    try {
-      if (res.status === 204) {
-        data = undefined;
-      } else if (!readable) {
-        data = {};
-      } else {
-        data = page ? await res.text() : await res.json();
-      }
-    } catch (error) {
-      const err = new ArkyNetworkError("unreadable_answer", "Failed to parse response", {
-        method,
-        url: fullUrl,
-        statusCode: res.status,
-      });
-      if (options?.onError && method !== "GET") {
-        Promise.resolve(
-          options.onError({
-            error: err,
-            method,
-            url: fullUrl,
-            status: res.status,
-          }),
-        ).catch(reportHookFailure);
-      }
-      throw err;
-    }
-
-    if (res.status === 401 && !retried) {
-      if (cfg.onUnauthorized) {
-        const authorization = Object.entries(headers).find(([name]) => name.toLowerCase() === "authorization")?.[1];
-        const recovered = await cfg.onUnauthorized({
-          hadAuthorization: Boolean(authorization),
-          authorizationToken: authorization?.replace(/^Bearer\s+/i, "") || null,
-          path,
-          response: { status: res.status, data },
-        });
-        if (recovered) {
-          return request<T>(method, path, body, options, true, answer);
+      try {
+        res = await fetch(fullUrl, fetchOptions);
+      } catch (error) {
+        if (read) assertCurrent();
+        const aborted =
+          options?.signal?.aborted ||
+          (error instanceof Error && error.name === "AbortError");
+        const err = new ArkyNetworkError(
+          aborted ? "aborted" : "network",
+          error instanceof Error ? error.message : "Network request failed",
+          { method, url: fullUrl },
+        );
+        if (options?.onError && !read) {
+          Promise.resolve(
+            options.onError({ error: err, method, url: fullUrl, aborted }),
+          ).catch(reportHookFailure);
         }
-      } else if (cfg.refreshCredentials && tokens && refusedByArky({ status: res.status, data })) {
-        await refreshedTokens(tokens);
-        return request<T>(method, path, body, options, true, answer);
+        throw err;
       }
-    }
 
-    if (!res.ok) {
-      const refusal = arkyRefusal(data, res.status);
-      if (!refusal) {
-        const err = new ArkyNetworkError("unreadable_answer", "The refused answer carries no Arky refusal", {
+      if (read) assertCurrent();
+      const contentLength = res.headers.get("content-length");
+      const contentType = res.headers.get("content-type");
+      const page = res.ok && answer === "html";
+      const readable = contentLength !== "0" && Boolean(contentType?.includes(page ? "text/html" : "application/json"));
+      if (res.ok && res.status !== 204 && !readable) {
+        const err = new ArkyNetworkError("unreadable_answer", page ? "Arky answered without a readable page" : "Arky answered without a readable JSON body", {
           method,
           url: fullUrl,
           statusCode: res.status,
         });
-        if (options?.onError && method !== "GET") {
+        if (options?.onError && !read) {
           Promise.resolve(
             options.onError({
               error: err,
@@ -223,50 +167,125 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
         }
         throw err;
       }
-      const err = new ArkyApiError({
-        message: refusal.message,
-        code: refusal.error,
-        response: data,
-        statusCode: refusal.statusCode,
-        validationErrors: refusal.validationErrors,
-        method,
-        url: fullUrl,
-      });
-      if (options?.onError && method !== "GET") {
+
+      try {
+        if (res.status === 204) {
+          data = undefined;
+        } else if (!readable) {
+          data = {};
+        } else {
+          data = page ? await res.text() : await res.json();
+        }
+      } catch (error) {
+        if (read) assertCurrent();
+        const err = new ArkyNetworkError("unreadable_answer", "Failed to parse response", {
+          method,
+          url: fullUrl,
+          statusCode: res.status,
+        });
+        if (options?.onError && !read) {
+          Promise.resolve(
+            options.onError({
+              error: err,
+              method,
+              url: fullUrl,
+              status: res.status,
+            }),
+          ).catch(reportHookFailure);
+        }
+        throw err;
+      }
+
+      if (read || res.status === 401) assertCurrent();
+      if (res.status === 401 && !retried && !options?.signal?.aborted) {
+        let recovered = false;
+        if (cfg.onUnauthorized) {
+          const authorization = Object.entries(headers).find(([name]) => name.toLowerCase() === "authorization")?.[1];
+          recovered = await cfg.onUnauthorized({
+            hadAuthorization: Boolean(authorization),
+            authorizationToken: authorization?.replace(/^Bearer\s+/i, "") || null,
+            path,
+            response: { status: res.status, data },
+          });
+        } else if (cfg.refreshCredentials && tokens && refusedByArky({ status: res.status, data })) {
+          await cfg.refreshCredentials(tokens);
+          recovered = true;
+        }
+        if (recovered) {
+          assertCurrent();
+          const refreshed = authStorage.getTokens();
+          if (!tokens?.id || refreshed?.id !== tokens.id || !refreshed.access_token) throw sessionChanged();
+          headers["Authorization"] = `Bearer ${refreshed.access_token}`;
+          return attempt(true);
+        }
+      }
+
+      if (!res.ok) {
+        const refusal = arkyRefusal(data, res.status);
+        if (!refusal) {
+          const err = new ArkyNetworkError("unreadable_answer", "The refused answer carries no Arky refusal", {
+            method,
+            url: fullUrl,
+            statusCode: res.status,
+          });
+          if (options?.onError && !read) {
+            Promise.resolve(
+              options.onError({
+                error: err,
+                method,
+                url: fullUrl,
+                status: res.status,
+              }),
+            ).catch(reportHookFailure);
+          }
+          throw err;
+        }
+        const err = new ArkyApiError({
+          message: refusal.message,
+          code: refusal.error,
+          response: data,
+          statusCode: refusal.statusCode,
+          validationErrors: refusal.validationErrors,
+          method,
+          url: fullUrl,
+        });
+        if (options?.onError && !read) {
+          Promise.resolve(
+            options.onError({
+              error: err,
+              method,
+              url: fullUrl,
+              status: res.status,
+              response: refusal,
+              duration_ms: performance.now() - startedAt,
+            }),
+          ).catch(reportHookFailure);
+        }
+        cfg.onRefused?.(err);
+        throw err;
+      }
+
+      if (options?.onSuccess && !read) {
         Promise.resolve(
-          options.onError({
-            error: err,
+          options.onSuccess({
+            data: data as T,
             method,
             url: fullUrl,
             status: res.status,
-            response: refusal,
             duration_ms: performance.now() - startedAt,
           }),
         ).catch(reportHookFailure);
       }
-      cfg.onRefused?.(err);
-      throw err;
+      return data as T;
     }
-
-    if (options?.onSuccess && method !== "GET") {
-      Promise.resolve(
-        options.onSuccess({
-          data: data as T,
-          method,
-          url: fullUrl,
-          status: res.status,
-          duration_ms: performance.now() - startedAt,
-        }),
-      ).catch(reportHookFailure);
-    }
-    return data as T;
+    return attempt(false);
   }
 
   return {
     get: <T>(path: string, opts?: TransportOptions<T>) =>
       request<T>("GET", path, undefined, opts),
     getHtml: (path: string, opts?: TransportOptions<string>) =>
-      request<string>("GET", path, undefined, opts, false, "html"),
+      request<string>("GET", path, undefined, opts, "html"),
     post: <T>(path: string, body: unknown, opts?: TransportOptions<T>) =>
       request<T>("POST", path, body, opts),
     put: <T>(path: string, body: unknown, opts?: TransportOptions<T>) =>

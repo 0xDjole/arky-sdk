@@ -1,10 +1,8 @@
-import type { createAdmin } from "arky-sdk/admin";
-import type { createClient } from "arky-sdk/client";
 import type {
+  createArky,
   ActOnReturnParams,
   CreateReturnParams,
   ReduceReturnParams,
-  FindReturnsParams,
   GetReturnInspectionUnitParams,
   GetReturnParams,
   OrderReduction,
@@ -20,7 +18,6 @@ import type {
   ReturnDestination,
   ReturnDestinationOptions,
   ReturnDetail,
-  ReturnListItem,
   ReturnDisposition,
   ReturnInspectionUnit,
   ReturnItem,
@@ -29,21 +26,18 @@ import type {
   ReturnType as ArkyReturnType,
   ReturnTypeRequest,
   ClientCreateReturnParams,
-  ClientFindReturnsParams,
-  ClientReturnDetail,
 } from "arky-sdk";
-import type { Field, ProductReference, Return as PublicReturn, PaginatedResponse } from "arky-sdk/types";
+import type { Field, ProductReference, Return as PublicReturn } from "arky-sdk/types";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
-type Api = ReturnType<typeof createAdmin>["commerce"]["return"];
-type ClientReturnApi = ReturnType<typeof createClient>["commerce"]["return"];
+type Api = ReturnType<typeof createArky>["commerce"]["return"];
 
 export type ReturnContract = [
   Assert<Equal<Return, PublicReturn>>,
-  Assert<Equal<keyof Return, "id" | "tenant_id" | "type" | "requester" | "trackings" | "status" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof Return, "id" | "space_id" | "type" | "requester" | "trackings" | "status" | "created_at" | "updated_at">>,
   Assert<Missing<Return, "request_id" | "source" | "lines" | "destination">>,
   Assert<Equal<ArkyReturnType["type"], "order" | "rental">>,
   Assert<Equal<ReturnTypeRequest["type"], "order" | "rental">>,
@@ -53,39 +47,36 @@ export type ReturnContract = [
   Assert<Equal<keyof ReturnItem, "inventory_item_id" | "quantity" | "received" | "missing" | "decisions">>,
   Assert<Equal<ReturnDisposition, { type: "restocked" } | { type: "not_restocked"; reason: string }>>,
   Assert<Equal<keyof ReturnDestinationOptions, "return_id" | "suggested_tenant_location_id" | "tenant_location_ids">>,
-  Assert<Equal<ReturnInspectionUnit, { tenant_id: string; return_id: string; line_id: string; inventory_item_id: string; inventory_unit_id: string }>>,
+  Assert<Equal<ReturnInspectionUnit, { space_id: string; return_id: string; line_id: string; inventory_item_id: string; inventory_unit_id: string }>>,
   Assert<Equal<ReturnCommand["type"], "approve" | "decide" | "decline" | "cancel" | "receive" | "dispose" | "missing" | "tracking">>,
   Assert<Equal<Extract<ReturnCommand, { type: "decide" }>, { type: "decide"; tenant_location_id: string }>>,
   Assert<Equal<keyof Extract<ReturnCommand, { type: "dispose" }>, "type" | "action_id" | "items">>,
   Assert<Equal<Extract<ReturnCommand, { type: "dispose" }>["action_id"], string>>,
   Assert<Equal<keyof Extract<ReturnCommand, { type: "receive" }>["items"][number], "line_id" | "inventory_item_id" | "quantity" | "inventory_unit_ids">>,
   Assert<Equal<keyof Extract<ReturnCommand, { type: "missing" }>["items"][number], "line_id" | "inventory_item_id" | "quantity">>,
-  Assert<Equal<keyof ActOnReturnParams, "tenant_id" | "return_id" | "expected_updated_at" | "command">>,
+  Assert<Equal<keyof ActOnReturnParams, "space_id" | "return_id" | "expected_updated_at" | "command">>,
   Assert<Equal<ActOnReturnParams["command"], ReturnCommand>>,
   Assert<Missing<ActOnReturnParams, "action">>,
   Assert<RequiredField<CreateReturnParams, "id">>,
   Assert<Equal<CreateReturnParams["type"], ReturnTypeRequest>>,
   Assert<Missing<CreateReturnParams, "request_id" | "source" | "lines">>,
-  Assert<Equal<keyof CreateReturnParams, "tenant_id" | "id" | "type" | "destination">>,
+  Assert<Equal<keyof CreateReturnParams, "space_id" | "id" | "type" | "destination">>,
   Assert<Equal<CreateReturnParams["destination"], ReturnDestination>>,
-  Assert<Equal<keyof ClientCreateReturnParams, "tenant_id" | "id" | "type" | "destination">>,
+  Assert<Equal<keyof ClientCreateReturnParams, "space_id" | "id" | "type" | "destination">>,
   Assert<Equal<ClientCreateReturnParams["destination"], ReturnDestination>>,
   Assert<Equal<ReturnDestination, { type: "undecided" } | { type: "decided"; tenant_location_id: string }>>,
   Assert<Missing<CreateReturnParams, "destination_tenant_location_id">>,
   Assert<Equal<Extract<ReturnCommand, { type: "approve" }>, { type: "approve"; destination: ReturnDestination; notify_user: boolean }>>,
   Assert<Equal<Extract<ReturnCommand, { type: "decline" }>, { type: "decline"; reason: string; notify_user: boolean }>>,
-  Assert<RequiredField<ClientCreateReturnParams, "tenant_id">>,
-  Assert<Equal<Parameters<ClientReturnApi["create"]>[0], ClientCreateReturnParams>>,
-  Assert<Equal<NonNullable<Parameters<ClientReturnApi["find"]>[0]>, ClientFindReturnsParams>>,
-  Assert<Equal<Awaited<ReturnType<ClientReturnApi["getOrderOptions"]>>, OrderReturnOptions>>,
-  Assert<Equal<keyof FindReturnsParams, "tenant_id" | "order_id" | "rental_id" | "destination_tenant_location_id" | "status" | "limit" | "cursor" | "sort_field" | "sort_direction">>,
-  Assert<Equal<keyof Api, "create" | "get" | "find" | "execute" | "reduction" | "getDestinationOptions" | "getInspectionUnit" | "getOrderOptions" | "findRentalOptions">>,
+  Assert<RequiredField<ClientCreateReturnParams, "space_id">>,
+  Assert<Equal<Parameters<Api["getOrderOptions"]>[0], { space_id: string; order_id: string }>>,
+  Assert<Equal<Awaited<ReturnType<Api["getOrderOptions"]>>, OrderReturnOptions>>,
+  Assert<Equal<keyof Api, "find" | "get" | "create" | "cancel" | "updateTrackings" | "getDestinationOptions" | "getInspectionUnit" | "getOrderOptions" | "findRentalOptions" | "execute" | "reduction">>,
+  Assert<Missing<Api, "query">>,
   Assert<Equal<Parameters<Api["getDestinationOptions"]>[0], GetReturnParams>>,
   Assert<Equal<Awaited<ReturnType<Api["getDestinationOptions"]>>, ReturnDestinationOptions>>,
   Assert<Equal<Parameters<Api["getInspectionUnit"]>[0], GetReturnInspectionUnitParams>>,
   Assert<Equal<Awaited<ReturnType<Api["getInspectionUnit"]>>, ReturnInspectionUnit>>,
-  Assert<Equal<Awaited<ReturnType<Api["find"]>>, PaginatedResponse<ReturnListItem>>>,
-  Assert<Equal<ReturnListItem["order_number"], string | null>>,
   Assert<Equal<Awaited<ReturnType<Api["execute"]>>, Return>>,
   Assert<Equal<Parameters<Api["reduction"]>[0], ReduceReturnParams>>,
   Assert<Equal<Awaited<ReturnType<Api["reduction"]>>, OrderReduction>>,
@@ -102,7 +93,6 @@ export type ReturnContract = [
   Assert<Equal<RentalReturnLineRequest["reason"], RentalReturnReason>>,
   Assert<Missing<Return, "tracking">>,
   Assert<Equal<Awaited<ReturnType<Api["get"]>>, ReturnDetail>>,
-  Assert<Equal<Awaited<ReturnType<ClientReturnApi["get"]>>, ClientReturnDetail>>,
   Assert<Equal<keyof ReturnDetail, keyof Return | "products">>,
   Assert<Equal<ReturnDetail["products"], ReturnLineProduct[]>>,
   Assert<Equal<ReturnLineProduct, { line_id: string; product: ProductReference | null }>>,

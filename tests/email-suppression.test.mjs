@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAdmin } from "../dist/admin.js";
-import { createClient } from "../dist/client.js";
-import { fixedIdFactories } from "./helpers/arky-fixtures.mjs";
+import { createArky } from "../dist/index.js";
 
 const tenantId = "c8b7fcf9-d026-483a-a549-c6c9bab678e2";
 const id = "78e6daf8-0253-47ac-956a-75b998f838f0";
@@ -10,14 +8,14 @@ const baseUrl = "https://email-restriction-contract.test";
 const actor = { type: "session", identity_id: "2254288f-9778-4e51-8354-20b3d78d2dd4", session_id: "7b3e9a15-4c62-4d08-8f1e-2a6c9d0b5e74" };
 const record = {
   id,
-  tenant_id: tenantId,
+  space_id: tenantId,
   type: { type: "email_block", email: "person@example.com", status: { type: "active", actor, note: "Operator explanation", at: 1_800_000_000_000 } },
   created_at: 0,
   updated_at: 1_800_000_000_123,
 };
 
 function client() {
-  return createAdmin({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).identities.suppression;
+  return createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).identities.suppression;
 }
 
 function response(value) {
@@ -31,16 +29,16 @@ test("suppressions are blocked and released by explicit commands with the app's 
     return response(record);
   });
   const restrictions = client();
-  const activation = { tenant_id: tenantId, id, email: "person@example.com", note: "Operator explanation" };
-  const phoneActivation = { tenant_id: tenantId, id, number: "+38761000000", note: "Asked by phone" };
+  const activation = { space_id: tenantId, id, email: "person@example.com", note: "Operator explanation" };
+  const phoneActivation = { space_id: tenantId, id, number: "+38761000000", note: "Asked by phone" };
   assert.deepEqual(await restrictions.blockEmail(activation, { headers: { "X-Trace-Id": "restriction-test" } }), record);
   await restrictions.blockEmail(activation);
   await restrictions.recordUnsubscribe({ ...activation, expected_updated_at: 1_800_000_000_123 });
   await restrictions.blockPhone(phoneActivation);
-  const release = { tenant_id: tenantId, id, expected_updated_at: 1_800_000_000_123, note: "Recipient requested this change" };
+  const release = { space_id: tenantId, id, expected_updated_at: 1_800_000_000_123, note: "Recipient requested this change" };
   await restrictions.unblockEmail(release);
   const override = "a3e9b60e-39cf-4508-8d2a-0b1d63c5f6cd";
-  await restrictions.recordResubscribe({ ...release, tenant_id: override });
+  await restrictions.recordResubscribe({ ...release, space_id: override });
   await restrictions.releasePhone(release);
   assert.equal(calls.length, 7);
   assert.deepEqual(calls.map((call) => call.method), Array(7).fill("POST"));
@@ -53,8 +51,8 @@ test("suppressions are blocked and released by explicit commands with the app's 
     `/v1/tenants/${override}/suppressions/${id}/record-resubscribe`,
     `/v1/tenants/${tenantId}/suppressions/${id}/release-phone`,
   ]);
-  const { tenant_id: _tenant, ...activationBody } = activation;
-  const { tenant_id: _phoneTenant, ...phoneBody } = phoneActivation;
+  const { space_id: _tenant, ...activationBody } = activation;
+  const { space_id: _phoneTenant, ...phoneBody } = phoneActivation;
   assert.deepEqual(calls[0].body, activationBody);
   assert.deepEqual(calls[1].body, activationBody);
   assert.deepEqual(calls[2].body, { ...activationBody, expected_updated_at: 1_800_000_000_123 });
@@ -63,7 +61,7 @@ test("suppressions are blocked and released by explicit commands with the app's 
   assert.deepEqual(calls[6].body, { note: release.note, expected_updated_at: release.expected_updated_at });
   assert.equal(calls[0].headers.get("X-Trace-Id"), "restriction-test");
   for (const call of calls) {
-    for (const field of ["type", "status", "changed_by", "tenant_id", "identity_id", "request_id", "expected_version"]) {
+    for (const field of ["type", "status", "changed_by", "space_id", "identity_id", "request_id", "expected_version"]) {
       assert.equal(field in call.body, false, field);
     }
   }
@@ -72,19 +70,18 @@ test("suppressions are blocked and released by explicit commands with the app's 
     await assert.rejects(async () => restrictions.recordUnsubscribe({ ...activation, id: invented }), TypeError);
     await assert.rejects(async () => restrictions.blockPhone({ ...phoneActivation, id: invented }), TypeError);
   }
-  await assert.rejects(async () => restrictions.blockEmail({ ...activation, tenant_id: undefined }), TypeError);
+  await assert.rejects(async () => restrictions.blockEmail({ ...activation, space_id: undefined }), TypeError);
   assert.equal(calls.length, 7);
   for (const method of ["delete", "update", "releaseAll", "sendAnyway", "unsubscribe", "block", "unblock"]) {
     assert.equal(method in restrictions, false, method);
   }
-  const admin = createAdmin({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   assert.equal("emailSuppression" in admin.identities, false);
-  const clientObj = createClient({ ...fixedIdFactories, apiUrl: baseUrl });
-  assert.equal("suppression" in clientObj, false);
-  assert.equal("suppression" in clientObj.identity, false);
+  assert.equal("suppression" in admin, false);
+  assert.equal("query" in admin, false);
 });
 
-test("suppression reads keep their flat types, empty filtered-page cursors and millisecond precision", async (context) => {
+test("suppression queries keep their flat types, empty filtered-page cursors and millisecond precision", async (context) => {
   const calls = [];
   const released = {
     ...record,
@@ -92,39 +89,40 @@ test("suppression reads keep their flat types, empty filtered-page cursors and m
     type: { type: "email_unsubscribe", email: "person@example.com", status: { type: "released", release: { type: "storefront", session_id: "5d2f1c8b-6a4e-4c39-9b71-2f8e0d47a3c6" } } },
   };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
-    calls.push({ url: new URL(url), method: init.method, body: init.body });
+    calls.push({ url: new URL(url), method: init.method, body: init.body ? JSON.parse(String(init.body)) : undefined });
     if (calls.length === 1) return response({ items: [], cursor: "filtered:+/=" });
     if (calls.length === 2) return response({ items: [record], cursor: null });
     if (calls.length === 3) return response({ items: [record, released], cursor: null });
     return response(record);
   });
-  const restrictions = client();
-  const first = await restrictions.find({ tenant_id: tenantId, type: "email_block", status: "active", limit: 50 });
+  const arky = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const restrictions = arky.identities.suppression;
+  const first = await restrictions.find({ space_id: tenantId, index: "suppressions", type: "email_block", status: "active", limit: 50 });
   assert.deepEqual(first, { items: [], cursor: "filtered:+/=" });
-  const second = await restrictions.find({ tenant_id: tenantId, limit: 100, cursor: first.cursor });
+  const second = await restrictions.find({ space_id: tenantId, index: "suppressions", limit: 100, cursor: first.cursor });
   assert.deepEqual(second.items, [record]);
   assert.equal(second.items[0].created_at, 0);
   assert.equal(second.items[0].updated_at, 1_800_000_000_123);
-  const exact = await restrictions.find({ tenant_id: tenantId, query: "person@example.com" });
+  const exact = await restrictions.find({ space_id: tenantId, index: "suppressions", query: "person@example.com" });
   assert.equal(exact.items.length, 2);
   assert.deepEqual(exact.items[1].type.status, released.type.status);
-  assert.deepEqual(await restrictions.get({ tenant_id: tenantId, id }), record);
+  assert.deepEqual(await restrictions.get({ space_id: tenantId, id }), record);
   assert.equal(calls.length, 4);
-  assert.deepEqual([...calls[0].url.searchParams], [["type", "email_block"], ["status", "active"], ["limit", "50"]]);
-  assert.deepEqual([...calls[1].url.searchParams], [["limit", "100"], ["cursor", "filtered:+/="]]);
-  assert.deepEqual([...calls[2].url.searchParams], [["query", "person@example.com"]]);
+  assert.deepEqual(calls[0].body, { index: "suppressions", type: "email_block", status: "active", limit: 50 });
+  assert.deepEqual(calls[1].body, { index: "suppressions", limit: 100, cursor: "filtered:+/=" });
+  assert.deepEqual(calls[2].body, { index: "suppressions", query: "person@example.com" });
   assert.equal(calls[3].url.pathname, `/v1/tenants/${tenantId}/suppressions/${id}`);
-  assert.ok(calls.every((call) => call.method === "GET" && call.body === undefined));
+  assert.equal(calls[3].method, "GET");
 });
 
-test("the SDK does not add paging to an exact email search", async (context) => {
+test("the SDK sends the exact email query parameter without inventing pagination", async (context) => {
   const calls = [];
-  context.mock.method(globalThis, "fetch", async (url) => {
-    calls.push(new URL(url));
+  context.mock.method(globalThis, "fetch", async (url, init = {}) => {
+    calls.push({ url: new URL(url), body: JSON.parse(String(init.body)) });
     return response({ items: [record], cursor: null });
   });
-  await client().find({ tenant_id: tenantId, query: "person@example.com" });
-  assert.deepEqual(Object.fromEntries(calls[0].searchParams), { query: "person@example.com" });
+  await createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).identities.suppression.find({ space_id: tenantId, index: "suppressions", query: "person@example.com" });
+  assert.deepEqual(calls[0].body, { index: "suppressions", query: "person@example.com" });
 });
 
 test("an email unblock that can't reach every email login keeps the Server's refusal and is sent once", async (context) => {
@@ -134,7 +132,7 @@ test("an email unblock that can't reach every email login keeps the Server's ref
       calls.push({ url: new URL(url), method: init.method, body: JSON.parse(init.body) });
       return new Response(JSON.stringify({ message: "Refused", error: code, status_code: 409, validation_errors: [] }), { status: 409, headers: { "content-type": "application/json" } });
     });
-    await assert.rejects(client().unblockEmail({ tenant_id: tenantId, id, expected_updated_at: 1_800_000_000_123, note: "Bounce fixed" }), (error) => {
+    await assert.rejects(client().unblockEmail({ space_id: tenantId, id, expected_updated_at: 1_800_000_000_123, note: "Bounce fixed" }), (error) => {
       assert.equal(error.code, code);
       assert.equal(error.statusCode, 409);
       return true;

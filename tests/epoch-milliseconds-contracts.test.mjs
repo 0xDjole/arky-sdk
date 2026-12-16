@@ -1,14 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createAdmin } from "../dist/admin.js";
-import { createClient } from "../dist/client.js";
+import { createArky } from "../dist/index.js";
 import { MemoryStorage, QueuedLockManager } from "./helpers/durable-request-fixtures.mjs";
 import { fixedIdFactories } from "./helpers/arky-fixtures.mjs";
 
 const knownInstant = 1_704_164_645_678;
 const apiUrl = "https://api.time-contract.test";
-const adminKey = `arky_admin_session:${apiUrl}`;
 const tenantId = "8e2c6a14-3f97-4b05-9d1e-7a4c0b8f2e63";
 const sessionId = "2a9d4f71-6c3b-4e85-b0f7-1d8e5c3a9b26";
 
@@ -57,7 +55,7 @@ function refreshedSession(now) {
 
 function userSession(instant) {
   return {
-    version: 9,
+    version: 10,
     session: {
       type: "anonymous",
       session: {
@@ -68,7 +66,7 @@ function userSession(instant) {
       },
       identity: {
         id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
-        tenant_id: tenantId,
+        space_id: tenantId,
         key: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
         status: { type: "active" },
         channels: [],
@@ -84,7 +82,7 @@ function userSession(instant) {
 
 function userKey() {
   let key;
-  createClient({
+  createArky({
     ...fixedIdFactories,
     apiUrl,
     sessionStorage: {
@@ -93,7 +91,7 @@ function userKey() {
       removeItem() {},
     },
   });
-  assert.match(key, /^arky_identity_session:v9:/);
+  assert.match(key, /^arky_identity_session:v10:/);
   return key;
 }
 
@@ -102,14 +100,12 @@ test("auth cutover ignores old-unit namespaces without changing durable effect r
   browserStorage(context, storage);
   storage.seed("arky_admin_session", JSON.stringify(adminSession()));
   storage.seed("arky_admin_session:v2", JSON.stringify({ version: 2, session: adminSession() }));
-  storage.seed(userKey().replace(":v9:", ":v8:"), JSON.stringify({ ...userSession(1_700_000_000), version: 8 }));
+  storage.seed(userKey().replace(":v10:", ":v9:"), JSON.stringify({ ...userSession(1_700_000_000), version: 9 }));
   const durableKey = "arky:cart-checkout:v6:pending-request";
   storage.seed(durableKey, JSON.stringify({ requestId: "frozen-id", payload: { amount: 200 } }));
   const before = [...storage.values];
   context.mock.method(globalThis, "fetch", () => { throw new Error("No network during initialization"); });
-  const admin = createAdmin({ apiUrl: apiUrl });
-  const user = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: storage });
-  assert.equal(admin.session, null);
+  const user = createArky({ ...fixedIdFactories, apiUrl, sessionStorage: storage });
   assert.equal(user.session, null);
   assert.deepEqual([...storage.values], before);
 });
@@ -121,7 +117,7 @@ test("new auth storage preserves signed and early-epoch milliseconds without gue
   for (const instant of [-1, 0, 1, 1_700_000_000, knownInstant]) {
     const record = userSession(instant);
     storage.seed(key, JSON.stringify(record));
-    const client = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: storage });
+    const client = createArky({ ...fixedIdFactories, apiUrl, sessionStorage: storage });
     assert.equal(client.session.identity.created_at, instant);
     assert.equal(JSON.parse(storage.getItem(key)).session.session.expires_at, instant);
   }
@@ -133,17 +129,15 @@ test("new auth storage rejects wrong envelopes and non-integer or unsafe instant
   const key = userKey();
   for (const instant of [0.5, -0.5, Number.MAX_SAFE_INTEGER + 1, "1704164645678", null]) {
     storage.seed(key, JSON.stringify(userSession(instant)));
-    assert.equal(createClient({ ...fixedIdFactories, apiUrl, sessionStorage: storage }).session, null);
+    assert.equal(createArky({ ...fixedIdFactories, apiUrl, sessionStorage: storage }).session, null);
   }
   for (const version of [undefined, 1, 2, 3, 4]) {
-    storage.seed(adminKey, JSON.stringify({ version, session: adminSession() }));
     storage.seed(key, JSON.stringify({ ...userSession(knownInstant), version }));
-    assert.equal(createAdmin({ apiUrl: apiUrl }).session, null);
-    assert.equal(createClient({ ...fixedIdFactories, apiUrl, sessionStorage: storage }).session, null);
+    assert.equal(createArky({ ...fixedIdFactories, apiUrl, sessionStorage: storage }).session, null);
   }
   for (const id of [undefined, "", "session-time", sessionId.toUpperCase()]) {
-    storage.seed(adminKey, JSON.stringify({ ...adminSession(), id }));
-    assert.equal(createAdmin({ apiUrl: apiUrl }).session, null);
+    storage.seed(key, JSON.stringify({ ...userSession(knownInstant), session: { ...userSession(knownInstant).session, session: { ...userSession(knownInstant).session.session, id } } }));
+    assert.equal(createArky({ ...fixedIdFactories, apiUrl, sessionStorage: storage }).session, null);
   }
 });
 
@@ -151,8 +145,17 @@ test("invalid refreshed expiry fails closed before the protected request is sent
   const storage = new MemoryStorage();
   browserStorage(context, storage);
   context.mock.method(Date, "now", () => knownInstant);
-  const retained = JSON.stringify(adminSession());
-  storage.seed(adminKey, retained);
+  const key = userKey();
+  const retained = JSON.stringify({
+    version: 10,
+    session: {
+      type: "signed_in",
+      token: refreshedSession(knownInstant),
+      signed_in_with: adminSession().signed_in_with,
+      identity: null,
+    },
+  });
+  storage.seed(key, retained);
   const calls = [];
   let reply = () => jsonResponse({ ...refreshedSession(knownInstant), access_expires_at: knownInstant + 0.5 });
   context.mock.method(globalThis, "fetch", async (url) => {
@@ -164,18 +167,18 @@ test("invalid refreshed expiry fails closed before the protected request is sent
   });
   const read = `${apiUrl}/v1/tenants/${tenantId}`;
   const refresh = `${apiUrl}/v1/auth/refresh`;
-  const admin = createAdmin({ apiUrl: apiUrl });
-  await assert.rejects(admin.tenant.get({ id: tenantId }), /invalid credentials/);
+  const client = createArky({ apiUrl });
+  await assert.rejects(client.space.get({ id: tenantId }), /invalid credentials/);
   assert.deepEqual(calls, [read, refresh]);
-  assert.equal(storage.getItem(adminKey), retained);
+  assert.equal(storage.getItem(key), retained);
   reply = () => jsonResponse({ ...refreshedSession(knownInstant), id: "5f0c3e82-9a14-4d76-b2e8-6c1a7d9f4b30" });
-  await assert.rejects(admin.tenant.get({ id: tenantId }), /invalid credentials/);
-  assert.equal(storage.getItem(adminKey), retained);
+  await assert.rejects(client.space.get({ id: tenantId }), /invalid credentials/);
+  assert.equal(storage.getItem(key), retained);
   reply = () => jsonResponse({ message: "Unauthorized", error: "GENERAL.UNAUTHORIZED", status_code: 403, validation_errors: [] }, 403);
-  await assert.rejects(admin.tenant.get({ id: tenantId }), (error) => error.statusCode === 403);
+  await assert.rejects(client.space.get({ id: tenantId }), (error) => error.statusCode === 403);
   assert.deepEqual(calls, Array(3).fill([read, refresh]).flat());
-  assert.equal(storage.getItem(adminKey), null);
-  assert.equal(admin.isAuthenticated, false);
+  assert.equal(storage.getItem(key), null);
+  assert.equal(client.isAuthenticated, false);
 });
 
 test("request duration uses monotonic milliseconds independently of wall-clock movement", async (context) => {
@@ -189,8 +192,8 @@ test("request duration uses monotonic milliseconds independently of wall-clock m
     wallClock -= 60_000;
     return jsonResponse({ id: "tenant" });
   });
-  const admin = createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const client = createArky({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   let duration;
-  await admin.tenant.update({ id: tenantId, expected_updated_at: knownInstant, name: "Time contract" }, { onSuccess(result) { duration = result.duration_ms; } });
+  await client.space.update({ id: tenantId, expected_updated_at: knownInstant, name: "Time contract" }, { onSuccess(result) { duration = result.duration_ms; } });
   assert.equal(duration, 7.25);
 });

@@ -1,13 +1,13 @@
 import type { RequestOptions, RequestSuccessContext } from "./httpClient";
 import type { ClientCartQuote, ClientCheckoutAcceptance, ClientCheckoutCartInput } from "./cart";
-import type { ClientOrder } from "./order";
+import type { Order } from "./order";
 import { ArkyApiError, type ArkyApiErrorDetails } from "./apiError";
 
 export type CartCheckoutRequest = ClientCheckoutCartInput;
 
 export interface CartCheckoutTransport<Request> {
   post(request: Request, options?: RequestOptions): Promise<ClientCheckoutAcceptance>;
-  getOrder(id: string, options?: RequestOptions): Promise<ClientOrder>;
+  getOrder(id: string, options?: RequestOptions): Promise<Order>;
 }
 
 export interface CartCheckoutSubmission {

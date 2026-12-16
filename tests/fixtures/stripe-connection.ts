@@ -1,5 +1,5 @@
-import type { createAdmin } from "arky-sdk/admin";
 import type {
+  createArky,
   CheckoutPaymentAction,
   CheckStripeSetupParams,
   ConnectStripeTenantProviderParams,
@@ -21,9 +21,9 @@ import type {
   UpdatePaymentOptionParams,
 } from "arky-sdk";
 
-type Admin = ReturnType<typeof createAdmin>;
-type Provider = Admin["tenant"]["provider"];
-type Options = Admin["tenant"]["paymentOption"];
+type Arky = ReturnType<typeof createArky>;
+type Provider = Arky["space"]["provider"];
+type Options = Arky["space"]["paymentOption"];
 type StripeLogin = Extract<TenantProvider["type"], { type: "stripe" }>;
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -35,16 +35,16 @@ type CardConfirmation = Extract<CheckoutPaymentAction, { type: "stripe_card_conf
 export type StripeConnectionContracts = [
   Assert<Missing<Options, "stripe" | "arkyStripe">>,
   Assert<Equal<Parameters<Provider["connectStripe"]>[0], ConnectStripeTenantProviderParams>>,
-  Assert<Equal<ConnectStripeTenantProviderParams, { tenant_id: string; id: string; restricted_key: string; publishable_key: string }>>,
+  Assert<Equal<ConnectStripeTenantProviderParams, { space_id: string; id: string; restricted_key: string; publishable_key: string }>>,
   Assert<Equal<Awaited<ReturnType<Provider["connectStripe"]>>, TenantProvider>>,
   Assert<Equal<StripeLogin["secret_key"], StripeSecretKeyType>>,
   Assert<Equal<StripeSecretKeyType, "standard" | "restricted">>,
   Assert<Equal<Parameters<Provider["saveStripeWebhookSecret"]>[0], SaveStripeWebhookSecretParams>>,
-  Assert<Equal<SaveStripeWebhookSecretParams, { tenant_id: string; id: string; expected_updated_at: EpochMilliseconds; signing_secret: string; previous_secret_expires_at: EpochMilliseconds | null }>>,
+  Assert<Equal<SaveStripeWebhookSecretParams, { space_id: string; id: string; expected_updated_at: EpochMilliseconds; signing_secret: string; previous_secret_expires_at: EpochMilliseconds | null }>>,
   Assert<RequiredField<SaveStripeWebhookSecretParams, "previous_secret_expires_at">>,
   Assert<Equal<Awaited<ReturnType<Provider["saveStripeWebhookSecret"]>>, TenantProvider>>,
   Assert<Equal<Parameters<Provider["checkStripeSetup"]>[0], CheckStripeSetupParams>>,
-  Assert<Equal<CheckStripeSetupParams, { tenant_id: string; id: string }>>,
+  Assert<Equal<CheckStripeSetupParams, { space_id: string; id: string }>>,
   Assert<Equal<Awaited<ReturnType<Provider["checkStripeSetup"]>>, StripeSetup>>,
   Assert<Equal<StripeSetup, { webhook_address: string; events: string[]; webhook_id: string | null; problems: StripeSetupProblem[] }>>,
   Assert<Missing<StripeSetup, "api_version">>,
@@ -80,14 +80,14 @@ export type StripeConnectionContracts = [
 ];
 
 export const connect: ConnectStripeTenantProviderParams = {
-  tenant_id: "4c7a2e95-1d38-4b60-8f9e-0a5d3c7b2e14",
+  space_id: "4c7a2e95-1d38-4b60-8f9e-0a5d3c7b2e14",
   id: "5b8c1e47-3d29-4a6f-9c15-7e0d2f4a8b31",
   restricted_key: "rk_test",
   publishable_key: "pk_test",
 };
 
 export const option: CreateCardPaymentOptionParams = {
-  tenant_id: "4c7a2e95-1d38-4b60-8f9e-0a5d3c7b2e14",
+  space_id: "4c7a2e95-1d38-4b60-8f9e-0a5d3c7b2e14",
   provider_id: "5b8c1e47-3d29-4a6f-9c15-7e0d2f4a8b31",
   id: "2e9d4b17-6a35-4c80-b1f2-8d7e3a5c9f04",
   key: "stripe",

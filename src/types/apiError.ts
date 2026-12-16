@@ -63,6 +63,10 @@ export function isArkyApiError(value: unknown): value is ArkyApiError {
   return value instanceof ArkyApiError;
 }
 
+export function isIndexCursorConflict(error: unknown): boolean {
+  return isArkyApiError(error) && error.statusCode === 409;
+}
+
 export type ArkyNetworkErrorCode = "network" | "aborted" | "unreadable_answer";
 
 const networkErrorNames: Record<ArkyNetworkErrorCode, string> = {

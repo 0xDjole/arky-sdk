@@ -1,5 +1,5 @@
-import type { createAdmin } from "arky-sdk/admin";
 import type {
+  createArky,
   BusinessDays,
   TaxCalculation,
   CreateShippingMethodParams,
@@ -30,7 +30,7 @@ type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
-type Api = ReturnType<typeof createAdmin>["tenant"];
+type Api = ReturnType<typeof createArky>["space"];
 
 export type ShippingTaxContract = [
   Assert<Missing<Api, "taxRule" | "shippingRate" | "marketZone" | "marketSalesChannel">>,
@@ -54,13 +54,13 @@ export type ShippingTaxContract = [
   Assert<Equal<ShippingMethod["document_item"], DocumentItem>>,
   Assert<RequiredField<CreateShippingMethodParams, "document_item">>,
   Assert<Equal<UpdateShippingMethodParams["document_item"], DocumentItem | undefined>>,
-  Assert<Equal<keyof Zone, "id" | "tenant_id" | "market_id" | "key" | "areas" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof Zone, "id" | "space_id" | "market_id" | "key" | "areas" | "created_at" | "updated_at">>,
   Assert<Equal<CreateZoneParams["areas"], ZoneArea[]>>,
   Assert<Equal<ZoneArea["type"], "country" | "state" | "postal_code" | "postal_code_prefix">>,
-  Assert<Equal<Parameters<Api["zone"]["find"]>[0], FindZonesParams>>,
-  Assert<Equal<Parameters<Api["shippingMethod"]["find"]>[0], FindShippingMethodsParams>>,
-  Assert<Equal<Parameters<Api["shippingProfile"]["find"]>[0], FindShippingProfilesParams>>,
-  Assert<Equal<Parameters<Api["taxCategory"]["find"]>[0], FindTaxCategoriesParams>>,
+  Assert<Missing<Api["zone"], "query">>,
+  Assert<Missing<Api["shippingMethod"], "query">>,
+  Assert<Missing<Api["shippingProfile"], "query">>,
+  Assert<Missing<Api["taxCategory"], "query">>,
   Assert<Equal<Parameters<Api["shippingMethod"]["getByKey"]>[0], TenantRecordByKeyParams>>,
   Assert<Equal<Awaited<ReturnType<Api["zone"]["delete"]>>, DeletedResponse>>,
   Assert<Equal<Awaited<ReturnType<Api["shippingMethod"]["delete"]>>, DeletedResponse>>,

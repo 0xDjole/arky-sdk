@@ -127,7 +127,7 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
     const marketId = context.marketId();
     const language = locale.get() || undefined;
     return {
-      tenant_id: tenantId,
+      space_id: tenantId,
       sales_channel_id: salesChannelId,
       ...(marketId !== undefined ? { market_id: marketId } : {}),
       ...(scope.tier !== undefined ? { tier: scope.tier } : {}),
@@ -267,7 +267,7 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
   }
 
   async function readAvailability(params: GetClientAvailabilityParams): Promise<AvailabilityResponse> {
-    const response = await client.commerce.bookingService.getAvailability(params);
+    const response = await client.commerce.catalog.getBookingServiceAvailability(params);
     if (response.from !== params.from || response.to !== params.to) {
       throw new ArkyError("answer_mismatch", "Availability came back for another time range");
     }
@@ -330,7 +330,7 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
     const loaded: ClientBookingOffering[] = [];
     for (let index = 0; index < uniqueIds.length; index += offeringsPerRead) {
       const chunk = uniqueIds.slice(index, index + offeringsPerRead);
-      const page = await client.commerce.bookingOffering.findByIds({
+      const page = await client.commerce.catalog.findBookingOfferingsByIds({
         ...catalogContext(),
         ids: chunk,
         include_price: true,
@@ -387,7 +387,7 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
       try {
         await context.ensureMarketId();
         if (selection !== selectionRevision) return state.get();
-        const service = await client.commerce.bookingService.get({ ...catalogContext(), id: params.booking_service_id });
+        const service = await client.commerce.catalog.getBookingService({ ...catalogContext(), id: params.booking_service_id });
         if (service.id !== params.booking_service_id) throw new ArkyError("answer_mismatch", "The booking service read answered another service");
         const cartOfferingIds = [...new Set(cart.booking_items.get().map((item) => item.booking_offering_id))];
         const cartChoices = await readChoicesForIds(service.id, cartOfferingIds);

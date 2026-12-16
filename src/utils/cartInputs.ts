@@ -8,7 +8,6 @@ import type {
   CartProductLineItemInput,
   CartSubscriptionLineItemInput,
   ClientUpdateCartParams,
-  FindClientCartOffersParams,
 } from "../types/cart";
 import type { BookingLineSession } from "../types/order";
 import type { PriceRef } from "../types/price";
@@ -78,24 +77,6 @@ export function cartTokenOptions(options?: RequestOptions, token?: string | null
   return {
     ...caller,
     headers: { ...headers, ...(token ? { "X-Arky-Cart-Token": token } : {}) },
-  };
-}
-
-export function cartOffersQuery(input: FindClientCartOffersParams): Omit<FindClientCartOffersParams, "tenant_id"> {
-  const party =
-    "company_id" in input && !("company_location_id" in input)
-      ? { company_id: requireId(input.company_id, "company") }
-      : "company_location_id" in input && !("company_id" in input)
-        ? { company_location_id: requireId(input.company_location_id, "company location") }
-        : null;
-  if (!party) throw new TypeError("Cart offers are listed for one company or one company location");
-  if (input.limit !== undefined && (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 100)) {
-    throw new TypeError("The cart offer page size must be an integer from 1 to 100");
-  }
-  return {
-    ...party,
-    ...(input.limit !== undefined ? { limit: input.limit } : {}),
-    ...(input.cursor !== undefined && input.cursor !== null ? { cursor: input.cursor } : {}),
   };
 }
 
@@ -171,8 +152,8 @@ export function clientCartLineItems(items: readonly CartLineItemInput[]): CartLi
 }
 
 export function clientCartUpdateBody(
-  input: Omit<ClientUpdateCartParams, "tenant_id">,
-): Omit<ClientUpdateCartParams, "tenant_id" | "id" | "token"> {
+  input: Omit<ClientUpdateCartParams, "space_id">,
+): Omit<ClientUpdateCartParams, "space_id" | "id" | "token"> {
   return {
     expected_updated_at: input.expected_updated_at,
     ...(input.buyer !== undefined ? { buyer: input.buyer } : {}),

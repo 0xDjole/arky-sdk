@@ -1,14 +1,10 @@
-import type { createAdmin } from "arky-sdk/admin";
+import type { createArky } from "arky-sdk";
 import {
   isSimulatedPayment,
   mountCheckoutAction,
   mountPaymentMethodSetup,
   simulatePayment,
 } from "arky-sdk";
-import {
-  isSimulatedPayment as storefrontIsSimulatedPayment,
-  simulatePayment as storefrontSimulatePayment,
-} from "arky-sdk/client";
 import type {
   Identity,
   CheckoutPaymentAction,
@@ -74,12 +70,12 @@ import type {
   SimulatorResendOperation,
   SimulatorStripeOperation,
   StartSimulatedCallParams,
-  Tenant,
+  Space,
   TenantIdentityAccessWithTenant,
   TenantProvider,
   TenantParentLogin,
   TenantParentLoginType,
-  TenantType,
+  SpaceType,
   CreateTenantType,
   ClientPaymentMethodSetupStart,
   ClientPaymentOption,
@@ -87,28 +83,29 @@ import type {
   StripeConnection,
   StripeEmbeddedCheckoutAction,
   StripeCardConfirmationAction,
+  PaymentSimulation,
+  SimulatePaymentParams,
 } from "arky-sdk";
-import type { PaymentSimulation, SimulatePaymentParams } from "arky-sdk/client";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
-type Admin = ReturnType<typeof createAdmin>;
-type PaymentOptions = Admin["tenant"]["paymentOption"];
-type Providers = Admin["tenant"]["provider"];
-type Simulator = Admin["tenant"]["simulator"];
+type Arky = ReturnType<typeof createArky>;
+type PaymentOptions = Arky["space"]["paymentOption"];
+type Providers = Arky["space"]["provider"];
+type Simulator = Arky["space"]["simulator"];
 type StripeAction = Extract<CheckoutPaymentAction, { type: "stripe_embedded_checkout" }>;
 type SimulatorMount = Extract<EmbeddedCheckoutMount, { type: "simulator" }>;
 
 export type TestTenantContracts = [
-  Assert<Equal<TenantType["type"], "isolated_network" | "shared_network" | "standard" | "standard_test">>,
-  Assert<Equal<Extract<TenantType, { type: "standard_test" }>["standard_tenant_id"], string>>,
-  Assert<Equal<Tenant["type"], TenantType>>,
+  Assert<Equal<SpaceType["type"], "isolated_network" | "shared_network" | "hybrid_network" | "standard" | "standard_test">>,
+  Assert<Equal<Extract<SpaceType, { type: "standard_test" }>["standard_tenant_id"], string>>,
+  Assert<Equal<Space["type"], SpaceType>>,
   Assert<Equal<CreateTenantParams["type"], CreateTenantType>>,
   Assert<RequiredField<CreateTenantParams, "type">>,
   Assert<Missing<Identity, "test_tenants">>,
-  Assert<Equal<TenantIdentityAccessWithTenant["tenant_type"], TenantType>>,
+  Assert<Equal<TenantIdentityAccessWithTenant["tenant_type"], SpaceType>>,
 
   Assert<Equal<PaymentRunsOn, { type: "provider" } | { type: "simulator"; api_url: string }>>,
   Assert<Equal<StripeAction["runs_on"], PaymentRunsOn>>,
@@ -117,8 +114,6 @@ export type TestTenantContracts = [
   Assert<Equal<PaymentMethodSetupStart["runs_on"], PaymentRunsOn>>,
   Assert<Equal<Parameters<typeof isSimulatedPayment>[0], CheckoutPaymentAction | ClientPaymentMethodSetupStart>>,
   Assert<Equal<ReturnType<typeof isSimulatedPayment>, boolean>>,
-  Assert<Equal<typeof isSimulatedPayment, typeof storefrontIsSimulatedPayment>>,
-  Assert<Equal<typeof simulatePayment, typeof storefrontSimulatePayment>>,
 
   Assert<Equal<PaymentSimulation["type"], "stripe_checkout" | "stripe_payment_intent" | "monri" | "card_setup">>,
   Assert<Equal<Extract<PaymentSimulation, { type: "stripe_checkout" }>["action"], StripeEmbeddedCheckoutAction>>,
@@ -146,13 +141,13 @@ export type TestTenantContracts = [
   Assert<Missing<PaymentOptions, "arkyStripe" | "arkyMonri">>,
   Assert<Equal<Parameters<Providers["connectArkyStripe"]>[0], ConnectArkyStripeTenantProviderParams>>,
   Assert<Equal<Parameters<Providers["connectArkyMonri"]>[0], ConnectArkyMonriTenantProviderParams>>,
-  Assert<Equal<ConnectArkyStripeTenantProviderParams, { tenant_id: string; id: string }>>,
-  Assert<Equal<ConnectArkyMonriTenantProviderParams, { tenant_id: string; id: string }>>,
+  Assert<Equal<ConnectArkyStripeTenantProviderParams, { space_id: string; id: string }>>,
+  Assert<Equal<ConnectArkyMonriTenantProviderParams, { space_id: string; id: string }>>,
   Assert<Equal<Awaited<ReturnType<Providers["connectArkyStripe"]>>, TenantProvider>>,
   Assert<Equal<Awaited<ReturnType<Providers["connectArkyMonri"]>>, TenantProvider>>,
   Assert<Equal<Parameters<PaymentOptions["createArkyStripe"]>[0], CreateCardPaymentOptionParams>>,
   Assert<Equal<Parameters<PaymentOptions["createArkyMonri"]>[0], CreateCardPaymentOptionParams>>,
-  Assert<Equal<keyof CreateCardPaymentOptionParams, "tenant_id" | "provider_id" | "id" | "key" | "fields" | "status" | "saved_card_terms">>,
+  Assert<Equal<keyof CreateCardPaymentOptionParams, "space_id" | "provider_id" | "id" | "key" | "fields" | "status" | "saved_card_terms">>,
   Assert<Equal<CreateCardPaymentOptionParams["saved_card_terms"], LocalizedMarkdown>>,
   Assert<Equal<Awaited<ReturnType<PaymentOptions["createArkyStripe"]>>, PaymentOption>>,
   Assert<Equal<Awaited<ReturnType<PaymentOptions["createArkyMonri"]>>, PaymentOption>>,
@@ -160,7 +155,7 @@ export type TestTenantContracts = [
   Assert<Equal<Extract<TenantProvider["type"], { type: "arky_resend" }>, { type: "arky_resend"; email: string | null }>>,
   Assert<Equal<Extract<TenantProvider["type"], { type: "resend" }>["webhook_id"], string>>,
   Assert<Equal<Parameters<Providers["connectArkyResend"]>[0], ConnectArkyResendTenantProviderParams>>,
-  Assert<Equal<ConnectArkyResendTenantProviderParams, { tenant_id: string; id: string; domains: string[] }>>,
+  Assert<Equal<ConnectArkyResendTenantProviderParams, { space_id: string; id: string; domains: string[] }>>,
   Assert<Equal<Awaited<ReturnType<Providers["connectArkyResend"]>>, TenantProvider>>,
 
   Assert<Equal<Extract<TenantProvider["type"], { type: "arky_twilio" }>, { type: "arky_twilio"; account_sid: string }>>,
@@ -172,46 +167,46 @@ export type TestTenantContracts = [
   Assert<Equal<Extract<ElevenLabsSetup, { type: "ready" }>, { type: "ready"; agent_id: string; at: EpochMilliseconds }>>,
   Assert<Equal<Extract<ArkyElevenLabsSetup, { type: "ready" }>, { type: "ready"; agent_id: string; at: EpochMilliseconds }>>,
   Assert<Equal<Parameters<Providers["connectArkyTwilio"]>[0], ConnectArkyTwilioTenantProviderParams>>,
-  Assert<Equal<ConnectArkyTwilioTenantProviderParams, { tenant_id: string; id: string }>>,
+  Assert<Equal<ConnectArkyTwilioTenantProviderParams, { space_id: string; id: string }>>,
   Assert<Equal<Parameters<Providers["connectElevenLabs"]>[0], ConnectElevenLabsTenantProviderParams>>,
-  Assert<Equal<ConnectElevenLabsTenantProviderParams, { tenant_id: string; id: string; api_key: string; region: ElevenLabsRegion }>>,
+  Assert<Equal<ConnectElevenLabsTenantProviderParams, { space_id: string; id: string; api_key: string; region: ElevenLabsRegion }>>,
   Assert<Equal<Parameters<Providers["connectArkyElevenLabs"]>[0], ConnectArkyElevenLabsTenantProviderParams>>,
-  Assert<Equal<ConnectArkyElevenLabsTenantProviderParams, { tenant_id: string; id: string }>>,
+  Assert<Equal<ConnectArkyElevenLabsTenantProviderParams, { space_id: string; id: string }>>,
   Assert<Equal<Parameters<Providers["setUpElevenLabsAgain"]>[0], SetUpTenantElevenLabsAgainParams>>,
-  Assert<Equal<SetUpTenantElevenLabsAgainParams, { tenant_id: string; id: string; expected_updated_at: EpochMilliseconds }>>,
+  Assert<Equal<SetUpTenantElevenLabsAgainParams, { space_id: string; id: string; expected_updated_at: EpochMilliseconds }>>,
   Assert<Equal<Extract<TenantProvider["type"], { type: "anthropic" | "arky_anthropic" }>, { type: "anthropic" } | { type: "arky_anthropic" }>>,
   Assert<Equal<Parameters<Providers["connectAnthropic"]>[0], ConnectAnthropicTenantProviderParams>>,
-  Assert<Equal<ConnectAnthropicTenantProviderParams, { tenant_id: string; id: string; api_key: string }>>,
+  Assert<Equal<ConnectAnthropicTenantProviderParams, { space_id: string; id: string; api_key: string }>>,
   Assert<Equal<Parameters<Providers["connectArkyAnthropic"]>[0], ConnectArkyAnthropicTenantProviderParams>>,
-  Assert<Equal<ConnectArkyAnthropicTenantProviderParams, { tenant_id: string; id: string }>>,
+  Assert<Equal<ConnectArkyAnthropicTenantProviderParams, { space_id: string; id: string }>>,
   Assert<Equal<Parameters<Providers["replaceAnthropicKey"]>[0], ReplaceAnthropicKeyParams>>,
-  Assert<Equal<ReplaceAnthropicKeyParams, { tenant_id: string; id: string; expected_updated_at: EpochMilliseconds; api_key: string }>>,
+  Assert<Equal<ReplaceAnthropicKeyParams, { space_id: string; id: string; expected_updated_at: EpochMilliseconds; api_key: string }>>,
   Assert<Equal<Awaited<ReturnType<Providers["replaceAnthropicKey"]>>, TenantProvider>>,
   Assert<Equal<Extract<TenantProvider["type"], { type: "deepseek" | "arky_deepseek" }>, { type: "deepseek" } | { type: "arky_deepseek" }>>,
   Assert<Equal<Parameters<Providers["connectDeepSeek"]>[0], ConnectDeepSeekTenantProviderParams>>,
-  Assert<Equal<ConnectDeepSeekTenantProviderParams, { tenant_id: string; id: string; api_key: string }>>,
+  Assert<Equal<ConnectDeepSeekTenantProviderParams, { space_id: string; id: string; api_key: string }>>,
   Assert<Equal<Parameters<Providers["connectArkyDeepSeek"]>[0], ConnectArkyDeepSeekTenantProviderParams>>,
-  Assert<Equal<ConnectArkyDeepSeekTenantProviderParams, { tenant_id: string; id: string }>>,
+  Assert<Equal<ConnectArkyDeepSeekTenantProviderParams, { space_id: string; id: string }>>,
   Assert<Equal<Parameters<Providers["replaceDeepSeekKey"]>[0], ReplaceDeepSeekKeyParams>>,
-  Assert<Equal<ReplaceDeepSeekKeyParams, { tenant_id: string; id: string; expected_updated_at: EpochMilliseconds; api_key: string }>>,
+  Assert<Equal<ReplaceDeepSeekKeyParams, { space_id: string; id: string; expected_updated_at: EpochMilliseconds; api_key: string }>>,
   Assert<Equal<Awaited<ReturnType<Providers["replaceDeepSeekKey"]>>, TenantProvider>>,
   Assert<Equal<Awaited<ReturnType<Providers["connectArkyTwilio"]>>, TenantProvider>>,
-  Assert<Equal<TenantParentLoginType, "resend" | "twilio" | "whats_app" | "viber" | "instagram" | "eleven_labs" | "anthropic" | "deepseek" | "open_ai" | "turnstile" | "push">>,
+  Assert<Equal<TenantParentLoginType, "resend" | "twilio" | "whats_app" | "viber" | "instagram" | "eleven_labs" | "anthropic" | "deepseek" | "open_ai" | "cerebras" | "turnstile" | "push">>,
   Assert<Equal<Extract<TenantProvider["type"], { type: "viber" | "arky_viber" }>, { type: "viber"; sender: string } | { type: "arky_viber" }>>,
   Assert<Equal<Extract<TenantProvider["type"], { type: "whats_app" }>, { type: "whats_app"; phone_number_id: string; callback_url: string; verify_token: string }>>,
   Assert<Equal<Parameters<Providers["connectViber"]>[0], ConnectViberTenantProviderParams>>,
-  Assert<Equal<ConnectViberTenantProviderParams, { tenant_id: string; id: string; sender: string; api_key: string; webhook_secret: string }>>,
+  Assert<Equal<ConnectViberTenantProviderParams, { space_id: string; id: string; sender: string; api_key: string; webhook_secret: string }>>,
   Assert<Equal<Parameters<Providers["connectArkyViber"]>[0], ConnectArkyViberTenantProviderParams>>,
-  Assert<Equal<ConnectArkyViberTenantProviderParams, { tenant_id: string; id: string }>>,
+  Assert<Equal<ConnectArkyViberTenantProviderParams, { space_id: string; id: string }>>,
   Assert<Equal<Awaited<ReturnType<Providers["connectViber"]>>, TenantProvider>>,
   Assert<Equal<Awaited<ReturnType<Providers["connectArkyViber"]>>, TenantProvider>>,
   Assert<Equal<Extract<TenantProvider["type"], { type: "turnstile" | "arky_turnstile" }>, { type: "turnstile"; site_key: string } | { type: "arky_turnstile"; site_key: string }>>,
   Assert<Equal<Parameters<Providers["connectTurnstile"]>[0], ConnectTurnstileTenantProviderParams>>,
-  Assert<Equal<ConnectTurnstileTenantProviderParams, { tenant_id: string; id: string; site_key: string; secret_key: string }>>,
+  Assert<Equal<ConnectTurnstileTenantProviderParams, { space_id: string; id: string; site_key: string; secret_key: string }>>,
   Assert<Equal<Parameters<Providers["connectArkyTurnstile"]>[0], ConnectArkyTurnstileTenantProviderParams>>,
-  Assert<Equal<ConnectArkyTurnstileTenantProviderParams, { tenant_id: string; id: string }>>,
+  Assert<Equal<ConnectArkyTurnstileTenantProviderParams, { space_id: string; id: string }>>,
   Assert<Equal<Parameters<Providers["replaceTurnstileKey"]>[0], ReplaceTurnstileKeyParams>>,
-  Assert<Equal<ReplaceTurnstileKeyParams, { tenant_id: string; id: string; expected_updated_at: EpochMilliseconds; secret_key: string }>>,
+  Assert<Equal<ReplaceTurnstileKeyParams, { space_id: string; id: string; expected_updated_at: EpochMilliseconds; secret_key: string }>>,
   Assert<Equal<Awaited<ReturnType<Providers["connectTurnstile"]>>, TenantProvider>>,
   Assert<Equal<Awaited<ReturnType<Providers["connectArkyTurnstile"]>>, TenantProvider>>,
   Assert<Equal<Awaited<ReturnType<Providers["replaceTurnstileKey"]>>, TenantProvider>>,
@@ -226,26 +221,26 @@ export type TestTenantContracts = [
   Assert<Equal<keyof Simulator["sms"], "find">>,
   Assert<Equal<keyof Simulator["calls"], "start" | "get" | "setStatus" | "findConversations" | "simulateTurn" | "finishConversation">>,
   Assert<Equal<Parameters<Simulator["calls"]["start"]>[0], StartSimulatedCallParams>>,
-  Assert<Equal<StartSimulatedCallParams, { tenant_id: string; to: string; from: string | null }>>,
+  Assert<Equal<StartSimulatedCallParams, { space_id: string; to: string; from: string | null }>>,
   Assert<Equal<Awaited<ReturnType<Simulator["calls"]["start"]>>, SimulatedCall>>,
   Assert<Equal<SimulatedCall, { id: string; from: string | null; to: string; status: SimulatedCallStatus; audio: SimulatedCallAudio; created_at: EpochMilliseconds }>>,
   Assert<Equal<SimulatedCallAudio, { type: "none" } | { type: "stream"; url: string; parameters: Record<string, string> }>>,
   Assert<Equal<Parameters<Simulator["calls"]["get"]>[0], GetSimulatedCallParams>>,
-  Assert<Equal<GetSimulatedCallParams, { tenant_id: string; call_sid: string }>>,
+  Assert<Equal<GetSimulatedCallParams, { space_id: string; call_sid: string }>>,
   Assert<Equal<Awaited<ReturnType<Simulator["calls"]["get"]>>, SimulatedCall>>,
   Assert<Equal<SimulatedCallStatus, "ringing" | "in-progress" | "completed" | "busy" | "no-answer" | "failed" | "canceled">>,
   Assert<Equal<Parameters<Simulator["calls"]["setStatus"]>[0], SetSimulatedCallStatusParams>>,
-  Assert<Equal<SetSimulatedCallStatusParams, { tenant_id: string; call_sid: string; status: SimulatedCallStatus; duration_seconds: number | null }>>,
+  Assert<Equal<SetSimulatedCallStatusParams, { space_id: string; call_sid: string; status: SimulatedCallStatus; duration_seconds: number | null }>>,
   Assert<Equal<Awaited<ReturnType<Simulator["calls"]["setStatus"]>>, SimulatedCall>>,
   Assert<Equal<Parameters<Simulator["calls"]["findConversations"]>[0], FindSimulatedCallConversationsParams>>,
-  Assert<Equal<keyof FindSimulatedCallConversationsParams, "tenant_id" | "call_id" | "limit" | "cursor">>,
+  Assert<Equal<keyof FindSimulatedCallConversationsParams, "space_id" | "call_id" | "limit" | "cursor">>,
   Assert<Equal<Awaited<ReturnType<Simulator["calls"]["findConversations"]>>, PaginatedResponse<SimulatedCallConversation>>>,
   Assert<Equal<keyof SimulatedCallConversation, "id" | "call_id" | "from" | "to" | "status" | "voice_id" | "max_duration_seconds" | "created_at">>,
   Assert<Equal<SimulatedCallConversation["voice_id"], string | null>>,
   Assert<Equal<SimulatedCallConversation["max_duration_seconds"], number | null>>,
   Assert<Equal<SimulatedCallConversation["status"], "in-progress" | "done" | "deleted">>,
   Assert<Equal<Parameters<Simulator["calls"]["simulateTurn"]>[0], SimulateCallTurnParams>>,
-  Assert<Equal<SimulateCallTurnParams, { tenant_id: string; conversation_id: string; message: string; abort_after_chunks?: number }>>,
+  Assert<Equal<SimulateCallTurnParams, { space_id: string; conversation_id: string; message: string; abort_after_chunks?: number }>>,
   Assert<Equal<SimulatedTranscriptLine, { role: "agent" | "user"; message: string; time_in_call_secs: number }>>,
   Assert<Equal<Awaited<ReturnType<Simulator["calls"]["simulateTurn"]>>, SimulatedCallTurn>>,
   Assert<Equal<SimulatedCallTurn, { text: string; answered: number | null; aborted: boolean }>>,
@@ -254,13 +249,13 @@ export type TestTenantContracts = [
   Assert<Equal<Awaited<ReturnType<Simulator["calls"]["finishConversation"]>>, SimulatedCallConversation>>,
   Assert<Equal<keyof Simulator["payments"], "pay" | "decline" | "expire">>,
   Assert<Equal<Parameters<Simulator["payments"]["pay"]>[0], SimulatorPaymentControlParams>>,
-  Assert<Equal<SimulatorPaymentControlParams, { tenant_id: string; payment_id: string }>>,
+  Assert<Equal<SimulatorPaymentControlParams, { space_id: string; payment_id: string }>>,
   Assert<Equal<Awaited<ReturnType<Simulator["payments"]["pay"]>>, void>>,
   Assert<Equal<Awaited<ReturnType<Simulator["payments"]["decline"]>>, void>>,
   Assert<Equal<Awaited<ReturnType<Simulator["payments"]["expire"]>>, void>>,
   Assert<Equal<keyof Simulator["emails"], "find">>,
   Assert<Equal<Parameters<Simulator["emails"]["find"]>[0], FindSimulatedEmailsParams>>,
-  Assert<Equal<keyof FindSimulatedEmailsParams, "tenant_id" | "to" | "limit" | "cursor">>,
+  Assert<Equal<keyof FindSimulatedEmailsParams, "space_id" | "to" | "limit" | "cursor">>,
   Assert<Equal<Awaited<ReturnType<Simulator["emails"]["find"]>>, PaginatedResponse<SimulatedEmail>>>,
   Assert<Equal<SimulatedEmail["created_at"], EpochMilliseconds>>,
   Assert<Equal<SimulatedEmail["html"], string | null>>,
@@ -313,7 +308,7 @@ export const tenantPaymentSimulation: SimulatePaymentParams = {
 };
 
 export const planned: CreateSimulatorPlannedOutcomeParams = {
-  tenant_id: "tenant",
+  space_id: "tenant",
   id: "plan",
   provider: "monri",
   operation: "charge_saved_card",
@@ -322,7 +317,7 @@ export const planned: CreateSimulatorPlannedOutcomeParams = {
 };
 
 export const delayed: CreateSimulatorPlannedOutcomeParams = {
-  tenant_id: "tenant",
+  space_id: "tenant",
   id: "plan",
   provider: "stripe",
   operation: "deliver_webhook",
@@ -331,7 +326,7 @@ export const delayed: CreateSimulatorPlannedOutcomeParams = {
 };
 
 export const refused: CreateSimulatorPlannedOutcomeParams = {
-  tenant_id: "tenant",
+  space_id: "tenant",
   id: "plan",
   provider: "resend",
   operation: "send_email",
@@ -340,7 +335,7 @@ export const refused: CreateSimulatorPlannedOutcomeParams = {
 };
 
 export const dailyQuota: CreateSimulatorPlannedOutcomeParams = {
-  tenant_id: "tenant",
+  space_id: "tenant",
   id: "plan",
   provider: "resend",
   operation: "send_email",
@@ -349,7 +344,7 @@ export const dailyQuota: CreateSimulatorPlannedOutcomeParams = {
 };
 
 export const monthlyQuota: CreateSimulatorPlannedOutcomeParams = {
-  tenant_id: "tenant",
+  space_id: "tenant",
   id: "plan",
   provider: "resend",
   operation: "send_email",

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAdmin } from "../dist/admin.js";
-import { createClient } from "../dist/client.js";
+import { createArky } from "../dist/index.js";
 import { apiUrl as storefrontApiUrl, factoryOrderToken, fixedIdFactories, recordFetch, storefrontIdentity, visitorStorage, visitorToken } from "./helpers/arky-fixtures.mjs";
 
 const tenantId = "74f46c74-7776-47f4-a249-a57b80af62bb";
@@ -47,11 +46,11 @@ const companyTax = { type: "standard", registrations: [{ country: "BA", region: 
 const rate = { numerator: 17, denominator: 100 };
 
 function admin() {
-  return createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createArky({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 function unissued(id = invoiceId) {
-  return { id, tenant_id: tenantId, order_id: orderId, type: { type: "unissued_invoice", reason: "blocked" }, fiscal_receipts: [], created_at: 1, updated_at: 2 };
+  return { id, space_id: tenantId, order_id: orderId, type: { type: "unissued_invoice", reason: "blocked" }, fiscal_receipts: [], created_at: 1, updated_at: 2 };
 }
 
 function invoiceDocument(sequence, text) {
@@ -89,7 +88,7 @@ function invoiceDocument(sequence, text) {
 function issued() {
   return {
     id: invoiceId,
-    tenant_id: tenantId,
+    space_id: tenantId,
     order_id: orderId,
     type: {
       type: "invoice",
@@ -110,9 +109,9 @@ function issued() {
 test("invoices are listed for an order or the whole tenant and read with their frozen document and receipt numbers", async (context) => {
   const calls = recordFetch(context, (call) => (call.path.endsWith("/invoices") ? { items: [issued(), unissued(newInvoiceId)], cursor: null } : issued()));
   const api = admin().commerce.order.invoice;
-  assert.deepEqual(await api.find({ tenant_id: tenantId, order_id: orderId }), { items: [issued(), unissued(newInvoiceId)], cursor: null });
-  await api.find({ tenant_id: tenantId, limit: 50, cursor });
-  const read = await api.get({ tenant_id: tenantId, invoice_id: invoiceId });
+  assert.deepEqual(await api.find({ space_id: tenantId, order_id: orderId }), { items: [issued(), unissued(newInvoiceId)], cursor: null });
+  await api.find({ space_id: tenantId, limit: 50, cursor });
+  const read = await api.get({ space_id: tenantId, invoice_id: invoiceId });
   assert.deepEqual(read, issued());
   assert.equal(read.type.document.totals.gross, 11700);
   assert.deepEqual(read.fiscal_receipts.map((receipt) => receipt.number.type), ["issued", "pending"]);
@@ -143,7 +142,7 @@ test("an Order is issued to the order's buyer or a buyer staff name, with a memo
   ];
   const memo = { type: "text", text: "Plaćanje u roku 14 dana" };
   for (const [index, buyer] of buyers.entries()) {
-    assert.deepEqual(await api.issue({ tenant_id: tenantId, order_id: orderId, buyer, memo: index === 0 ? memo : { type: "none" } }), issued());
+    assert.deepEqual(await api.issue({ space_id: tenantId, order_id: orderId, buyer, memo: index === 0 ? memo : { type: "none" } }), issued());
   }
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), buyers.map((buyer, index) => [
     "POST",
@@ -179,7 +178,7 @@ test("a reissue reverses the invoice and issues a new one under two app-picked i
   const calls = recordFetch(context, () => answer);
   const api = admin().commerce.order.invoice;
   const request = {
-    tenant_id: tenantId,
+    space_id: tenantId,
     invoice_id: invoiceId,
     expected_updated_at: 5,
     reversal_id: reversalId,
@@ -224,7 +223,7 @@ test("a credit note's answer carries its own frozen document, the invoice it cor
     },
   };
   const calls = recordFetch(context, () => creditNote);
-  assert.deepEqual(await admin().commerce.order.invoice.get({ tenant_id: tenantId, invoice_id: creditNoteId }), creditNote);
+  assert.deepEqual(await admin().commerce.order.invoice.get({ space_id: tenantId, invoice_id: creditNoteId }), creditNote);
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [["GET", `/v1/tenants/${tenantId}/invoices/${creditNoteId}`]]);
 });
 
@@ -232,12 +231,12 @@ test("an outside invoice number is attached with a link or as paper and detached
   const calls = recordFetch(context, (call) => (call.method === "DELETE" ? { deleted: true } : unissued()));
   const api = admin().commerce.order.invoice;
   const link = { type: "link", url: "https://accounting.example.test/r-2026-17" };
-  await api.attachOutside({ tenant_id: tenantId, order_id: orderId, number: "R-2026-17", document: link });
-  await api.attachOutside({ tenant_id: tenantId, order_id: orderId, number: "R-2026-18", document: { type: "paper" } });
-  await api.detachOutside({ tenant_id: tenantId, invoice_id: invoiceId, expected_updated_at: 8 });
-  await api.createOutsideCreditNote({ tenant_id: tenantId, invoice_id: invoiceId, id: creditNoteId, order_reduction_id: creditId, number: "CN-2026-3", document: { type: "link", url: "https://accounting.example.test/cn-2026-3" } });
-  await api.createOutsideCreditNote({ tenant_id: tenantId, invoice_id: invoiceId, id: creditNoteId, order_reduction_id: creditId, number: "CN-2026-4", document: { type: "paper" } });
-  assert.deepEqual(await api.deleteOutsideCreditNote({ tenant_id: tenantId, invoice_id: creditNoteId, expected_updated_at: 9 }), { deleted: true });
+  await api.attachOutside({ space_id: tenantId, order_id: orderId, number: "R-2026-17", document: link });
+  await api.attachOutside({ space_id: tenantId, order_id: orderId, number: "R-2026-18", document: { type: "paper" } });
+  await api.detachOutside({ space_id: tenantId, invoice_id: invoiceId, expected_updated_at: 8 });
+  await api.createOutsideCreditNote({ space_id: tenantId, invoice_id: invoiceId, id: creditNoteId, order_reduction_id: creditId, number: "CN-2026-3", document: { type: "link", url: "https://accounting.example.test/cn-2026-3" } });
+  await api.createOutsideCreditNote({ space_id: tenantId, invoice_id: invoiceId, id: creditNoteId, order_reduction_id: creditId, number: "CN-2026-4", document: { type: "paper" } });
+  assert.deepEqual(await api.deleteOutsideCreditNote({ space_id: tenantId, invoice_id: creditNoteId, expected_updated_at: 9 }), { deleted: true });
   const base = `/v1/tenants/${tenantId}/invoices`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `${base}/outside`, {}, { order_id: orderId, number: "R-2026-17", document: link }],
@@ -249,7 +248,7 @@ test("an outside invoice number is attached with a link or as paper and detached
   ]);
   for (const call of calls) assert.equal("url" in (call.body ?? {}), false, "an outside document's link travels inside its document");
   await assert.rejects(
-    async () => api.createOutsideCreditNote({ tenant_id: tenantId, invoice_id: invoiceId, id: "cn-1", order_reduction_id: creditId, number: "CN-1", document: { type: "paper" } }),
+    async () => api.createOutsideCreditNote({ space_id: tenantId, invoice_id: invoiceId, id: "cn-1", order_reduction_id: creditId, number: "CN-1", document: { type: "paper" } }),
     { name: "TypeError", message: "The credit note id must be a canonical UUID v4 picked by the app" },
   );
   assert.equal(calls.length, 6);
@@ -277,16 +276,16 @@ test("the tenant's seller with its payment reference format and invoice footer i
   const tax = { type: "vat_registered", tax_id: "4200000000000", vat_id: "200000000000" };
   const bank_account = { type: "account", bank: "Raiffeisen Bank", account: "1610000000000000", reference: { type: "model97" } };
   const invoice_footer = { type: "text", text: "Hvala na povjerenju" };
-  const seller = { tenant_id: tenantId, name: "Klinika d.o.o.", address: sellerAddress, tax, bank_account, invoice_footer, updated_at: 1 };
+  const seller = { space_id: tenantId, name: "Klinika d.o.o.", address: sellerAddress, tax, bank_account, invoice_footer, updated_at: 1 };
   const calls = recordFetch(context, (call) => (call.method === "DELETE" ? { deleted: true } : seller));
-  const api = admin().tenant.seller;
+  const api = admin().space.seller;
   const typedAddress = { country: "BA", street1: "Titova 1", city: "Sarajevo", phone: "+38761222333" };
-  assert.deepEqual(await api.get({ tenant_id: tenantId }), seller);
-  await api.create({ tenant_id: tenantId, expected_updated_at: 1, name: "Klinika d.o.o.", address: typedAddress, tax, bank_account, invoice_footer });
-  await api.update({ tenant_id: tenantId, expected_updated_at: 1, name: "Klinika d.o.o.", address: sellerAddress, tax: { type: "not_vat_registered", tax_id: "4200000000000" }, bank_account: { type: "account", bank: "UniCredit", account: "3380000000000000", reference: { type: "creditor" } }, invoice_footer: { type: "none" } });
-  await api.update({ tenant_id: tenantId, expected_updated_at: 2, name: "Klinika d.o.o.", address: sellerAddress, tax, bank_account: { type: "account", bank: "UniCredit", account: "3380000000000000", reference: { type: "plain" } }, invoice_footer });
-  await api.update({ tenant_id: tenantId, expected_updated_at: 3, name: "Klinika d.o.o.", address: sellerAddress, tax, bank_account: { type: "none" }, invoice_footer });
-  assert.deepEqual(await api.delete({ tenant_id: tenantId, expected_updated_at: 4 }), { deleted: true });
+  assert.deepEqual(await api.get({ space_id: tenantId }), seller);
+  await api.create({ space_id: tenantId, expected_updated_at: 1, name: "Klinika d.o.o.", address: typedAddress, tax, bank_account, invoice_footer });
+  await api.update({ space_id: tenantId, expected_updated_at: 1, name: "Klinika d.o.o.", address: sellerAddress, tax: { type: "not_vat_registered", tax_id: "4200000000000" }, bank_account: { type: "account", bank: "UniCredit", account: "3380000000000000", reference: { type: "creditor" } }, invoice_footer: { type: "none" } });
+  await api.update({ space_id: tenantId, expected_updated_at: 2, name: "Klinika d.o.o.", address: sellerAddress, tax, bank_account: { type: "account", bank: "UniCredit", account: "3380000000000000", reference: { type: "plain" } }, invoice_footer });
+  await api.update({ space_id: tenantId, expected_updated_at: 3, name: "Klinika d.o.o.", address: sellerAddress, tax, bank_account: { type: "none" }, invoice_footer });
+  assert.deepEqual(await api.delete({ space_id: tenantId, expected_updated_at: 4 }), { deleted: true });
   const path = `/v1/tenants/${tenantId}/seller`;
   assert.deepEqual(calls.map(({ method, path: called, query, body }) => [method, called, query, body]), [
     ["GET", path, {}, null],
@@ -296,7 +295,7 @@ test("the tenant's seller with its payment reference format and invoice footer i
     ["PUT", path, {}, { expected_updated_at: 3, name: "Klinika d.o.o.", address: sellerAddress, tax, bank_account: { type: "none" }, invoice_footer }],
     ["DELETE", path, { expected_updated_at: "4" }, null],
   ]);
-  await assert.rejects(async () => api.get({ tenant_id: "tenant" }), TypeError);
+  await assert.rejects(async () => api.get({ space_id: "tenant" }), TypeError);
   assert.equal(calls.length, 6);
 });
 
@@ -304,10 +303,10 @@ test("a tenant's invoicing is set with the version it read and answers the tenan
   const invoicing = { type: "arky" };
   const tenant = { id: tenantId, name: "Klinika", invoicing, updated_at: 3 };
   const calls = recordFetch(context, () => tenant);
-  const api = admin().tenant.invoicing;
-  assert.deepEqual(await api.set({ tenant_id: tenantId, expected_updated_at: 2, invoicing }), tenant);
-  await api.set({ tenant_id: tenantId, expected_updated_at: 3, invoicing: { type: "outside" } });
-  await api.set({ tenant_id: tenantId, expected_updated_at: 4, invoicing: { type: "none" } });
+  const api = admin().space.invoicing;
+  assert.deepEqual(await api.set({ space_id: tenantId, expected_updated_at: 2, invoicing }), tenant);
+  await api.set({ space_id: tenantId, expected_updated_at: 3, invoicing: { type: "outside" } });
+  await api.set({ space_id: tenantId, expected_updated_at: 4, invoicing: { type: "none" } });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["PUT", `/v1/tenants/${tenantId}/invoicing`, { expected_updated_at: 2, invoicing }],
     ["PUT", `/v1/tenants/${tenantId}/invoicing`, { expected_updated_at: 3, invoicing: { type: "outside" } }],
@@ -318,7 +317,7 @@ test("a tenant's invoicing is set with the version it read and answers the tenan
 test("invoice numbers are listed and numbers held after a restore are confirmed with the next number", async (context) => {
   const numbers = {
     id: counterId,
-    tenant_id: tenantId,
+    space_id: tenantId,
     series: { type: "tenant" },
     year: 2026,
     last_number: 41,
@@ -327,10 +326,10 @@ test("invoice numbers are listed and numbers held after a restore are confirmed 
     updated_at: 1_700_000_000_000,
   };
   const calls = recordFetch(context, (call) => (call.method === "GET" ? { items: [numbers], cursor: "counters" } : { ...numbers, last_number: 41, status: "open", updated_at: 1_700_000_000_001 }));
-  const api = admin().tenant.invoiceNumbers;
-  assert.deepEqual(await api.find({ tenant_id: tenantId, limit: 20 }), { items: [numbers], cursor: "counters" });
-  await api.find({ tenant_id: tenantId, cursor: "counters" });
-  assert.equal((await api.confirm({ tenant_id: tenantId, count_id: counterId, expected_updated_at: numbers.updated_at, next_number: 42 })).status, "open");
+  const api = admin().space.invoiceNumbers;
+  assert.deepEqual(await api.find({ space_id: tenantId, limit: 20 }), { items: [numbers], cursor: "counters" });
+  await api.find({ space_id: tenantId, cursor: "counters" });
+  assert.equal((await api.confirm({ space_id: tenantId, count_id: counterId, expected_updated_at: numbers.updated_at, next_number: 42 })).status, "open");
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", `/v1/tenants/${tenantId}/invoice-counters`, { limit: "20" }, null],
     ["GET", `/v1/tenants/${tenantId}/invoice-counters`, { cursor: "counters" }, null],
@@ -340,13 +339,13 @@ test("invoice numbers are listed and numbers held after a restore are confirmed 
 
 test("a buyer reads one invoice of their order as the full document, on the visitor session and the order's token", async (context) => {
   const calls = recordFetch(context, () => issued());
-  const client = createClient({ ...fixedIdFactories, apiUrl: storefrontApiUrl, sessionStorage: visitorStorage() });
-  const read = await client.commerce.order.getInvoice({ tenant_id: storefrontIdentity.tenantId, order_id: orderId, invoice_id: invoiceId }, { order_token: factoryOrderToken });
+  const client = createArky({ ...fixedIdFactories, apiUrl: storefrontApiUrl, sessionStorage: visitorStorage() });
+  const read = await client.commerce.order.invoice.get({ space_id: storefrontIdentity.spaceId, order_id: orderId, invoice_id: invoiceId }, { order_token: factoryOrderToken });
   assert.deepEqual(read, issued());
   assert.equal("lines" in read, false);
   assert.equal(read.type.document.lines.length, 1);
-  await client.commerce.order.getInvoice({ tenant_id: storefrontIdentity.tenantId, order_id: "order/a", invoice_id: "invoice/b" });
-  const clientBase = `/v1/client/tenants/${storefrontIdentity.tenantId}`;
+  await client.commerce.order.invoice.get({ space_id: storefrontIdentity.spaceId, order_id: "order/a", invoice_id: "invoice/b" });
+  const clientBase = `/v1/tenants/${storefrontIdentity.spaceId}`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["GET", `${clientBase}/orders/${orderId}/invoices/${invoiceId}`, null],
     ["GET", `${clientBase}/orders/order%2Fa/invoices/invoice%2Fb`, null],
@@ -363,11 +362,11 @@ test("unissued invoices page by their required reason and expose the current exp
   const item = { ...unissued(), explanation: { type: "blocked", code: "INVOICE.BUYER_INCOMPLETE", message: "Add a buyer name and address" } };
   const calls = recordFetch(context, () => ({ items: [item], cursor }));
   const api = admin().commerce.order.invoice;
-  assert.deepEqual(await api.findUnissued({ tenant_id: tenantId, reason: "blocked", limit: 25, cursor }), { items: [item], cursor });
+  assert.deepEqual(await api.findUnissued({ space_id: tenantId, reason: "blocked", limit: 25, cursor }), { items: [item], cursor });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [["GET", `/v1/tenants/${tenantId}/invoices/unissued`, { reason: "blocked", limit: "25", cursor }, null]]);
 });
 
 test("detaching an outside number can remove its row when no outside obligation remains", async (context) => {
   recordFetch(context, () => null);
-  assert.equal(await admin().commerce.order.invoice.detachOutside({ tenant_id: tenantId, invoice_id: invoiceId, expected_updated_at: 8 }), null);
+  assert.equal(await admin().commerce.order.invoice.detachOutside({ space_id: tenantId, invoice_id: invoiceId, expected_updated_at: 8 }), null);
 });

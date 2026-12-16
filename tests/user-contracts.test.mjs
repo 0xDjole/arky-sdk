@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createAdmin } from "../dist/admin.js";
-import { createClient } from "../dist/client.js";
+import { createArky } from "../dist/index.js";
 import {
   errorResponse,
   ids,
@@ -21,24 +20,24 @@ const identityId = ids.user;
 const base = `/v1/tenants/${tenantId}/identities/${identityId}`;
 const mePath = "/v1/identities/me";
 const mediaId = "2d7c4e91-5b38-4a06-8f2e-9c1b3d5a7e60";
-const contactsPath = `/v1/client/tenants/${tenantId}/identities/me/contacts`;
+const contactsPath = `/v1/tenants/${tenantId}/identities/me/contacts`;
 const signedInSession = serverSession(identityId, ids.session, { type: "email", email: signedInEmail });
 
 function admin() {
-  return createAdmin({ apiUrl: baseUrl, apiToken: `arky_api_${"t".repeat(43)}` });
+  return createArky({ apiUrl: baseUrl, apiToken: `arky_api_${"t".repeat(43)}` });
 }
 
 function clientFor(sessionStorage) {
-  return createClient({ ...idFactories, apiUrl: baseUrl, sessionStorage });
+  return createArky({ ...idFactories, apiUrl: baseUrl, sessionStorage });
 }
 
-test("the Admin identity list reads the holders of one contact email or number as a page with its cursor", async (context) => {
+test("the Admin identity query reads holders of one contact email or number as a page with its cursor", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
-  await admin().identities.find({ tenant_id: tenantId, contact_email: "ana@example.test", limit: 10, cursor: "next" });
-  await admin().identities.find({ tenant_id: tenantId, contact_number: "+38761222333" });
-  assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
-    ["GET", `/v1/tenants/${tenantId}/identities`, { contact_email: "ana@example.test", limit: "10", cursor: "next" }],
-    ["GET", `/v1/tenants/${tenantId}/identities`, { contact_number: "+38761222333" }],
+  await admin().identities.find({ space_id: tenantId, index: "identities", contact_email: "ana@example.test", limit: 10, cursor: "next" });
+  await admin().identities.find({ space_id: tenantId, index: "identities", contact_number: "+38761222333" });
+  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
+    ["POST", `/v1/tenants/${tenantId}/identities/query`, { index: "identities", contact_email: "ana@example.test", limit: 10, cursor: "next" }],
+    ["POST", `/v1/tenants/${tenantId}/identities/query`, { index: "identities", contact_number: "+38761222333" }],
   ]);
 });
 
@@ -47,12 +46,12 @@ test("Admin identity commands create under the app's id, update and merge by ver
   const identities = admin().identities;
   const addresses = [{ id: ids.picked, type: "saved", address: { name: "Ana", company: null, street1: "Main 1", street2: null, city: "Sarajevo", state: null, postal_code: "71000", country: "BA", phone: null, email: null } }];
   const channels = [{ type: "phone", number: "+38761222333", language: "bs" }, { type: "email", email: "ana@example.test", language: "en" }];
-  await identities.create({ tenant_id: tenantId, id: identityId, channels });
-  await identities.update({ tenant_id: tenantId, id: identityId, expected_updated_at: 2, addresses });
-  await identities.addChannel({ tenant_id: tenantId, identity_id: identityId, expected_updated_at: 3, channel: { type: "phone", number: "+38761222333", language: "bs" } });
-  await identities.removeChannel({ tenant_id: tenantId, identity_id: identityId, expected_updated_at: 5, channel: { type: "phone", number: "+38761222333" } });
-  await identities.erase({ tenant_id: tenantId, id: identityId, expected_updated_at: 6 });
-  await identities.merge({ tenant_id: tenantId, id: identityId, source_identity_id: ids.otherUser, expected_updated_at: 7 });
+  await identities.create({ space_id: tenantId, id: identityId, channels });
+  await identities.update({ space_id: tenantId, id: identityId, expected_updated_at: 2, addresses });
+  await identities.addChannel({ space_id: tenantId, identity_id: identityId, expected_updated_at: 3, channel: { type: "phone", number: "+38761222333", language: "bs" } });
+  await identities.removeChannel({ space_id: tenantId, identity_id: identityId, expected_updated_at: 5, channel: { type: "phone", number: "+38761222333" } });
+  await identities.erase({ space_id: tenantId, id: identityId, expected_updated_at: 6 });
+  await identities.merge({ space_id: tenantId, id: identityId, source_identity_id: ids.otherUser, expected_updated_at: 7 });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${tenantId}/identities`, { id: identityId, channels }],
     ["PATCH", base, { expected_updated_at: 2, addresses }],
@@ -61,8 +60,8 @@ test("Admin identity commands create under the app's id, update and merge by ver
     ["POST", `${base}/erase`, { expected_updated_at: 6 }],
     ["POST", `${base}/merge`, { source_identity_id: ids.otherUser, expected_updated_at: 7 }],
   ]);
-  await assert.rejects(async () => identities.create({ tenant_id: tenantId, id: "ana", channels }), TypeError);
-  await assert.rejects(async () => identities.merge({ tenant_id: tenantId, id: identityId, source_identity_id: "other", expected_updated_at: 7 }), TypeError);
+  await assert.rejects(async () => identities.create({ space_id: tenantId, id: "ana", channels }), TypeError);
+  await assert.rejects(async () => identities.merge({ space_id: tenantId, id: identityId, source_identity_id: "other", expected_updated_at: 7 }), TypeError);
   assert.equal(calls.length, 6);
   for (const removed of ["updateChannel", "addGuardian", "inviteContact", "addContact", "findInvites"]) assert.equal(removed in identities, false, removed);
 });
@@ -78,8 +77,8 @@ test("a signed-in identity proves a new channel and the client keeps the identit
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
   const client = clientFor(signedInStorage());
-  await client.identity.requestChannelCode({ channel: added });
-  const read = await client.identity.verifyChannel({ channel: { type: "email", email: added.email }, code: "123456" });
+  await client.auth.channel.requestCode({ channel: added });
+  const read = await client.auth.channel.verify({ channel: { type: "email", email: added.email }, code: "123456" });
   assert.equal(read.channels.length, 2);
   assert.equal(client.session.identity.channels.length, 2);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
@@ -97,7 +96,7 @@ test("a signed-in identity saves its addresses with its profile", async (context
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
   const client = clientFor(signedInStorage());
-  assert.deepEqual(await client.identity.updateMe({ expected_updated_at: 5, addresses }), me);
+  assert.deepEqual(await client.me.updateMe({ expected_updated_at: 5, addresses }), me);
   assert.deepEqual(client.session.identity, me);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["PATCH", mePath, { expected_updated_at: 5, addresses }],
@@ -110,9 +109,9 @@ test("a signed-in identity reads itself, a Private file of its picks and its own
   const exported = { identity: me, company_identity_access: [], booking_lines: [], records: [], conversations: [], cut: [], exported_at: 1_900_000_000_000 };
   const calls = recordFetch(context, (call) => (call.path === mePath ? me : call.path === `${mePath}/export` ? exported : link));
   const client = clientFor(signedInStorage());
-  assert.deepEqual(await client.identity.getMe(), me);
-  assert.deepEqual(await client.identity.getFile({ media_id: mediaId, variant: "original" }), link);
-  assert.deepEqual(await client.identity.exportMe(), exported);
+  assert.deepEqual(await client.me.getMe(), me);
+  assert.deepEqual(await client.me.getFile({ media_id: mediaId, variant: "original" }), link);
+  assert.deepEqual(await client.me.exportMe(), exported);
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", mePath, {}],
     ["GET", `${mePath}/files/${mediaId}`, { variant: "original" }],
@@ -126,8 +125,8 @@ test("an identity answer that names someone other than the session's identity is
   const client = clientFor(signedInStorage());
   const before = client.session.identity;
   const mismatch = { name: "ArkyError", code: "answer_mismatch", message: "The identity answer does not match its session" };
-  await assert.rejects(client.identity.getMe(), mismatch);
-  await assert.rejects(client.identity.updateMe({ expected_updated_at: 5, addresses: [] }), mismatch);
+  await assert.rejects(client.me.getMe(), mismatch);
+  await assert.rejects(client.me.updateMe({ expected_updated_at: 5, addresses: [] }), mismatch);
   assert.deepEqual(client.session.identity, before);
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
     ["GET", mePath],
@@ -138,10 +137,10 @@ test("an identity answer that names someone other than the session's identity is
 test("a visitor without a sign-in never reads or changes /me: getMe answers null and the rest refuse before sending", async (context) => {
   const calls = recordFetch(context, () => errorResponse(401, "GENERAL.UNAUTHENTICATED", "Signed-in callers only"));
   const client = clientFor(visitorStorage());
-  assert.equal(await client.identity.getMe(), null);
-  await assert.rejects(client.identity.updateMe({ expected_updated_at: 5, addresses: [] }), (error) => error.code === "no_session");
-  await assert.rejects(client.identity.getFile({ media_id: mediaId, variant: "original" }), (error) => error.code === "no_session");
-  await assert.rejects(client.identity.exportMe(), (error) => error.code === "no_session");
+  assert.equal(await client.me.getMe(), null);
+  await assert.rejects(client.me.updateMe({ expected_updated_at: 5, addresses: [] }), (error) => error.code === "no_session");
+  await assert.rejects(client.me.getFile({ media_id: mediaId, variant: "original" }), (error) => error.code === "no_session");
+  await assert.rejects(client.me.exportMe(), (error) => error.code === "no_session");
   assert.equal(client.session.type, "anonymous");
   assert.deepEqual(calls, []);
 });
@@ -155,7 +154,7 @@ test("removing another channel posts it to the shared auth route and the client 
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
   const client = clientFor(signedInStorage());
-  const read = await client.identity.removeChannel({ channel: removed });
+  const read = await client.auth.channel.remove({ channel: removed });
   assert.deepEqual(read.channels, me.channels);
   assert.equal(client.session.type, "signed_in");
   assert.deepEqual(client.session.identity.channels, me.channels);
@@ -168,7 +167,7 @@ test("removing another channel posts it to the shared auth route and the client 
 test("removing the channel the session signed in with ends this browser's session and answers no identity", async (context) => {
   const calls = recordFetch(context, (call) => (call.path === "/v1/auth/channels/remove" ? signedInSession : errorResponse(404, "GENERAL.NOT_FOUND", "Not found")));
   const client = clientFor(signedInStorage());
-  assert.equal(await client.identity.removeChannel({ channel: { type: "email", email: signedInEmail } }), null);
+  assert.equal(await client.auth.channel.remove({ channel: { type: "email", email: signedInEmail } }), null);
   assert.equal(client.session, null);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", "/v1/auth/channels/remove", { channel: { type: "email", email: signedInEmail } }],
@@ -178,20 +177,20 @@ test("removing the channel the session signed in with ends this browser's sessio
 test("removing the last verified channel is refused by Arky and keeps this browser's session", async (context) => {
   const calls = recordFetch(context, () => errorResponse(409, "USER_LOGIN.LAST_LOGIN", "A user keeps at least one login"));
   const client = clientFor(signedInStorage());
-  await assert.rejects(client.identity.removeChannel({ channel: { type: "email", email: signedInEmail } }), (error) => error.code === "USER_LOGIN.LAST_LOGIN");
+  await assert.rejects(client.auth.channel.remove({ channel: { type: "email", email: signedInEmail } }), (error) => error.code === "USER_LOGIN.LAST_LOGIN");
   assert.equal(client.session.type, "signed_in");
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [["POST", "/v1/auth/channels/remove"]]);
 });
 
 test("a visitor cannot change channels, and a signed-in user unsubscribes and resubscribes a channel by its address", async (context) => {
   const calls = recordFetch(context, () => signedInUser(identityId));
-  await assert.rejects(clientFor(visitorStorage()).identity.requestChannelCode({ channel: { type: "email", email: "a@example.test", language: "bs" } }), (error) => error.code === "no_session");
+  await assert.rejects(clientFor(visitorStorage()).auth.channel.requestCode({ channel: { type: "email", email: "a@example.test", language: "bs" } }), (error) => error.code === "no_session");
   const client = clientFor(signedInStorage());
-  await client.identity.unsubscribe({ tenant_id: tenantId, channel: { type: "email", email: signedInEmail } });
-  await client.identity.resubscribe({ tenant_id: tenantId, channel: { type: "email", email: signedInEmail } });
+  await client.me.unsubscribe({ space_id: tenantId, channel: { type: "email", email: signedInEmail } });
+  await client.me.resubscribe({ space_id: tenantId, channel: { type: "email", email: signedInEmail } });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `${contactsPath}/unsubscribe`, { address: { type: "email", email: signedInEmail } }],
     ["POST", `${contactsPath}/resubscribe`, { address: { type: "email", email: signedInEmail } }],
   ]);
-  assert.equal("updateChannel" in client.identity, false);
+  assert.equal("updateChannel" in client.auth.channel, false);
 });

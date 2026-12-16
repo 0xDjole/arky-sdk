@@ -1,5 +1,5 @@
-import type { createAdmin } from "arky-sdk/admin";
 import type {
+  createArky,
   Field,
   CommerceParty,
   EmailContact,
@@ -59,20 +59,19 @@ type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
-type Api = ReturnType<typeof createAdmin>["commerce"];
+type Api = ReturnType<typeof createArky>["commerce"];
 
 export type FulfillmentHistoryContract = [
   Assert<Equal<Fulfillment, PublicFulfillment>>,
-  Assert<Equal<keyof Api["fulfillment"], "create" | "execute" | "find" | "get" | "updateTracking" | "markDelivered">>,
-  Assert<Equal<Awaited<ReturnType<Api["fulfillment"]["find"]>>, PaginatedResponse<Fulfillment>>>,
-  Assert<Equal<Parameters<Api["fulfillment"]["find"]>[0], FindFulfillmentsParams>>,
+  Assert<Equal<keyof Api["fulfillment"], "find" | "create" | "execute" | "get" | "updateTracking" | "markDelivered">>,
+  Assert<Missing<Api["fulfillment"], "query">>,
   Assert<Equal<Parameters<Api["fulfillment"]["get"]>[0], GetFulfillmentParams>>,
   Assert<Equal<Parameters<Api["fulfillment"]["create"]>[0], CreateFulfillmentParams>>,
   Assert<Equal<Parameters<Api["fulfillment"]["execute"]>[0], ActOnFulfillmentParams>>,
   Assert<Equal<Parameters<Api["fulfillment"]["updateTracking"]>[0], UpdateFulfillmentTrackingParams>>,
   Assert<Equal<Parameters<Api["fulfillment"]["markDelivered"]>[0], MarkFulfillmentDeliveredParams>>,
   Assert<Equal<Awaited<ReturnType<Api["fulfillment"]["execute"]>>, Fulfillment>>,
-  Assert<Equal<keyof Fulfillment, "id" | "tenant_id" | "fulfillment_job_id" | "source" | "lines" | "type" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof Fulfillment, "id" | "space_id" | "fulfillment_job_id" | "source" | "lines" | "type" | "created_at" | "updated_at">>,
   Assert<Equal<Fulfillment["source"], FulfillmentSource>>,
   Assert<Equal<FulfillmentSource, { type: "order_delivery"; buyer: CommerceParty } | { type: "rental_replacement" }>>,
   Assert<Equal<FulfillmentSource["type"], "order_delivery" | "rental_replacement">>,
@@ -89,7 +88,7 @@ export type FulfillmentHistoryContract = [
   Assert<Equal<ReturnType<typeof selectFulfillmentMoveUnits>, FulfillmentJobMoveLine>>,
   Assert<Equal<keyof FulfillmentLine, "fulfillment_job_line_id" | "unit_spans" | "selected_units" | "lot_reference">>,
   Assert<Equal<FulfillmentLine["lot_reference"], string | null>>,
-  Assert<Equal<keyof FindFulfillmentsParams, "tenant_id" | "order_ids" | "fulfillment_job_id" | "rental_id" | "limit" | "cursor">>,
+  Assert<Equal<keyof FindFulfillmentsParams, "space_id" | "order_ids" | "fulfillment_job_id" | "rental_id" | "limit" | "cursor">>,
   Assert<Equal<FindFulfillmentsParams["order_ids"], string[] | undefined>>,
   Assert<Missing<Api, "shipment" | "pickup" | "invoice" | "shippingLabel" | "shippingLabelRefund" | "merchantDebit" | "merchantDebitReversal">>,
 ];
@@ -100,7 +99,7 @@ export type FulfillmentJobContract = [
   Assert<Equal<Extract<FulfillmentJobMethod, { type: "delivery" }>["source"], FulfillmentAssignmentSource>>,
   Assert<Equal<FulfillmentAssignmentSource["type"], "served_from" | "routing_rule" | "otherwise" | "manual">>,
   Assert<Equal<FulfillmentJobStatus, "scheduled" | "on_hold" | "open" | "in_progress" | "completed" | "cancelled">>,
-  Assert<Equal<keyof FulfillmentJob, "id" | "tenant_id" | "type" | "method" | "holds" | "order_number" | "contact" | "place_of_sale" | "status" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof FulfillmentJob, "id" | "space_id" | "type" | "method" | "holds" | "order_number" | "contact" | "place_of_sale" | "status" | "created_at" | "updated_at">>,
   Assert<Equal<FulfillmentJob["order_number"], string | null>>,
   Assert<Missing<FulfillmentJob, "recipient">>,
   Assert<Equal<FulfillmentJob["contact"], FulfillmentJobContact>>,
@@ -118,7 +117,7 @@ export type FulfillmentJobContract = [
   Assert<Equal<Parameters<Api["fulfillmentRouting"]["get"]>[0], GetFulfillmentRoutingParams>>,
   Assert<Equal<Parameters<Api["fulfillmentRouting"]["update"]>[0], UpdateFulfillmentRoutingParams>>,
   Assert<Equal<Awaited<ReturnType<Api["fulfillmentRouting"]["update"]>>, FulfillmentRouting>>,
-  Assert<Equal<keyof FulfillmentRouting, "tenant_id" | "rules" | "otherwise" | "updated_at">>,
+  Assert<Equal<keyof FulfillmentRouting, "space_id" | "rules" | "otherwise" | "updated_at">>,
   Assert<Equal<keyof RoutingRule, "id" | "key" | "conditions" | "target" | "status">>,
   Assert<Equal<RoutingCondition["type"], "markets" | "sales_channels" | "zones" | "shipping_profiles">>,
   Assert<Equal<RoutingTarget, { location_ids: string[]; assign: RoutingAssign }>>,
@@ -127,16 +126,16 @@ export type FulfillmentJobContract = [
   Assert<Equal<RoutingSplit["type"], "never" | "when_needed">>,
   Assert<Equal<RoutingRuleStatus["type"], "active" | "paused">>,
   Assert<Equal<keyof Api["fulfillmentJob"], "find" | "get" | "findItems" | "getUnitSlots" | "execute" | "getPickupCash" | "recordPickupCash">>,
+  Assert<Missing<Api["fulfillmentJob"], "query">>,
   Assert<Equal<Parameters<Api["fulfillmentJob"]["getPickupCash"]>[0], GetFulfillmentJobParams>>,
   Assert<Equal<Awaited<ReturnType<Api["fulfillmentJob"]["getPickupCash"]>>, PickupCash | null>>,
   Assert<Equal<PickupCash, { order_id: string; place_of_sale: PlaceOfSale; due: Money }>>,
   Assert<Equal<Parameters<Api["fulfillmentJob"]["recordPickupCash"]>[0], RecordPickupCashParams>>,
   Assert<Equal<Awaited<ReturnType<Api["fulfillmentJob"]["recordPickupCash"]>>, Payment>>,
-  Assert<Equal<RecordPickupCashParams, { tenant_id: string; fulfillment_job_id: string; id: string; expected_job_updated_at: EpochMilliseconds; fiscal_device_id: string | null; money: Money; reference: string | null; cashier_name?: string | null }>>,
+  Assert<Equal<RecordPickupCashParams, { space_id: string; fulfillment_job_id: string; id: string; expected_job_updated_at: EpochMilliseconds; fiscal_device_id: string | null; money: Money; reference: string | null; cashier_name?: string | null }>>,
   Assert<Equal<ActOnFulfillmentParams["fiscal_device_id"], string | null>>,
   Assert<Missing<Api, "fulfillmentOrder" | "fulfillmentPartner" | "fulfillmentRoutingPolicy">>,
-  Assert<Equal<Parameters<Api["fulfillmentJob"]["find"]>[0], FindFulfillmentJobsParams>>,
-  Assert<Equal<keyof FindFulfillmentJobsParams, "tenant_id" | "order_ids" | "rental_id" | "tenant_location_id" | "hold" | "inventory_item_id" | "status" | "scheduled_from" | "scheduled_to" | "sort_field" | "sort_direction" | "limit" | "cursor">>,
+  Assert<Equal<keyof FindFulfillmentJobsParams, "space_id" | "order_ids" | "rental_id" | "tenant_location_id" | "hold" | "inventory_item_id" | "status" | "scheduled_from" | "scheduled_to" | "sort_field" | "sort_direction" | "limit" | "cursor">>,
   Assert<Equal<Parameters<Api["fulfillmentJob"]["get"]>[0], GetFulfillmentJobParams>>,
   Assert<Equal<Awaited<ReturnType<Api["fulfillmentJob"]["findItems"]>>, FulfillmentJobItem[]>>,
   Assert<Equal<keyof FulfillmentJobItem, "fulfillment_job_line_id" | "order_number" | "product_key" | "product_fields" | "variant_sku" | "variant_fields" | "image" | "quantity" | "source">>,

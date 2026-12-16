@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAdmin } from "../dist/admin.js";
+import { createArky } from "../dist/index.js";
 import { SUPPORTED_TENANT_CURRENCIES, convertToMajor, convertToMinor, formatMinor, getCurrencyMinorUnits } from "../dist/utils.js";
-import { accessToken, authToken, errorResponse, ids, recordFetch, serverSession } from "./helpers/arky-fixtures.mjs";
+import { accessToken, authToken, errorResponse, ids, recordFetch, serverSession, userRecord } from "./helpers/arky-fixtures.mjs";
 
 const TENANT_ID = "4f2a9c61-7e3b-4d85-a0c9-1b6e8d3f5a27";
 const API = "https://api.example.test";
@@ -19,26 +19,26 @@ const expectedTenantCurrencies = [
 
 const minorUnitExceptions = { bhd: 3, bif: 0, clp: 0, djf: 0, gnf: 0, isk: 0, jod: 3, jpy: 0, kmf: 0, krw: 0, kwd: 3, mga: 0, omr: 3, pyg: 0, rwf: 0, tnd: 3, ugx: 0, vnd: 0, vuv: 0, xaf: 0, xof: 0, xpf: 0 };
 
-const adminSurface = {
-  "(root)": ["getAccessToken", "logout", "onAuthStateChanged", "setActAs"],
-  actions: ["find", "findKeys", "getAnalytics"],
-  auth: ["changePin", "enterPin", "enterSessionPin", "getSession", "refresh", "requestCode", "verify"],
+const arkySurface = {
+  "(root)": ["ensureVisitorSession", "getAccessToken", "logout", "onAuthStateChanged", "openAnonymous", "setActAs"],
+  access: ["create", "delete", "find", "get", "getByKey", "update"],
+  accessGrant: ["createCompanyDirect", "createIdentityDirect", "deleteCompanyDirect", "deleteIdentityDirect", "find", "findCompanyDirect", "findIdentityDirect", "getCompanyDirect", "getIdentityDirect", "updateCompanyDirect", "updateIdentityDirect"],
+  actions: ["find", "findKeys", "getAnalytics", "track"],
+  agentIdentityAccess: ["create", "delete", "find", "get", "update"],
+  auth: ["changePin", "ensureSession", "enterPin", "enterSessionPin", "getSession", "logout", "openAnonymous", "refresh", "requestCode", "verify"],
   "auth.channel": ["remove", "requestCode", "verify"],
   "auth.push": ["register", "stop"],
-  broadcast: ["create", "delete", "fields", "find", "get", "preview", "schedule", "send", "test", "unschedule", "update"],
+  broadcast: ["create", "delete", "fields", "find", "get", "preview", "schedule", "send", "test", "unschedule", "unsubscribe", "update"],
   carrier: ["onSignedInChanged"],
   "carrier.credentials": ["getTokens", "refresh"],
-  companies: ["create", "delete", "find", "get", "reviewTaxRegistration", "setPurchasing", "setTax", "submitTaxRegistration", "update"],
-  "companies.identityAccess": ["create", "delete", "find", "get", "resendInvite", "update"],
-  "companies.location": ["create", "delete", "find", "get", "reviewTaxRegistration", "setFulfillment", "setPurchasing", "setTax", "submitTaxRegistration", "update"],
-  "content.collection": ["create", "delete", "find", "findRecords", "get", "getByKey", "getCleanup", "update"],
-  "content.record": ["create", "delete", "fileLink", "find", "get", "getByKey", "import", "print", "update"],
-  counts: ["getReport", "getStatuses"],
-  "commerce.bookingOffering": ["create", "delete", "find", "findAll", "findByResource", "findByService", "get", "update"],
-  "commerce.bookingResource": ["create", "delete", "find", "findAll", "findByRecord", "findParent", "get", "getByKey", "update", "updateLocationHours"],
-  "commerce.bookingService": ["create", "delete", "find", "findAll", "findByFieldTarget", "get", "getAvailability", "getByKey", "update"],
-  "commerce.cart": ["addBooking", "addProduct", "addSubscription", "checkout", "checkoutOnAccount", "clear", "create", "find", "get", "getOrder", "issueChallenge", "quote", "quoteFutureDeliveries", "quotePurchase", "removeItem", "review", "selectShippingMethod", "setFutureDeliveries", "update"],
+  "commerce.accessOffering": ["create", "createPlan", "delete", "find", "findPlans", "get", "getByKey", "getPlan", "pauseMigration", "previewMigration", "resumeMigration", "startMigration", "stopMigration", "update", "updatePlan"],
+  "commerce.accessOffering.catalog": ["find", "get", "getByKey"],
+  "commerce.bookingOffering": ["create", "delete", "find", "findByResource", "findByService", "get", "update"],
+  "commerce.bookingResource": ["create", "delete", "find", "findByRecord", "findParent", "get", "getByKey", "update", "updateLocationHours"],
+  "commerce.bookingService": ["create", "delete", "find", "findByFieldTarget", "get", "getAvailability", "getByKey", "update"],
+  "commerce.cart": ["acceptLink", "addBooking", "addProduct", "addSubscription", "checkout", "checkoutOnAccount", "clear", "create", "find", "forget", "get", "getCurrent", "getOrder", "issueChallenge", "joinFreeSubscription", "pendingCheckout", "precheck", "previewLink", "proveCode", "quote", "quoteFutureDeliveries", "quotePurchase", "recordSignInMerge", "recoverCheckout", "removeItem", "reorder", "retainCheckout", "review", "selectShippingMethod", "setFutureDeliveries", "update"],
   "commerce.cart.offer": ["create", "quote", "send", "withdraw"],
+  "commerce.catalog": ["find", "findBookingOfferingsByIds", "findBookingResourcesByIds", "findBookingServiceOfferings", "findBookingServicesByIds", "findProductVariants", "findProductVariantsByIds", "findProductsByIds", "getAccess", "getBookingOffering", "getBookingResource", "getBookingService", "getBookingServiceAvailability", "getBookingServiceByKey", "getProduct", "getProductByKey", "getProductVariant", "getProductVariantById"],
   "commerce.fulfillment": ["create", "execute", "find", "get", "markDelivered", "updateTracking"],
   "commerce.fulfillmentJob": ["execute", "find", "findItems", "get", "getPickupCash", "getUnitSlots", "recordPickupCash"],
   "commerce.fulfillmentRouting": ["get", "update"],
@@ -46,12 +46,13 @@ const adminSurface = {
   "commerce.inventoryLevel": ["create", "find", "findStock", "get", "makeAvailable", "move", "receiveMove", "remove", "setAside"],
   "commerce.inventoryMovement": ["find", "get", "record"],
   "commerce.inventoryUnit": ["allocate", "correctSerial", "find", "get", "makeAvailable", "move", "receive", "setAside", "unassign", "writeOff"],
+  "commerce.library": ["download", "findAssets", "findGrants", "getProduct"],
   "commerce.minimumProgress": ["get"],
-  "commerce.order": ["answerBookingItem", "cancel", "cancelBookingItem", "cancelBookingSeries", "cancelProductItem", "correctDeliveryAddress", "find", "findBookingItems", "findBookingReminders", "findFinancialSummaries", "findPayments", "findProducts", "get", "getFinancialSummary", "getPayment", "rescheduleBookingItem", "rescheduleBookingSeries", "resendReceipt", "resizeBookingItem", "resumePayment", "revokeAccess", "stepBookingItem", "takeOffBookingAddOn", "update", "updateBookingItem"],
-  "commerce.order.reduction": ["create", "find", "get", "void"],
+  "commerce.order": ["answerBookingByLink", "answerBookingItem", "cancel", "cancelBookingItem", "cancelBookingSeries", "cancelProductItem", "correctDeliveryAddress", "disputeIdentity", "downloadAsset", "find", "findBookingItems", "findBookingReminders", "findFinancialSummaries", "findFulfillments", "findOrdersPayments", "findPayments", "findProducts", "fromLink", "get", "getFinancialSummary", "getPayment", "rescheduleBookingItem", "rescheduleBookingSeries", "resendReceipt", "resizeBookingItem", "resumePayment", "retainedToken", "revokeAccess", "stepBookingItem", "takeOffBookingAddOn", "update", "updateBookingItem"],
   "commerce.order.fiscalReceipt": ["copy", "correct", "deliver", "find", "get", "issue", "settle"],
   "commerce.order.invoice": ["attachOutside", "createOutsideCreditNote", "deleteOutsideCreditNote", "detachOutside", "find", "findUnissued", "get", "issue", "reissue"],
-  "commerce.payment": ["allocateRefund", "cancelRefund", "createRefund", "find", "get", "record", "recordMadeRefund", "recordRefundReceipt", "resolveCharge", "resolveHold", "resolveRefund", "void"],
+  "commerce.order.reduction": ["create", "find", "get", "void"],
+  "commerce.payment": ["allocateRefund", "cancelRefund", "createRefund", "find", "findIncoming", "get", "record", "recordMadeRefund", "recordRefundReceipt", "resolveCharge", "resolveHold", "resolveRefund", "retryIncoming", "void"],
   "commerce.paymentMethod": ["cancelSetup", "completeSetup", "find", "get", "requestSetup", "revoke", "startSetup"],
   "commerce.price": ["batch", "copy", "create", "delete", "find", "get", "update"],
   "commerce.product": ["create", "delete", "find", "get", "getByKey", "import", "update"],
@@ -59,74 +60,75 @@ const adminSurface = {
   "commerce.promotion": ["create", "delete", "find", "get", "getByKey", "update"],
   "commerce.promotionCode": ["create", "createBatch", "delete", "find", "get", "getByCode", "update"],
   "commerce.rental": ["execute", "find", "get"],
-  "commerce.return": ["create", "execute", "find", "findRentalOptions", "get", "getDestinationOptions", "getInspectionUnit", "getOrderOptions", "reduction"],
-  "commerce.subscription": ["assign", "cancel", "changeTerms", "find", "findHistory", "findOrders", "get", "pause", "resume", "reviewCancellation", "reviewSwitch", "reviewTerms", "revoke", "scheduleEnd", "selectPaymentMethod", "skipNext", "switch", "withdrawTerms"],
-  experiments: ["complete", "create", "delete", "find", "get", "getResults", "pause", "resume", "start", "update"],
-  identities: ["addChannel", "block", "create", "erase", "export", "find", "findSessions", "get", "getFile", "import", "merge", "previewImport", "removeChannel", "revokeAllSessions", "revokeSession", "startRecovery", "unblock", "update", "verifyRecovery"],
+  "commerce.return": ["cancel", "create", "execute", "find", "findRentalOptions", "get", "getDestinationOptions", "getInspectionUnit", "getOrderOptions", "reduction", "updateTrackings"],
+  "commerce.subscription": ["assign", "cancel", "changeTerms", "find", "findHistory", "findOrders", "get", "getSwitchDeliveryOptions", "getTerms", "pause", "resume", "reviewCancellation", "reviewSwitch", "reviewTerms", "revoke", "scheduleEnd", "selectPaymentMethod", "skipNext", "switch", "withdrawTerms"],
+  companies: ["create", "delete", "find", "findAssignableAccess", "get", "getAccess", "reviewTaxRegistration", "setPurchasing", "setTax", "submitTaxRegistration", "update"],
+  "companies.identityAccess": ["create", "delete", "find", "get", "resendInvite", "update"],
+  "companies.location": ["create", "delete", "find", "get", "reviewTaxRegistration", "setFulfillment", "setPurchasing", "setTax", "submitTaxRegistration", "update"],
+  "content": ["load", "loadRecords"],
+  "content.collection": ["create", "delete", "find", "findRecords", "get", "getByKey", "getCleanup", "update"],
+  "content.record": ["create", "delete", "fileLink", "find", "get", "getByKey", "import", "print", "share", "update"],
+  defaultAccessGrant: ["create", "delete", "find", "get", "update"],
+  experiments: ["complete", "create", "delete", "find", "get", "getResults", "pause", "recordExposure", "resume", "start", "update", "use", "useMany"],
+  identities: ["addChannel", "block", "create", "erase", "export", "find", "findRecords", "findSessions", "get", "getFile", "import", "merge", "previewImport", "removeChannel", "revokeAllSessions", "revokeSession", "startRecovery", "unblock", "update", "verifyRecovery"],
   "identities.suppression": ["blockEmail", "blockPhone", "find", "get", "recordResubscribe", "recordUnsubscribe", "releasePhone", "unblockEmail"],
+  index: ["available", "create", "delete", "find", "get"],
   layout: ["create", "delete", "find", "get", "getByKey", "update"],
   "layout.element": ["find", "save"],
-  me: ["delete", "export", "getFile", "getMe", "getTenants", "setAlertPhone", "updateProfile"],
+  live: ["subscribe"],
+  me: ["delete", "deleteMe", "export", "exportMe", "findBookings", "findMemberships", "findRecords", "findSpaces", "getFile", "getMe", "getTenants", "resubscribe", "setAlertPhone", "unsubscribe", "updateMe", "updateProfile"],
   "me.bookingResource": ["create", "findBookings", "get", "update"],
-  "me.bookings": ["find"],
   "me.session": ["find", "revoke"],
   "me.token": ["create", "delete", "find", "revoke"],
   media: ["create", "delete", "find", "findVoices", "get", "replaceContent", "speak", "update"],
-  networkTenant: ["create", "find"],
+  newsletter: ["join", "requestCode"],
   "notification.emailAddress": ["create", "delete", "find", "findParentDomains", "get", "getReadiness"],
+  "notification.incomingMail": ["find", "retry"],
   "notification.messageRule": ["create", "delete", "find", "findStarters", "get", "preview", "sendBookingReminder", "test", "update"],
   "notification.outgoingMessage": ["find", "get"],
-  "notification.providerEvent": ["find", "get", "resolve"],
-  "notification.resendEvent": ["find", "resolve"],
-  platform: ["findCurrencies", "findWebhookEvents"],
+  pageViews: ["send"],
+  parentAccess: ["find"],
+  platform: ["findCurrencies", "findIdentities", "findSpaces", "findWebhookEvents"],
   "platform.identity": ["block", "getStatus", "unblock"],
+  "space": ["archive", "children", "create", "findChildren", "findChildrenByIds", "get", "getChildByKey", "getVerificationActivity", "listing", "requestDeletion", "resolve", "resume", "setStandardTenantRecords", "setup", "suspend", "update", "wipe"],
+  "space.auditLog": ["find"],
+  "space.counts": ["getReport", "getStatuses"],
+  "space.country": ["find", "get"],
+  "space.delegates": ["acceptInvite", "createIdentity", "delete", "find", "findInvites", "get", "handoverChannel", "invite", "resendInvite", "setStatus", "verifyHandoverChannel"],
+  "space.domains": ["activate", "add", "remove", "setSubdomains", "verify"],
+  "space.fiscalDevice": ["archive", "create", "find", "get", "release", "rename"],
+  "space.fiscalDevice.token": ["create", "find", "revoke"],
+  "space.identityAccess": ["acceptInvite", "changeStatus", "delete", "findDirectory", "findSessions", "getOwn", "invite", "resendInvite", "revokeSession", "updateAccess"],
+  "space.invoiceNumbers": ["confirm", "find"],
+  "space.invoicing": ["set"],
+  "space.location": ["create", "delete", "find", "get", "getByKey", "setFiscal", "update"],
+  "space.market": ["create", "delete", "find", "get", "getByKey", "update"],
+  "space.networkTenant": ["changeType", "create", "find"],
+  "space.paymentOption": ["create", "createArkyMonri", "createArkyStripe", "createMonri", "createStripe", "find", "get", "getByKey", "update"],
+  "space.phoneNumber": ["create", "delete", "find", "get", "setUpAgain"],
+  "space.plan": ["get"],
+  "space.provider": ["checkResendSetup", "checkStripeSetup", "connectAnthropic", "connectArkyAnthropic", "connectArkyCerebras", "connectArkyCroatiaCis", "connectArkyDeepSeek", "connectArkyElevenLabs", "connectArkyInstagram", "connectArkyMonri", "connectArkyOfsCloud", "connectArkyOpenAi", "connectArkyPush", "connectArkyResend", "connectArkyStripe", "connectArkyTurnstile", "connectArkyTwilio", "connectArkyViber", "connectArkyWhatsApp", "connectCerebras", "connectCroatiaCis", "connectDeepSeek", "connectElevenLabs", "connectInstagram", "connectMonri", "connectOfsCloud", "connectOpenAi", "connectPush", "connectResend", "connectSmsName", "connectSmsNumber", "connectStripe", "connectTurnstile", "connectTwilio", "connectViber", "connectWhatsApp", "delete", "find", "findLogins", "findParentLogins", "findResendDomains", "get", "refreshStripe", "replaceAnthropicKey", "replaceCerebrasKey", "replaceCroatiaCisCertificate", "replaceDeepSeekKey", "replaceInstagramKeys", "replaceMonriMerchantKey", "replaceOpenAiKey", "replacePushKeys", "replaceResendKey", "replaceStripeKeys", "replaceTurnstileKey", "replaceTwilioAuthToken", "replaceViberKeys", "replaceWhatsAppKeys", "saveStripeWebhookSecret", "setResendStandardAddresses", "setStatus", "setUpElevenLabsAgain"],
+  "space.salesChannel": ["create", "delete", "find", "get", "getByKey", "update"],
+  "space.seller": ["create", "delete", "get", "update"],
+  "space.shippingMethod": ["create", "delete", "find", "get", "getByKey", "update"],
+  "space.shippingProfile": ["create", "delete", "find", "get", "getByKey", "update"],
+  "space.simulator.calls": ["findConversations", "finishConversation", "get", "setStatus", "simulateTurn", "start"],
+  "space.simulator.emails": ["find"],
+  "space.simulator.payments": ["decline", "expire", "pay"],
+  "space.simulator.plannedOutcomes": ["create", "find", "remove"],
+  "space.simulator.sms": ["find"],
+  "space.standardTenants": ["find", "get", "getUsage"],
+  "space.taxCategory": ["create", "delete", "find", "get", "getByKey", "update"],
+  "space.testTenants": ["find", "findByLiveTenants"],
+  "space.transcription": ["create"],
+  "space.usage": ["get"],
+  "space.writtenText": ["create"],
+  "space.zone": ["create", "delete", "find", "get", "getByKey", "update"],
   "support.agent": ["create", "delete", "find", "get", "update"],
-  "support.call": ["find", "get", "getRecordingLink"],
-  "support.conversation": ["addParticipant", "assign", "changeChatVisibility", "find", "findMessages", "get", "getMessage", "getMessageMediaLink", "handBackToAgent", "markRead", "markUnread", "removeParticipant", "reopen", "reply", "resolve", "selectReplyEmail", "sendIdentityPhoneMessage", "sendSms", "snooze", "startChat", "startEmail", "updateDetails"],
-  "support.elevenLabsPost": ["find", "resolve"],
+  "support.call": ["blockedCleanup", "find", "get", "getRecordingLink", "retryCleanup", "startWebrtc"],
+  "support.conversation": ["addParticipant", "assign", "changeChatVisibility", "confirmProposal", "declineProposal", "find", "findClient", "findClientMessages", "findMessages", "get", "getMessage", "getMessageMediaLink", "handBackToAgent", "markRead", "markUnread", "removeParticipant", "reopen", "reply", "resolve", "selectReplyEmail", "sendIdentityPhoneMessage", "sendMessage", "sendSms", "snooze", "start", "startChat", "startEmail", "streamMessage", "updateDetails"],
   "support.inbox": ["create", "delete", "find", "get", "update"],
-  "support.instagramPost": ["find", "resolve"],
-  "support.twilioPost": ["find", "resolve"],
-  "support.viberPost": ["find", "resolve"],
-  "support.whatsAppPost": ["find", "resolve"],
-  tenant: ["archive", "create", "find", "get", "getVerificationActivity", "requestDeletion", "resume", "setStandardTenantRecords", "suspend", "update", "wipe"],
-  "tenant.agentIdentityAccess": ["create", "delete", "find", "get", "update"],
-  "tenant.auditLog": ["find"],
-  "tenant.country": ["find", "get"],
-  "tenant.defaultAccessGrant": ["create", "delete", "find", "get", "update"],
-  "tenant.delegates": ["acceptInvite", "createIdentity", "delete", "find", "findInvites", "get", "handoverChannel", "invite", "resendInvite", "setStatus", "verifyHandoverChannel"],
-  "tenant.domains": ["activate", "add", "remove", "setSubdomains", "verify"],
-  "tenant.fiscalDevice": ["archive", "create", "find", "get", "release", "rename"],
-  "tenant.fiscalDevice.token": ["create", "find", "revoke"],
-  "tenant.identityAccess": ["acceptInvite", "changeStatus", "delete", "find", "findDirectory", "findOwn", "findSessions", "getOwn", "invite", "resendInvite", "revokeSession", "updateAccess"],
-  "tenant.invoiceNumbers": ["confirm", "find"],
-  "tenant.invoicing": ["set"],
-  "tenant.location": ["create", "delete", "find", "get", "getByKey", "setFiscal", "update"],
-  "tenant.market": ["create", "delete", "find", "get", "getByKey", "update"],
-  "tenant.parentAccess": ["find"],
-  "tenant.paymentOption": ["create", "createArkyMonri", "createArkyStripe", "createMonri", "createStripe", "find", "get", "getByKey", "update"],
-  "tenant.phoneNumber": ["create", "delete", "find", "get", "setUpAgain"],
-  "tenant.plan": ["get"],
-  "tenant.provider": ["checkResendSetup", "checkStripeSetup", "connectAnthropic", "connectArkyAnthropic", "connectArkyCroatiaCis", "connectArkyDeepSeek", "connectArkyElevenLabs", "connectArkyInstagram", "connectArkyMonri", "connectArkyOfsCloud", "connectArkyOpenAi", "connectArkyPush", "connectArkyResend", "connectArkyStripe", "connectArkyTurnstile", "connectArkyTwilio", "connectArkyViber", "connectArkyWhatsApp", "connectCroatiaCis", "connectDeepSeek", "connectElevenLabs", "connectInstagram", "connectMonri", "connectOfsCloud", "connectOpenAi", "connectPush", "connectResend", "connectSmsName", "connectSmsNumber", "connectStripe", "connectTurnstile", "connectTwilio", "connectViber", "connectWhatsApp", "delete", "find", "findLogins", "findParentLogins", "findResendDomains", "get", "refreshStripe", "replaceAnthropicKey", "replaceCroatiaCisCertificate", "replaceDeepSeekKey", "replaceInstagramKeys", "replaceMonriMerchantKey", "replaceOpenAiKey", "replacePushKeys", "replaceResendKey", "replaceStripeKeys", "replaceTurnstileKey", "replaceTwilioAuthToken", "replaceViberKeys", "replaceWhatsAppKeys", "saveStripeWebhookSecret", "setResendStandardAddresses", "setStatus", "setUpElevenLabsAgain"],
-  "tenant.access": ["create", "delete", "find", "get", "update"],
-  "tenant.accessGrant": ["createCompanyDirect", "createIdentityDirect", "deleteCompanyDirect", "deleteIdentityDirect", "findCompanyDirect", "findIdentityDirect", "getCompanyDirect", "getIdentityDirect", "updateCompanyDirect", "updateIdentityDirect"],
-  "tenant.accessOffering": ["create", "createPlan", "delete", "find", "findPlans", "get", "getByKey", "getPlan", "pauseMigration", "previewMigration", "resumeMigration", "startMigration", "stopMigration", "update", "updatePlan"],
-  "tenant.salesChannel": ["create", "delete", "find", "get", "getByKey", "update"],
-  "tenant.seller": ["create", "delete", "get", "update"],
-  "tenant.shippingMethod": ["create", "delete", "find", "get", "getByKey", "update"],
-  "tenant.shippingProfile": ["create", "delete", "find", "get", "getByKey", "update"],
-  "tenant.simulator.calls": ["findConversations", "finishConversation", "get", "setStatus", "simulateTurn", "start"],
-  "tenant.simulator.emails": ["find"],
-  "tenant.simulator.payments": ["decline", "expire", "pay"],
-  "tenant.simulator.plannedOutcomes": ["create", "find", "remove"],
-  "tenant.simulator.sms": ["find"],
-  "tenant.standardTenants": ["find", "get", "getUsage", "search"],
-  "tenant.taxCategory": ["create", "delete", "find", "get", "getByKey", "update"],
-  "tenant.testTenants": ["find", "findByLiveTenants"],
-  "tenant.usage": ["get"],
-  "tenant.zone": ["create", "delete", "find", "get", "getByKey", "update"],
-  transcription: ["create"],
-  writtenText: ["create"],
+  "support.incomingPhone": ["find", "retry"],
 };
 
 function surfaceOf(client) {
@@ -142,8 +144,8 @@ function surfaceOf(client) {
   return groups;
 }
 
-function admin() {
-  return createAdmin({ apiUrl: API, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+function arky() {
+  return createArky({ apiUrl: API, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 test("tenant currencies and minor units match the Server's currency table, in its order", () => {
@@ -167,39 +169,49 @@ test("tenant currencies and minor units match the Server's currency table, in it
   assert.throws(() => convertToMinor(1, "zzz"), /Unsupported currency/);
 });
 
-test("the Admin client exposes exactly the reviewed Domain 7 surface", () => {
-  assert.deepEqual(surfaceOf(admin()), adminSurface);
+test("the unified createArky client exposes the exact unified surface", () => {
+  const expected = Object.fromEntries(
+    Object.entries(arkySurface).map(([key, value]) => [key, [...value].sort()]),
+  );
+  assert.deepEqual(surfaceOf(arky()), expected);
 });
 
-test("deleted features and tenant switching are absent from the Admin client", () => {
-  const client = admin();
-  for (const removed of ["setTenantId", "getTenantId", "social", "automations", "mailbox", "mailboxes", "campaign", "campaigns", "leadResearch", "cms", "crm", "user", "eshop"]) {
+test("deleted features, split index managers, and discovery list methods are absent from createArky", () => {
+  const client = arky();
+  for (const removed of ["setTenantId", "getTenantId", "social", "automations", "mailbox", "mailboxes", "campaign", "campaigns", "leadResearch", "cms", "crm", "user", "eshop", "network", "tenant", "storefront", "delegates", "auditLog"]) {
     assert.equal(removed in client, false, removed);
   }
   for (const removed of [
     "refund", "capture", "dispute", "digital", "checkout",
     "package", "packageItem", "packageItemPrice", "packageAccess", "packageOffering", "packageMember",
     "subscriptionPlan", "subscriptionOffering",
+    "productIndex", "catalogIndex", "orderIndex", "paymentIndex", "cartIndex",
   ]) {
     assert.equal(removed in client.commerce, false, removed);
   }
-  for (const removed of ["buildHook", "paymentTerms", "taxRule", "shippingRate", "marketZone", "storefrontClient"]) assert.equal(removed in client.tenant, false, removed);
+  for (const removed of ["buildHook", "paymentTerms", "taxRule", "shippingRate", "marketZone", "storefrontClient", "index", "listIndex", "lists"]) {
+    assert.equal(removed in client.space, false, removed);
+  }
   for (const removed of ["stop", "emailSender", "emailProvider", "outgoingEmail"]) assert.equal(removed in client.notification, false, removed);
-  assert.equal("emails" in client.tenant, false);
+  assert.equal("emails" in client.space, false);
   assert.equal("entryAccess" in client.content, false);
+  assert.equal("query" in client, false);
+  assert.equal("query" in client.me, false);
+  assert.equal("query" in client.content.collection, false);
+  assert.equal("query" in client.content.record, false);
+  assert.equal("query" in client.commerce.product, false);
+  assert.equal("query" in client.commerce.order, false);
+  assert.equal("query" in client.access, false);
+  assert.equal("query" in client.commerce.catalog, false);
+  assert.equal("submitFeedback" in client.support.conversation, false);
   for (const removed of ["channel", "ai", "desk", "assistant"]) assert.equal(removed in client.support, false, removed);
   assert.equal("category" in client.content, false);
-  for (const removed of ["network", "delegates"]) assert.equal(removed in client, false, removed);
-  for (const removed of ["subscription", "open", "networkCategory", "networkAccess"]) assert.equal(removed in client.tenant, false, removed);
+  for (const removed of ["subscription", "open", "networkCategory", "networkAccess"]) assert.equal(removed in client.space, false, removed);
   assert.equal("digitalAsset" in client.commerce, false);
   assert.equal("requestEmailProof" in client.auth, false);
-  for (const removed of ["networkProviderEvent", "resendEvent", "stripeBillingEvent", "tenantPlanCharge", "admin"]) assert.equal(removed in client.platform, false, removed);
-  for (const removed of ["stripe", "monri", "arkyStripe", "arkyMonri"]) assert.equal(removed in client.tenant.paymentOption, false, removed);
-  for (const removed of ["setup", "configure", "cancelConfiguration", "getConfigurationChange", "openDashboard", "getConnection", "createWebhook", "rotateWebhookSecret"]) {
-    assert.equal(removed in client.tenant.provider, false, removed);
+  for (const removed of ["networkProviderEvent", "resendEvent", "stripeBillingEvent", "tenantPlanCharge", "admin", "identityIndex", "spaceIndex"]) {
+    assert.equal(removed in client.platform, false, removed);
   }
-  assert.equal("decide" in client.commerce.fulfillmentJob, false);
-  assert.equal("googleStart" in client.auth, false);
   assert.equal("member" in client, false);
   assert.equal("users" in client, false);
 });
@@ -207,25 +219,25 @@ test("deleted features and tenant switching are absent from the Admin client", (
 test("broadcasts are created under the app-picked id, scheduled, sent and tested with explicit versions and language", async (context) => {
   const broadcastId = "6e2b9d41-3c58-4a07-9f1e-2d7c5b0a8e63";
   const testId = "1a5c8e27-4b39-4d60-a2f7-9e3d0c6b5a18";
-  const calls = recordFetch(context, (call) => call.method === "DELETE" ? { deleted: true } : call.path.endsWith("/broadcasts") && call.method === "GET" ? { items: [], cursor: null } : { id: broadcastId });
-  const api = admin().broadcast;
+  const calls = recordFetch(context, (call) => call.method === "DELETE" ? { deleted: true } : { id: broadcastId });
+  const api = arky().broadcast;
   const audience = { type: "subscribers", include: [{ type: "access_offering", offering_id: "accessOffering" }], exclude: [], conditions: [] };
   const offeringAudience = { type: "subscribers", include: [{ type: "access", access_id: "access" }], exclude: [{ type: "access_offering", offering_id: "accessOffering" }], conditions: [{ type: "ordered_within", days: 30 }] };
   const content = { en: { subject: "Spring", preheader: null, html: "<p>Spring</p>", text: "Spring" } };
   const emailType = { type: "email", email: { sender_provider_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", from_name: "Shop", reply_to_provider_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", default_language: "en", content }, audience };
   const otherType = { ...emailType, email: { ...emailType.email, from_name: "Shop team" }, audience: offeringAudience };
-  await api.find({ tenant_id: TENANT_ID, query: "spring", status: "draft", limit: 5 });
-  await api.create({ tenant_id: TENANT_ID, id: broadcastId, key: "spring", type: emailType });
-  await api.update({ tenant_id: TENANT_ID, id: broadcastId, expected_updated_at: 1, type: otherType });
-  await api.preview({ tenant_id: TENANT_ID, id: broadcastId, language: "en" });
-  await api.test({ tenant_id: TENANT_ID, id: broadcastId, outgoing_message_id: testId, language: "en" });
-  await api.schedule({ tenant_id: TENANT_ID, id: broadcastId, expected_updated_at: 2, send_at: 1_900_000_000_000 });
-  await api.unschedule({ tenant_id: TENANT_ID, id: broadcastId, expected_updated_at: 3 });
-  await api.send({ tenant_id: TENANT_ID, id: broadcastId, expected_updated_at: 4 });
-  await api.delete({ tenant_id: TENANT_ID, id: broadcastId, expected_updated_at: 5 });
+  await api.get({ space_id: TENANT_ID, id: broadcastId });
+  await api.create({ space_id: TENANT_ID, id: broadcastId, key: "spring", type: emailType });
+  await api.update({ space_id: TENANT_ID, id: broadcastId, expected_updated_at: 1, type: otherType });
+  await api.preview({ space_id: TENANT_ID, id: broadcastId, language: "en" });
+  await api.test({ space_id: TENANT_ID, id: broadcastId, outgoing_message_id: testId, language: "en" });
+  await api.schedule({ space_id: TENANT_ID, id: broadcastId, expected_updated_at: 2, send_at: 1_900_000_000_000 });
+  await api.unschedule({ space_id: TENANT_ID, id: broadcastId, expected_updated_at: 3 });
+  await api.send({ space_id: TENANT_ID, id: broadcastId, expected_updated_at: 4 });
+  await api.delete({ space_id: TENANT_ID, id: broadcastId, expected_updated_at: 5 });
   const base = `/v1/tenants/${TENANT_ID}/broadcasts`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["GET", base, { query: "spring", status: "draft", limit: "5" }, null],
+    ["GET", `${base}/${broadcastId}`, {}, null],
     ["POST", base, {}, { id: broadcastId, key: "spring", type: emailType }],
     ["PUT", `${base}/${broadcastId}`, {}, { expected_updated_at: 1, type: otherType }],
     ["POST", `${base}/${broadcastId}/preview`, {}, { language: "en" }],
@@ -235,8 +247,8 @@ test("broadcasts are created under the app-picked id, scheduled, sent and tested
     ["POST", `${base}/${broadcastId}/send`, {}, { expected_updated_at: 4 }],
     ["DELETE", `${base}/${broadcastId}`, { expected_updated_at: "5" }, null],
   ]);
-  await assert.rejects(async () => api.create({ tenant_id: TENANT_ID, id: "spring", key: "spring", type: emailType }), TypeError);
-  await assert.rejects(async () => api.test({ tenant_id: TENANT_ID, id: broadcastId, outgoing_message_id: "test-1", language: "en" }), {
+  await assert.rejects(async () => api.create({ space_id: TENANT_ID, id: "spring", key: "spring", type: emailType }), TypeError);
+  await assert.rejects(async () => api.test({ space_id: TENANT_ID, id: broadcastId, outgoing_message_id: "test-1", language: "en" }), {
     name: "TypeError",
     message: "The test email id must be a canonical UUID v4 picked by the app",
   });
@@ -246,16 +258,16 @@ test("broadcasts are created under the app-picked id, scheduled, sent and tested
 test("sales channels are created under the app-picked id with their markets and edited by version", async (context) => {
   const channelId = "8d3f1b75-2a46-4c09-b7e2-5f9a1c3d6e40";
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? { deleted: true } : { id: channelId });
-  const api = admin().tenant.salesChannel;
-  await api.create({ tenant_id: TENANT_ID, id: channelId, key: "web", market_ids: ["market"], status: { type: "active" } });
-  await api.update({ tenant_id: TENANT_ID, id: channelId, expected_updated_at: 2, market_ids: [], status: { type: "archived" } });
-  await api.delete({ tenant_id: TENANT_ID, id: channelId, expected_updated_at: 3 });
+  const api = arky().space.salesChannel;
+  await api.create({ space_id: TENANT_ID, id: channelId, key: "web", market_ids: ["market"], status: { type: "active" } });
+  await api.update({ space_id: TENANT_ID, id: channelId, expected_updated_at: 2, market_ids: [], status: { type: "archived" } });
+  await api.delete({ space_id: TENANT_ID, id: channelId, expected_updated_at: 3 });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `/v1/tenants/${TENANT_ID}/sales-channels`, {}, { id: channelId, key: "web", market_ids: ["market"], status: { type: "active" } }],
     ["PUT", `/v1/tenants/${TENANT_ID}/sales-channels/${channelId}`, {}, { expected_updated_at: 2, market_ids: [], status: { type: "archived" } }],
     ["DELETE", `/v1/tenants/${TENANT_ID}/sales-channels/${channelId}`, { expected_updated_at: "3" }, null],
   ]);
-  await assert.rejects(async () => api.create({ tenant_id: TENANT_ID, id: "web", key: "web", market_ids: [], status: { type: "active" } }), TypeError);
+  await assert.rejects(async () => api.create({ space_id: TENANT_ID, id: "web", key: "web", market_ids: [], status: { type: "active" } }), TypeError);
   assert.equal(calls.length, 3);
 });
 
@@ -263,7 +275,7 @@ test("a sales channel delete that finds no channel, deleted or another tenant's,
   const channelId = "8d3f1b75-2a46-4c09-b7e2-5f9a1c3d6e40";
   const calls = recordFetch(context, () => errorResponse(404, "GENERAL.NOT_FOUND", "Not found"));
   await assert.rejects(
-    admin().tenant.salesChannel.delete({ tenant_id: TENANT_ID, id: channelId, expected_updated_at: 3 }),
+    arky().space.salesChannel.delete({ space_id: TENANT_ID, id: channelId, expected_updated_at: 3 }),
     (error) => error.statusCode === 404 && error.code === "GENERAL.NOT_FOUND",
   );
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
@@ -273,21 +285,23 @@ test("a sales channel delete that finds no channel, deleted or another tenant's,
 
 test("a signed-in identity proves a new phone with a code and removes a channel at the shared auth routes", async (context) => {
   const session = serverSession(ids.member, ids.session, { type: "email", email: "staff@example.test" });
+  const me = userRecord(ids.member);
   const calls = recordFetch(context, (call) => {
     if (call.path.endsWith("/auth/verify")) return { type: "signed_in", token: authToken(ids.member, call.body.session_id) };
+    if (call.path === "/v1/identities/me") return me;
     if (call.path === "/v1/auth/channels/code") return { channel: { type: "phone", number: "+38761222333" }, code_expires_at: 1_900_000_000_000 };
     return session;
   });
-  const signedIn = createAdmin({ apiUrl: API });
-  await signedIn.auth.verify({ tenant_id: ids.tenant, session_id: ids.session, code: "123456" });
+  const signedIn = createArky({ apiUrl: API });
+  await signedIn.auth.verify({ space_id: ids.tenant, session_id: ids.session, code: "123456" });
   const api = signedIn.auth.channel;
   assert.deepEqual(await api.requestCode({ channel: { type: "phone", number: "+38761222333", language: "bs" } }), {
     channel: { type: "phone", number: "+38761222333" },
     code_expires_at: 1_900_000_000_000,
   });
-  assert.deepEqual(await api.verify({ channel: { type: "phone", number: "+38761222333" }, code: "123456" }), session);
-  assert.deepEqual(await api.remove({ channel: { type: "phone", number: "+38761222333" } }), session);
-  const channelCalls = calls.slice(1);
+  assert.deepEqual(await api.verify({ channel: { type: "phone", number: "+38761222333" }, code: "123456" }), me);
+  assert.deepEqual(await api.remove({ channel: { type: "phone", number: "+38761222333" } }), me);
+  const channelCalls = calls.filter((call) => call.path.startsWith("/v1/auth/channels/"));
   assert.deepEqual(channelCalls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", "/v1/auth/channels/code", {}, { channel: { type: "phone", number: "+38761222333", language: "bs" } }],
     ["POST", "/v1/auth/channels/verify", {}, { channel: { type: "phone", number: "+38761222333" }, code: "123456" }],
@@ -296,12 +310,25 @@ test("a signed-in identity proves a new phone with a code and removes a channel 
   assert.ok(channelCalls.every((call) => call.headers.get("authorization") === `Bearer ${accessToken}`));
 });
 
-test("a Network tenant's staff find its people by a name or a channel at the tenant's own identities, one page at a time", async (context) => {
+test("entity identities.find posts flat filters directly to /v1/tenants/{space_id}/identities/query with no context envelope", async (context) => {
   const page = { items: [], cursor: null };
   const calls = recordFetch(context, () => page);
-  assert.deepEqual(await admin().identities.find({ tenant_id: ids.network, query: "ana", limit: 20 }), page);
-  assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
-    ["GET", `/v1/tenants/${ids.network}/identities`, { query: "ana", limit: "20" }],
+  assert.deepEqual(
+    await arky().identities.find({ space_id: ids.network, index: "identities", query: "ana", limit: 20 }),
+    page,
+  );
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
+    ["POST", `/v1/tenants/${ids.network}/identities/query`, {}, { index: "identities", query: "ana", limit: 20 }],
+  ]);
+});
+
+test("a network type change targets the selected space and uses its observed version", async (context) => {
+  const network = { id: ids.network, type: { type: "hybrid_network" } };
+  const calls = recordFetch(context, () => network);
+  const update = { type: "hybrid_network", expected_updated_at: 1_800_000_000_000 };
+  assert.deepEqual(await arky().space.networkTenant.changeType({ space_id: ids.network, ...update }), network);
+  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
+    ["PUT", `/v1/network-tenants/${ids.network}/type`, update],
   ]);
 });
 
@@ -310,16 +337,16 @@ test("a desk recovery starts under the app's recovery id with its action and the
   const started = { recovery_id: recoveryId, session_id: ids.session, code_expires_at: 1_900_000_000_000 };
   const channel = { type: "phone", number: "+38761222333", language: "bs" };
   const calls = recordFetch(context, () => started);
-  const identity = admin().identities;
+  const identity = arky().identities;
   assert.deepEqual(
-    await identity.startRecovery({ tenant_id: ids.tenant, identity_id: ids.user, id: recoveryId, action: { type: "reset_pin" }, channel }),
+    await identity.startRecovery({ space_id: ids.tenant, identity_id: ids.user, id: recoveryId, action: { type: "reset_pin" }, channel }),
     started,
   );
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${ids.tenant}/identities/${ids.user}/recovery`, { recovery_id: recoveryId, action: { type: "reset_pin" }, channel }],
   ]);
   await assert.rejects(
-    async () => identity.startRecovery({ tenant_id: ids.tenant, identity_id: ids.user, id: "recovery", action: { type: "reset_pin" }, channel }),
+    async () => identity.startRecovery({ space_id: ids.tenant, identity_id: ids.user, id: "recovery", action: { type: "reset_pin" }, channel }),
     TypeError,
   );
   assert.equal(calls.length, 1);
@@ -330,26 +357,30 @@ test("a wrong or spent channel code is refused with the Server's code", async (c
   let index = 0;
   recordFetch(context, () => errorResponse(409, codes[index], "Refused"));
   for (; index < codes.length; index += 1) {
-    await assert.rejects(async () => admin().auth.channel.verify({ channel: { type: "phone", number: "+38761222333" }, code: "000000" }), (error) => {
+    await assert.rejects(async () => arky().auth.channel.verify({ channel: { type: "phone", number: "+38761222333" }, code: "000000" }), (error) => {
       assert.equal(error.code, codes[index]);
       return true;
     });
   }
 });
 
-test("platform currencies, events, identity blocks, and caller tenant memberships use the v2 routes", async (context) => {
+test("platform currencies, events, identity blocks, access byKey, and caller tenant memberships use unified routes", async (context) => {
   const identityId = "2f6a9c13-8b47-4d05-a1e8-7c3b0d5f9e26";
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/platform/currencies") return ["eur"];
     if (call.path === "/v1/platform/events") return [];
     if (call.path === "/v1/identities/me/tenants") return [ids.tenant];
+    if (call.path.includes("/access/by-key/")) return { id: ids.access, key: "owner-indexes", fields: [], conditions: [], rules: [] };
+    if (call.path.endsWith("/identity-access/me")) return null;
     return { identity_id: identityId, status: { type: "active" }, updated_at: 1 };
   });
-  const instance = admin();
+  const instance = arky();
   const platform = instance.platform;
   assert.deepEqual(await platform.findCurrencies(), ["eur"]);
   assert.deepEqual(await platform.findWebhookEvents(), []);
   assert.deepEqual(await instance.me.getTenants(), [ids.tenant]);
+  await instance.access.getByKey({ space_id: ids.tenant, key: "owner-indexes" });
+  assert.equal(await instance.space.identityAccess.getOwn({ space_id: ids.tenant }), null);
   await platform.identity.block({ identity_id: identityId, reason: "Shared login" });
   await platform.identity.getStatus({ identity_id: identityId });
   await platform.identity.unblock({ identity_id: identityId });
@@ -357,10 +388,12 @@ test("platform currencies, events, identity blocks, and caller tenant membership
     ["GET", "/v1/platform/currencies", {}, null],
     ["GET", "/v1/platform/events", {}, null],
     ["GET", "/v1/identities/me/tenants", {}, null],
+    ["GET", `/v1/tenants/${ids.tenant}/access/by-key/owner-indexes`, {}, null],
+    ["GET", `/v1/tenants/${ids.tenant}/identity-access/me`, {}, null],
     ["POST", `/v1/identities/${identityId}/block`, {}, { reason: "Shared login" }],
     ["GET", `/v1/identities/${identityId}/status`, {}, null],
     ["POST", `/v1/identities/${identityId}/unblock`, {}, null],
   ]);
   await assert.rejects(async () => platform.identity.block({ identity_id: "member", reason: "x" }), TypeError);
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 8);
 });

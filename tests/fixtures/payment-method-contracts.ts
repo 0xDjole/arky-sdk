@@ -1,40 +1,34 @@
-import type { createAdmin } from "arky-sdk/admin";
-import type { createClient } from "arky-sdk/client";
+import type { createArky } from "arky-sdk";
 import type {
-  Actor,
   CardDetails,
-  CommerceParty,
   CardPaymentBinding,
+  ClientFindPaymentMethodsParams,
+  ClientPaymentOption,
+  ClientRequestPaymentMethodSetupParams,
+  CommerceParty,
   EpochMilliseconds,
   FindPaymentMethodsParams,
+  LocalizedMarkdown,
   MonriCardPayment,
   MonriCardStatus,
   PaymentMethod,
   PaymentMethodConsent,
   PaymentMethodSetupStart,
   PaymentMethodType,
+  RefundReason,
   RequestPaymentMethodSetupParams,
   RevokePaymentMethodParams,
-  ClientFindPaymentMethodsParams,
-  ClientPaymentMethod,
-  ClientPaymentMethodSetupStart,
-  ClientRequestPaymentMethodSetupParams,
   StripeCardPayment,
-  StripeCardStatus,
   StripeCardPaymentStatus,
-  ClientPaymentOption,
-  LocalizedMarkdown,
-  RefundReason,
+  StripeCardStatus,
 } from "arky-sdk";
-import type { PaymentMethod as PublicMethod, CommerceParty as PublicParty } from "arky-sdk/types";
+import type { CommerceParty as PublicParty, PaymentMethod as PublicMethod } from "arky-sdk/types";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
-type Admin = ReturnType<typeof createAdmin>["commerce"]["paymentMethod"];
-type Front = ReturnType<typeof createClient>["commerce"]["paymentMethod"];
-
+type PaymentMethodApi = ReturnType<typeof createArky>["commerce"]["paymentMethod"];
 
 export type PaymentMethodContracts = [
   Assert<Equal<PaymentMethod, PublicMethod>>,
@@ -49,10 +43,9 @@ export type PaymentMethodContracts = [
   Assert<Equal<keyof PaymentMethodConsent, "accepted_at" | "language" | "terms">>,
   Assert<RequiredField<PaymentMethodConsent, "language">>,
   Assert<RequiredField<PaymentMethodConsent, "terms">>,
-  Assert<Missing<Admin, "consentText" | "currentConsentText">>,
-  Assert<Missing<Front, "consentText" | "currentConsentText">>,
+  Assert<Missing<PaymentMethodApi, "consentText" | "currentConsentText">>,
   Assert<Equal<ClientPaymentOption["saved_card_terms"], LocalizedMarkdown | null>>,
-  Assert<Equal<keyof ClientFindPaymentMethodsParams, "tenant_id" | "identity_id" | "company_id" | "company_location_id" | "limit" | "cursor">>,
+  Assert<Equal<keyof ClientFindPaymentMethodsParams, "space_id" | "identity_id" | "company_id" | "company_location_id" | "limit" | "cursor">>,
   Assert<Missing<ClientFindPaymentMethodsParams, "payment_option_id">>,
   Assert<Equal<StripeCardPayment["payment_method"], CardPaymentBinding>>,
   Assert<Equal<MonriCardPayment["payment_method"], CardPaymentBinding>>,
@@ -75,19 +68,14 @@ export type PaymentMethodContracts = [
   Assert<RequiredField<ClientRequestPaymentMethodSetupParams, "terms">>,
   Assert<Missing<RequestPaymentMethodSetupParams, "terms_version">>,
   Assert<Missing<ClientRequestPaymentMethodSetupParams, "terms_version">>,
-  Assert<RequiredField<ClientRequestPaymentMethodSetupParams, "tenant_id">>,
+  Assert<RequiredField<ClientRequestPaymentMethodSetupParams, "space_id">>,
   Assert<Equal<NonNullable<FindPaymentMethodsParams["company_location_id"]>, string>>,
-  Assert<Equal<NonNullable<Parameters<Front["find"]>[0]>["company_location_id"], string | undefined>>,
-  Assert<Equal<Parameters<Admin["requestSetup"]>[0], RequestPaymentMethodSetupParams>>,
-  Assert<Equal<Awaited<ReturnType<Admin["requestSetup"]>>, PaymentMethod>>,
-  Assert<Equal<Awaited<ReturnType<Admin["startSetup"]>>, PaymentMethodSetupStart>>,
-  Assert<Equal<Awaited<ReturnType<Front["requestSetup"]>>, ClientPaymentMethod>>,
-  Assert<Equal<Awaited<ReturnType<Front["startSetup"]>>, ClientPaymentMethodSetupStart>>,
-  Assert<Equal<Awaited<ReturnType<Front["completeSetup"]>>, ClientPaymentMethod>>,
-  Assert<Equal<Parameters<Admin["revoke"]>[0], RevokePaymentMethodParams>>,
-  Assert<Equal<Awaited<ReturnType<Admin["revoke"]>>, PaymentMethod>>,
-  Assert<Equal<Awaited<ReturnType<Front["revoke"]>>, ClientPaymentMethod>>,
-  Assert<RequiredField<Parameters<Front["revoke"]>[0], "tenant_id">>,
+  Assert<Equal<NonNullable<Parameters<PaymentMethodApi["find"]>[0]>["company_location_id"], string | undefined>>,
+  Assert<Equal<Parameters<PaymentMethodApi["requestSetup"]>[0], RequestPaymentMethodSetupParams>>,
+  Assert<Equal<Awaited<ReturnType<PaymentMethodApi["requestSetup"]>>, PaymentMethod>>,
+  Assert<Equal<Awaited<ReturnType<PaymentMethodApi["startSetup"]>>, PaymentMethodSetupStart>>,
+  Assert<Equal<Parameters<PaymentMethodApi["revoke"]>[0], RevokePaymentMethodParams>>,
+  Assert<Equal<Awaited<ReturnType<PaymentMethodApi["revoke"]>>, PaymentMethod>>,
   Assert<Equal<keyof PaymentMethodSetupStart, "method" | "client_secret" | "publishable_key" | "runs_on">>,
   Assert<RequiredField<PaymentMethodSetupStart, "client_secret">>,
   Assert<RequiredField<PaymentMethodSetupStart, "publishable_key">>,

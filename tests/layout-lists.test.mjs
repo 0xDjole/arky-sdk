@@ -1,19 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import * as admin from "../dist/admin.js";
 import * as root from "../dist/index.js";
 import * as types from "../dist/types.js";
 
 const lengths = { LAYOUT_FLOORS: 19, LAYOUT_ROOM_STYLES: 51, LAYOUT_WALL_FINISHES: 9, LAYOUT_MODELS: 170 };
 
-test("each layout list holds its names once, in snake_case, the same from every Admin entry point", () => {
+test("each layout list holds its names once, in snake_case, the same from every entry point", () => {
   for (const [name, length] of Object.entries(lengths)) {
     const names = root[name];
     assert.equal(names.length, length, name);
     assert.equal(new Set(names).size, length, name);
     for (const value of names) assert.match(value, /^[a-z]+(_[a-z]+)*$/, `${name}: ${value}`);
-    assert.deepEqual(admin[name], names, name);
     assert.deepEqual(types[name], names, name);
   }
   assert.equal(root.LAYOUT_FLOORS[0], "oak");

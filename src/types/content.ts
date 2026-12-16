@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { Field, FieldQuery, FieldSchema } from "./field";
+import type { Field, FieldSchema } from "./field";
 import type { Coordinates, LocalizedText, SortDirection } from "./common";
 import type { PermissionAction } from "./permission";
 import type { ApiErrorResponse } from "./apiError";
@@ -14,36 +14,21 @@ export type CollectionEditableStatus = Exclude<CollectionStatus, { type: "deleti
 
 export type CollectionAudit = { type: "none" } | { type: "reads" } | { type: "writes" } | { type: "reads_and_writes" };
 
-export type CollectionEmbedding =
-  | { type: "none" }
-  | { type: "enabled"; provider_id: string; field_keys: string[] };
-
 export interface Collection {
   id: string;
-  tenant_id: string;
+  space_id: string;
   key: string;
   schema: FieldSchema[];
   fields: Field[];
   status: CollectionStatus;
   audit: CollectionAudit;
-  embedding: CollectionEmbedding;
+  challenge?: ChallengeWidget;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
   access: PermissionAction;
 }
 
 export type ChallengeWidget = { type: "turnstile"; site_key: string };
-
-export interface ClientCollection {
-  id: string;
-  tenant_id: string;
-  key: string;
-  schema: FieldSchema[];
-  fields: Field[];
-  challenge?: ChallengeWidget;
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
-}
 
 export interface CollectionCleanupReference {
   table: string;
@@ -81,7 +66,7 @@ export type RecordCreateStatus = Exclude<RecordEditableStatus, { type: "withdraw
 
 export interface ContentRecord {
   id: string;
-  tenant_id: string;
+  space_id: string;
   collection_id: string;
   key: string;
   fields: Field[];
@@ -89,21 +74,11 @@ export interface ContentRecord {
   status: RecordStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
-  validation_errors: { field: string; error: string }[];
-  access: PermissionAction;
+  validation_errors?: { field: string; error: string }[];
+  access?: PermissionAction;
 }
 
-export interface ClientRecord {
-  id: string;
-  tenant_id: string;
-  collection_id: string;
-  key: string;
-  fields: Field[];
-  schema: FieldSchema[];
-  status: RecordStatus;
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
-}
+export type CollectionRecord = ContentRecord;
 
 export interface PrivateFileLink {
   url: string;
@@ -123,15 +98,27 @@ export type RecordNumberOperation =
   | "greater_than";
 
 export type RecordFieldQuery =
-  | { type: "select"; key: string; option_keys: string[] }
+  | {
+      type: "select";
+      key: string;
+      option_keys: string[];
+      match?: "any" | "all";
+    }
   | { type: "number"; key: string; operation: RecordNumberOperation; value: number }
   | { type: "boolean"; key: string; value: boolean }
   | { type: "geo_location"; key: string; center: Coordinates; radius_meters: number };
 
-export interface RecordQuery {
+export type QueryMode = "keyword" | "semantic" | "hybrid";
+
+export interface DirectRecordQuery {
   record_id: string;
-  query: RecordFieldQuery[];
+  filters?: RecordFieldQuery[];
+  include_descendants?: false;
 }
+
+export type RecordQuery =
+  | DirectRecordQuery
+  | { record_id: string; include_descendants: true; filters?: [] };
 
 export type ImageFormat = "jpeg" | "png" | "webp" | "gif";
 
@@ -182,7 +169,7 @@ export type MediaTypeName = MediaType["type"];
 
 export interface Media {
   id: string;
-  tenant_id: string;
+  space_id: string;
   file_name: string;
   type: MediaType;
   status: MediaStatus;
@@ -190,62 +177,37 @@ export interface Media {
   updated_at: EpochMilliseconds;
 }
 
-export interface FindCollectionsParams {
-  tenant_id: string;
-  ids?: string[];
-  key?: string;
-  query?: string;
-  status?: CollectionStatus["type"];
-  sort_field?: "key" | "status" | "created_at" | "updated_at";
-  sort_direction?: SortDirection;
-  created_at_from?: EpochMilliseconds;
-  created_at_to?: EpochMilliseconds;
-  limit?: number;
-  cursor?: string | null;
-}
-
 export interface GetCollectionParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface GetCollectionByKeyParams {
-  tenant_id: string;
+  space_id: string;
   key: string;
 }
 
 export type FindCollectionRecordPageParams =
-  | { tenant_id: string; id: string; identity_id: string; status?: undefined; limit?: number; cursor?: string | null }
-  | { tenant_id: string; id: string; identity_id?: undefined; status?: RecordStatus["type"]; limit?: number; cursor?: string | null };
+  | { space_id: string; id: string; identity_id: string; status?: undefined; limit?: number; cursor?: string | null }
+  | { space_id: string; id: string; identity_id?: undefined; status?: RecordStatus["type"]; limit?: number; cursor?: string | null };
 
 export interface GetCollectionCleanupParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
-}
-
-export interface ClientGetCollectionParams {
-  tenant_id: string;
-  id: string;
-}
-
-export interface ClientGetCollectionByKeyParams {
-  tenant_id: string;
-  key: string;
 }
 
 export interface CreateCollectionParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   key: string;
   schema: FieldSchema[];
   fields: Field[];
   status?: CollectionEditableStatus;
   audit?: CollectionAudit;
-  embedding?: CollectionEmbedding;
 }
 
 export interface UpdateCollectionParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
@@ -253,128 +215,46 @@ export interface UpdateCollectionParams {
   fields?: Field[];
   status?: CollectionEditableStatus;
   audit?: CollectionAudit;
-  embedding?: CollectionEmbedding;
 }
 
 export interface DeleteCollectionParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface FindCollectionRecordsParams {
-  tenant_id: string;
-  collection_id: string;
-  identity_key?: string;
-  status?: RecordStatus["type"];
-  query?: string;
-  filters?: FieldQuery[];
-  sort_field?: "key" | "status" | "created_at" | "updated_at";
-  sort_direction?: SortDirection;
-  created_at_from?: EpochMilliseconds;
-  created_at_to?: EpochMilliseconds;
-  limit?: number;
-  cursor?: string | null;
-}
+export type FindCollectionRecordsParams =
+  | { space_id: string; collection_id: string; identity_id: string; status?: undefined; limit?: number; cursor?: string | null }
+  | { space_id: string; collection_id: string; identity_id?: undefined; status?: RecordStatus["type"]; limit?: number; cursor?: string | null };
 
-export interface FindRecordsByIdsParams {
-  tenant_id: string;
-  ids: string[];
-  limit?: number;
-  cursor?: never;
-}
-
-export type FindRecordsParams = FindCollectionRecordsParams | FindRecordsByIdsParams;
-
-export interface ClientFindCollectionRecordsParams {
-  tenant_id: string;
-  collection_id: string;
-  identity_key?: string;
-  query?: string;
-  filters?: FieldQuery[];
-  sort_field?: "key" | "status" | "created_at" | "updated_at";
-  sort_direction?: SortDirection;
-  created_at_from?: EpochMilliseconds;
-  created_at_to?: EpochMilliseconds;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface ClientFindRecordsByIdsParams {
-  tenant_id: string;
-  ids: string[];
-  limit?: number;
-  cursor?: never;
-}
-
-export type ClientFindRecordsParams = ClientFindCollectionRecordsParams | ClientFindRecordsByIdsParams;
-
-export interface ClientGetRecordParams {
-  tenant_id: string;
-  id: string;
-}
-
-export interface ClientGetRecordByKeyParams {
-  tenant_id: string;
-  collection_id: string;
-  key: string;
-}
-
-export interface ClientCreateRecordParams {
-  tenant_id: string;
-  id?: string;
-  collection_id: string;
-  key: string;
-  fields: Field[];
-  status?: RecordCreateStatus;
-  language?: string;
-  challenge_token?: string;
-}
-
-export interface ClientRecordFileLinkParams {
-  tenant_id: string;
-  id: string;
-  media_id: string;
-  variant: MediaImageSize;
-}
-
-export interface ClientShareRecordParams {
-  tenant_id: string;
+export interface ShareRecordParams {
+  space_id: string;
   record_id: string;
   target_tenant_id: string;
   target_doctor_id: string;
 }
 
-export interface ClientFindMediaParams {
-  tenant_id: string;
-  ids: string[];
-}
-
-export interface ClientCreateMediaParams {
-  tenant_id: string;
-  id: string;
-  file: File;
-}
-
 export interface GetRecordParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface GetRecordByKeyParams {
-  tenant_id: string;
+  space_id: string;
   collection_id: string;
   key: string;
 }
 
 export interface CreateRecordParams {
-  tenant_id: string;
-  id: string;
+  space_id: string;
+  id?: string;
   collection_id: string;
   key: string;
   fields: Field[];
-  schema: FieldSchema[];
+  schema?: FieldSchema[];
   status?: RecordCreateStatus;
+  language?: string;
+  challenge_token?: string;
 }
 
 export interface ImportRecordRow {
@@ -386,7 +266,7 @@ export interface ImportRecordRow {
 }
 
 export interface ImportRecordsParams {
-  tenant_id: string;
+  space_id: string;
   collection_id: string;
   rows: ImportRecordRow[];
 }
@@ -411,7 +291,7 @@ export interface ImportRecordsResult {
 }
 
 export interface UpdateRecordParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
@@ -421,18 +301,18 @@ export interface UpdateRecordParams {
 }
 
 export interface DeleteRecordParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface PrintRecordParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface RecordFileLinkParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   media_id: string;
   variant: MediaImageSize;
@@ -440,7 +320,7 @@ export interface RecordFileLinkParams {
 
 export type CreateMediaParams =
   | {
-      tenant_id: string;
+      space_id: string;
       id: string;
       file: File;
       type: MediaTypeName;
@@ -448,7 +328,7 @@ export type CreateMediaParams =
       source_url?: never;
     }
   | {
-      tenant_id: string;
+      space_id: string;
       id: string;
       source_url: string;
       type: MediaTypeName;
@@ -457,12 +337,12 @@ export type CreateMediaParams =
     };
 
 export interface GetMediaParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface FindMediaParams {
-  tenant_id: string;
+  space_id: string;
   ids?: string[];
   query?: string;
   type?: MediaContentType;
@@ -472,22 +352,33 @@ export interface FindMediaParams {
   cursor?: string | null;
 }
 
+export interface MediaFindParams {
+  space_id: string;
+  index: string;
+  query?: string;
+  type?: MediaContentType;
+  sort_field?: "file_name" | "created_at" | "updated_at";
+  sort_direction?: SortDirection;
+  limit?: number;
+  cursor?: string | null;
+}
+
 export interface UpdateMediaParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   alt: LocalizedText;
 }
 
 export interface ReplaceMediaContentParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   file: File;
 }
 
 export interface DeleteMediaParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }

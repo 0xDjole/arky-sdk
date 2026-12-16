@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { simulatePayment as adminSimulatePayment } from "../dist/admin.js";
-import { ArkyError, MonriCheckoutError, isSimulatedPayment, mountCheckoutAction, mountPaymentMethodSetup, simulatePayment } from "../dist/client.js";
-import { simulatePayment as rootSimulatePayment, isSimulatedPayment as rootIsSimulatedPayment } from "../dist/index.js";
+import { ArkyError, MonriCheckoutError, isSimulatedPayment, mountCheckoutAction, mountPaymentMethodSetup, simulatePayment } from "../dist/index.js";
 import { ids, installGlobal, jsonResponse, recordFetch } from "./helpers/arky-fixtures.mjs";
 
 const api_url = "https://api.example.test";
@@ -105,7 +103,6 @@ test("isSimulatedPayment reads runs_on on a checkout action, a card setup start 
   for (const value of [stripe, monri, setup, cardConfirmation]) assert.equal(isSimulatedPayment(value), true);
   for (const value of [stripe, monri, setup, cardConfirmation]) assert.equal(isSimulatedPayment({ ...value, runs_on: provider }), false);
   assert.equal(isSimulatedPayment({ type: "none" }), false);
-  assert.equal(rootIsSimulatedPayment(stripe), true);
 });
 
 test("simulatePayment posts the client secret and outcome to the address the payment's own answer names, with no credentials", async (context) => {
@@ -117,10 +114,10 @@ test("simulatePayment posts the client secret and outcome to the address the pay
   assert.equal(await simulatePayment({ simulation: { type: "stripe_checkout", action: stripe, outcome: "complete" } }), undefined);
   await simulatePayment({ simulation: { type: "stripe_checkout", action: stripe, outcome: "decline" } });
   await simulatePayment({ simulation: { type: "stripe_checkout", action: stripe, outcome: "expire" } });
-  await adminSimulatePayment({ simulation: { type: "stripe_payment_intent", action: cardConfirmation, outcome: "complete" } });
-  await adminSimulatePayment({ simulation: { type: "stripe_payment_intent", action: cardConfirmation, outcome: "decline" } });
-  await rootSimulatePayment({ simulation: { type: "monri", action: monri, outcome: "decline" } });
-  await adminSimulatePayment({ simulation: { type: "card_setup", setup, outcome: "cancel" } });
+  await simulatePayment({ simulation: { type: "stripe_payment_intent", action: cardConfirmation, outcome: "complete" } });
+  await simulatePayment({ simulation: { type: "stripe_payment_intent", action: cardConfirmation, outcome: "decline" } });
+  await simulatePayment({ simulation: { type: "monri", action: monri, outcome: "decline" } });
+  await simulatePayment({ simulation: { type: "card_setup", setup, outcome: "cancel" } });
   assert.deepEqual(calls.map(({ url, init }) => [url, init.method, JSON.parse(init.body)]), [
     [simulatorPayments, "POST", { type: "stripe_checkout", client_secret: stripe.client_secret, outcome: "complete" }],
     [simulatorPayments, "POST", { type: "stripe_checkout", client_secret: stripe.client_secret, outcome: "decline" }],

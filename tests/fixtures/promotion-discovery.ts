@@ -1,15 +1,12 @@
-import type { createAdmin } from "arky-sdk/admin";
-import type { createClient } from "arky-sdk/client";
+import type { createArky } from "arky-sdk";
 import type {
-  ClientPromotion,
-  GetClientPromotionParams,
   CreatePromotionCodeParams,
   CreatePromotionParams,
   FindPromotionCodesParams,
   FindPromotionsParams,
   GetPromotionByKeyParams,
   GetPromotionCodeByCodeParams,
-  PaginatedResponse,
+  GetPromotionParams,
   Promotion,
   PromotionCode,
   PromotionCodeWebhookPayload,
@@ -36,20 +33,19 @@ type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
-type Eshop = ReturnType<typeof createAdmin>["commerce"];
-type ClientEshop = ReturnType<typeof createClient>["commerce"];
+type Eshop = ReturnType<typeof createArky>["commerce"];
 
 export type PromotionContracts = [
   Assert<Equal<Parameters<Eshop["promotion"]["getByKey"]>[0], GetPromotionByKeyParams>>,
   Assert<Equal<Parameters<Eshop["promotionCode"]["getByCode"]>[0], GetPromotionCodeByCodeParams>>,
-  Assert<Equal<Awaited<ReturnType<Eshop["promotion"]["find"]>>, PaginatedResponse<Promotion>>>,
-  Assert<Equal<Awaited<ReturnType<Eshop["promotionCode"]["find"]>>, PaginatedResponse<PromotionCode>>>,
+  Assert<Missing<Eshop["promotion"], "query">>,
+  Assert<Missing<Eshop["promotionCode"], "query">>,
   Assert<Equal<Awaited<ReturnType<Eshop["promotion"]["delete"]>>, Promotion>>,
   Assert<Equal<Awaited<ReturnType<Eshop["promotionCode"]["delete"]>>, PromotionCode>>,
   Assert<Equal<NonNullable<FindPromotionsParams["status"]>, PromotionStatus["type"]>>,
-  Assert<Equal<keyof FindPromotionCodesParams, "tenant_id" | "ids" | "promotion_id" | "code" | "status" | "limit" | "cursor">>,
-  Assert<Equal<{ tenant_id: string; ids: string[]; code: string } extends FindPromotionCodesParams ? true : false, false>>,
-  Assert<Equal<{ tenant_id: string; ids: string[]; status: "active" } extends FindPromotionsParams ? true : false, false>>,
+  Assert<Equal<keyof FindPromotionCodesParams, "space_id" | "ids" | "promotion_id" | "code" | "status" | "limit" | "cursor">>,
+  Assert<Equal<{ space_id: string; ids: string[]; code: string } extends FindPromotionCodesParams ? true : false, false>>,
+  Assert<Equal<{ space_id: string; ids: string[]; status: "active" } extends FindPromotionsParams ? true : false, false>>,
   Assert<RequiredField<CreatePromotionParams, "id">>,
   Assert<RequiredField<CreatePromotionParams, "fields">>,
   Assert<Equal<CreatePromotionParams["fields"], Field[]>>,
@@ -126,9 +122,7 @@ export type PromotionContracts = [
   Assert<Equal<Extract<ShippingRateCondition, { type: "access" }>, { type: "access"; access_ids: string[] }>>,
   Assert<Equal<Extract<ShippingRateCondition, { type: "sales_channel" }>, { type: "sales_channel"; sales_channel_ids: string[] }>>,
   Assert<Equal<PromotionEffect["type"], "item_percentage" | "item_fixed" | "order_percentage" | "order_fixed" | "delivery_percentage" | "delivery_fixed" | "buy_x_get_y">>,
-  Assert<Equal<ClientPromotion, { id: string; key: string; fields: Field[] }>>,
-  Assert<Equal<keyof ClientEshop["promotion"], "get">>,
-  Assert<Equal<Parameters<ClientEshop["promotion"]["get"]>[0], GetClientPromotionParams>>,
-  Assert<Equal<keyof GetClientPromotionParams, "tenant_id" | "id">>,
-  Assert<Equal<Awaited<ReturnType<ClientEshop["promotion"]["get"]>>, ClientPromotion>>,
+  Assert<Equal<Parameters<Eshop["promotion"]["get"]>[0], GetPromotionParams>>,
+  Assert<Equal<keyof GetPromotionParams, "space_id" | "id">>,
+  Assert<Equal<Awaited<ReturnType<Eshop["promotion"]["get"]>>, Promotion>>,
 ];

@@ -8,15 +8,14 @@ import type {
   QuoteShippingOffer, ArkyClient, EpochMilliseconds,
   GetCartOrderParams, ClientGetCartOrderParams, Order, PaymentMethodSetupStart,
   QuotePromotionCode, QuotePromotionCodeState, QuoteCartOfferParams, OrderPromotion, CheckoutCartOnAccountParams,
-  CartProductLineItem, PriceRef, ClientCreatedCart, ClientReorderedCart, ClientOrder,
+  CartProductLineItem, PriceRef, ClientCreatedCart, ClientReorderedCart,
   ClientCheckoutAcceptance, ClientCartQuote, ClientQuoteLine, ClientQuoteSubscriptionLine, ClientCartOffer,
   ClientCartOfferLine, ClientSubscriptionStart, SubscriptionSelfSnapshot, QuoteLine, PlaceOfSale,
   AcceptedPrice, SubscriptionSnapshot, AccessBilling, SubscriptionStay, SubscriptionEntitlement,
   CheckoutSignIn, ClientPreviewCartLinkParams, ClientAcceptCartLinkParams, GetClientBookingServiceByKeyParams,
+  ArkyCartCheckoutParams, ArkyCartStore, createArky,
 } from "arky-sdk";
-import type { ArkyCartCheckoutParams, ArkyCartStore } from "arky-sdk/client";
 import type * as Public from "arky-sdk/types";
-import type { createAdmin } from "arky-sdk/admin";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -24,8 +23,17 @@ type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredNullable<T, K extends keyof T> = {} extends Pick<T, K> ? false : null extends T[K] ? true : false;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 type OptionalField<T, K extends keyof T> = {} extends Pick<T, K> ? true : false;
-type AdminCart = ReturnType<typeof createAdmin>["commerce"]["cart"];
-type ClientCart = ArkyClient["commerce"]["cart"];
+type CartApi = ReturnType<typeof createArky>["commerce"]["cart"];
+declare const cartApiClient: CartApi;
+declare const staffCreateParams: CreateCartParams;
+declare const staffQuoteParams: QuoteCartParams;
+declare const staffCheckoutParams: CheckoutCartParams;
+declare const staffGetCartParams: Public.GetCartParams;
+const staffCreatedCart: Promise<CreatedCart> = cartApiClient.create(staffCreateParams);
+const staffQuotedCart: Promise<CartQuote> = cartApiClient.quote(staffQuoteParams);
+const staffAcceptedCheckout: Promise<CheckoutAcceptance> = cartApiClient.checkout(staffCheckoutParams);
+const staffLoadedCart: Promise<Cart> = cartApiClient.get(staffGetCartParams);
+void [staffCreatedCart, staffQuotedCart, staffAcceptedCheckout, staffLoadedCart];
 
 export type CartContracts = [
   Assert<Equal<Cart, Public.Cart>>,
@@ -64,14 +72,13 @@ export type CartContracts = [
   Assert<Equal<Extract<CreatedCart, { type: "created" }>["recovery_token"], string>>,
   Assert<Missing<Extract<CreatedCart, { type: "existing" }>, "recovery_token">>,
   Assert<Equal<ReorderedCart["cart"], CreatedCart>>,
-  Assert<Equal<Awaited<ReturnType<ClientCart["create"]>>, ClientCreatedCart>>,
-  Assert<Equal<Awaited<ReturnType<ClientCart["reorder"]>>, ClientReorderedCart>>,
-  Assert<Equal<Awaited<ReturnType<ClientCart["getCurrent"]>>, Public.ClientCart | null>>,
-  Assert<Equal<Awaited<ReturnType<AdminCart["getOrder"]>>, Order | null>>,
-  Assert<Equal<Awaited<ReturnType<ClientCart["getOrder"]>>, ClientOrder | null>>,
-  Assert<Equal<keyof GetCartOrderParams, "tenant_id" | "id">>,
-  Assert<Equal<keyof ClientGetCartOrderParams, "tenant_id" | "id">>,
-  Assert<Equal<keyof ClientCreateCartParams, "tenant_id" | "sales_channel_id" | "market_id" | "language" | "id" | "buyer" | "place_of_sale">>,
+  Assert<Equal<Awaited<ReturnType<CartApi["create"]>>, ClientCreatedCart>>,
+  Assert<Equal<Awaited<ReturnType<CartApi["reorder"]>>, ClientReorderedCart>>,
+  Assert<Equal<Awaited<ReturnType<CartApi["getCurrent"]>>, Public.ClientCart | null>>,
+  Assert<Equal<Awaited<ReturnType<CartApi["getOrder"]>>, Order | null>>,
+  Assert<Equal<keyof GetCartOrderParams, "space_id" | "id">>,
+  Assert<Equal<keyof ClientGetCartOrderParams, "space_id" | "id">>,
+  Assert<Equal<keyof ClientCreateCartParams, "space_id" | "sales_channel_id" | "market_id" | "language" | "id" | "buyer" | "place_of_sale">>,
   Assert<OptionalField<ClientCreateCartParams, "place_of_sale">>,
   Assert<Equal<Cart["place_of_sale"], PlaceOfSale>>,
   Assert<Equal<Public.ClientCart["place_of_sale"], PlaceOfSale>>,
@@ -97,7 +104,7 @@ export type CartContracts = [
   Assert<Missing<ClientUpdateCartParams, "sales_channel_id">>,
   Assert<Missing<ClientCreateCartParams, "package_id">>,
   Assert<Missing<ClientCurrentCartParams, "package_id">>,
-  Assert<Equal<keyof ClientReorderParams, "tenant_id" | "sales_channel_id" | "market_id" | "language" | "id" | "order_id" | "buyer" | "place_of_sale">>,
+  Assert<Equal<keyof ClientReorderParams, "space_id" | "sales_channel_id" | "market_id" | "language" | "id" | "order_id" | "buyer" | "place_of_sale">>,
   Assert<OptionalField<ClientReorderParams, "place_of_sale">>,
   Assert<Missing<ClientReorderParams, "package_id">>,
   Assert<Equal<keyof ClientCurrentCartParams, "buyer">>,
@@ -108,16 +115,13 @@ export type CartContracts = [
   Assert<Equal<CreateCartParams["market_id"], string>>,
   Assert<Missing<UpdateCartParams, "identity_id">>,
   Assert<RequiredField<UpdateCartParams, "expected_updated_at">>,
-  Assert<Equal<FindCartsParams["statuses"], CartStatus["type"][] | undefined>>,
-  Assert<Equal<FindCartsParams["origins"], CartOrigin["type"][] | undefined>>,
-  Assert<Equal<FindCartsParams["sort_field"], "created_at" | "updated_at" | undefined>>,
+  Assert<Missing<CartApi, "query">>,
   Assert<RequiredField<QuoteCartParams, "language">>,
   Assert<Equal<QuoteCartParams["contact_email"], string | undefined>>,
   Assert<Equal<QuotePurchaseParams["contact_email"], string | undefined>>,
   Assert<RequiredField<QuotePurchaseParams, "language">>,
-  Assert<Equal<keyof ClientQuoteCartParams, "tenant_id" | "id" | "token" | "market_id" | "language" | "contact_email" | "contact_phone">>,
+  Assert<Equal<keyof ClientQuoteCartParams, "space_id" | "id" | "token" | "market_id" | "language" | "contact_email" | "contact_phone">>,
   Assert<OptionalField<ClientQuoteCartParams, "language">>,
-  Assert<Equal<Awaited<ReturnType<AdminCart["quote"]>>, CartQuote>>,
   Assert<Equal<CartQuote, Public.CartQuote>>,
   Assert<RequiredField<CartQuote, "presentation_digest">>,
   Assert<Equal<CartQuote["blockers"], QuoteBlocker[]>>,
@@ -127,12 +131,12 @@ export type CartContracts = [
   Assert<Equal<CartQuote["promotions"], OrderPromotion[]>>,
   Assert<Equal<QuotePromotionCode, { promotion_code_id: string; code: string; promotion_id: string; state: QuotePromotionCodeState }>>,
   Assert<Equal<QuotePromotionCodeState, "applied" | "stopped" | "not_applied">>,
-  Assert<Equal<keyof QuoteCartOfferParams, "tenant_id" | "id" | "expected_updated_at" | "language">>,
+  Assert<Equal<keyof QuoteCartOfferParams, "space_id" | "id" | "expected_updated_at" | "language">>,
   Assert<RequiredField<QuoteCartOfferParams, "expected_updated_at">>,
   Assert<RequiredField<QuoteCartOfferParams, "language">>,
-  Assert<Equal<keyof AdminCart["offer"], "create" | "quote" | "send" | "withdraw">>,
-  Assert<Equal<Parameters<AdminCart["offer"]["quote"]>[0], QuoteCartOfferParams>>,
-  Assert<Equal<Awaited<ReturnType<AdminCart["offer"]["quote"]>>, CartQuote>>,
+  Assert<Equal<keyof CartApi["offer"], "create" | "quote" | "send" | "withdraw">>,
+  Assert<Equal<Parameters<CartApi["offer"]["quote"]>[0], QuoteCartOfferParams>>,
+  Assert<Equal<Awaited<ReturnType<CartApi["offer"]["quote"]>>, CartQuote>>,
   Assert<Equal<ReturnType<ArkyCartStore["promotion_codes"]["get"]>, QuotePromotionCode[]>>,
   Assert<Equal<QuoteMoney["type"], "taxed" | "awaiting_tax">>,
   Assert<RequiredField<QuoteShippingOffer, "shipping_method_key">>,
@@ -160,21 +164,21 @@ export type CartContracts = [
   Assert<Equal<Extract<CheckoutAcceptance, { type: "placed" }>["sign_in"], CheckoutSignIn>>,
   Assert<Equal<Extract<CheckoutAcceptance, { type: "already_subscribed" }>, { type: "already_subscribed"; grant_id: string }>>,
   Assert<Missing<ClientUpdateCartParams, "identity_id">>,
-  Assert<RequiredField<ClientUpdateCartParams, "tenant_id">>,
+  Assert<RequiredField<ClientUpdateCartParams, "space_id">>,
   Assert<Missing<NonNullable<ClientUpdateCartParams["line_items"]>[number], "price_override">>,
   Assert<Missing<ClientAddCartProductParams["product"], "price_override">>,
   Assert<RequiredField<ClientAddCartProductParams["product"], "id">>,
   Assert<Equal<CartCheckoutRequest, ClientCheckoutCartInput>>,
-  Assert<Missing<CartCheckoutRequest, "tenant_id">>,
+  Assert<Missing<CartCheckoutRequest, "space_id">>,
   Assert<Equal<keyof ArkyCartCheckoutParams, "order_id" | "order_token" | "contact_email" | "contact_phone" | "contact_name" | "payment" | "clear_after_checkout">>,
   Assert<OptionalField<ArkyCartCheckoutParams, "contact_name">>,
   Assert<OptionalField<ArkyCartCheckoutParams, "order_id">>,
   Assert<OptionalField<ArkyCartCheckoutParams, "order_token">>,
   Assert<RequiredField<ArkyCartCheckoutParams, "payment">>,
-  Assert<OptionalField<Parameters<ClientCart["checkout"]>[0], "order_id">>,
-  Assert<RequiredField<Parameters<ClientCart["checkout"]>[0], "presentation_digest">>,
+  Assert<OptionalField<Parameters<CartApi["checkout"]>[0], "order_id">>,
+  Assert<RequiredField<Parameters<CartApi["checkout"]>[0], "presentation_digest">>,
   Assert<Equal<CartPresentationChangedError["quote"], ClientCartQuote>>,
-  Assert<Equal<Awaited<ReturnType<ClientCart["quote"]>>, ClientCartQuote>>,
+  Assert<Equal<Awaited<ReturnType<CartApi["quote"]>>, ClientCartQuote>>,
   Assert<Equal<ReturnType<ArkyCartStore["quote_result"]["get"]>, ClientCartQuote | null>>,
   Assert<Equal<ClientCartQuote["lines"], ClientQuoteLine[]>>,
   Assert<Equal<Extract<ClientQuoteLine, { type: "subscription" }>["subscription"], SubscriptionSelfSnapshot>>,
@@ -201,16 +205,12 @@ export type CartContracts = [
   Assert<Equal<Extract<ClientCartOffer, { type: "reviewed" }>["review"]["lines"], ClientCartOfferLine[]>>,
   Assert<Missing<Extract<ClientCartOffer, { type: "sent" }>, "actor">>,
   Assert<Equal<Extract<ClientCartOfferLine, { type: "subscription" }>["subscription"], SubscriptionSelfSnapshot>>,
-  Assert<Equal<Awaited<ReturnType<ClientCart["pendingCheckout"]>>, CartCheckoutRequest | null>>,
-  Assert<Equal<Awaited<ReturnType<ClientCart["checkout"]>>, ClientCheckoutAcceptance>>,
-  Assert<Equal<Awaited<ReturnType<ClientCart["recoverCheckout"]>>, ClientCheckoutAcceptance | null>>,
-  Assert<Missing<ClientCart, "addDigital" | "addSubscriptionPlan">>,
-  Assert<Missing<AdminCart, "addSubscriptionPlan">>,
-  Assert<Missing<AdminCart, "acceptFutureDeliveries">>,
-  Assert<Missing<AdminCart, "paymentAction" | "order">>,
-  Assert<Missing<ClientCart, "current" | "order" | "offers">>,
-  Assert<Equal<Parameters<ClientCart["previewLink"]>[0], ClientPreviewCartLinkParams>>,
-  Assert<Equal<Parameters<ClientCart["acceptLink"]>[0], ClientAcceptCartLinkParams>>,
+  Assert<Equal<Awaited<ReturnType<CartApi["pendingCheckout"]>>, CartCheckoutRequest | null>>,
+  Assert<Equal<Awaited<ReturnType<CartApi["checkout"]>>, ClientCheckoutAcceptance>>,
+  Assert<Equal<Awaited<ReturnType<CartApi["recoverCheckout"]>>, ClientCheckoutAcceptance | null>>,
+  Assert<Missing<CartApi, "addDigital" | "addSubscriptionPlan" | "acceptFutureDeliveries" | "paymentAction" | "order" | "current" | "offers">>,
+  Assert<Equal<Parameters<CartApi["previewLink"]>[0], ClientPreviewCartLinkParams>>,
+  Assert<Equal<Parameters<CartApi["acceptLink"]>[0], ClientAcceptCartLinkParams>>,
   Assert<RequiredField<ClientPreviewCartLinkParams, "sales_channel_id">>,
   Assert<RequiredField<ClientAcceptCartLinkParams, "sales_channel_id">>,
   Assert<OptionalField<ClientPreviewCartLinkParams, "market_id">>,

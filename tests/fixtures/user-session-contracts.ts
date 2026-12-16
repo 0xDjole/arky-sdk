@@ -1,6 +1,5 @@
 import { epochMilliseconds } from 'arky-sdk';
-import type { AnonymousAction, AnonymousSession, AuthToken, ChallengeChannel, ChannelCodeSent, EpochMilliseconds, OwnIdentity, ProvedChannel, RequestOptions, Session, SessionState, SessionStatus, SignInCodeSent, SignInStep, ClientSession, UpdateIdentityMeParams, VerifyOwnChannelParams } from 'arky-sdk';
-import type { ArkyClient } from 'arky-sdk/client';
+import type { AdminRequestOptions, AnonymousAction, AnonymousSession, IdentityScope, AuthToken, ChallengeChannel, ChannelCodeSent, EpochMilliseconds, OwnIdentity, ProvedChannel, Session, SessionState, SessionStatus, SignInCodeSent, SignInStep, ClientSession, UpdateIdentityMeParams, VerifyOwnChannelParams, ArkyClient } from 'arky-sdk';
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -19,7 +18,7 @@ const signedIn: AuthToken = {
   created_at: epochMilliseconds(1), updated_at: epochMilliseconds(1),
 };
 const record: Session = {
-  id: 'session', tenant_id: 'tenant',
+  id: 'session', space_id: 'tenant',
   state: { type: 'anonymous', identity_id: 'user', last_seen_at: epochMilliseconds(5) },
   user_agent: null, status: { type: 'superseded', at: epochMilliseconds(5) },
   created_at: epochMilliseconds(1), updated_at: epochMilliseconds(5),
@@ -41,25 +40,26 @@ export type UserSessionContracts = [
   Assert<Equal<ChallengeChannel['type'], 'email' | 'phone'>>,
   Assert<Equal<SignInCodeSent, { session_id: string; code_expires_at: EpochMilliseconds }>>,
   Assert<Equal<ChannelCodeSent, { channel: ProvedChannel; code_expires_at: EpochMilliseconds }>>,
-  Assert<Equal<Parameters<ArkyClient['identity']['openAnonymous']>, [params: { tenant_id: string; action: AnonymousAction; challenge_token?: string }, requestOptions?: RequestOptions]>>,
-  Assert<Missing<ArkyClient['identity'], 'captureEmail'>>,
+  Assert<Equal<Parameters<ArkyClient['auth']['openAnonymous']>, [params: { space_id: string; identity_scope?: IdentityScope; action: AnonymousAction; challenge_token?: string }, options?: AdminRequestOptions]>>,
+  Assert<Equal<IdentityScope, { type: 'network' } | { type: 'tenant' }>>,
+  Assert<Missing<ArkyClient['auth'], 'captureEmail'>>,
   Assert<Missing<Session, 'superseded_at'>>,
   Assert<Missing<Session, 'revoked_at'>>,
   Assert<Equal<typeof record, Session>>,
   Assert<Equal<keyof ClientSession, 'type' | 'id' | 'identity_id' | 'identity'>>,
   Assert<Equal<Extract<ClientSession, { type: 'signed_in' }>['signed_in_with'], ProvedChannel>>,
   Assert<Equal<keyof VerifyOwnChannelParams, 'channel' | 'code'>>,
-  Assert<Equal<Awaited<ReturnType<ArkyClient['identity']['verifyChannel']>>, OwnIdentity>>,
-  Assert<Missing<ArkyClient['identity'], 'changeEmail' | 'verifyNewLogin' | 'addLogin' | 'updateLogin' | 'deleteLogin'>>,
+  Assert<Equal<Awaited<ReturnType<ArkyClient['auth']['channel']['verify']>>, OwnIdentity | null>>,
+  Assert<Missing<ArkyClient['auth'], 'changeEmail' | 'verifyNewLogin' | 'addLogin' | 'updateLogin' | 'deleteLogin'>>,
   Assert<Missing<UpdateIdentityMeParams, 'email'>>,
   Assert<Missing<UpdateIdentityMeParams, 'language'>>,
   Assert<Equal<keyof UpdateIdentityMeParams, 'expected_updated_at' | 'records' | 'addresses'>>,
   Assert<Missing<UpdateIdentityMeParams, 'birth_date'>>,
-  Assert<Equal<Parameters<ArkyClient['identity']['updateMe']>[0], UpdateIdentityMeParams>>,
+  Assert<Equal<Parameters<ArkyClient['me']['updateProfile']>[0], UpdateIdentityMeParams>>,
 ];
 
 const refreshedAway: Session = {
-  id: 'session', tenant_id: 'tenant',
+  id: 'session', space_id: 'tenant',
   state: {
     type: 'signed_in', identity_id: 'user', signed_in_with: { type: 'email', email: 'ana@example.test' }, pin: { type: 'not_verified' },
     access_expires_at: epochMilliseconds(10), refresh_expires_at: epochMilliseconds(20), authenticated_at: epochMilliseconds(1), last_seen_at: epochMilliseconds(5), push: { type: 'none' },
@@ -78,7 +78,7 @@ export type UserSessionLifecycleContracts = [
   Assert<Equal<SessionStatus, { type: 'active' } | Superseded | Revoked>>,
   Assert<Equal<Session['status'], SessionStatus>>,
   Assert<Equal<Session['state'], SessionState>>,
-  Assert<Equal<Session['tenant_id'], string>>,
+  Assert<Equal<Session['space_id'], string>>,
   Assert<Missing<Session, 'scope'>>,
   Assert<Accepts<Session, SessionCommon & { state: SignedIn; status: { type: 'superseded' } }> extends false ? true : false>,
   Assert<Accepts<Session, SessionCommon & { state: SignedIn; status: Superseded }>>,

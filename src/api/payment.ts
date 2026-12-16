@@ -5,24 +5,24 @@ import type {
   AllocatePaymentRefundParams,
   CancelPaymentRefundParams,
   CreatePaymentRefundParams,
-  FindPaymentsParams,
-  FindPaymentProviderEventsParams,
+  ExhaustedPayment,
+  FindIncomingPaymentsParams,
   GetPaymentParams,
-  GetPaymentProviderEventParams,
   Payment,
-  PaymentProviderEvent,
+  PaymentFindParams,
   RecordMadeRefundParams,
-  RecordedPayments,
   RecordPaymentsParams,
   RecordRefundReceiptParams,
+  RecordedPayments,
   RefundReceiptInput,
   ResolvePaymentChargeParams,
   ResolvePaymentHoldParams,
   ResolvePaymentRefundParams,
-  ResolvePaymentProviderEventParams,
+  RetryIncomingPaymentParams,
   VoidPaymentParams,
 } from "../types/payment";
 import { requireId } from "../utils/ids";
+import { checkFlatQuery } from "../utils/indexQuery";
 import { segment, tenantPath, tenantRecordPath } from "./paths";
 
 const collection = "payments";
@@ -38,36 +38,41 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
     `${paymentPath(tenantId, paymentId)}/refunds/${segment(refundId)}`;
 
   return {
-    find(params: FindPaymentsParams, options?: RequestOptions): Promise<PaginatedResponse<Payment>> {
-      return apiConfig.httpClient.get<PaginatedResponse<Payment>>(tenantPath(params.tenant_id, collection), {
+    find(params: PaymentFindParams, options?: RequestOptions): Promise<PaginatedResponse<Payment>> {
+      checkFlatQuery(params);
+      const { space_id, ...body } = params;
+      return apiConfig.httpClient.post<PaginatedResponse<Payment>>(
+        tenantPath(space_id, `${collection}/query`),
+        body,
+        options,
+      );
+    },
+
+    findIncoming(params: FindIncomingPaymentsParams, options?: RequestOptions): Promise<PaginatedResponse<ExhaustedPayment>> {
+      const { space_id, cursor } = params;
+      return apiConfig.httpClient.get<PaginatedResponse<ExhaustedPayment>>(tenantPath(space_id, "incoming-payments"), {
         ...options,
-        params: {
-          order_ids: params.order_ids,
-          status: params.status,
-          type: params.type,
-          on_hold: params.on_hold,
-          created_at_from: params.created_at_from,
-          created_at_to: params.created_at_to,
-          method: params.method,
-          cashier_identity_id: params.cashier_identity_id,
-          tenant_location_id: params.tenant_location_id,
-          updated_at_from: params.updated_at_from,
-          sort_field: params.sort_field,
-          sort_direction: params.sort_direction,
-          limit: params.limit,
-          cursor: params.cursor,
-        },
+        params: { cursor },
       });
     },
 
+    retryIncoming(params: RetryIncomingPaymentParams, options?: RequestOptions): Promise<{ success: boolean }> {
+      const { space_id, cursor, job_id, payment_option_id, expected_budget_started_at } = params;
+      return apiConfig.httpClient.post<{ success: boolean }>(
+        tenantPath(space_id, "incoming-payments/retry"),
+        { cursor, job_id, payment_option_id, expected_budget_started_at },
+        options,
+      );
+    },
+
     get(params: GetPaymentParams, options?: RequestOptions): Promise<Payment> {
-      return apiConfig.httpClient.get<Payment>(paymentPath(params.tenant_id, params.id), options);
+      return apiConfig.httpClient.get<Payment>(paymentPath(params.space_id, params.id), options);
     },
 
     record(params: RecordPaymentsParams, options?: RequestOptions): Promise<RecordedPayments> {
       for (const payment of params.payments) requireId(payment.id, "payment");
       return apiConfig.httpClient.post<RecordedPayments>(
-        `${tenantRecordPath(params.tenant_id, "orders", params.order_id)}/payments`,
+        `${tenantRecordPath(params.space_id, "orders", params.order_id)}/payments`,
         {
           fiscal_device_id: params.fiscal_device_id,
           payments: params.payments.map((payment) => ({
@@ -85,7 +90,7 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
 
     void(params: VoidPaymentParams, options?: RequestOptions): Promise<Payment> {
       return apiConfig.httpClient.post<Payment>(
-        `${paymentPath(params.tenant_id, params.payment_id)}/void`,
+        `${paymentPath(params.space_id, params.payment_id)}/void`,
         { expected_updated_at: params.expected_updated_at, reason: params.reason },
         options,
       );
@@ -93,7 +98,7 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
 
     createRefund(params: CreatePaymentRefundParams, options?: RequestOptions): Promise<Payment> {
       requireId(params.id, "refund");
-      return apiConfig.httpClient.post<Payment>(`${paymentPath(params.tenant_id, params.payment_id)}/refunds`, {
+      return apiConfig.httpClient.post<Payment>(`${paymentPath(params.space_id, params.payment_id)}/refunds`, {
         id: params.id,
         money: params.money,
         reason: params.reason,
@@ -105,7 +110,7 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
 
     recordMadeRefund(params: RecordMadeRefundParams, options?: RequestOptions): Promise<Payment> {
       requireId(params.id, "refund");
-      return apiConfig.httpClient.post<Payment>(`${paymentPath(params.tenant_id, params.payment_id)}/refunds/made`, {
+      return apiConfig.httpClient.post<Payment>(`${paymentPath(params.space_id, params.payment_id)}/refunds/made`, {
         id: params.id,
         money: params.money,
         reason: params.reason,
@@ -118,7 +123,7 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
 
     recordRefundReceipt(params: RecordRefundReceiptParams, options?: RequestOptions): Promise<Payment> {
       return apiConfig.httpClient.post<Payment>(
-        `${refundPath(params.tenant_id, params.payment_id, params.refund_id)}/receipts`,
+        `${refundPath(params.space_id, params.payment_id, params.refund_id)}/receipts`,
         {
           expected_updated_at: params.expected_updated_at,
           receipt: refundReceiptBody(params.receipt),
@@ -129,7 +134,7 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
 
     cancelRefund(params: CancelPaymentRefundParams, options?: RequestOptions): Promise<Payment> {
       return apiConfig.httpClient.post<Payment>(
-        `${refundPath(params.tenant_id, params.payment_id, params.refund_id)}/cancel`,
+        `${refundPath(params.space_id, params.payment_id, params.refund_id)}/cancel`,
         { expected_updated_at: params.expected_updated_at },
         options,
       );
@@ -137,7 +142,7 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
 
     resolveRefund(params: ResolvePaymentRefundParams, options?: RequestOptions): Promise<Payment> {
       return apiConfig.httpClient.post<Payment>(
-        `${refundPath(params.tenant_id, params.payment_id, params.refund_id)}/resolve`,
+        `${refundPath(params.space_id, params.payment_id, params.refund_id)}/resolve`,
         { expected_updated_at: params.expected_updated_at, outcome: params.outcome },
         options,
       );
@@ -145,7 +150,7 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
 
     allocateRefund(params: AllocatePaymentRefundParams, options?: RequestOptions): Promise<Payment> {
       return apiConfig.httpClient.post<Payment>(
-        `${refundPath(params.tenant_id, params.payment_id, params.refund_id)}/allocations`,
+        `${refundPath(params.space_id, params.payment_id, params.refund_id)}/allocations`,
         { expected_updated_at: params.expected_updated_at, application: params.application, ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}) },
         options,
       );
@@ -153,14 +158,14 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
 
     resolveCharge(params: ResolvePaymentChargeParams, options?: RequestOptions): Promise<Payment> {
       return apiConfig.httpClient.post<Payment>(
-        `${paymentPath(params.tenant_id, params.payment_id)}/resolve-charge`,
+        `${paymentPath(params.space_id, params.payment_id)}/resolve-charge`,
         { expected_updated_at: params.expected_updated_at, outcome: params.outcome },
         options,
       );
     },
 
     resolveHold(params: ResolvePaymentHoldParams, options?: RequestOptions): Promise<Payment> {
-      return apiConfig.httpClient.post<Payment>(`${paymentPath(params.tenant_id, params.payment_id)}/resolve-hold`, {
+      return apiConfig.httpClient.post<Payment>(`${paymentPath(params.space_id, params.payment_id)}/resolve-hold`, {
         expected_updated_at: params.expected_updated_at,
         hold_id: params.hold_id,
         note: params.note,
@@ -168,29 +173,3 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
     },
   };
 };
-
-export const createPaymentProviderEventApi = (apiConfig: ApiConfig) => ({
-  find(params: FindPaymentProviderEventsParams, options?: RequestOptions): Promise<PaginatedResponse<PaymentProviderEvent>> {
-    return apiConfig.httpClient.get<PaginatedResponse<PaymentProviderEvent>>(tenantPath(params.tenant_id, "provider-events"), {
-      ...options,
-      params: {
-        payment_option_id: params.payment_option_id,
-        status: params.status,
-        limit: params.limit,
-        cursor: params.cursor,
-      },
-    });
-  },
-
-  get(params: GetPaymentProviderEventParams, options?: RequestOptions): Promise<PaymentProviderEvent> {
-    return apiConfig.httpClient.get<PaymentProviderEvent>(tenantRecordPath(params.tenant_id, "provider-events", params.id), options);
-  },
-
-  resolve(params: ResolvePaymentProviderEventParams, options?: RequestOptions): Promise<PaymentProviderEvent> {
-    return apiConfig.httpClient.post<PaymentProviderEvent>(
-      `${tenantRecordPath(params.tenant_id, "provider-events", params.id)}/resolve`,
-      { expected_updated_at: params.expected_updated_at, resolution: params.resolution },
-      options,
-    );
-  },
-});

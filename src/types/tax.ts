@@ -30,7 +30,7 @@ export interface TaxRule {
 
 export interface TaxCategory {
   id: string;
-  tenant_id: string;
+  space_id: string;
   key: string;
   rules: TaxRule[];
   created_at: EpochMilliseconds;
@@ -38,7 +38,7 @@ export interface TaxCategory {
 }
 
 export interface FindTaxCategoriesParams {
-  tenant_id: string;
+  space_id: string;
   key?: string;
   sort_field?: "created_at" | "updated_at";
   sort_direction?: SortDirection;
@@ -46,15 +46,19 @@ export interface FindTaxCategoriesParams {
   cursor?: string | null;
 }
 
+export interface TaxCategoryFindParams extends FindTaxCategoriesParams {
+  index: string;
+}
+
 export interface CreateTaxCategoryParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   key: string;
   rules: TaxRule[];
 }
 
 export interface UpdateTaxCategoryParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
@@ -62,7 +66,7 @@ export interface UpdateTaxCategoryParams {
 }
 
 export interface DeleteTaxCategoryParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }

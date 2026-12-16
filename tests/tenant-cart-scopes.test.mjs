@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { initialize } from "../dist/client.js";
+import { initialize } from "../dist/index.js";
 import {
   apiUrl,
   cartRecord,
@@ -54,7 +54,7 @@ function store(createId = idFactories.createId) {
 
 test("commerce.cart gives one cart store per buyer, each with its own state", async (context) => {
   const calls = recordFetch(context, (call) => {
-    if (call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") {
+    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") {
       return { type: "created", cart: cartRecord({ id: call.body.id, buyer: call.body.buyer }), recovery_token: `token-${call.body.id}` };
     }
     throw new Error(`Unexpected request ${call.path}`);
@@ -80,14 +80,14 @@ test("commerce.cart gives one cart store per buyer, each with its own state", as
 test("ensure keeps its cart id across a lost answer and loads an existing cart first", async (context) => {
   let lose = true;
   const calls = recordFetch(context, (call) => {
-    if (call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") {
+    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") {
       if (lose) {
         lose = false;
         throw new TypeError("Lost response");
       }
       return { type: "created", cart: cartRecord({ id: call.body.id }), recovery_token: "token" };
     }
-    if (call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${factoryId(1)}`) return cartRecord({ id: factoryId(1) });
+    if (call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${factoryId(1)}`) return cartRecord({ id: factoryId(1) });
     throw new Error(`Unexpected request ${call.path}`);
   });
   const arky = store(idSequence(factoryId(1)));
@@ -98,16 +98,16 @@ test("ensure keeps its cart id across a lost answer and loads an existing cart f
   assert.equal(cart.cart.get(), null);
   assert.equal((await cart.ensure()).id, factoryId(1));
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [
-    ["POST", "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts"],
-    ["POST", "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts"],
-    ["GET", `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${factoryId(1)}`],
+    ["POST", "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts"],
+    ["POST", "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts"],
+    ["GET", `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${factoryId(1)}`],
   ]);
   assert.equal(calls[0].body.id, calls[1].body.id);
 });
 
 test("addProduct takes its line id from the factory when none is given", async (context) => {
   const calls = recordFetch(context, (call) => {
-    if (call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") return { type: "created", cart: cartRecord(), recovery_token: "token" };
+    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") return { type: "created", cart: cartRecord(), recovery_token: "token" };
     return cartRecord({ updated_at: 1_700_000_000_002, line_items: [productLine(call.body.product.id, ids.variant)] });
   });
   const arky = store(idSequence(factoryId(5)));
@@ -122,8 +122,8 @@ test("a cart write whose answer is lost drops the cart view, so ensure reads the
   let server = cartRecord();
   let lose = true;
   const calls = recordFetch(context, (call) => {
-    if (call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") return { type: "created", cart: server, recovery_token: "token" };
-    if (call.method === "POST" && call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/product-items`) {
+    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") return { type: "created", cart: server, recovery_token: "token" };
+    if (call.method === "POST" && call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/product-items`) {
       server = { ...server, updated_at: server.updated_at + 1, line_items: [productLine(call.body.product.id, ids.variant)] };
       if (lose) {
         lose = false;
@@ -131,8 +131,8 @@ test("a cart write whose answer is lost drops the cart view, so ensure reads the
       }
       return server;
     }
-    if (call.method === "GET" && call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`) return server;
-    if (call.method === "PUT" && call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`) {
+    if (call.method === "GET" && call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`) return server;
+    if (call.method === "PUT" && call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`) {
       if (call.body.expected_updated_at !== server.updated_at) return errorResponse(409, "GENERAL.CONFLICT", "The cart changed");
       server = { ...server, updated_at: server.updated_at + 1, line_items: [productLine(factoryId(1), ids.variant, 2)] };
       return server;
@@ -156,10 +156,10 @@ test("a cart write whose answer is lost drops the cart view, so ensure reads the
   assert.equal(scoped.item_count.get(), 2);
 
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [
-    ["POST", "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts"],
-    ["POST", `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/product-items`],
-    ["GET", `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`],
-    ["PUT", `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`],
+    ["POST", "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts"],
+    ["POST", `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/product-items`],
+    ["GET", `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`],
+    ["PUT", `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`],
   ]);
   assert.equal(calls[1].body.expected_updated_at, 1_700_000_000_001);
   assert.equal(calls[3].body.expected_updated_at, 1_700_000_000_002);
@@ -168,13 +168,13 @@ test("a cart write whose answer is lost drops the cart view, so ensure reads the
 test("a write refused for a changed cart drops the view too, while a refused input keeps it", async (context) => {
   let answer = "invalid";
   const calls = recordFetch(context, (call) => {
-    if (call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") return { type: "created", cart: cartRecord(), recovery_token: "token" };
-    if (call.method === "PUT" && call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`) {
+    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") return { type: "created", cart: cartRecord(), recovery_token: "token" };
+    if (call.method === "PUT" && call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`) {
       return answer === "invalid"
         ? errorResponse(400, "GENERAL.BAD_REQUEST", "Unknown promotion code")
         : errorResponse(409, "GENERAL.CONFLICT", "The cart changed");
     }
-    if (call.method === "GET" && call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`) return cartRecord({ updated_at: 1_700_000_000_005 });
+    if (call.method === "GET" && call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`) return cartRecord({ updated_at: 1_700_000_000_005 });
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
   const arky = store(idSequence());
@@ -211,12 +211,12 @@ test("shipTo groups shipped lines by shipping profile and keeps a group's choice
   const quotes = [];
   const updates = [];
   const calls = recordFetch(context, (call) => {
-    if (call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") return { type: "created", cart: current, recovery_token: "token" };
-    if (call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/quote`) {
+    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") return { type: "created", cart: current, recovery_token: "token" };
+    if (call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/quote`) {
       quotes.push(call.path);
       return quoteRecord({ ready: false, lines: [quoteLine(lineA, ids.product, ids.variant, profileA), quoteLine(lineB, otherProduct, otherVariant, profileB)] });
     }
-    if (call.method === "PUT" && call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`) {
+    if (call.method === "PUT" && call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`) {
       updates.push(call.body);
       current = { ...current, updated_at: current.updated_at + 1, delivery_groups: call.body.delivery_groups };
       return current;
@@ -263,9 +263,9 @@ test("shipTo leaves a line the quote doesn't ship out of the deliveries and refu
   let current = cartRecord({ line_items: [productLine(lineA, ids.variant), productLine(lineB, otherVariant)], delivery_groups: [] });
   const updates = [];
   const calls = recordFetch(context, (call) => {
-    if (call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") return { type: "created", cart: current, recovery_token: "token" };
-    if (call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/quote`) return quoteRecord({ ready: false, lines });
-    if (call.method === "PUT" && call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`) {
+    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") return { type: "created", cart: current, recovery_token: "token" };
+    if (call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/quote`) return quoteRecord({ ready: false, lines });
+    if (call.method === "PUT" && call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`) {
       updates.push(call.body);
       current = { ...current, updated_at: current.updated_at + 1, delivery_groups: call.body.delivery_groups };
       return current;
@@ -288,7 +288,7 @@ test("the market changes while a scoped cart has items, each market keeps its ow
   const calls = recordFetch(context, (call) => {
     if (call.path.endsWith("/markets/by-key/hrv")) return marketRecord("hrv");
     if (call.path.endsWith("/markets/by-key/bih")) return { ...marketRecord("bih"), id: otherMarketId };
-    if (call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") {
+    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") {
       const created = cartRecord({ id: call.body.id, market_id: call.body.market_id, line_items: [productLine(ids.line, ids.variant)] });
       carts.set(created.id, created);
       return { type: "created", cart: created, recovery_token: `token-${created.id}` };
@@ -320,20 +320,20 @@ test("the market changes while a scoped cart has items, each market keeps its ow
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(croatia.cart.get(), null);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body?.market_id ?? null, call.headers.has("x-arky-market")]), [
-    ["GET", `/v1/client/tenants/${ids.tenant}/markets/by-key/hrv`, null, false],
-    ["POST", `/v1/client/tenants/${ids.tenant}/carts`, ids.market, false],
-    ["GET", `/v1/client/tenants/${ids.tenant}/markets/by-key/bih`, null, false],
-    ["POST", `/v1/client/tenants/${ids.tenant}/carts`, otherMarketId, false],
-    ["GET", `/v1/client/tenants/${ids.tenant}/markets/by-key/hrv`, null, false],
-    ["GET", `/v1/client/tenants/${ids.tenant}/carts/${factoryId(1)}`, null, false],
+    ["GET", `/v1/tenants/${ids.tenant}/markets/by-key/hrv`, null, false],
+    ["POST", `/v1/tenants/${ids.tenant}/carts`, ids.market, false],
+    ["GET", `/v1/tenants/${ids.tenant}/markets/by-key/bih`, null, false],
+    ["POST", `/v1/tenants/${ids.tenant}/carts`, otherMarketId, false],
+    ["GET", `/v1/tenants/${ids.tenant}/markets/by-key/hrv`, null, false],
+    ["GET", `/v1/tenants/${ids.tenant}/carts/${factoryId(1)}`, null, false],
     ["POST", "/v1/auth/logout", null, false],
   ]);
 });
 
 test("the cart store of a scope is the one its checkout flow and booking calendar use, so every view sees the same cart", async (context) => {
   recordFetch(context, (call) => {
-    if (call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") return { type: "created", cart: cartRecord({ id: call.body.id }), recovery_token: "token" };
-    if (call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${factoryId(1)}/product-items`) {
+    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") return { type: "created", cart: cartRecord({ id: call.body.id }), recovery_token: "token" };
+    if (call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${factoryId(1)}/product-items`) {
       return cartRecord({ id: factoryId(1), updated_at: 1_700_000_000_002, line_items: [productLine(call.body.product.id, ids.variant)] });
     }
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
@@ -358,8 +358,8 @@ test("a signed-in shopper's token refresh during a cart write keeps the cart vie
   let server = cartRecord();
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/auth/refresh") return authToken(ids.user, ids.session, { access_token: refreshedAccess });
-    if (call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") return { type: "created", cart: server, recovery_token: "token" };
-    if (call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/product-items`) {
+    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") return { type: "created", cart: server, recovery_token: "token" };
+    if (call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/product-items`) {
       if (call.headers.get("authorization") !== `Bearer ${refreshedAccess}`) return errorResponse(401, "GENERAL.UNAUTHENTICATED", "The access token expired");
       server = { ...server, updated_at: server.updated_at + 1, line_items: [productLine(call.body.product.id, ids.variant)] };
       return server;
@@ -372,15 +372,15 @@ test("a signed-in shopper's token refresh during a cart write keeps the cart vie
   const written = await scoped.addProduct({ variant_id: ids.variant, quantity: 1, price: { price_id: ids.price } });
   assert.deepEqual(written.line_items.map((line) => line.id), [factoryId(1)]);
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(arky.client.session.id, ids.session);
+  assert.equal(arky.arky.session.id, ids.session);
   assert.equal(scoped.cart.get().id, ids.cart);
   assert.equal(scoped.item_count.get(), 1);
   assert.equal(scoped.status.get().error, null);
   assert.deepEqual(calls.map((call) => call.path), [
-    "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts",
-    `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/product-items`,
+    "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts",
+    `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/product-items`,
     "/v1/auth/refresh",
-    `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/product-items`,
+    `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/product-items`,
   ]);
 });
 
@@ -393,8 +393,8 @@ test("after_logout_another_user_gets_a_new_cart", async (context) => {
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/auth/logout") return true;
     if (call.path === `/v1/tenants/${ids.tenant}/auth/anonymous`) return visitorSession(ids.otherUser, ids.otherSession, nextToken);
-    if (call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept") throw new TypeError("Lost response");
-    if (call.method === "POST" && call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") {
+    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept") throw new TypeError("Lost response");
+    if (call.method === "POST" && call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") {
       const owner = call.headers.get("authorization") === `Bearer ${nextToken}` ? ids.otherUser : ids.user;
       return { type: "created", cart: cartRecord({ id: call.body.id, identity_id: owner }), recovery_token: `token-${call.body.id}` };
     }
@@ -411,13 +411,13 @@ test("after_logout_another_user_gets_a_new_cart", async (context) => {
   const cart = arky.commerce.cart({ buyer: user });
   assert.equal((await cart.create()).id, ids.cart);
   const request = checkoutRequest({ cart_id: ids.cart });
-  await arky.client.commerce.cart.retainCheckout({ tenant_id: ids.tenant, ...request, scope: cart.scope });
-  await assert.rejects(arky.client.commerce.cart.recoverCheckout({ tenant_id: ids.tenant, scope: cart.scope }), /Lost response/);
+  await arky.arky.commerce.cart.retainCheckout({ space_id: ids.tenant, ...request, scope: cart.scope });
+  await assert.rejects(arky.arky.commerce.cart.recoverCheckout({ space_id: ids.tenant, scope: cart.scope }), /Lost response/);
   const keptKeys = [...durable.values.keys()].filter((key) => key.startsWith("arky:cart-checkout:v6:"));
   assert.equal(keptKeys.length, 1);
-  assert.ok(keptKeys[0].includes(encodeURIComponent(ids.user)));
+  assert.ok(keptKeys[0].includes(encodeURIComponent(storefrontIdentity.spaceId)));
   const kept = durable.getItem(keptKeys[0]);
-  assert.deepEqual(await arky.client.commerce.cart.pendingCheckout({ tenant_id: ids.tenant, scope: cart.scope }), request);
+  assert.deepEqual(await arky.arky.commerce.cart.pendingCheckout({ space_id: ids.tenant, scope: cart.scope }), request);
 
   assert.deepEqual(await arky.identity.logout(), { type: "revoked", session_id: ids.session });
   await new Promise((resolve) => setImmediate(resolve));
@@ -426,14 +426,14 @@ test("after_logout_another_user_gets_a_new_cart", async (context) => {
   assert.equal(fresh.id, ids.otherCart);
   assert.equal(fresh.identity_id, ids.otherUser);
   assert.equal(await cart.pendingCheckout(), null);
-  assert.equal(await arky.client.commerce.cart.pendingCheckout({ tenant_id: ids.tenant, scope: cart.scope }), null);
+  assert.equal(await arky.arky.commerce.cart.pendingCheckout({ space_id: ids.tenant, scope: cart.scope }), null);
   assert.equal(durable.getItem(keptKeys[0]), kept);
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [
-    ["POST", "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts"],
-    ["POST", "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept"],
+    ["POST", "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts"],
+    ["POST", "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept"],
     ["POST", "/v1/auth/logout"],
     ["POST", `/v1/tenants/${ids.tenant}/auth/anonymous`],
-    ["POST", "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts"],
+    ["POST", "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts"],
   ]);
 });
 

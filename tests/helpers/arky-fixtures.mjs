@@ -44,8 +44,8 @@ export const ids = {
   picked: "5c0e7a92-3b14-4d68-9f2a-1e7c4b9d0a36",
 };
 
-export const clientIdentity = { tenantId: ids.tenant, salesChannelId: ids.channel };
-export const otherClientIdentity = { tenantId: ids.otherTenant, salesChannelId: ids.otherChannel };
+export const clientIdentity = { spaceId: ids.tenant, salesChannelId: ids.channel };
+export const otherClientIdentity = { spaceId: ids.otherTenant, salesChannelId: ids.otherChannel };
 export const storefrontIdentity = clientIdentity;
 export const otherStorefrontIdentity = otherClientIdentity;
 
@@ -102,7 +102,7 @@ export function recordFetch(context, respond, { answerMarkets = true } = {}) {
   context.mock.method(globalThis, "fetch", async (input, init = {}) => {
     const url = new URL(String(input));
     const headers = new Headers(init.headers);
-    if (answerMarkets && url.pathname.startsWith("/v1/client/tenants/") && url.pathname.includes("/markets/by-key/")) {
+    if (answerMarkets && url.pathname.startsWith("/v1/tenants/") && url.pathname.includes("/markets/by-key/")) {
       return jsonResponse(marketRecord(decodeURIComponent(url.pathname.split("/").at(-1))));
     }
     const call = {
@@ -125,7 +125,7 @@ export function recordFetch(context, respond, { answerMarkets = true } = {}) {
 export function userRecord(id = ids.user, overrides = {}) {
   return {
     id,
-    tenant_id: ids.tenant,
+    space_id: ids.tenant,
     key: id,
     status: { type: "active" },
     channels: [],
@@ -170,7 +170,7 @@ export function authToken(identityId = ids.user, sessionId = ids.session, overri
 export function serverSession(identityId = ids.user, sessionId = ids.session, signedInWith = null) {
   return {
     id: sessionId,
-    scope: { type: "tenant", tenant_id: ids.tenant },
+    scope: { type: "tenant", space_id: ids.tenant },
     state: signedInWith
       ? {
           type: "signed_in",
@@ -192,14 +192,14 @@ export function serverSession(identityId = ids.user, sessionId = ids.session, si
 
 export function storedVisitor(identityId = ids.user, sessionId = ids.session) {
   return JSON.stringify({
-    version: 9,
+    version: 10,
     session: { type: "anonymous", session: visitorSession(identityId, sessionId), identity: userRecord(identityId) },
   });
 }
 
 export function storedSignedIn(identityId = ids.user, sessionId = ids.session, email = signedInEmail) {
   return JSON.stringify({
-    version: 9,
+    version: 10,
     session: {
       type: "signed_in",
       token: authToken(identityId, sessionId),
@@ -246,7 +246,7 @@ export function signedInStorage(identityId = ids.user, sessionId = ids.session) 
 export function cartRecord(overrides = {}) {
   return {
     id: ids.cart,
-    tenant_id: ids.tenant,
+    space_id: ids.tenant,
     identity_id: ids.user,
     buyer: { type: "identity" },
     sales_channel_id: ids.channel,
@@ -268,7 +268,7 @@ export function cartRecord(overrides = {}) {
 export function quoteRecord(overrides = {}) {
   return {
     cart_id: ids.cart,
-    tenant_id: ids.tenant,
+    space_id: ids.tenant,
     identity_id: ids.user,
     buyer: { type: "identity" },
     market_id: ids.market,
@@ -311,7 +311,7 @@ export function placedOrder(overrides = {}) {
   return {
     id: ids.order,
     number: "1001",
-    tenant_id: ids.tenant,
+    space_id: ids.tenant,
     source: { type: "client", cart_id: ids.cart },
     identity_id: ids.user,
     status: "confirmed",

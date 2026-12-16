@@ -29,9 +29,9 @@ export interface SelectedCart {
 }
 
 export interface CartSelectionTransport {
-  get(params: Omit<ClientGetCartParams, "tenant_id">, options?: RequestOptions): Promise<ClientCart>;
-  create(params: Omit<ClientCreateCartParams, "tenant_id" | "sales_channel_id">, options?: RequestOptions): Promise<ClientCreatedCart>;
-  reorder(params: Omit<ClientReorderParams, "tenant_id" | "sales_channel_id">, options?: RequestOptions): Promise<ClientReorderedCart>;
+  get(params: Omit<ClientGetCartParams, "space_id">, options?: RequestOptions): Promise<ClientCart>;
+  create(params: Omit<ClientCreateCartParams, "space_id" | "sales_channel_id">, options?: RequestOptions): Promise<ClientCreatedCart>;
+  reorder(params: Omit<ClientReorderParams, "space_id" | "sales_channel_id">, options?: RequestOptions): Promise<ClientReorderedCart>;
 }
 
 export type CartErrorCode =

@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ScheduledResultTimeoutError as AdminTimeoutError } from "../dist/admin.js";
-import { ScheduledResultTimeoutError as StorefrontTimeoutError } from "../dist/client.js";
+import { ScheduledResultTimeoutError as IndexTimeoutError } from "../dist/index.js";
 import { pollScheduledResult, ScheduledResultTimeoutError } from "../dist/utils.js";
 
 const settled = (result) => result.status === "answered";
@@ -48,7 +47,7 @@ test("the caller's abort stops a pending observation, and an aborted caller obse
 
 test("a failed observation is propagated as it is, and every entry point exports the timeout error with its last result", async () => {
   await assert.rejects(pollScheduledResult({ status: "waiting" }, async () => { throw new TypeError("observation lost"); }, pending), /observation lost/);
-  for (const TimeoutError of [ScheduledResultTimeoutError, AdminTimeoutError, StorefrontTimeoutError]) {
+  for (const TimeoutError of [ScheduledResultTimeoutError, IndexTimeoutError]) {
     const timeout = new TimeoutError({ status: "waiting" });
     assert.ok(timeout instanceof Error);
     assert.equal(timeout.name, "ScheduledResultTimeoutError");

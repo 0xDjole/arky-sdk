@@ -1,18 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAdmin } from "../dist/admin.js";
-import { createClient, initialize } from "../dist/client.js";
+import { createArky, initialize } from "../dist/index.js";
 import { apiUrl, fixedIdFactories, ids, storefrontIdentity, recordFetch, visitorStorage } from "./helpers/arky-fixtures.mjs";
 
-const clientBase = `/v1/client/tenants/${storefrontIdentity.tenantId}`;
+const clientBase = `/v1/tenants/${storefrontIdentity.spaceId}`;
 
-test("a buyer cannot cancel a product line from the client: the route is gone and only staff cancel product items", () => {
+test("unified order cancellation exposes both booking and product item cancellation with clean validation", () => {
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  const client = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  assert.equal("cancelProductItem" in store.commerce.order, false);
-  assert.equal("cancelProductItem" in client.commerce.order, false);
+  const client = createArky({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  assert.equal(typeof store.commerce.order.cancelProductItem, "function");
+  assert.equal(typeof client.commerce.order.cancelProductItem, "function");
   assert.equal(typeof store.commerce.order.cancelBookingItem, "function");
-  assert.equal(typeof createAdmin({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce.order.cancelProductItem, "function");
+  assert.equal(typeof createArky({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce.order.cancelProductItem, "function");
 });
 
 test("a buyer's booking cancellation sends the app-picked credit id and the order version only", async (context) => {

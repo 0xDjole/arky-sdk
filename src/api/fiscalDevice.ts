@@ -5,10 +5,10 @@ import type {
   ArchiveFiscalDeviceParams,
   CreateFiscalDeviceParams,
   CreateFiscalDeviceTokenParams,
-  FindFiscalDevicesParams,
   FindFiscalDeviceTokensParams,
   FiscalDevice,
   FiscalDeviceAgentDevice,
+  FiscalDeviceFindParams,
   FiscalDeviceHeartbeat,
   FiscalDeviceHeartbeatParams,
   FiscalDeviceToken,
@@ -26,6 +26,7 @@ import type {
 } from "../types/fiscalReceipt";
 import { createHttpClient } from "../services/createHttpClient";
 import { requireId } from "../utils/ids";
+import { checkFlatQuery } from "../utils/indexQuery";
 import { requireTenantId } from "../utils/tenantTarget";
 import { segment, tenantPath, tenantRecordPath } from "./paths";
 
@@ -36,22 +37,24 @@ export const createFiscalDeviceApi = (apiConfig: ApiConfig) => {
   const tokensPath = (tenantId: string, fiscalDeviceId: string) => `${devicePath(tenantId, fiscalDeviceId)}/tokens`;
 
   return {
-    find(params: FindFiscalDevicesParams, options?: RequestOptions): Promise<PaginatedResponse<FiscalDevice>> {
-      const { tenant_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<FiscalDevice>>(tenantPath(tenant_id, collection), {
-        ...options,
-        params: query,
-      });
+    find(params: FiscalDeviceFindParams, options?: RequestOptions): Promise<PaginatedResponse<FiscalDevice>> {
+      checkFlatQuery(params);
+      const { space_id, ...body } = params;
+      return apiConfig.httpClient.post<PaginatedResponse<FiscalDevice>>(
+        tenantPath(space_id, `${collection}/query`),
+        body,
+        options,
+      );
     },
 
     get(params: GetFiscalDeviceParams, options?: RequestOptions): Promise<FiscalDevice> {
-      return apiConfig.httpClient.get<FiscalDevice>(devicePath(params.tenant_id, params.id), options);
+      return apiConfig.httpClient.get<FiscalDevice>(devicePath(params.space_id, params.id), options);
     },
 
     create(params: CreateFiscalDeviceParams, options?: RequestOptions): Promise<FiscalDevice> {
       requireId(params.id, "fiscal device");
       return apiConfig.httpClient.post<FiscalDevice>(
-        tenantPath(params.tenant_id, collection),
+        tenantPath(params.space_id, collection),
         { id: params.id, tenant_location_id: params.tenant_location_id, key: params.key, type: params.type },
         options,
       );
@@ -59,7 +62,7 @@ export const createFiscalDeviceApi = (apiConfig: ApiConfig) => {
 
     rename(params: RenameFiscalDeviceParams, options?: RequestOptions): Promise<FiscalDevice> {
       return apiConfig.httpClient.put<FiscalDevice>(
-        devicePath(params.tenant_id, params.id),
+        devicePath(params.space_id, params.id),
         { expected_updated_at: params.expected_updated_at, key: params.key },
         options,
       );
@@ -67,7 +70,7 @@ export const createFiscalDeviceApi = (apiConfig: ApiConfig) => {
 
     archive(params: ArchiveFiscalDeviceParams, options?: RequestOptions): Promise<FiscalDevice> {
       return apiConfig.httpClient.post<FiscalDevice>(
-        `${devicePath(params.tenant_id, params.id)}/archive`,
+        `${devicePath(params.space_id, params.id)}/archive`,
         { expected_updated_at: params.expected_updated_at },
         options,
       );
@@ -75,7 +78,7 @@ export const createFiscalDeviceApi = (apiConfig: ApiConfig) => {
 
     release(params: ReleaseFiscalDeviceParams, options?: RequestOptions): Promise<FiscalDevice> {
       return apiConfig.httpClient.post<FiscalDevice>(
-        `${devicePath(params.tenant_id, params.id)}/release`,
+        `${devicePath(params.space_id, params.id)}/release`,
         { expected_updated_at: params.expected_updated_at },
         options,
       );
@@ -83,13 +86,13 @@ export const createFiscalDeviceApi = (apiConfig: ApiConfig) => {
 
     token: {
       find(params: FindFiscalDeviceTokensParams, options?: RequestOptions): Promise<FiscalDeviceToken[]> {
-        return apiConfig.httpClient.get<FiscalDeviceToken[]>(tokensPath(params.tenant_id, params.fiscal_device_id), options);
+        return apiConfig.httpClient.get<FiscalDeviceToken[]>(tokensPath(params.space_id, params.fiscal_device_id), options);
       },
 
       create(params: CreateFiscalDeviceTokenParams, options?: RequestOptions): Promise<IssuedFiscalDeviceToken> {
         requireId(params.id, "fiscal device token");
         return apiConfig.httpClient.post<IssuedFiscalDeviceToken>(
-          tokensPath(params.tenant_id, params.fiscal_device_id),
+          tokensPath(params.space_id, params.fiscal_device_id),
           { id: params.id, name: params.name },
           options,
         );
@@ -97,7 +100,7 @@ export const createFiscalDeviceApi = (apiConfig: ApiConfig) => {
 
       revoke(params: RevokeFiscalDeviceTokenParams, options?: RequestOptions): Promise<FiscalDeviceToken> {
         return apiConfig.httpClient.post<FiscalDeviceToken>(
-          `${tokensPath(params.tenant_id, params.fiscal_device_id)}/${segment(params.id)}/revoke`,
+          `${tokensPath(params.space_id, params.fiscal_device_id)}/${segment(params.id)}/revoke`,
           undefined,
           options,
         );

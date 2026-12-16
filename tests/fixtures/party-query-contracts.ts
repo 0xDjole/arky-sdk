@@ -1,14 +1,13 @@
-import type { createAdmin } from "arky-sdk/admin";
-import type { createClient, initialize } from "arky-sdk/client";
-import type { CommercePartyQuery, CompanyPartyQuery, EpochMilliseconds } from "arky-sdk";
+import type { createArky, initialize } from "arky-sdk";
+import type { CatalogQueryParams, CommercePartyQuery, CompanyPartyQuery, EpochMilliseconds } from "arky-sdk";
 import type { CommercePartyQuery as PublicCommercePartyQuery, CompanyPartyQuery as PublicCompanyPartyQuery } from "arky-sdk/types";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Takes<T, V> = [V] extends [T] ? true : false;
 type Refuses<T, V> = [V] extends [T] ? false : true;
-type Admin = ReturnType<typeof createAdmin>["commerce"];
-type Shop = ReturnType<typeof createClient>["commerce"];
+type Arky = ReturnType<typeof createArky>;
+type Commerce = Arky["commerce"];
 type Facade = ReturnType<typeof initialize>["commerce"];
 type BothParties = { company_id: string; company_location_id: string };
 type LocationOnly = { company_location_id: string };
@@ -28,62 +27,50 @@ export type PartyQueryContracts = [
   Assert<Refuses<CommercePartyQuery, BothParties>>,
   Assert<Takes<CommercePartyQuery, { identity_id: string }>>,
 
-  Assert<Takes<Parameters<Shop["accessOffering"]["find"]>[0], { tenant_id: string; sales_channel_id: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Shop["product"]["get"]>[0], { tenant_id: string; sales_channel_id: string; id: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Shop["product"]["getByKey"]>[0], { tenant_id: string; sales_channel_id: string; key: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Shop["catalog"]["findItems"]>[0], { tenant_id: string; sales_channel_id: string; tier: string; selection: { types: "product"[]; records: never[]; fields: never[] }; company_location_id: string; include_price: true }>>,
-  Assert<Takes<Parameters<Shop["catalog"]["getAccess"]>[0], { tenant_id: string; sales_channel_id: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Shop["productVariant"]["find"]>[0], { tenant_id: string; sales_channel_id: string; product_id: string; company_location_id: string; include_price: true }>>,
-  Assert<Takes<Parameters<Shop["productVariant"]["findByIds"]>[0], { tenant_id: string; sales_channel_id: string; ids: string[]; company_location_id: string; include_price: true }>>,
-  Assert<Takes<Parameters<Shop["productVariant"]["getById"]>[0], { tenant_id: string; sales_channel_id: string; id: string; company_location_id: string; include_price: true }>>,
-  Assert<Takes<Parameters<Shop["productVariant"]["get"]>[0], { tenant_id: string; sales_channel_id: string; product_id: string; id: string; company_location_id: string; include_price: true }>>,
-  Assert<Takes<Parameters<Shop["bookingService"]["findByIds"]>[0], { tenant_id: string; sales_channel_id: string; ids: string[]; company_location_id: string; include_price: true }>>,
-  Assert<Takes<Parameters<Shop["bookingService"]["get"]>[0], { tenant_id: string; sales_channel_id: string; id: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Shop["bookingService"]["getByKey"]>[0], { tenant_id: string; sales_channel_id: string; key: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Shop["bookingService"]["getAvailability"]>[0], { tenant_id: string; sales_channel_id: string; booking_service_id: string; tenant_location_id: string; from: EpochMilliseconds; to: EpochMilliseconds; company_location_id: string }>>,
-  Assert<Takes<Parameters<Shop["bookingOffering"]["find"]>[0], { tenant_id: string; sales_channel_id: string; booking_service_id: string; company_location_id: string; include_price: true }>>,
-  Assert<Takes<Parameters<Shop["bookingOffering"]["get"]>[0], { tenant_id: string; sales_channel_id: string; id: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Shop["bookingResource"]["get"]>[0], { tenant_id: string; sales_channel_id: string; id: string; offering_id: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Shop["accessOffering"]["get"]>[0], { tenant_id: string; sales_channel_id: string; id: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Shop["accessOffering"]["getByKey"]>[0], { tenant_id: string; sales_channel_id: string; key: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Facade["catalog"]["findItems"]>[0], { tier: string; selection: { types: "product"[]; records: never[]; fields: never[] }; company_location_id: string; include_price: true }>>,
+  Assert<Takes<Parameters<Commerce["accessOffering"]["catalog"]["find"]>[0], { space_id: string; sales_channel_id: string; company_location_id: string }>>,
+  Assert<Takes<Parameters<Commerce["catalog"]["getProduct"]>[0], { space_id: string; sales_channel_id: string; id: string; company_location_id: string }>>,
+  Assert<Takes<Parameters<Commerce["catalog"]["getProductByKey"]>[0], { space_id: string; sales_channel_id: string; key: string; company_location_id: string }>>,
+  Assert<Takes<CatalogQueryParams, { types: "product"[]; company_location_id: string; include_price: true }>>,
+  Assert<Refuses<CatalogQueryParams, { sales_channel_id: string }>>,
+  Assert<Refuses<CatalogQueryParams, { market_id: string }>>,
+  Assert<Refuses<CatalogQueryParams, { tier: string }>>,
+  Assert<Refuses<CatalogQueryParams, { language: string }>>,
+  Assert<Takes<Parameters<Commerce["catalog"]["getAccess"]>[0], { space_id: string; sales_channel_id: string; company_location_id: string }>>,
+  Assert<Takes<Parameters<Commerce["catalog"]["findProductVariants"]>[0], { space_id: string; sales_channel_id: string; product_id: string; company_location_id: string; include_price: true }>>,
+  Assert<Takes<Parameters<Commerce["catalog"]["findProductVariantsByIds"]>[0], { space_id: string; sales_channel_id: string; ids: string[]; company_location_id: string; include_price: true }>>,
+  Assert<Takes<Parameters<Commerce["catalog"]["getProductVariantById"]>[0], { space_id: string; sales_channel_id: string; id: string; company_location_id: string; include_price: true }>>,
+  Assert<Takes<Parameters<Commerce["catalog"]["getProductVariant"]>[0], { space_id: string; sales_channel_id: string; product_id: string; id: string; company_location_id: string; include_price: true }>>,
+  Assert<Takes<Parameters<Commerce["catalog"]["findBookingServicesByIds"]>[0], { space_id: string; sales_channel_id: string; ids: string[]; company_location_id: string; include_price: true }>>,
+  Assert<Takes<Parameters<Commerce["catalog"]["getBookingService"]>[0], { space_id: string; sales_channel_id: string; id: string; company_location_id: string }>>,
+  Assert<Takes<Parameters<Commerce["catalog"]["getBookingServiceByKey"]>[0], { space_id: string; sales_channel_id: string; key: string; company_location_id: string }>>,
+  Assert<Takes<Parameters<Commerce["catalog"]["getBookingServiceAvailability"]>[0], { space_id: string; sales_channel_id: string; booking_service_id: string; tenant_location_id: string; from: EpochMilliseconds; to: EpochMilliseconds; company_location_id: string }>>,
+  Assert<Takes<Parameters<Commerce["catalog"]["findBookingServiceOfferings"]>[0], { space_id: string; sales_channel_id: string; booking_service_id: string; company_location_id: string; include_price: true }>>,
+  Assert<Takes<Parameters<Commerce["catalog"]["getBookingOffering"]>[0], { space_id: string; sales_channel_id: string; id: string; company_location_id: string }>>,
+  Assert<Takes<Parameters<Commerce["catalog"]["getBookingResource"]>[0], { space_id: string; sales_channel_id: string; id: string; offering_id: string; company_location_id: string }>>,
+  Assert<Takes<Parameters<Commerce["accessOffering"]["catalog"]["get"]>[0], { space_id: string; sales_channel_id: string; id: string; company_location_id: string }>>,
+  Assert<Takes<Parameters<Commerce["accessOffering"]["catalog"]["getByKey"]>[0], { space_id: string; sales_channel_id: string; key: string; company_location_id: string }>>,
   Assert<Takes<Parameters<Facade["bookingService"]["getAvailability"]>[0], { booking_service_id: string; tenant_location_id: string; from: EpochMilliseconds; to: EpochMilliseconds; company_location_id: string }>>,
 
-  Assert<Refuses<Parameters<Shop["order"]["find"]>[0], BothParties>>,
-  Assert<Takes<Parameters<Shop["order"]["find"]>[0], { tenant_id: string; company_location_id: string; limit: number }>>,
+  Assert<Refuses<Parameters<Commerce["library"]["getProduct"]>[0], { space_id: string; product_id: string; company_id: string; company_location_id: string }>>,
+  Assert<Refuses<Parameters<Commerce["library"]["findAssets"]>[0], { space_id: string; product_id: string; company_id: string; company_location_id: string }>>,
+  Assert<Refuses<Parameters<Commerce["library"]["download"]>[0], { space_id: string; product_id: string; media_id: string; reference: string; company_id: string; company_location_id: string }>>,
+  Assert<Takes<Parameters<Commerce["library"]["getProduct"]>[0], { space_id: string; product_id: string; company_location_id: string }>>,
+  Assert<Takes<Parameters<Commerce["library"]["findAssets"]>[0], { space_id: string; product_id: string; company_location_id: string }>>,
+  Assert<Takes<Parameters<Commerce["library"]["download"]>[0], { space_id: string; product_id: string; media_id: string; reference: string; company_location_id: string }>>,
+  Assert<Takes<Parameters<Commerce["library"]["download"]>[0], { space_id: string; product_id: string; media_id: string; reference: string; company_id: string }>>,
 
-  Assert<Refuses<Parameters<Shop["library"]["find"]>[0], BothParties>>,
-  Assert<Refuses<Parameters<Shop["library"]["getProduct"]>[0], { product_id: string; company_id: string; company_location_id: string }>>,
-  Assert<Refuses<Parameters<Shop["library"]["findAssets"]>[0], { product_id: string; company_id: string; company_location_id: string }>>,
-  Assert<Refuses<Parameters<Shop["library"]["download"]>[0], { product_id: string; media_id: string; reference: string; company_id: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Shop["library"]["find"]>[0], { tenant_id: string }>>,
-  Assert<Takes<Parameters<Shop["library"]["find"]>[0], { tenant_id: string; company_id: string }>>,
-  Assert<Takes<Parameters<Shop["library"]["getProduct"]>[0], { tenant_id: string; product_id: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Shop["library"]["findAssets"]>[0], { tenant_id: string; product_id: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Shop["library"]["download"]>[0], { tenant_id: string; product_id: string; media_id: string; reference: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Shop["library"]["download"]>[0], { tenant_id: string; product_id: string; media_id: string; reference: string; company_id: string }>>,
+  Assert<Refuses<Parameters<Commerce["paymentMethod"]["find"]>[0], { space_id: string; identity_id: string; payment_option_id: string }>>,
+  Assert<Refuses<Parameters<Commerce["paymentMethod"]["find"]>[0], { space_id: string; company_location_id: string; payment_option_id: string }>>,
+  Assert<Refuses<Parameters<Commerce["paymentMethod"]["find"]>[0], { space_id: string; identity_id: string; company_id: string }>>,
+  Assert<Refuses<Parameters<Commerce["paymentMethod"]["find"]>[0], { space_id: string; company_id: string; company_location_id: string }>>,
+  Assert<Takes<Parameters<Commerce["paymentMethod"]["find"]>[0], { space_id: string; payment_option_id: string; limit: number }>>,
+  Assert<Takes<Parameters<Commerce["paymentMethod"]["find"]>[0], { space_id: string; company_location_id: string }>>,
+  Assert<Takes<Parameters<Commerce["paymentMethod"]["find"]>[0], { space_id: string }>>,
+  Assert<Refuses<Parameters<Facade["paymentMethod"]["find"]>[0], { identity_id: string; company_id: string }>>,
+  Assert<Refuses<Parameters<Facade["paymentMethod"]["find"]>[0], BothParties>>,
+  Assert<Takes<Parameters<Facade["paymentMethod"]["find"]>[0], { company_id: string; limit: number }>>,
 
-  Assert<Takes<Parameters<Admin["subscription"]["find"]>[0], { tenant_id: string; identity_id: string; access_id: string }>>,
-  Assert<Takes<Parameters<Admin["subscription"]["find"]>[0], { tenant_id: string; company_location_id: string; status: "active" }>>,
-  Assert<Takes<Parameters<Admin["subscription"]["find"]>[0], { tenant_id: string }>>,
-  Assert<Takes<Parameters<Shop["subscription"]["find"]>[0], { tenant_id: string; company_location_id: string; status: "active" }>>,
-
-  Assert<Refuses<Parameters<Admin["paymentMethod"]["find"]>[0], { tenant_id: string; identity_id: string; payment_option_id: string }>>,
-  Assert<Refuses<Parameters<Admin["paymentMethod"]["find"]>[0], { tenant_id: string; company_location_id: string; payment_option_id: string }>>,
-  Assert<Refuses<Parameters<Admin["paymentMethod"]["find"]>[0], { tenant_id: string; identity_id: string; company_id: string }>>,
-  Assert<Refuses<Parameters<Admin["paymentMethod"]["find"]>[0], { tenant_id: string; company_id: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Admin["paymentMethod"]["find"]>[0], { tenant_id: string; payment_option_id: string; limit: number }>>,
-  Assert<Takes<Parameters<Admin["paymentMethod"]["find"]>[0], { tenant_id: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Admin["paymentMethod"]["find"]>[0], { tenant_id: string }>>,
-  Assert<Refuses<Parameters<Shop["paymentMethod"]["find"]>[0], { identity_id: string; company_id: string }>>,
-  Assert<Refuses<Parameters<Shop["paymentMethod"]["find"]>[0], BothParties>>,
-  Assert<Takes<Parameters<Shop["paymentMethod"]["find"]>[0], { tenant_id: string; company_id: string; limit: number }>>,
-
-  Assert<Refuses<Parameters<Shop["cart"]["findOffers"]>[0], BothParties>>,
-  Assert<Refuses<Parameters<Shop["cart"]["findOffers"]>[0], { limit: number }>>,
-  Assert<Takes<Parameters<Shop["cart"]["findOffers"]>[0], { tenant_id: string; company_location_id: string; limit: number }>>,
-  Assert<Refuses<Parameters<Shop["minimumProgress"]["get"]>[0], { identity_id: string; company_id: string }>>,
-  Assert<Refuses<Parameters<Shop["minimumProgress"]["get"]>[0], BothParties>>,
-  Assert<Refuses<Parameters<Admin["minimumProgress"]["get"]>[0], { tenant_id: string; company_id: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Admin["minimumProgress"]["get"]>[0], { tenant_id: string; company_location_id: string }>>,
+  Assert<Refuses<Parameters<Commerce["minimumProgress"]["get"]>[0], { space_id: string; identity_id: string; company_id: string }>>,
+  Assert<Refuses<Parameters<Commerce["minimumProgress"]["get"]>[0], { space_id: string; company_id: string; company_location_id: string }>>,
+  Assert<Takes<Parameters<Commerce["minimumProgress"]["get"]>[0], { space_id: string; company_location_id: string }>>,
 ];

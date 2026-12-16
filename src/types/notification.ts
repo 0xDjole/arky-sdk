@@ -1,5 +1,4 @@
 import type { Days, Duration, EpochMilliseconds } from "./time";
-import type { ProviderEventResolution, ProviderEventStatusName } from "./payment";
 import type { WebhookEvent } from "./webhook";
 
 export type OutgoingMessageType =
@@ -276,7 +275,7 @@ export interface EmailPreview extends EmailPreviewSummary {
 
 export interface OutgoingMessageSummary {
   id: string;
-  tenant_id: string;
+  space_id: string;
   type: OutgoingMessageType;
   to: string | null;
   delivery_report: EmailDeliveryReport | null;
@@ -290,7 +289,7 @@ export interface OutgoingMessageSummary {
 
 export interface OutgoingMessage {
   id: string;
-  tenant_id: string;
+  space_id: string;
   type: OutgoingMessageType;
   to: string | null;
   delivery_report: EmailDeliveryReport | null;
@@ -614,7 +613,7 @@ export type MessageRuleWording = "main" | "code" | "link";
 
 export interface MessageRule {
   id: string;
-  tenant_id: string;
+  space_id: string;
   name: string;
   type: MessageRuleType;
   status: MessageRuleStatus;
@@ -679,7 +678,7 @@ export type ReminderResult =
   | { type: "skipped"; reason: ReminderSkipReason };
 
 export interface SendBookingReminderParams {
-  tenant_id: string;
+  space_id: string;
   order_id: string;
   order_booking_item_id: string;
   message_rule_id: string;
@@ -687,7 +686,7 @@ export interface SendBookingReminderParams {
 
 export interface EmailAddress {
   id: string;
-  tenant_id: string;
+  space_id: string;
   provider_id: string;
   email: string;
 }
@@ -727,7 +726,7 @@ export interface EmailAddressReadiness {
 }
 
 interface FindOutgoingMessagesFilters {
-  tenant_id: string;
+  space_id: string;
   to?: string;
   message_rule_id?: string;
   broadcast_id?: string;
@@ -739,29 +738,37 @@ export type FindOutgoingMessagesParams =
   | (FindOutgoingMessagesFilters & { type?: OutgoingMessageTypeName; order_id?: never })
   | (FindOutgoingMessagesFilters & { type: "order_created_resend_email"; order_id: string });
 
+export type OutgoingMessageFindParams =
+  | (FindOutgoingMessagesFilters & { index: string; type?: OutgoingMessageTypeName; order_id?: never })
+  | (FindOutgoingMessagesFilters & { index: string; type: "order_created_resend_email"; order_id: string });
+
 export interface GetOutgoingMessageParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface FindTenantMessageRulesParams {
-  tenant_id: string;
+  space_id: string;
   type?: MessageRuleTypeName;
   limit?: number;
   cursor?: string | null;
 }
 
+export interface MessageRuleFindParams extends FindTenantMessageRulesParams {
+  index: string;
+}
+
 export interface FindTenantMessageRuleStartersParams {
-  tenant_id: string;
+  space_id: string;
 }
 
 export interface GetTenantMessageRuleParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface CreateTenantMessageRuleParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   name: string;
   type: MessageRuleType;
@@ -769,7 +776,7 @@ export interface CreateTenantMessageRuleParams {
 }
 
 export interface UpdateTenantMessageRuleParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   name: string;
@@ -778,20 +785,20 @@ export interface UpdateTenantMessageRuleParams {
 }
 
 export interface DeleteTenantMessageRuleParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface PreviewTenantMessageRuleParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   language: string;
   wording: MessageRuleWording;
 }
 
 export interface TestTenantMessageRuleParams {
-  tenant_id: string;
+  space_id: string;
   message_rule_id: string;
   id: string;
   language: string;
@@ -799,50 +806,51 @@ export interface TestTenantMessageRuleParams {
 }
 
 export interface FindEmailAddressesParams {
-  tenant_id: string;
+  space_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface GetEmailAddressParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface CreateEmailAddressParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   email: string;
   provider_id: string;
 }
 
 export interface DeleteEmailAddressParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface GetEmailAddressReadinessParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface FindEmailAddressParentDomainsParams {
-  tenant_id: string;
+  space_id: string;
 }
 
-interface FindTenantResendEventsFilters {
-  tenant_id: string;
-  status: ProviderEventStatusName;
-  limit?: number;
+export interface ExhaustedMail {
+  job_id: string;
+  provider_id: string;
+  received_at: EpochMilliseconds;
+  budget_started_at: EpochMilliseconds;
+  attempts: number;
+}
+
+export interface FindIncomingMailParams {
+  space_id: string;
   cursor?: string | null;
 }
 
-export type FindTenantResendEventsParams = FindTenantResendEventsFilters & { provider_id: string };
-
-export interface ResolveTenantResendEventParams {
-  tenant_id: string;
-  id: string;
-  expected_updated_at: EpochMilliseconds;
-  resolution: ProviderEventResolution;
-  reason?: string | null;
+export interface RetryIncomingMailParams extends FindIncomingMailParams {
+  job_id: string;
+  expected_budget_started_at: EpochMilliseconds;
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAdmin } from "../dist/admin.js";
+import { createArky } from "../dist/index.js";
 import { recordFetch } from "./helpers/arky-fixtures.mjs";
 
 const baseUrl = "https://api.example.test";
@@ -10,7 +10,7 @@ const splitJobId = "4c7e2a91-5d38-4b06-a1f9-8e3c6b0d2a57";
 const revision = 1_700_000_000_000;
 
 function commerce() {
-  return createAdmin({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce;
+  return createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce;
 }
 
 test("warehouse slot resolution carries exact job positions and returns the selected physical units", async (context) => {
@@ -22,7 +22,7 @@ test("warehouse slot resolution carries exact job positions and returns the sele
     slots: [{ fulfillment_job_line_id: "line", fulfillment_unit_index: 2, inventory_item_id: "item", inventory_item_key: "camera", inventory_unit: null }],
   };
   const calls = recordFetch(context, () => slots);
-  assert.deepEqual(await commerce().fulfillmentJob.getUnitSlots({ tenant_id: tenantId, fulfillment_job_id: "work/id", expected_updated_at: revision, lines }), slots);
+  assert.deepEqual(await commerce().fulfillmentJob.getUnitSlots({ space_id: tenantId, fulfillment_job_id: "work/id", expected_updated_at: revision, lines }), slots);
   assert.deepEqual(calls.map(({ href, method, body }) => ({ href, method, body })), [
     { href: `${baseUrl}/v1/tenants/${tenantId}/fulfillment-jobs/work%2Fid/unit-slots`, method: "POST", body: { expected_updated_at: revision, lines } },
   ]);
@@ -34,13 +34,13 @@ test("a fulfillment is prepared under the app-picked id with exact unit selectio
   const before = structuredClone(request);
   const reply = { id: fulfillmentId, lines, type: { type: "delivery", trackings: [], status: { type: "preparing" } } };
   const calls = recordFetch(context, () => reply);
-  assert.deepEqual(await commerce().fulfillment.create({ ...request, tenant_id: tenantId }), reply);
+  assert.deepEqual(await commerce().fulfillment.create({ ...request, space_id: tenantId }), reply);
   assert.deepEqual(request, before);
   assert.deepEqual(calls.map(({ href, method, body }) => ({ href, method, body })), [
     { href: `${baseUrl}/v1/tenants/${tenantId}/fulfillments`, method: "POST", body: request },
   ]);
   await assert.rejects(async () => commerce().fulfillment.create(request), TypeError);
-  await assert.rejects(async () => commerce().fulfillment.create({ ...request, tenant_id: tenantId, id: "fulfillment-1" }), {
+  await assert.rejects(async () => commerce().fulfillment.create({ ...request, space_id: tenantId, id: "fulfillment-1" }), {
     name: "TypeError",
     message: "The fulfillment id must be a canonical UUID v4 picked by the app",
   });
@@ -66,7 +66,7 @@ test("a fulfillment command carries the loaded version, the desk device and the 
   const deskDevice = "2d7f9b14-6c38-4a05-9e21-8b4c0f6a3d57";
   for (const [index, command] of commands.entries()) {
     const fiscal_device_id = index % 2 === 0 ? deskDevice : null;
-    const request = { tenant_id: tenantId, fulfillment_id: "fulfillment/id", expected_updated_at: revision, command, fiscal_device_id };
+    const request = { space_id: tenantId, fulfillment_id: "fulfillment/id", expected_updated_at: revision, command, fiscal_device_id };
     const before = structuredClone(request);
     await api.execute(request);
     assert.deepEqual(request, before);
@@ -84,9 +84,9 @@ test("tracking changes and delivery confirmation carry the loaded version", asyn
   const tracking = { carrier: "Courier", number: "TRACK-42", url: null };
   const delivered_at = revision + 1000;
   const calls = recordFetch(context, () => ({ id: fulfillmentId }));
-  await commerce().fulfillment.updateTracking({ tenant_id: tenantId, fulfillment_id: "fulfillment/id", expected_updated_at: revision, trackings: [tracking] });
-  await commerce().fulfillment.updateTracking({ tenant_id: tenantId, fulfillment_id: "fulfillment/id", expected_updated_at: revision + 1, trackings: [] });
-  await commerce().fulfillment.markDelivered({ tenant_id: tenantId, fulfillment_id: "fulfillment/id", expected_updated_at: revision + 1, delivered_at, notify_user: true });
+  await commerce().fulfillment.updateTracking({ space_id: tenantId, fulfillment_id: "fulfillment/id", expected_updated_at: revision, trackings: [tracking] });
+  await commerce().fulfillment.updateTracking({ space_id: tenantId, fulfillment_id: "fulfillment/id", expected_updated_at: revision + 1, trackings: [] });
+  await commerce().fulfillment.markDelivered({ space_id: tenantId, fulfillment_id: "fulfillment/id", expected_updated_at: revision + 1, delivered_at, notify_user: true });
   assert.deepEqual(calls.map(({ href, method, body }) => ({ href, method, body })), [
     { href: `${baseUrl}/v1/tenants/${tenantId}/fulfillments/fulfillment%2Fid/tracking`, method: "POST", body: { expected_updated_at: revision, trackings: [tracking] } },
     { href: `${baseUrl}/v1/tenants/${tenantId}/fulfillments/fulfillment%2Fid/tracking`, method: "POST", body: { expected_updated_at: revision + 1, trackings: [] } },
@@ -106,7 +106,7 @@ test("warehouse job commands carry the job version and the exact command, and a 
     { type: "release_hold", hold_id: "hold/id" },
   ];
   for (const command of commands) {
-    const request = { tenant_id: tenantId, fulfillment_job_id: "work/id", expected_updated_at: revision, command };
+    const request = { space_id: tenantId, fulfillment_job_id: "work/id", expected_updated_at: revision, command };
     const before = structuredClone(request);
     await api.execute(request);
     assert.deepEqual(request, before);
@@ -114,7 +114,7 @@ test("warehouse job commands carry the job version and the exact command, and a 
     assert.equal(calls.at(-1).method, "POST");
     assert.equal(calls.at(-1).href, `${baseUrl}/v1/tenants/${tenantId}/fulfillment-jobs/work%2Fid/execute`);
   }
-  await assert.rejects(async () => api.execute({ tenant_id: tenantId, fulfillment_job_id: "work/id", expected_updated_at: revision, command: { ...commands[1], fulfillment_job_id: "split-1" } }), {
+  await assert.rejects(async () => api.execute({ space_id: tenantId, fulfillment_job_id: "work/id", expected_updated_at: revision, command: { ...commands[1], fulfillment_job_id: "split-1" } }), {
     name: "TypeError",
     message: "The fulfillment job id must be a canonical UUID v4 picked by the app",
   });
@@ -131,7 +131,7 @@ test("a pickup clerk records the collected cash as a payment on the job, with th
   const calls = recordFetch(context, () => payment);
   const api = commerce().fulfillmentJob;
   const request = {
-    tenant_id: tenantId,
+    space_id: tenantId,
     fulfillment_job_id: "work/id",
     id: paymentId,
     expected_job_updated_at: revision,
@@ -170,7 +170,7 @@ test("a pickup clerk reads the cash a pickup still owes on its invoice from the 
   const replies = [due, null];
   const calls = recordFetch(context, () => replies.shift());
   const api = commerce().fulfillmentJob;
-  const request = { tenant_id: tenantId, fulfillment_job_id: "work/id" };
+  const request = { space_id: tenantId, fulfillment_job_id: "work/id" };
   const before = structuredClone(request);
   assert.deepEqual(await api.getPickupCash(request), due);
   assert.equal(await api.getPickupCash(request), null);
@@ -192,9 +192,9 @@ test("a job read gives the Order contact and buyer as the Server derives them, w
     phone: "+38761000000",
     buyer: { type: "company_location", company_id: "company", company_name: "Buyer Ltd", company_location_id: "location", company_location_name: "Depot" },
   };
-  const job = { id: "work", tenant_id: tenantId, type: { type: "order_delivery", order_id: "order", order_delivery_group_id: "group", timing: { type: "asap" }, lines: [] }, method: { type: "pickup", tenant_location_id: "location" }, holds: [], contact, status: "open", created_at: revision, updated_at: revision };
+  const job = { id: "work", space_id: tenantId, type: { type: "order_delivery", order_id: "order", order_delivery_group_id: "group", timing: { type: "asap" }, lines: [] }, method: { type: "pickup", tenant_location_id: "location" }, holds: [], contact, status: "open", created_at: revision, updated_at: revision };
   recordFetch(context, () => job);
-  const read = await commerce().fulfillmentJob.get({ tenant_id: tenantId, fulfillment_job_id: "work" });
+  const read = await commerce().fulfillmentJob.get({ space_id: tenantId, fulfillment_job_id: "work" });
   assert.deepEqual(read.contact, contact);
   assert.equal("recipient" in read, false);
 });
@@ -202,13 +202,14 @@ test("a job read gives the Order contact and buyer as the Server derives them, w
 test("warehouse discovery sends the complete job filter and leaves the continuation to the caller", async (context) => {
   const response = { items: [], cursor: "next:/+=" };
   const calls = recordFetch(context, (call) => call.path.endsWith("/items") ? [] : response);
-  const query = { tenant_id: tenantId, order_ids: ["order"], rental_id: "rental", tenant_location_id: "warehouse", hold: "out_of_stock", inventory_item_id: "stock-item", status: "scheduled", scheduled_from: revision, scheduled_to: revision + 86_400_000, sort_field: "scheduled_at", sort_direction: "asc", limit: 20, cursor: "" };
-  assert.deepEqual(await commerce().fulfillmentJob.find(query), response);
-  await commerce().fulfillmentJob.get({ tenant_id: tenantId, fulfillment_job_id: "work/id" });
-  assert.deepEqual(await commerce().fulfillmentJob.findItems({ tenant_id: tenantId, fulfillment_job_id: "work/id" }), []);
-  const { tenant_id: _tenant, ...filters } = query;
-  assert.equal(calls[0].path, `/v1/tenants/${tenantId}/fulfillment-jobs`);
-  assert.deepEqual(calls[0].query, Object.fromEntries(Object.entries(filters).map(([key, value]) => [key, Array.isArray(value) ? JSON.stringify(value) : String(value)])));
+  const root = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const query = { order_ids: ["order"], rental_id: "rental", tenant_location_id: "warehouse", hold: "out_of_stock", inventory_item_id: "stock-item", status: "scheduled", scheduled_from: revision, scheduled_to: revision + 86_400_000, sort_field: "scheduled_at", sort_direction: "asc", limit: 20, cursor: null };
+  assert.deepEqual(await root.commerce.fulfillmentJob.find({ space_id: tenantId, index: "fulfillment_jobs", ...query }), response);
+  await root.commerce.fulfillmentJob.get({ space_id: tenantId, fulfillment_job_id: "work/id" });
+  assert.deepEqual(await root.commerce.fulfillmentJob.findItems({ space_id: tenantId, fulfillment_job_id: "work/id" }), []);
+  assert.equal(calls[0].method, "POST");
+  assert.equal(calls[0].path, `/v1/tenants/${tenantId}/fulfillment-jobs/query`);
+  assert.deepEqual(calls[0].body, { index: "fulfillment_jobs", ...query });
   assert.deepEqual(calls.slice(1).map((call) => [call.method, call.path]), [
     ["GET", `/v1/tenants/${tenantId}/fulfillment-jobs/work%2Fid`],
     ["GET", `/v1/tenants/${tenantId}/fulfillment-jobs/work%2Fid/items`],
@@ -224,14 +225,14 @@ test("fulfillment routing reads and replaces the tenant's one routing record", a
     status: { type: "active" },
   };
   const otherwise = { location_ids: [], assign: { type: "manual" } };
-  const routing = { tenant_id: tenantId, rules: [rule], otherwise, updated_at: revision + 1 };
+  const routing = { space_id: tenantId, rules: [rule], otherwise, updated_at: revision + 1 };
   const calls = recordFetch(context, () => routing);
-  assert.deepEqual(await commerce().fulfillmentRouting.get({ tenant_id: tenantId }), routing);
-  assert.deepEqual(await commerce().fulfillmentRouting.update({ tenant_id: tenantId, expected_updated_at: revision, rules: [rule], otherwise }), routing);
+  assert.deepEqual(await commerce().fulfillmentRouting.get({ space_id: tenantId }), routing);
+  assert.deepEqual(await commerce().fulfillmentRouting.update({ space_id: tenantId, expected_updated_at: revision, rules: [rule], otherwise }), routing);
   assert.deepEqual(calls.map(({ href, method, body }) => ({ href, method, body })), [
     { href: `${baseUrl}/v1/tenants/${tenantId}/fulfillment-routing`, method: "GET", body: null },
     { href: `${baseUrl}/v1/tenants/${tenantId}/fulfillment-routing`, method: "PUT", body: { expected_updated_at: revision, rules: [rule], otherwise } },
   ]);
-  await assert.rejects(async () => commerce().fulfillmentRouting.get({ tenant_id: "tenant" }), TypeError);
+  await assert.rejects(async () => commerce().fulfillmentRouting.get({ space_id: "tenant" }), TypeError);
   assert.deepEqual(Object.keys(commerce().fulfillmentRouting).sort(), ["get", "update"]);
 });

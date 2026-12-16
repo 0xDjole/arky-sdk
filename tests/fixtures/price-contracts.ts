@@ -17,9 +17,10 @@ import type {
   PriceTarget,
   CatalogAccess,
   CatalogItem,
+  CatalogPriceSummary,
   CatalogReadOptions,
-  FindClientCatalogItemsParams,
-  GetClientCatalogAccessParams,
+  CatalogQueryParams,
+  GetCatalogAccessParams,
   ProductVariant,
   BookingOffering,
   ClientProduct,
@@ -40,17 +41,15 @@ import type {
   DeletedResponse,
   PaginatedResponse,
 } from "arky-sdk";
-import type { createAdmin } from "arky-sdk/admin";
-import type { createClient } from "arky-sdk/client";
-import type { Price as PublicPrice, EpochMilliseconds } from "arky-sdk/types";
+import type { Price as PublicPrice, EpochMilliseconds, createArky } from "arky-sdk";
 
 type True<T extends true> = T;
 type False<T extends false> = T;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
-type Eshop = ReturnType<typeof createAdmin>["commerce"];
+type Eshop = ReturnType<typeof createArky>["commerce"];
 type PriceApi = Eshop["price"];
-type ClientCatalogApi = ReturnType<typeof createClient>["commerce"]["catalog"];
+type CatalogApi = Eshop["catalog"];
 
 export type PriceContracts = [
   True<Same<PublicPrice, Price>>,
@@ -96,12 +95,11 @@ export type PriceContracts = [
   True<Same<Awaited<ReturnType<PriceApi["find"]>>, PaginatedResponse<Price>>>,
   True<Same<Parameters<PriceApi["copy"]>[0], CopyPricesParams>>,
   True<Same<Awaited<ReturnType<PriceApi["copy"]>>, PriceCopyResult>>,
-  True<Same<Parameters<ClientCatalogApi["getAccess"]>[0], GetClientCatalogAccessParams>>,
-  True<Same<Awaited<ReturnType<ClientCatalogApi["getAccess"]>>, CatalogAccess>>,
-  True<Same<Parameters<ClientCatalogApi["findItems"]>[0], FindClientCatalogItemsParams>>,
-  True<Same<Awaited<ReturnType<ClientCatalogApi["findItems"]>>, PaginatedResponse<CatalogItem>>>,
-  False<"getItemByParent" extends keyof ClientCatalogApi ? true : false>,
-  False<"findPrices" extends keyof ClientCatalogApi ? true : false>,
+  True<Same<Parameters<CatalogApi["getAccess"]>[0], GetCatalogAccessParams>>,
+  True<Same<Awaited<ReturnType<CatalogApi["getAccess"]>>, CatalogAccess>>,
+  False<"sales_channel_id" | "market_id" | "tier" | "language" extends keyof CatalogQueryParams ? true : false>,
+  False<"query" | "getItemByParent" | "findPrices" extends keyof CatalogApi ? true : false>,
+  True<Same<CatalogPriceSummary["matching_min_amount"], number | undefined>>,
   False<"packageItemPrice" extends keyof Eshop ? true : false>,
   True<Same<OrderLinePrice["type"], "listed" | "offer" | "subscription_allocation">>,
   True<Same<Extract<OrderLinePrice, { type: "listed" }>["price_id"], string>>,

@@ -106,4 +106,4 @@ export interface DeleteDelegateParams {
   expected_updated_at: EpochMilliseconds;
 }
 
-export type TenantDelegateParams<P> = P & { tenant_id: string };
+export type TenantDelegateParams<P> = P & { space_id: string };

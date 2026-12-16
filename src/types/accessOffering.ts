@@ -1,6 +1,6 @@
 import type { AccessDetail, AccessProductChoice } from "./access";
 import type { Days, Duration, EpochMilliseconds } from "./time";
-import type { Currency, SortDirection } from "./common";
+import type { Currency } from "./common";
 import type { Field } from "./field";
 import type { CheckoutMode, RecordCondition, AccessRule } from "./permission";
 import type { PriceComparison, AccessBilling, SubscriptionFeeTax } from "./price";
@@ -41,7 +41,7 @@ export type AccessOfferingOwnership = "exclusive" | "multiple";
 
 export interface AccessOffering {
   id: string;
-  tenant_id: string;
+  space_id: string;
   key: string;
   fields: Field[];
   status: AccessOfferingStatus;
@@ -120,23 +120,23 @@ export type AccessOfferingErrorCode =
   | "ACCESS_GRANT.DIRECT_CATALOG_ONLY";
 
 export interface FindAccessOfferingsParams {
-  tenant_id: string;
+  space_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface GetAccessOfferingParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface GetAccessOfferingByKeyParams {
-  tenant_id: string;
+  space_id: string;
   key: string;
 }
 
 export interface CreateAccessOfferingParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   key: string;
   fields: Field[];
@@ -146,7 +146,7 @@ export interface CreateAccessOfferingParams {
 }
 
 export interface UpdateAccessOfferingParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
@@ -157,7 +157,7 @@ export interface UpdateAccessOfferingParams {
 }
 
 export interface DeleteAccessOfferingParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
@@ -277,7 +277,7 @@ export type AccessPlanType =
 
 export interface AccessPlan {
   id: string;
-  tenant_id: string;
+  space_id: string;
   offering_id: string;
   access_id: string;
   position: number;
@@ -291,13 +291,13 @@ export interface AccessPlan {
 }
 
 export interface GetAccessPlanParams {
-  tenant_id: string;
+  space_id: string;
   offering_id: string;
   id: string;
 }
 
 export interface FindAccessPlansParams {
-  tenant_id: string;
+  space_id: string;
   offering_id: string;
   status: AccessPlanStatus["type"];
   limit?: number;
@@ -322,7 +322,7 @@ export interface PreviewMigrationParams extends StartMigrationParams {
 
 export type UpdateAccessPlanParams = Pick<
   AccessPlan,
-  "tenant_id" | "offering_id" | "id" | "position" | "fields" | "status" | "switches"
+  "space_id" | "offering_id" | "id" | "position" | "fields" | "status" | "switches"
 > & { expected_updated_at: EpochMilliseconds };
 
 export interface ClientAccessOfferingPrice {
@@ -360,7 +360,7 @@ export interface ClientAccessOfferingPlan {
 export interface ClientAccessOffering {
   ownership: AccessOfferingOwnership;
   id: string;
-  tenant_id: string;
+  space_id: string;
   key: string;
   fields: Field[];
   status: AccessOfferingStatus;
@@ -369,7 +369,7 @@ export interface ClientAccessOffering {
 }
 
 export interface FindClientAccessOfferingsParams {
-  tenant_id: string;
+  space_id: string;
   sales_channel_id: string;
   market_id?: string;
   language?: string;
@@ -380,7 +380,7 @@ export interface FindClientAccessOfferingsParams {
 }
 
 export interface GetClientAccessOfferingParams {
-  tenant_id: string;
+  space_id: string;
   sales_channel_id: string;
   market_id?: string;
   language?: string;
@@ -390,11 +390,18 @@ export interface GetClientAccessOfferingParams {
 }
 
 export interface GetClientAccessOfferingByKeyParams {
-  tenant_id: string;
+  space_id: string;
   sales_channel_id: string;
   market_id?: string;
   language?: string;
   company_id?: string;
   company_location_id?: string;
   key: string;
+}
+
+export interface AccessOfferingFindParams {
+  space_id: string;
+  index: string;
+  limit?: number;
+  cursor?: string | null;
 }

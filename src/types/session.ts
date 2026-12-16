@@ -1,5 +1,7 @@
 import type { EpochMilliseconds } from "./time";
 
+export type IdentityScope = { type: "network" } | { type: "tenant" };
+
 export type ChallengeChannel =
   | { type: "email"; email: string; language: string }
   | { type: "phone"; number: string; language: string };
@@ -61,7 +63,7 @@ export type SessionStatus =
 
 export interface Session {
   id: string;
-  tenant_id: string;
+  space_id: string;
   state: SessionState;
   user_agent: string | null;
   status: SessionStatus;
@@ -105,20 +107,22 @@ export interface ChannelCodeSent {
 }
 
 export interface RequestSignInCodeParams {
-  tenant_id: string;
+  space_id: string;
+  identity_scope?: IdentityScope;
+  invitation?: { space_id: string; id: string };
   session_id: string;
   channel: ChallengeChannel;
   sms_only?: boolean;
 }
 
 export interface VerifySignInCodeParams {
-  tenant_id: string;
+  space_id: string;
   session_id: string;
   code: string;
 }
 
 export interface EnterSignInPinParams {
-  tenant_id: string;
+  space_id: string;
   session_id: string;
   pin: string;
 }
@@ -144,7 +148,7 @@ export type SignInRefusalCode =
   | "ANONYMOUS_SESSION.NOT_ALLOWED"
   | "IDENTITY_CHANNEL.LIMIT";
 
-export type ApiTokenStandardTenants = { type: "none" } | { type: "all" } | { type: "ids"; tenant_ids: string[] };
+export type ApiTokenStandardTenants = { type: "none" } | { type: "all" } | { type: "ids"; space_ids: string[] };
 
 export type ApiTokenExpiry = { type: "never" } | { type: "at"; expires_at: EpochMilliseconds };
 
@@ -152,7 +156,7 @@ export type TokenStatus = { type: "active" } | { type: "revoked"; at: EpochMilli
 
 export interface ApiToken {
   id: string;
-  tenant_id: string;
+  space_id: string;
   standard_tenants: ApiTokenStandardTenants;
   identity_id: string;
   name: string;
@@ -171,7 +175,7 @@ export type ApiTokenRefusalCode = "API_TOKEN.LIMIT" | "API_TOKEN.REVOKED" | "API
 
 export interface CreateApiTokenParams {
   id: string;
-  tenant_id: string;
+  space_id: string;
   name: string;
   standard_tenants: ApiTokenStandardTenants;
   expiry: ApiTokenExpiry;
@@ -202,8 +206,8 @@ export interface RevokeSessionParams {
 }
 
 export type GetVerificationActivityParams =
-  | { tenant_id: string; request_id: string }
-  | { tenant_id: string; outgoing_message_id: string };
+  | { space_id: string; request_id: string }
+  | { space_id: string; outgoing_message_id: string };
 
 export type VerificationOutcome =
   | { type: "issued"; expires_at: EpochMilliseconds }

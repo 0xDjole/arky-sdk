@@ -16,6 +16,7 @@ export interface ClientApiConfig {
   apiUrl: string;
   authStorage: AuthStorage;
   actAs?: () => string | null;
+  authority: () => AbortSignal;
   refreshAuth?: (context: {
     hadAuthorization: boolean;
     authorizationToken: string | null;

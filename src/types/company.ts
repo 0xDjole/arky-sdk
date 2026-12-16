@@ -1,3 +1,4 @@
+import type { IdentityScope } from "./session";
 import type { Days, EpochMilliseconds } from "./time";
 import type { Field } from "./field";
 import type { EmailContact, OptionalAddress, PostalAddress, PostalAddressInput, SortDirection } from "./common";
@@ -46,7 +47,7 @@ export type ClientBuyerTax =
   | { type: "exempt"; reason: string; registrations: ClientTaxRegistration[] };
 
 export interface SetCompanyTaxParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   tax: BuyerTax;
@@ -78,7 +79,7 @@ export interface CompanyPurchasingPolicyInput {
 
 export interface ClientCompany {
   id: string;
-  tenant_id: string;
+  space_id: string;
   name: string;
   contact: EmailContact | null;
   tax: ClientBuyerTax;
@@ -91,7 +92,7 @@ export interface ClientCompany {
 
 export interface Company {
   id: string;
-  tenant_id: string;
+  space_id: string;
   name: string;
   contact: EmailContact | null;
   tax: BuyerTax;
@@ -114,7 +115,7 @@ export type CompanyLocationEditableStatus = CompanyLocationStatus;
 
 export interface ClientCompanyLocation {
   id: string;
-  tenant_id: string;
+  space_id: string;
   company_id: string;
   name: string;
   contact: EmailContact | null;
@@ -130,7 +131,7 @@ export interface ClientCompanyLocation {
 
 export interface CompanyLocation {
   id: string;
-  tenant_id: string;
+  space_id: string;
   company_id: string;
   name: string;
   contact: EmailContact | null;
@@ -146,7 +147,7 @@ export interface CompanyLocation {
 
 export interface CompanyIdentityAccess {
   id: string;
-  tenant_id: string;
+  space_id: string;
   company_id: string;
   access_ids: string[];
   locations: CompanyGrantLocations;
@@ -158,7 +159,7 @@ export interface CompanyIdentityAccess {
 
 export interface ClientCompanyIdentityAccess {
   id: string;
-  tenant_id: string;
+  space_id: string;
   company_id: string;
   access_ids: string[];
   locations: CompanyGrantLocations;
@@ -179,7 +180,7 @@ export interface CompanyUserAccess {
 }
 
 export interface CreateCompanyParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   name: string;
   contact?: EmailContact | null;
@@ -189,12 +190,12 @@ export interface CreateCompanyParams {
 }
 
 export interface GetCompanyParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface UpdateCompanyParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   name: string;
@@ -205,13 +206,13 @@ export interface UpdateCompanyParams {
 }
 
 export interface DeleteCompanyParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface FindCompaniesBySearchParams {
-  tenant_id: string;
+  space_id: string;
   ids?: never;
   tax_registration_country?: never;
   tax_registration_identifier?: never;
@@ -224,7 +225,7 @@ export interface FindCompaniesBySearchParams {
 }
 
 export interface FindCompaniesByIdsParams {
-  tenant_id: string;
+  space_id: string;
   ids: string[];
   tax_registration_country?: never;
   tax_registration_identifier?: never;
@@ -237,7 +238,7 @@ export interface FindCompaniesByIdsParams {
 }
 
 export interface FindCompaniesByTaxRegistrationParams {
-  tenant_id: string;
+  space_id: string;
   ids?: never;
   tax_registration_country: string;
   tax_registration_identifier: string;
@@ -252,7 +253,7 @@ export interface FindCompaniesByTaxRegistrationParams {
 export type FindCompaniesParams = FindCompaniesBySearchParams | FindCompaniesByIdsParams | FindCompaniesByTaxRegistrationParams;
 
 export interface CreateCompanyLocationParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   company_id: string;
   name: string;
@@ -264,12 +265,12 @@ export interface CreateCompanyLocationParams {
 }
 
 export interface GetCompanyLocationParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface UpdateCompanyLocationParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   name: string;
@@ -292,14 +293,14 @@ export type CompanyTaxRegistrationReview =
   | { type: "remove" };
 
 export interface SubmitCompanyTaxRegistrationParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   registration: CompanyTaxRegistrationInput;
 }
 
 export interface ReviewCompanyTaxRegistrationParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   registration: CompanyTaxRegistrationInput;
@@ -307,27 +308,27 @@ export interface ReviewCompanyTaxRegistrationParams {
 }
 
 export interface SetCompanyPurchasingParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   purchasing: CompanyPurchasingPolicyInput;
 }
 
 export interface SetCompanyLocationFulfillmentParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   fulfillment: CompanyLocationFulfillment;
 }
 
 export interface DeleteCompanyLocationParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface FindCompanyLocationsByCompanyParams {
-  tenant_id: string;
+  space_id: string;
   ids?: never;
   company_id?: string;
   limit?: number;
@@ -335,7 +336,7 @@ export interface FindCompanyLocationsByCompanyParams {
 }
 
 export interface FindCompanyLocationsByIdsParams {
-  tenant_id: string;
+  space_id: string;
   ids: string[];
   company_id?: never;
   limit?: never;
@@ -345,24 +346,24 @@ export interface FindCompanyLocationsByIdsParams {
 export type FindCompanyLocationsParams = FindCompanyLocationsByCompanyParams | FindCompanyLocationsByIdsParams;
 
 export interface ClientFindCompanyLocationsParams {
-  tenant_id: string;
+  space_id: string;
   company_id?: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface ClientGetCompanyLocationParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface ClientGetCompanyAccessParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface ClientUpdateCompanyParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   name: string;
@@ -371,7 +372,7 @@ export interface ClientUpdateCompanyParams {
 }
 
 export interface ClientCreateCompanyLocationParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   company_id: string;
   name: string;
@@ -383,7 +384,7 @@ export interface ClientCreateCompanyLocationParams {
 }
 
 export interface ClientUpdateCompanyLocationParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   name: string;
@@ -394,7 +395,7 @@ export interface ClientUpdateCompanyLocationParams {
 }
 
 export interface ClientDeleteCompanyLocationParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
@@ -406,7 +407,8 @@ export type CompanyIdentityAccessInvite =
   | { type: "key_by_phone"; key: string; number: string; language: string };
 
 export interface CreateCompanyIdentityAccessParams {
-  tenant_id: string;
+  space_id: string;
+  identity_scope?: IdentityScope;
   id: string;
   company_id: string;
   invite: CompanyIdentityAccessInvite;
@@ -415,12 +417,12 @@ export interface CreateCompanyIdentityAccessParams {
 }
 
 export interface GetCompanyIdentityAccessParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface UpdateCompanyIdentityAccessParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   access_ids: string[];
@@ -429,13 +431,14 @@ export interface UpdateCompanyIdentityAccessParams {
 }
 
 export interface DeleteCompanyIdentityAccessParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export type FindCompanyIdentityAccessBySearchParams = {
-  tenant_id: string;
+  space_id: string;
+  identity_scope?: never;
   email?: never;
   access_id?: string;
   limit?: number;
@@ -443,7 +446,8 @@ export type FindCompanyIdentityAccessBySearchParams = {
 } & ({ company_id?: string; identity_id?: never } | { company_id?: never; identity_id?: string });
 
 export interface FindCompanyIdentityAccessByIdentityParams {
-  tenant_id: string;
+  space_id: string;
+  identity_scope?: never;
   company_id: string;
   identity_id: string;
   email?: never;
@@ -453,7 +457,8 @@ export interface FindCompanyIdentityAccessByIdentityParams {
 }
 
 export interface FindCompanyIdentityAccessByEmailParams {
-  tenant_id: string;
+  space_id: string;
+  identity_scope?: IdentityScope;
   company_id: string;
   email: string;
   identity_id?: never;
@@ -468,14 +473,15 @@ export type FindCompanyIdentityAccessParams =
   | FindCompanyIdentityAccessByEmailParams;
 
 export interface ClientFindCompanyIdentityAccessParams {
-  tenant_id: string;
+  space_id: string;
   company_id?: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface ClientCreateCompanyIdentityAccessParams {
-  tenant_id: string;
+  space_id: string;
+  identity_scope?: IdentityScope;
   id: string;
   company_id: string;
   invite: CompanyIdentityAccessInvite;
@@ -484,7 +490,7 @@ export interface ClientCreateCompanyIdentityAccessParams {
 }
 
 export interface ClientUpdateCompanyIdentityAccessParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   access_ids: string[];
@@ -493,26 +499,55 @@ export interface ClientUpdateCompanyIdentityAccessParams {
 }
 
 export interface ClientDeleteCompanyIdentityAccessParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface ClientResendCompanyInviteParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface ClientFindCompanyAssignableAccessParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface ResendCompanyInviteParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
+}
+
+export interface CompanyFindParams {
+  space_id: string;
+  index: string;
+  query?: string;
+  status?: string;
+  sort_field?: string;
+  sort_direction?: SortDirection;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface CompanyLocationFindParams {
+  space_id: string;
+  index: string;
+  company_id?: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface CompanyIdentityAccessFindParams {
+  space_id: string;
+  index: string;
+  company_id?: string;
+  identity_id?: string;
+  access_id?: string;
+  limit?: number;
+  cursor?: string | null;
 }

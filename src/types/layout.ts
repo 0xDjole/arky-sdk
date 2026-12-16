@@ -32,7 +32,7 @@ export type LayoutStatus = { type: "active" } | { type: "deleting" };
 
 export interface Layout {
   id: string;
-  tenant_id: string;
+  space_id: string;
   key: string;
   type: LayoutType;
   backgrounds: LayoutBackground[];
@@ -346,7 +346,7 @@ export type LayoutElementLink = { type: "booking_resource"; booking_resource_id:
 
 export interface LayoutElement {
   id: string;
-  tenant_id: string;
+  space_id: string;
   layout_id: string;
   key: string;
   fields: Field[];
@@ -358,25 +358,29 @@ export interface LayoutElement {
 }
 
 export interface FindLayoutsParams {
-  tenant_id: string;
+  space_id: string;
   key?: string;
   tenant_location_id?: string;
   limit?: number;
   cursor?: string | null;
 }
 
+export interface LayoutFindParams extends FindLayoutsParams {
+  index: string;
+}
+
 export interface GetLayoutParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface GetLayoutByKeyParams {
-  tenant_id: string;
+  space_id: string;
   key: string;
 }
 
 export interface CreateLayoutParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   key: string;
   type: LayoutType;
@@ -385,7 +389,7 @@ export interface CreateLayoutParams {
 }
 
 export interface UpdateLayoutParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
@@ -395,13 +399,13 @@ export interface UpdateLayoutParams {
 }
 
 export interface DeleteLayoutParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface FindLayoutElementsParams {
-  tenant_id: string;
+  space_id: string;
   layout_id: string;
   key?: string;
   limit?: number;
@@ -431,7 +435,7 @@ export type LayoutElementChange =
   | { action: "delete"; id: string; expected_updated_at: EpochMilliseconds };
 
 export interface SaveLayoutElementsParams {
-  tenant_id: string;
+  space_id: string;
   layout_id: string;
   changes: LayoutElementChange[];
 }

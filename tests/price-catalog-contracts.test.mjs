@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAdmin } from "../dist/admin.js";
-import { createClient } from "../dist/client.js";
-import { fixedIdFactories, recordFetch } from "./helpers/arky-fixtures.mjs";
+import { createArky, initialize } from "../dist/index.js";
+import { fixedIdFactories, ids, recordFetch, storefrontIdentity } from "./helpers/arky-fixtures.mjs";
 
 const baseUrl = "https://api.price-catalog.test";
 const tenantId = "8ccad9a6-502e-440b-8373-b0fbaf36154c";
@@ -17,7 +16,7 @@ const offeringId = "4d5e6f7a-8b9c-4d0e-1f2a-3b4c5d6e7f80";
 test("admin commerce price CRUD, batch, and copy hit exact routes", async (context) => {
   const price = {
     id: priceId,
-    tenant_id: tenantId,
+    space_id: tenantId,
     tier: "retail",
     market_id: marketId,
     target: { type: "product_variant", product_id: productId, variant_id: variantId },
@@ -38,17 +37,17 @@ test("admin commerce price CRUD, batch, and copy hit exact routes", async (conte
     return price;
   });
 
-  const admin = createAdmin({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 
   await admin.commerce.price.find({
-    tenant_id: tenantId,
+    space_id: tenantId,
     tier: "retail",
     market_id: marketId,
     parent: { type: "product", product_id: productId },
   });
-  await admin.commerce.price.get({ tenant_id: tenantId, id: priceId });
+  await admin.commerce.price.get({ space_id: tenantId, id: priceId });
   await admin.commerce.price.create({
-    tenant_id: tenantId,
+    space_id: tenantId,
     id: priceId,
     tier: "retail",
     market_id: marketId,
@@ -61,7 +60,7 @@ test("admin commerce price CRUD, batch, and copy hit exact routes", async (conte
     position: 0,
   });
   await admin.commerce.price.update({
-    tenant_id: tenantId,
+    space_id: tenantId,
     id: priceId,
     expected_updated_at: 2,
     amount: 2700,
@@ -72,17 +71,17 @@ test("admin commerce price CRUD, batch, and copy hit exact routes", async (conte
     position: 0,
   });
   await admin.commerce.price.batch({
-    tenant_id: tenantId,
+    space_id: tenantId,
     operations: [{ type: "delete", id: priceId }],
   });
   await admin.commerce.price.copy({
-    tenant_id: tenantId,
+    space_id: tenantId,
     source_market_id: marketId,
     source_tier: "retail",
     target_market_id: targetMarketId,
     target_tier: "wholesale",
   });
-  await admin.commerce.price.delete({ tenant_id: tenantId, id: priceId });
+  await admin.commerce.price.delete({ space_id: tenantId, id: priceId });
 
   assert.equal(calls[0].url.pathname, `/v1/tenants/${tenantId}/prices`);
   assert.deepEqual(Object.fromEntries(calls[0].url.searchParams), {
@@ -109,14 +108,14 @@ test("admin commerce price CRUD, batch, and copy hit exact routes", async (conte
 
 test("client commerce catalog endpoints forward query scope cleanly without headers", async (context) => {
   const access = {
-    tenant_id: tenantId,
+    space_id: tenantId,
     market_id: marketId,
     sales_channel_id: salesChannelId,
     tiers: [{ tier: "retail", level: { type: "buy", mode: { type: "instant" } }, targets: { type: "all" } }],
   };
   const item = {
     id: productId,
-    tenant_id: tenantId,
+    space_id: tenantId,
     market_id: marketId,
     tier: "retail",
     type: "product",
@@ -127,37 +126,43 @@ test("client commerce catalog endpoints forward query scope cleanly without head
   };
   const calls = recordFetch(context, (call) => {
     if (call.path.endsWith("/catalog-access")) return access;
-    if (call.path.endsWith("/catalog-items")) return { items: [item], cursor: null };
+    if (call.path.endsWith("/query")) return { items: [item], cursor: null };
     return { items: [], cursor: null };
   });
 
-  const selection = { types: ["product"], records: [], fields: [] };
-  const client = createClient({ apiUrl: baseUrl, ...fixedIdFactories });
+  const records = [{
+    record_id: "66cdf635-85b5-44a3-ae67-e3f5678e7f15",
+    filters: [{ type: "select", key: "features", option_keys: ["wifi", "parking"], match: "all" }],
+  }];
+  const client = createArky({ apiUrl: baseUrl, ...fixedIdFactories });
   await client.commerce.catalog.getAccess({
-    tenant_id: tenantId,
+    space_id: tenantId,
     sales_channel_id: salesChannelId,
     market_id: marketId,
   });
-  await client.commerce.catalog.findItems({
-    tenant_id: tenantId,
-    sales_channel_id: salesChannelId,
-    market_id: marketId,
-    tier: "retail",
-    language: "en",
+  await client.commerce.catalog.find({
+    space_id: tenantId,
+    index: "storefront",
     include_price: true,
-    selection,
+    types: ["product"],
+    records,
   });
 
-  assert.equal(calls[0].url.pathname, `/v1/client/tenants/${tenantId}/catalog-access`);
+  assert.equal(calls[0].url.pathname, `/v1/tenants/${tenantId}/catalog-access`);
   assert.deepEqual(Object.fromEntries(calls[0].url.searchParams), {
     sales_channel_id: salesChannelId,
     market_id: marketId,
   });
-  assert.equal(calls[1].url.pathname, `/v1/client/tenants/${tenantId}/catalog-items`);
-  assert.equal(calls[1].url.searchParams.get("sales_channel_id"), salesChannelId);
-  assert.equal(calls[1].url.searchParams.get("tier"), "retail");
-  assert.deepEqual(JSON.parse(calls[1].url.searchParams.get("selection")), selection);
-  assert.equal(calls[1].url.searchParams.get("include_price"), "true");
+  assert.equal(calls[1].method, "POST");
+  assert.equal(calls[1].url.pathname, `/v1/tenants/${tenantId}/catalog-items/query`);
+  assert.deepEqual(calls[1].body, {
+    index: "storefront",
+    include_price: true,
+    types: ["product"],
+    records,
+  });
+  assert.equal("query" in client.commerce.catalog, false);
+  assert.equal("findItems" in client.commerce.catalog, false);
   assert.equal("getItemByParent" in client.commerce.catalog, false);
   assert.equal("findPrices" in client.commerce.catalog, false);
   for (const call of calls) {
@@ -165,4 +170,147 @@ test("client commerce catalog endpoints forward query scope cleanly without head
     assert.equal(call.headers.has("x-arky-sales-channel-id"), false);
     assert.equal(call.headers.has("x-arky-market"), false);
   }
+});
+
+test("client and store catalog.find forward params straight to POST /v1/tenants/{space_id}/catalog-items/query with zero scope injection", async (context) => {
+  const recordId = "66cdf635-85b5-44a3-ae67-e3f5678e7f15";
+  const bookingServiceId = "77cdf635-85b5-44a3-ae67-e3f5678e7f16";
+  const bookingResourceId = "88cdf635-85b5-44a3-ae67-e3f5678e7f17";
+  const identityId = "99cdf635-85b5-44a3-ae67-e3f5678e7f18";
+  const item = {
+    level: { type: "buy", mode: { type: "instant" } },
+    id: productId,
+    space_id: tenantId,
+    market_id: marketId,
+    tier: "retail",
+    type: "product",
+    item: { type: "product", product_id: productId },
+    currency: "usd",
+    sort_position: 0,
+    price_summary: {
+      basis: { type: "product_unit" },
+      min_amount: 1200,
+      max_amount: 2500,
+      price_count: 3,
+      matching_min_amount: 1400,
+    },
+  };
+  const calls = recordFetch(context, (call) => {
+    if (call.method === "GET" && call.path === `/v1/tenants/${ids.tenant}/setup`) {
+      return { key: "shop", timezone: "UTC", languages: ["it", "en"], payment_options: [], sign_in: [], seller: { type: "none" } };
+    }
+    return { items: [item], cursor: "next:/+==" };
+  });
+
+  const client = createArky({ apiUrl: baseUrl, ...fixedIdFactories });
+  const fullBody = {
+    company_id: ids.company,
+    company_location_id: ids.companyLocation,
+    include_price: true,
+    buy_only: true,
+    types: ["product", "booking_service"],
+    records: [{ record_id: recordId, include_descendants: true }],
+    filters: [
+      { type: "identity", key: "owner", identity_ids: [identityId] },
+      { type: "booking_service", key: "service", booking_service_ids: [bookingServiceId] },
+    ],
+    choice_filters: [
+      { type: "select_one", key: "size", values: ["m"] },
+      { type: "booking_resource", key: "room", booking_resource_ids: [bookingResourceId] },
+    ],
+    price: { min_amount: 1000, max_amount: 3000 },
+    price_basis: { type: "access_every", cadence: { interval: "month", interval_count: 1 } },
+    sort: "starting_price",
+    direction: "asc",
+    limit: 20,
+    cursor: null,
+  };
+  const clientPage = await client.commerce.catalog.find(
+    { space_id: tenantId, index: "catalog-main", ...fullBody },
+    { headers: { "X-Trace-Id": "catalog-query" } },
+  );
+  assert.equal(clientPage.items[0].price_summary.matching_min_amount, 1400);
+  assert.equal(calls[0].method, "POST");
+  assert.equal(calls[0].path, `/v1/tenants/${tenantId}/catalog-items/query`);
+  assert.equal(calls[0].headers.get("X-Trace-Id"), "catalog-query");
+  assert.deepEqual(calls[0].body, { index: "catalog-main", ...fullBody });
+
+  const rankedParams = {
+    mode: "hybrid",
+    query: "blue silk",
+    cursor: clientPage.cursor,
+  };
+  await client.commerce.catalog.find({ space_id: tenantId, index: "catalog-main", ...rankedParams });
+  assert.deepEqual(calls[1].body, { index: "catalog-main", ...rankedParams });
+
+  const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl: baseUrl, market: "ita", locale: "it" });
+  await store.commerce.catalog.find(
+    { index: "catalog-main", mode: "semantic", query: "silk shirt" },
+    { headers: { "X-Store-Trace": "before-setup" } },
+  );
+  assert.equal(calls[2].method, "POST");
+  assert.equal(calls[2].path, `/v1/tenants/${ids.tenant}/catalog-items/query`);
+  assert.equal(calls[2].headers.get("X-Store-Trace"), "before-setup");
+  assert.deepEqual(calls[2].body, {
+    index: "catalog-main",
+    mode: "semantic",
+    query: "silk shirt",
+  });
+  assert.equal("sales_channel_id" in calls[2].body, false);
+  assert.equal("market_id" in calls[2].body, false);
+  assert.equal("language" in calls[2].body, false);
+  assert.equal("tier" in calls[2].body, false);
+  assert.equal("space_id" in calls[2].body, false);
+
+  await store.space.load();
+  await store.commerce.catalog.find({ index: "catalog-main", buy_only: true });
+  const forwardedCall = calls.at(-1);
+  assert.deepEqual(forwardedCall.body, {
+    index: "catalog-main",
+    buy_only: true,
+  });
+  assert.equal("sales_channel_id" in forwardedCall.body, false);
+  assert.equal("market_id" in forwardedCall.body, false);
+  assert.equal("language" in forwardedCall.body, false);
+  assert.equal("tier" in forwardedCall.body, false);
+  assert.equal("space_id" in forwardedCall.body, false);
+});
+
+test("arky catalog.find and store catalog.find reject malformed payloads and invalid pagination before transport", async (context) => {
+  const client = createArky({ apiUrl: baseUrl, ...fixedIdFactories });
+  const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl: baseUrl, market: "ita", locale: "it" });
+  const calls = recordFetch(context, () => assert.fail("unexpected request"));
+
+  for (const invalid of [
+    null,
+    [],
+    new Date(),
+    { space_id: "not-uuid", index: "catalog" },
+    { space_id: tenantId, index: "" },
+    { space_id: tenantId, index: " catalog " },
+  ]) {
+    await assert.rejects(async () => client.commerce.catalog.find(invalid), TypeError);
+  }
+  const invalidParams = [
+    { limit: 0 },
+    { limit: 1.5 },
+    { cursor: "" },
+    { cursor: " next " },
+  ];
+  for (const params of invalidParams) {
+    await assert.rejects(async () => client.commerce.catalog.find({ space_id: tenantId, index: "catalog", ...params }), TypeError);
+  }
+
+  for (const invalid of [
+    null,
+    [],
+    new Date(),
+    { index: "" },
+    { index: " catalog " },
+    { index: "catalog", limit: 0 },
+    { index: "catalog", cursor: "" },
+  ]) {
+    await assert.rejects(async () => store.commerce.catalog.find(invalid), TypeError);
+  }
+  assert.equal(calls.length, 0);
 });

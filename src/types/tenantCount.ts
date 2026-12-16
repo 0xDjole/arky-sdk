@@ -96,7 +96,7 @@ export interface TenantStatusCounts {
 }
 
 export interface GetTenantStatusCountsParams {
-  tenant_id: string;
+  space_id: string;
   types: TenantStatusCountType[];
 }
 
@@ -121,7 +121,7 @@ export type TenantCountSeriesRead =
   | { type: TenantCountResourceDayType; market_id?: never; tenant_location_id?: never; booking_resource_id: string; segment: string };
 
 export interface GetTenantCountReportParams {
-  tenant_id: string;
+  space_id: string;
   from: CalendarDate;
   to: CalendarDate;
   totals?: TenantCountTotalRead[];

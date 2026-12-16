@@ -72,6 +72,8 @@ export interface HttpClientConfig {
   }) => boolean | Promise<boolean>;
   refreshCredentials?: (expected: TokenSet | null) => Promise<void>;
   actAs?: () => string | null;
+  authority?: () => AbortSignal;
+  assertTarget?: (path: string) => void;
   onRefused?: (error: ArkyApiError) => void;
   redirect?: RequestRedirect;
 }

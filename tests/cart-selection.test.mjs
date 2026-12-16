@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CartError, createClient } from "../dist/client.js";
+import { CartError, createArky } from "../dist/index.js";
 import {
   apiUrl,
   cartRecord,
@@ -14,11 +14,11 @@ import {
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
 
-const clientBase = `/v1/client/tenants/${ids.tenant}`;
+const clientBase = `/v1/tenants/${ids.tenant}`;
 const mePath = "/v1/identities/me";
 const authBase = `/v1/tenants/${ids.tenant}/auth`;
 const userBuyer = { type: "identity" };
-const scopeBase = { tenant_id: ids.tenant, sales_channel_id: ids.channel, market_id: ids.market };
+const scopeBase = { space_id: ids.tenant, sales_channel_id: ids.channel, market_id: ids.market };
 const locationA = { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } };
 const locationB = { ...locationA, company_location_id: ids.otherCompanyLocation };
 const companyBuyer = { type: "company", company_id: ids.company, purchase_order: { type: "none" } };
@@ -28,7 +28,7 @@ const selectionPrefix = "arky:selected-cart:v3:";
 const tokenPrefix = "arky:cart-token:v1:";
 
 function client(storage, options = {}) {
-  return createClient({ ...fixedIdFactories, apiUrl, sessionStorage: storage, ...options });
+  return createArky({ ...fixedIdFactories, apiUrl, sessionStorage: storage, ...options });
 }
 
 function created(cart, token = `recovery-${cart.id}`) {
@@ -81,7 +81,7 @@ test("creation selects the app's cart and a reload reads the same cart with its 
 test("current without a selection answers null and never creates a cart", async (context) => {
   const calls = recordFetch(context, () => { throw new Error("no request expected"); });
   assert.equal(await client(visitorStorage()).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }), null);
-  assert.equal(await client(visitorStorage()).commerce.cart.getCurrent({ tenant_id: ids.tenant, sales_channel_id: ids.channel }), null);
+  assert.equal(await client(visitorStorage()).commerce.cart.getCurrent({ space_id: ids.tenant, sales_channel_id: ids.channel }), null);
   assert.equal(calls.length, 0);
 });
 
@@ -145,7 +145,7 @@ test("the selection belongs to the market and the tenant and sales channel it wa
   const calls = recordFetch(context, (call) => store.respond(call));
   await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
   assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, market_id: ids.otherTenant, buyer: userBuyer }), null);
-  assert.equal(await client(storage).commerce.cart.getCurrent({ tenant_id: otherStorefrontIdentity.tenantId, sales_channel_id: otherStorefrontIdentity.salesChannelId, market_id: ids.market, buyer: userBuyer }), null);
+  assert.equal(await client(storage).commerce.cart.getCurrent({ space_id: otherStorefrontIdentity.spaceId, sales_channel_id: otherStorefrontIdentity.salesChannelId, market_id: ids.market, buyer: userBuyer }), null);
   assert.equal(calls.length, 1);
   assert.equal((await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer })).id, ids.cart);
   for (const call of calls) assert.equal(call.headers.has("x-arky-sales-channel-id"), false);
@@ -316,7 +316,7 @@ test("caller-supplied query params and cart credentials never reach the URL and 
     headers: { "X-Arky-Cart-Token": "caller-cannot-override", "x-arky-cart-token": "caller-cannot-override" },
   };
   await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }, options);
-  await client(storage).commerce.cart.get({ tenant_id: ids.tenant, id: ids.cart }, options);
+  await client(storage).commerce.cart.get({ space_id: ids.tenant, id: ids.cart }, options);
   for (const call of calls.slice(1)) {
     assert.equal(call.path, `${clientBase}/carts/${ids.cart}`);
     assert.deepEqual(call.query, {});
@@ -383,9 +383,9 @@ test("a visitor who signs in as an existing user lands on the cart the server me
   });
   const arky = client(storage);
   await arky.commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
-  await arky.commerce.cart.addProduct({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, product: { id: ids.line, variant_id: ids.variant, quantity: 1, price: { price_id: ids.price } } });
-  await arky.identity.requestCode({ tenant_id: ids.tenant, channel: { type: "email", email: "buyer@example.test", language: "en" } });
-  await arky.identity.verify({ tenant_id: ids.tenant, code: "123456" });
+  await arky.commerce.cart.addProduct({ space_id: ids.tenant, id: ids.cart, expected_updated_at: 1, product: { id: ids.line, variant_id: ids.variant, quantity: 1, price: { price_id: ids.price } } });
+  await arky.auth.requestCode({ space_id: ids.tenant, channel: { type: "email", email: "buyer@example.test", language: "en" } });
+  await arky.auth.verify({ space_id: ids.tenant, code: "123456" });
   assert.equal(arky.session.identity_id, ids.otherUser);
   const signInLinks = storage.keys("arky:cart-sign-in:v1:");
   assert.equal(signInLinks.length, 1);
@@ -409,7 +409,7 @@ test("a visitor who signs in as an existing user lands on the cart the server me
   assert.deepEqual(await arky.commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }), target);
   assert.deepEqual(calls.slice(again).map((call) => call.path), [`${clientBase}/carts/${ids.otherCart}`]);
 
-  await arky.identity.logout();
+  await arky.auth.logout();
   assert.equal(arky.session, null);
   const afterLogout = calls.length;
   assert.equal(await arky.commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }), null);
@@ -436,8 +436,8 @@ test("an explicit new cart after sign-in is kept instead of being replaced by a 
   });
   const arky = client(storage);
   await arky.commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
-  await arky.identity.requestCode({ tenant_id: ids.tenant, channel: { type: "email", email: "buyer@example.test", language: "en" } });
-  await arky.identity.verify({ tenant_id: ids.tenant, code: "123456" });
+  await arky.auth.requestCode({ space_id: ids.tenant, channel: { type: "email", email: "buyer@example.test", language: "en" } });
+  await arky.auth.verify({ space_id: ids.tenant, code: "123456" });
   await arky.commerce.cart.create({ ...scopeBase, id: ids.thirdCart, buyer: userBuyer });
   const before = calls.length;
   assert.equal((await arky.commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer })).id, ids.thirdCart);
@@ -460,8 +460,8 @@ test("a merged guest cart is never followed into a cart the signed-in user does 
   });
   const arky = client(storage);
   await arky.commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
-  await arky.identity.requestCode({ tenant_id: ids.tenant, channel: { type: "email", email: "buyer@example.test", language: "en" } });
-  await arky.identity.verify({ tenant_id: ids.tenant, code: "123456" });
+  await arky.auth.requestCode({ space_id: ids.tenant, channel: { type: "email", email: "buyer@example.test", language: "en" } });
+  await arky.auth.verify({ space_id: ids.tenant, code: "123456" });
   assert.equal(await arky.commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }), null);
   assert.deepEqual(storage.keys(selectionPrefix), []);
   assert.deepEqual(storage.keys(tokenPrefix), []);
@@ -503,7 +503,7 @@ test("a reorder that answers another cart or another user's cart is never select
 
 test("selection needs request-local storage: a server-side client cannot create or reorder, and with no session reads no selection", async (context) => {
   const calls = recordFetch(context, () => { throw new Error("no request expected"); });
-  const serverSide = createClient({ ...fixedIdFactories, apiUrl });
+  const serverSide = createArky({ ...fixedIdFactories, apiUrl });
   await assert.rejects(serverSide.commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer }), /request-local sessionStorage/);
   await assert.rejects(serverSide.commerce.cart.reorder({ ...scopeBase, id: ids.cart, order_id: ids.order, buyer: userBuyer }), /request-local sessionStorage/);
   assert.equal(await serverSide.commerce.cart.getCurrent({ ...scopeBase }), null);

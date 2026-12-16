@@ -1,6 +1,6 @@
 import type { EpochMilliseconds } from "./time";
 import type { Field } from "./field";
-import type { Money, Schedule, SortDirection } from "./common";
+import type { Money, Schedule } from "./common";
 
 export type PromotionTarget =
   | { type: "products"; product_ids: string[] }
@@ -62,7 +62,7 @@ export type PromotionEditableStatus = Exclude<PromotionStatus, { type: "deleting
 
 export interface Promotion {
   id: string;
-  tenant_id: string;
+  space_id: string;
   key: string;
   fields: Field[];
   activation: PromotionActivation;
@@ -81,17 +81,6 @@ export interface Promotion {
 
 export type PromotionWebhookPayload = Omit<Promotion, "uses">;
 
-export interface ClientPromotion {
-  id: string;
-  key: string;
-  fields: Field[];
-}
-
-export interface GetClientPromotionParams {
-  tenant_id: string;
-  id: string;
-}
-
 export type PromotionCodeStatus =
   | { type: "active" }
   | { type: "archived" }
@@ -101,7 +90,7 @@ export type PromotionCodeEditableStatus = Exclude<PromotionCodeStatus, { type: "
 
 export interface PromotionCode {
   id: string;
-  tenant_id: string;
+  space_id: string;
   promotion_id: string;
   code: string;
   limit: PromotionLimit;
@@ -114,7 +103,7 @@ export interface PromotionCode {
 export type PromotionCodeWebhookPayload = Omit<PromotionCode, "uses">;
 
 export interface CreatePromotionParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   key: string;
   fields: Field[];
@@ -130,7 +119,7 @@ export interface CreatePromotionParams {
 }
 
 export interface UpdatePromotionParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
@@ -146,17 +135,17 @@ export interface UpdatePromotionParams {
 }
 
 export interface GetPromotionParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface GetPromotionByKeyParams {
-  tenant_id: string;
+  space_id: string;
   key: string;
 }
 
 export interface FindPromotionsBySearchParams {
-  tenant_id: string;
+  space_id: string;
   ids?: never;
   key?: string;
   status?: PromotionStatus["type"];
@@ -165,7 +154,7 @@ export interface FindPromotionsBySearchParams {
 }
 
 export interface FindPromotionsByIdsParams {
-  tenant_id: string;
+  space_id: string;
   ids: string[];
   key?: never;
   status?: never;
@@ -175,14 +164,18 @@ export interface FindPromotionsByIdsParams {
 
 export type FindPromotionsParams = FindPromotionsBySearchParams | FindPromotionsByIdsParams;
 
+export interface PromotionFindParams extends Omit<FindPromotionsBySearchParams, "ids"> {
+  index: string;
+}
+
 export interface DeletePromotionParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface CreatePromotionCodeParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   promotion_id: string;
   code: string;
@@ -198,13 +191,13 @@ export interface PromotionCodeBatchItem {
 }
 
 export interface CreatePromotionCodeBatchParams {
-  tenant_id: string;
+  space_id: string;
   promotion_id: string;
   codes: PromotionCodeBatchItem[];
 }
 
 export interface UpdatePromotionCodeParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   code: string;
@@ -213,17 +206,17 @@ export interface UpdatePromotionCodeParams {
 }
 
 export interface GetPromotionCodeParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface GetPromotionCodeByCodeParams {
-  tenant_id: string;
+  space_id: string;
   code: string;
 }
 
 export interface FindPromotionCodesBySearchParams {
-  tenant_id: string;
+  space_id: string;
   ids?: never;
   promotion_id?: string;
   code?: string;
@@ -233,7 +226,7 @@ export interface FindPromotionCodesBySearchParams {
 }
 
 export interface FindPromotionCodesByIdsParams {
-  tenant_id: string;
+  space_id: string;
   ids: string[];
   promotion_id?: never;
   code?: never;
@@ -244,8 +237,12 @@ export interface FindPromotionCodesByIdsParams {
 
 export type FindPromotionCodesParams = FindPromotionCodesBySearchParams | FindPromotionCodesByIdsParams;
 
+export interface PromotionCodeFindParams extends Omit<FindPromotionCodesBySearchParams, "ids"> {
+  index: string;
+}
+
 export interface DeletePromotionCodeParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }

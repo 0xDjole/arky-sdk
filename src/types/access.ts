@@ -1,7 +1,7 @@
 import type { EpochMilliseconds } from "./time";
-import type { CommerceParty, SortDirection, When } from "./common";
+import type { CommerceParty, When } from "./common";
 import type { RecordAssignment } from "./content";
-import type { PlanFeatures, TenantType } from "./tenant";
+import type { PlanFeatures, SpaceType } from "./tenant";
 import type { AccessPlanRef, AccessOfferingOwnership, EntitlementDelivery } from "./accessOffering";
 import type { Field } from "./field";
 import type { AccessCondition, AccessRule } from "./permission";
@@ -25,9 +25,10 @@ export interface AccessProductChoice {
 
 export interface Access {
   id: string;
-  tenant_id: string;
+  space_id: string;
   key: string;
   fields: Field[];
+  conditions: AccessCondition[];
   rules: AccessRule[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -44,7 +45,7 @@ export type AccessSource =
 
 export interface AccessEntry {
   access_id: string;
-  tenant_id: string;
+  space_id: string;
   source: AccessSource;
   rules: AccessRule[];
 }
@@ -74,9 +75,12 @@ export type CompanyGrantLocations =
   | { type: "ids"; company_location_ids: string[] };
 
 export type DefaultGrantParty =
-  | { type: "identities" }
-  | { type: "companies" }
-  | { type: "all_parties" };
+  | { type: "no_session" }
+  | { type: "identity_anonymous" }
+  | { type: "identity_network" }
+  | { type: "identity_private" }
+  | { type: "company" }
+  | { type: "platform_self" };
 
 export type GrantSubject =
   | { type: "party"; party: CommerceParty }
@@ -106,7 +110,7 @@ interface PurchasedGrant {
 }
 
 export type AccessGrantType =
-  | { type: "default"; party: DefaultGrantParty; access_ids: string[]; conditions: AccessCondition[] }
+  | { type: "default"; parties: DefaultGrantParty[]; access_ids: string[] }
   | { type: "tenant"; access_ids: string[]; status: AccessGrantStatus }
   | { type: "delegate"; access_ids: string[]; identity_id: string; status: AccessGrantStatus }
   | { type: "agent"; access_ids: string[]; agent_id: string }
@@ -149,7 +153,7 @@ export type AccessGrantType =
 
 export interface AccessGrant {
   id: string;
-  tenant_id: string;
+  space_id: string;
   type: AccessGrantType;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -166,7 +170,7 @@ export type IdentityAccessEditableStatus = { type: "active" } | { type: "disable
 
 export interface TenantIdentityAccess {
   id: string;
-  tenant_id: string;
+  space_id: string;
   access_ids: string[];
   status: IdentityAccessStatus;
   created_at: EpochMilliseconds;
@@ -175,13 +179,13 @@ export interface TenantIdentityAccess {
 
 export interface TenantIdentityAccessWithTenant extends TenantIdentityAccess {
   tenant_key: string;
-  tenant_type: TenantType;
+  tenant_type: SpaceType;
   access: TenantAccess;
 }
 
 export interface AgentIdentityAccess {
   id: string;
-  tenant_id: string;
+  space_id: string;
   agent_id: string;
   access_ids: string[];
   created_at: EpochMilliseconds;
@@ -190,44 +194,35 @@ export interface AgentIdentityAccess {
 
 export interface DefaultAccessGrant {
   id: string;
-  tenant_id: string;
-  party: DefaultGrantParty;
-  conditions: AccessCondition[];
+  space_id: string;
+  parties: DefaultGrantParty[];
   access_ids: string[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface FindDefaultAccessGrantsParams {
-  tenant_id: string;
-  limit?: number;
-  cursor?: string | null;
-}
-
 export interface GetDefaultAccessGrantParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface CreateDefaultAccessGrantParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
-  party: DefaultGrantParty;
-  conditions: AccessCondition[];
+  parties: DefaultGrantParty[];
   access_ids: string[];
 }
 
 export interface UpdateDefaultAccessGrantParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  party?: DefaultGrantParty;
-  conditions?: AccessCondition[];
+  parties?: DefaultGrantParty[];
   access_ids?: string[];
 }
 
 export interface DeleteDefaultAccessGrantParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
@@ -249,27 +244,27 @@ export interface IdentityProfile {
 }
 
 export interface FindTenantIdentityDirectoryParams {
-  tenant_id: string;
+  space_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface FindTenantIdentitySessionsParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface RevokeTenantIdentitySessionParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   session_id: string;
 }
 
 export interface IdentityDirectAccessGrant {
   id: string;
-  tenant_id: string;
+  space_id: string;
   identity_id: string;
   access_id: string;
   by_identity_id: string;
@@ -282,7 +277,7 @@ export interface IdentityDirectAccessGrant {
 
 export interface CompanyDirectAccessGrant {
   id: string;
-  tenant_id: string;
+  space_id: string;
   company_id: string;
   locations: CompanyGrantLocations;
   access_id: string;
@@ -295,14 +290,14 @@ export interface CompanyDirectAccessGrant {
 }
 
 export interface FindIdentityDirectAccessGrantsParams {
-  tenant_id: string;
+  space_id: string;
   identity_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface FindCompanyDirectAccessGrantsParams {
-  tenant_id: string;
+  space_id: string;
   company_id?: string;
   company_location_id?: string;
   limit?: number;
@@ -310,12 +305,12 @@ export interface FindCompanyDirectAccessGrantsParams {
 }
 
 export interface GetAccessGrantParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface CreateIdentityDirectAccessGrantParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   identity_id: string;
   access_id: string;
@@ -323,7 +318,7 @@ export interface CreateIdentityDirectAccessGrantParams {
 }
 
 export interface UpdateIdentityDirectAccessGrantParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   access_id: string;
@@ -331,7 +326,7 @@ export interface UpdateIdentityDirectAccessGrantParams {
 }
 
 export interface CreateCompanyDirectAccessGrantParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   company_id: string;
   locations: CompanyGrantLocations;
@@ -340,7 +335,7 @@ export interface CreateCompanyDirectAccessGrantParams {
 }
 
 export interface UpdateCompanyDirectAccessGrantParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   locations: CompanyGrantLocations;
@@ -349,118 +344,119 @@ export interface UpdateCompanyDirectAccessGrantParams {
 }
 
 export interface DeleteAccessGrantParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface CreateAccessParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   key: string;
   fields: Field[];
+  conditions?: AccessCondition[];
   rules: AccessRule[];
 }
 
 export interface GetAccessParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
+export interface GetAccessByKeyParams {
+  space_id: string;
+  key: string;
+}
+
 export interface UpdateAccessParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
   fields: Field[];
+  conditions?: AccessCondition[];
   rules: AccessRule[];
 }
 
 export interface DeleteAccessParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface FindAccessParams {
-  tenant_id: string;
-  limit?: number;
-  cursor?: string | null;
-}
-
 export interface FindParentAccessParams {
-  tenant_id: string;
+  space_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface FindAgentIdentityAccessParams {
-  tenant_id: string;
+  space_id: string;
   agent_id?: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface GetAgentIdentityAccessParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface CreateAgentIdentityAccessParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   agent_id: string;
   access_ids: string[];
 }
 
 export interface UpdateAgentIdentityAccessParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   access_ids: string[];
 }
 
 export interface DeleteAgentIdentityAccessParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface InviteTenantIdentityAccessParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   invite: IdentityAccessInvite;
   access_ids: string[];
 }
 
 export interface ResendTenantIdentityAccessInviteParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface DeleteTenantIdentityAccessParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface UpdateTenantIdentityAccessParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   access_ids: string[];
 }
 
 export interface ChangeTenantIdentityAccessStatusParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   status: IdentityAccessEditableStatus;
 }
 
 export interface AcceptTenantInviteParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
@@ -469,25 +465,8 @@ export type IdentityAccessSearchStatus = "active" | "disabled" | "invited";
 
 export type IdentityAccessSortField = "email";
 
-export interface FindTenantIdentityAccessParams {
-  tenant_id: string;
-  query?: string;
-  access_id?: string;
-  status?: IdentityAccessSearchStatus;
-  identity_id?: string;
-  sort_field?: IdentityAccessSortField;
-  sort_direction?: SortDirection;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface FindOwnTenantIdentityAccessParams {
-  limit?: number;
-  cursor?: string | null;
-}
-
 export interface GetOwnTenantIdentityAccessParams {
-  tenant_id: string;
+  space_id: string;
 }
 
 export interface BlockPlatformIdentityParams {
@@ -501,4 +480,33 @@ export interface UnblockPlatformIdentityParams {
 
 export interface GetPlatformIdentityStatusParams {
   identity_id: string;
+}
+
+export type OwnMembership = TenantIdentityAccessWithTenant;
+
+export interface AccessFindParams {
+  space_id: string;
+  index: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface AccessGrantFindParams {
+  space_id: string;
+  index: string;
+  query?: string;
+  access_id?: string;
+  status?: IdentityAccessSearchStatus;
+  identity_id?: string;
+  limit?: number;
+  cursor?: string | null;
+  sort_field?: "id" | "email" | "created_at" | "updated_at";
+  sort_direction?: "asc" | "desc";
+}
+
+export interface DefaultAccessGrantFindParams {
+  space_id: string;
+  index: string;
+  limit?: number;
+  cursor?: string | null;
 }

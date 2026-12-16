@@ -1,3 +1,4 @@
+import { identityScope } from "../services/clientSessions";
 import { ArkyError } from "../types/apiError";
 import { requireId } from "../utils/ids";
 import { requireTenantId } from "../utils/tenantTarget";
@@ -58,9 +59,13 @@ export const createAuthApi = (
   return {
     async requestCode(params: RequestSignInCodeParams, options?: RequestOptions): Promise<SignInCodeSent> {
       const sessionId = requireId(params.session_id, "sign-in session");
+      const invitation = params.invitation === undefined ? undefined : {
+        space_id: requireTenantId(params.invitation.space_id),
+        id: requireId(params.invitation.id, "invitation"),
+      };
       const result = await apiConfig.httpClient.post<SignInCodeSent>(
-        authPath(params.tenant_id, "code"),
-        { session_id: sessionId, channel: params.channel, sms_only: params.sms_only },
+        authPath(params.space_id, "code"),
+        { session_id: sessionId, channel: params.channel, sms_only: params.sms_only, identity_scope: identityScope(params.identity_scope), invitation },
         options,
       );
       pendingChannels.set(result.session_id, provedChannel(params.channel));
@@ -68,10 +73,11 @@ export const createAuthApi = (
     },
 
     async verify(params: VerifySignInCodeParams, options?: RequestOptions): Promise<SignInStep> {
+      if ("identity_scope" in params) throw new TypeError("Choose the identity scope when requesting the code");
       const expectedSessionId = apiConfig.authStorage.getTokens()?.id;
       const sessionId = requireId(params.session_id, "sign-in session");
       const result = await apiConfig.httpClient.post<SignInStep>(
-        authPath(params.tenant_id, "verify"),
+        authPath(params.space_id, "verify"),
         { session_id: sessionId, code: params.code },
         options,
       );
@@ -80,10 +86,11 @@ export const createAuthApi = (
     },
 
     async enterPin(params: EnterSignInPinParams, options?: RequestOptions): Promise<AuthToken> {
+      if ("identity_scope" in params) throw new TypeError("Choose the identity scope when requesting the code");
       const expectedSessionId = apiConfig.authStorage.getTokens()?.id;
       const sessionId = requireId(params.session_id, "sign-in session");
       const token = await apiConfig.httpClient.post<AuthToken>(
-        authPath(params.tenant_id, "pin"),
+        authPath(params.space_id, "pin"),
         { session_id: sessionId, pin: params.pin },
         options,
       );

@@ -191,7 +191,7 @@ export type CartOffer =
 export interface Cart {
   id: string;
   fields: Field[];
-  tenant_id: string;
+  space_id: string;
   identity_id: string;
   contact: OrderContact;
   buyer: CartBuyer;
@@ -276,7 +276,7 @@ export type ClientCartOffer =
 export interface ClientCart {
   id: string;
   fields: Field[];
-  tenant_id: string;
+  space_id: string;
   identity_id: string;
   contact: OrderContact;
   buyer: CartBuyer;
@@ -662,7 +662,7 @@ export interface QuotePromotionCode {
 
 export interface CartQuote {
   cart_id: string | null;
-  tenant_id: string;
+  space_id: string;
   identity_id: string;
   buyer: CartBuyer;
   market_id: string;
@@ -707,7 +707,7 @@ export type ClientQuoteLine =
 
 export interface ClientCartQuote {
   cart_id: string | null;
-  tenant_id: string;
+  space_id: string;
   identity_id: string;
   buyer: CartBuyer;
   market_id: string;
@@ -821,7 +821,7 @@ export type CartStatusFilter = CartStatus["type"];
 export type CartOriginFilter = CartOrigin["type"];
 
 export interface CreateCartParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   identity_id: string;
   buyer: CartBuyer;
@@ -836,7 +836,7 @@ export interface CreateCartParams {
 }
 
 export interface UpdateCartParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   buyer?: CartBuyer;
@@ -851,17 +851,17 @@ export interface UpdateCartParams {
 }
 
 export interface GetCartParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface GetCartOrderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface FindCartsParams {
-  tenant_id: string;
+  space_id: string;
   identity_id?: string;
   statuses?: CartStatusFilter[];
   origins?: CartOriginFilter[];
@@ -873,56 +873,60 @@ export interface FindCartsParams {
   cursor?: string | null;
 }
 
+export interface CartFindParams extends FindCartsParams {
+  index: string;
+}
+
 export interface AddCartProductParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   product: CartProductLineItemInput;
 }
 
 export interface AddCartBookingParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   booking: CartBookingLineItemInput;
 }
 
 export interface AddCartSubscriptionParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   subscription: CartSubscriptionLineItemInput;
 }
 
 export interface RemoveCartItemParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   line_item_id: string;
 }
 
 export interface ClearCartParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface SelectCartShippingMethodParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   shipping_method_id: string;
 }
 
 export interface SetCartFutureDeliveriesParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   subscriptions: CartSubscriptionDeliveries[];
 }
 
 export interface QuoteCartFutureDeliveriesParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   language: string;
   subscriptions: SubscriptionDeliveryChoices[];
@@ -931,7 +935,7 @@ export interface QuoteCartFutureDeliveriesParams {
 export interface QuoteCartParams {
   contact_email?: string;
   contact_phone?: string;
-  tenant_id: string;
+  space_id: string;
   id: string;
   language: string;
 }
@@ -939,7 +943,7 @@ export interface QuoteCartParams {
 export interface QuotePurchaseParams {
   contact_email?: string;
   contact_phone?: string;
-  tenant_id: string;
+  space_id: string;
   language: string;
   identity_id: string;
   buyer: CartBuyer;
@@ -953,7 +957,7 @@ export interface QuotePurchaseParams {
 }
 
 export interface CreateCartOfferParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   contact: EmailContact;
   expected_updated_at: EpochMilliseconds;
@@ -963,14 +967,14 @@ export interface CreateCartOfferParams {
 }
 
 export interface QuoteCartOfferParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   language: string;
 }
 
 export interface SendCartOfferParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   expires_at: EpochMilliseconds | null;
@@ -978,28 +982,28 @@ export interface SendCartOfferParams {
 }
 
 export interface WithdrawCartOfferParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface CheckoutCartParams extends CheckoutCartInput {
-  tenant_id: string;
+  space_id: string;
 }
 
 export interface CheckoutCartOnAccountParams extends CheckoutCartOnAccountInput {
-  tenant_id: string;
+  space_id: string;
 }
 
 export interface ClientCartTarget {
-  tenant_id: string;
+  space_id: string;
   id: string;
   token?: string | null;
   market_id?: string;
 }
 
 export interface ClientCreateCartParams {
-  tenant_id: string;
+  space_id: string;
   sales_channel_id: string;
   market_id: string;
   language?: string;
@@ -1013,19 +1017,19 @@ export interface ClientCurrentCartParams {
 }
 
 export interface ClientGetCurrentCartParams extends ClientCurrentCartParams {
-  tenant_id: string;
+  space_id: string;
   sales_channel_id: string;
   market_id?: string;
 }
 
 export interface ClientGetCartParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   token?: string | null;
 }
 
 export interface ClientGetCartOrderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
@@ -1087,19 +1091,19 @@ export type ClientQuoteCartParams = ClientCartTarget & {
 };
 
 export interface ClientCheckoutCartParams extends ClientCheckoutCartInput {
-  tenant_id: string;
+  space_id: string;
   token?: string | null;
   scope?: ClientCurrentCartParams;
 }
 
 export interface ClientKeptCheckoutParams {
-  tenant_id: string;
+  space_id: string;
   market_id?: string;
   scope?: ClientCurrentCartParams;
 }
 
 export interface ClientReorderParams {
-  tenant_id: string;
+  space_id: string;
   sales_channel_id: string;
   market_id: string;
   language?: string;
@@ -1113,7 +1117,7 @@ export type FindClientCartOffersParams = (
   | { company_id: string; company_location_id?: never }
   | { company_id?: never; company_location_id: string }
 ) & {
-  tenant_id: string;
+  space_id: string;
   limit?: number;
   cursor?: string | null;
 };

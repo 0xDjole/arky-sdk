@@ -67,7 +67,6 @@ export type AuditSubjectType =
   | "payment_method"
   | "experiment"
   | "session"
-  | "provider_event"
   | "layout"
   | "layout_element";
 
@@ -337,8 +336,10 @@ export type AuditLogType =
   | { type: "session_updated"; identity_id: string; session_id: string }
   | { type: "identity_channel_added"; identity_id: string }
   | { type: "identity_channel_removed"; identity_id: string }
-  | { type: "provider_event_retried"; provider_event_id: string }
-  | { type: "provider_event_ignored"; provider_event_id: string }
+  | { type: "incoming_work_retry_requested"; space_id: string }
+  | { type: "incoming_work_retried"; job_id: string; provider_id: string }
+  | { type: "incoming_payment_retry_requested"; space_id: string }
+  | { type: "incoming_payment_retried"; job_id: string; payment_option_id: string }
   | { type: "session_revoked"; identity_id: string; session_id: string }
   | { type: "layout_created"; layout_id: string }
   | { type: "layout_updated"; layout_id: string }
@@ -351,7 +352,7 @@ export type AuditResult = "allowed" | "refused";
 
 export interface AuditLog {
   id: string;
-  tenant_id: string;
+  space_id: string;
   actor: Actor;
   type: AuditLogType;
   result: AuditResult;
@@ -360,7 +361,7 @@ export interface AuditLog {
 }
 
 interface FindAuditLogsPage {
-  tenant_id: string;
+  space_id: string;
   limit?: number;
   cursor?: string | null;
 }
@@ -369,3 +370,13 @@ export type FindAuditLogsParams =
   | (FindAuditLogsPage & { identity_id?: never; subject_type?: never; subject_id?: never })
   | (FindAuditLogsPage & { identity_id: string; subject_type?: never; subject_id?: never })
   | (FindAuditLogsPage & { subject_type: AuditSubjectType; subject_id: string; identity_id?: never });
+
+export interface AuditLogFindParams {
+  space_id: string;
+  index: string;
+  identity_id?: string;
+  subject_type?: AuditSubjectType;
+  subject_id?: string;
+  limit?: number;
+  cursor?: string | null;
+}

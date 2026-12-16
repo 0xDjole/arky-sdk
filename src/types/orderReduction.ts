@@ -75,10 +75,10 @@ export type OrderReductionStatus =
 
 export interface OrderReduction {
   id: string;
-  tenant_id: string;
+  space_id: string;
   order_id: string;
   source: OrderReductionSource;
-  allocations: OrderReductionLine[];
+  allocations?: OrderReductionLine[];
   status: OrderReductionStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -86,31 +86,8 @@ export interface OrderReduction {
   total: number;
 }
 
-export type ClientOrderReductionSource =
-  | { type: "cancellation" }
-  | { type: "return"; return_id: string }
-  | { type: "merchant" }
-  | { type: "booking_removed"; booking_id: string }
-  | { type: "arky" };
-
-export type ClientOrderReductionStatus =
-  | { type: "active" }
-  | { type: "voided"; voided_at: EpochMilliseconds };
-
-export interface ClientOrderReduction {
-  id: string;
-  tenant_id: string;
-  order_id: string;
-  source: ClientOrderReductionSource;
-  status: ClientOrderReductionStatus;
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
-  currency: Currency;
-  total: number;
-}
-
 export interface CreateOrderReductionParams {
-  tenant_id: string;
+  space_id: string;
   order_id: string;
   id: string;
   targets: OrderReductionRequestTarget[];
@@ -120,21 +97,21 @@ export interface CreateOrderReductionParams {
 }
 
 export interface GetOrderReductionParams {
-  tenant_id: string;
+  space_id: string;
   order_id: string;
   reduction_id: string;
 }
 
 export interface VoidOrderReductionParams {
   reason: string;
-  tenant_id: string;
+  space_id: string;
   order_id: string;
   reduction_id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface FindOrderReductionsParams {
-  tenant_id: string;
+  space_id: string;
   order_id?: string;
   updated_at_from?: EpochMilliseconds;
   sort_field?: "created_at" | "updated_at";

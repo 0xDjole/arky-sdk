@@ -6,53 +6,62 @@ import type {
   DeleteExperimentParams,
   Experiment,
   ExperimentActionParams,
+  ExperimentExposure,
+  ExperimentFindParams,
   ExperimentResults,
-  FindExperimentsParams,
+  ExperimentUseResponse,
   GetExperimentParams,
+  RecordExperimentExposureParams,
   UpdateExperimentParams,
+  UseExperimentParams,
+  UseExperimentsParams,
+  UsedExperiments,
 } from "../types/experiment";
 import { requireId } from "../utils/ids";
-import { tenantPath, tenantRecordPath } from "./paths";
+import { checkFlatQuery } from "../utils/indexQuery";
+import { segment, tenantPath, tenantRecordPath } from "./paths";
 
 export const createExperimentsApi = (apiConfig: ApiConfig) => {
   const experimentPath = (tenantId: string, id: string) => tenantRecordPath(tenantId, "experiments", id);
   const action = (verb: string, params: ExperimentActionParams, options?: RequestOptions) =>
     apiConfig.httpClient.post<Experiment>(
-      `${experimentPath(params.tenant_id, params.id)}/${verb}`,
+      `${experimentPath(params.space_id, params.id)}/${verb}`,
       { expected_updated_at: params.expected_updated_at },
       options,
     );
 
   return {
-    find(params: FindExperimentsParams, options?: RequestOptions): Promise<PaginatedResponse<Experiment>> {
-      const { tenant_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<Experiment>>(tenantPath(tenant_id, "experiments"), {
-        ...options,
-        params: query,
-      });
+    find(params: ExperimentFindParams, options?: RequestOptions): Promise<PaginatedResponse<Experiment>> {
+      checkFlatQuery(params);
+      const { space_id, ...body } = params;
+      return apiConfig.httpClient.post<PaginatedResponse<Experiment>>(
+        tenantPath(space_id, "experiments/query"),
+        body,
+        options,
+      );
     },
 
     get(params: GetExperimentParams, options?: RequestOptions): Promise<Experiment> {
-      return apiConfig.httpClient.get<Experiment>(experimentPath(params.tenant_id, params.id), options);
+      return apiConfig.httpClient.get<Experiment>(experimentPath(params.space_id, params.id), options);
     },
 
     getResults(params: GetExperimentParams, options?: RequestOptions): Promise<ExperimentResults> {
-      return apiConfig.httpClient.get<ExperimentResults>(`${experimentPath(params.tenant_id, params.id)}/results`, options);
+      return apiConfig.httpClient.get<ExperimentResults>(`${experimentPath(params.space_id, params.id)}/results`, options);
     },
 
     create(params: CreateExperimentParams, options?: RequestOptions): Promise<Experiment> {
       requireId(params.id, "experiment");
-      const { tenant_id, ...body } = params;
-      return apiConfig.httpClient.post<Experiment>(tenantPath(tenant_id, "experiments"), body, options);
+      const { space_id, ...body } = params;
+      return apiConfig.httpClient.post<Experiment>(tenantPath(space_id, "experiments"), body, options);
     },
 
     update(params: UpdateExperimentParams, options?: RequestOptions): Promise<Experiment> {
-      const { tenant_id, id, ...body } = params;
-      return apiConfig.httpClient.put<Experiment>(experimentPath(tenant_id, id), body, options);
+      const { space_id, id, ...body } = params;
+      return apiConfig.httpClient.put<Experiment>(experimentPath(space_id, id), body, options);
     },
 
     delete(params: DeleteExperimentParams, options?: RequestOptions): Promise<DeletedResponse> {
-      return apiConfig.httpClient.delete<DeletedResponse>(experimentPath(params.tenant_id, params.id), {
+      return apiConfig.httpClient.delete<DeletedResponse>(experimentPath(params.space_id, params.id), {
         ...options,
         params: { expected_updated_at: params.expected_updated_at },
       });
@@ -72,6 +81,31 @@ export const createExperimentsApi = (apiConfig: ApiConfig) => {
 
     complete(params: ExperimentActionParams, options?: RequestOptions): Promise<Experiment> {
       return action("complete", params, options);
+    },
+
+    use(params: UseExperimentParams, options?: RequestOptions): Promise<ExperimentUseResponse> {
+      return apiConfig.httpClient.post<ExperimentUseResponse>(
+        tenantPath(params.space_id, `experiments/${segment(params.key)}/use`),
+        undefined,
+        options,
+      );
+    },
+
+    recordExposure(params: RecordExperimentExposureParams, options?: RequestOptions): Promise<ExperimentExposure> {
+      const { space_id, id, identity_id, experiment_id, variant_key } = params;
+      return apiConfig.httpClient.post<ExperimentExposure>(
+        tenantPath(space_id, "experiments/exposures"),
+        { id, identity_id, experiment_id, variant_key },
+        options,
+      );
+    },
+
+    useMany(params: UseExperimentsParams, options?: RequestOptions): Promise<UsedExperiments> {
+      return apiConfig.httpClient.post<UsedExperiments>(
+        tenantPath(params.space_id, "experiments/use"),
+        { keys: params.keys },
+        options,
+      );
     },
   };
 };

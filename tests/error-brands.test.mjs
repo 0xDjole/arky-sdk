@@ -1,25 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import * as admin from "../dist/admin.js";
 import * as root from "../dist/index.js";
-import * as storefront from "../dist/client.js";
 import * as types from "../dist/types.js";
 import * as utils from "../dist/utils.js";
 
 const families = {
-  CartError: { bundles: [root, storefront, types], make: (Kind) => new Kind("context_changed", "The buyer changed") },
-  MonriCheckoutError: { bundles: [root, storefront, types], make: (Kind) => new Kind("unavailable", "Monri could not load") },
-  FulfillmentSelectionError: { bundles: [root, admin, utils, types], make: (Kind) => new Kind("Select a valid line") },
-  ScheduledResultTimeoutError: { bundles: [root, admin, storefront, utils], make: (Kind) => new Kind({ status: "pending" }) },
-  DurableRequestError: { bundles: [root, storefront, utils], make: (Kind) => new Kind("busy", "Already running") },
-  SubscriptionJoinError: { bundles: [root, storefront, types], make: (Kind) => new Kind("not_free", "Not free") },
-  CheckoutFlowError: { bundles: [root, storefront], make: (Kind) => new Kind("busy", "A step is running") },
-  ArkyNetworkError: { bundles: [root, storefront, admin, types], make: (Kind) => new Kind("network", "Socket closed"), name: "NetworkError" },
-  ArkyApiError: { bundles: [root, storefront, admin, types], make: (Kind) => new Kind({ message: "Refused", code: "GENERAL.CONFLICT", statusCode: 409 }), name: "ApiError" },
+  CartError: { bundles: [root, types], make: (Kind) => new Kind("context_changed", "The buyer changed") },
+  MonriCheckoutError: { bundles: [root, types], make: (Kind) => new Kind("unavailable", "Monri could not load") },
+  FulfillmentSelectionError: { bundles: [root, utils, types], make: (Kind) => new Kind("Select a valid line") },
+  ScheduledResultTimeoutError: { bundles: [root, utils], make: (Kind) => new Kind({ status: "pending" }) },
+  DurableRequestError: { bundles: [root, utils], make: (Kind) => new Kind("busy", "Already running") },
+  SubscriptionJoinError: { bundles: [root, types], make: (Kind) => new Kind("not_free", "Not free") },
+  CheckoutFlowError: { bundles: [root], make: (Kind) => new Kind("busy", "A step is running") },
+  ArkyNetworkError: { bundles: [root, types], make: (Kind) => new Kind("network", "Socket closed"), name: "NetworkError" },
+  ArkyApiError: { bundles: [root, types], make: (Kind) => new Kind({ message: "Refused", code: "GENERAL.CONFLICT", statusCode: 409 }), name: "ApiError" },
 };
 
-const bases = [root, storefront, admin, types];
+const bases = [root, types];
 
 test("every SDK error class is recognised whichever entry point made it or checks it, and is an ArkyError with a code", () => {
   for (const [kind, family] of Object.entries(families)) {
@@ -32,9 +30,9 @@ test("every SDK error class is recognised whichever entry point made it or check
       assert.equal(Object.assign(new Error("lookalike"), { name: family.name ?? kind }) instanceof maker[kind], false, kind);
     }
   }
-  assert.equal(new storefront.CartError("busy", "A checkout is already running").code, "busy");
+  assert.equal(new root.CartError("busy", "A checkout is already running").code, "busy");
   assert.equal(new utils.FulfillmentSelectionError("Select a valid line").code, "invalid_selection");
-  assert.equal(new admin.ScheduledResultTimeoutError({ status: "pending" }).code, "timeout");
-  assert.deepEqual(new admin.ScheduledResultTimeoutError({ status: "pending" }).lastResult, { status: "pending" });
-  assert.equal(Object.assign(new Error("lookalike"), { code: "busy" }) instanceof storefront.ArkyError, false);
+  assert.equal(new root.ScheduledResultTimeoutError({ status: "pending" }).code, "timeout");
+  assert.deepEqual(new root.ScheduledResultTimeoutError({ status: "pending" }).lastResult, { status: "pending" });
+  assert.equal(Object.assign(new Error("lookalike"), { code: "busy" }) instanceof root.ArkyError, false);
 });

@@ -1,8 +1,8 @@
-import type { ClientPayment, Payment } from "../types/payment";
+import type { Payment } from "../types/payment";
 
 export type PaymentOutcome = "paid" | "awaiting" | "unconfirmed" | "failed";
 
-export function paymentOutcome(payment: Payment | ClientPayment): PaymentOutcome {
+export function paymentOutcome(payment: Payment): PaymentOutcome {
   switch (payment.status) {
     case "paid":
       return "paid";
@@ -22,7 +22,7 @@ export function paymentOutcome(payment: Payment | ClientPayment): PaymentOutcome
   }
 }
 
-export function latestPayment<P extends Payment | ClientPayment>(payments: readonly P[]): P | null {
+export function latestPayment<P extends Payment>(payments: readonly P[]): P | null {
   return payments.reduce<P | null>(
     (latest, payment) => (latest === null || payment.created_at > latest.created_at ? payment : latest),
     null,

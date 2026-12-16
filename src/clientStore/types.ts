@@ -1,6 +1,7 @@
 import type { ContactName, EmailContact, PlaceOfSale, PostalAddress } from "../types/common";
+import type { IdentityScope } from "../types/session";
 import type { EpochMilliseconds } from "../types/time";
-import type { ClientContext, ClientOptions } from "../index";
+import type { ClientContext, CreateArkyConfig } from "../index";
 import type { ArkyErrorInfo } from "../types/apiError";
 import type {
   ClientCart,
@@ -20,12 +21,12 @@ import type {
 } from "../types/cart";
 import type { ClientPrice, PriceRef } from "../types/price";
 import type { BookingLineSession } from "../types/order";
-import type { CheckoutPaymentAction, ClientPayment, ClientPaymentMethodSetupStart } from "../types/payment";
+import type { CheckoutPaymentAction, ClientPaymentMethodSetupStart, Payment } from "../types/payment";
 import type { PaymentOutcome } from "../utils/paymentOutcome";
 import type { ClientBookingOffering, ClientBookingService, AvailabilityResponse } from "../types/product";
 import type { Field } from "../types/field";
 
-export type ArkyStoreConfig = ClientOptions & ClientContext;
+export type ArkyStoreConfig = Omit<CreateArkyConfig, "sessionContext"> & ClientContext & { identity_scope?: IdentityScope };
 
 export type ArkyCartScope = ClientCurrentCartParams & { tier?: string };
 
@@ -145,7 +146,7 @@ export interface ArkyCheckoutState {
   payment_option_id: string | null;
   pending: ClientCheckoutCartInput | null;
   placed: ArkyPlacedCheckout | null;
-  payment: ClientPayment | null;
+  payment: Payment | null;
   outcome: PaymentOutcome | null;
   error: { code: ArkyCheckoutErrorCode; message: string } | null;
 }

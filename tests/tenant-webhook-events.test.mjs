@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAdmin, WEBHOOK_UNIT_EVENT_TYPES } from "../dist/admin.js";
+import { createArky, WEBHOOK_UNIT_EVENT_TYPES } from "../dist/index.js";
 import { recordFetch } from "./helpers/arky-fixtures.mjs";
 
 const tenantId = "3b21b61d-7162-414c-a73a-888ccbc57c3e";
@@ -15,9 +15,9 @@ test("tenant webhook rules subscribe to price events by their Server names", asy
   }
   const calls = recordFetch(context, () => ({ id: webhookId }));
   const events = [{ type: "price.created" }, { type: "price.deleted" }];
-  const type = { type: "webhook", tenant_id: tenantId, events, url: "https://hooks.example.test/arky", headers: {}, secret: "whsec_contract" };
-  await createAdmin({ apiUrl: "https://webhooks.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).notification.messageRule.create({
-    tenant_id: tenantId,
+  const type = { type: "webhook", space_id: tenantId, events, url: "https://hooks.example.test/arky", headers: {}, secret: "whsec_contract" };
+  await createArky({ apiUrl: "https://webhooks.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).notification.messageRule.create({
+    space_id: tenantId,
     id: webhookId,
     name: "Prices",
     type,
@@ -41,11 +41,11 @@ test("tenant webhook rules subscribe to fiscal receipt, invoice and credit note 
   ];
   for (const { type } of events) assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(type), type);
   const calls = recordFetch(context, () => ({ id: webhookId }));
-  await createAdmin({ apiUrl: "https://webhooks.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).notification.messageRule.create({
-    tenant_id: tenantId,
+  await createArky({ apiUrl: "https://webhooks.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).notification.messageRule.create({
+    space_id: tenantId,
     id: webhookId,
     name: "Accounting",
-    type: { type: "webhook", tenant_id: tenantId, events, url: "https://hooks.example.test/accounting", headers: {}, secret: "whsec_contract" },
+    type: { type: "webhook", space_id: tenantId, events, url: "https://hooks.example.test/accounting", headers: {}, secret: "whsec_contract" },
     status: "active",
   });
   assert.deepEqual(calls[0].body.type.events, events);

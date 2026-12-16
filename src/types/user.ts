@@ -1,9 +1,10 @@
+import type { IdentityScope } from "./session";
 import type { EpochMilliseconds } from "./time";
 import type { EmailContact, PostalAddress, PostalAddressInput, SortDirection, TimeRange } from "./common";
 import type { ApiErrorResponse } from "./apiError";
 import type { ContentRecord, MediaImageSize, PrivateFileLink, RecordAssignment } from "./content";
 import type { FieldQuery } from "./field";
-import type { ClientOrderBookingLineStatus, OrderBookingItem } from "./order";
+import type { OrderBookingItem, OrderBookingLineStatus } from "./order";
 import type { CallRecordingLink, Conversation, ConversationMediaLink, ConversationMessage } from "./support";
 import type { PermissionAction } from "./permission";
 import type { ChallengeChannel, ProvedChannel, RecoveryAction } from "./session";
@@ -57,7 +58,7 @@ export type IdentityPin =
 
 export interface Identity {
   id: string;
-  tenant_id: string;
+  space_id: string;
   key: string;
   status: IdentityStatus;
   channels: IdentityChannel[];
@@ -142,21 +143,22 @@ export type SuppressionStatusName = "active" | "released";
 
 export interface Suppression {
   id: string;
-  tenant_id: string;
+  space_id: string;
   type: SuppressionType;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
 export interface CreateIdentityParams {
-  tenant_id: string;
+  space_id: string;
+  identity_scope?: IdentityScope;
   id: string;
   records?: RecordAssignment[];
   channels?: ChallengeChannel[];
 }
 
 export interface UpdateIdentityParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   records?: RecordAssignment[];
@@ -164,32 +166,32 @@ export interface UpdateIdentityParams {
 }
 
 export interface GetIdentityParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
-export interface EraseIdentityParams { tenant_id: string; id: string; expected_updated_at: EpochMilliseconds }
+export interface EraseIdentityParams { space_id: string; id: string; expected_updated_at: EpochMilliseconds }
 
 export interface MergeIdentityParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   source_identity_id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface BlockTenantIdentityParams {
-  tenant_id: string;
+  space_id: string;
   identity_id: string;
   reason: string;
 }
 
 export interface UnblockTenantIdentityParams {
-  tenant_id: string;
+  space_id: string;
   identity_id: string;
 }
 
 export interface GetIdentityFileParams {
-  tenant_id: string;
+  space_id: string;
   identity_id: string;
   media_id: string;
   variant: MediaImageSize;
@@ -201,7 +203,7 @@ export interface GetOwnIdentityFileParams {
 }
 
 export interface StartIdentityRecoveryParams {
-  tenant_id: string;
+  space_id: string;
   identity_id: string;
   id: string;
   action: RecoveryAction;
@@ -215,7 +217,7 @@ export interface IdentityRecoveryStarted {
 }
 
 export interface VerifyIdentityRecoveryParams {
-  tenant_id: string;
+  space_id: string;
   session_id: string;
   code: string;
 }
@@ -226,21 +228,13 @@ export interface IdentityRecoveryCompleted {
 }
 
 export interface IdentityBooking {
-  tenant_id: string;
+  space_id: string;
   tenant_status: StandardTenantStatus;
   order_id: string;
   order_booking_line_item_id: string;
   total_interval: TimeRange;
   interval: TimeRange;
-  status: ClientOrderBookingLineStatus;
-}
-
-export interface FindOwnBookingsParams {
-  from?: EpochMilliseconds;
-  to?: EpochMilliseconds;
-  sort_direction?: SortDirection;
-  limit?: number;
-  cursor?: string | null;
+  status: OrderBookingLineStatus;
 }
 
 export type IdentitySearchType = "anonymous" | "verified";
@@ -248,7 +242,8 @@ export type IdentitySearchType = "anonymous" | "verified";
 export type IdentityFieldFilter = FieldQuery | { type: "absent"; key: string };
 
 export interface FindIdentitiesBySearchParams {
-  tenant_id: string;
+  space_id: string;
+  identity_scope?: never;
   type?: IdentitySearchType;
   ids?: never;
   query?: string;
@@ -266,7 +261,8 @@ export interface FindIdentitiesBySearchParams {
 }
 
 export interface FindIdentitiesByIdsParams {
-  tenant_id: string;
+  space_id: string;
+  identity_scope?: never;
   ids: string[];
   type?: IdentitySearchType;
   contact_email?: never;
@@ -284,7 +280,8 @@ export interface FindIdentitiesByIdsParams {
 }
 
 export interface FindIdentitiesByChannelEmailParams {
-  tenant_id: string;
+  space_id: string;
+  identity_scope?: IdentityScope;
   type?: never;
   contact_email: string;
   contact_number?: never;
@@ -302,7 +299,8 @@ export interface FindIdentitiesByChannelEmailParams {
 }
 
 export interface FindIdentitiesByChannelNumberParams {
-  tenant_id: string;
+  space_id: string;
+  identity_scope?: IdentityScope;
   type?: never;
   contact_number: string;
   contact_email?: never;
@@ -335,7 +333,8 @@ export interface ImportIdentityRow {
 }
 
 export interface ImportIdentitiesParams {
-  tenant_id: string;
+  space_id: string;
+  identity_scope?: IdentityScope;
   rows: ImportIdentityRow[];
 }
 
@@ -378,25 +377,25 @@ export interface ImportIdentitiesResult {
 }
 
 export interface FindIdentitySessionsParams {
-  tenant_id: string;
+  space_id: string;
   identity_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface RevokeIdentitySessionParams {
-  tenant_id: string;
+  space_id: string;
   identity_id: string;
   session_id: string;
 }
 
 export interface RevokeAllIdentitySessionsParams {
-  tenant_id: string;
+  space_id: string;
   identity_id: string;
 }
 
 export interface FindSuppressionsParams {
-  tenant_id: string;
+  space_id: string;
   query?: string;
   type?: SuppressionTypeName;
   status?: SuppressionStatusName;
@@ -404,13 +403,17 @@ export interface FindSuppressionsParams {
   cursor?: string | null;
 }
 
+export interface SuppressionFindParams extends FindSuppressionsParams {
+  index: string;
+}
+
 export interface GetSuppressionParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface ActivateEmailSuppressionParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   email: string;
   note: string;
@@ -418,7 +421,7 @@ export interface ActivateEmailSuppressionParams {
 }
 
 export interface ActivatePhoneSuppressionParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   number: string;
   note: string;
@@ -426,7 +429,7 @@ export interface ActivatePhoneSuppressionParams {
 }
 
 export interface ReleaseSuppressionParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   note: string;
   expected_updated_at: EpochMilliseconds;
@@ -476,25 +479,25 @@ export interface OwnChannelParams {
 }
 
 export interface ClientOwnChannelParams extends OwnChannelParams {
-  tenant_id: string;
+  space_id: string;
 }
 
 export interface AddIdentityChannelParams {
-  tenant_id: string;
+  space_id: string;
   identity_id: string;
   expected_updated_at: EpochMilliseconds;
   channel: ChallengeChannel;
 }
 
 export interface RemoveIdentityChannelParams {
-  tenant_id: string;
+  space_id: string;
   identity_id: string;
   expected_updated_at: EpochMilliseconds;
   channel: ProvedChannel;
 }
 
 export interface ExportIdentityParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 

@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { DurableRequestError as RootDurableRequestError } from "../dist/index.js";
 import {
   ArkyError,
-  createClient,
+  createArky,
   DurableRequestError,
+  DurableRequestError as RootDurableRequestError,
   initialize,
-} from "../dist/client.js";
+} from "../dist/index.js";
 import { DurableRequestError as UtilsDurableRequestError } from "../dist/utils.js";
 import { ExclusiveLockManager, MemoryStorage } from "./helpers/durable-request-fixtures.mjs";
 import {
@@ -26,9 +26,9 @@ import {
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
 
-const clientBase = `/v1/client/tenants/${storefrontIdentity.tenantId}`;
+const clientBase = `/v1/tenants/${storefrontIdentity.spaceId}`;
 const fields = [{ id: ids.line, key: "message", type: { type: "text", value: "Hello" } }];
-const recordParams = { tenant_id: storefrontIdentity.tenantId, collection_id: ids.form, key: "contact-message", fields, language: "en" };
+const recordParams = { space_id: storefrontIdentity.spaceId, collection_id: ids.form, key: "contact-message", fields, language: "en" };
 
 function browser(context) {
   const storage = new MemoryStorage();
@@ -39,13 +39,13 @@ function browser(context) {
 }
 
 function clientApi(createId) {
-  return createClient({ ...idFactories, createId, apiUrl, sessionStorage: visitorStorage() });
+  return createArky({ ...idFactories, createId, apiUrl, sessionStorage: visitorStorage() });
 }
 
 function createdRecord(id, overrides = {}) {
   return {
     id,
-    tenant_id: storefrontIdentity.tenantId,
+    space_id: storefrontIdentity.spaceId,
     collection_id: ids.form,
     key: "contact-message",
     fields,
@@ -160,11 +160,11 @@ test("support start and send reuse their factory ids after a lost answer", async
     };
   });
   const client = clientApi(idSequence(conversationId, messageId));
-  await assert.rejects(client.support.conversation.start({ tenant_id: storefrontIdentity.tenantId, language: "en", inbox_key: "default" }), /Lost response/);
-  const started = await client.support.conversation.start({ tenant_id: storefrontIdentity.tenantId, language: "en", inbox_key: "default" });
+  await assert.rejects(client.support.conversation.start({ space_id: storefrontIdentity.spaceId, language: "en", inbox_key: "default" }), /Lost response/);
+  const started = await client.support.conversation.start({ space_id: storefrontIdentity.spaceId, language: "en", inbox_key: "default" });
   assert.equal(started.conversation.id, conversationId);
   lose = true;
-  const send = { tenant_id: storefrontIdentity.tenantId, conversation_id: conversationId, input: { type: "text", text: "Hi" } };
+  const send = { space_id: storefrontIdentity.spaceId, conversation_id: conversationId, input: { type: "text", text: "Hi" } };
   await assert.rejects(client.support.conversation.sendMessage(send), /Lost response/);
   const sent = await client.support.conversation.sendMessage(send);
   assert.equal(sent.messages[0].id, messageId);
@@ -187,7 +187,7 @@ test("requestCode keeps its sign-in session id for the same channel and takes a 
     }
     return { session_id: call.body.session_id, code_expires_at: 2 };
   });
-  const client = createClient({
+  const client = createArky({
     ...idFactories,
     createSessionId: idSequence(factoryId(1), factoryId(2), factoryId(3)),
     apiUrl,
@@ -195,11 +195,11 @@ test("requestCode keeps its sign-in session id for the same channel and takes a 
   });
   const ana = { type: "email", email: "ana@example.test", language: "en" };
   const ivo = { type: "email", email: "ivo@example.test", language: "en" };
-  await assert.rejects(client.identity.requestCode({ tenant_id: ids.tenant, channel: ana }), /Lost response/);
-  await client.identity.requestCode({ tenant_id: ids.tenant, channel: ana });
-  await client.identity.requestCode({ tenant_id: ids.tenant, channel: ivo });
-  await client.identity.requestCode({ tenant_id: ids.tenant, channel: { ...ivo, language: "hr" } });
-  await client.identity.requestCode({ tenant_id: ids.tenant, session_id: ids.submission, channel: ivo });
+  await assert.rejects(client.auth.requestCode({ space_id: ids.tenant, channel: ana }), /Lost response/);
+  await client.auth.requestCode({ space_id: ids.tenant, channel: ana });
+  await client.auth.requestCode({ space_id: ids.tenant, channel: ivo });
+  await client.auth.requestCode({ space_id: ids.tenant, channel: { ...ivo, language: "hr" } });
+  await client.auth.requestCode({ space_id: ids.tenant, session_id: ids.submission, channel: ivo });
   assert.deepEqual(calls.map((call) => [call.path, call.body.session_id, call.body.channel]), [
     [`/v1/tenants/${ids.tenant}/auth/code`, factoryId(1), ana],
     [`/v1/tenants/${ids.tenant}/auth/code`, factoryId(1), ana],
@@ -225,7 +225,7 @@ test("a checkout without ids takes them from the factories, keeps them, and bloc
     if (call.path === `${clientBase}/orders/${orderId}`) return placedOrder();
     throw new Error(`Unexpected request ${call.path}`);
   });
-  const client = createClient({
+  const client = createArky({
     ...idFactories,
     createId: idSequence(orderId),
     createOrderToken: () => checkoutRequest().order_token,
@@ -233,12 +233,12 @@ test("a checkout without ids takes them from the factories, keeps them, and bloc
     sessionStorage: visitorStorage(),
   });
   const { order_id: _orderId, order_token: _orderToken, ...draft } = checkoutRequest();
-  const scopedDraft = { tenant_id: storefrontIdentity.tenantId, ...draft };
+  const scopedDraft = { space_id: storefrontIdentity.spaceId, ...draft };
   await assert.rejects(client.commerce.cart.checkout(scopedDraft), /Lost response/);
-  assert.equal((await client.commerce.cart.pendingCheckout({ tenant_id: storefrontIdentity.tenantId })).order_id, orderId);
+  assert.equal((await client.commerce.cart.pendingCheckout({ space_id: storefrontIdentity.spaceId })).order_id, orderId);
   await assert.rejects(client.commerce.cart.checkout({ ...scopedDraft, contact_email: { email: "other@example.test", language: "en" } }), /Recover the unfinished cart checkout/);
   assert.deepEqual(await client.commerce.cart.checkout(scopedDraft), placedAcceptance());
-  assert.equal(await client.commerce.cart.pendingCheckout({ tenant_id: storefrontIdentity.tenantId }), null);
+  assert.equal(await client.commerce.cart.pendingCheckout({ space_id: storefrontIdentity.spaceId }), null);
   const accepts = calls.filter((call) => call.path === `${clientBase}/carts/accept`);
   assert.equal(accepts.length, 2);
   assert.deepEqual(accepts[0].body, accepts[1].body);

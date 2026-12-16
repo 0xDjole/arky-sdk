@@ -27,7 +27,7 @@ export type InventoryItemStatus =
 
 export interface InventoryItem {
   id: string;
-  tenant_id: string;
+  space_id: string;
   key: string;
   sku: string | null;
   barcode: string | null;
@@ -41,7 +41,7 @@ export interface InventoryItem {
 
 export interface InventoryLevel {
   id: string;
-  tenant_id: string;
+  space_id: string;
   inventory_item_id: string;
   tenant_location_id: string;
   on_hand: number;
@@ -77,7 +77,7 @@ export type InventoryMovementReason =
 
 export interface InventoryMovement {
   id: string;
-  tenant_id: string;
+  space_id: string;
   inventory_item_id: string;
   tracking: InventoryMovementTracking;
   tenant_location_id: string;
@@ -130,7 +130,7 @@ export type InventoryUnitStatus =
 
 export interface InventoryUnit {
   id: string;
-  tenant_id: string;
+  space_id: string;
   inventory_item_id: string;
   asset_tag: string;
   manufacturer_serial: string | null;
@@ -140,7 +140,7 @@ export interface InventoryUnit {
 }
 
 export interface CreateInventoryItemParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   key: string;
   sku: string | null;
@@ -152,7 +152,7 @@ export interface CreateInventoryItemParams {
 }
 
 export interface UpdateInventoryItemParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
@@ -165,17 +165,17 @@ export interface UpdateInventoryItemParams {
 }
 
 export interface GetInventoryItemParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface GetInventoryItemByKeyParams {
-  tenant_id: string;
+  space_id: string;
   key: string;
 }
 
 export interface FindInventoryItemsBySearchParams {
-  tenant_id: string;
+  space_id: string;
   ids?: never;
   query?: string;
   status?: InventoryItemStatus["type"];
@@ -187,7 +187,7 @@ export interface FindInventoryItemsBySearchParams {
 }
 
 export interface FindInventoryItemsByIdsParams {
-  tenant_id: string;
+  space_id: string;
   ids: string[];
   query?: never;
   status?: never;
@@ -200,32 +200,36 @@ export interface FindInventoryItemsByIdsParams {
 
 export type FindInventoryItemsParams = FindInventoryItemsBySearchParams | FindInventoryItemsByIdsParams;
 
+export interface InventoryItemFindParams extends Omit<FindInventoryItemsBySearchParams, "ids"> {
+  index: string;
+}
+
 export interface DeleteInventoryItemParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface CreateInventoryLevelParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   inventory_item_id: string;
   tenant_location_id: string;
 }
 
 export interface GetInventoryLevelParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface RemoveInventoryLevelParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface FindInventoryLevelsParams {
-  tenant_id: string;
+  space_id: string;
   inventory_item_ids?: string[];
   tenant_location_id?: string;
   sort_field?: "created_at" | "updated_at";
@@ -234,8 +238,13 @@ export interface FindInventoryLevelsParams {
   cursor?: string | null;
 }
 
+export interface InventoryLevelFindParams extends FindInventoryLevelsParams {
+  index: string;
+  query?: string;
+}
+
 export interface ChangeSetAsideParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   action_id: string;
   quantity: number;
@@ -243,7 +252,7 @@ export interface ChangeSetAsideParams {
 }
 
 export interface MoveInventoryParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   action_id: string;
   to_tenant_location_id: string;
@@ -255,14 +264,14 @@ export type IncomingStock =
   | { type: "unit"; asset_tag: string };
 
 export interface ReceiveStockMoveParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   action_id: string;
   type: IncomingStock;
 }
 
 export interface RecordInventoryMovementParams {
-  tenant_id: string;
+  space_id: string;
   inventory_item_id: string;
   tenant_location_id: string;
   action_id: string;
@@ -273,12 +282,12 @@ export interface RecordInventoryMovementParams {
 }
 
 export interface GetInventoryMovementParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface FindInventoryMovementsParams {
-  tenant_id: string;
+  space_id: string;
   inventory_item_id?: string;
   tenant_location_id?: string;
   inventory_unit_id?: string;
@@ -289,13 +298,17 @@ export interface FindInventoryMovementsParams {
   cursor?: string | null;
 }
 
+export interface InventoryMovementFindParams extends FindInventoryMovementsParams {
+  index: string;
+}
+
 export interface GetInventoryUnitParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface FindInventoryUnitsBySearchParams {
-  tenant_id: string;
+  space_id: string;
   ids?: never;
   inventory_item_id?: string;
   tenant_location_id?: string;
@@ -309,7 +322,7 @@ export interface FindInventoryUnitsBySearchParams {
 }
 
 export interface FindInventoryUnitsByIdsParams {
-  tenant_id: string;
+  space_id: string;
   ids: string[];
   inventory_item_id?: never;
   tenant_location_id?: never;
@@ -324,8 +337,12 @@ export interface FindInventoryUnitsByIdsParams {
 
 export type FindInventoryUnitsParams = FindInventoryUnitsBySearchParams | FindInventoryUnitsByIdsParams;
 
+export interface InventoryUnitFindParams extends Omit<FindInventoryUnitsBySearchParams, "ids"> {
+  index: string;
+}
+
 export interface ReceiveInventoryUnitParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   inventory_item_id: string;
   tenant_location_id: string;

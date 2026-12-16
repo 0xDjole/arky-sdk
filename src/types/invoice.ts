@@ -224,7 +224,7 @@ export interface InvoiceFiscalReceipt {
 
 export interface Invoice {
   id: string;
-  tenant_id: string;
+  space_id: string;
   order_id: string;
   type: InvoiceType;
   fiscal_receipts: InvoiceFiscalReceipt[];
@@ -246,7 +246,7 @@ export type InvoiceBuyerInput =
     };
 
 export interface FindTenantInvoicesParams {
-  tenant_id: string;
+  space_id: string;
   order_id?: never;
   order_ids?: never;
   number?: never;
@@ -257,7 +257,7 @@ export interface FindTenantInvoicesParams {
 }
 
 export interface FindOrderInvoicesParams {
-  tenant_id: string;
+  space_id: string;
   order_id: string;
   order_ids?: never;
   number?: never;
@@ -268,7 +268,7 @@ export interface FindOrderInvoicesParams {
 }
 
 export interface FindInvoicesByOrdersParams {
-  tenant_id: string;
+  space_id: string;
   order_id?: never;
   order_ids: string[];
   number?: never;
@@ -279,7 +279,7 @@ export interface FindInvoicesByOrdersParams {
 }
 
 export interface FindInvoicesByNumberParams {
-  tenant_id: string;
+  space_id: string;
   order_id?: never;
   order_ids?: never;
   number: string;
@@ -296,19 +296,20 @@ export type FindInvoicesParams =
   | FindInvoicesByNumberParams;
 
 export interface GetInvoiceParams {
-  tenant_id: string;
+  space_id: string;
   invoice_id: string;
+  order_id?: string;
 }
 
 export interface IssueInvoiceParams {
-  tenant_id: string;
+  space_id: string;
   order_id: string;
   buyer: InvoiceBuyerInput;
   memo: OptionalText;
 }
 
 export interface ReissueInvoiceParams {
-  tenant_id: string;
+  space_id: string;
   invoice_id: string;
   expected_updated_at: EpochMilliseconds;
   reversal_id: string;
@@ -326,20 +327,20 @@ export interface ReissuedInvoice {
 }
 
 export interface AttachOutsideInvoiceParams {
-  tenant_id: string;
+  space_id: string;
   order_id: string;
   number: string;
   document: OutsideInvoiceDocument;
 }
 
 export interface DetachOutsideInvoiceParams {
-  tenant_id: string;
+  space_id: string;
   invoice_id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface CreateOutsideCreditNoteParams {
-  tenant_id: string;
+  space_id: string;
   invoice_id: string;
   id: string;
   order_reduction_id: string;
@@ -348,7 +349,7 @@ export interface CreateOutsideCreditNoteParams {
 }
 
 export interface DeleteOutsideCreditNoteParams {
-  tenant_id: string;
+  space_id: string;
   invoice_id: string;
   expected_updated_at: EpochMilliseconds;
 }
@@ -361,7 +362,7 @@ export type NumberingStatus = "open" | "held_after_restore";
 
 export interface InvoiceNumbers {
   id: string;
-  tenant_id: string;
+  space_id: string;
   series: InvoiceNumbersSeries;
   year: number;
   last_number: number;
@@ -371,13 +372,13 @@ export interface InvoiceNumbers {
 }
 
 export interface FindInvoiceNumbersParams {
-  tenant_id: string;
+  space_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface ConfirmInvoiceNumbersParams {
-  tenant_id: string;
+  space_id: string;
   count_id: string;
   expected_updated_at: EpochMilliseconds;
   next_number: number;
@@ -389,7 +390,7 @@ export type TenantInvoicing =
   | { type: "arky" };
 
 export interface SetTenantInvoicingParams {
-  tenant_id: string;
+  space_id: string;
   expected_updated_at: EpochMilliseconds;
   invoicing: TenantInvoicing;
 }
@@ -408,7 +409,7 @@ export type TenantSellerBankAccount =
   | { type: "account"; bank: string; account: string; reference: TenantSellerPaymentReference };
 
 export interface TenantSeller {
-  tenant_id: string;
+  space_id: string;
   name: string;
   address: PostalAddress;
   tax: TenantSellerTax;
@@ -429,11 +430,11 @@ export type TenantSellerState =
     };
 
 export interface GetTenantSellerParams {
-  tenant_id: string;
+  space_id: string;
 }
 
 export interface CreateTenantSellerParams {
-  tenant_id: string;
+  space_id: string;
   expected_updated_at: EpochMilliseconds;
   name: string;
   address: PostalAddressInput;
@@ -443,7 +444,7 @@ export interface CreateTenantSellerParams {
 }
 
 export interface UpdateTenantSellerParams {
-  tenant_id: string;
+  space_id: string;
   expected_updated_at: EpochMilliseconds;
   name: string;
   address: PostalAddressInput;
@@ -453,12 +454,12 @@ export interface UpdateTenantSellerParams {
 }
 
 export interface DeleteTenantSellerParams {
-  tenant_id: string;
+  space_id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface FindUnissuedInvoicesParams {
-  tenant_id: string;
+  space_id: string;
   reason: UnissuedInvoiceReason;
   limit?: number;
   cursor?: string | null;

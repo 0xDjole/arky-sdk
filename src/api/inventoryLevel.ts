@@ -7,12 +7,14 @@ import type {
   FindInventoryLevelsParams,
   GetInventoryLevelParams,
   InventoryLevel,
+  InventoryLevelFindParams,
   InventoryStockLevel,
   MoveInventoryParams,
   ReceiveStockMoveParams,
   RemoveInventoryLevelParams,
 } from "../types/inventory";
 import { requireId } from "../utils/ids";
+import { checkFlatQuery } from "../utils/indexQuery";
 import { tenantPath, tenantRecordPath } from "./paths";
 
 const collection = "inventory-levels";
@@ -22,27 +24,29 @@ export const createInventoryLevelApi = (apiConfig: ApiConfig) => {
     apiConfig.httpClient.post<T>(`${tenantRecordPath(tenantId, collection, id)}/${verb}`, body, options);
 
   return {
+    find(params: InventoryLevelFindParams, options?: RequestOptions): Promise<PaginatedResponse<InventoryLevel>> {
+      checkFlatQuery(params);
+      const { space_id, ...body } = params;
+      return apiConfig.httpClient.post<PaginatedResponse<InventoryLevel>>(
+        tenantPath(space_id, `${collection}/query`),
+        body,
+        options,
+      );
+    },
+
     create(params: CreateInventoryLevelParams, options?: RequestOptions): Promise<InventoryLevel> {
       requireId(params.id, "inventory level");
-      const { tenant_id, ...body } = params;
-      return apiConfig.httpClient.post<InventoryLevel>(tenantPath(tenant_id, collection), body, options);
+      const { space_id, ...body } = params;
+      return apiConfig.httpClient.post<InventoryLevel>(tenantPath(space_id, collection), body, options);
     },
 
     get(params: GetInventoryLevelParams, options?: RequestOptions): Promise<InventoryLevel> {
-      return apiConfig.httpClient.get<InventoryLevel>(tenantRecordPath(params.tenant_id, collection, params.id), options);
-    },
-
-    find(params: FindInventoryLevelsParams, options?: RequestOptions): Promise<PaginatedResponse<InventoryLevel>> {
-      const { tenant_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<InventoryLevel>>(tenantPath(tenant_id, collection), {
-        ...options,
-        params: query,
-      });
+      return apiConfig.httpClient.get<InventoryLevel>(tenantRecordPath(params.space_id, collection, params.id), options);
     },
 
     findStock(params: FindInventoryLevelsParams, options?: RequestOptions): Promise<PaginatedResponse<InventoryStockLevel>> {
-      const { tenant_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<InventoryStockLevel>>(tenantPath(tenant_id, `${collection}/stock`), {
+      const { space_id, ...query } = params;
+      return apiConfig.httpClient.get<PaginatedResponse<InventoryStockLevel>>(tenantPath(space_id, `${collection}/stock`), {
         ...options,
         params: query,
       });
@@ -50,30 +54,30 @@ export const createInventoryLevelApi = (apiConfig: ApiConfig) => {
 
     setAside(params: ChangeSetAsideParams, options?: RequestOptions): Promise<InventoryLevel> {
       requireId(params.action_id, "action");
-      const { tenant_id, id, ...body } = params;
-      return action<InventoryLevel>(tenant_id, id, "set-aside", body, options);
+      const { space_id, id, ...body } = params;
+      return action<InventoryLevel>(space_id, id, "set-aside", body, options);
     },
 
     makeAvailable(params: ChangeSetAsideParams, options?: RequestOptions): Promise<InventoryLevel> {
       requireId(params.action_id, "action");
-      const { tenant_id, id, ...body } = params;
-      return action<InventoryLevel>(tenant_id, id, "make-available", body, options);
+      const { space_id, id, ...body } = params;
+      return action<InventoryLevel>(space_id, id, "make-available", body, options);
     },
 
     move(params: MoveInventoryParams, options?: RequestOptions): Promise<InventoryLevel> {
       requireId(params.action_id, "action");
-      const { tenant_id, id, ...body } = params;
-      return action<InventoryLevel>(tenant_id, id, "move", body, options);
+      const { space_id, id, ...body } = params;
+      return action<InventoryLevel>(space_id, id, "move", body, options);
     },
 
     receiveMove(params: ReceiveStockMoveParams, options?: RequestOptions): Promise<InventoryLevel> {
       requireId(params.action_id, "action");
-      const { tenant_id, id, ...body } = params;
-      return action<InventoryLevel>(tenant_id, id, "incoming", body, options);
+      const { space_id, id, ...body } = params;
+      return action<InventoryLevel>(space_id, id, "incoming", body, options);
     },
 
     remove(params: RemoveInventoryLevelParams, options?: RequestOptions): Promise<DeletedResponse> {
-      return apiConfig.httpClient.delete<DeletedResponse>(tenantRecordPath(params.tenant_id, collection, params.id), {
+      return apiConfig.httpClient.delete<DeletedResponse>(tenantRecordPath(params.space_id, collection, params.id), {
         ...options,
         params: { expected_updated_at: params.expected_updated_at },
       });

@@ -1,4 +1,4 @@
-import { CheckoutFlowError, mountCheckoutAction, MonriCheckoutError } from "arky-sdk/client";
+import { CheckoutFlowError, mountCheckoutAction, MonriCheckoutError } from "arky-sdk";
 import { arky, buyer } from "./setup.js";
 
 const checkout = arky.commerce.checkoutFlow({ buyer });

@@ -1,5 +1,5 @@
-import type { createAdmin } from "arky-sdk/admin";
 import type {
+  createArky,
   Actor,
   CroatiaBuyer,
   CroatiaItemsDocument,
@@ -48,7 +48,7 @@ type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type OptionalField<T, K extends keyof T> = {} extends Pick<T, K> ? true : false;
 type Accepts<T, V> = V extends T ? true : false;
-type Admin = ReturnType<typeof createAdmin>;
+type Arky = ReturnType<typeof createArky>;
 type RequestFields = { invoiceType: "Normal"; transactionType: "Sale"; payment: []; items: []; cashier: string };
 
 const heldDevice: FiscalDeviceReadiness = { type: "not_ready", reason: "counter_held" };
@@ -110,7 +110,7 @@ export type FiscalContracts = [
 ];
 
 export type FiscalReceiptWireContracts = [
-  Assert<Equal<keyof FiscalReceipt, "id" | "tenant_id" | "order_id" | "fiscal_device_id" | "type" | "document" | "print" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof FiscalReceipt, "id" | "space_id" | "order_id" | "fiscal_device_id" | "type" | "document" | "print" | "created_at" | "updated_at">>,
   Assert<Equal<FiscalReceipt["print"], FiscalReceiptPrint>>,
   Assert<Equal<FiscalReceiptPrint, "at_desk" | "not_printed">>,
   Assert<Equal<FiscalAdvanceChain, { type: "goods" } | { type: "target"; target: FiscalTarget }>>,
@@ -159,23 +159,21 @@ export type FiscalReceiptWireContracts = [
   Assert<Equal<FiscalAgentClaim["buyer_present"], boolean>>,
 ];
 
-type ReceiptApi = Admin["commerce"]["order"]["fiscalReceipt"];
+type ReceiptApi = Arky["commerce"]["order"]["fiscalReceipt"];
 
 export type FiscalReceiptListContracts = [
   Assert<Equal<FindFiscalReceiptsParams, FindTenantFiscalReceiptsParams | FindFiscalReceiptsByOrdersParams>>,
-  Assert<Equal<Parameters<ReceiptApi["find"]>[0], FindFiscalReceiptsParams>>,
-  Assert<Equal<keyof FindTenantFiscalReceiptsParams, "tenant_id" | "order_ids" | "open" | "created_at_from" | "created_at_to" | "limit" | "cursor">>,
-  Assert<Equal<keyof FindFiscalReceiptsByOrdersParams, "tenant_id" | "order_ids" | "open" | "created_at_from" | "created_at_to" | "limit" | "cursor">>,
+  Assert<Equal<keyof FindTenantFiscalReceiptsParams, "space_id" | "order_ids" | "open" | "created_at_from" | "created_at_to" | "limit" | "cursor">>,
+  Assert<Equal<keyof FindFiscalReceiptsByOrdersParams, "space_id" | "order_ids" | "open" | "created_at_from" | "created_at_to" | "limit" | "cursor">>,
   Assert<Equal<FindTenantFiscalReceiptsParams["created_at_from"], EpochMilliseconds | undefined>>,
   Assert<Equal<FindTenantFiscalReceiptsParams["created_at_to"], EpochMilliseconds | undefined>>,
   Assert<Equal<FindFiscalReceiptsByOrdersParams["order_ids"], string[]>>,
-  Assert<Accepts<FindFiscalReceiptsParams, { tenant_id: string; order_ids: string[] }>>,
-  Assert<Accepts<FindFiscalReceiptsParams, { tenant_id: string; open: true; created_at_from: EpochMilliseconds; created_at_to: EpochMilliseconds }>>,
-  Assert<Accepts<FindFiscalReceiptsParams, { tenant_id: string; order_ids: string[]; open: true }> extends false ? true : false>,
-  Assert<Accepts<FindFiscalReceiptsParams, { tenant_id: string; order_ids: string[]; created_at_from: EpochMilliseconds }> extends false ? true : false>,
+  Assert<Accepts<FindFiscalReceiptsParams, { space_id: string; order_ids: string[] }>>,
+  Assert<Accepts<FindFiscalReceiptsParams, { space_id: string; open: true; created_at_from: EpochMilliseconds; created_at_to: EpochMilliseconds }>>,
+  Assert<Accepts<FindFiscalReceiptsParams, { space_id: string; order_ids: string[]; open: true }> extends false ? true : false>,
+  Assert<Accepts<FindFiscalReceiptsParams, { space_id: string; order_ids: string[]; created_at_from: EpochMilliseconds }> extends false ? true : false>,
   Assert<Equal<keyof FiscalReceiptDetail, keyof FiscalReceipt | "deliverable">>,
   Assert<Equal<FiscalReceiptDetail["deliverable"], boolean>>,
-  Assert<Equal<Awaited<ReturnType<ReceiptApi["find"]>>["items"], FiscalReceiptDetail[]>>,
   Assert<Equal<Awaited<ReturnType<ReceiptApi["get"]>>, FiscalReceiptDetail>>,
   Assert<Equal<Awaited<ReturnType<ReceiptApi["copy"]>>, FiscalReceiptDetail>>,
   Assert<Equal<Awaited<ReturnType<ReceiptApi["correct"]>>, FiscalReceiptDetail[]>>,
@@ -191,9 +189,9 @@ export type FiscalDeviceHoldContracts = [
   Assert<Equal<FiscalDeviceStatus, "active" | "held_after_restore" | "archived">>,
   Assert<Equal<FiscalDevice["status"], FiscalDeviceStatus>>,
   Assert<Equal<FindFiscalDevicesParams["status"], FiscalDeviceStatus | undefined>>,
-  Assert<Equal<keyof Admin["tenant"]["fiscalDevice"], "find" | "get" | "create" | "rename" | "archive" | "release" | "token">>,
-  Assert<Equal<Parameters<Admin["tenant"]["fiscalDevice"]["release"]>[0], ReleaseFiscalDeviceParams>>,
-  Assert<Equal<keyof ReleaseFiscalDeviceParams, "tenant_id" | "id" | "expected_updated_at">>,
+  Assert<Equal<keyof Arky["space"]["fiscalDevice"], "find" | "get" | "create" | "rename" | "archive" | "release" | "token">>,
+  Assert<Equal<Parameters<Arky["space"]["fiscalDevice"]["release"]>[0], ReleaseFiscalDeviceParams>>,
+  Assert<Equal<keyof ReleaseFiscalDeviceParams, "space_id" | "id" | "expected_updated_at">>,
   Assert<Equal<ReleaseFiscalDeviceParams["expected_updated_at"], EpochMilliseconds>>,
-  Assert<Equal<Awaited<ReturnType<Admin["tenant"]["fiscalDevice"]["release"]>>, FiscalDevice>>,
+  Assert<Equal<Awaited<ReturnType<Arky["space"]["fiscalDevice"]["release"]>>, FiscalDevice>>,
 ];

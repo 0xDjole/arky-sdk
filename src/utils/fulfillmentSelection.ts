@@ -164,7 +164,7 @@ function selectUnits(work: FulfillmentJob, lineId: string, quantity: number, his
   const prepared: FulfillmentUnitSpan[] = [];
   for (const fulfillment of history) {
     const execution = fulfillmentExecution(fulfillment);
-    if (fulfillment.tenant_id !== work.tenant_id) {
+    if (fulfillment.space_id !== work.space_id) {
       throw new FulfillmentSelectionError("A shipment of another tenant was given.");
     }
     if (fulfillment.fulfillment_job_id !== work.id) continue;

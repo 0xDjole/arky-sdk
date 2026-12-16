@@ -1,6 +1,5 @@
-import { toE164 } from "arky-sdk/client";
-import { toE164 as utilsToE164 } from "arky-sdk/utils";
-import type { E164Conversion, E164Refusal } from "arky-sdk/client";
+import { toE164, toE164 as utilsToE164 } from "arky-sdk/utils";
+import type { E164Conversion, E164Refusal } from "arky-sdk";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;

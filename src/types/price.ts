@@ -1,13 +1,9 @@
 import type { EpochMilliseconds } from "./time";
 import type { Currency, Money, Schedule, SortDirection, TaxMode } from "./common";
-import type { RecordQuery } from "./content";
+import type { DirectRecordQuery, RecordQuery } from "./content";
 import type { FieldQuery } from "./field";
 import type { DocumentItem } from "./invoice";
-import type { CatalogLevel, CatalogTargets } from "./accessOffering";
-import type {
-  RecurringCadence,
-  SubscriptionStay,
-} from "./accessOffering";
+import type { CatalogLevel, RecurringCadence } from "./accessOffering";
 
 export type { BillingInterval, RecurringCadence, SubscriptionStay, StayEnd } from "./accessOffering";
 
@@ -43,7 +39,7 @@ export interface PriceChange {
 
 export interface Price {
   id: string;
-  tenant_id: string;
+  space_id: string;
   tier: string;
   market_id: string;
   target: PriceTarget;
@@ -81,7 +77,7 @@ export type PriceParentFilter =
   | { type: "access_offering"; offering_id: string };
 
 export interface FindPricesParams {
-  tenant_id: string;
+  space_id: string;
   tier?: string;
   market_id?: string;
   parent?: PriceParentFilter;
@@ -90,12 +86,12 @@ export interface FindPricesParams {
 }
 
 export interface GetPriceParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface CreatePriceParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   tier: string;
   market_id: string;
@@ -109,7 +105,7 @@ export interface CreatePriceParams {
 }
 
 export interface UpdatePriceParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   amount: number;
@@ -121,17 +117,17 @@ export interface UpdatePriceParams {
 }
 
 export interface DeletePriceParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export type PriceBatchOperation =
-  | ({ type: "create" } & Omit<CreatePriceParams, "tenant_id">)
-  | ({ type: "update" } & Omit<UpdatePriceParams, "tenant_id">)
+  | ({ type: "create" } & Omit<CreatePriceParams, "space_id">)
+  | ({ type: "update" } & Omit<UpdatePriceParams, "space_id">)
   | { type: "delete"; id: string };
 
 export interface BatchPricesParams {
-  tenant_id: string;
+  space_id: string;
   operations: PriceBatchOperation[];
 }
 
@@ -140,7 +136,7 @@ export type PriceBatchItemResult =
   | { type: "deleted"; id: string; deleted: boolean };
 
 export interface CopyPricesParams {
-  tenant_id: string;
+  space_id: string;
   source_market_id: string;
   source_tier: string;
   target_market_id: string;
@@ -173,6 +169,7 @@ export interface CatalogPriceSummary {
   min_amount: number;
   max_amount: number;
   price_count: number;
+  matching_min_amount?: number;
 }
 
 export type CatalogSort = "position" | "starting_price";
@@ -184,7 +181,7 @@ export interface CatalogPriceFilter {
 
 export interface CatalogItemsSelection {
   types: CatalogItemRecordType[];
-  records: RecordQuery[];
+  records: DirectRecordQuery[];
   fields: FieldQuery[];
   price?: CatalogPriceFilter | null;
   price_basis?: CatalogPriceBasis | null;
@@ -196,7 +193,7 @@ export interface CatalogItemsSelection {
 export interface CatalogItem {
   level: CatalogLevel;
   id: string;
-  tenant_id: string;
+  space_id: string;
   market_id: string;
   tier: string;
   type: CatalogItemRecordType;
@@ -208,19 +205,19 @@ export interface CatalogItem {
 
 export interface CatalogAccessTier {
   tier: string;
+  item_type: CatalogItemType;
   level: CatalogLevel;
-  targets: CatalogTargets;
 }
 
 export interface CatalogAccess {
-  tenant_id: string;
+  space_id: string;
   market_id: string;
   sales_channel_id: string;
   tiers: CatalogAccessTier[];
 }
 
 export interface CatalogContext {
-  tenant_id: string;
+  space_id: string;
   sales_channel_id: string;
   market_id?: string;
   tier?: string;
@@ -233,8 +230,8 @@ export interface CatalogReadOptions extends CatalogContext {
   include_price?: boolean;
 }
 
-export interface GetClientCatalogAccessParams {
-  tenant_id: string;
+export interface GetCatalogAccessParams {
+  space_id: string;
   sales_channel_id: string;
   market_id?: string;
   language?: string;
@@ -242,16 +239,32 @@ export interface GetClientCatalogAccessParams {
   company_location_id?: string;
 }
 
-export interface FindClientCatalogItemsParams {
-  tenant_id: string;
-  sales_channel_id: string;
-  market_id?: string;
-  language?: string;
-  tier: string;
+type CatalogQueryMode =
+  | { mode?: never; sort?: CatalogSort; direction?: SortDirection }
+  | { mode: "keyword"; query: string; sort?: CatalogSort; direction?: SortDirection }
+  | { mode: "semantic" | "hybrid"; query: string; sort?: never; direction?: never };
+
+type CatalogQueryParamsBase = {
   company_id?: string;
   company_location_id?: string;
   include_price?: boolean;
-  selection?: CatalogItemsSelection;
+  buy_only?: boolean;
+  types?: CatalogItemRecordType[];
+  records?: RecordQuery[];
+  filters?: FieldQuery[];
+  choice_filters?: FieldQuery[];
+  price?: CatalogPriceFilter;
+  price_basis?: CatalogPriceBasis;
+  query?: string;
   limit?: number;
   cursor?: string | null;
-}
+  space_id?: never;
+  values?: never;
+};
+
+export type CatalogQueryParams = CatalogQueryParamsBase & CatalogQueryMode;
+
+export type CatalogFindParams = {
+  space_id: string;
+  index: string;
+} & Omit<CatalogQueryParamsBase, "space_id"> & CatalogQueryMode;

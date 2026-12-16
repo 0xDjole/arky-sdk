@@ -2,26 +2,23 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { execFileSync } from "node:child_process";
 import * as sdk from "../dist/index.js";
-import * as storefront from "../dist/client.js";
 
 test("the browser checkout surface exposes one mount helper for payments, one for card setup, and typed Monri errors", () => {
-  for (const entrypoint of [sdk, storefront]) {
-    assert.equal("createStripeEmbeddedCheckout" in entrypoint, false);
-    assert.equal(typeof entrypoint.mountCheckoutAction, "function");
-    assert.equal(typeof entrypoint.mountPaymentMethodSetup, "function");
-    assert.equal(typeof entrypoint.MonriCheckoutError, "function");
-  }
+  assert.equal("createStripeEmbeddedCheckout" in sdk, false);
+  assert.equal(typeof sdk.mountCheckoutAction, "function");
+  assert.equal(typeof sdk.mountPaymentMethodSetup, "function");
+  assert.equal(typeof sdk.MonriCheckoutError, "function");
 });
 
 test("mounting a no-op payment action performs no provider or DOM work, and Monri card entry needs the payment it pays", async () => {
-  assert.equal(await storefront.mountCheckoutAction({ action: { type: "none" }, element: "#checkout" }), null);
+  assert.equal(await sdk.mountCheckoutAction({ action: { type: "none" }, element: "#checkout" }), null);
   const monri = { type: "monri_components", environment: "test", authenticity_token: "token", client_secret: "secret", save_card: false, runs_on: { type: "provider" } };
-  await assert.rejects(storefront.mountCheckoutAction({ action: monri, element: "#checkout" }), /needs the payment_id of the payment it pays/);
-  await assert.rejects(storefront.mountCheckoutAction({ action: monri, element: "#checkout", payment_id: null }), TypeError);
+  await assert.rejects(sdk.mountCheckoutAction({ action: monri, element: "#checkout" }), /needs the payment_id of the payment it pays/);
+  await assert.rejects(sdk.mountCheckoutAction({ action: monri, element: "#checkout", payment_id: null }), TypeError);
 });
 
 test("browser entrypoints load provider scripts only when a checkout is explicitly mounted, with the merchant's own keys", () => {
-  for (const entry of ["index", "client"]) {
+  for (const entry of ["index"]) {
     execFileSync(process.execPath, ["--input-type=module", "-e", `
       import assert from "node:assert/strict";
       let scripts = 0;
@@ -108,7 +105,7 @@ test("a saved-card confirmation confirms the exact payment with the saved card, 
     assert.equal(completed, 1);
     await assert.rejects(mount.confirm(), (error) => error.code === "declined");
     assert.equal(completed, 1);
-  `, new URL("../dist/client.js", import.meta.url).href], {
+  `, new URL("../dist/index.js", import.meta.url).href], {
     timeout: 10_000,
     stdio: "pipe",
   });

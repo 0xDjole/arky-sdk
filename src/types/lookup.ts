@@ -1,0 +1,571 @@
+import type { SortDirection } from "./common";
+import type { ContentRecord, RecordQuery } from "./content";
+import type { FieldQuery } from "./field";
+import type { IdentityScope } from "./session";
+import type { EpochMilliseconds } from "./time";
+import type { IdentityFieldFilter, IdentityRead } from "./user";
+
+export type ProductLookupField =
+  | "status"
+  | "created_at"
+  | "updated_at"
+  | { text: string; integer?: never }
+  | { integer: string; text?: never };
+
+type EmbeddingDimensions = 256 | 512 | 1024 | 1536;
+
+export type EmbeddingConfig = {
+  fields: string[];
+  provider_id: string;
+} & (
+  | { model: "text-embedding-3-large"; dimensions: EmbeddingDimensions | 3072 }
+  | { model: "text-embedding-3-small"; dimensions: EmbeddingDimensions }
+);
+
+export type IndexEmbedding = EmbeddingConfig;
+
+export interface IdentityDirectoryShare {
+  space_id: string;
+  allow_identity_records?: boolean;
+}
+
+export type ListSource =
+  | "identity_bookings"
+  | "locations"
+  | "markets"
+  | "sales_channels"
+  | "payment_options"
+  | "zones"
+  | "tax_categories"
+  | "shipping_profiles"
+  | "shipping_methods"
+  | "access_offerings"
+  | "inboxes"
+  | "agents"
+  | "access"
+  | "access_grants"
+  | "default_access_grants"
+  | "audit_logs"
+  | "message_rules"
+  | "fiscal_devices"
+  | "fiscal_receipts"
+  | "experiments"
+  | "layouts"
+  | "own_records"
+  | "standard_tenants"
+  | "network_tenants";
+
+export type IndexDefinition =
+  | { type: "collection_search" }
+  | { type: "record_lookup"; collection_id: string; field_ids: string[]; unique: boolean }
+  | {
+      type: "product_search";
+      fields: string[];
+      collection_ids: string[];
+      parent_field_ids: string[];
+      embedding?: EmbeddingConfig;
+    }
+  | {
+      type: "catalog_item_search";
+      sales_channel_id: string;
+      market_id: string;
+      tier: string;
+      language?: string;
+      fields: string[];
+      collection_ids: string[];
+      parent_field_ids: string[];
+      embedding?: EmbeddingConfig;
+    }
+  | { type: "record_search"; collection_id: string; embedding?: EmbeddingConfig }
+  | { type: "staff_record_search"; collection_id: string; embedding?: EmbeddingConfig }
+  | { type: "product_lookup"; fields: ProductLookupField[]; unique: boolean }
+  | {
+      type: "network_tenant_search";
+      approved_space_ids?: string[];
+      collection_ids?: string[];
+      required_record_ids?: string[];
+      embedding?: EmbeddingConfig;
+    }
+  | {
+      type: "booking_service_search";
+      collection_ids?: string[];
+      required_record_ids?: string[];
+      embedding?: EmbeddingConfig;
+    }
+  | {
+      type: "booking_resource_search";
+      collection_ids?: string[];
+      required_record_ids?: string[];
+      embedding?: EmbeddingConfig;
+    }
+  | {
+      type: "staff_booking_resource_search";
+      collection_ids?: string[];
+      required_record_ids?: string[];
+    }
+  | {
+      type: "network_booking_service_search";
+      approved_space_ids?: string[];
+      collection_ids?: string[];
+      required_record_ids?: string[];
+      embedding?: EmbeddingConfig;
+    }
+  | {
+      type: "network_booking_resource_search";
+      approved_space_ids?: string[];
+      collection_ids?: string[];
+      required_record_ids?: string[];
+      embedding?: EmbeddingConfig;
+    }
+  | {
+      type: "identity_search";
+      shared_with?: IdentityDirectoryShare[];
+      collection_ids?: string[];
+      required_record_ids?: string[];
+    }
+  | {
+      type: "identity_record_search";
+      identity_scope: IdentityScope;
+      identity_index_key: string;
+      record_lookup_key: string;
+    }
+  | { type: "platform_identity_search" }
+  | { type: "platform_space_search" }
+  | { type: "staff_tenant_search" }
+  | { type: "member_tenant_search" }
+  | { type: "space_identity_access_search" }
+  | { type: "member_space_grant_search" }
+  | { type: "own_membership_search" }
+  | { type: "outgoing_delivery_search" }
+  | { type: "suppression_search" }
+  | { type: "action_search" }
+  | { type: "subscription_search" }
+  | { type: "company_search" }
+  | { type: "company_location_search" }
+  | { type: "company_identity_access_search" }
+  | { type: "media_search" }
+  | { type: "product_variant_search" }
+  | { type: "digital_library_grant_search" }
+  | { type: "digital_library_asset_search" }
+  | { type: "booking_offering_search" }
+  | { type: "promotion_search" }
+  | { type: "promotion_code_search" }
+  | { type: "inventory_item_search" }
+  | { type: "inventory_level_search" }
+  | { type: "inventory_movement_search" }
+  | { type: "inventory_unit_search" }
+  | { type: "cart_search" }
+  | { type: "order_search" }
+  | { type: "staff_order_search" }
+  | { type: "order_booking_line_search" }
+  | { type: "payment_search" }
+  | { type: "fulfillment_job_search" }
+  | { type: "fulfillment_search" }
+  | { type: "rental_search" }
+  | { type: "return_search" }
+  | { type: "conversation_search" }
+  | { type: "call_search" }
+  | { type: "broadcast_search" }
+  | { type: "list"; source: ListSource };
+
+export type IndexStatusView =
+  | { type: "queued" }
+  | { type: "building"; processed: number }
+  | { type: "ready" }
+  | {
+      type: "failed";
+      cleanup_failed: boolean;
+      reason: "duplicate_values" | "invalid_item" | "resource_limit_exceeded" | "attempts_exhausted" | "internal_error";
+    }
+  | { type: "removing"; cleanup_failed: boolean };
+
+export type IndexStatus = IndexStatusView;
+
+export interface IndexView {
+  id: string;
+  space_id: string;
+  key: string;
+  definition: IndexDefinition;
+  status: IndexStatusView;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
+}
+
+export interface AvailableIndex {
+  id: string;
+  key: string;
+  definition_type: IndexDefinition["type"];
+}
+
+export type IndexTarget =
+  | "catalog_items"
+  | "products"
+  | "product_variants"
+  | "collections"
+  | "records"
+  | "media"
+  | "booking_services"
+  | "booking_resources"
+  | "booking_offerings"
+  | "spaces"
+  | "identities"
+  | "identity_records"
+  | "access"
+  | "access_grants"
+  | "access_offerings"
+  | "subscriptions"
+  | "companies"
+  | "company_locations"
+  | "company_identity_access"
+  | "carts"
+  | "orders"
+  | "order_booking_lines"
+  | "payments"
+  | "promotions"
+  | "promotion_codes"
+  | "inventory_items"
+  | "inventory_levels"
+  | "inventory_movements"
+  | "inventory_units"
+  | "fulfillment_jobs"
+  | "fulfillments"
+  | "rentals"
+  | "returns"
+  | "conversations"
+  | "calls"
+  | "broadcasts"
+  | "outgoing_deliveries"
+  | "suppressions"
+  | "actions"
+  | "digital_library_grants"
+  | "digital_library_assets"
+  | "locations"
+  | "markets"
+  | "sales_channels"
+  | "payment_options"
+  | "zones"
+  | "tax_categories"
+  | "shipping_profiles"
+  | "shipping_methods"
+  | "inboxes"
+  | "agents"
+  | "audit_logs"
+  | "message_rules"
+  | "fiscal_devices"
+  | "fiscal_receipts"
+  | "experiments"
+  | "layouts"
+  | "platform_spaces"
+  | "platform_identities"
+  | "identity_access"
+  | "default_access_grants"
+  | "standard_tenants"
+  | "network_tenants";
+
+export interface CreateIndexParams {
+  space_id: string;
+  id: string;
+  key: string;
+  definition: IndexDefinition;
+  replaces?: string;
+}
+
+export interface FindIndexesParams {
+  space_id: string;
+  status?: IndexStatusView["type"];
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface GetIndexParams {
+  space_id: string;
+  id: string;
+}
+
+export interface DeleteIndexParams {
+  space_id: string;
+  id: string;
+}
+
+export interface AvailableIndexesParams {
+  space_id: string;
+  target: IndexTarget;
+  collection_id?: string;
+}
+
+type Lower<T> = { gt: T; gte?: never } | { gte: T; gt?: never };
+type Upper<T> = { lt: T; lte?: never } | { lte: T; lt?: never };
+type Bounds<T> =
+  | (Lower<T> & (Upper<T> | { lt?: never; lte?: never }))
+  | (Upper<T> & { gt?: never; gte?: never });
+
+export type LookupRange = Bounds<number> | Bounds<string>;
+export type LookupScalar = string | number;
+
+export interface LookupQueryParams {
+  values: [...LookupScalar[], LookupScalar | LookupRange];
+  direction?: SortDirection;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface ListQueryParams {
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface CollectionQueryParams {
+  query?: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface RecordSearchParams {
+  identity_key?: string;
+  query?: string;
+  mode?: "keyword" | "semantic" | "hybrid";
+  status?: "active" | "draft" | "withdrawn" | "archived";
+  filters?: FieldQuery[];
+  sort_field?: "key" | "created_at" | "updated_at";
+  sort_direction?: SortDirection;
+  created_at_from?: EpochMilliseconds;
+  created_at_to?: EpochMilliseconds;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export type RecordQueryParams = LookupQueryParams | RecordSearchParams;
+
+export interface CollectionFindParams {
+  space_id: string;
+  index: string;
+  key?: string;
+  query?: string;
+  status?: "active" | "draft" | "archived" | "deleting";
+  sort_field?: "key" | "status" | "created_at" | "updated_at";
+  sort_direction?: SortDirection;
+  created_at_from?: EpochMilliseconds;
+  created_at_to?: EpochMilliseconds;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export type RecordFindParams = {
+  space_id: string;
+  collection_id: string;
+  index: string;
+} & RecordQueryParams;
+
+export type ClientRecordFindParams =
+  | ({ collection_id: string; index: string } & RecordSearchParams)
+  | ({ collection_id: string; index: string } & LookupQueryParams);
+
+export interface ProductSearchQueryParams {
+  query?: string;
+  mode?: "keyword" | "semantic" | "hybrid";
+  status?: "active" | "draft" | "archived" | "deleting";
+  record_query?: RecordQuery[];
+  filters?: FieldQuery[];
+  variant_filters?: FieldQuery[];
+  sort_field?: string;
+  sort_direction?: SortDirection;
+  created_at_from?: EpochMilliseconds;
+  created_at_to?: EpochMilliseconds;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export type ProductQueryParams = LookupQueryParams | ProductSearchQueryParams;
+
+export interface BookingServiceQueryParams {
+  sales_channel_id?: string;
+  market_id?: string;
+  tier?: string;
+  company_id?: string;
+  company_location_id?: string;
+  include_price?: boolean;
+  query?: string;
+  mode?: "keyword" | "semantic" | "hybrid";
+  records?: RecordQuery[];
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface BookingResourceQueryParams {
+  sales_channel_id?: string;
+  market_id?: string;
+  tier?: string;
+  company_id?: string;
+  company_location_id?: string;
+  offering_id?: string;
+  query?: string;
+  mode?: "keyword" | "semantic" | "hybrid";
+  status?: "draft" | "active" | "archived" | "deleting";
+  records?: RecordQuery[];
+  record_query?: RecordQuery[];
+  sort_field?: "key" | "status" | "created_at" | "updated_at";
+  sort_direction?: SortDirection;
+  created_at_from?: EpochMilliseconds;
+  created_at_to?: EpochMilliseconds;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface NetworkTenantQueryParams {
+  query?: string;
+  mode?: "keyword" | "semantic" | "hybrid";
+  records?: RecordQuery[];
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface IdentityQueryParams {
+  identity_scope?: IdentityScope;
+  query?: string;
+  filters?: IdentityFieldFilter[];
+  records?: RecordQuery[];
+  has_contact?: boolean;
+  has_cart?: boolean;
+  has_order?: boolean;
+  has_user_action?: boolean;
+  has_delegate?: boolean;
+  sort_field?: "id" | "email" | "created_at" | "updated_at";
+  sort_direction?: SortDirection;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export type IdentityRecordAnyPresent = "contact" | "order" | { record_id: string; field_id: string };
+
+export type IdentityRecordFieldFilter =
+  | { type: "missing"; field_id: string }
+  | { type: "present"; field_id: string }
+  | { type: "text"; field_id: string; values: string[] }
+  | { type: "identity"; field_id: string; identity_ids: string[] }
+  | {
+      type: "date";
+      field_id: string;
+      operation: "equals" | "greater_than" | "greater_than_or_equal" | "less_than" | "less_than_or_equal";
+      value: string;
+    };
+
+export interface IdentityRecordQueryParams {
+  query?: string;
+  any_present?: IdentityRecordAnyPresent[];
+  records?: RecordQuery[];
+  filters?: IdentityRecordFieldFilter[];
+  direction?: SortDirection;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface IdentityRecordRow {
+  identity: IdentityRead;
+  record: ContentRecord | null;
+}
+
+export interface StaffOrderQueryParams {
+  query?: string;
+  status?: "pending" | "confirmed" | "partially_cancelled" | "cancelled";
+  source?: string;
+  identity_id?: string;
+  market_id?: string;
+  sales_channel_id?: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface OrderQueryParams {
+  query?: string;
+  status?: "pending" | "confirmed" | "partially_cancelled" | "cancelled";
+  limit?: number;
+  cursor?: string | null;
+}
+
+export type CatalogItemQueryParams = import("./price").CatalogQueryParams;
+
+export type IdentityFindParams = {
+  space_id: string;
+  index: string;
+} & IdentityQueryParams;
+
+export type IdentityRecordsFindParams = {
+  space_id: string;
+  index: string;
+} & IdentityRecordQueryParams;
+
+export type IdentityRecordMatch = IdentityRecordRow;
+
+export type PlatformSpaceTypeFilter =
+  | "network"
+  | "isolated_network"
+  | "shared_network"
+  | "hybrid_network"
+  | "standard"
+  | "standard_test";
+
+export type PlatformSpaceStatusFilter =
+  | "active"
+  | "suspended"
+  | "archived"
+  | "wiping"
+  | "wiping_suspended"
+  | "deleting";
+
+export interface PlatformSpacesFindParams {
+  space_id: string;
+  index: string;
+  query?: string;
+  type?: PlatformSpaceTypeFilter;
+  status?: PlatformSpaceStatusFilter;
+  limit?: number;
+  cursor?: string | null;
+  sort_field?: string;
+  sort_direction?: SortDirection;
+}
+
+export interface PlatformIdentitiesFindParams {
+  space_id: string;
+  index: string;
+  query?: string;
+  limit?: number;
+  cursor?: string | null;
+  sort_field?: "id" | "email" | "created_at" | "updated_at";
+  sort_direction?: SortDirection;
+}
+
+export interface MeFindBookingsParams {
+  space_id: string;
+  index: string;
+  from?: EpochMilliseconds;
+  to?: EpochMilliseconds;
+  sort_direction?: SortDirection;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface MeFindRecordsParams {
+  space_id: string;
+  index: string;
+  collection_id?: string;
+  status?: "active" | "draft" | "withdrawn" | "archived";
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface MeFindMembershipsParams {
+  index: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface MeFindSpacesParams {
+  index: string;
+  query?: string;
+  type?: PlatformSpaceTypeFilter;
+  status?: PlatformSpaceStatusFilter;
+  limit?: number;
+  cursor?: string | null;
+  sort_field?: string;
+  sort_direction?: SortDirection;
+}

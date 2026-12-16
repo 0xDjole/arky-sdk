@@ -41,7 +41,7 @@ export interface TenantFulfillmentRouting {
 }
 
 export interface FulfillmentRouting {
-  tenant_id: string;
+  space_id: string;
   rules: RoutingRule[];
   otherwise: RoutingTarget;
   updated_at: EpochMilliseconds;
@@ -137,7 +137,7 @@ export type FulfillmentJobPlaceOfSale =
 
 export interface FulfillmentJob {
   id: string;
-  tenant_id: string;
+  space_id: string;
   type: FulfillmentJobType;
   method: FulfillmentJobMethod;
   holds: FulfillmentHold[];
@@ -198,7 +198,7 @@ export type FulfillmentSource =
 
 export interface Fulfillment {
   id: string;
-  tenant_id: string;
+  space_id: string;
   fulfillment_job_id: string;
   source: FulfillmentSource;
   lines: FulfillmentLine[];
@@ -242,18 +242,18 @@ export type FulfillmentJobCommand =
   | { type: "release_hold"; hold_id: string };
 
 export interface GetFulfillmentRoutingParams {
-  tenant_id: string;
+  space_id: string;
 }
 
 export interface UpdateFulfillmentRoutingParams {
-  tenant_id: string;
+  space_id: string;
   expected_updated_at: EpochMilliseconds;
   rules: RoutingRule[];
   otherwise: RoutingTarget;
 }
 
 export interface GetFulfillmentJobParams {
-  tenant_id: string;
+  space_id: string;
   fulfillment_job_id: string;
 }
 
@@ -263,7 +263,7 @@ export interface ActOnFulfillmentJobParams extends GetFulfillmentJobParams {
 }
 
 export interface RecordPickupCashParams {
-  tenant_id: string;
+  space_id: string;
   fulfillment_job_id: string;
   id: string;
   expected_job_updated_at: EpochMilliseconds;
@@ -280,7 +280,7 @@ export interface PickupCash {
 }
 
 export interface FindFulfillmentJobsParams {
-  tenant_id: string;
+  space_id: string;
   order_ids?: string[];
   rental_id?: string;
   tenant_location_id?: string;
@@ -295,13 +295,17 @@ export interface FindFulfillmentJobsParams {
   cursor?: string | null;
 }
 
+export interface FulfillmentJobFindParams extends FindFulfillmentJobsParams {
+  index: string;
+}
+
 export interface GetFulfillmentParams {
-  tenant_id: string;
+  space_id: string;
   fulfillment_id: string;
 }
 
 export interface FindFulfillmentsParams {
-  tenant_id: string;
+  space_id: string;
   order_ids?: string[];
   fulfillment_job_id?: string;
   rental_id?: string;
@@ -309,8 +313,12 @@ export interface FindFulfillmentsParams {
   cursor?: string | null;
 }
 
+export interface FulfillmentFindParams extends FindFulfillmentsParams {
+  index: string;
+}
+
 export interface CreateFulfillmentParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   fulfillment_job_id: string;
   lines: FulfillmentLine[];
@@ -389,7 +397,7 @@ export interface UserOrderFulfillment {
 }
 
 export interface FindUserOrderFulfillmentsParams {
-  tenant_id: string;
+  space_id: string;
   order_id: string;
   limit?: number;
   cursor?: string | null;
@@ -439,8 +447,8 @@ export interface MinimumProgress {
 }
 
 export type ClientGetMinimumProgressParams =
-  | { tenant_id: string; identity_id: string; company_id?: never; company_location_id?: never }
-  | { tenant_id: string; identity_id?: never; company_id: string; company_location_id?: never }
-  | { tenant_id: string; identity_id?: never; company_id?: never; company_location_id: string };
+  | { space_id: string; identity_id: string; company_id?: never; company_location_id?: never }
+  | { space_id: string; identity_id?: never; company_id: string; company_location_id?: never }
+  | { space_id: string; identity_id?: never; company_id?: never; company_location_id: string };
 
 export type GetMinimumProgressParams = ClientGetMinimumProgressParams;

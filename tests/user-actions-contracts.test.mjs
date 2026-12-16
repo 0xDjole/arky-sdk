@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 
-import { createAdmin, TYPED_ACTION_KEYS } from "../dist/admin.js";
-import { COMMON_ACTION_KEYS, createClient, initialize } from "../dist/client.js";
+import { COMMON_ACTION_KEYS, createArky, initialize, TYPED_ACTION_KEYS } from "../dist/index.js";
 import { apiUrl, fixedIdFactories, ids, storefrontIdentity, recordFetch, visitorStorage, visitorToken } from "./helpers/arky-fixtures.mjs";
 import { ExclusiveLockManager, MemoryStorage } from "./helpers/durable-request-fixtures.mjs";
 
@@ -27,11 +26,11 @@ afterEach(() => {
   }
 });
 
-test("Admin reads the typed action timeline with only the identity filter and its continuation", async (context) => {
+test("Admin queries the typed action timeline and identities through the unified query endpoint", async (context) => {
   const actions = [
     {
       id: "a1d5c3e7-2b94-4f60-8e1a-7c3d9b5f2a46",
-      tenant_id: ids.tenant,
+      space_id: ids.tenant,
       identity_id: ids.user,
       origin: { type: "storefront", session_id: ids.session },
       type: { type: "custom", key: "product.view", data: { path: "/products/example" } },
@@ -39,7 +38,7 @@ test("Admin reads the typed action timeline with only the identity filter and it
     },
     {
       id: "c8e2a6f4-1d37-4b95-a0c8-3e5f7d9b1c62",
-      tenant_id: ids.tenant,
+      space_id: ids.tenant,
       identity_id: ids.user,
       origin: { type: "arky" },
       type: { type: "order_placed", order_id: ids.order },
@@ -47,40 +46,40 @@ test("Admin reads the typed action timeline with only the identity filter and it
     },
     {
       id: "e4b7d1a9-3c52-4f86-b0d3-8a6c2e9f5b17",
-      tenant_id: ids.tenant,
+      space_id: ids.tenant,
       identity_id: ids.user,
       origin: { type: "arky" },
       type: { type: "subscription_switched", from_access_id: ids.access, to_access_id: ids.plan },
       occurred_at: 3,
     },
   ];
-  const calls = recordFetch(context, (call) => call.path.endsWith("/actions")
+  const calls = recordFetch(context, (call) => call.body?.index === "actions"
     ? { items: actions, cursor: null }
     : { items: [], cursor: null });
-  const admin = createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  const found = await admin.actions.find({ tenant_id: ids.tenant, identity_id: ids.user, limit: 20 });
-  await admin.identities.find({ tenant_id: ids.tenant, has_user_action: true });
+  const admin = createArky({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const found = await admin.actions.find({ space_id: ids.tenant, index: "actions", identity_id: ids.user, limit: 20 });
+  await admin.identities.find({ space_id: ids.tenant, index: "identities", has_user_action: true });
   assert.deepEqual(found, { items: actions, cursor: null });
   assert.deepEqual(found.items.map((action) => action.type.type), ["custom", "order_placed", "subscription_switched"]);
-  assert.deepEqual(calls.map((call) => [call.method, call.href]), [
-    ["GET", `${apiUrl}/v1/tenants/${ids.tenant}/actions?identity_id=${ids.user}&limit=20`],
-    ["GET", `${apiUrl}/v1/tenants/${ids.tenant}/identities?has_user_action=true`],
+  assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
+    ["POST", `/v1/tenants/${ids.tenant}/actions/query`, { index: "actions", identity_id: ids.user, limit: 20 }],
+    ["POST", `/v1/tenants/${ids.tenant}/identities/query`, { index: "identities", has_user_action: true }],
   ]);
 });
 
 test("Admin lists the tenant's action keys and reads action analytics for up to sixteen keys", async (context) => {
   const keys = { built_in: ["order_placed"], custom: ["product.view"], cursor: "next" };
   const analytics = {
-    tenant_id: ids.tenant,
+    space_id: ids.tenant,
     from: "2026-12-01",
     to: "2026-12-05",
     page_views: { total: 3, days: [{ day: "2026-12-01", value: 3 }], months: [] },
     actions: [{ key: "product.view", series: { total: 2, days: [{ day: "2026-12-02", value: 2 }], months: [] } }],
   };
   const calls = recordFetch(context, (call) => (call.path.endsWith("/actions/keys") ? keys : analytics));
-  const admin = createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  assert.deepEqual(await admin.actions.findKeys({ tenant_id: ids.tenant, limit: 50, cursor: "start" }), keys);
-  assert.deepEqual(await admin.actions.getAnalytics({ tenant_id: ids.tenant, from: "2026-12-01", to: "2026-12-05", keys: ["product.view", "order_placed"] }), analytics);
+  const admin = createArky({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  assert.deepEqual(await admin.actions.findKeys({ space_id: ids.tenant, limit: 50, cursor: "start" }), keys);
+  assert.deepEqual(await admin.actions.getAnalytics({ space_id: ids.tenant, from: "2026-12-01", to: "2026-12-05", keys: ["product.view", "order_placed"] }), analytics);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query]), [
     ["GET", `/v1/tenants/${ids.tenant}/actions/keys`, { limit: "50", cursor: "start" }],
     ["GET", `/v1/tenants/${ids.tenant}/analytics/actions`, { from: "2026-12-01", to: "2026-12-05", keys: JSON.stringify(["product.view", "order_placed"]) }],
@@ -130,8 +129,8 @@ test("initialized storefront tracks an action with the visitor session and only 
   await store.actions.track({ key: "product.view", data: { path: "/products/example" } });
   await store.actions.track({ key: "search" });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
-    ["POST", `/v1/client/tenants/${ids.tenant}/actions/track`, { id: actionId, key: "product.view", data: { path: "/products/example" } }],
-    ["POST", `/v1/client/tenants/${ids.tenant}/actions/track`, { id: actionId, key: "search" }],
+    ["POST", `/v1/tenants/${ids.tenant}/actions/track`, { id: actionId, key: "product.view", data: { path: "/products/example" } }],
+    ["POST", `/v1/tenants/${ids.tenant}/actions/track`, { id: actionId, key: "search" }],
   ]);
   for (const call of calls) {
     assert.equal(call.headers.get("authorization"), `Bearer ${visitorToken}`);
@@ -143,9 +142,9 @@ test("initialized storefront tracks an action with the visitor session and only 
 test("the client action tracker forwards no caller user or session field", async (context) => {
   browser();
   const calls = recordFetch(context, () => new Response(null, { status: 204 }));
-  const client = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  await client.actions.track({ tenant_id: ids.otherTenant, key: "share", data: { channel: "email" }, identity_id: ids.otherUser });
-  assert.equal(calls[0].path, `/v1/client/tenants/${ids.otherTenant}/actions/track`);
+  const client = createArky({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  await client.actions.track({ space_id: ids.otherTenant, key: "share", data: { channel: "email" }, identity_id: ids.otherUser });
+  assert.equal(calls[0].path, `/v1/tenants/${ids.otherTenant}/actions/track`);
   assert.deepEqual(calls[0].body, { id: actionId, key: "share", data: { channel: "email" } });
 });
 

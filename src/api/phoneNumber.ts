@@ -16,21 +16,21 @@ const collection = "phone-numbers";
 
 export const createPhoneNumberApi = (apiConfig: ApiConfig) => ({
   find(params: FindPhoneNumbersParams, options?: RequestOptions): Promise<PaginatedResponse<PhoneNumber>> {
-    const { tenant_id, ...query } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<PhoneNumber>>(tenantPath(tenant_id, collection), {
+    const { space_id, ...query } = params;
+    return apiConfig.httpClient.get<PaginatedResponse<PhoneNumber>>(tenantPath(space_id, collection), {
       ...options,
       params: query,
     });
   },
 
   get(params: GetPhoneNumberParams, options?: RequestOptions): Promise<PhoneNumber> {
-    return apiConfig.httpClient.get<PhoneNumber>(tenantRecordPath(params.tenant_id, collection, params.id), options);
+    return apiConfig.httpClient.get<PhoneNumber>(tenantRecordPath(params.space_id, collection, params.id), options);
   },
 
   create(params: CreatePhoneNumberParams, options?: RequestOptions): Promise<PhoneNumber> {
     requireId(params.id, "phone line");
     return apiConfig.httpClient.post<PhoneNumber>(
-      tenantPath(params.tenant_id, collection),
+      tenantPath(params.space_id, collection),
       { id: params.id, provider_id: params.provider_id, number: params.number },
       options,
     );
@@ -38,14 +38,14 @@ export const createPhoneNumberApi = (apiConfig: ApiConfig) => ({
 
   setUpAgain(params: SetUpPhoneNumberParams, options?: RequestOptions): Promise<PhoneNumber> {
     return apiConfig.httpClient.post<PhoneNumber>(
-      `${tenantRecordPath(params.tenant_id, collection, params.id)}/setup`,
+      `${tenantRecordPath(params.space_id, collection, params.id)}/setup`,
       { expected_updated_at: params.expected_updated_at },
       options,
     );
   },
 
   delete(params: DeletePhoneNumberParams, options?: RequestOptions): Promise<DeletedResponse> {
-    return apiConfig.httpClient.delete<DeletedResponse>(tenantRecordPath(params.tenant_id, collection, params.id), {
+    return apiConfig.httpClient.delete<DeletedResponse>(tenantRecordPath(params.space_id, collection, params.id), {
       ...options,
       params: { expected_updated_at: params.expected_updated_at },
     });

@@ -12,7 +12,7 @@ import type { CartSelectionContext, CartSelectionTransport, SelectedCart } from 
 import { CartError } from "../types/cartSelection";
 import { refusePerCallMarket } from "../utils/cartInputs";
 import { isCanonicalId, requireId } from "../utils/ids";
-import { withCartMutation } from "./cartCheckout";
+import { withCartMutation, type CartCheckoutViewer } from "./cartCheckout";
 
 type SelectionStorage = NonNullable<CartSelectionContext["storage"]>;
 
@@ -91,6 +91,7 @@ export function createCartSelection(
   context: CartSelectionContext,
   checkoutScopes: () => readonly string[],
   transport: CartSelectionTransport,
+  checkoutViewer?: () => CartCheckoutViewer,
 ) {
   function requireStorage(): SelectionStorage {
     if (!context.storage) {
@@ -321,7 +322,7 @@ export function createCartSelection(
   }
 
   async function create(
-    params: Omit<ClientCreateCartParams, "tenant_id" | "sales_channel_id">,
+    params: Omit<ClientCreateCartParams, "space_id" | "sales_channel_id">,
     options?: RequestOptions,
   ): Promise<ClientCreatedCart> {
     requireId(params.id, "cart");
@@ -330,21 +331,26 @@ export function createCartSelection(
     const identityId = requireIdentityId();
     const selected = { buyer: params.buyer };
     const key = selectionKey(identityId, selected);
-    return withCartMutation(checkoutScopes(), { type: "new_cart", slot: cartScopeKey(selected, context.market()) }, async () => {
-      const marketId = params.market_id;
-      const created = await transport.create(params, options);
-      if (!created || !created.cart || created.cart.id !== params.id) {
-        throw new CartError("answer_mismatch", "Cart creation returned a different cart");
-      }
-      assertCart(created.cart, identityId, selected);
-      assertMarket(created.cart, marketId);
-      keep(storage, key, identityId, selected, created);
-      return created;
-    });
+    return withCartMutation(
+      checkoutScopes(),
+      { type: "new_cart", slot: cartScopeKey(selected, context.market()) },
+      async () => {
+        const marketId = params.market_id;
+        const created = await transport.create(params, options);
+        if (!created || !created.cart || created.cart.id !== params.id) {
+          throw new CartError("answer_mismatch", "Cart creation returned a different cart");
+        }
+        assertCart(created.cart, identityId, selected);
+        assertMarket(created.cart, marketId);
+        keep(storage, key, identityId, selected, created);
+        return created;
+      },
+      checkoutViewer?.(),
+    );
   }
 
   async function reorder(
-    params: Omit<ClientReorderParams, "tenant_id" | "sales_channel_id">,
+    params: Omit<ClientReorderParams, "space_id" | "sales_channel_id">,
     options?: RequestOptions,
   ): Promise<ClientReorderedCart> {
     requireId(params.id, "cart");
@@ -353,18 +359,23 @@ export function createCartSelection(
     const identityId = requireIdentityId();
     const selected = { buyer: params.buyer };
     const key = selectionKey(identityId, selected);
-    return withCartMutation(checkoutScopes(), { type: "new_cart", slot: cartScopeKey(selected, context.market()) }, async () => {
-      const marketId = params.market_id;
-      const reordered = await transport.reorder(params, options);
-      const created = reordered?.cart;
-      if (!created || !created.cart || created.cart.id !== params.id) {
-        throw new CartError("answer_mismatch", "The reorder returned a different cart");
-      }
-      assertCart(created.cart, identityId, selected);
-      assertMarket(created.cart, marketId);
-      keep(storage, key, identityId, selected, created);
-      return reordered;
-    });
+    return withCartMutation(
+      checkoutScopes(),
+      { type: "new_cart", slot: cartScopeKey(selected, context.market()) },
+      async () => {
+        const marketId = params.market_id;
+        const reordered = await transport.reorder(params, options);
+        const created = reordered?.cart;
+        if (!created || !created.cart || created.cart.id !== params.id) {
+          throw new CartError("answer_mismatch", "The reorder returned a different cart");
+        }
+        assertCart(created.cart, identityId, selected);
+        assertMarket(created.cart, marketId);
+        keep(storage, key, identityId, selected, created);
+        return reordered;
+      },
+      checkoutViewer?.(),
+    );
   }
 
   function forget(params: ClientCurrentCartParams): void {

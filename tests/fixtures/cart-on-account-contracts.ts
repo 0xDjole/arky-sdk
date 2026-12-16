@@ -18,15 +18,15 @@ import type {
   SetCompanyPurchasingParams,
   ClientCheckoutCartInput,
   ArkyClient,
+  createArky,
 } from "arky-sdk";
-import type { createAdmin } from "arky-sdk/admin";
 import type * as Public from "arky-sdk/types";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Required<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
-type Admin = ReturnType<typeof createAdmin>;
+type Admin = ReturnType<typeof createArky>;
 type Cart = Admin["commerce"]["cart"];
 type Companies = Admin["companies"];
 type Location = Admin["companies"]["location"];
@@ -34,14 +34,14 @@ type Location = Admin["companies"]["location"];
 export type OnAccountContracts = [
   Assert<Equal<CheckoutCartOnAccountParams, Public.CheckoutCartOnAccountParams>>,
   Assert<Equal<SetCompanyPurchasingParams, Public.SetCompanyPurchasingParams>>,
-  Assert<Equal<keyof CheckoutCartOnAccountParams, "tenant_id" | "order_id" | "order_token" | "cart_id" | "expected_updated_at" | "presentation_digest" | "language" | "contact_email" | "contact_phone" | "contact_name" | "payment_option_id" | "terms" | "reason" | "cashier_name" | "confirmation">>,
+  Assert<Equal<keyof CheckoutCartOnAccountParams, "space_id" | "order_id" | "order_token" | "cart_id" | "expected_updated_at" | "presentation_digest" | "language" | "contact_email" | "contact_phone" | "contact_name" | "payment_option_id" | "terms" | "reason" | "cashier_name" | "confirmation">>,
   Assert<Equal<Required<CheckoutCartOnAccountParams, "confirmation">, false>>,
   Assert<Equal<CheckoutCartOnAccountParams["confirmation"], CartConfirmationProof | null | undefined>>,
   Assert<Equal<Required<CheckoutCartParams, "confirmation">, false>>,
   Assert<Equal<CheckoutCartParams["confirmation"], CartConfirmationProof | null | undefined>>,
   Assert<Equal<Required<CheckoutCartOnAccountParams, "contact_name">, false>>,
   Assert<Equal<CheckoutCartOnAccountParams["contact_name"], { type: "none" } | { type: "name"; first_name: string; last_name: string } | undefined>>,
-  Assert<Equal<CheckoutCartOnAccountInput, Omit<CheckoutCartOnAccountParams, "tenant_id">>>,
+  Assert<Equal<CheckoutCartOnAccountInput, Omit<CheckoutCartOnAccountParams, "space_id">>>,
   Assert<Required<CheckoutCartOnAccountParams, "reason">>,
   Assert<Required<CheckoutCartOnAccountParams, "language">>,
   Assert<Required<CheckoutCartOnAccountParams, "order_id">>,
@@ -52,11 +52,10 @@ export type OnAccountContracts = [
   Assert<Equal<Parameters<Cart["checkoutOnAccount"]>[0], CheckoutCartOnAccountParams>>,
   Assert<Equal<Awaited<ReturnType<Cart["checkoutOnAccount"]>>, CheckoutAcceptance>>,
   Assert<Missing<Cart, "retainOnAccountCheckout">>,
-  Assert<Missing<Cart, "recoverCheckout">>,
-  Assert<Missing<ArkyClient["commerce"]["cart"], "checkoutOnAccount">>,
+  Assert<Equal<Parameters<ArkyClient["commerce"]["cart"]["checkoutOnAccount"]>[0], CheckoutCartOnAccountParams>>,
   Assert<Equal<Required<ClientCheckoutCartInput, "language">, false>>,
   Assert<Extract<CheckoutPaymentChoice, { type: "on_account" }> extends { payment_option_id: string } ? true : false>,
-  Assert<Equal<keyof SetCompanyPurchasingParams, "tenant_id" | "id" | "expected_updated_at" | "purchasing">>,
+  Assert<Equal<keyof SetCompanyPurchasingParams, "space_id" | "id" | "expected_updated_at" | "purchasing">>,
   Assert<Required<SetCompanyPurchasingParams, "expected_updated_at">>,
   Assert<Equal<SetCompanyPurchasingParams["expected_updated_at"], EpochMilliseconds>>,
   Assert<Equal<SetCompanyPurchasingParams["purchasing"], CompanyPurchasingPolicyInput>>,

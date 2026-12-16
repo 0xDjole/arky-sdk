@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { initialize, SubscriptionJoinError } from "../dist/client.js";
+import { initialize, SubscriptionJoinError } from "../dist/index.js";
 import { ExclusiveLockManager, MemoryStorage } from "./helpers/durable-request-fixtures.mjs";
 import {
   apiUrl,
@@ -40,7 +40,7 @@ function freeAccessOffering(overrides = {}) {
   const { prices, ...rest } = overrides;
   return {
     id: ids.accessOffering,
-    tenant_id: ids.tenant,
+    space_id: ids.tenant,
     key: "newsletter",
     fields: [],
     ownership: "exclusive",
@@ -81,8 +81,8 @@ function accessPrice(overrides = {}, amount = 0) {
   };
 }
 
-const clientBase = `/v1/client/tenants/${ids.tenant}`;
-const groupPath = `${clientBase}/access-offerings/${ids.accessOffering}`;
+const clientBase = `/v1/tenants/${ids.tenant}`;
+const groupPath = `${clientBase}/access-offerings/catalog/${ids.accessOffering}`;
 
 function client(sessionStorage, createId = idSequence(factoryId(1), factoryId(2), ids.order)) {
   return initialize(storefrontIdentity, { ...idFactories, createId, createOrderToken: () => orderToken, apiUrl, locale: "en", market: "bih", sessionStorage });
@@ -285,7 +285,7 @@ const phone = { type: "phone", number: "+38761222333", language: "bs", since: 1_
 function signedInWith(signedIn, channels) {
   return new SessionStorage(
     JSON.stringify({
-      version: 9,
+      version: 10,
       session: { type: "signed_in", token: authToken(ids.user, ids.session), signed_in_with: signedIn, identity: userRecord(ids.user, { channels }) },
     }),
   );
@@ -319,7 +319,7 @@ test("newsletter.requestCode skips the code for a phone sign-in's own verified e
   const api = client(signedInWith({ type: "phone", number: phone.number }, [phone, emailChannel("reader@example.test", "bs")]));
   assert.deepEqual(await api.newsletter.requestCode({ contact: { email: " Reader@Example.test ", language: "en" } }), { type: "verified" });
   assert.equal(calls.length, 0);
-  assert.deepEqual(api.client.session.signed_in_with, { type: "phone", number: phone.number });
+  assert.deepEqual(api.session.get().signed_in_with, { type: "phone", number: phone.number });
 });
 
 test("newsletter.join verifies the code, checks the address and joins in the caller's language, not the verified channel's", async (context) => {
@@ -345,7 +345,7 @@ test("newsletter.join verifies the code, checks the address and joins in the cal
   await assert.rejects(api.newsletter.join({ email: "other@example.test", code: "123456", offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), (error) => error instanceof SubscriptionJoinError && error.code === "email_mismatch");
   assert.equal(joined, false);
   assert.deepEqual(await api.newsletter.join({ email: verifiedEmail, code: "123456", offering_id: ids.accessOffering, access_id: ids.access, language: "bs" }), { type: "joined", order_id: ids.order });
-  assert.deepEqual(api.client.session.signed_in_with, { type: "email", email: verifiedEmail });
+  assert.deepEqual(api.session.get().signed_in_with, { type: "email", email: verifiedEmail });
   const accept = calls.find((call) => call.path === `${clientBase}/carts/accept`);
   assert.deepEqual(accept.body.contact_email, { email: verifiedEmail, language: "bs" });
 });

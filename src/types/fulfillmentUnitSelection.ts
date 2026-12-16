@@ -8,7 +8,7 @@ export interface FulfillmentUnitSelection {
 }
 
 export interface GetFulfillmentUnitSlotsParams {
-  tenant_id: string;
+  space_id: string;
   fulfillment_job_id: string;
   expected_updated_at: EpochMilliseconds;
   lines: FulfillmentUnitSelection[];

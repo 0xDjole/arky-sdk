@@ -1,6 +1,6 @@
 import type { MessageCollections, MessageKeys } from "./notification";
 import type { Order, OrderBookingLineItem, OrderProductLineItem, OrderRentalLineItem, OrderSubscriptionLineItem } from "./order";
-import type { ClientSeller } from "./client";
+import type { SetupSeller } from "./client";
 
 export type WebhookOrderLineItem =
   | ({ type: "product" } & Omit<OrderProductLineItem, "product_id">)
@@ -166,7 +166,7 @@ export interface TenantUpdated {
   key: string;
   timezone: string;
   languages: string[];
-  seller: ClientSeller;
+  seller: SetupSeller | null;
   changed: TenantField[];
 }
 

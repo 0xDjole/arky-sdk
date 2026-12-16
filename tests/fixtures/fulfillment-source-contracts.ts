@@ -35,7 +35,7 @@ export type FulfillmentSourceContract = [
   Assert<Equal<keyof RentalIssueReplacement, "predecessor_inventory_unit_id" | "predecessor_fulfillment_job_line_id" | "predecessor_fulfillment_unit_index" | "overlap_authorized">>,
   Assert<Equal<RentalIssueReplacement, PublicReplacement>>,
   Assert<Equal<FulfillmentCommand["type"], "ready" | "fulfill" | "cancel">>,
-  Assert<Equal<keyof ActOnFulfillmentParams, "tenant_id" | "fulfillment_id" | "expected_updated_at" | "command" | "fiscal_device_id" | "cashier_name">>,
+  Assert<Equal<keyof ActOnFulfillmentParams, "space_id" | "fulfillment_id" | "expected_updated_at" | "command" | "fiscal_device_id" | "cashier_name">>,
   Assert<RequiredField<ActOnFulfillmentParams, "fiscal_device_id">>,
   Assert<Equal<ActOnFulfillmentParams["command"], FulfillmentCommand>>,
   Assert<RequiredField<ActOnFulfillmentParams, "command">>,

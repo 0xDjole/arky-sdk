@@ -37,12 +37,17 @@ test("the walkthrough examples cover every storefront flow and compile against t
 });
 
 const readmeNames = `
-import type { AdminClient, ArkyStore, PostalAddress } from "arky-sdk";
+import type { ArkyClient, ArkyStore, PostalAddress } from "arky-sdk";
 
 declare global {
-  const arky: ArkyStore;
-  const admin: AdminClient;
+  const store: ArkyStore;
+  const arky: ArkyClient;
   const process: { env: Record<string, string | undefined> };
+  const spaceId: string;
+  const indexId: string;
+  const salesChannelId: string;
+  const marketId: string;
+  const categoryCollectionId: string;
   const tenant_location_id: string;
   const collection_id: string;
   const variant_id: string;
@@ -56,10 +61,10 @@ export {};
 
 test("every TypeScript block in the README compiles against the built SDK", () => {
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
-  const blocks = [...readme.matchAll(/```typescript\n([\s\S]*?)```/g)].map((match) => match[1]);
-  assert.ok(blocks.length >= 15, `the README has ${blocks.length} TypeScript blocks`);
+  const blocks = [...readme.matchAll(/```(?:typescript|tsx)\n([\s\S]*?)```/g)].map((match) => match[1]);
+  assert.ok(blocks.length >= 5, `the README has ${blocks.length} TypeScript blocks`);
   const directory = fileURLToPath(new URL("./", import.meta.url));
-  const files = new Map(blocks.map((block, index) => [`${directory}readme-block-${index + 1}.ts`, `${block}\nexport {};\n`]));
+  const files = new Map(blocks.map((block, index) => [`${directory}readme-block-${index + 1}.tsx`, `${block}\nexport {};\n`]));
   files.set(`${directory}readme-names.d.ts`, readmeNames);
   const host = ts.createCompilerHost(compilerOptions);
   const fileExists = host.fileExists.bind(host);
@@ -71,6 +76,6 @@ test("every TypeScript block in the README compiles against the built SDK", () =
     files.has(name)
       ? ts.createSourceFile(name, files.get(name), languageVersion, true)
       : getSourceFile(name, languageVersion, onError, shouldCreate);
-  const program = ts.createProgram({ rootNames: [...files.keys()], options: compilerOptions, host });
+  const program = ts.createProgram({ rootNames: [...files.keys()], options: { ...compilerOptions, jsx: ts.JsxEmit.ReactJSX }, host });
   assert.deepEqual(messages(program), []);
 });

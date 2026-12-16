@@ -27,14 +27,15 @@ import type {
   ProductFulfillment,
   ProductVariantMeasure,
   GrantUnit,
+  createArky,
 } from "arky-sdk";
 import type { GetClientProductVariantParams as PublicGet } from "arky-sdk/types";
-import type { createClient } from "arky-sdk/client";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
-type Client = ReturnType<typeof createClient>;
+type Arky = ReturnType<typeof createArky>;
+type Catalog = Arky["commerce"]["catalog"];
 
 export type ClientVariantContracts = [
   Assert<Missing<Product, "options">>,
@@ -58,25 +59,24 @@ export type ClientVariantContracts = [
   Assert<Missing<ClientProductVariant, "package_item_id">>,
   Assert<Equal<ClientProductVariant["price"], ClientPrice | null>>,
   Assert<Missing<ClientProduct, "purchase_allowed" | "variants">>,
-  Assert<Equal<keyof Client["commerce"]["productVariant"], "find" | "findByIds" | "getById" | "get">>,
-  Assert<Equal<Parameters<Client["commerce"]["productVariant"]["find"]>[0], FindClientProductVariantsParams>>,
-  Assert<Equal<Awaited<ReturnType<Client["commerce"]["productVariant"]["find"]>>, PaginatedResponse<ClientProductVariant>>>,
-  Assert<Equal<Parameters<Client["commerce"]["productVariant"]["findByIds"]>[0], FindClientProductVariantsByIdsParams>>,
-  Assert<Equal<Awaited<ReturnType<Client["commerce"]["productVariant"]["findByIds"]>>, PaginatedResponse<ClientProductVariant>>>,
-  Assert<Equal<Parameters<Client["commerce"]["productVariant"]["getById"]>[0], GetClientProductVariantByIdParams>>,
-  Assert<Equal<Awaited<ReturnType<Client["commerce"]["productVariant"]["getById"]>>, ClientProductVariant>>,
-  Assert<Equal<Parameters<Client["commerce"]["bookingService"]["findByIds"]>[0], FindClientBookingServicesByIdsParams>>,
-  Assert<Equal<Awaited<ReturnType<Client["commerce"]["bookingService"]["findByIds"]>>, PaginatedResponse<ClientBookingService>>>,
-  Assert<Equal<Parameters<Client["commerce"]["bookingOffering"]["find"]>[0], FindClientBookingOfferingsParams>>,
-  Assert<Equal<Awaited<ReturnType<Client["commerce"]["bookingOffering"]["find"]>>, PaginatedResponse<ClientBookingOffering>>>,
-  Assert<Missing<Client["commerce"]["product"], "find">>,
-  Assert<Equal<Awaited<ReturnType<Client["commerce"]["productVariant"]["get"]>>, ClientProductVariant>>,
-  Assert<Equal<Parameters<Client["commerce"]["product"]["get"]>[0], GetClientProductParams>>,
+  Assert<Equal<Parameters<Catalog["findProductVariants"]>[0], FindClientProductVariantsParams>>,
+  Assert<Equal<Awaited<ReturnType<Catalog["findProductVariants"]>>, PaginatedResponse<ClientProductVariant>>>,
+  Assert<Equal<Parameters<Catalog["findProductVariantsByIds"]>[0], FindClientProductVariantsByIdsParams>>,
+  Assert<Equal<Awaited<ReturnType<Catalog["findProductVariantsByIds"]>>, PaginatedResponse<ClientProductVariant>>>,
+  Assert<Equal<Parameters<Catalog["getProductVariantById"]>[0], GetClientProductVariantByIdParams>>,
+  Assert<Equal<Awaited<ReturnType<Catalog["getProductVariantById"]>>, ClientProductVariant>>,
+  Assert<Equal<Parameters<Catalog["findBookingServicesByIds"]>[0], FindClientBookingServicesByIdsParams>>,
+  Assert<Equal<Awaited<ReturnType<Catalog["findBookingServicesByIds"]>>, PaginatedResponse<ClientBookingService>>>,
+  Assert<Equal<Parameters<Catalog["findBookingServiceOfferings"]>[0], FindClientBookingOfferingsParams>>,
+  Assert<Equal<Awaited<ReturnType<Catalog["findBookingServiceOfferings"]>>, PaginatedResponse<ClientBookingOffering>>>,
+  Assert<Missing<Arky["commerce"]["product"], "query">>,
+  Assert<Equal<Awaited<ReturnType<Catalog["getProductVariant"]>>, ClientProductVariant>>,
+  Assert<Equal<Parameters<Catalog["getProduct"]>[0], GetClientProductParams>>,
   Assert<Equal<Exclude<keyof Extract<GetClientProductParams, { id: string }>, keyof CatalogContext>, "id">>,
   Assert<Equal<Exclude<keyof Extract<GetClientProductParams, { slug: string }>, keyof CatalogContext>, "slug">>,
   Assert<Missing<Extract<GetClientProductParams, { id: string }>, "include_price">>,
-  Assert<Missing<Client["commerce"]["product"], "getInventory">>,
-  Assert<Missing<Client["commerce"], "digital" | "digitalProduct">>,
+  Assert<Missing<Arky["commerce"]["product"], "getInventory">>,
+  Assert<Missing<Arky["commerce"], "digital" | "digitalProduct">>,
   Assert<Missing<ProductVariant, "measure">>,
   Assert<Missing<ClientProductVariant, "measure">>,
   Assert<Missing<CreateProductVariantParams, "measure">>,
@@ -84,10 +84,10 @@ export type ClientVariantContracts = [
   Assert<Equal<Extract<ProductFulfillment, { type: "physical" }>["measure"], ProductVariantMeasure>>,
   Assert<Equal<Extract<ProductVariantMeasure, { type: "counts" }>, { type: "counts"; amount: number; unit: GrantUnit }>>,
   Assert<Missing<Extract<ProductFulfillment, { type: "digital" }>, "measure">>,
-  Assert<Equal<Parameters<Client["commerce"]["product"]["findByIds"]>[0], FindClientProductsByIdsParams>>,
-  Assert<Equal<Awaited<ReturnType<Client["commerce"]["product"]["findByIds"]>>, PaginatedResponse<ClientProduct>>>,
+  Assert<Equal<Parameters<Catalog["findProductsByIds"]>[0], FindClientProductsByIdsParams>>,
+  Assert<Equal<Awaited<ReturnType<Catalog["findProductsByIds"]>>, PaginatedResponse<ClientProduct>>>,
   Assert<Equal<FindClientProductsByIdsParams["ids"], string[]>>,
   Assert<Equal<FindProductVariantsParams["ids"], string[] | undefined>>,
-  Assert<Equal<{ tenant_id: string; ids: string[]; product_id: string } extends FindProductVariantsParams ? true : false, false>>,
-  Assert<Equal<{ tenant_id: string; ids: string[]; limit: number } extends FindProductVariantsParams ? true : false, false>>,
+  Assert<Equal<{ space_id: string; ids: string[]; product_id: string } extends FindProductVariantsParams ? true : false, false>>,
+  Assert<Equal<{ space_id: string; ids: string[]; limit: number } extends FindProductVariantsParams ? true : false, false>>,
 ];

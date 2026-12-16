@@ -1,139 +1,199 @@
-import { QueryClient, useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { QueryClient, useInfiniteQuery, useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import type {
-  Identity,
   AdminRequestOptions,
-  CartQuote,
+  ArkyClient,
+  ArkyStore,
+  AvailableIndex,
+  CatalogItem,
+  ClientCartQuote,
+  CreateIndexParams,
   IdentityRead,
+  IndexView,
+  OrderDetail,
   OwnIdentity,
-  IdentitySearchSnapshot,
   PaginatedResponse,
   RequestOptions,
-  Tenant,
-  ClientOrder,
-  ClientSetup,
+  Space,
+  SpaceSetup,
 } from "arky-sdk";
-import type { AdminClient } from "arky-sdk/admin";
-import type { ArkyClient } from "arky-sdk/client";
-import { ARKY_METHOD_TYPES, ARKY_METHODS_WITHOUT_PARAMS, createArkyReact } from "arky-sdk/react";
+import {
+  ARKY_METHOD_TYPES,
+  ARKY_METHODS_WITHOUT_PARAMS,
+  ARKY_NON_INFINITE_FINDS,
+  createArkyReact,
+  useLive,
+} from "arky-sdk/react";
 import type { ArkyHooks, ArkyKeyRequest, ArkyMethodType, ArkyParams, ArkyProviderProps } from "arky-sdk/react";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type Variables<F extends (...args: never[]) => unknown> = Parameters<F>[0];
+type ArkyAtomLike = {
+  get(): unknown;
+  subscribe: (...args: never[]) => unknown;
+  listen: (...args: never[]) => unknown;
+  lc: number;
+};
+type ArkyMethod = (...args: never[]) => unknown;
 type MethodPaths<Group, Prefix extends string = ""> = {
-  [Name in keyof Group & string]: Group[Name] extends (...args: never[]) => unknown
+  [Name in keyof Group & string]: Group[Name] extends ArkyMethod
     ? `${Prefix}${Name}`
-    : [Group[Name]] extends [object]
-      ? MethodPaths<Group[Name], `${Prefix}${Name}.`>
-      : never;
+    : Group[Name] extends ArkyAtomLike
+      ? never
+      : Name extends "arky" | "live"
+        ? never
+        : [Group[Name]] extends [object]
+          ? MethodPaths<Group[Name], `${Prefix}${Name}.`>
+          : never;
 }[keyof Group & string];
 type PathsWithoutParams<Group, Prefix extends string = ""> = {
-  [Name in keyof Group & string]: Group[Name] extends (...args: never[]) => unknown
+  [Name in keyof Group & string]: Group[Name] extends ArkyMethod
     ? [ArkyParams<Group[Name]>] extends [undefined]
       ? `${Prefix}${Name}`
       : never
-    : [Group[Name]] extends [object]
-      ? PathsWithoutParams<Group[Name], `${Prefix}${Name}.`>
-      : never;
+    : Group[Name] extends ArkyAtomLike
+      ? never
+      : Name extends "arky" | "live"
+        ? never
+        : [Group[Name]] extends [object]
+          ? PathsWithoutParams<Group[Name], `${Prefix}${Name}.`>
+          : never;
 }[keyof Group & string];
 type ListedWithoutParams = (typeof ARKY_METHODS_WITHOUT_PARAMS)[number];
 type QueryRequest<F extends (...args: never[]) => unknown> = NonNullable<Parameters<F>[1]>["request"];
 type MutationRequest<F extends (...args: never[]) => unknown> = NonNullable<Parameters<F>[0]>["request"];
 
-export const adminHooks = createArkyReact<AdminClient>();
-export const storefrontHooks = createArkyReact<ArkyClient>();
+export const arkyHooks = createArkyReact<ArkyClient>();
+export const storeHooks = createArkyReact<ArkyStore>();
 
-declare const arky: ArkyHooks<AdminClient>;
-declare const shop: ArkyHooks<ArkyClient>;
-const tenant_id = "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19";
+declare const arky: ArkyHooks<ArkyClient>;
+declare const store: ArkyHooks<ArkyStore>;
+const space_id = "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19";
 const id = "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58";
 const order_token = `arky_ot_${"F".repeat(42)}A`;
 
 export function useHookContracts() {
-  const users = useQuery(arky.identities.find.query({ tenant_id }));
-  const count = useQuery(arky.identities.find.query({ tenant_id }, { select: (page) => page.items.length, staleTime: 1_000 }));
-  const user = useSuspenseQuery(arky.identities.get.query({ tenant_id, id }));
-  const me = useQuery(arky.me.getMe.query());
-  const tenants = useQuery(arky.tenant.find.query());
-  const quote = useQuery(arky.commerce.cart.quote.query({ tenant_id, id, language: "en" }));
-  const setup = useQuery(shop.getSetup.query({ tenant_id }));
-  const shopper = useQuery(shop.identity.getMe.query());
-  const order = useQuery(shop.commerce.order.get.query({ tenant_id, id }, { request: { order_token } }));
-  const countries = useQuery(shop.tenant.country.find.query(undefined, { request: { locale: "bs" } }));
-  const save = useMutation(arky.identities.update.mutation({
-    invalidates: [arky.commerce.order.key(), arky.identities.get.key({ tenant_id, id })],
-    onSuccess: (data, variables) => [data.id, variables.tenant_id],
-    request: { headers: { "x-request-label": "save" } },
-  }));
-  const resume = useMutation(shop.commerce.order.resumePayment.mutation({ request: { order_token } }));
-  const logout = useMutation(arky.logout.mutation());
-  const anonymous = useMutation(shop.identity.openAnonymous.mutation());
+  const user = useSuspenseQuery(arky.identities.get.options({ space_id, id }));
+  const me = useQuery(arky.me.getMe.options());
+  const availableIndexes = useQuery(arky.index.available.options({ space_id, target: "catalog_items" }));
+  const catalogSearch = store.commerce.catalog.find.useQuery({
+    index: "storefront-eu",
+    mode: "hybrid",
+    query: "silk",
+  });
+  const catalogPages = store.commerce.catalog.find.useInfiniteLive({
+    index: "storefront-eu",
+    mode: "hybrid",
+    query: "silk",
+  });
+  const meSpaces = useQuery(arky.me.findSpaces.options({ index: "my-spaces", limit: 10 }));
+  const saveIndex = arky.index.create.useMutation();
+  const indexes = useQuery(arky.index.find.options({ space_id, status: "ready" }));
+  const indexPages = useInfiniteQuery(arky.index.find.infiniteOptions({ space_id, status: "ready" }));
+  const quote = useQuery(arky.commerce.cart.quote.options({ space_id, id, language: "en" }));
+  const setup = useQuery(arky.space.setup.options({ space_id }));
+  const shopper = useQuery(store.me.getMe.options());
+  const order = store.commerce.order.get.useLive({ id }, { request: { order_token } });
+  const countries = useQuery(store.space.country.find.options(undefined, { request: { locale: "bs" } }));
+  const save = useMutation(
+    arky.identities.update.options({
+      invalidates: [arky.commerce.order.key(), arky.identities.get.key({ space_id, id })],
+      onSuccess: (data, variables) => [data.id, variables.space_id],
+      request: { headers: { "x-request-label": "save" } },
+    }),
+  );
+  const resume = useMutation(store.commerce.order.resumePayment.options({ request: { order_token } }));
+  const logout = useMutation(arky.logout.options());
+  const anonymous = useMutation(arky.auth.openAnonymous.options());
   logout.mutate();
-  anonymous.mutate({ tenant_id, action: { type: "checkout" } });
+  anonymous.mutate({ space_id, action: { type: "checkout" } });
   const queryClient = new QueryClient();
-  queryClient.setQueryData(arky.identities.get.key({ tenant_id, id }), (old) => old);
-  const cached = queryClient.getQueryData(arky.identities.get.key({ tenant_id, id }));
-  const orderKey = shop.commerce.order.get.key({ tenant_id, id }, { order_token });
-  return { users, count, user, me, tenants, quote, setup, shopper, order, countries, save, resume, logout, anonymous, cached, orderKey };
+  queryClient.setQueryData(arky.identities.get.key({ space_id, id }), (old) => old);
+  const cached = queryClient.getQueryData(arky.identities.get.key({ space_id, id }));
+  const orderKey = store.commerce.order.get.key({ id }, { order_token });
+  useLive(space_id, [{ type: "indexes" }], [arky.index.find.key({ space_id })], true);
+  return {
+    user,
+    me,
+    availableIndexes,
+    catalogSearch,
+    catalogPages,
+    meSpaces,
+    saveIndex,
+    indexes,
+    indexPages,
+    quote,
+    setup,
+    shopper,
+    order,
+    countries,
+    save,
+    resume,
+    logout,
+    anonymous,
+    cached,
+    orderKey,
+  };
 }
 
 type Used = ReturnType<typeof useHookContracts>;
 
 export type ReactHookContracts = [
-  Assert<Equal<keyof typeof adminHooks, "ArkyProvider" | "useArky">>,
-  Assert<Equal<Parameters<typeof adminHooks.ArkyProvider>[0], ArkyProviderProps<AdminClient>>>,
-  Assert<Equal<ReturnType<typeof adminHooks.useArky>, ArkyHooks<AdminClient>>>,
-  Assert<Equal<ReturnType<typeof storefrontHooks.useArky>, ArkyHooks<ArkyClient>>>,
-  Assert<Equal<ArkyProviderProps<AdminClient>["queryClient"], QueryClient>>,
+  Assert<Equal<keyof typeof arkyHooks, "ArkyProvider" | "useArky">>,
+  Assert<Equal<Parameters<typeof arkyHooks.ArkyProvider>[0], ArkyProviderProps<ArkyClient>>>,
+  Assert<Equal<ReturnType<typeof arkyHooks.useArky>, ArkyHooks<ArkyClient>>>,
+  Assert<Equal<ReturnType<typeof storeHooks.useArky>, ArkyHooks<ArkyStore>>>,
+  Assert<Equal<ArkyProviderProps<ArkyClient>["queryClient"], QueryClient>>,
   Assert<Equal<(typeof ARKY_METHOD_TYPES)[keyof typeof ARKY_METHOD_TYPES], ArkyMethodType>>,
   Assert<Equal<ArkyMethodType, "read" | "write">>,
-  Assert<Equal<PathsWithoutParams<AdminClient>, Extract<ListedWithoutParams, MethodPaths<AdminClient>>>>,
-  Assert<Equal<PathsWithoutParams<ArkyClient>, Extract<ListedWithoutParams, MethodPaths<ArkyClient>>>>,
-  Assert<Equal<ListedWithoutParams, PathsWithoutParams<AdminClient> | PathsWithoutParams<ArkyClient>>>,
-  Assert<Equal<Used["users"]["data"], PaginatedResponse<IdentitySearchSnapshot> | undefined>>,
-  Assert<Equal<Used["count"]["data"], number | undefined>>,
+  Assert<Equal<PathsWithoutParams<ArkyClient>, Exclude<Extract<ListedWithoutParams, MethodPaths<ArkyClient>>, "space.listing">>>,
+  Assert<Equal<PathsWithoutParams<ArkyStore>, Extract<ListedWithoutParams, MethodPaths<ArkyStore>>>>,
+  Assert<Equal<ListedWithoutParams, PathsWithoutParams<ArkyClient> | PathsWithoutParams<ArkyStore>>>,
   Assert<Equal<Used["user"]["data"], IdentityRead>>,
-  Assert<Equal<Used["me"]["data"], OwnIdentity | undefined>>,
-  Assert<Equal<Used["tenants"]["data"], PaginatedResponse<Tenant> | undefined>>,
-  Assert<Equal<Used["quote"]["data"], CartQuote | undefined>>,
-  Assert<Equal<Used["setup"]["data"], ClientSetup | undefined>>,
+  Assert<Equal<Used["me"]["data"], OwnIdentity | null | undefined>>,
+  Assert<Equal<Used["indexes"]["data"], PaginatedResponse<IndexView> | undefined>>,
+  Assert<Equal<Used["quote"]["data"], ClientCartQuote | undefined>>,
+  Assert<Equal<Used["setup"]["data"], SpaceSetup | undefined>>,
   Assert<Equal<Used["shopper"]["data"], OwnIdentity | null | undefined>>,
-  Assert<Equal<Used["order"]["data"], ClientOrder | undefined>>,
+  Assert<Equal<Used["order"]["data"], OrderDetail | undefined>>,
   Assert<Equal<Used["cached"], IdentityRead | undefined>>,
-  Assert<Equal<Variables<Used["save"]["mutate"]>, Parameters<AdminClient["identities"]["update"]>[0]>>,
+  Assert<Equal<Variables<Used["save"]["mutate"]>, Parameters<ArkyClient["identities"]["update"]>[0]>>,
   Assert<Equal<Awaited<ReturnType<Used["save"]["mutateAsync"]>>, IdentityRead>>,
-  Assert<Equal<NonNullable<QueryRequest<typeof shop.commerce.order.get.query>>, Omit<RequestOptions, "signal">>>,
-  Assert<Missing<NonNullable<QueryRequest<typeof shop.commerce.order.get.query>>, "signal">>,
-  Assert<Equal<NonNullable<QueryRequest<typeof arky.me.getMe.query>>, Omit<AdminRequestOptions, "signal">>>,
-  Assert<Equal<NonNullable<QueryRequest<typeof arky.identities.find.query>>, Omit<AdminRequestOptions, "signal">>>,
-  Assert<Missing<NonNullable<QueryRequest<typeof arky.identities.find.query>>, "locale" | "market" | "order_token">>,
-  Assert<Missing<NonNullable<MutationRequest<typeof arky.identities.update.mutation>>, "locale" | "market" | "order_token">>,
-  Assert<Equal<NonNullable<QueryRequest<typeof shop.tenant.country.find.query>>, Omit<RequestOptions, "signal">>>,
+  Assert<Equal<NonNullable<QueryRequest<typeof store.commerce.order.get.options>>, Omit<RequestOptions, "signal">>>,
+  Assert<Missing<NonNullable<QueryRequest<typeof store.commerce.order.get.options>>, "signal">>,
+  Assert<Equal<NonNullable<QueryRequest<typeof arky.me.getMe.options>>, Omit<AdminRequestOptions, "signal">>>,
+  Assert<Equal<NonNullable<MutationRequest<typeof arky.identities.update.options>>, AdminRequestOptions>>,
+  Assert<Equal<NonNullable<QueryRequest<typeof store.space.country.find.options>>, Omit<RequestOptions, "signal">>>,
   Assert<Equal<Extract<ReturnType<typeof arky.identities.get.key>, { length: 5 }>, never>>,
-  Assert<Equal<QueryRequest<typeof shop.commerce.cart.pendingCheckout.query>, undefined>>,
-  Assert<Equal<NonNullable<MutationRequest<typeof arky.identities.update.mutation>>, AdminRequestOptions>>,
-  Assert<Equal<NonNullable<MutationRequest<typeof arky.me.delete.mutation>>, AdminRequestOptions>>,
-  Assert<Equal<NonNullable<MutationRequest<typeof shop.commerce.order.resumePayment.mutation>>, RequestOptions>>,
-  Assert<Equal<MutationRequest<typeof arky.logout.mutation>, undefined>>,
-  Assert<Equal<NonNullable<MutationRequest<typeof shop.identity.openAnonymous.mutation>>, RequestOptions>>,
+  Assert<Equal<NonNullable<MutationRequest<typeof arky.me.deleteMe.options>>, AdminRequestOptions>>,
+  Assert<Equal<NonNullable<MutationRequest<typeof store.commerce.order.resumePayment.options>>, RequestOptions>>,
+  Assert<Equal<MutationRequest<typeof arky.logout.options>, undefined>>,
+  Assert<Equal<NonNullable<MutationRequest<typeof arky.auth.openAnonymous.options>>, AdminRequestOptions>>,
   Assert<Equal<Extract<Used["orderKey"], { length: 6 }>[5], ArkyKeyRequest>>,
-  Assert<Equal<Used["orderKey"][4], Parameters<ArkyClient["commerce"]["order"]["get"]>[0]>>,
-  Assert<Equal<ArkyKeyRequest, { order_token?: string; locale?: string; market?: string; act_as?: string }>>,
+  Assert<Equal<Used["orderKey"][4], Parameters<ArkyStore["commerce"]["order"]["get"]>[0]>>,
+  Assert<Equal<ArkyKeyRequest, { scope?: string; order_token?: string; locale?: string; market?: string; act_as?: string }>>,
   Assert<Equal<ReturnType<typeof arky.key>, readonly ["arky"]>>,
   Assert<Equal<ReturnType<typeof arky.identities.key>, readonly ["arky", "identities"]>>,
   Assert<Equal<ReturnType<typeof arky.companies.location.key>, readonly ["arky", "companies", "location"]>>,
-  Assert<Equal<ReturnType<typeof arky.identities.find.query>["queryKey"][3], Parameters<AdminClient["identities"]["find"]>[0]>>,
-  Assert<Equal<Parameters<typeof arky.me.getMe.query>[0], undefined>>,
-  Assert<Equal<Parameters<typeof arky.tenant.find.query>[0], Parameters<AdminClient["tenant"]["find"]>[0]>>,
-  Assert<Missing<typeof arky, "session" | "isAuthenticated" | "sessionStorageUnavailable">>,
-  Assert<Missing<typeof shop, "session" | "hasSession" | "isAuthenticated" | "sessionStorageUnavailable">>,
-  Assert<Missing<typeof arky.identities.find, "mutation">>,
-  Assert<Missing<typeof arky.identities.update, "query" | "key">>,
-  Assert<Missing<typeof arky.commerce.cart.quote, "mutation">>,
-  Assert<Missing<typeof arky.commerce.subscription.reviewSwitch, "mutation">>,
-  Assert<Missing<typeof arky.companies.reviewTaxRegistration, "query" | "key">>,
-  Assert<Missing<typeof arky.tenant.provider.checkStripeSetup, "mutation">>,
-  Assert<Missing<typeof shop.commerce.order.fromLink, "mutation">>,
-  Assert<Missing<typeof shop.identity.verify, "query" | "key">>,
+  Assert<Equal<Parameters<typeof arky.me.getMe.options>[0], undefined>>,
+  Assert<Missing<typeof arky, "session" | "isAuthenticated" | "sessionStorageUnavailable" | "query" | "live">>,
+  Assert<Missing<typeof store, "session" | "hasSession" | "isAuthenticated" | "sessionStorageUnavailable" | "query" | "live">>,
+  Assert<Missing<typeof arky.identities.update, "options" extends never ? never : "useQuery" | "key">>,
+  Assert<Missing<typeof arky.commerce.cart.quote, "useMutation">>,
+  Assert<Missing<typeof arky.commerce.subscription.reviewSwitch, "useMutation">>,
+  Assert<Missing<typeof arky.companies.reviewTaxRegistration, "useQuery" | "key">>,
+  Assert<Missing<typeof arky.space.provider.checkStripeSetup, "useMutation">>,
+  Assert<Missing<typeof store.commerce.order.fromLink, "useMutation">>,
+  Assert<Missing<typeof store.auth.verify, "useQuery" | "key">>,
+  Assert<Missing<typeof store.space.country.find, "useInfiniteQuery" | "useInfiniteLive" | "infiniteOptions">>,
+  Assert<Equal<Used["availableIndexes"]["data"], AvailableIndex[] | undefined>>,
+  Assert<Equal<Used["catalogSearch"]["data"], PaginatedResponse<CatalogItem> | undefined>>,
+  Assert<Equal<Used["catalogPages"]["data"], { pages: PaginatedResponse<CatalogItem>[]; pageParams: (string | null)[] } | undefined>>,
+  Assert<Equal<Used["meSpaces"]["data"], PaginatedResponse<Space> | undefined>>,
+  Assert<Equal<Variables<Used["saveIndex"]["mutate"]>, CreateIndexParams>>,
+  Assert<Missing<typeof arky.index.available, "useMutation">>,
+  Assert<Missing<typeof arky.index.create, "useQuery" | "key">>,
+  Assert<Missing<typeof arky.me, "query">>,
+  Assert<Equal<typeof ARKY_NON_INFINITE_FINDS[number] extends string ? true : false, true>>,
 ];

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAdmin } from "../dist/index.js";
-import { createClient } from "../dist/client.js";
+import { createArky } from "../dist/index.js";
 import { MemoryStorage } from "./helpers/durable-request-fixtures.mjs";
 import {
   apiUrl,
@@ -16,7 +15,7 @@ import {
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
 
-const target = { tenant_id: ids.tenant };
+const target = { space_id: ids.tenant };
 const onAccount = {
   order_id: ids.order,
   order_token: "arky_ot_" + "A".repeat(43),
@@ -31,7 +30,7 @@ const onAccount = {
 };
 
 function admin() {
-  return createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ccccccccccccccccccccccccccccccccccccccccccA" });
+  return createArky({ apiUrl: apiUrl, apiToken: "arky_api_ccccccccccccccccccccccccccccccccccccccccccA" });
 }
 
 test("Admin on-account checkout sends the reviewed cart, app-picked order id, language, terms and reason in one POST", async (context) => {
@@ -52,7 +51,7 @@ test("Admin on-account checkout sends the reviewed cart, app-picked order id, la
   for (const order_id of [undefined, "", "order-1", ids.order.toUpperCase()]) {
     await assert.rejects(async () => admin().commerce.cart.checkoutOnAccount({ ...target, ...onAccount, order_id }), TypeError);
   }
-  await assert.rejects(async () => admin().commerce.cart.checkoutOnAccount({ ...onAccount, tenant_id: "tenant/one" }), TypeError);
+  await assert.rejects(async () => admin().commerce.cart.checkoutOnAccount({ ...onAccount, space_id: "tenant/one" }), TypeError);
   assert.equal(calls.length, 1);
 });
 
@@ -95,26 +94,25 @@ test("an already_subscribed answer is passed through unchanged for the Admin to 
 test("Admin keeps no browser retention for on-account or ordinary checkout", () => {
   const cart = admin().commerce.cart;
   for (const removed of [
-    "retainCheckout", "pendingCheckout", "recoverCheckout",
     "retainOnAccountCheckout", "pendingOnAccountCheckout", "recoverOnAccountCheckout",
     "reviewFirstOrderTerms", "sealFirstOrderTerms", "withdrawFirstOrderTerms", "acceptFutureDeliveries",
   ]) assert.equal(removed in cart, false, removed);
 });
 
-test("the client has no on-account acceptance; a company location buyer pays on account through the checkout payment choice", async (context) => {
+test("a visitor buyer pays on account through the checkout payment choice while keeping on-account staff command explicit", async (context) => {
   const calls = recordFetch(context, (call) => call.method === "GET" ? placedOrder() : placedAcceptance());
-  const client = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  for (const removed of ["checkoutOnAccount", "retainOnAccountCheckout", "recoverOnAccountCheckout"]) {
+  const client = createArky({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  for (const removed of ["retainOnAccountCheckout", "recoverOnAccountCheckout"]) {
     assert.equal(removed in client.commerce.cart, false, removed);
   }
   const request = checkoutRequest({ payment: { type: "on_account", payment_option_id: ids.paymentOption } });
-  assert.deepEqual(await client.commerce.cart.checkout({ tenant_id: ids.tenant, ...request, terms: { type: "net", term: 0 }, reason: "browser" }), placedAcceptance());
+  assert.deepEqual(await client.commerce.cart.checkout({ space_id: ids.tenant, ...request, terms: { type: "net", term: 0 }, reason: "browser" }), placedAcceptance());
   assert.deepEqual(calls[0].body, request);
-  assert.equal(calls[0].path, `/v1/client/tenants/${ids.tenant}/carts/accept`);
+  assert.equal(calls[0].path, `/v1/tenants/${ids.tenant}/carts/accept`);
 });
 
 test("company and location purchasing commands preserve the exact version and the full typed policy", async (context) => {
-  const calls = recordFetch(context, (call) => ({ id: call.path.split("/")[5], tenant_id: ids.tenant, ...call.body }));
+  const calls = recordFetch(context, (call) => ({ id: call.path.split("/")[5], space_id: ids.tenant, ...call.body }));
   const purchasing = {
     payment: {
       type: "on_account",

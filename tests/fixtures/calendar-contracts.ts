@@ -22,29 +22,24 @@ import type {
   QuoteBookingLine,
   QuoteBookingPlan,
   ResizeOrderBookingItemParams,
-  ClientBookingAttendance,
-  ClientOrderBookingLineItem,
   TakeOffOrderBookingAddOnParams,
   TimeRange,
   UpdateBookingOfferingParams,
   UpdateOrderBookingItemParams,
   VisitMark,
   OptionalVisitMark,
-  ClientVisitMark,
-  ClientOptionalVisitMark,
   VisitStep,
+  createArky,
 } from "arky-sdk";
-import type { createAdmin } from "arky-sdk/admin";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 type Missing<T, K extends PropertyKey> = Extract<K, keyof T> extends never ? true : false;
-type OrderApi = ReturnType<typeof createAdmin>["commerce"]["order"];
+type OrderApi = ReturnType<typeof createArky>["commerce"]["order"];
 
 export type CalendarContracts = [
   Assert<Missing<OrderBookingLineItem, "booking_type" | "reschedules">>,
-  Assert<Missing<ClientOrderBookingLineItem, "booking_type" | "reschedules">>,
   Assert<Missing<CartBookingLineItem, "booking_type">>,
   Assert<Missing<CartBookingLineItemInput, "booking_type">>,
   Assert<Missing<QuoteBookingLine, "booking_type">>,
@@ -70,19 +65,16 @@ export type CalendarContracts = [
   Assert<Equal<CartBookingLineAddOn["booking_offering_id"], string>>,
   Assert<Equal<VisitMark, { at: VisitMark["at"] }>>,
   Assert<Equal<OrderBookingAttendance["type"], "upcoming" | "waiting" | "in_progress" | "attended" | "no_show">>,
-  Assert<Equal<Extract<OrderBookingAttendance, { type: "waiting" }>, { type: "waiting"; arrived: VisitMark }>>,
-  Assert<Equal<Extract<OrderBookingAttendance, { type: "in_progress" }>, { type: "in_progress"; arrived: VisitMark; started: VisitMark }>>,
+  Assert<Equal<Extract<OrderBookingAttendance, { type: "waiting" }>, { type: "waiting"; arrived?: VisitMark }>>,
+  Assert<Equal<Extract<OrderBookingAttendance, { type: "in_progress" }>, { type: "in_progress"; arrived?: VisitMark; started?: VisitMark }>>,
   Assert<
     Equal<
       Extract<OrderBookingAttendance, { type: "attended" }>,
-      { type: "attended"; arrived: OptionalVisitMark; started: OptionalVisitMark; finished: VisitMark }
+      { type: "attended"; arrived?: OptionalVisitMark; started?: OptionalVisitMark; finished?: VisitMark }
     >
   >,
-  Assert<Equal<Extract<OrderBookingAttendance, { type: "no_show" }>, { type: "no_show"; marked: VisitMark }>>,
-  Assert<Equal<ClientBookingAttendance["type"], "upcoming" | "waiting" | "in_progress" | "attended" | "no_show">>,
+  Assert<Equal<Extract<OrderBookingAttendance, { type: "no_show" }>, { type: "no_show"; marked?: VisitMark }>>,
   Assert<Equal<OptionalVisitMark, { type: "none" } | { type: "marked"; at: VisitMark["at"] }>>,
-  Assert<Equal<ClientOptionalVisitMark, { type: "none" } | { type: "marked"; at: ClientVisitMark["at"] }>>,
-  Assert<Equal<Extract<ClientBookingAttendance, { type: "attended" }>, { type: "attended"; arrived: ClientOptionalVisitMark; started: ClientOptionalVisitMark; finished: ClientVisitMark }>>,
   Assert<Equal<VisitStep, "upcoming" | "waiting" | "in_progress" | "attended" | "no_show">>,
   Assert<Equal<Extract<OrderBookingStatusFilter, "waiting" | "in_progress">, "waiting" | "in_progress">>,
   Assert<Equal<Extract<QuoteBookingAvailability, { type: "history" }>, { type: "history"; plan: QuoteBookingPlan }>>,

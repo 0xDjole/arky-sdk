@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAdmin, WEBHOOK_UNIT_EVENT_TYPES } from "../dist/admin.js";
+import { createArky, WEBHOOK_UNIT_EVENT_TYPES } from "../dist/index.js";
 import { recordFetch } from "./helpers/arky-fixtures.mjs";
 
 const TENANT_ID = "e7b39c05-4a18-4d62-9f3e-8c1a5b2d7f90";
@@ -8,25 +8,24 @@ const hookId = "1c7e3a95-6b28-4d40-8f13-9a2e5c0d7b64";
 const testId = "5d9b1f37-2a84-4c60-b3e7-8f1a6c4d0e29";
 
 function admin() {
-  return createAdmin({ apiUrl: "https://hooks.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createArky({ apiUrl: "https://hooks.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
-test("webhook rules are found among the tenant's message rules by type and keep the empty-page continuation", async (context) => {
+test("webhook rules are queried via notification.messageRule.find and keep the empty-page continuation", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: "opaque:+/=" }));
   const client = admin();
-  assert.equal("buildHook" in client.tenant, false);
-  assert.equal("webhook" in client.tenant, false);
+  assert.equal("buildHook" in client.space, false);
+  assert.equal("webhook" in client.space, false);
   const api = client.notification.messageRule;
-  const params = { tenant_id: TENANT_ID, type: "webhook", limit: 1 };
+  const params = { space_id: TENANT_ID, index: "message_rules", type: "webhook", limit: 1 };
   const page = await api.find(params);
   assert.deepEqual(page, { items: [], cursor: "opaque:+/=" });
   assert.deepEqual(await api.find({ ...params, cursor: page.cursor }), page);
   assert.equal(calls.length, 2);
   for (const [index, call] of calls.entries()) {
-    assert.equal(call.method, "GET");
-    assert.equal(call.body, null);
-    assert.equal(call.path, `/v1/tenants/${TENANT_ID}/message-rules`);
-    assert.deepEqual(call.query, { type: "webhook", limit: "1", ...(index === 1 ? { cursor: "opaque:+/=" } : {}) });
+    assert.equal(call.method, "POST");
+    assert.equal(call.path, `/v1/tenants/${TENANT_ID}/message-rules/query`);
+    assert.deepEqual(call.body, { index: "message_rules", type: "webhook", limit: 1, ...(index === 1 ? { cursor: "opaque:+/=" } : {}) });
   }
 });
 
@@ -38,12 +37,12 @@ test("webhook rules keep scoped event types, carry the app-picked id and the ver
     { type: "order.created" },
     { type: "subscription.renewed" },
   ];
-  const type = { type: "webhook", tenant_id: TENANT_ID, events, url: "https://receiver.test", headers: {}, secret: "secret" };
-  const created = await api.create({ tenant_id: TENANT_ID, id: hookId, name: "Receiver", type, status: "active" });
+  const type = { type: "webhook", space_id: TENANT_ID, events, url: "https://receiver.test", headers: {}, secret: "secret" };
+  const created = await api.create({ space_id: TENANT_ID, id: hookId, name: "Receiver", type, status: "active" });
   assert.deepEqual(created.type.events, events);
-  await api.update({ tenant_id: TENANT_ID, id: hookId, expected_updated_at: 2, name: "Receiver", type, status: "paused" });
-  await api.delete({ tenant_id: TENANT_ID, id: hookId, expected_updated_at: 3 });
-  await api.test({ tenant_id: TENANT_ID, message_rule_id: hookId, id: testId, language: "en", wording: "main" });
+  await api.update({ space_id: TENANT_ID, id: hookId, expected_updated_at: 2, name: "Receiver", type, status: "paused" });
+  await api.delete({ space_id: TENANT_ID, id: hookId, expected_updated_at: 3 });
+  await api.test({ space_id: TENANT_ID, message_rule_id: hookId, id: testId, language: "en", wording: "main" });
   const base = `/v1/tenants/${TENANT_ID}/message-rules`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", base, {}, { id: hookId, name: "Receiver", type, status: "active" }],
@@ -51,8 +50,8 @@ test("webhook rules keep scoped event types, carry the app-picked id and the ver
     ["DELETE", `${base}/${hookId}`, { expected_updated_at: "3" }, null],
     ["POST", `${base}/${hookId}/test`, {}, { id: testId, language: "en", wording: "main" }],
   ]);
-  await assert.rejects(async () => api.create({ tenant_id: TENANT_ID, id: "hook", name: "Receiver", type, status: "active" }), TypeError);
-  await assert.rejects(async () => api.test({ tenant_id: TENANT_ID, message_rule_id: hookId, id: "test", language: "en", wording: "main" }), {
+  await assert.rejects(async () => api.create({ space_id: TENANT_ID, id: "hook", name: "Receiver", type, status: "active" }), TypeError);
+  await assert.rejects(async () => api.test({ space_id: TENANT_ID, message_rule_id: hookId, id: "test", language: "en", wording: "main" }), {
     name: "TypeError",
     message: "The test message id must be a canonical UUID v4 picked by the app",
   });

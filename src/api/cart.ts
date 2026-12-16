@@ -1,12 +1,12 @@
 import { isOrderToken } from "../utils/orderToken";
 import type { ApiConfig } from "../services/clientTypes";
 import type { RequestOptions } from "../types/api";
-import type { PaginatedResponse } from "../types/common";
 import type {
   AddCartBookingParams,
   AddCartProductParams,
   AddCartSubscriptionParams,
   Cart,
+  CartFindParams,
   CartQuote,
   CheckoutAcceptance,
   CheckoutCartOnAccountParams,
@@ -15,9 +15,8 @@ import type {
   CreateCartOfferParams,
   CreateCartParams,
   CreatedCart,
-  FindCartsParams,
-  GetCartParams,
   GetCartOrderParams,
+  GetCartParams,
   QuoteCartFutureDeliveriesParams,
   QuoteCartOfferParams,
   QuoteCartParams,
@@ -30,10 +29,22 @@ import type {
   UpdateCartParams,
   WithdrawCartOfferParams,
 } from "../types/cart";
+import type {
+  CartConfirmation,
+  CartLinkAcceptance,
+  CartLinkPreview,
+  CartReview,
+  ClientAcceptCartLinkParams,
+  ClientPreviewCartLinkParams,
+  ClientProveCartCodeParams,
+  IssueCartChallengeParams,
+  ReviewCartParams,
+} from "../types/checkoutPolicy";
+import type { PaginatedResponse } from "../types/common";
 import type { Order } from "../types/order";
-import type { CartConfirmation, CartReview, IssueCartChallengeParams, ReviewCartParams } from "../types/checkoutPolicy";
 import { requireId } from "../utils/ids";
-import { tenantPath, tenantRecordPath } from "./paths";
+import { checkFlatQuery } from "../utils/indexQuery";
+import { segment, tenantPath, tenantRecordPath } from "./paths";
 
 const collection = "carts";
 
@@ -43,82 +54,80 @@ export const createCartApi = (apiConfig: ApiConfig) => {
     apiConfig.httpClient.post<T>(`${cartPath(tenantId, id)}/${path}`, body, options);
 
   return {
-    find(params: FindCartsParams, options?: RequestOptions): Promise<PaginatedResponse<Cart>> {
-      const { tenant_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<Cart>>(tenantPath(tenant_id, collection), {
-        ...options,
-        params: query,
-      });
+    find(params: CartFindParams, options?: RequestOptions): Promise<PaginatedResponse<Cart>> {
+      checkFlatQuery(params);
+      const { space_id, ...body } = params;
+      return apiConfig.httpClient.post<PaginatedResponse<Cart>>(tenantPath(space_id, `${collection}/query`), body, options);
     },
 
     get(params: GetCartParams, options?: RequestOptions): Promise<Cart> {
-      return apiConfig.httpClient.get<Cart>(cartPath(params.tenant_id, params.id), options);
+      return apiConfig.httpClient.get<Cart>(cartPath(params.space_id, params.id), options);
     },
 
     getOrder(params: GetCartOrderParams, options?: RequestOptions): Promise<Order | null> {
       requireId(params.id, "cart");
-      return apiConfig.httpClient.get<Order | null>(`${cartPath(params.tenant_id, params.id)}/order`, options);
+      return apiConfig.httpClient.get<Order | null>(`${cartPath(params.space_id, params.id)}/order`, options);
     },
 
     create(params: CreateCartParams, options?: RequestOptions): Promise<CreatedCart> {
       requireId(params.id, "cart");
-      const { tenant_id, ...body } = params;
-      return apiConfig.httpClient.post<CreatedCart>(tenantPath(tenant_id, collection), body, options);
+      const { space_id, ...body } = params;
+      return apiConfig.httpClient.post<CreatedCart>(tenantPath(space_id, collection), body, options);
     },
 
     update(params: UpdateCartParams, options?: RequestOptions): Promise<Cart> {
-      const { tenant_id, id, ...body } = params;
-      return apiConfig.httpClient.put<Cart>(cartPath(tenant_id, id), body, options);
+      const { space_id, id, ...body } = params;
+      return apiConfig.httpClient.put<Cart>(cartPath(space_id, id), body, options);
     },
 
     addProduct(params: AddCartProductParams, options?: RequestOptions): Promise<Cart> {
       requireId(params.product.id, "cart line");
-      const { tenant_id, id, ...body } = params;
-      return action<Cart>(tenant_id, id, "product-items", body, options);
+      const { space_id, id, ...body } = params;
+      return action<Cart>(space_id, id, "product-items", body, options);
     },
 
     addBooking(params: AddCartBookingParams, options?: RequestOptions): Promise<Cart> {
       requireId(params.booking.id, "cart line");
-      const { tenant_id, id, ...body } = params;
-      return action<Cart>(tenant_id, id, "booking-items", body, options);
+      const { space_id, id, ...body } = params;
+      return action<Cart>(space_id, id, "booking-items", body, options);
     },
 
     addSubscription(params: AddCartSubscriptionParams, options?: RequestOptions): Promise<Cart> {
       requireId(params.subscription.id, "cart line");
-      const { tenant_id, id, ...body } = params;
-      return action<Cart>(tenant_id, id, "subscription-items", body, options);
+      const { space_id, id, ...body } = params;
+      return action<Cart>(space_id, id, "subscription-items", body, options);
     },
 
     removeItem(params: RemoveCartItemParams, options?: RequestOptions): Promise<Cart> {
-      const { tenant_id, id, ...body } = params;
-      return action<Cart>(tenant_id, id, "items/remove", body, options);
+      const { space_id, id, ...body } = params;
+      return action<Cart>(space_id, id, "items/remove", body, options);
     },
 
     clear(params: ClearCartParams, options?: RequestOptions): Promise<Cart> {
-      return action<Cart>(params.tenant_id, params.id, "clear", { expected_updated_at: params.expected_updated_at }, options);
+      return action<Cart>(params.space_id, params.id, "clear", { expected_updated_at: params.expected_updated_at }, options);
     },
 
     selectShippingMethod(params: SelectCartShippingMethodParams, options?: RequestOptions): Promise<Cart> {
-      const { tenant_id, id, ...body } = params;
-      return action<Cart>(tenant_id, id, "shipping-method", body, options);
+      const { space_id, id, ...body } = params;
+      return action<Cart>(space_id, id, "shipping-method", body, options);
     },
 
     setFutureDeliveries(params: SetCartFutureDeliveriesParams, options?: RequestOptions): Promise<Cart> {
-      const { tenant_id, id, ...body } = params;
-      return apiConfig.httpClient.put<Cart>(`${cartPath(tenant_id, id)}/future-deliveries`, body, options);
+      const { space_id, id, ...body } = params;
+      return apiConfig.httpClient.put<Cart>(`${cartPath(space_id, id)}/future-deliveries`, body, options);
     },
 
     quoteFutureDeliveries(
       params: QuoteCartFutureDeliveriesParams,
       options?: RequestOptions,
     ): Promise<SubscriptionDeliveryOffers[]> {
-      const { tenant_id, id, ...body } = params;
-      return action<SubscriptionDeliveryOffers[]>(tenant_id, id, "future-delivery-quote", body, options);
+      const { space_id, id, ...body } = params;
+      return action<SubscriptionDeliveryOffers[]>(space_id, id, "future-delivery-quote", body, options);
     },
 
     quote(params: QuoteCartParams, options?: RequestOptions): Promise<CartQuote> {
       return action<CartQuote>(
-        params.tenant_id,
+        params.space_id,
         params.id,
         "quote",
         {
@@ -131,19 +140,19 @@ export const createCartApi = (apiConfig: ApiConfig) => {
     },
 
     quotePurchase(params: QuotePurchaseParams, options?: RequestOptions): Promise<CartQuote> {
-      const { tenant_id, ...body } = params;
-      return apiConfig.httpClient.post<CartQuote>(tenantPath(tenant_id, "orders/quote"), body, options);
+      const { space_id, ...body } = params;
+      return apiConfig.httpClient.post<CartQuote>(tenantPath(space_id, "orders/quote"), body, options);
     },
 
     offer: {
       create(params: CreateCartOfferParams, options?: RequestOptions): Promise<Cart> {
-        const { tenant_id, id, ...body } = params;
-        return action<Cart>(tenant_id, id, "offer", body, options);
+        const { space_id, id, ...body } = params;
+        return action<Cart>(space_id, id, "offer", body, options);
       },
 
       quote(params: QuoteCartOfferParams, options?: RequestOptions): Promise<CartQuote> {
         return action<CartQuote>(
-          params.tenant_id,
+          params.space_id,
           params.id,
           "offer/quote",
           { expected_updated_at: params.expected_updated_at, language: params.language },
@@ -152,13 +161,13 @@ export const createCartApi = (apiConfig: ApiConfig) => {
       },
 
       send(params: SendCartOfferParams, options?: RequestOptions): Promise<Cart> {
-        const { tenant_id, id, ...body } = params;
-        return action<Cart>(tenant_id, id, "offer/send", body, options);
+        const { space_id, id, ...body } = params;
+        return action<Cart>(space_id, id, "offer/send", body, options);
       },
 
       withdraw(params: WithdrawCartOfferParams, options?: RequestOptions): Promise<Cart> {
         return action<Cart>(
-          params.tenant_id,
+          params.space_id,
           params.id,
           "offer/withdraw",
           { expected_updated_at: params.expected_updated_at },
@@ -170,30 +179,78 @@ export const createCartApi = (apiConfig: ApiConfig) => {
     checkout(params: CheckoutCartParams, options?: RequestOptions): Promise<CheckoutAcceptance> {
       requireId(params.order_id, "order");
       if (!isOrderToken(params.order_token)) throw new TypeError("A canonical order token is required");
-      const { tenant_id, ...body } = params;
-      return apiConfig.httpClient.post<CheckoutAcceptance>(tenantPath(tenant_id, `${collection}/accept`), body, options);
+      const { space_id, ...body } = params;
+      return apiConfig.httpClient.post<CheckoutAcceptance>(tenantPath(space_id, `${collection}/accept`), body, options);
     },
 
     checkoutOnAccount(params: CheckoutCartOnAccountParams, options?: RequestOptions): Promise<CheckoutAcceptance> {
       requireId(params.order_id, "order");
       if (!isOrderToken(params.order_token)) throw new TypeError("A canonical order token is required");
-      const { tenant_id, ...body } = params;
+      const { space_id, ...body } = params;
       return apiConfig.httpClient.post<CheckoutAcceptance>(
-        tenantPath(tenant_id, `${collection}/accept-on-account`),
+        tenantPath(space_id, `${collection}/accept-on-account`),
         body,
         options,
       );
     },
 
     review(params: ReviewCartParams, options?: RequestOptions): Promise<CartReview> {
-      const { tenant_id, id, ...body } = params;
-      return action<CartReview>(tenant_id, id, "confirmation/review", body, options);
+      const { space_id, id, ...body } = params;
+      return action<CartReview>(space_id, id, "confirmation/review", body, options);
     },
 
     issueChallenge(params: IssueCartChallengeParams, options?: RequestOptions): Promise<CartConfirmation> {
       requireId(params.confirmation_id, "cart confirmation");
-      const { tenant_id, id, ...body } = params;
-      return action<CartConfirmation>(tenant_id, id, "confirmation/challenges", body, options);
+      const { space_id, id, ...body } = params;
+      return action<CartConfirmation>(space_id, id, "confirmation/challenges", body, options);
+    },
+
+    proveCode(params: ClientProveCartCodeParams, options?: RequestOptions): Promise<CartConfirmation> {
+      requireId(params.confirmation_id, "cart confirmation");
+      return action<CartConfirmation>(
+        params.space_id,
+        params.id,
+        "confirmation/code",
+        {
+          confirmation_id: params.confirmation_id,
+          code: params.code,
+          continuation: params.continuation,
+        },
+        options,
+      );
+    },
+
+    previewLink(params: ClientPreviewCartLinkParams, options?: RequestOptions): Promise<CartLinkPreview> {
+      return apiConfig.httpClient.get<CartLinkPreview>(
+        tenantPath(params.space_id, `${collection}/links/${segment(params.token)}`),
+        {
+          ...options,
+          params: {
+            sales_channel_id: requireId(params.sales_channel_id, "sales channel"),
+            market_id: params.market_id,
+            language: params.language,
+          },
+        },
+      );
+    },
+
+    acceptLink(params: ClientAcceptCartLinkParams, options?: RequestOptions): Promise<CartLinkAcceptance> {
+      requireId(params.order_id, "order");
+      if (!isOrderToken(params.order_token)) throw new TypeError("A canonical order token is required");
+      const { space_id, token } = params;
+      return apiConfig.httpClient.post<CartLinkAcceptance>(
+        tenantPath(space_id, `${collection}/links/${segment(token)}/accept`),
+        {
+          continuation: params.continuation,
+          order_id: params.order_id,
+          order_token: params.order_token,
+          expected_updated_at: params.expected_updated_at,
+          presentation_digest: params.presentation_digest,
+          language: params.language,
+          payment: params.payment,
+        },
+        options,
+      );
     },
   };
 };

@@ -1,27 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  createAdmin,
+  createArky,
   orderBookingItems,
   orderProductItems,
   orderSubscriptionItems,
   orderRentalItems,
 } from "../dist/index.js";
 import { companyLocationOrder, retainedOrder as retained } from "./fixtures/retained-order.mjs";
-import { createClient } from "../dist/client.js";
 import { accessToken, apiUrl as storefrontApiUrl, errorResponse, factoryOrderToken, fixedIdFactories, ids, recordFetch, signedInStorage, storefrontIdentity } from "./helpers/arky-fixtures.mjs";
 
 const baseUrl = "https://api.example.test";
-const tenantId = retained.tenant_id;
+const tenantId = retained.space_id;
 const otherTenantId = "7d3b9f15-c2a6-4e80-9b4d-1a6e8c2f5d73";
 
 function client() {
-  return createAdmin({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 test("an order read keeps its storefront source, the placed snapshot and every line family as sent", async (context) => {
   const calls = recordFetch(context, () => retained);
-  const order = await client().commerce.order.get({ tenant_id: tenantId, id: retained.id });
+  const order = await client().commerce.order.get({ space_id: tenantId, id: retained.id });
   assert.deepEqual(order, retained);
   assert.deepEqual(order.source, { type: "storefront", cart_id: retained.source.cart_id, session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63", identity: { type: "existing_confirmed" } });
   assert.deepEqual(order.line_items.map((line) => line.type), ["product", "booking", "subscription"]);
@@ -52,7 +51,7 @@ test("an order read keeps its storefront source, the placed snapshot and every l
 
 test("a company location order keeps its buyer, purchase order number, tax registrations, account placement and on-account approval", async (context) => {
   const calls = recordFetch(context, () => companyLocationOrder);
-  const order = await client().commerce.order.get({ tenant_id: tenantId, id: companyLocationOrder.id });
+  const order = await client().commerce.order.get({ space_id: tenantId, id: companyLocationOrder.id });
   assert.deepEqual(order, companyLocationOrder);
   assert.deepEqual(order.buyer, {
     type: "company_location",
@@ -77,12 +76,12 @@ test("cancelling a whole order sends its exact version and notification choice t
   const api = client();
   assert.equal("setTenantId" in api, false);
   for (const removed of ["cancelPending"]) assert.equal(removed in api.commerce.order, false, removed);
-  assert.deepEqual(await api.commerce.order.cancel({ tenant_id: otherTenantId, order_id: "order/a?b", expected_updated_at: 7, notify_user: false }, { signal }), retained);
+  assert.deepEqual(await api.commerce.order.cancel({ space_id: otherTenantId, order_id: "order/a?b", expected_updated_at: 7, notify_user: false }, { signal }), retained);
   assert.deepEqual(calls.map(({ method, href, body }) => [method, href, body]), [
     ["POST", `${baseUrl}/v1/tenants/${otherTenantId}/orders/order%2Fa%3Fb/cancel`, { expected_updated_at: 7, notify_user: false }],
   ]);
   assert.equal(calls[0].signal, signal);
-  await assert.rejects(async () => api.commerce.order.cancel({ tenant_id: "tenant/one", order_id: retained.id, expected_updated_at: 7, notify_user: false }), TypeError);
+  await assert.rejects(async () => api.commerce.order.cancel({ space_id: "tenant/one", order_id: retained.id, expected_updated_at: 7, notify_user: false }), TypeError);
   assert.equal(calls.length, 1);
 });
 
@@ -92,10 +91,10 @@ test("booking attendance, access revocation and a receipt resend each name the l
   const lineId = "19f4bc18-4259-46b8-b5ef-3579d1dac971";
   const deskDevice = "2d7f9b14-6c38-4a05-9e21-8b4c0f6a3d57";
   for (const removed of ["completeBookingItem", "attendBookingItem", "markBookingItemNoShow", "markBookingItemWaiting", "startBookingItem"]) assert.equal(removed in api, false, removed);
-  await api.stepBookingItem({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: lineId, expected_updated_at: 3, step: "attended", fiscal_device_id: deskDevice });
-  await api.stepBookingItem({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: lineId, expected_updated_at: 4, step: "no_show", fiscal_device_id: null });
-  await api.revokeAccess({ tenant_id: tenantId, id: retained.id, expected_updated_at: 5, line_item_id: "3e956b8d-efc3-42e6-a5c1-9fb38ea840fa", effective_at: 1_789_000_000_000, reason: "Chargeback" });
-  await api.resendReceipt({ tenant_id: tenantId, order_id: retained.id, id: ids.credit, expected_updated_at: 5 });
+  await api.stepBookingItem({ space_id: tenantId, order_id: retained.id, order_booking_item_id: lineId, expected_updated_at: 3, step: "attended", fiscal_device_id: deskDevice });
+  await api.stepBookingItem({ space_id: tenantId, order_id: retained.id, order_booking_item_id: lineId, expected_updated_at: 4, step: "no_show", fiscal_device_id: null });
+  await api.revokeAccess({ space_id: tenantId, id: retained.id, expected_updated_at: 5, line_item_id: "3e956b8d-efc3-42e6-a5c1-9fb38ea840fa", effective_at: 1_789_000_000_000, reason: "Chargeback" });
+  await api.resendReceipt({ space_id: tenantId, order_id: retained.id, id: ids.credit, expected_updated_at: 5 });
   const base = `/v1/tenants/${tenantId}/orders/${retained.id}`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `${base}/booking-items/${lineId}/attend`, { expected_updated_at: 3, fiscal_device_id: deskDevice }],
@@ -103,7 +102,7 @@ test("booking attendance, access revocation and a receipt resend each name the l
     ["POST", `${base}/access/revoke`, { expected_updated_at: 5, line_item_id: "3e956b8d-efc3-42e6-a5c1-9fb38ea840fa", effective_at: 1_789_000_000_000, reason: "Chargeback" }],
     ["POST", `${base}/resend-receipt`, { id: ids.credit, expected_updated_at: 5 }],
   ]);
-  await assert.rejects(async () => api.resendReceipt({ tenant_id: tenantId, order_id: retained.id, id: "receipt", expected_updated_at: 5 }), {
+  await assert.rejects(async () => api.resendReceipt({ space_id: tenantId, order_id: retained.id, id: "receipt", expected_updated_at: 5 }), {
     name: "TypeError",
     message: "The receipt id must be a canonical UUID v4 picked by the app",
   });
@@ -113,7 +112,7 @@ test("booking attendance, access revocation and a receipt resend each name the l
 test("a refused order change is propagated once, without a retry or a replacement request", async (context) => {
   for (const status of [403, 409, 422]) {
     const calls = recordFetch(context, () => errorResponse(status, "ORDER.REFUSED", "Lifecycle denied"));
-    await assert.rejects(client().commerce.order.cancel({ tenant_id: tenantId, order_id: retained.id, expected_updated_at: 1, notify_user: true }), (error) => error.statusCode === status && error.code === "ORDER.REFUSED");
+    await assert.rejects(client().commerce.order.cancel({ space_id: tenantId, order_id: retained.id, expected_updated_at: 1, notify_user: true }), (error) => error.statusCode === status && error.code === "ORDER.REFUSED");
     assert.equal(calls.length, 1);
     context.mock.restoreAll();
   }
@@ -127,10 +126,10 @@ test("contact, blocks, delivery address and sold booking changes carry the exact
   const delivery = ids.otherLine;
   const booking = ids.line;
   const address = { country: "BA", street1: "Changed street", city: "Sarajevo", postal_code: "71000" };
-  await api.update({ tenant_id: tenantId, id: retained.id, expected_updated_at: 10, contact, blocks });
-  await api.correctDeliveryAddress({ tenant_id: tenantId, order_id: retained.id, delivery_group_id: delivery, expected_updated_at: 11, address });
-  await api.rescheduleBookingItem({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: booking, expected_updated_at: 12, starts_at: 1_800_000_000_000, notify_user: false });
-  await api.cancelBookingItem({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: booking, reduction_id: ids.credit, expected_updated_at: 13, notify_user: true });
+  await api.update({ space_id: tenantId, id: retained.id, expected_updated_at: 10, contact, blocks });
+  await api.correctDeliveryAddress({ space_id: tenantId, order_id: retained.id, delivery_group_id: delivery, expected_updated_at: 11, address });
+  await api.rescheduleBookingItem({ space_id: tenantId, order_id: retained.id, order_booking_item_id: booking, expected_updated_at: 12, starts_at: 1_800_000_000_000, notify_user: false });
+  await api.cancelBookingItem({ space_id: tenantId, order_id: retained.id, order_booking_item_id: booking, reduction_id: ids.credit, expected_updated_at: 13, notify_user: true });
   const base = `/v1/tenants/${tenantId}/orders/${retained.id}`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["PATCH", base, { expected_updated_at: 10, contact, blocks }],
@@ -154,7 +153,7 @@ test("order history retains the actual newly shipped rental quantity", async (co
     money: retained.line_items[0].money_runs[0].money,
   }] };
   recordFetch(context, () => response);
-  const order = await client().commerce.order.get({ tenant_id: tenantId, id: retained.id });
+  const order = await client().commerce.order.get({ space_id: tenantId, id: retained.id });
   assert.deepEqual(order.delivery_groups[0].rentals, [rental]);
   assert.equal("rental_ids" in order.delivery_groups[0], false);
 });
@@ -162,14 +161,14 @@ test("order history retains the actual newly shipped rental quantity", async (co
 test("a booking is answered by staff with the Order version, by the buyer with the visit's start, and by a reminder link with its token alone", async (context) => {
   const answered = { order_id: retained.id, order_booking_item_id: ids.line, starts_at: 1_800_000_000_000, response: { type: "coming", at: 2 } };
   const calls = recordFetch(context, (call) => call.path.endsWith("/booking-response") ? answered : retained);
-  await client().commerce.order.answerBookingItem({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: ids.line, expected_updated_at: 14, answer: "change_requested" });
-  const shop = createClient({ ...fixedIdFactories, apiUrl: storefrontApiUrl, sessionStorage: signedInStorage() });
-  await shop.commerce.order.answerBookingItem({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: ids.line, starts_at: 1_800_000_000_000, answer: "coming" }, { order_token: factoryOrderToken });
-  assert.deepEqual(await shop.commerce.order.answerBookingByLink({ tenant_id: tenantId, token: "v1.booking/answer+token=", answer: "coming" }), answered);
+  await client().commerce.order.answerBookingItem({ space_id: tenantId, order_id: retained.id, order_booking_item_id: ids.line, expected_updated_at: 14, answer: "change_requested" });
+  const shop = createArky({ ...fixedIdFactories, apiUrl: storefrontApiUrl, sessionStorage: signedInStorage() });
+  await shop.commerce.order.answerBookingItem({ space_id: tenantId, order_id: retained.id, order_booking_item_id: ids.line, starts_at: 1_800_000_000_000, answer: "coming" }, { order_token: factoryOrderToken });
+  assert.deepEqual(await shop.commerce.order.answerBookingByLink({ space_id: tenantId, token: "v1.booking/answer+token=", answer: "coming" }), answered);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${tenantId}/orders/${retained.id}/booking-items/${ids.line}/response`, { expected_updated_at: 14, answer: "change_requested" }],
-    ["POST", `/v1/client/tenants/${tenantId}/orders/${retained.id}/booking-items/${ids.line}/response`, { starts_at: 1_800_000_000_000, answer: "coming" }],
-    ["POST", `/v1/client/tenants/${tenantId}/orders/booking-response`, { token: "v1.booking/answer+token=", answer: "coming" }],
+    ["POST", `/v1/tenants/${tenantId}/orders/${retained.id}/booking-items/${ids.line}/response`, { starts_at: 1_800_000_000_000, answer: "coming" }],
+    ["POST", `/v1/tenants/${tenantId}/orders/booking-response`, { token: "v1.booking/answer+token=", answer: "coming" }],
   ]);
   assert.equal(calls[1].headers.get("authorization"), `Bearer ${accessToken}`);
   assert.equal(calls[1].headers.get("x-arky-order-token"), factoryOrderToken);
@@ -183,13 +182,13 @@ test("visit steps, a new length and this-one-and-after changes each name the lin
   const line = ids.line;
   const deskDevice = "2d7f9b14-6c38-4a05-9e21-8b4c0f6a3d57";
   for (const [step, version] of [["waiting", 3], ["in_progress", 4], ["upcoming", 10]]) {
-    await api.stepBookingItem({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: line, expected_updated_at: version, step, fiscal_device_id: deskDevice });
+    await api.stepBookingItem({ space_id: tenantId, order_id: retained.id, order_booking_item_id: line, expected_updated_at: version, step, fiscal_device_id: deskDevice });
   }
-  await api.stepBookingItem({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: line, expected_updated_at: 5, step: "attended", fiscal_device_id: deskDevice });
-  await api.stepBookingItem({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: line, expected_updated_at: 6, step: "no_show", fiscal_device_id: null });
-  await api.resizeBookingItem({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: line, expected_updated_at: 7, ends_at: 1_800_000_900_000 });
-  await api.rescheduleBookingSeries({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: line, expected_updated_at: 8, starts_at: 1_800_000_000_000, notify_user: false });
-  await api.cancelBookingSeries({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: line, reduction_id: ids.credit, expected_updated_at: 9, notify_user: true });
+  await api.stepBookingItem({ space_id: tenantId, order_id: retained.id, order_booking_item_id: line, expected_updated_at: 5, step: "attended", fiscal_device_id: deskDevice });
+  await api.stepBookingItem({ space_id: tenantId, order_id: retained.id, order_booking_item_id: line, expected_updated_at: 6, step: "no_show", fiscal_device_id: null });
+  await api.resizeBookingItem({ space_id: tenantId, order_id: retained.id, order_booking_item_id: line, expected_updated_at: 7, ends_at: 1_800_000_900_000 });
+  await api.rescheduleBookingSeries({ space_id: tenantId, order_id: retained.id, order_booking_item_id: line, expected_updated_at: 8, starts_at: 1_800_000_000_000, notify_user: false });
+  await api.cancelBookingSeries({ space_id: tenantId, order_id: retained.id, order_booking_item_id: line, reduction_id: ids.credit, expected_updated_at: 9, notify_user: true });
   const base = `/v1/tenants/${tenantId}/orders/${retained.id}/booking-items/${line}`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `${base}/waiting`, { expected_updated_at: 3 }],
@@ -202,11 +201,11 @@ test("visit steps, a new length and this-one-and-after changes each name the lin
     ["POST", `${base}/series/cancel`, { reduction_id: ids.credit, expected_updated_at: 9, notify_user: true }],
   ]);
   await assert.rejects(
-    async () => api.cancelBookingSeries({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: line, reduction_id: "credit", expected_updated_at: 9, notify_user: true }),
+    async () => api.cancelBookingSeries({ space_id: tenantId, order_id: retained.id, order_booking_item_id: line, reduction_id: "credit", expected_updated_at: 9, notify_user: true }),
     TypeError,
   );
   await assert.rejects(
-    async () => api.cancelBookingSeries({ tenant_id: tenantId, order_id: retained.id, order_booking_item_id: line, reduction_id: ids.credit, expected_updated_at: 9 }),
+    async () => api.cancelBookingSeries({ space_id: tenantId, order_id: retained.id, order_booking_item_id: line, reduction_id: ids.credit, expected_updated_at: 9 }),
     TypeError,
   );
   assert.equal(calls.length, 8);
@@ -238,7 +237,7 @@ test("an order read keeps each booking line's branch, add-ons, changes and the v
   };
   const response = { ...retained, line_items: [...retained.line_items.filter((line) => line.type !== "booking"), visit] };
   recordFetch(context, () => response);
-  const order = await client().commerce.order.get({ tenant_id: tenantId, id: retained.id });
+  const order = await client().commerce.order.get({ space_id: tenantId, id: retained.id });
   const [first] = orderBookingItems(order);
   assert.equal("booking_type" in first, false);
   assert.equal(first.tenant_location_id, visit.tenant_location_id);

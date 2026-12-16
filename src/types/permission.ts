@@ -54,6 +54,7 @@ export type CreateRecordModeTypeName = CreateRecordMode["type"];
 
 export type AccessRule =
   | { type: "admin" }
+  | { type: "read_indexes"; keys: string[] }
   | { type: "settings"; action: PermissionAction }
   | { type: "audit_logs" }
   | { type: "network_tenants"; action: PermissionAction }

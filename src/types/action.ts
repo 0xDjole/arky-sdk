@@ -35,7 +35,7 @@ export const TYPED_ACTION_KEYS = [
 
 export interface Action {
   id: string;
-  tenant_id: string;
+  space_id: string;
   identity_id: string;
   origin: ActionOrigin;
   type: ActionType;
@@ -43,21 +43,25 @@ export interface Action {
 }
 
 export interface FindActionsParams {
-  tenant_id: string;
+  space_id: string;
   identity_id?: string;
   limit?: number;
   cursor?: string | null;
 }
 
+export interface ActionFindParams extends FindActionsParams {
+  index: string;
+}
+
 export interface TrackActionParams {
-  tenant_id: string;
+  space_id: string;
   id?: string;
   key: string;
   data?: Record<string, unknown>;
 }
 
 export interface FindActionKeysParams {
-  tenant_id: string;
+  space_id: string;
   limit?: number;
   cursor?: string | null;
 }
@@ -69,7 +73,7 @@ export interface ActionKeys {
 }
 
 export interface GetActionAnalyticsParams {
-  tenant_id: string;
+  space_id: string;
   from: CalendarDate;
   to: CalendarDate;
   keys: string[];
@@ -97,7 +101,7 @@ export interface ActionKeySeries {
 }
 
 export interface ActionAnalytics {
-  tenant_id: string;
+  space_id: string;
   from: CalendarDate;
   to: CalendarDate;
   page_views: ActionSeries;

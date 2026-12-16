@@ -1,11 +1,10 @@
-import { formatMinor, latestPayment, paymentAmounts, paymentOutcome } from "arky-sdk/client";
+import { formatMinor, latestPayment, paymentAmounts, paymentOutcome } from "arky-sdk";
 import { arky, buyer } from "./setup.js";
 
 const orderId = new URLSearchParams(location.search).get("order_id");
 
 if (orderId) {
   const opened = await arky.commerce.order.fromLink({ id: orderId, url: location.href });
-  history.replaceState(history.state, "", opened.url);
 
   const payments = await arky.commerce.order.findPayments({ order_id: opened.order.id }, { order_token: opened.order_token });
   const latest = latestPayment(payments);

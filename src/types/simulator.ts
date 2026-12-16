@@ -122,12 +122,12 @@ export type SimulatorPlannedOutcome = SimulatorPlannedOperation & {
 };
 
 export interface SimulatorPaymentControlParams {
-  tenant_id: string;
+  space_id: string;
   payment_id: string;
 }
 
 export interface FindSimulatedEmailsParams {
-  tenant_id: string;
+  space_id: string;
   to?: string;
   limit?: number;
   cursor?: string | null;
@@ -144,7 +144,7 @@ export interface SimulatedSms {
 }
 
 export interface FindSimulatedSmsParams {
-  tenant_id: string;
+  space_id: string;
   to?: string;
   limit?: number;
   cursor?: string | null;
@@ -173,18 +173,18 @@ export interface SimulatedCall {
 }
 
 export interface StartSimulatedCallParams {
-  tenant_id: string;
+  space_id: string;
   to: string;
   from: string | null;
 }
 
 export interface GetSimulatedCallParams {
-  tenant_id: string;
+  space_id: string;
   call_sid: string;
 }
 
 export interface SetSimulatedCallStatusParams {
-  tenant_id: string;
+  space_id: string;
   call_sid: string;
   status: SimulatedCallStatus;
   duration_seconds: number | null;
@@ -202,14 +202,14 @@ export interface SimulatedCallConversation {
 }
 
 export interface FindSimulatedCallConversationsParams {
-  tenant_id: string;
+  space_id: string;
   call_id?: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface SimulateCallTurnParams {
-  tenant_id: string;
+  space_id: string;
   conversation_id: string;
   message: string;
   abort_after_chunks?: number;
@@ -228,26 +228,26 @@ export interface SimulatedTranscriptLine {
 }
 
 export interface FinishSimulatedCallConversationParams {
-  tenant_id: string;
+  space_id: string;
   conversation_id: string;
   transcript: SimulatedTranscriptLine[];
 }
 
 export type CreateSimulatorPlannedOutcomeParams = SimulatorPlannedOperation & {
-  tenant_id: string;
+  space_id: string;
   id: string;
   matching: SimulatorPlannedMatching;
   outcome: SimulatorPlannedResult;
 };
 
 export interface FindSimulatorPlannedOutcomesParams {
-  tenant_id: string;
+  space_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface RemoveSimulatorPlannedOutcomeParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 

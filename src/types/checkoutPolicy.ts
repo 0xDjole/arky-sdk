@@ -107,7 +107,7 @@ export type CheckoutRefusalCode =
   | "CART.CONFIRMATION_DESTINATION_NOT_OWN";
 
 export interface ReviewCartParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   presentation_digest: string;
@@ -117,7 +117,7 @@ export interface ReviewCartParams {
 }
 
 export interface IssueCartChallengeParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   confirmation_id: string;
   method: CheckoutChallengeMethod;
@@ -125,7 +125,7 @@ export interface IssueCartChallengeParams {
 }
 
 export interface ClientPrecheckCartParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   token?: string | null;
   market_id?: string;
@@ -134,7 +134,7 @@ export interface ClientPrecheckCartParams {
 }
 
 export interface ClientReviewCartParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   token?: string | null;
   market_id?: string;
@@ -146,7 +146,7 @@ export interface ClientReviewCartParams {
 }
 
 export interface ClientIssueCartChallengeParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   token?: string | null;
   market_id?: string;
@@ -156,7 +156,7 @@ export interface ClientIssueCartChallengeParams {
 }
 
 export interface ClientProveCartCodeParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   token?: string | null;
   market_id?: string;
@@ -166,7 +166,7 @@ export interface ClientProveCartCodeParams {
 }
 
 export interface ClientPreviewCartLinkParams {
-  tenant_id: string;
+  space_id: string;
   token: string;
   sales_channel_id: string;
   market_id?: string;
@@ -174,7 +174,7 @@ export interface ClientPreviewCartLinkParams {
 }
 
 export interface ClientAcceptCartLinkParams {
-  tenant_id: string;
+  space_id: string;
   token: string;
   sales_channel_id: string;
   market_id?: string;

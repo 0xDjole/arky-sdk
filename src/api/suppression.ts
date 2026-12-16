@@ -4,12 +4,13 @@ import type { PaginatedResponse } from "../types/common";
 import type {
   ActivateEmailSuppressionParams,
   ActivatePhoneSuppressionParams,
-  FindSuppressionsParams,
   GetSuppressionParams,
   ReleaseSuppressionParams,
   Suppression,
+  SuppressionFindParams,
 } from "../types/user";
 import { requireId } from "../utils/ids";
+import { checkFlatQuery } from "../utils/indexQuery";
 import { tenantPath, tenantRecordPath } from "./paths";
 
 const collection = "suppressions";
@@ -21,28 +22,30 @@ export const createSuppressionApi = (apiConfig: ApiConfig) => {
     options?: RequestOptions,
   ) => {
     requireId(params.id, "suppression");
-    const { tenant_id, ...body } = params;
-    return apiConfig.httpClient.post<Suppression>(tenantPath(tenant_id, `${collection}/${verb}`), body, options);
+    const { space_id, ...body } = params;
+    return apiConfig.httpClient.post<Suppression>(tenantPath(space_id, `${collection}/${verb}`), body, options);
   };
 
   const release = (verb: string, params: ReleaseSuppressionParams, options?: RequestOptions) =>
     apiConfig.httpClient.post<Suppression>(
-      `${tenantRecordPath(params.tenant_id, collection, params.id)}/${verb}`,
+      `${tenantRecordPath(params.space_id, collection, params.id)}/${verb}`,
       { note: params.note, expected_updated_at: params.expected_updated_at },
       options,
     );
 
   return {
-    find(params: FindSuppressionsParams, options?: RequestOptions): Promise<PaginatedResponse<Suppression>> {
-      const { tenant_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<Suppression>>(tenantPath(tenant_id, collection), {
-        ...options,
-        params: query,
-      });
+    find(params: SuppressionFindParams, options?: RequestOptions): Promise<PaginatedResponse<Suppression>> {
+      checkFlatQuery(params);
+      const { space_id, ...body } = params;
+      return apiConfig.httpClient.post<PaginatedResponse<Suppression>>(
+        tenantPath(space_id, `${collection}/query`),
+        body,
+        options,
+      );
     },
 
     get(params: GetSuppressionParams, options?: RequestOptions): Promise<Suppression> {
-      return apiConfig.httpClient.get<Suppression>(tenantRecordPath(params.tenant_id, collection, params.id), options);
+      return apiConfig.httpClient.get<Suppression>(tenantRecordPath(params.space_id, collection, params.id), options);
     },
 
     blockEmail(params: ActivateEmailSuppressionParams, options?: RequestOptions): Promise<Suppression> {

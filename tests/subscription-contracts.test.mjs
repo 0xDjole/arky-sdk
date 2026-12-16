@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAdmin } from "../dist/admin.js";
-import { createClient, initialize } from "../dist/client.js";
+import { createArky, initialize } from "../dist/index.js";
 import { fixedIdFactories, ids, recordFetch, signedInStorage, storefrontIdentity } from "./helpers/arky-fixtures.mjs";
 
 const baseUrl = "https://api.subscriptions.test";
@@ -29,7 +28,7 @@ const buyerPolicy = {
 const operatorPolicy = { ...buyerPolicy, actor: "operator", usage: "fresh" };
 const sampleSubscription = {
   id: subscriptionId,
-  tenant_id: tenantId,
+  space_id: tenantId,
   offering_id: offeringId,
   access_id: accessId,
   subject: { type: "identity", identity_id: identityId },
@@ -85,17 +84,17 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
     if (call.path.endsWith("/switch/review")) {
       return { current_terms: sampleSubscription.terms.current, next_terms: sampleSubscription.terms.current, immediate_charge: null };
     }
-    if (call.path.endsWith("/history") || call.path.endsWith("/orders") || call.path === `/v1/tenants/${tenantId}/subscriptions`) {
+    if (call.path.endsWith("/history") || call.path.endsWith("/orders") || call.path.endsWith("/query")) {
       return { items: [], cursor: null };
     }
     return sampleSubscription;
   });
 
-  const admin = createAdmin({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  await admin.commerce.subscription.find({ tenant_id: tenantId, offering_id: offeringId, status: "active" });
-  await admin.commerce.subscription.get({ tenant_id: tenantId, id: subscriptionId });
+  const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  await admin.commerce.subscription.find({ space_id: tenantId, index: "subscriptions", offering_id: offeringId, status: "active" });
+  await admin.commerce.subscription.get({ space_id: tenantId, id: subscriptionId });
   await admin.commerce.subscription.assign({
-    tenant_id: tenantId,
+    space_id: tenantId,
     id: subscriptionId,
     offering_id: offeringId,
     plan_id: planId,
@@ -106,35 +105,35 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
     timezone: "UTC",
   });
   await admin.commerce.subscription.cancel({
-    tenant_id: tenantId,
+    space_id: tenantId,
     id: subscriptionId,
     expected_updated_at: 10,
     horizon: { type: "immediate" },
   });
   await admin.commerce.subscription.scheduleEnd({
-    tenant_id: tenantId,
+    space_id: tenantId,
     id: subscriptionId,
     expected_updated_at: 10,
     end_at: 2_000_000,
   });
   await admin.commerce.subscription.pause({
-    tenant_id: tenantId,
+    space_id: tenantId,
     id: subscriptionId,
     expected_updated_at: 10,
     reason: "travel",
     resumes: { type: "at", at: 3_000_000 },
   });
-  await admin.commerce.subscription.resume({ tenant_id: tenantId, id: subscriptionId, expected_updated_at: 10 });
-  await admin.commerce.subscription.skipNext({ tenant_id: tenantId, id: subscriptionId, expected_updated_at: 10, occurrence_index: 1 });
+  await admin.commerce.subscription.resume({ space_id: tenantId, id: subscriptionId, expected_updated_at: 10 });
+  await admin.commerce.subscription.skipNext({ space_id: tenantId, id: subscriptionId, expected_updated_at: 10, occurrence_index: 1 });
   await admin.commerce.subscription.selectPaymentMethod({
-    tenant_id: tenantId,
+    space_id: tenantId,
     id: subscriptionId,
     expected_updated_at: 10,
     payment_method_id: paymentMethodId,
   });
   await admin.commerce.subscription.reviewSwitch({
     policy: operatorPolicy,
-    tenant_id: tenantId,
+    space_id: tenantId,
     id: subscriptionId,
     expected_updated_at: 10,
     access_id: accessId,
@@ -142,17 +141,17 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
   });
   await admin.commerce.subscription.switch({
     policy: operatorPolicy,
-    tenant_id: tenantId,
+    space_id: tenantId,
     id: subscriptionId,
     expected_updated_at: 10,
     target_access_id: accessId,
     price_id: priceId,
   });
-  assert.deepEqual(await admin.commerce.subscription.reviewTerms({ tenant_id: tenantId, id: subscriptionId, ...termsBody }), sampleChange);
-  assert.deepEqual(await admin.commerce.subscription.changeTerms({ tenant_id: tenantId, id: subscriptionId, ...termsBody }), sampleChange);
+  assert.deepEqual(await admin.commerce.subscription.reviewTerms({ space_id: tenantId, id: subscriptionId, ...termsBody }), sampleChange);
+  assert.deepEqual(await admin.commerce.subscription.changeTerms({ space_id: tenantId, id: subscriptionId, ...termsBody }), sampleChange);
   assert.deepEqual(
     await admin.commerce.subscription.withdrawTerms({
-      tenant_id: tenantId,
+      space_id: tenantId,
       id: subscriptionId,
       expected_updated_at: 10,
       reason: "Stays monthly.",
@@ -160,14 +159,14 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
     }),
     sampleChange,
   );
-  await admin.commerce.subscription.revoke({ tenant_id: tenantId, id: subscriptionId, expected_updated_at: 10, reason: "fraud" });
-  await admin.commerce.subscription.findHistory({ tenant_id: tenantId, id: subscriptionId, limit: 5 });
-  await admin.commerce.subscription.findOrders({ tenant_id: tenantId, id: subscriptionId, limit: 5 });
+  await admin.commerce.subscription.revoke({ space_id: tenantId, id: subscriptionId, expected_updated_at: 10, reason: "fraud" });
+  await admin.commerce.subscription.findHistory({ space_id: tenantId, id: subscriptionId, limit: 5 });
+  await admin.commerce.subscription.findOrders({ space_id: tenantId, id: subscriptionId, limit: 5 });
 
   assert.deepEqual(
     calls.map((c) => `${c.method} ${c.url.pathname}`),
     [
-      `GET /v1/tenants/${tenantId}/subscriptions`,
+      `POST /v1/tenants/${tenantId}/subscriptions/query`,
       `GET /v1/tenants/${tenantId}/subscriptions/${subscriptionId}`,
       `POST /v1/tenants/${tenantId}/subscriptions/assign`,
       `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/cancel`,
@@ -207,8 +206,8 @@ test("admin reviews and confirms the exact cancellation refund", async (context)
   const refund = { currency: "eur", amount: 1250 };
   const review = { settlement: "refund_unused", effective_at: 1000, refund };
   const calls = recordFetch(context, (call) => call.path.endsWith("/cancel/review") ? review : sampleSubscription);
-  const admin = createAdmin({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  const base = { tenant_id: tenantId, id: subscriptionId };
+  const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const base = { space_id: tenantId, id: subscriptionId };
   const body = { expected_updated_at: 10, horizon: { type: "immediate" }, settlement: "refund_unused" };
   const result = await admin.commerce.subscription.reviewCancellation({ ...base, ...body });
   assert.deepEqual(result, review);
@@ -229,44 +228,49 @@ test("client subscription lifecycle ensures session and calls client routes clea
     if (call.path.endsWith("/switch/review")) {
       return { current_terms: sampleSubscription.terms.current, next_terms: sampleSubscription.terms.current, immediate_charge: null };
     }
-    if (call.path.endsWith("/history") || call.path.endsWith("/orders") || call.path === `/v1/client/tenants/${tenantId}/subscriptions`) {
+    if (call.path.endsWith("/history") || call.path.endsWith("/orders") || call.path.endsWith("/query")) {
       return { items: [], cursor: null };
     }
     return sampleSubscription;
   });
 
-  const client = createClient({
+  const client = createArky({
     apiUrl: baseUrl,
     ...fixedIdFactories,
     sessionStorage: signedInStorage(identityId),
   });
 
-  await client.commerce.subscription.find({ tenant_id: tenantId });
-  await client.commerce.subscription.get({ tenant_id: tenantId, id: subscriptionId });
-  assert.equal("reviewCancellation" in client.commerce.subscription, false);
+  await client.commerce.subscription.find({ space_id: tenantId, index: "subscriptions" });
+  await client.commerce.subscription.get({ space_id: tenantId, id: subscriptionId });
+  assert.equal(typeof client.commerce.subscription.reviewCancellation, "function");
   await client.commerce.subscription.cancel({
-    tenant_id: tenantId, id: subscriptionId, expected_updated_at: 10, horizon: { type: "period_end" },
+    space_id: tenantId, id: subscriptionId, expected_updated_at: 10, horizon: { type: "period_end" },
     settlement: "refund_full", expected_refund: { currency: "eur", amount: 1250 },
   });
-  assert.deepEqual(calls[2].body, { expected_updated_at: 10, horizon: { type: "period_end" } });
+  assert.deepEqual(calls[2].body, {
+    expected_updated_at: 10,
+    horizon: { type: "period_end" },
+    settlement: "refund_full",
+    expected_refund: { currency: "eur", amount: 1250 },
+  });
   await client.commerce.subscription.pause({
-    tenant_id: tenantId,
+    space_id: tenantId,
     id: subscriptionId,
     expected_updated_at: 10,
     reason: "travel",
     resumes: { type: "at", at: 3_000_000 },
   });
-  await client.commerce.subscription.resume({ tenant_id: tenantId, id: subscriptionId, expected_updated_at: 10 });
-  await client.commerce.subscription.skipNext({ tenant_id: tenantId, id: subscriptionId, expected_updated_at: 10, occurrence_index: 1 });
+  await client.commerce.subscription.resume({ space_id: tenantId, id: subscriptionId, expected_updated_at: 10 });
+  await client.commerce.subscription.skipNext({ space_id: tenantId, id: subscriptionId, expected_updated_at: 10, occurrence_index: 1 });
   await client.commerce.subscription.selectPaymentMethod({
-    tenant_id: tenantId,
+    space_id: tenantId,
     id: subscriptionId,
     expected_updated_at: 10,
     payment_method_id: paymentMethodId,
   });
   await client.commerce.subscription.reviewSwitch({
     policy: buyerPolicy,
-    tenant_id: tenantId,
+    space_id: tenantId,
     id: subscriptionId,
     expected_updated_at: 10,
     access_id: accessId,
@@ -274,28 +278,28 @@ test("client subscription lifecycle ensures session and calls client routes clea
   });
   await client.commerce.subscription.switch({
     policy: buyerPolicy,
-    tenant_id: tenantId,
+    space_id: tenantId,
     id: subscriptionId,
     expected_updated_at: 10,
     target_access_id: accessId,
     price_id: priceId,
   });
-  assert.deepEqual(await client.commerce.subscription.reviewTerms({ tenant_id: tenantId, id: subscriptionId, ...ownTermsBody }), sampleChange);
-  assert.deepEqual(await client.commerce.subscription.changeTerms({ tenant_id: tenantId, id: subscriptionId, ...ownTermsBody }), sampleChange);
+  assert.deepEqual(await client.commerce.subscription.reviewTerms({ space_id: tenantId, id: subscriptionId, ...ownTermsBody }), sampleChange);
+  assert.deepEqual(await client.commerce.subscription.changeTerms({ space_id: tenantId, id: subscriptionId, ...ownTermsBody }), sampleChange);
   assert.deepEqual(
     await client.commerce.subscription.withdrawTerms({
-      tenant_id: tenantId,
+      space_id: tenantId,
       id: subscriptionId,
       expected_updated_at: 10,
       reason: "Stays monthly.",
     }),
     sampleChange,
   );
-  await client.commerce.subscription.findHistory({ tenant_id: tenantId, id: subscriptionId });
-  await client.commerce.subscription.findOrders({ tenant_id: tenantId, id: subscriptionId });
+  await client.commerce.subscription.findHistory({ space_id: tenantId, id: subscriptionId });
+  await client.commerce.subscription.findOrders({ space_id: tenantId, id: subscriptionId });
   await client.commerce.subscription.getSwitchDeliveryOptions({
     policy: buyerPolicy,
-    tenant_id: tenantId,
+    space_id: tenantId,
     id: subscriptionId,
     delivery_id: deliveryId,
     expected_updated_at: 10,
@@ -308,21 +312,21 @@ test("client subscription lifecycle ensures session and calls client routes clea
   assert.deepEqual(
     calls.map((c) => `${c.method} ${c.url.pathname}`),
     [
-      `GET /v1/client/tenants/${tenantId}/subscriptions`,
-      `GET /v1/client/tenants/${tenantId}/subscriptions/${subscriptionId}`,
-      `POST /v1/client/tenants/${tenantId}/subscriptions/${subscriptionId}/cancel`,
-      `POST /v1/client/tenants/${tenantId}/subscriptions/${subscriptionId}/pause`,
-      `POST /v1/client/tenants/${tenantId}/subscriptions/${subscriptionId}/resume`,
-      `POST /v1/client/tenants/${tenantId}/subscriptions/${subscriptionId}/skip-next`,
-      `POST /v1/client/tenants/${tenantId}/subscriptions/${subscriptionId}/payment-method`,
-      `POST /v1/client/tenants/${tenantId}/subscriptions/${subscriptionId}/switch/review`,
-      `POST /v1/client/tenants/${tenantId}/subscriptions/${subscriptionId}/switch`,
-      `POST /v1/client/tenants/${tenantId}/subscriptions/${subscriptionId}/review-terms`,
-      `POST /v1/client/tenants/${tenantId}/subscriptions/${subscriptionId}/change-terms`,
-      `POST /v1/client/tenants/${tenantId}/subscriptions/${subscriptionId}/withdraw-terms`,
-      `GET /v1/client/tenants/${tenantId}/subscriptions/${subscriptionId}/history`,
-      `GET /v1/client/tenants/${tenantId}/subscriptions/${subscriptionId}/orders`,
-      `POST /v1/client/tenants/${tenantId}/subscriptions/${subscriptionId}/switch-delivery-options/${deliveryId}`,
+      `POST /v1/tenants/${tenantId}/subscriptions/query`,
+      `GET /v1/tenants/${tenantId}/subscriptions/${subscriptionId}`,
+      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/cancel`,
+      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/pause`,
+      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/resume`,
+      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/skip-next`,
+      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/payment-method`,
+      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/switch/review`,
+      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/switch`,
+      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/review-terms`,
+      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/change-terms`,
+      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/withdraw-terms`,
+      `GET /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/history`,
+      `GET /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/orders`,
+      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/switch-delivery-options/${deliveryId}`,
     ],
   );
   assert.deepEqual(calls.find((c) => c.url.pathname.endsWith("/payment-method")).body, {
@@ -338,14 +342,16 @@ test("client subscription lifecycle ensures session and calls client routes clea
   assert.deepEqual(calls[7].body.policy, buyerPolicy);
   assert.deepEqual(calls[8].body.policy, buyerPolicy);
   assert.deepEqual(calls[14].body.policy, buyerPolicy);
-  assert.equal("scheduleEnd" in client.commerce.subscription, false);
-  assert.equal(typeof client.commerce.subscription.joinFree, "function");
+  assert.equal(typeof client.commerce.subscription.scheduleEnd, "function");
+  assert.equal(typeof client.commerce.cart.joinFreeSubscription, "function");
   assert.ok(salesChannelId && marketId);
 });
 
 test("the store's own terms actions call the client routes of the store's tenant", async (context) => {
   const calls = recordFetch(context, () => sampleChange);
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl: baseUrl, sessionStorage: signedInStorage(identityId) });
+  assert.equal(typeof store.commerce.subscription.joinFree, "function");
+  assert.equal("reviewCancellation" in store.commerce.subscription, false);
 
   await store.commerce.subscription.reviewTerms({ id: subscriptionId, ...ownTermsBody });
   await store.commerce.subscription.changeTerms({ id: subscriptionId, ...ownTermsBody });
@@ -354,9 +360,9 @@ test("the store's own terms actions call the client routes of the store's tenant
   assert.deepEqual(
     calls.map((c) => `${c.method} ${c.url.pathname}`),
     [
-      `POST /v1/client/tenants/${tenantId}/subscriptions/${subscriptionId}/review-terms`,
-      `POST /v1/client/tenants/${tenantId}/subscriptions/${subscriptionId}/change-terms`,
-      `POST /v1/client/tenants/${tenantId}/subscriptions/${subscriptionId}/withdraw-terms`,
+      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/review-terms`,
+      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/change-terms`,
+      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/withdraw-terms`,
     ],
   );
   assert.deepEqual(calls[0].body, ownTermsBody);
@@ -372,15 +378,17 @@ test("the client and the store read one terms revision by id with the current na
     access: { id: accessId, key: "monthly-milk", fields: [] },
   };
   const calls = recordFetch(context, () => termsDetail);
-  const client = createClient({
+  const client = createArky({
     apiUrl: baseUrl,
     ...fixedIdFactories,
     sessionStorage: signedInStorage(identityId),
   });
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl: baseUrl, sessionStorage: signedInStorage(identityId) });
+  assert.equal(typeof store.commerce.subscription.joinFree, "function");
+  assert.equal("reviewCancellation" in store.commerce.subscription, false);
 
   assert.deepEqual(
-    await client.commerce.subscription.getTerms({ tenant_id: tenantId, id: subscriptionId, terms_id: termsId }),
+    await client.commerce.subscription.getTerms({ space_id: tenantId, id: subscriptionId, terms_id: termsId }),
     termsDetail,
   );
   assert.deepEqual(await store.commerce.subscription.getTerms({ id: subscriptionId, terms_id: termsId }), termsDetail);
@@ -388,8 +396,8 @@ test("the client and the store read one terms revision by id with the current na
   assert.deepEqual(
     calls.map((c) => `${c.method} ${c.url.pathname}`),
     [
-      `GET /v1/client/tenants/${tenantId}/subscriptions/${subscriptionId}/terms/${termsId}`,
-      `GET /v1/client/tenants/${tenantId}/subscriptions/${subscriptionId}/terms/${termsId}`,
+      `GET /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/terms/${termsId}`,
+      `GET /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/terms/${termsId}`,
     ],
   );
 });

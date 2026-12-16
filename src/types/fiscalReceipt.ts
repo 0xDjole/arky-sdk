@@ -175,7 +175,7 @@ export type FiscalReceiptPrint = "at_desk" | "not_printed";
 
 export interface FiscalReceipt {
   id: string;
-  tenant_id: string;
+  space_id: string;
   order_id: string;
   fiscal_device_id: string;
   type: FiscalReceiptType;
@@ -190,7 +190,7 @@ export interface FiscalReceiptDetail extends FiscalReceipt {
 }
 
 export interface FindTenantFiscalReceiptsParams {
-  tenant_id: string;
+  space_id: string;
   order_ids?: never;
   open?: boolean;
   created_at_from?: EpochMilliseconds;
@@ -200,7 +200,7 @@ export interface FindTenantFiscalReceiptsParams {
 }
 
 export interface FindFiscalReceiptsByOrdersParams {
-  tenant_id: string;
+  space_id: string;
   order_ids: string[];
   open?: never;
   created_at_from?: never;
@@ -211,13 +211,24 @@ export interface FindFiscalReceiptsByOrdersParams {
 
 export type FindFiscalReceiptsParams = FindTenantFiscalReceiptsParams | FindFiscalReceiptsByOrdersParams;
 
+export interface FiscalReceiptFindParams {
+  space_id: string;
+  index: string;
+  order_ids?: string[];
+  open?: boolean;
+  created_at_from?: EpochMilliseconds;
+  created_at_to?: EpochMilliseconds;
+  limit?: number;
+  cursor?: string | null;
+}
+
 export interface GetFiscalReceiptParams {
-  tenant_id: string;
+  space_id: string;
   fiscal_receipt_id: string;
 }
 
 export interface CopyFiscalReceiptParams {
-  tenant_id: string;
+  space_id: string;
   fiscal_receipt_id: string;
   id: string;
   cashier_name: string;
@@ -226,7 +237,7 @@ export interface CopyFiscalReceiptParams {
 export type FiscalCorrectionFollowUp = { type: "receipt_again" } | { type: "wait_for_money" };
 
 export interface CorrectFiscalReceiptParams {
-  tenant_id: string;
+  space_id: string;
   fiscal_receipt_id: string;
   id: string;
   reason: string;
@@ -240,18 +251,18 @@ export type FiscalReceiptSettlement =
   | { type: "not_issued" };
 
 export interface SettleFiscalReceiptParams {
-  tenant_id: string;
+  space_id: string;
   fiscal_receipt_id: string;
   outcome: FiscalReceiptSettlement;
 }
 
 export interface DeliverFiscalReceiptParams {
-  tenant_id: string;
+  space_id: string;
   fiscal_receipt_id: string;
 }
 
 export interface IssueFiscalReceiptsParams {
-  tenant_id: string;
+  space_id: string;
   order_id: string;
   fiscal_device_id: string;
   cashier_name: string;

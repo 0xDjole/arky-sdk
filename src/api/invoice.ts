@@ -1,7 +1,7 @@
 import type { ApiConfig } from "../services/clientTypes";
 import type { RequestOptions } from "../types/api";
 import type { DeletedResponse, PaginatedResponse } from "../types/common";
-import type { Tenant } from "../types/tenant";
+import type { Space } from "../types/tenant";
 import type {
   AttachOutsideInvoiceParams,
   ConfirmInvoiceNumbersParams,
@@ -26,7 +26,7 @@ import type {
   UpdateTenantSellerParams,
 } from "../types/invoice";
 import { requireId } from "../utils/ids";
-import { tenantPath, tenantRecordPath } from "./paths";
+import { segment, tenantPath, tenantRecordPath } from "./paths";
 
 const collection = "invoices";
 
@@ -35,28 +35,31 @@ export const createInvoiceApi = (apiConfig: ApiConfig) => {
 
   return {
     find(params: FindInvoicesParams, options?: RequestOptions): Promise<PaginatedResponse<Invoice>> {
-      const { tenant_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<Invoice>>(tenantPath(tenant_id, collection), {
+      const { space_id, ...query } = params;
+      return apiConfig.httpClient.get<PaginatedResponse<Invoice>>(tenantPath(space_id, collection), {
         ...options,
         params: query,
       });
     },
 
     findUnissued(params: FindUnissuedInvoicesParams, options?: RequestOptions): Promise<PaginatedResponse<UnissuedInvoice>> {
-      const { tenant_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<UnissuedInvoice>>(`${tenantPath(tenant_id, collection)}/unissued`, {
+      const { space_id, ...query } = params;
+      return apiConfig.httpClient.get<PaginatedResponse<UnissuedInvoice>>(`${tenantPath(space_id, collection)}/unissued`, {
         ...options,
         params: query,
       });
     },
 
     get(params: GetInvoiceParams, options?: RequestOptions): Promise<Invoice> {
-      return apiConfig.httpClient.get<Invoice>(invoicePath(params.tenant_id, params.invoice_id), options);
+      const path = params.order_id
+        ? `${tenantRecordPath(params.space_id, "orders", params.order_id)}/${collection}/${segment(params.invoice_id)}`
+        : invoicePath(params.space_id, params.invoice_id);
+      return apiConfig.httpClient.get<Invoice>(path, options);
     },
 
     issue(params: IssueInvoiceParams, options?: RequestOptions): Promise<Invoice> {
       return apiConfig.httpClient.post<Invoice>(
-        tenantPath(params.tenant_id, collection),
+        tenantPath(params.space_id, collection),
         { order_id: params.order_id, buyer: params.buyer, memo: params.memo },
         options,
       );
@@ -66,7 +69,7 @@ export const createInvoiceApi = (apiConfig: ApiConfig) => {
       requireId(params.reversal_id, "reversal");
       requireId(params.new_invoice_id, "invoice");
       return apiConfig.httpClient.post<ReissuedInvoice>(
-        `${invoicePath(params.tenant_id, params.invoice_id)}/reissue`,
+        `${invoicePath(params.space_id, params.invoice_id)}/reissue`,
         {
           expected_updated_at: params.expected_updated_at,
           reversal_id: params.reversal_id,
@@ -82,7 +85,7 @@ export const createInvoiceApi = (apiConfig: ApiConfig) => {
 
     attachOutside(params: AttachOutsideInvoiceParams, options?: RequestOptions): Promise<Invoice> {
       return apiConfig.httpClient.post<Invoice>(
-        `${tenantPath(params.tenant_id, collection)}/outside`,
+        `${tenantPath(params.space_id, collection)}/outside`,
         { order_id: params.order_id, number: params.number, document: params.document },
         options,
       );
@@ -90,7 +93,7 @@ export const createInvoiceApi = (apiConfig: ApiConfig) => {
 
     detachOutside(params: DetachOutsideInvoiceParams, options?: RequestOptions): Promise<Invoice | null> {
       return apiConfig.httpClient.post<Invoice | null>(
-        `${invoicePath(params.tenant_id, params.invoice_id)}/detach`,
+        `${invoicePath(params.space_id, params.invoice_id)}/detach`,
         { expected_updated_at: params.expected_updated_at },
         options,
       );
@@ -99,14 +102,14 @@ export const createInvoiceApi = (apiConfig: ApiConfig) => {
     createOutsideCreditNote(params: CreateOutsideCreditNoteParams, options?: RequestOptions): Promise<Invoice> {
       requireId(params.id, "credit note");
       return apiConfig.httpClient.post<Invoice>(
-        `${invoicePath(params.tenant_id, params.invoice_id)}/credit-notes`,
+        `${invoicePath(params.space_id, params.invoice_id)}/credit-notes`,
         { id: params.id, order_reduction_id: params.order_reduction_id, number: params.number, document: params.document },
         options,
       );
     },
 
     deleteOutsideCreditNote(params: DeleteOutsideCreditNoteParams, options?: RequestOptions): Promise<DeletedResponse> {
-      return apiConfig.httpClient.delete<DeletedResponse>(invoicePath(params.tenant_id, params.invoice_id), {
+      return apiConfig.httpClient.delete<DeletedResponse>(invoicePath(params.space_id, params.invoice_id), {
         ...options,
         params: { expected_updated_at: params.expected_updated_at },
       });
@@ -116,12 +119,12 @@ export const createInvoiceApi = (apiConfig: ApiConfig) => {
 
 export const createTenantSellerApi = (apiConfig: ApiConfig) => ({
   get(params: GetTenantSellerParams, options?: RequestOptions): Promise<TenantSeller> {
-    return apiConfig.httpClient.get<TenantSeller>(tenantPath(params.tenant_id, "seller"), options);
+    return apiConfig.httpClient.get<TenantSeller>(tenantPath(params.space_id, "seller"), options);
   },
 
   create(params: CreateTenantSellerParams, options?: RequestOptions): Promise<TenantSeller> {
     return apiConfig.httpClient.post<TenantSeller>(
-      tenantPath(params.tenant_id, "seller"),
+      tenantPath(params.space_id, "seller"),
       {
         expected_updated_at: params.expected_updated_at,
         name: params.name,
@@ -136,7 +139,7 @@ export const createTenantSellerApi = (apiConfig: ApiConfig) => ({
 
   update(params: UpdateTenantSellerParams, options?: RequestOptions): Promise<TenantSeller> {
     return apiConfig.httpClient.put<TenantSeller>(
-      tenantPath(params.tenant_id, "seller"),
+      tenantPath(params.space_id, "seller"),
       {
         expected_updated_at: params.expected_updated_at,
         name: params.name,
@@ -150,7 +153,7 @@ export const createTenantSellerApi = (apiConfig: ApiConfig) => ({
   },
 
   delete(params: DeleteTenantSellerParams, options?: RequestOptions): Promise<DeletedResponse> {
-    return apiConfig.httpClient.delete<DeletedResponse>(tenantPath(params.tenant_id, "seller"), {
+    return apiConfig.httpClient.delete<DeletedResponse>(tenantPath(params.space_id, "seller"), {
       ...options,
       params: { expected_updated_at: params.expected_updated_at },
     });
@@ -158,9 +161,9 @@ export const createTenantSellerApi = (apiConfig: ApiConfig) => ({
 });
 
 export const createTenantInvoicingApi = (apiConfig: ApiConfig) => ({
-  set(params: SetTenantInvoicingParams, options?: RequestOptions): Promise<Tenant> {
-    return apiConfig.httpClient.put<Tenant>(
-      tenantPath(params.tenant_id, "invoicing"),
+  set(params: SetTenantInvoicingParams, options?: RequestOptions): Promise<Space> {
+    return apiConfig.httpClient.put<Space>(
+      tenantPath(params.space_id, "invoicing"),
       { expected_updated_at: params.expected_updated_at, invoicing: params.invoicing },
       options,
     );
@@ -169,8 +172,8 @@ export const createTenantInvoicingApi = (apiConfig: ApiConfig) => ({
 
 export const createInvoiceNumbersApi = (apiConfig: ApiConfig) => ({
   find(params: FindInvoiceNumbersParams, options?: RequestOptions): Promise<PaginatedResponse<InvoiceNumbers>> {
-    const { tenant_id, ...query } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<InvoiceNumbers>>(tenantPath(tenant_id, "invoice-counters"), {
+    const { space_id, ...query } = params;
+    return apiConfig.httpClient.get<PaginatedResponse<InvoiceNumbers>>(tenantPath(space_id, "invoice-counters"), {
       ...options,
       params: query,
     });
@@ -178,7 +181,7 @@ export const createInvoiceNumbersApi = (apiConfig: ApiConfig) => ({
 
   confirm(params: ConfirmInvoiceNumbersParams, options?: RequestOptions): Promise<InvoiceNumbers> {
     return apiConfig.httpClient.post<InvoiceNumbers>(
-      `${tenantRecordPath(params.tenant_id, "invoice-counters", params.count_id)}/confirm`,
+      `${tenantRecordPath(params.space_id, "invoice-counters", params.count_id)}/confirm`,
       { expected_updated_at: params.expected_updated_at, next_number: params.next_number },
       options,
     );

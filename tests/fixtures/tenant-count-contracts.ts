@@ -1,5 +1,5 @@
-import type { createAdmin } from "arky-sdk/admin";
 import type {
+  createArky,
   Currency,
   TenantCountBookingOutcome,
   TenantCountBreakdown,
@@ -18,7 +18,7 @@ import type {
   TenantStatusCountType,
 } from "arky-sdk";
 
-type Admin = ReturnType<typeof createAdmin>;
+type Admin = ReturnType<typeof createArky>;
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Accepts<T, V> = V extends T ? true : false;
@@ -76,8 +76,8 @@ export type TenantCountContracts = [
   Assert<Equal<Accepts<TenantStatusCountSegments["identities_by_verification"], "linked">, false>>,
   Assert<Equal<TenantCountTotal["market_id"], string | null>>,
   Assert<Equal<TenantCountBreakdown["market_id"], string | null>>,
-  Assert<Equal<Parameters<Admin["counts"]["getStatuses"]>[0], GetTenantStatusCountsParams>>,
-  Assert<Equal<Parameters<Admin["counts"]["getReport"]>[0], GetTenantCountReportParams>>,
+  Assert<Equal<Parameters<Admin["space"]["counts"]["getStatuses"]>[0], GetTenantStatusCountsParams>>,
+  Assert<Equal<Parameters<Admin["space"]["counts"]["getReport"]>[0], GetTenantCountReportParams>>,
   Assert<Accepts<TenantCountTotalRead, { type: "booking_lines_by_resource_status_day"; booking_resource_id: string; segment: string }>>,
   Assert<Equal<Accepts<TenantCountTotalRead, { type: "booking_lines_by_resource_status_day"; segment: string }>, false>>,
   Assert<Accepts<TenantCountBreakdownRead, { type: "booking_lines_by_resource_status_day"; booking_resource_id: string }>>,
@@ -100,7 +100,7 @@ export type TenantCountContracts = [
 ];
 
 export const openWork: GetTenantStatusCountsParams = {
-  tenant_id: "6d2b8f41-3a75-4c09-9e1d-7b5c2a8f0e36",
+  space_id: "6d2b8f41-3a75-4c09-9e1d-7b5c2a8f0e36",
   types: [
     "open_recurring_subscriptions_by_status",
     "open_rentals_by_status",
@@ -110,14 +110,14 @@ export const openWork: GetTenantStatusCountsParams = {
 };
 
 export const upcomingBookings: GetTenantCountReportParams = {
-  tenant_id: "6d2b8f41-3a75-4c09-9e1d-7b5c2a8f0e36",
+  space_id: "6d2b8f41-3a75-4c09-9e1d-7b5c2a8f0e36",
   from: "2026-10-17",
   to: "2027-10-16",
   totals: [{ type: "booked_slots_day" }],
 };
 
 export const deskReport: GetTenantCountReportParams = {
-  tenant_id: "6d2b8f41-3a75-4c09-9e1d-7b5c2a8f0e36",
+  space_id: "6d2b8f41-3a75-4c09-9e1d-7b5c2a8f0e36",
   from: "2026-10-01",
   to: "2026-10-31",
   totals: [

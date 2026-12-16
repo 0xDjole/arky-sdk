@@ -2,9 +2,10 @@ import type { GrantUnit } from "./accessOffering";
 import type { CalendarDate, Duration, EpochMilliseconds } from "./time";
 import type { Field, FieldQuery } from "./field";
 import type { CompanyPartyQuery, Money, PaginatedResponse, Schedule, SortDirection } from "./common";
-import type { MediaContent, RecordAssignment, RecordQuery } from "./content";
+import type { MediaContent, RecordAssignment, DirectRecordQuery } from "./content";
 import type { RecordCondition } from "./permission";
 import type { CatalogContext, CatalogReadOptions, ClientPrice, PriceChange, PriceComparison, PriceStatus } from "./price";
+import type { BookingResourceQueryParams, BookingServiceQueryParams, ProductQueryParams } from "./lookup";
 import type { DocumentItem } from "./invoice";
 import type { PermissionAction } from "./permission";
 import type { ApiErrorResponse } from "./apiError";
@@ -19,7 +20,7 @@ export type ProductEditableStatus = Exclude<ProductStatus, { type: "deleting" }>
 
 export interface Product {
   id: string;
-  tenant_id: string;
+  space_id: string;
   key: string;
   slugs: Record<string, string>;
   fields: Field[];
@@ -67,7 +68,7 @@ export type ProductVariantMeasure =
 
 export interface ProductVariant {
   id: string;
-  tenant_id: string;
+  space_id: string;
   product_id: string;
   sku: string | null;
   fields: Field[];
@@ -91,7 +92,7 @@ export type BookingServiceEditableStatus = Exclude<BookingServiceStatus, { type:
 
 export interface BookingService {
   id: string;
-  tenant_id: string;
+  space_id: string;
   key: string;
   slugs: Record<string, string>;
   fields: Field[];
@@ -156,7 +157,7 @@ export type BookingResourceRefusalCode =
   | "BOOKING_RESOURCE.SELF_BOOKING";
 
 export interface BookingResourceDailyLimit {
-  tenant_id: string;
+  space_id: string;
   booking_service_id: string;
   bookings: number;
 }
@@ -222,7 +223,7 @@ export type BookingResourceDemand = { type: "party" } | { type: "fixed"; units: 
 export interface BookingOffering {
   resource_demand: BookingResourceDemand;
   id: string;
-  tenant_id: string;
+  space_id: string;
   booking_service_id: string;
   resources: BookingOfferingResources;
   times: BookingOfferingTime[];
@@ -244,7 +245,7 @@ export type BookingResourceEditableStatus = Exclude<BookingResourceStatus, { typ
 
 export interface BookingResource {
   id: string;
-  tenant_id: string;
+  space_id: string;
   type: BookingResourceType;
   key: string;
   slugs: Record<string, string>;
@@ -270,12 +271,12 @@ export interface ProductVariantFile {
 }
 
 export interface FindProductVariantFilesParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface GetProductVariantFileParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   media_id: string;
 }
@@ -309,7 +310,7 @@ export interface ClientProductVariant {
 
 export interface ClientBookingService {
   id: string;
-  tenant_id: string;
+  space_id: string;
   key: string;
   slugs: Record<string, string>;
   fields: Field[];
@@ -426,10 +427,10 @@ export interface DigitalDownload {
 }
 
 export interface FindProductsParams {
-  tenant_id: string;
+  space_id: string;
   ids?: string[];
   query?: string;
-  record_query?: RecordQuery[];
+  record_query?: DirectRecordQuery[];
   filters?: FieldQuery[];
   variant_filters?: FieldQuery[];
   status?: ProductStatus["type"];
@@ -442,17 +443,17 @@ export interface FindProductsParams {
 }
 
 export interface GetProductParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface GetProductByKeyParams {
-  tenant_id: string;
+  space_id: string;
   key: string;
 }
 
 export interface CreateProductParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   key: string;
   slugs: Record<string, string>;
@@ -507,7 +508,7 @@ export interface ImportProductRow {
 }
 
 export interface ImportProductsParams {
-  tenant_id: string;
+  space_id: string;
   rows: ImportProductRow[];
 }
 
@@ -531,7 +532,7 @@ export interface ImportProductsResult {
 }
 
 export interface UpdateProductParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
@@ -543,13 +544,13 @@ export interface UpdateProductParams {
 }
 
 export interface DeleteProductParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface CreateProductVariantParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   product_id: string;
   sku: string | null;
@@ -563,7 +564,7 @@ export interface CreateProductVariantParams {
 }
 
 export interface UpdateProductVariantParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   sku: string | null;
@@ -577,17 +578,17 @@ export interface UpdateProductVariantParams {
 }
 
 export interface GetProductVariantParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface GetProductVariantByBarcodeParams {
-  tenant_id: string;
+  space_id: string;
   barcode: string;
 }
 
 export interface FindProductVariantsBySearchParams {
-  tenant_id: string;
+  space_id: string;
   ids?: never;
   product_id?: string;
   sku?: string;
@@ -599,7 +600,7 @@ export interface FindProductVariantsBySearchParams {
 }
 
 export interface FindProductVariantsByIdsParams {
-  tenant_id: string;
+  space_id: string;
   ids: string[];
   product_id?: never;
   sku?: never;
@@ -613,17 +614,17 @@ export interface FindProductVariantsByIdsParams {
 export type FindProductVariantsParams = FindProductVariantsBySearchParams | FindProductVariantsByIdsParams;
 
 export interface DeleteProductVariantParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface FindBookingServicesParams {
-  tenant_id: string;
+  space_id: string;
   ids?: string[];
   query?: string;
   status?: BookingServiceStatus["type"];
-  record_query?: RecordQuery[];
+  record_query?: DirectRecordQuery[];
   sort_field?: "key" | "status" | "created_at" | "updated_at";
   sort_direction?: SortDirection;
   created_at_from?: EpochMilliseconds;
@@ -633,17 +634,17 @@ export interface FindBookingServicesParams {
 }
 
 export interface GetBookingServiceParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface GetBookingServiceByKeyParams {
-  tenant_id: string;
+  space_id: string;
   key: string;
 }
 
 export interface CreateBookingServiceParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   key: string;
   slugs: Record<string, string>;
@@ -661,7 +662,7 @@ export interface CreateBookingServiceParams {
 }
 
 export interface UpdateBookingServiceParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
@@ -680,17 +681,17 @@ export interface UpdateBookingServiceParams {
 }
 
 export interface DeleteBookingServiceParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface FindBookingResourcesParams {
-  tenant_id: string;
+  space_id: string;
   ids?: string[];
   query?: string;
   status?: BookingResourceStatus["type"];
-  record_query?: RecordQuery[];
+  record_query?: DirectRecordQuery[];
   sort_field?: "key" | "status" | "created_at" | "updated_at";
   sort_direction?: SortDirection;
   created_at_from?: EpochMilliseconds;
@@ -700,17 +701,17 @@ export interface FindBookingResourcesParams {
 }
 
 export interface GetBookingResourceParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface GetBookingResourceByKeyParams {
-  tenant_id: string;
+  space_id: string;
   key: string;
 }
 
 export interface CreateBookingResourceParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   type: BookingResourceType;
   hours?: BookingResourceHours;
@@ -726,7 +727,7 @@ export interface CreateBookingResourceParams {
 }
 
 export interface UpdateBookingResourceParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
@@ -743,13 +744,13 @@ export interface UpdateBookingResourceParams {
 }
 
 export interface DeleteBookingResourceParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface UpdateBookingResourceLocationHoursParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   hours: BookingResourceHours;
@@ -757,7 +758,7 @@ export interface UpdateBookingResourceLocationHoursParams {
 }
 
 export interface FindParentBookingResourcesParams {
-  tenant_id: string;
+  space_id: string;
   limit?: number;
   cursor?: string | null;
 }
@@ -783,7 +784,7 @@ export interface UpdateOwnBookingResourceParams {
 }
 
 export interface CreateBookingOfferingParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   booking_service_id: string;
   resources: BookingOfferingResources;
@@ -796,7 +797,7 @@ export interface CreateBookingOfferingParams {
 }
 
 export interface UpdateBookingOfferingParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   resources?: BookingOfferingResources;
@@ -809,18 +810,18 @@ export interface UpdateBookingOfferingParams {
 }
 
 export interface GetBookingOfferingParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface DeleteBookingOfferingParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface FindBookingOfferingsBySearchParams {
-  tenant_id: string;
+  space_id: string;
   ids?: never;
   booking_service_id?: string;
   booking_resource_id?: string;
@@ -832,7 +833,7 @@ export interface FindBookingOfferingsBySearchParams {
 }
 
 export interface FindBookingOfferingsByIdsParams {
-  tenant_id: string;
+  space_id: string;
   ids: string[];
   booking_service_id?: never;
   booking_resource_id?: never;
@@ -846,46 +847,46 @@ export interface FindBookingOfferingsByIdsParams {
 export type FindBookingOfferingsParams = FindBookingOfferingsBySearchParams | FindBookingOfferingsByIdsParams;
 
 export interface FindAllBookingOfferingsParams {
-  tenant_id: string;
+  space_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface FindServiceBookingOfferingsParams {
-  tenant_id: string;
+  space_id: string;
   booking_service_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface FindResourceBookingOfferingsParams {
-  tenant_id: string;
+  space_id: string;
   booking_resource_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface FindAllBookingServicesParams {
-  tenant_id: string;
+  space_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface FindFieldTargetBookingServicesParams {
-  tenant_id: string;
+  space_id: string;
   field_target_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface FindAllBookingResourcesParams {
-  tenant_id: string;
+  space_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface FindRecordBookingResourcesParams {
-  tenant_id: string;
+  space_id: string;
   record_id: string;
   parent_key: string;
   limit?: number;
@@ -894,7 +895,7 @@ export interface FindRecordBookingResourcesParams {
 
 export type GetAvailabilityParams = {
   selection?: BookingSlotSelection;
-  tenant_id: string;
+  space_id: string;
   booking_service_id: string;
   tenant_location_id: string;
   from: EpochMilliseconds;
@@ -981,37 +982,126 @@ export type FindClientBookingResourcesByIdsParams = CatalogContext & {
   offering_id: string;
 };
 
-export type FindClientBookingResourcesParams = CatalogContext & {
-  offering_id: string;
-  query?: string;
-  record_id?: string;
-  limit?: number;
-  cursor?: string | null;
-};
-
 export type FindLibraryParams = CompanyPartyQuery & {
-  tenant_id: string;
+  space_id: string;
   limit?: number;
   cursor?: string | null;
 };
 
 export type GetLibraryProductParams = CompanyPartyQuery & {
-  tenant_id: string;
+  space_id: string;
   product_id: string;
   limit?: number;
   cursor?: string | null;
 };
 
 export type FindLibraryAssetsParams = CompanyPartyQuery & {
-  tenant_id: string;
+  space_id: string;
   product_id: string;
   limit?: number;
   cursor?: string | null;
 };
 
 export type DownloadLibraryAssetParams = CompanyPartyQuery & {
-  tenant_id: string;
+  space_id: string;
   product_id: string;
   media_id: string;
   reference: string;
 };
+
+export type ProductFindParams = {
+  space_id: string;
+  index: string;
+} & ProductQueryParams;
+
+export interface ProductVariantFindParams {
+  space_id: string;
+  index: string;
+  product_id?: string;
+  sku?: string;
+  status?: string;
+  sort_field?: string;
+  sort_direction?: SortDirection;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export type BookingServiceFindParams = {
+  space_id: string;
+  index: string;
+} & BookingServiceQueryParams;
+
+export type BookingResourceFindParams = {
+  space_id: string;
+  index: string;
+} & BookingResourceQueryParams;
+
+export interface BookingOfferingFindParams {
+  space_id: string;
+  index: string;
+  booking_service_id?: string;
+  booking_resource_id?: string;
+  status?: BookingOfferingStatus["type"];
+  sort_field?: string;
+  sort_direction?: SortDirection;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export type LibraryBeneficiary =
+  | { type: "identity"; identity_id: string }
+  | { type: "company"; company_id: string };
+
+export type LibraryCompanyScope =
+  | { type: "company"; company_id: string }
+  | { type: "company_location"; company_id: string; company_location_id: string };
+
+export interface LibraryGrant {
+  space_id: string;
+  source_id: string;
+  line_item_id: string;
+  product_id: string;
+  variant_id: string;
+  beneficiary: LibraryBeneficiary;
+  company: LibraryCompanyScope | null;
+  created_at: EpochMilliseconds;
+}
+
+export interface LibraryAssetCandidate {
+  space_id: string;
+  source_id: string;
+  line_item_id: string;
+  product_id: string;
+  variant_id: string;
+  media_id: string;
+  created_at: EpochMilliseconds;
+}
+
+export interface LibraryGrantsFindParams {
+  space_id: string;
+  index: string;
+  order_id?: string;
+  product_id?: string;
+  variant_id?: string;
+  identity_id?: string;
+  company_id?: string;
+  company_location_id?: string;
+  sort_direction?: SortDirection;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface LibraryAssetsFindParams {
+  space_id: string;
+  index: string;
+  order_id?: string;
+  product_id?: string;
+  variant_id?: string;
+  media_id?: string;
+  identity_id?: string;
+  company_id?: string;
+  company_location_id?: string;
+  sort_direction?: SortDirection;
+  limit?: number;
+  cursor?: string | null;
+}

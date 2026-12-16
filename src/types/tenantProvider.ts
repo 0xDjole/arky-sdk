@@ -8,7 +8,7 @@ export type ProviderStatus = "active" | "disabled";
 export type StandardAddresses = { type: "off" } | { type: "domain"; domain: string };
 
 export interface SetResendStandardAddressesParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   standard_addresses: StandardAddresses;
@@ -77,6 +77,8 @@ export type TenantProviderType =
   | { type: "arky_deepseek" }
   | { type: "open_ai" }
   | { type: "arky_open_ai" }
+  | { type: "cerebras" }
+  | { type: "arky_cerebras" }
   | { type: "whats_app"; phone_number_id: string; callback_url: string; verify_token: string }
   | { type: "arky_whats_app" }
   | { type: "viber"; sender: string }
@@ -90,7 +92,7 @@ export type TenantProviderType =
 
 export interface TenantProvider {
   id: string;
-  tenant_id: string;
+  space_id: string;
   type: TenantProviderType;
   status: ProviderStatus;
   created_at: EpochMilliseconds;
@@ -115,6 +117,7 @@ export type TenantParentLoginType =
   | "anthropic"
   | "deepseek"
   | "open_ai"
+  | "cerebras"
   | "turnstile"
   | "push";
 
@@ -125,13 +128,13 @@ export interface TenantParentLogin {
 }
 
 export interface FindTenantProviderLoginsParams {
-  tenant_id: string;
+  space_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface FindTenantParentLoginsParams {
-  tenant_id: string;
+  space_id: string;
 }
 
 export type ResendSetupProblem =
@@ -177,44 +180,44 @@ export interface ResendDomain {
 }
 
 export interface FindTenantProvidersParams {
-  tenant_id: string;
+  space_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface GetTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface SetTenantProviderStatusParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   status: ProviderStatus;
 }
 
 export interface DeleteTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface ConnectResendTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   api_key: string;
   webhook_secret: string;
 }
 
 export interface ConnectArkyResendTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   domains: string[];
 }
 
 export interface ReplaceResendKeyParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   api_key: string;
@@ -222,65 +225,65 @@ export interface ReplaceResendKeyParams {
 }
 
 export interface ConnectTwilioTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   account_sid: string;
   auth_token: string;
 }
 
 export interface ConnectArkyTwilioTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface ConnectSmsNumberTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   provider_id: string;
   number: string;
 }
 
 export interface ConnectSmsNameTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   provider_id: string;
   name: string;
 }
 
 export interface ConnectElevenLabsTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   api_key: string;
   region: ElevenLabsRegion;
 }
 
 export interface ConnectArkyElevenLabsTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface SetUpTenantElevenLabsAgainParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface ReplaceTwilioAuthTokenParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   auth_token: string;
 }
 
 export interface ConnectStripeTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   restricted_key: string;
   publishable_key: string;
 }
 
 export interface ConnectMonriTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   environment: MonriEnvironment;
   merchant_key: string;
@@ -288,17 +291,17 @@ export interface ConnectMonriTenantProviderParams {
 }
 
 export interface ConnectArkyStripeTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface ConnectArkyMonriTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface ReplaceStripeKeysParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   restricted_key: string;
@@ -306,7 +309,7 @@ export interface ReplaceStripeKeysParams {
 }
 
 export interface SaveStripeWebhookSecretParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   signing_secret: string;
@@ -314,32 +317,32 @@ export interface SaveStripeWebhookSecretParams {
 }
 
 export interface RefreshStripeTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface CheckStripeSetupParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface ReplaceMonriMerchantKeyParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   merchant_key: string;
 }
 
 export interface ConnectCroatiaCisTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   certificate_p12: string;
   password: string;
 }
 
 export interface ReplaceCroatiaCisCertificateParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   certificate_p12: string;
@@ -347,45 +350,45 @@ export interface ReplaceCroatiaCisCertificateParams {
 }
 
 export interface ConnectArkyCroatiaCisTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface ConnectOfsCloudTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   api_key: string;
 }
 
 export interface ConnectArkyOfsCloudTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface ConnectAnthropicTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   api_key: string;
 }
 
 export interface ConnectArkyAnthropicTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface ConnectDeepSeekTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   api_key: string;
 }
 
 export interface ConnectArkyDeepSeekTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface ConnectWhatsAppTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   phone_number_id: string;
   access_token: string;
@@ -393,12 +396,12 @@ export interface ConnectWhatsAppTenantProviderParams {
 }
 
 export interface ConnectArkyWhatsAppTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface ConnectViberTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   sender: string;
   api_key: string;
@@ -406,12 +409,12 @@ export interface ConnectViberTenantProviderParams {
 }
 
 export interface ConnectArkyViberTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface ConnectInstagramTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   account_id: string;
   access_token: string;
@@ -419,12 +422,12 @@ export interface ConnectInstagramTenantProviderParams {
 }
 
 export interface ConnectArkyInstagramTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface ReplaceInstagramKeysParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   access_token: string;
@@ -432,39 +435,39 @@ export interface ReplaceInstagramKeysParams {
 }
 
 export interface ConnectPushTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   app_key: string;
   credentials: PushCredentials;
 }
 
 export interface ConnectArkyPushTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   app_key: string;
 }
 
 export interface ReplacePushKeysParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   credentials: PushCredentials;
 }
 
 export interface ConnectTurnstileTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   site_key: string;
   secret_key: string;
 }
 
 export interface ConnectArkyTurnstileTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface ReplaceWhatsAppKeysParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   access_token: string;
@@ -472,7 +475,7 @@ export interface ReplaceWhatsAppKeysParams {
 }
 
 export interface ReplaceViberKeysParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   api_key: string;
@@ -480,50 +483,68 @@ export interface ReplaceViberKeysParams {
 }
 
 export interface ReplaceTurnstileKeyParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   secret_key: string;
 }
 
 export interface ReplaceAnthropicKeyParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   api_key: string;
 }
 
 export interface ReplaceDeepSeekKeyParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   api_key: string;
 }
 
 export interface ConnectOpenAiTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   api_key: string;
 }
 
 export interface ConnectArkyOpenAiTenantProviderParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface ReplaceOpenAiKeyParams {
-  tenant_id: string;
+  space_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  api_key: string;
+}
+
+export interface ConnectCerebrasTenantProviderParams {
+  space_id: string;
+  id: string;
+  api_key: string;
+}
+
+export interface ConnectArkyCerebrasTenantProviderParams {
+  space_id: string;
+  id: string;
+}
+
+export interface ReplaceCerebrasKeyParams {
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   api_key: string;
 }
 
 export interface FindResendDomainsParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface CheckResendSetupParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }

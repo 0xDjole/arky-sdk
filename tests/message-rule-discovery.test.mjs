@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAdmin } from "../dist/admin.js";
+import { createArky } from "../dist/index.js";
 
 const tenant = "5f0e7d93-2b46-4c18-9a7d-e1c3b5f82a06";
 const networkTenant = "2d4f6a8c-0e1b-4c3d-8f5a-7b9c1d3e5f60";
@@ -22,33 +22,35 @@ function setup(context, respond = () => ({})) {
     calls.push(call);
     return new Response(JSON.stringify(respond(call)), { headers: { "content-type": "application/json" } });
   });
-  return { client: createAdmin({ apiUrl: "https://rules.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }), calls };
+  return { client: createArky({ apiUrl: "https://rules.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }), calls };
 }
 
-test("message rule discovery filters by type and the starters carry their wording and the fields they may print", async (context) => {
+test("message rule query filters by type and the starters carry their wording and the fields they may print", async (context) => {
   const starter = { type: "order_confirmed_alert_email", name: "New order alert", wording: { type: "email", content: content.en }, allowed_fields: ["order.number", "order.line_items"], list_fields: ["order.line_items"] };
   const { client, calls } = setup(context, (call) => call.url.pathname.endsWith("/starters")
     ? [starter]
     : { items: [], cursor: calls.length === 1 ? "next:+/=" : null });
-  const first = await client.notification.messageRule.find({ tenant_id: tenant, type: "order_confirmed_alert_email", limit: 1 });
-  await client.notification.messageRule.find({ tenant_id: tenant, type: "order_confirmed_alert_email", limit: 1, cursor: first.cursor });
-  assert.deepEqual(await client.notification.messageRule.findStarters({ tenant_id: tenant }), [starter]);
-  assert.deepEqual(Object.fromEntries(calls[0].url.searchParams), { type: "order_confirmed_alert_email", limit: "1" });
-  assert.equal(calls[1].url.searchParams.get("cursor"), first.cursor);
+  const first = await client.notification.messageRule.find({ space_id: tenant, index: "message_rules", type: "order_confirmed_alert_email", limit: 1 });
+  await client.notification.messageRule.find({ space_id: tenant, index: "message_rules", type: "order_confirmed_alert_email", limit: 1, cursor: first.cursor });
+  assert.deepEqual(await client.notification.messageRule.findStarters({ space_id: tenant }), [starter]);
+  assert.equal(calls[0].method, "POST");
+  assert.equal(calls[0].url.pathname, `/v1/tenants/${tenant}/message-rules/query`);
+  assert.deepEqual(calls[0].body, { index: "message_rules", type: "order_confirmed_alert_email", limit: 1 });
+  assert.equal(calls[1].body.cursor, first.cursor);
   assert.equal(calls[2].url.pathname, `/v1/tenants/${tenant}/message-rules/starters`);
 });
 
 test("a tenant's message rule keeps the app's id, its name, its type with the wording, and its switch", async (context) => {
   const type = { type: "order_confirmed_alert_email", recipients: [{ type: "access", access_id: access, language: "en" }, { type: "email", email: "owner@example.test", language: "bs" }], email };
   const reminder = { type: "order_booking_item_reminder_phone", before: 86400, services: { type: "all" }, desk_id: desk, content: { en: phone } };
-  const saved = { id: rule, tenant_id: tenant, name: "New order alert", type, status: { type: "active", since: 1 }, created_at: 1, updated_at: 2 };
+  const saved = { id: rule, space_id: tenant, name: "New order alert", type, status: { type: "active", since: 1 }, created_at: 1, updated_at: 2 };
   const { client, calls } = setup(context, (call) => call.method === "DELETE" ? true : saved);
   const api = client.notification.messageRule;
-  assert.deepEqual(await api.create({ tenant_id: tenant, id: rule, name: "New order alert", type, status: "active" }), saved);
-  await api.create({ tenant_id: tenant, id: phoneRule, name: "Reminder", type: reminder, status: "paused" });
-  assert.deepEqual(await api.get({ tenant_id: tenant, id: rule }), saved);
-  await api.update({ tenant_id: tenant, id: rule, expected_updated_at: 2, name: "Order alert", type, status: "paused" });
-  assert.equal(await api.delete({ tenant_id: tenant, id: rule, expected_updated_at: 3 }), true);
+  assert.deepEqual(await api.create({ space_id: tenant, id: rule, name: "New order alert", type, status: "active" }), saved);
+  await api.create({ space_id: tenant, id: phoneRule, name: "Reminder", type: reminder, status: "paused" });
+  assert.deepEqual(await api.get({ space_id: tenant, id: rule }), saved);
+  await api.update({ space_id: tenant, id: rule, expected_updated_at: 2, name: "Order alert", type, status: "paused" });
+  assert.equal(await api.delete({ space_id: tenant, id: rule, expected_updated_at: 3 }), true);
   const base = `/v1/tenants/${tenant}/message-rules`;
   assert.deepEqual(calls.map((call) => [call.method, call.url.pathname + call.url.search, call.body]), [
     ["POST", base, { id: rule, name: "New order alert", type, status: "active" }],
@@ -57,7 +59,7 @@ test("a tenant's message rule keeps the app's id, its name, its type with the wo
     ["PUT", `${base}/${rule}`, { expected_updated_at: 2, name: "Order alert", type, status: "paused" }],
     ["DELETE", `${base}/${rule}?expected_updated_at=3`, undefined],
   ]);
-  await assert.rejects(async () => api.create({ tenant_id: tenant, id: "order-alert", name: "New order alert", type, status: "active" }), TypeError);
+  await assert.rejects(async () => api.create({ space_id: tenant, id: "order-alert", name: "New order alert", type, status: "active" }), TypeError);
   assert.equal(calls.length, 5);
   assert.equal("template" in client.notification, false);
   assert.equal("notification" in client.notification, false);
@@ -68,13 +70,13 @@ test("a message rule preview renders one language and wording, and a test is sen
   const sent = { id: testMessage, type: { type: "message_rule_test_email", message_rule_id: rule, sender_provider_id: address }, to: "owner@example.test", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "waiting" }, created_at: 1, updated_at: 1 };
   const { client, calls } = setup(context, (call) => call.url.pathname.endsWith("/preview") ? preview : sent);
   const api = client.notification.messageRule;
-  assert.deepEqual(await api.preview({ tenant_id: tenant, id: rule, language: "en", wording: "main" }), preview);
-  assert.deepEqual(await api.test({ tenant_id: tenant, message_rule_id: rule, id: testMessage, language: "en", wording: "code" }), sent);
+  assert.deepEqual(await api.preview({ space_id: tenant, id: rule, language: "en", wording: "main" }), preview);
+  assert.deepEqual(await api.test({ space_id: tenant, message_rule_id: rule, id: testMessage, language: "en", wording: "code" }), sent);
   assert.deepEqual(calls.map((call) => [call.method, call.url.pathname, call.body]), [
     ["POST", `/v1/tenants/${tenant}/message-rules/${rule}/preview`, { language: "en", wording: "main" }],
     ["POST", `/v1/tenants/${tenant}/message-rules/${rule}/test`, { id: testMessage, language: "en", wording: "code" }],
   ]);
-  await assert.rejects(async () => api.test({ tenant_id: tenant, message_rule_id: rule, id: "test-1", language: "en", wording: "main" }), {
+  await assert.rejects(async () => api.test({ space_id: tenant, message_rule_id: rule, id: "test-1", language: "en", wording: "main" }), {
     name: "TypeError",
     message: "The test message id must be a canonical UUID v4 picked by the app",
   });
@@ -89,11 +91,11 @@ test("phone wording lists Viber, WhatsApp and SMS in the order they are tried, a
   ];
   const reminder = { type: "order_booking_item_reminder_phone", before: 86400, services: { type: "all" }, desk_id: desk, content: { bs: { channels } } };
   const preview = { type: "phone", language: "bs", channels: [{ type: "viber", text: "See you at 10:00" }, { type: "whats_app", text: "See you at 10:00" }, { type: "sms", text: "See you at 10:00" }] };
-  const saved = { id: phoneRule, tenant_id: tenant, name: "Reminder", type: reminder, status: { type: "active", since: 1 }, created_at: 1, updated_at: 1 };
+  const saved = { id: phoneRule, space_id: tenant, name: "Reminder", type: reminder, status: { type: "active", since: 1 }, created_at: 1, updated_at: 1 };
   const { client, calls } = setup(context, (call) => call.url.pathname.endsWith("/preview") ? preview : saved);
   const api = client.notification.messageRule;
-  assert.deepEqual(await api.create({ tenant_id: tenant, id: phoneRule, name: "Reminder", type: reminder, status: "active" }), saved);
-  assert.deepEqual(await api.preview({ tenant_id: tenant, id: phoneRule, language: "bs", wording: "main" }), preview);
+  assert.deepEqual(await api.create({ space_id: tenant, id: phoneRule, name: "Reminder", type: reminder, status: "active" }), saved);
+  assert.deepEqual(await api.preview({ space_id: tenant, id: phoneRule, language: "bs", wording: "main" }), preview);
   assert.deepEqual(calls.map((call) => [call.method, call.url.pathname, call.body]), [
     ["POST", `/v1/tenants/${tenant}/message-rules`, { id: phoneRule, name: "Reminder", type: reminder, status: "active" }],
     ["POST", `/v1/tenants/${tenant}/message-rules/${phoneRule}/preview`, { language: "bs", wording: "main" }],
@@ -105,7 +107,7 @@ test("a booking reminder is sent under the message rule it names", async (contex
   const order = "0f2b4d6e-8a1c-4e3f-9b5d-7c9e1a3b5d7f";
   const item = "3e5a7c9e-1b2d-4f6a-8c0e-2a4c6e8a0c2e";
   const { client, calls } = setup(context, () => ({ type: "sent", outgoing_message_ids: [testMessage] }));
-  assert.deepEqual(await client.notification.messageRule.sendBookingReminder({ tenant_id: tenant, order_id: order, order_booking_item_id: item, message_rule_id: phoneRule }), { type: "sent", outgoing_message_ids: [testMessage] });
+  assert.deepEqual(await client.notification.messageRule.sendBookingReminder({ space_id: tenant, order_id: order, order_booking_item_id: item, message_rule_id: phoneRule }), { type: "sent", outgoing_message_ids: [testMessage] });
   assert.deepEqual(calls.map((call) => [call.method, call.url.pathname, call.body]), [
     ["POST", `/v1/tenants/${tenant}/orders/${order}/booking-items/${item}/reminder`, { message_rule_id: phoneRule }],
   ]);
@@ -113,23 +115,23 @@ test("a booking reminder is sent under the message rule it names", async (contex
 
 test("a Network tenant's sign-in wording lives in its own message rules, as every tenant's does", async (context) => {
   const type = { type: "identity_code_phone", content: { en: phone, bs: phone } };
-  const saved = { id: rule, tenant_id: networkTenant, name: "Sign-in code", type, status: { type: "active", since: 1 }, created_at: 1, updated_at: 1 };
+  const saved = { id: rule, space_id: networkTenant, name: "Sign-in code", type, status: { type: "active", since: 1 }, created_at: 1, updated_at: 1 };
   const { client, calls } = setup(context, (call) => call.method === "DELETE"
     ? true
     : call.url.pathname.endsWith("/starters")
       ? []
-      : call.method === "GET" && call.url.pathname.endsWith("/message-rules") ? { items: [saved], cursor: null } : saved);
+      : call.url.pathname.endsWith("/query") ? { items: [saved], cursor: null } : saved);
   const api = client.notification.messageRule;
-  await api.find({ tenant_id: networkTenant, type: "identity_code_phone" });
-  await api.findStarters({ tenant_id: networkTenant });
-  await api.create({ tenant_id: networkTenant, id: rule, name: "Sign-in code", type, status: "active" });
-  await api.get({ tenant_id: networkTenant, id: rule });
-  await api.update({ tenant_id: networkTenant, id: rule, expected_updated_at: 1, name: "Code", type, status: "paused" });
-  await api.preview({ tenant_id: networkTenant, id: rule, language: "bs", wording: "main" });
-  assert.equal(await api.delete({ tenant_id: networkTenant, id: rule, expected_updated_at: 2 }), true);
+  await api.find({ space_id: networkTenant, index: "message_rules", type: "identity_code_phone" });
+  await api.findStarters({ space_id: networkTenant });
+  await api.create({ space_id: networkTenant, id: rule, name: "Sign-in code", type, status: "active" });
+  await api.get({ space_id: networkTenant, id: rule });
+  await api.update({ space_id: networkTenant, id: rule, expected_updated_at: 1, name: "Code", type, status: "paused" });
+  await api.preview({ space_id: networkTenant, id: rule, language: "bs", wording: "main" });
+  assert.equal(await api.delete({ space_id: networkTenant, id: rule, expected_updated_at: 2 }), true);
   const base = `/v1/tenants/${networkTenant}/message-rules`;
   assert.deepEqual(calls.map((call) => [call.method, call.url.pathname + call.url.search, call.body]), [
-    ["GET", `${base}?type=identity_code_phone`, undefined],
+    ["POST", `/v1/tenants/${networkTenant}/message-rules/query`, { index: "message_rules", type: "identity_code_phone" }],
     ["GET", `${base}/starters`, undefined],
     ["POST", base, { id: rule, name: "Sign-in code", type, status: "active" }],
     ["GET", `${base}/${rule}`, undefined],

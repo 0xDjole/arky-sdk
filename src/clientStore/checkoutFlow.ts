@@ -1,4 +1,5 @@
 import { isCheckoutContactName, isCheckoutContactPhone } from "../services/cartCheckout";
+import type { RequestOptions } from "../types/api";
 import type { ContactName, EmailContact } from "../types/common";
 import { atom, computed } from "nanostores";
 import type {
@@ -13,7 +14,8 @@ import type {
 import { ArkyApiError, ArkyError, ArkyNetworkError } from "../types/apiError";
 import { CartPresentationChangedError } from "../types/cartCheckout";
 import { CartError } from "../types/cartSelection";
-import type { ClientPayment } from "../types/payment";
+import type { FindOrderPaymentsParams, GetOrderPaymentParams, ResumeOrderPaymentParams } from "../types/order";
+import type { CheckoutPaymentAction, Payment } from "../types/payment";
 import type { ArkyClient } from "../index";
 import { DurableRequestError, isDefiniteRefusal } from "../utils/durableRequest";
 import { latestPayment, paymentOutcome } from "../utils/paymentOutcome";
@@ -54,8 +56,20 @@ export class CheckoutFlowError extends ArkyError {
   }
 }
 
+export interface CheckoutFlowClientOrder {
+  retainedToken: ArkyClient["commerce"]["order"]["retainedToken"];
+  fromLink: ArkyClient["commerce"]["order"]["fromLink"];
+  getPayment(params: GetOrderPaymentParams, options?: RequestOptions): Promise<Payment>;
+  findPayments(params: FindOrderPaymentsParams, options?: RequestOptions): Promise<Payment[]>;
+  resumePayment(params: ResumeOrderPaymentParams, options?: RequestOptions): Promise<CheckoutPaymentAction>;
+}
+
 export interface CheckoutFlowContext {
-  client: ArkyClient;
+  client: Omit<ArkyClient, "commerce"> & {
+    commerce: Omit<ArkyClient["commerce"], "order"> & {
+      order: CheckoutFlowClientOrder;
+    };
+  };
   tenantId: string;
   loadSetup(): Promise<unknown>;
   beginCartOperation(): Promise<CartScope>;
@@ -71,7 +85,7 @@ interface CheckoutLocal {
   payment_option_id: string | null;
   pending: ArkyCheckoutState["pending"];
   placed: ArkyPlacedCheckout | null;
-  payment: ClientPayment | null;
+  payment: Payment | null;
   error: ArkyCheckoutState["error"];
 }
 
@@ -277,14 +291,14 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
   }
 
   function orderToken(orderId: string) {
-    return { order_token: client.commerce.order.retainedToken({ tenant_id: tenantId, order_id: orderId }) };
+    return { order_token: client.commerce.order.retainedToken({ space_id: tenantId, order_id: orderId }) };
   }
 
-  async function readPayment(operation: CartScope, placed: ArkyPlacedCheckout): Promise<ClientPayment | null> {
+  async function readPayment(operation: CartScope, placed: ArkyPlacedCheckout): Promise<Payment | null> {
     operation.assertCurrent();
     if (placed.payment_id === null) return null;
     const payment = await client.commerce.order.getPayment(
-      { tenant_id: tenantId, order_id: placed.order_id, payment_id: placed.payment_id },
+      { space_id: tenantId, order_id: placed.order_id, payment_id: placed.payment_id },
       orderToken(placed.order_id),
     );
     operation.assertCurrent();
@@ -533,7 +547,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
         const placed = local.get().placed;
         if (!placed) throw new CheckoutFlowError("not_ready", "No placed order waits for its payment");
         const action = await client.commerce.order.resumePayment(
-          { tenant_id: tenantId, order_id: placed.order_id },
+          { space_id: tenantId, order_id: placed.order_id },
           orderToken(placed.order_id),
         );
         operation.assertCurrent();
@@ -560,10 +574,10 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
 
     openOrder(params: ArkyOpenOrderParams): Promise<{ state: ArkyCheckoutState; url: string }> {
       return step(async (operation) => {
-        const opened = await client.commerce.order.fromLink({ tenant_id: tenantId, id: params.order_id, url: params.url });
+        const opened = await client.commerce.order.fromLink({ space_id: tenantId, id: params.order_id, url: params.url });
         operation.assertCurrent();
         const payments = await client.commerce.order.findPayments(
-          { tenant_id: tenantId, order_id: opened.order.id },
+          { space_id: tenantId, order_id: opened.order.id },
           { order_token: opened.order_token },
         );
         operation.assertCurrent();

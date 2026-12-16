@@ -36,7 +36,7 @@ export const typedRetainedOrder: Order = {
   fields: [],
   id: "4a2c7c0d-4389-4aae-b3d7-02ff834a024d",
   number: "1001",
-  tenant_id: "e4c8a2f6-1b73-4d95-a0e7-5f2c9b6d3a18",
+  space_id: "e4c8a2f6-1b73-4d95-a0e7-5f2c9b6d3a18",
   source: {
     type: "client",
     cart_id: "9f1b6e23-e2ea-4ab9-a1b7-eaaf550ddf41",

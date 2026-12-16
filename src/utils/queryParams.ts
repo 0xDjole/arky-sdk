@@ -1,5 +1,9 @@
 export type QueryParams = object;
 
+export function stripUndefinedQuery<T extends Record<string, unknown>>(params: T): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined));
+}
+
 export function buildQueryString(params: QueryParams): string {
   const entries = Object.entries(params as Record<string, unknown>).filter(
     ([, value]) => value !== null && value !== undefined,

@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { File } from "node:buffer";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
-import { createAdmin } from "../dist/admin.js";
-import { createClient } from "../dist/client.js";
+import { createArky, initialize } from "../dist/index.js";
 import { accessToken, apiUrl, errorResponse, fixedIdFactories, ids, signedInStorage, storefrontIdentity, recordFetch, visitorStorage, visitorToken } from "./helpers/arky-fixtures.mjs";
 
 const TENANT_ID = "7d4b2e90-5c16-4a83-bf07-3e9a1c6d8f25";
@@ -18,12 +17,35 @@ const proposalId = "6b4d8f20-1a3c-4e57-9b2d-7f0c5e3a1d86";
 const contact = { email: "buyer@example.test", language: "bs" };
 const inboxId = "3f8a1c62-9d4e-4b07-a5c3-8e1d6f2b9a40";
 
-function support() {
-  return createAdmin({ apiUrl: "https://support-contract.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).support;
+function arky() {
+  return createArky({ apiUrl: "https://support-contract.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
+function support() {
+  return arky().support;
+}
+
+test("staff retry a pending phone job with its original page cursor, login and due time", async (context) => {
+  const page = { items: [{ job_id: "pending-5", provider_id: phoneNumberId, scheduled_at: at }], cursor: "after" };
+  const calls = recordFetch(context, (call) => call.method === "GET" ? page : { success: true });
+  const api = support().incomingPhone;
+  const query = { space_id: TENANT_ID, cursor: "before:+/=" };
+  const pending = await api.find(query);
+  assert.deepEqual(pending, page);
+  const { job_id, provider_id, scheduled_at } = pending.items[0];
+  const body = { job_id, provider_id, expected_scheduled_at: scheduled_at, cursor: query.cursor };
+  assert.deepEqual(await api.retry({ ...query, ...body, text: "private", owner_id: ids.user }), { success: true });
+  assert.equal(calls[0].method, "GET");
+  assert.equal(calls[0].path, '/v1/tenants/' + TENANT_ID + '/incoming-phone');
+  assert.deepEqual(calls[0].query, { cursor: query.cursor });
+  assert.equal(calls[1].method, "POST");
+  assert.equal(calls[1].path, calls[0].path + "/retry");
+  assert.deepEqual(calls[1].body, body);
+  assert.equal("incomingPhone" in storefront().support, true);
+});
+
 function storefront() {
-  return createClient({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
+  return createArky({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
 }
 
 function storefrontConversation(state = "step") {
@@ -38,7 +60,7 @@ const mailbox = (email, name = null) => ({ email, name });
 function conversationRecord(overrides = {}) {
   return {
     id: conversationId,
-    tenant_id: TENANT_ID,
+    space_id: TENANT_ID,
     inbox_id: inboxId,
     participants: { [ids.user]: { type: "identity", read: { type: "unread" } } },
     assigned_identity_id: null,
@@ -55,7 +77,7 @@ function conversationRecord(overrides = {}) {
 }
 
 function messageRecord(type, overrides = {}) {
-  return { id: messageId, tenant_id: TENANT_ID, conversation_id: conversationId, sequence: 1, type, created_at: at, updated_at: at + 1, ...overrides };
+  return { id: messageId, space_id: TENANT_ID, conversation_id: conversationId, sequence: 1, type, created_at: at, updated_at: at + 1, ...overrides };
 }
 
 function emailHeaders(from, to, subject) {
@@ -102,25 +124,18 @@ function callMessage(callOverrides = {}, transcriptState = { type: "not_expected
   return messageRecord({ type: "call", call: callRecord(callOverrides) }, { transcript_state: transcriptState });
 }
 
-const inReview = { type: "review", reason: "No record matched", to: null };
-const unmatched = { type: "waiting", attempt: 2, next_at: at + 60_000, reason: { type: "unmatched", reason: "No record matched yet" } };
-
-function providerPost(type, status) {
-  return { id: messageId, provider_event_id: "evt-1", type, status, created_at: at, updated_at: 3 };
-}
-
 test("staff starts an email conversation for a contact with the message rule its replies are sent under and retained caller-picked IDs", async (context) => {
   const answer = {
     conversation: conversationRecord({ tenant_read: { type: "through", sequence: 1 }, unread: false }),
     message: messageRecord(staffReply("We can help.", emailDelivery)),
   };
   const calls = recordFetch(context, () => answer);
-  const params = { tenant_id: TENANT_ID, id: conversationId, message_id: messageId, inbox_id: inboxId, identity_id: ids.user, contact, subject: "Delivery", message_rule_id: replyRuleId, text: "We can help." };
+  const params = { space_id: TENANT_ID, id: conversationId, message_id: messageId, inbox_id: inboxId, identity_id: ids.user, contact, subject: "Delivery", message_rule_id: replyRuleId, text: "We can help." };
   assert.deepEqual(await support().conversation.startEmail(params), answer);
   assert.deepEqual(await support().conversation.startEmail(params), answer);
   assert.equal(calls.length, 2);
   assert.equal(calls[0].path, `/v1/tenants/${TENANT_ID}/conversations`);
-  const { tenant_id, ...body } = params;
+  const { space_id, ...body } = params;
   assert.deepEqual(calls[0].body, body);
   assert.deepEqual(calls[1].body, body);
   for (const removed of ["email", "language", "sender_provider_id", "email_template_id", "reply"]) assert.equal(removed in calls[0].body, false, removed);
@@ -131,8 +146,8 @@ test("staff choose the message rule a conversation's replies are sent under, and
   const answer = { conversation: chosen, message: messageRecord(staffReply("Your parcel ships today.", emailDelivery), { id: promptId, sequence: 2 }) };
   const calls = recordFetch(context, (call) => call.path.endsWith("/reply-email") ? chosen : answer);
   const api = support().conversation;
-  assert.deepEqual(await api.selectReplyEmail({ tenant_id: TENANT_ID, conversation_id: conversationId, expected_message_rule_id: replyRuleId, message_rule_id: returnsRuleId }), chosen);
-  await api.reply({ tenant_id: TENANT_ID, conversation_id: conversationId, id: promptId, newest_message_sequence: 6, text: "Your parcel ships today.", delivery: "email" });
+  assert.deepEqual(await api.selectReplyEmail({ space_id: TENANT_ID, conversation_id: conversationId, expected_message_rule_id: replyRuleId, message_rule_id: returnsRuleId }), chosen);
+  await api.reply({ space_id: TENANT_ID, conversation_id: conversationId, id: promptId, newest_message_sequence: 6, text: "Your parcel ships today.", delivery: "email" });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${TENANT_ID}/conversations/${conversationId}/reply-email`, { expected_message_rule_id: replyRuleId, message_rule_id: returnsRuleId }],
     ["POST", `/v1/tenants/${TENANT_ID}/conversations/${conversationId}/messages`, { id: promptId, newest_message_sequence: 6, text: "Your parcel ships today.", delivery: "email" }],
@@ -154,13 +169,13 @@ test("staff show or hide a received email in the chat with the message version t
   const message = messageRecord(received, { sequence: 3, updated_at: 7 });
   const calls = recordFetch(context, () => message);
   const api = support().conversation;
-  assert.deepEqual(await api.changeChatVisibility({ tenant_id: TENANT_ID, conversation_id: conversationId, message_id: messageId, expected_updated_at: 6, visible_in_chat: true }), message);
-  await api.changeChatVisibility({ tenant_id: TENANT_ID, conversation_id: conversationId, message_id: "message/one", expected_updated_at: 7, visible_in_chat: false });
+  assert.deepEqual(await api.changeChatVisibility({ space_id: TENANT_ID, conversation_id: conversationId, message_id: messageId, expected_updated_at: 6, visible_in_chat: true }), message);
+  await api.changeChatVisibility({ space_id: TENANT_ID, conversation_id: conversationId, message_id: "message/one", expected_updated_at: 7, visible_in_chat: false });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${TENANT_ID}/conversations/${conversationId}/messages/${messageId}/chat-visibility`, { expected_updated_at: 6, visible_in_chat: true }],
     ["POST", `/v1/tenants/${TENANT_ID}/conversations/${conversationId}/messages/message%2Fone/chat-visibility`, { expected_updated_at: 7, visible_in_chat: false }],
   ]);
-  await assert.rejects(async () => api.changeChatVisibility({ tenant_id: TENANT_ID, conversation_id: conversationId, message_id: messageId, expected_updated_at: 7 }), {
+  await assert.rejects(async () => api.changeChatVisibility({ space_id: TENANT_ID, conversation_id: conversationId, message_id: messageId, expected_updated_at: 7 }), {
     name: "TypeError",
     message: "Chat visibility needs an explicit choice",
   });
@@ -170,8 +185,8 @@ test("staff show or hide a received email in the chat with the message version t
 test("the conversation inbox keeps native multi-status filters, the contact filter and its opaque continuation", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: "next:+/=" }));
   const filters = {
-    tenant_id: TENANT_ID,
-    statuses: ["flow", "waiting_for_tenant"],
+    index: "conversations",
+    statuses: ["step", "waiting_for_tenant"],
     contact: "email",
     inbox_id: inboxId,
     identity_id: ids.user,
@@ -179,49 +194,41 @@ test("the conversation inbox keeps native multi-status filters, the contact filt
     query: "refund",
     sort_field: "created_at",
     sort_direction: "asc",
-    limit: 0,
+    limit: 1,
   };
-  const first = await support().conversation.find(filters);
+  const first = await support().conversation.find({ space_id: TENANT_ID, ...filters });
   assert.deepEqual(first.items, []);
-  await support().conversation.find({ ...filters, cursor: first.cursor });
+  await support().conversation.find({ space_id: TENANT_ID, ...filters, cursor: first.cursor });
   assert.equal(calls.length, 2);
   for (const call of calls) {
-    assert.equal(call.method, "GET");
-    assert.equal(call.body, null);
-    assert.equal(call.path, `/v1/tenants/${TENANT_ID}/conversations`);
-    for (const removed of ["status", "tenant_id", "channel_id", "channel_type"]) assert.equal(removed in call.query, false, removed);
-    assert.deepEqual(JSON.parse(call.query.statuses), filters.statuses);
-    for (const [key, value] of Object.entries(filters).filter(([key]) => key !== "statuses" && key !== "tenant_id")) {
-      assert.equal(call.query[key], String(value), key);
-    }
+    assert.equal(call.method, "POST");
+    assert.equal(call.path, `/v1/tenants/${TENANT_ID}/conversations/query`);
+    assert.equal(call.body.index, "conversations");
+    assert.deepEqual(call.body.statuses, filters.statuses);
   }
-  assert.equal(calls[1].query.cursor, "next:+/=");
+  assert.equal(calls[1].body.cursor, "next:+/=");
   for (const removed of ["findConversations", "findAgents", "getConversation", "getConversationMessage", "sendConversationMessage", "channel", "ai", "desk", "assistant"]) {
     assert.equal(removed in support(), false, removed);
   }
 });
 
-test("inboxes and agents send their filters before paging", async (context) => {
+test("inboxes and agents send their flat filters via .find before paging", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: "next:+/=" }));
-  const inboxParams = { tenant_id: TENANT_ID, key: "welcome", query: "Bravo", sort_field: "updated_at", sort_direction: "asc", limit: 1 };
-  const firstInbox = await support().inbox.find(inboxParams);
-  await support().inbox.find({ ...inboxParams, cursor: firstInbox.cursor });
-  const agentParams = { tenant_id: TENANT_ID, key: "reception", query: "Concierge", limit: 2 };
-  const firstAgent = await support().agent.find(agentParams);
-  await support().agent.find({ ...agentParams, cursor: firstAgent.cursor });
+  const inboxParams = { index: "inboxes", key: "welcome", query: "Bravo", sort_field: "updated_at", sort_direction: "asc", limit: 1 };
+  const firstInbox = await support().inbox.find({ space_id: TENANT_ID, ...inboxParams });
+  await support().inbox.find({ space_id: TENANT_ID, ...inboxParams, cursor: firstInbox.cursor });
+  const agentParams = { index: "agents", key: "reception", query: "Concierge", limit: 2 };
+  const firstAgent = await support().agent.find({ space_id: TENANT_ID, ...agentParams });
+  await support().agent.find({ space_id: TENANT_ID, ...agentParams, cursor: firstAgent.cursor });
   const [i1, i2, a1, a2] = calls;
-  assert.equal(i1.path, `/v1/tenants/${TENANT_ID}/inboxes`);
-  assert.equal(a1.path, `/v1/tenants/${TENANT_ID}/agents`);
-  assert.equal("tenant_id" in i1.query, false);
-  for (const [key, value] of Object.entries(inboxParams).filter(([key]) => key !== "tenant_id")) {
-    assert.equal(i1.query[key], String(value), key);
-    assert.equal(i2.query[key], String(value), key);
-  }
-  assert.equal(i2.query.cursor, "next:+/=");
-  assert.deepEqual(a1.query, { key: "reception", query: "Concierge", limit: "2" });
-  assert.equal(a2.query.cursor, "next:+/=");
+  assert.equal(i1.path, `/v1/tenants/${TENANT_ID}/inboxes/query`);
+  assert.equal(a1.path, `/v1/tenants/${TENANT_ID}/agents/query`);
+  assert.deepEqual(i1.body, inboxParams);
+  assert.equal(i2.body.cursor, "next:+/=");
+  assert.deepEqual(a1.body, agentParams);
+  assert.equal(a2.body.cursor, "next:+/=");
   assert.equal(calls.length, 4);
-  assert.ok(calls.every((call) => call.method === "GET" && call.body === null));
+  assert.ok(calls.every((call) => call.method === "POST"));
 });
 
 test("conversation history pages its messages with the empty-page continuation and reads one message exactly", async (context) => {
@@ -240,11 +247,11 @@ test("conversation history pages its messages with the empty-page continuation a
     : count === 2 ? { items: [], cursor: "older:+/=" }
     : count === 3 ? { items: [message], cursor: null } : message);
   const api = support().conversation;
-  assert.deepEqual(await api.get({ tenant_id: TENANT_ID, conversation_id: conversationId }), conversation);
-  const first = await api.findMessages({ tenant_id: TENANT_ID, conversation_id: conversationId, limit: 1 });
+  assert.deepEqual(await api.get({ space_id: TENANT_ID, conversation_id: conversationId }), conversation);
+  const first = await api.findMessages({ space_id: TENANT_ID, conversation_id: conversationId, limit: 1 });
   assert.deepEqual(first, { items: [], cursor: "older:+/=" });
-  assert.deepEqual(await api.findMessages({ tenant_id: TENANT_ID, conversation_id: conversationId, limit: 1, cursor: first.cursor }), { items: [message], cursor: null });
-  assert.deepEqual(await api.getMessage({ tenant_id: TENANT_ID, conversation_id: conversationId, message_id: messageId }), message);
+  assert.deepEqual(await api.findMessages({ space_id: TENANT_ID, conversation_id: conversationId, limit: 1, cursor: first.cursor }), { items: [message], cursor: null });
+  assert.deepEqual(await api.getMessage({ space_id: TENANT_ID, conversation_id: conversationId, message_id: messageId }), message);
   assert.equal("getAttachmentLink" in api, false);
   assert.equal(calls.length, 4);
   assert.ok(calls.every((call) => call.method === "GET" && call.body === null));
@@ -261,18 +268,15 @@ test("inboxes, agents, and conversation lifecycle carry app-picked ids and expec
   const savedInbox = ({ id = inboxId, key, channels, steps }) => {
     const step_ids = Object.fromEntries(Object.keys(steps).map((key) => [key, randomUUID()]));
     const published_channels = channels.map(({ step_key }) => ({ id: randomUUID(), entry_step_id: step_ids[step_key], step_ids }));
-    return { id, tenant_id: TENANT_ID, key, channels, steps, published_channels, created_at: at, updated_at: at + 1 };
+    return { id, space_id: TENANT_ID, key, channels, steps, published_channels, created_at: at, updated_at: at + 1 };
   };
   const savedAgent = (body) => ({
     id: body.id ?? proposalId,
-    tenant_id: TENANT_ID,
+    space_id: TENANT_ID,
     key: body.key,
     status: body.status,
     model: body.model,
-    grounding: body.grounding,
-    gap_collection_id: body.gap_collection_id,
     instructions: body.instructions,
-    verification: body.verification,
     tools: body.tools,
     created_at: at,
     updated_at: at + 1,
@@ -305,32 +309,51 @@ test("inboxes, agents, and conversation lifecycle carry app-picked ids and expec
     team: { type: "resolve" },
   };
   const phoneInbox = { channels: [{ type: "voice", provider_id: phoneNumberId, language: "bs", step_key: "hours" }], steps: phoneSteps };
-  const receptionTools = { slots: { type: "find_slots", ...sale }, book: { type: "book", ...sale }, move: { type: "move_booking" }, cancel: { type: "cancel_booking" }, attendance: { type: "confirm_attendance" } };
+  const receptionTools = {
+    slots: { type: { type: "find_slots", ...sale } },
+    book: { type: { type: "book", ...sale } },
+    move: { type: { type: "move_booking" } },
+    cancel: { type: { type: "cancel_booking" } },
+    attendance: { type: { type: "confirm_attendance" } },
+  };
   const receptionSettings = {
     key: "reception",
     model: { type: "anthropic", provider_id: ids.picked, model: "claude-sonnet-4-6", effort: "medium" },
-    grounding: { type: "off" },
-    gap_collection_id: null,
     instructions: "Book check-ups only.",
-    verification: { type: "none" },
-    tools: receptionTools,
+    tools: {
+      ...receptionTools,
+      guides: {
+        instructions: "Answer patient guide questions.",
+        type: {
+          type: "read_records",
+          source: {
+            type: "collections",
+            collections: [
+              { collection_id: promptId, index: "patient-guides", mode: "keyword" },
+              { collection_id: replyRuleId, index: "checkups", mode: "semantic" },
+              { collection_id: returnsRuleId, index: "opening-hours", mode: "hybrid" },
+            ],
+          },
+        },
+      },
+    },
   };
   const receptionAgent = { id: proposalId, status: { type: "active" }, ...receptionSettings };
   const receptionUpdate = { expected_updated_at: 2, status: { type: "active" }, ...receptionSettings, key: "front-desk" };
-  const published = await api.inbox.create({ tenant_id: TENANT_ID, id: inboxId, key: "welcome", ...chatInbox });
+  const published = await api.inbox.create({ space_id: TENANT_ID, id: inboxId, key: "welcome", ...chatInbox });
   const [channel] = published.published_channels;
   assert.equal(channel.entry_step_id, channel.step_ids.start);
   assert.deepEqual(Object.keys(channel.step_ids), Object.keys(steps));
-  await api.inbox.create({ tenant_id: TENANT_ID, id: promptId, key: "phone", ...phoneInbox });
-  await api.inbox.update({ tenant_id: TENANT_ID, id: inboxId, expected_updated_at: 3, key: "hello", ...chatInbox });
-  await api.inbox.delete({ tenant_id: TENANT_ID, id: inboxId, expected_updated_at: 4 });
-  await api.agent.create({ tenant_id: TENANT_ID, ...receptionAgent });
-  await api.agent.update({ tenant_id: TENANT_ID, id: proposalId, ...receptionUpdate });
-  await api.agent.update({ tenant_id: TENANT_ID, id: proposalId, ...receptionUpdate, expected_updated_at: 3, status: { type: "paused" } });
-  await api.conversation.resolve({ tenant_id: TENANT_ID, conversation_id: conversationId, newest_message_sequence: 7 });
-  await api.conversation.resolve({ tenant_id: TENANT_ID, conversation_id: conversationId, newest_message_sequence: null });
-  await api.conversation.assign({ tenant_id: TENANT_ID, conversation_id: conversationId, expected_assigned_identity_id: ids.member, assigned_identity_id: null });
-  await api.conversation.assign({ tenant_id: TENANT_ID, conversation_id: conversationId, expected_assigned_identity_id: null, assigned_identity_id: ids.member });
+  await api.inbox.create({ space_id: TENANT_ID, id: promptId, key: "phone", ...phoneInbox });
+  await api.inbox.update({ space_id: TENANT_ID, id: inboxId, expected_updated_at: 3, key: "hello", ...chatInbox });
+  await api.inbox.delete({ space_id: TENANT_ID, id: inboxId, expected_updated_at: 4 });
+  await api.agent.create({ space_id: TENANT_ID, ...receptionAgent });
+  await api.agent.update({ space_id: TENANT_ID, id: proposalId, ...receptionUpdate });
+  await api.agent.update({ space_id: TENANT_ID, id: proposalId, ...receptionUpdate, expected_updated_at: 3, status: { type: "paused" } });
+  await api.conversation.resolve({ space_id: TENANT_ID, conversation_id: conversationId, newest_message_sequence: 7 });
+  await api.conversation.resolve({ space_id: TENANT_ID, conversation_id: conversationId, newest_message_sequence: null });
+  await api.conversation.assign({ space_id: TENANT_ID, conversation_id: conversationId, expected_assigned_identity_id: ids.member, assigned_identity_id: null });
+  await api.conversation.assign({ space_id: TENANT_ID, conversation_id: conversationId, expected_assigned_identity_id: null, assigned_identity_id: ids.member });
   const base = `/v1/tenants/${TENANT_ID}/conversations/${conversationId}`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `/v1/tenants/${TENANT_ID}/inboxes`, {}, { id: inboxId, key: "welcome", ...chatInbox }],
@@ -345,26 +368,57 @@ test("inboxes, agents, and conversation lifecycle carry app-picked ids and expec
     ["POST", `${base}/assign`, {}, { expected_assigned_identity_id: ids.member, assigned_identity_id: null }],
     ["POST", `${base}/assign`, {}, { expected_assigned_identity_id: null, assigned_identity_id: ids.member }],
   ]);
-  await assert.rejects(async () => api.inbox.create({ tenant_id: TENANT_ID, id: "welcome", key: "welcome", ...chatInbox }), TypeError);
-  await assert.rejects(async () => api.agent.create({ tenant_id: TENANT_ID, ...receptionAgent, id: "reception" }), TypeError);
+  await assert.rejects(async () => api.inbox.create({ space_id: TENANT_ID, id: "welcome", key: "welcome", ...chatInbox }), TypeError);
+  await assert.rejects(async () => api.agent.create({ space_id: TENANT_ID, ...receptionAgent, id: "reception" }), TypeError);
   assert.equal(calls.length, 11);
+});
+
+test("agent record tools require explicit unique collection, search and mode bindings on write", async (context) => {
+  const api = support().agent;
+  const calls = recordFetch(context, () => ({}));
+  const binding = { collection_id: promptId, index: "guides", mode: "keyword" };
+  const collections = Array.from({ length: 20 }, (_, i) => ({
+    ...binding, collection_id: randomUUID(), index: `guides-${i}`,
+  }));
+  for (const invalid of [
+    { source: { type: "collections", collections: [...collections, binding] } },
+    { collection_ids: [promptId] },
+    { source: { type: "collections", collections: [] } },
+    { collections: [binding], index: "override" },
+    ...[undefined, null, [], {}, [null], [binding, { ...binding, index: "another" }]].map((cols) => ({
+      source: { type: "collections", collections: cols },
+    })),
+    ...[
+      { collection_id: undefined }, { collection_id: "bad" }, { index: undefined }, { index: " " },
+      { index: "Staff" }, { index: "a".repeat(256) }, { index: 4 }, { mode: undefined }, { mode: "auto" },
+      { mode: null }, { params: {} }, { space_id: TENANT_ID },
+    ].map((extra) => ({ source: { type: "collections", collections: [{ ...binding, ...extra }] } })),
+  ]) {
+    const request = { space_id: TENANT_ID, id: proposalId, tools: { faq: { type: { type: "read_records", ...invalid } } } };
+    await assert.rejects(async () => api.create(request), TypeError);
+    await assert.rejects(async () => api.update({ ...request, expected_updated_at: 5 }), TypeError);
+  }
+  assert.deepEqual(calls, []);
+  const tools = { faq: { type: { type: "read_records", source: { type: "collections", collections } } } };
+  await api.create({ space_id: TENANT_ID, id: proposalId, tools });
+  assert.deepEqual(calls[0].body.tools, tools);
 });
 
 test("an account reply is one write of the app-picked message id, its text and its delivery", async (context) => {
   const answer = {
-    conversation: conversationRecord({ tenant_id: ids.tenant, type: { type: "chat_and_email", chat_language: "bs", email: { contact, message_rule_id: replyRuleId }, subject: "Delivery" } }),
-    message: messageRecord(staffReply("I can help from here.", emailDelivery), { tenant_id: ids.tenant, sequence: 5 }),
+    conversation: conversationRecord({ space_id: ids.tenant, type: { type: "chat_and_email", chat_language: "bs", email: { contact, message_rule_id: replyRuleId }, subject: "Delivery" } }),
+    message: messageRecord(staffReply("I can help from here.", emailDelivery), { space_id: ids.tenant, sequence: 5 }),
   };
   const calls = recordFetch(context, () => answer);
-  const admin = createAdmin({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const admin = createArky({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   assert.equal("sendConversationMessage" in admin.support.conversation, false);
-  assert.deepEqual(await admin.support.conversation.reply({ tenant_id: ids.tenant, conversation_id: conversationId, id: messageId, newest_message_sequence: 4, text: "I can help from here.", delivery: "chat_and_email", resolve: false }), answer);
-  await admin.support.conversation.reply({ tenant_id: ids.tenant, conversation_id: conversationId, id: promptId, newest_message_sequence: null, text: "Done.", delivery: "email" });
+  assert.deepEqual(await admin.support.conversation.reply({ space_id: ids.tenant, conversation_id: conversationId, id: messageId, newest_message_sequence: 4, text: "I can help from here.", delivery: "chat_and_email", resolve: false }), answer);
+  await admin.support.conversation.reply({ space_id: ids.tenant, conversation_id: conversationId, id: promptId, newest_message_sequence: null, text: "Done.", delivery: "email" });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${ids.tenant}/conversations/${conversationId}/messages`, { id: messageId, newest_message_sequence: 4, text: "I can help from here.", delivery: "chat_and_email", resolve: false }],
     ["POST", `/v1/tenants/${ids.tenant}/conversations/${conversationId}/messages`, { id: promptId, newest_message_sequence: null, text: "Done.", delivery: "email" }],
   ]);
-  await assert.rejects(async () => admin.support.conversation.reply({ tenant_id: ids.tenant, conversation_id: conversationId, id: "reply-1", newest_message_sequence: 4, text: "x", delivery: "chat", resolve: true }), {
+  await assert.rejects(async () => admin.support.conversation.reply({ space_id: ids.tenant, conversation_id: conversationId, id: "reply-1", newest_message_sequence: 4, text: "x", delivery: "chat", resolve: true }), {
     name: "TypeError",
     message: "The conversation message id must be a canonical UUID v4 picked by the app",
   });
@@ -376,8 +430,8 @@ test("a chat start without a valid inbox key is refused before anything is sent"
     throw new Error("Nothing may be sent");
   });
   const client = storefront();
-  await assert.rejects(async () => client.support.conversation.start({ tenant_id: ids.tenant, id: conversationId, language: "en" }), TypeError);
-  await assert.rejects(async () => client.support.conversation.start({ tenant_id: ids.tenant, id: conversationId, language: "en", inbox_key: "Not A Key" }), {
+  await assert.rejects(async () => client.support.conversation.start({ space_id: ids.tenant, id: conversationId, language: "en" }), TypeError);
+  await assert.rejects(async () => client.support.conversation.start({ space_id: ids.tenant, id: conversationId, language: "en", inbox_key: "Not A Key" }), {
     name: "TypeError",
     message: "A chat starts at an inbox: pass its inbox_key, an exact key",
   });
@@ -388,21 +442,21 @@ test("client support starts with an app-picked id and uses its real user session
   const started = { conversation: storefrontConversation(), messages: [] };
   const calls = recordFetch(context, (call) => call.method === "POST" ? started : storefrontConversation());
   const client = storefront();
-  assert.deepEqual(await client.support.conversation.start({ tenant_id: ids.tenant, id: conversationId, language: "bs", inbox_key: "default" }), started);
-  await client.support.conversation.start({ tenant_id: ids.tenant, id: conversationId, language: "en", inbox_key: "returns" });
-  const read = await client.support.conversation.get({ tenant_id: ids.tenant, id: conversationId });
+  assert.deepEqual(await client.support.conversation.start({ space_id: ids.tenant, id: conversationId, language: "bs", inbox_key: "default" }), started);
+  await client.support.conversation.start({ space_id: ids.tenant, id: conversationId, language: "en", inbox_key: "returns" });
+  const read = await client.support.conversation.get({ space_id: ids.tenant, id: conversationId });
   assert.deepEqual(read, storefrontConversation());
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/client/tenants/${ids.tenant}/conversations`, { id: conversationId, language: "bs", inbox_key: "default", subject: "" }],
-    ["POST", `/v1/client/tenants/${ids.tenant}/conversations`, { id: conversationId, language: "en", inbox_key: "returns", subject: "" }],
-    ["GET", `/v1/client/tenants/${ids.tenant}/conversations/${conversationId}`, null],
+    ["POST", `/v1/tenants/${ids.tenant}/conversations`, { id: conversationId, language: "bs", inbox_key: "default", subject: "" }],
+    ["POST", `/v1/tenants/${ids.tenant}/conversations`, { id: conversationId, language: "en", inbox_key: "returns", subject: "" }],
+    ["GET", `/v1/tenants/${ids.tenant}/conversations/${conversationId}`, null],
   ]);
   assert.equal(calls[2].headers.get("x-arky-support-token"), null);
   assert.equal(calls[2].headers.get("authorization"), `Bearer ${visitorToken}`);
   assert.equal(calls[2].query.support_token, undefined);
   assert.equal(calls[0].headers.get("x-arky-support-token"), null);
   assert.equal(calls[0].headers.get("x-arky-locale"), null);
-  await assert.rejects(client.support.conversation.start({ tenant_id: ids.tenant, id: "chat-1", language: "bs", inbox_key: "default" }), TypeError);
+  await assert.rejects(client.support.conversation.start({ space_id: ids.tenant, id: "chat-1", language: "bs", inbox_key: "default" }), TypeError);
   assert.equal(calls.length, 3);
   for (const removed of ["startConversation", "getConversation", "sendMessage", "getMessage"]) assert.equal(removed in client.support, false, removed);
 });
@@ -417,11 +471,11 @@ test("a client chat message is one write with the app-picked id, the input and t
   };
   const calls = recordFetch(context, (call) => call.method === "POST" ? flowReply : call.path.endsWith("/messages") ? { items: flowReply.messages, cursor: null } : flowReply.messages[1]);
   const client = storefront().support.conversation;
-  assert.deepEqual(await client.sendMessage({ tenant_id: ids.tenant, conversation_id: conversationId, id: messageId, input: { type: "button", index: 1 }, prompt_message_id: promptId }), flowReply);
-  await client.sendMessage({ tenant_id: ids.tenant, conversation_id: conversationId, id: promptId, input: { type: "email_contact", contact } });
-  assert.deepEqual(await client.findMessages({ tenant_id: ids.tenant, conversation_id: conversationId, limit: 20, cursor: "older" }), { items: flowReply.messages, cursor: null });
-  assert.deepEqual(await client.getMessage({ tenant_id: ids.tenant, conversation_id: conversationId, message_id: "flow-reply" }), flowReply.messages[1]);
-  const base = `/v1/client/tenants/${ids.tenant}/conversations/${conversationId}`;
+  assert.deepEqual(await client.sendMessage({ space_id: ids.tenant, conversation_id: conversationId, id: messageId, input: { type: "button", index: 1 }, prompt_message_id: promptId }), flowReply);
+  await client.sendMessage({ space_id: ids.tenant, conversation_id: conversationId, id: promptId, input: { type: "email_contact", contact } });
+  assert.deepEqual(await client.findMessages({ space_id: ids.tenant, conversation_id: conversationId, limit: 20, cursor: "older" }), { items: flowReply.messages, cursor: null });
+  assert.deepEqual(await client.getMessage({ space_id: ids.tenant, conversation_id: conversationId, message_id: "flow-reply" }), flowReply.messages[1]);
+  const base = `/v1/tenants/${ids.tenant}/conversations/${conversationId}`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `${base}/messages`, {}, { id: messageId, input: { type: "button", index: 1 }, prompt_message_id: promptId }],
     ["POST", `${base}/messages`, {}, { id: promptId, input: { type: "email_contact", contact } }],
@@ -437,12 +491,12 @@ test("a client chat message is one write with the app-picked id, the input and t
 test("support uses the actual user session and refuses a noncanonical message id before any request", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
   const client = storefront().support.conversation;
-  await client.findMessages({ tenant_id: ids.tenant, conversation_id: conversationId, limit: 20, cursor: "older" });
-  assert.equal(calls[0].path, `/v1/client/tenants/${ids.tenant}/conversations/${conversationId}/messages`);
+  await client.findMessages({ space_id: ids.tenant, conversation_id: conversationId, limit: 20, cursor: "older" });
+  assert.equal(calls[0].path, `/v1/tenants/${ids.tenant}/conversations/${conversationId}/messages`);
   assert.deepEqual(calls[0].query, { limit: "20", cursor: "older" });
   assert.equal(calls[0].headers.get("x-arky-support-token"), null);
   assert.equal(calls[0].headers.get("authorization"), `Bearer ${visitorToken}`);
-  await assert.rejects(client.sendMessage({ tenant_id: ids.tenant, conversation_id: conversationId, id: "message-1", input: { type: "text", text: "x" } }), {
+  await assert.rejects(client.sendMessage({ space_id: ids.tenant, conversation_id: conversationId, id: "message-1", input: { type: "text", text: "x" } }), {
     name: "TypeError",
     message: "The conversation message id must be a canonical UUID v4 picked by the app",
   });
@@ -454,8 +508,8 @@ test("staff move their read mark with the newest message they read", async (cont
   const calls = recordFetch(context, () => thread);
   const api = support().conversation;
   assert.equal("sendPhoneMessage" in api, false);
-  await api.markRead({ tenant_id: TENANT_ID, conversation_id: conversationId, sequence: 4 });
-  await api.markUnread({ tenant_id: TENANT_ID, conversation_id: conversationId, sequence: 2 });
+  await api.markRead({ space_id: TENANT_ID, conversation_id: conversationId, sequence: 4 });
+  await api.markUnread({ space_id: TENANT_ID, conversation_id: conversationId, sequence: 2 });
   const base = `/v1/tenants/${TENANT_ID}/conversations/${conversationId}`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `${base}/read`, { sequence: 4 }],
@@ -464,25 +518,34 @@ test("staff move their read mark with the newest message they read", async (cont
   assert.equal(calls.length, 2);
 });
 
-test("calls are listed with their filters, and a call's transcript and recording are read through the call routes", async (context) => {
+test("calls are listed with flat support.call.find filters, and a call's transcript, recording, and WebRTC start use exact routes", async (context) => {
   const stored = { type: "stored", media_id: ids.picked, delete_at: at + 2_592_000_000 };
-  const answered = { agent_id: proposalId, callback_requested: true, recording: stored, elevenlabs_conversation: { type: "kept", provider_id: ids.picked, conversation_id: "conv_1" } };
+  const answered = { agent_id: proposalId, recording: stored };
   const item = { call: callMessage(answered, { type: "received" }), identity_id: ids.user, waiting_callback: true, access: "read" };
   const read = callMessage({ ...answered, transcript: [{ who: "caller", text: "Call me back, please.", at: 2_000 }] }, { type: "received" });
   const link = { url: "https://recordings.example.test/call.mp3?signature=x", expires_at: 1_900_000_300_000 };
-  const calls = recordFetch(context, (call) => call.path.endsWith("/calls") ? { items: [item], cursor: "next" } : call.path.endsWith("/recording") ? link : read);
-  const api = support().call;
-  assert.deepEqual(Object.keys(api).sort(), ["find", "get", "getRecordingLink"]);
-  assert.deepEqual(await api.find({ tenant_id: TENANT_ID, outcomes: ["missed", "booked"], waiting_callback: true, provider_id: phoneNumberId, query: "Ana", limit: 20, cursor: "page" }), { items: [item], cursor: "next" });
-  await api.find({ tenant_id: TENANT_ID });
-  assert.deepEqual(await api.get({ tenant_id: TENANT_ID, conversation_id: conversationId, message_id: messageId }), read);
-  assert.deepEqual(await api.getRecordingLink({ tenant_id: TENANT_ID, conversation_id: conversationId, message_id: messageId }), link);
+  const webrtc = { call_id: "webrtc_call_1", conversation_id: conversationId, signed_url: "wss://voice.example.test/ws", expires_at: at + 60_000 };
+  const calls = recordFetch(context, (call) =>
+    call.path.endsWith("/query") ? { items: [item], cursor: "next" }
+    : call.path.endsWith("/recording") ? link
+    : call.path.endsWith("/webrtc") ? webrtc
+    : read,
+  );
+  const root = arky();
+  const api = root.support.call;
+  assert.deepEqual(Object.keys(api).sort(), ["blockedCleanup", "find", "get", "getRecordingLink", "retryCleanup", "startWebrtc"]);
+  assert.deepEqual(await api.find({ space_id: TENANT_ID, index: "calls", outcomes: ["missed", "booked"], waiting_callback: true, provider_id: phoneNumberId, query: "Ana", limit: 20, cursor: "page" }), { items: [item], cursor: "next" });
+  await api.find({ space_id: TENANT_ID, index: "calls" });
+  assert.deepEqual(await api.get({ space_id: TENANT_ID, conversation_id: conversationId, message_id: messageId }), read);
+  assert.deepEqual(await api.getRecordingLink({ space_id: TENANT_ID, conversation_id: conversationId, message_id: messageId }), link);
+  assert.deepEqual(await api.startWebrtc({ space_id: TENANT_ID, inbox_key: "phone", language: "bs" }), webrtc);
   const messages = `/v1/tenants/${TENANT_ID}/conversations/${conversationId}/messages/${messageId}`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["GET", `/v1/tenants/${TENANT_ID}/calls`, { outcomes: JSON.stringify(["missed", "booked"]), waiting_callback: "true", provider_id: phoneNumberId, query: "Ana", limit: "20", cursor: "page" }, null],
-    ["GET", `/v1/tenants/${TENANT_ID}/calls`, {}, null],
+    ["POST", `/v1/tenants/${TENANT_ID}/calls/query`, {}, { index: "calls", outcomes: ["missed", "booked"], waiting_callback: true, provider_id: phoneNumberId, query: "Ana", limit: 20, cursor: "page" }],
+    ["POST", `/v1/tenants/${TENANT_ID}/calls/query`, {}, { index: "calls" }],
     ["GET", `${messages}/call`, {}, null],
     ["GET", `${messages}/recording`, {}, null],
+    ["POST", `/v1/tenants/${TENANT_ID}/calls/webrtc`, {}, { inbox_key: "phone", language: "bs" }],
   ]);
 });
 
@@ -495,7 +558,7 @@ test("a call read keeps a recording that is starting or failed and a proposal re
   const answers = [starting, failed];
   const calls = recordFetch(context, () => answers.shift());
   const api = support().call;
-  const read = { tenant_id: TENANT_ID, conversation_id: conversationId, message_id: messageId };
+  const read = { space_id: TENANT_ID, conversation_id: conversationId, message_id: messageId };
   assert.deepEqual(await api.get(read), starting);
   assert.deepEqual(await api.get(read), failed);
   assert.equal(calls.length, 2);
@@ -510,7 +573,7 @@ test("a call read keeps a booking by phone link the caller confirmed and the lin
   const refusals = ["contact_proof_required", "link_unavailable", "too_many_links", "authority_changed"].map((reason) => ({ ...sent, state: { type: "refused", confirmation, reason, at: 1_900_000_005_000 } }));
   const message = callMessage({ proposals: [sent, ...refusals] });
   const calls = recordFetch(context, () => message);
-  assert.deepEqual(await support().call.get({ tenant_id: TENANT_ID, conversation_id: conversationId, message_id: messageId }), message);
+  assert.deepEqual(await support().call.get({ space_id: TENANT_ID, conversation_id: conversationId, message_id: messageId }), message);
   assert.equal(calls.length, 1);
 });
 
@@ -520,15 +583,15 @@ test("a storefront chat answers the assistant's proposal with a bodiless confirm
     id: messageId,
     conversation_id: conversationId,
     sequence: 4,
-    type: { type: "agent_reply", agent_id: ids.picked, text: "No changes.", citations: [], calculations: [], proposals: [proposal], feedback: { type: "none" } },
+    type: { type: "agent_reply", agent_id: ids.picked, text: "No changes.", request_message_id: messageId, proposals: [proposal] },
     created_at: 1,
     updated_at: 2,
   };
   const calls = recordFetch(context, () => answered);
   const client = storefront().support.conversation;
-  assert.deepEqual(await client.confirmProposal({ tenant_id: ids.tenant, conversation_id: conversationId, message_id: messageId, proposal_id: proposalId }), answered);
-  assert.deepEqual(await client.declineProposal({ tenant_id: ids.tenant, conversation_id: conversationId, message_id: messageId, proposal_id: proposalId }), answered);
-  const base = `/v1/client/tenants/${ids.tenant}/conversations/${conversationId}/messages/${messageId}/proposals/${proposalId}`;
+  assert.deepEqual(await client.confirmProposal({ space_id: ids.tenant, conversation_id: conversationId, message_id: messageId, proposal_id: proposalId }), answered);
+  assert.deepEqual(await client.declineProposal({ space_id: ids.tenant, conversation_id: conversationId, message_id: messageId, proposal_id: proposalId }), answered);
+  const base = `/v1/tenants/${ids.tenant}/conversations/${conversationId}/messages/${messageId}/proposals/${proposalId}`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `${base}/confirm`, {}, null],
     ["POST", `${base}/decline`, {}, null],
@@ -540,11 +603,11 @@ test("a storefront chat starts with its subject and moves the user's read mark",
   const started = { conversation: { ...storefrontConversation(), subject: "Order 42" }, messages: [] };
   const calls = recordFetch(context, (call) => call.path.endsWith("/read") ? { ...started.conversation, user_read: { type: "through", sequence: 3 } } : started);
   const client = storefront().support.conversation;
-  assert.deepEqual(await client.start({ tenant_id: ids.tenant, id: conversationId, language: "bs", inbox_key: "default", subject: "Order 42" }), started);
-  assert.deepEqual((await client.markRead({ tenant_id: ids.tenant, conversation_id: conversationId, sequence: 3 })).user_read, { type: "through", sequence: 3 });
+  assert.deepEqual(await client.start({ space_id: ids.tenant, id: conversationId, language: "bs", inbox_key: "default", subject: "Order 42" }), started);
+  assert.deepEqual((await client.markRead({ space_id: ids.tenant, conversation_id: conversationId, sequence: 3 })).user_read, { type: "through", sequence: 3 });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/client/tenants/${ids.tenant}/conversations`, { id: conversationId, language: "bs", inbox_key: "default", subject: "Order 42" }],
-    ["POST", `/v1/client/tenants/${ids.tenant}/conversations/${conversationId}/read`, { sequence: 3 }],
+    ["POST", `/v1/tenants/${ids.tenant}/conversations`, { id: conversationId, language: "bs", inbox_key: "default", subject: "Order 42" }],
+    ["POST", `/v1/tenants/${ids.tenant}/conversations/${conversationId}/read`, { sequence: 3 }],
   ]);
   for (const call of calls) assert.equal(call.headers.get("authorization"), `Bearer ${visitorToken}`);
 });
@@ -553,25 +616,24 @@ test("a signed-in user pages their own chats, newest message first, under their 
   const newer = { ...storefrontConversation("waiting_for_tenant"), newest_message_at: 9, unread: true };
   const older = { ...storefrontConversation("resolved"), id: promptId, user_read: { type: "through", sequence: 4 }, newest_message_at: 5, unread: false };
   const calls = recordFetch(context, (_call, count) => count === 1 ? { items: [newer], cursor: "next:+/=" } : { items: [older], cursor: null });
-  const client = createClient({ ...fixedIdFactories, apiUrl, sessionStorage: signedInStorage() }).support.conversation;
-  const first = await client.find({ tenant_id: ids.tenant, limit: 1 });
+  const store = initialize({ spaceId: ids.tenant, salesChannelId: ids.channel }, { ...fixedIdFactories, apiUrl, sessionStorage: signedInStorage() });
+  const first = await store.support.conversation.find({ index: "conversations", limit: 1 });
   assert.deepEqual(first, { items: [newer], cursor: "next:+/=" });
-  assert.deepEqual(await client.find({ tenant_id: ids.tenant, limit: 1, cursor: first.cursor }), { items: [older], cursor: null });
+  assert.deepEqual(await store.support.conversation.find({ index: "conversations", limit: 1, cursor: first.cursor }), { items: [older], cursor: null });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["GET", `/v1/client/tenants/${ids.tenant}/conversations`, { limit: "1" }, null],
-    ["GET", `/v1/client/tenants/${ids.tenant}/conversations`, { limit: "1", cursor: "next:+/=" }, null],
+    ["POST", `/v1/tenants/${ids.tenant}/conversations/query`, {}, { index: "conversations", limit: 1 }],
+    ["POST", `/v1/tenants/${ids.tenant}/conversations/query`, {}, { index: "conversations", limit: 1, cursor: "next:+/=" }],
   ]);
   for (const call of calls) {
     assert.equal(call.headers.get("authorization"), `Bearer ${accessToken}`);
-    for (const named of ["identity_id", "tenant_id", "contact", "sort_field"]) assert.equal(named in call.query, false, named);
   }
 });
 
 test("a visitor's chat list is refused with 403 and keeps the visitor's session", async (context) => {
   const calls = recordFetch(context, () => errorResponse(403, "GENERAL.FORBIDDEN", "Forbidden"));
-  const client = storefront().support.conversation;
-  await assert.rejects(client.find({ tenant_id: ids.tenant }), { statusCode: 403, code: "GENERAL.FORBIDDEN" });
-  assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [[ "GET", `/v1/client/tenants/${ids.tenant}/conversations`, {}]]);
+  const client = storefront();
+  await assert.rejects(client.support.conversation.find({ space_id: ids.tenant, index: "conversations" }), { statusCode: 403, code: "GENERAL.FORBIDDEN" });
+  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [["POST", `/v1/tenants/${ids.tenant}/conversations/query`, { index: "conversations" }]]);
   assert.equal(calls[0].headers.get("authorization"), `Bearer ${visitorToken}`);
 });
 
@@ -586,20 +648,20 @@ test("staff start a chat with a user, with or without files, and a reply carries
   const answer = { conversation: opened, message: messageRecord(staffReply("Nalaz je stigao.")) };
   const calls = recordFetch(context, () => answer);
   const api = support().conversation;
-  const start = { tenant_id: TENANT_ID, id: conversationId, message_id: messageId, inbox_id: inboxId, identity_id: ids.user, language: "bs", subject: "Nalaz", text: "Nalaz je stigao." };
+  const start = { space_id: TENANT_ID, id: conversationId, message_id: messageId, inbox_id: inboxId, identity_id: ids.user, language: "bs", subject: "Nalaz", text: "Nalaz je stigao." };
   assert.deepEqual(await api.startChat(start), answer);
   const scan = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "scan.png", { type: "image/png" });
   const report = new File(["%PDF-1.4 %%EOF"], "report.pdf", { type: "application/pdf" });
   await api.startChat({ ...start, files: [scan, report] });
-  await api.reply({ tenant_id: TENANT_ID, conversation_id: conversationId, id: promptId, newest_message_sequence: 2, text: "Evo slike.", delivery: "chat", files: [scan] });
-  await api.reply({ tenant_id: TENANT_ID, conversation_id: conversationId, id: promptId, newest_message_sequence: 2, text: "Bez datoteka.", delivery: "chat", files: [] });
+  await api.reply({ space_id: TENANT_ID, conversation_id: conversationId, id: promptId, newest_message_sequence: 2, text: "Evo slike.", delivery: "chat", files: [scan] });
+  await api.reply({ space_id: TENANT_ID, conversation_id: conversationId, id: promptId, newest_message_sequence: 2, text: "Bez datoteka.", delivery: "chat", files: [] });
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
     ["POST", `/v1/tenants/${TENANT_ID}/conversations/chats`],
     ["POST", `/v1/tenants/${TENANT_ID}/conversations/chats`],
     ["POST", `/v1/tenants/${TENANT_ID}/conversations/${conversationId}/messages`],
     ["POST", `/v1/tenants/${TENANT_ID}/conversations/${conversationId}/messages`],
   ]);
-  const { tenant_id, ...chat } = start;
+  const { space_id, ...chat } = start;
   assert.deepEqual(calls[0].body, chat);
   assert.ok(calls[1].body instanceof FormData, "a chat start with files is one multipart request");
   assert.deepEqual(JSON.parse(calls[1].body.get("chat")), chat);
@@ -609,7 +671,7 @@ test("staff start a chat with a user, with or without files, and a reply carries
   assert.deepEqual(JSON.parse(calls[2].body.get("reply")), { id: promptId, newest_message_sequence: 2, text: "Evo slike.", delivery: "chat" });
   assert.equal(calls[2].body.get("file-0").name, "scan.png");
   assert.deepEqual(calls[3].body, { id: promptId, newest_message_sequence: 2, text: "Bez datoteka.", delivery: "chat" });
-  await assert.rejects(async () => api.reply({ tenant_id: TENANT_ID, conversation_id: conversationId, id: promptId, newest_message_sequence: 2, text: "Prazno.", delivery: "chat", files: [new File([], "empty.pdf")] }), {
+  await assert.rejects(async () => api.reply({ space_id: TENANT_ID, conversation_id: conversationId, id: promptId, newest_message_sequence: 2, text: "Prazno.", delivery: "chat", files: [new File([], "empty.pdf")] }), {
     name: "TypeError",
     message: "The file 'empty.pdf' is empty",
   });
@@ -622,9 +684,9 @@ test("staff text a user straight into their Phone thread of one inbox and reopen
   const texted = { conversation: thread, message: messageRecord(staffReply("Vrijeme je za kontrolu.", { type: "outgoing", outgoing_message_ids: [] })) };
   const calls = recordFetch(context, (call) => call.path.endsWith("/reopen") ? reopened : texted);
   const api = support().conversation;
-  assert.deepEqual(await api.sendIdentityPhoneMessage({ tenant_id: TENANT_ID, identity_id: ids.user, inbox_id: inboxId, id: messageId, text: "Vrijeme je za kontrolu." }), texted);
-  await api.sendIdentityPhoneMessage({ tenant_id: TENANT_ID, identity_id: ids.user, inbox_id: promptId, id: promptId, text: "Vidimo se.", resolve: true });
-  assert.deepEqual(await api.reopen({ tenant_id: TENANT_ID, conversation_id: conversationId, newest_message_sequence: 4 }), reopened);
+  assert.deepEqual(await api.sendIdentityPhoneMessage({ space_id: TENANT_ID, identity_id: ids.user, inbox_id: inboxId, id: messageId, text: "Vrijeme je za kontrolu." }), texted);
+  await api.sendIdentityPhoneMessage({ space_id: TENANT_ID, identity_id: ids.user, inbox_id: promptId, id: promptId, text: "Vidimo se.", resolve: true });
+  assert.deepEqual(await api.reopen({ space_id: TENANT_ID, conversation_id: conversationId, newest_message_sequence: 4 }), reopened);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${TENANT_ID}/identities/${ids.user}/sms`, { id: messageId, inbox_id: inboxId, text: "Vrijeme je za kontrolu.", resolve: false }],
     ["POST", `/v1/tenants/${TENANT_ID}/identities/${ids.user}/sms`, { id: promptId, inbox_id: promptId, text: "Vidimo se.", resolve: true }],
@@ -640,21 +702,21 @@ test("admin and client conversation expose getMessageMediaLink and reject invali
   const clientConv = storefront().support.conversation;
   assert.equal("getAttachmentLink" in adminConv, false);
   assert.equal("getAttachmentLink" in clientConv, false);
-  assert.deepEqual(await adminConv.getMessageMediaLink({ tenant_id: TENANT_ID, conversation_id: conversationId, message_id: messageId, media_id: ids.picked }), link);
-  assert.deepEqual(await clientConv.getMessageMediaLink({ tenant_id: ids.tenant, conversation_id: conversationId, message_id: messageId, media_id: ids.picked }), link);
+  assert.deepEqual(await adminConv.getMessageMediaLink({ space_id: TENANT_ID, conversation_id: conversationId, message_id: messageId, media_id: ids.picked }), link);
+  assert.deepEqual(await clientConv.getMessageMediaLink({ space_id: ids.tenant, conversation_id: conversationId, message_id: messageId, media_id: ids.picked }), link);
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
     ["GET", `/v1/tenants/${TENANT_ID}/conversations/${conversationId}/messages/${messageId}/media/${ids.picked}`],
-    ["GET", `/v1/client/tenants/${ids.tenant}/conversations/${conversationId}/messages/${messageId}/media/${ids.picked}`],
+    ["GET", `/v1/tenants/${ids.tenant}/conversations/${conversationId}/messages/${messageId}/media/${ids.picked}`],
   ]);
-  await assert.rejects(async () => clientConv.getMessageMediaLink({ tenant_id: ids.tenant, conversation_id: conversationId, message_id: messageId, media_id: "bad-id" }), TypeError);
+  await assert.rejects(async () => clientConv.getMessageMediaLink({ space_id: ids.tenant, conversation_id: conversationId, message_id: messageId, media_id: "bad-id" }), TypeError);
 });
 
-test("a client conversation streams SSE events and submits helpful feedback", async (context) => {
+test("a client conversation streams SSE events cleanly without removed feedback", async (context) => {
   const finalMessage = {
     id: messageId,
     conversation_id: conversationId,
     sequence: 2,
-    type: { type: "agent_reply", agent_id: proposalId, text: "Hello there", citations: [], calculations: [], proposals: [], feedback: { type: "none" } },
+    type: { type: "agent_reply", agent_id: proposalId, text: "Hello there", request_message_id: messageId, proposals: [] },
     created_at: 2,
     updated_at: 2,
   };
@@ -668,26 +730,22 @@ test("a client conversation streams SSE events and submits helpful feedback", as
   context.mock.method(globalThis, "fetch", async (input, init = {}) => {
     const url = new URL(String(input));
     streamCalls.push({ method: init.method ?? "GET", path: url.pathname, headers: new Headers(init.headers), body: init.body ? JSON.parse(String(init.body)) : null });
-    if (url.pathname.endsWith("/messages/stream")) {
-      return new Response(sseBody, { status: 200, headers: { "content-type": "text/event-stream" } });
-    }
-    return new Response(null, { status: 204 });
+    return new Response(sseBody, { status: 200, headers: { "content-type": "text/event-stream" } });
   });
   const events = [];
   const client = storefront().support.conversation;
+  assert.equal("submitFeedback" in client, false);
   const reply = await client.streamMessage({
-    tenant_id: ids.tenant,
+    space_id: ids.tenant,
     conversation_id: conversationId,
     id: messageId,
     text: "Hi",
     onEvent: (event) => events.push(event),
   });
-  await client.submitFeedback({ tenant_id: ids.tenant, conversation_id: conversationId, message_id: messageId, rating: "helpful", comment: "Clear" });
   assert.deepEqual(reply, finalMessage);
   assert.deepEqual(events.map((event) => event.event), ["tool", "delta", "delta", "done"]);
   assert.deepEqual(streamCalls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/client/tenants/${ids.tenant}/conversations/${conversationId}/messages/stream`, { id: messageId, text: "Hi" }],
-    ["POST", `/v1/client/tenants/${ids.tenant}/conversations/${conversationId}/messages/${messageId}/feedback`, { helpful: true, comment: "Clear" }],
+    ["POST", `/v1/tenants/${ids.tenant}/conversations/${conversationId}/messages/stream`, { id: messageId, text: "Hi" }],
   ]);
   assert.equal(streamCalls[0].headers.get("accept"), "text/event-stream");
 });
@@ -700,10 +758,10 @@ test("members add and remove a participant and hand a waiting conversation back 
   });
   const calls = recordFetch(context, () => conversation);
   const api = support().conversation;
-  assert.deepEqual(await api.addParticipant({ tenant_id: TENANT_ID, conversation_id: conversationId, participant: { type: "tenant", identity_id: ids.member } }), conversation);
-  await api.addParticipant({ tenant_id: TENANT_ID, conversation_id: conversationId, participant: { type: "agent", agent_id: proposalId } });
-  await api.removeParticipant({ tenant_id: TENANT_ID, conversation_id: conversationId, participant_id: ids.member });
-  assert.deepEqual(await api.handBackToAgent({ tenant_id: TENANT_ID, conversation_id: conversationId, agent_id: proposalId }), conversation);
+  assert.deepEqual(await api.addParticipant({ space_id: TENANT_ID, conversation_id: conversationId, participant: { type: "tenant", identity_id: ids.member } }), conversation);
+  await api.addParticipant({ space_id: TENANT_ID, conversation_id: conversationId, participant: { type: "agent", agent_id: proposalId } });
+  await api.removeParticipant({ space_id: TENANT_ID, conversation_id: conversationId, participant_id: ids.member });
+  assert.deepEqual(await api.handBackToAgent({ space_id: TENANT_ID, conversation_id: conversationId, agent_id: proposalId }), conversation);
   const base = `/v1/tenants/${TENANT_ID}/conversations/${conversationId}`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `${base}/participants`, { participant: { type: "tenant", identity_id: ids.member } }],
@@ -711,7 +769,7 @@ test("members add and remove a participant and hand a waiting conversation back 
     ["DELETE", `${base}/participants/${ids.member}`, null],
     ["POST", `${base}/hand-back`, { agent_id: proposalId }],
   ]);
-  for (const call of calls) assert.equal("tenant_id" in (call.body ?? {}), false);
+  for (const call of calls) assert.equal("space_id" in (call.body ?? {}), false);
 });
 
 test("a participant change the Server refuses keeps its conversation code", async (context) => {
@@ -720,12 +778,12 @@ test("a participant change the Server refuses keeps its conversation code", asyn
   const calls = recordFetch(context, () => errorResponse(409, codes[next++], "Refused"));
   const api = support().conversation;
   const attempts = [
-    () => api.addParticipant({ tenant_id: TENANT_ID, conversation_id: conversationId, participant: { type: "tenant", identity_id: ids.member } }),
-    () => api.addParticipant({ tenant_id: TENANT_ID, conversation_id: conversationId, participant: { type: "agent", agent_id: proposalId } }),
-    () => api.addParticipant({ tenant_id: TENANT_ID, conversation_id: conversationId, participant: { type: "agent", agent_id: proposalId } }),
-    () => api.removeParticipant({ tenant_id: TENANT_ID, conversation_id: conversationId, participant_id: ids.user }),
-    () => api.handBackToAgent({ tenant_id: TENANT_ID, conversation_id: conversationId, agent_id: proposalId }),
-    () => api.handBackToAgent({ tenant_id: TENANT_ID, conversation_id: conversationId, agent_id: proposalId }),
+    () => api.addParticipant({ space_id: TENANT_ID, conversation_id: conversationId, participant: { type: "tenant", identity_id: ids.member } }),
+    () => api.addParticipant({ space_id: TENANT_ID, conversation_id: conversationId, participant: { type: "agent", agent_id: proposalId } }),
+    () => api.addParticipant({ space_id: TENANT_ID, conversation_id: conversationId, participant: { type: "agent", agent_id: proposalId } }),
+    () => api.removeParticipant({ space_id: TENANT_ID, conversation_id: conversationId, participant_id: ids.user }),
+    () => api.handBackToAgent({ space_id: TENANT_ID, conversation_id: conversationId, agent_id: proposalId }),
+    () => api.handBackToAgent({ space_id: TENANT_ID, conversation_id: conversationId, agent_id: proposalId }),
   ];
   for (const [index, attempt] of attempts.entries()) {
     await assert.rejects(attempt(), (error) => {
@@ -737,72 +795,45 @@ test("a participant change the Server refuses keeps its conversation code", asyn
   assert.equal(calls.length, codes.length);
 });
 
-test("a call's provider posts are paged for one provider and resolved under their version", async (context) => {
-  const networkProviderId = "1d3f5b7a-9c2e-4f6a-8b0d-2e4f6a8c0e1b";
-  const twilio = providerPost({ type: "twilio_call", tenant_id: TENANT_ID, provider_id: ids.picked, phone_number_id: phoneNumberId, event: { type: "status", call_sid: `CA${"1".repeat(32)}`, status: "completed" } }, inReview);
-  const elevenLabs = providerPost({ type: "eleven_labs_call", tenant_id: TENANT_ID, provider_id: networkProviderId, conversation_message_id: messageId, event: { type: "transcription", conversation_id: "conv_1" } }, unmatched);
-  const calls = recordFetch(context, (call) => {
-    const post = call.path.includes("/twilio") ? twilio : elevenLabs;
-    return call.method === "GET" ? { items: [post], cursor: null } : post;
-  });
+test("blocked call cleanup exposes only job references and retries the selected budget", async (context) => {
+  const job = { job_id: "01-queue-id", provider_id: ids.picked, budget_started_at: at };
+  const page = { items: [job], cursor: null };
+  const calls = recordFetch(context, ({ method }) => method === "GET" ? page : { retried: true });
   const api = support();
-  assert.deepEqual(await api.twilioPost.find({ tenant_id: TENANT_ID, provider_id: ids.picked, status: "review", limit: 10 }), { items: [twilio], cursor: null });
-  assert.deepEqual(await api.elevenLabsPost.find({ tenant_id: TENANT_ID, provider_id: networkProviderId, status: "unmatched", cursor: "next" }), { items: [elevenLabs], cursor: null });
-  assert.deepEqual(await api.twilioPost.resolve({ tenant_id: TENANT_ID, id: messageId, expected_updated_at: 3, resolution: "apply" }), twilio);
-  await api.elevenLabsPost.resolve({ tenant_id: TENANT_ID, id: messageId, expected_updated_at: 3, resolution: "ignore", reason: "Test call" });
-  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["GET", `/v1/tenants/${TENANT_ID}/provider-events/twilio`, { provider_id: ids.picked, status: "review", limit: "10" }, null],
-    ["GET", `/v1/tenants/${TENANT_ID}/provider-events/elevenlabs`, { provider_id: networkProviderId, status: "unmatched", cursor: "next" }, null],
-    ["POST", `/v1/tenants/${TENANT_ID}/provider-events/twilio/${messageId}/resolve`, {}, { expected_updated_at: 3, resolution: "apply" }],
-    ["POST", `/v1/tenants/${TENANT_ID}/provider-events/elevenlabs/${messageId}/resolve`, {}, { expected_updated_at: 3, resolution: "ignore", reason: "Test call" }],
-  ]);
-  for (const provider of [{}, { provider_id: "twilio" }]) {
-    await assert.rejects(async () => api.twilioPost.find({ tenant_id: TENANT_ID, status: "review", ...provider }), TypeError);
+  for (const removed of ["twilioPost", "elevenLabsPost", "whatsAppPost", "instagramPost"]) {
+    assert.equal(removed in api, false);
   }
-  assert.equal(calls.length, 4);
-});
-
-test("a clinic's Viber and WhatsApp reports through the network's provider are paged by that provider and resolved under their version", async (context) => {
-  const networkProviderId = "7b9d1f3a-5c2e-4a6b-8d0f-1a3c5e7b9d2f";
-  const viber = providerPost({ type: "viber", tenant_id: TENANT_ID, provider_id: networkProviderId, outgoing_message_id: promptId, event: { type: "delivered", message_id: "viber-1" } }, inReview);
-  const whatsApp = providerPost({ type: "whats_app", tenant_id: TENANT_ID, provider_id: networkProviderId, outgoing_message_id: promptId, event: { type: "failed", message_id: "wamid-1", code: "131026" } }, unmatched);
-  const calls = recordFetch(context, (call) => {
-    const post = call.path.includes("/viber") ? viber : whatsApp;
-    return call.method === "GET" ? { items: [post], cursor: null } : post;
-  });
-  const api = support();
-  assert.deepEqual(await api.viberPost.find({ tenant_id: TENANT_ID, provider_id: networkProviderId, status: "review", limit: 10 }), { items: [viber], cursor: null });
-  assert.deepEqual(await api.whatsAppPost.find({ tenant_id: TENANT_ID, provider_id: networkProviderId, status: "unmatched", cursor: "next" }), { items: [whatsApp], cursor: null });
-  await api.viberPost.resolve({ tenant_id: TENANT_ID, id: messageId, expected_updated_at: 3, resolution: "apply" });
-  await api.whatsAppPost.resolve({ tenant_id: TENANT_ID, id: messageId, expected_updated_at: 3, resolution: "ignore", reason: "Sent by hand" });
+  assert.deepEqual(await api.call.blockedCleanup({ space_id: TENANT_ID, cursor: "next" }), page);
+  const body = { job_id: job.job_id, expected_budget_started_at: at, cursor: "next" };
+  assert.deepEqual(await api.call.retryCleanup({ ...body, space_id: TENANT_ID, provider_id: ids.picked }), { retried: true });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["GET", `/v1/tenants/${TENANT_ID}/provider-events/viber`, { provider_id: networkProviderId, status: "review", limit: "10" }, null],
-    ["GET", `/v1/tenants/${TENANT_ID}/provider-events/whatsapp`, { provider_id: networkProviderId, status: "unmatched", cursor: "next" }, null],
-    ["POST", `/v1/tenants/${TENANT_ID}/provider-events/viber/${messageId}/resolve`, {}, { expected_updated_at: 3, resolution: "apply" }],
-    ["POST", `/v1/tenants/${TENANT_ID}/provider-events/whatsapp/${messageId}/resolve`, {}, { expected_updated_at: 3, resolution: "ignore", reason: "Sent by hand" }],
+    ["GET", `/v1/tenants/${TENANT_ID}/calls/cleanup`, { cursor: "next" }, null],
+    ["POST", `/v1/tenants/${TENANT_ID}/calls/cleanup/retry`, {}, body],
   ]);
-  await assert.rejects(async () => api.viberPost.find({ tenant_id: TENANT_ID, provider_id: "viber", status: "review" }), TypeError);
-  assert.equal(calls.length, 4);
 });
 
 test("the inbox lists unread or unassigned threads, and a history reads the messages after a sequence oldest first", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
-  await support().conversation.find({ tenant_id: TENANT_ID, unread: true, unassigned: true, limit: 20 });
-  await support().conversation.find({ tenant_id: TENANT_ID, unread: false, assigned_identity_id: ids.member });
-  await support().conversation.findMessages({ tenant_id: TENANT_ID, conversation_id: conversationId, after_sequence: 41, limit: 50 });
-  assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
-    ["GET", `/v1/tenants/${TENANT_ID}/conversations`, { unread: "true", unassigned: "true", limit: "20" }],
-    ["GET", `/v1/tenants/${TENANT_ID}/conversations`, { unread: "false", assigned_identity_id: ids.member }],
-    ["GET", `/v1/tenants/${TENANT_ID}/conversations/${conversationId}/messages`, { after_sequence: "41", limit: "50" }],
+  await support().conversation.find({ space_id: TENANT_ID, index: "conversations", unread: true, unassigned: true, limit: 20 });
+  await support().conversation.find({ space_id: TENANT_ID, index: "conversations", unread: false, assigned_identity_id: ids.member });
+  await support().conversation.findMessages({ space_id: TENANT_ID, conversation_id: conversationId, after_sequence: 41, limit: 50 });
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
+    ["POST", `/v1/tenants/${TENANT_ID}/conversations/query`, {}, { index: "conversations", unread: true, unassigned: true, limit: 20 }],
+    ["POST", `/v1/tenants/${TENANT_ID}/conversations/query`, {}, { index: "conversations", unread: false, assigned_identity_id: ids.member }],
+    ["GET", `/v1/tenants/${TENANT_ID}/conversations/${conversationId}/messages`, { after_sequence: "41", limit: "50" }, null],
   ]);
 });
 
-test("a signed-in user pages her chats and phone thread from Arky's own records, newest created first", async (context) => {
+test("a signed-in user pages her chats via support.conversation.find and reads messages newest created first without dead /all routes", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
-  assert.deepEqual(await storefront().support.conversation.findAll({ tenant_id: ids.tenant, limit: 20, cursor: "threads:2" }), { items: [], cursor: null });
-  assert.deepEqual(await storefront().support.conversation.findMessages({ tenant_id: ids.tenant, conversation_id: conversationId, after_sequence: 7 }), { items: [], cursor: null });
-  assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
-    ["GET", `/v1/client/tenants/${ids.tenant}/conversations/all`, { limit: "20", cursor: "threads:2" }],
-    ["GET", `/v1/client/tenants/${ids.tenant}/conversations/${conversationId}/messages`, { after_sequence: "7" }],
+  const client = storefront();
+  assert.equal("findAll" in client.support.conversation, false);
+  assert.deepEqual(await client.support.conversation.find({ space_id: ids.tenant, index: "conversations", limit: 20, cursor: "threads:2" }), { items: [], cursor: null });
+  assert.deepEqual(await client.support.conversation.findMessages({ space_id: ids.tenant, conversation_id: conversationId, after_sequence: 7 }), { items: [], cursor: null });
+  assert.deepEqual(await client.support.conversation.findClientMessages({ space_id: ids.tenant, conversation_id: conversationId, after_sequence: 7 }), { items: [], cursor: null });
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
+    ["POST", `/v1/tenants/${ids.tenant}/conversations/query`, {}, { index: "conversations", limit: 20, cursor: "threads:2" }],
+    ["GET", `/v1/tenants/${ids.tenant}/conversations/${conversationId}/messages`, { after_sequence: "7" }, null],
+    ["GET", `/v1/tenants/${ids.tenant}/conversations/${conversationId}/messages`, { after_sequence: "7" }, null],
   ]);
 });

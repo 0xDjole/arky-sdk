@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createClient, initialize } from "../dist/client.js";
+import { createArky, initialize } from "../dist/index.js";
 import {
   apiUrl,
   factoryOrderToken,
@@ -33,13 +33,13 @@ function refuseFetch(context) {
   });
 }
 
-const clientBase = `/v1/client/tenants/${storefrontIdentity.tenantId}`;
-const pageViewScope = { tenant_id: storefrontIdentity.tenantId, sales_channel_id: storefrontIdentity.salesChannelId };
+const clientBase = `/v1/tenants/${storefrontIdentity.spaceId}`;
+const pageViewScope = { space_id: storefrontIdentity.spaceId, sales_channel_id: storefrontIdentity.salesChannelId };
 
 test("a page view is one text beacon with only the sales channel, path and referrer", (context) => {
   const sent = stubBeacon(context);
   const calls = refuseFetch(context);
-  const client = createClient({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
+  const client = createArky({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
 
   client.pageViews.send({
     ...pageViewScope,
@@ -71,7 +71,7 @@ test("a page view is one text beacon with only the sales channel, path and refer
 
 test("a page view forwards no session, user or visitor field from the caller", (context) => {
   const sent = stubBeacon(context);
-  const client = createClient({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
+  const client = createArky({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
 
   client.pageViews.send({
     ...pageViewScope,
@@ -91,7 +91,7 @@ test("an empty referrer travels as none, and a page view never creates or stores
   const sent = stubBeacon(context);
   const calls = refuseFetch(context);
   const storage = new SessionStorage();
-  const client = createClient({
+  const client = createArky({
     apiUrl,
     sessionStorage: storage,
     createSessionId: () => ids.otherSession,
@@ -111,7 +111,7 @@ test("an empty referrer travels as none, and a page view never creates or stores
 
 test("a page view refuses a path without a leading slash and a referrer that is not text", (context) => {
   const sent = stubBeacon(context);
-  const client = createClient({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
+  const client = createArky({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
 
   assert.throws(() => client.pageViews.send({ ...pageViewScope, path: "products/example" }), TypeError);
   assert.throws(() => client.pageViews.send({ ...pageViewScope, path: "https://shop.example/products" }), TypeError);
@@ -120,7 +120,7 @@ test("a page view refuses a path without a leading slash and a referrer that is 
 });
 
 test("a page view fails visibly outside a browser and when the browser does not queue it", (context) => {
-  const client = createClient({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
+  const client = createArky({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
   assert.equal(typeof globalThis.navigator?.sendBeacon, "undefined");
   assert.throws(() => client.pageViews.send({ ...pageViewScope, path: "/" }), /navigator\.sendBeacon/);
 

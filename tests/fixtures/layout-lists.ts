@@ -1,4 +1,4 @@
-import { LAYOUT_FLOORS, LAYOUT_MODELS, LAYOUT_ROOM_STYLES, LAYOUT_WALL_FINISHES } from "arky-sdk/admin";
+import { LAYOUT_FLOORS, LAYOUT_MODELS, LAYOUT_ROOM_STYLES, LAYOUT_WALL_FINISHES } from "arky-sdk";
 import type { LayoutElementType, LayoutFloor, LayoutModel, LayoutRoomStyle, LayoutWallFinish } from "arky-sdk";
 import type { LayoutElementType as PublicLayoutElementType, LayoutModel as PublicLayoutModel } from "arky-sdk/types";
 

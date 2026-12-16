@@ -90,7 +90,7 @@ export type ClientReturnStatus =
 
 export interface Return {
   id: string;
-  tenant_id: string;
+  space_id: string;
   type: ReturnType;
   requester: ReturnRequester;
   trackings: Tracking[];
@@ -156,7 +156,7 @@ export type ClientReturnRequester =
 
 export interface ClientReturn {
   id: string;
-  tenant_id: string;
+  space_id: string;
   type: ClientReturnType;
   requester: ClientReturnRequester;
   trackings: Tracking[];
@@ -224,7 +224,7 @@ export interface ReturnDestinationOptions {
 }
 
 export interface ReturnInspectionUnit {
-  tenant_id: string;
+  space_id: string;
   return_id: string;
   line_id: string;
   inventory_item_id: string;
@@ -256,7 +256,7 @@ export type ReturnCommand =
   | { type: "tracking"; trackings: Tracking[] };
 
 export interface GetReturnParams {
-  tenant_id: string;
+  space_id: string;
   return_id: string;
 }
 
@@ -265,7 +265,7 @@ export interface GetReturnInspectionUnitParams extends GetReturnParams {
 }
 
 export interface CreateReturnParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   type: ReturnTypeRequest;
   destination: ReturnDestination;
@@ -283,7 +283,7 @@ export interface ReduceReturnParams extends GetReturnParams {
 }
 
 export interface FindReturnsParams {
-  tenant_id: string;
+  space_id: string;
   order_id?: string;
   rental_id?: string;
   destination_tenant_location_id?: string;
@@ -294,8 +294,12 @@ export interface FindReturnsParams {
   cursor?: string | null;
 }
 
+export interface ReturnFindParams extends FindReturnsParams {
+  index: string;
+}
+
 export interface GetOrderReturnOptionsParams {
-  tenant_id: string;
+  space_id: string;
   order_id: string;
 }
 
@@ -306,37 +310,37 @@ export interface FindRentalReturnOptionsParams {
 }
 
 export interface ClientCreateReturnParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   type: ReturnTypeRequest;
   destination: ReturnDestination;
 }
 
 export interface ClientGetReturnParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface ClientCancelReturnParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface ClientUpdateReturnTrackingsParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   trackings: Tracking[];
 }
 
 export interface ClientGetOrderReturnOptionsParams {
-  tenant_id: string;
+  space_id: string;
   order_id: string;
 }
 
 export interface ClientFindReturnsParams {
-  tenant_id: string;
+  space_id: string;
   order_id?: string;
   rental_id?: string;
   limit?: number;

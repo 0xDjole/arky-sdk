@@ -1,5 +1,6 @@
 import type { Field } from "./field";
-import type { ClientCollection, ClientRecord, Media, ClientFindCollectionRecordsParams } from "./content";
+import type { Collection, ContentRecord, FindCollectionRecordsParams, Media } from "./content";
+import type { RecordFindParams } from "./lookup";
 
 export interface ContentFields {
   readonly locale: string;
@@ -11,7 +12,7 @@ export interface ContentFields {
   list(key: string): ContentFields[];
 }
 
-export interface LoadedContent<T extends ClientCollection | ClientRecord> extends ContentFields {
+export interface LoadedContent<T extends Collection | ContentRecord> extends ContentFields {
   readonly record: T;
   readonly media_by_id: Readonly<Record<string, Media>>;
 }
@@ -26,17 +27,17 @@ export type LoadContentParams =
   | { collection: LoadContentCollectionParams }
   | { record: LoadContentRecordParams };
 
-export type ClientLoadContentParams = LoadContentParams & {
-  tenant_id: string;
+export type LoadSpaceContentParams = LoadContentParams & {
+  space_id: string;
   locale?: string;
 };
 
-export type LoadContentRecordsParams = ClientFindCollectionRecordsParams;
+export type LoadContentRecordsParams = FindCollectionRecordsParams | RecordFindParams;
 
-export type ClientLoadContentRecordsParams = ClientFindCollectionRecordsParams & {
+export type LoadSpaceContentRecordsParams = LoadContentRecordsParams & {
   locale?: string;
 };
 
 export type LoadedContentFor<P extends LoadContentParams> = P extends { collection: LoadContentCollectionParams }
-  ? LoadedContent<ClientCollection>
-  : LoadedContent<ClientRecord>;
+  ? LoadedContent<Collection>
+  : LoadedContent<ContentRecord>;

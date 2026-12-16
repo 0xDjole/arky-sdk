@@ -8,7 +8,7 @@ export type ExperimentStatus =
 
 export interface Experiment {
   id: string;
-  tenant_id: string;
+  space_id: string;
   key: string;
   status: ExperimentStatus;
   goal_action_key: string;
@@ -50,7 +50,7 @@ export interface UsedExperiments {
 }
 
 export interface CreateExperimentParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   key: string;
   goal_action_key: string;
@@ -59,7 +59,7 @@ export interface CreateExperimentParams {
 }
 
 export interface UpdateExperimentParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
@@ -69,41 +69,45 @@ export interface UpdateExperimentParams {
 }
 
 export interface ExperimentActionParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface DeleteExperimentParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface GetExperimentParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface FindExperimentsParams {
-  tenant_id: string;
+  space_id: string;
   status?: ExperimentStatus["type"];
   limit?: number;
   cursor?: string | null;
 }
 
+export interface ExperimentFindParams extends FindExperimentsParams {
+  index: string;
+}
+
 export interface UseExperimentParams {
-  tenant_id: string;
+  space_id: string;
   key: string;
 }
 
 export interface UseExperimentsParams {
-  tenant_id: string;
+  space_id: string;
   keys: string[];
 }
 
 export interface RecordExperimentExposureParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   identity_id: string;
   experiment_id: string;
@@ -112,7 +116,7 @@ export interface RecordExperimentExposureParams {
 
 export interface ExperimentExposure {
   id: string;
-  tenant_id: string;
+  space_id: string;
   experiment_id: string;
   experiment_variant_id: string;
   identity_id: string;

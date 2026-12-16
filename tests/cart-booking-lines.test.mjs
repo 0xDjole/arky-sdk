@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { initialize } from "../dist/client.js";
+import { initialize } from "../dist/index.js";
 import {
   apiUrl,
   cartRecord,
@@ -13,7 +13,7 @@ import {
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
 
-const clientBase = `/v1/client/tenants/${ids.tenant}`;
+const clientBase = `/v1/tenants/${ids.tenant}`;
 const doctorOffering = "6a1f2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b";
 const roomOffering = "7b2a3c4d-5e6f-4a71-9b8c-0d1e2f3a4b5c";
 const roomService = "8c3b4d5e-6f7a-4b82-8c9d-1e2f3a4b5c6d";
@@ -65,13 +65,13 @@ function visitInput() {
 }
 
 function storefront() {
-  return initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).client;
+  return initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() }).arky;
 }
 
 test("a client booking line names its branch, its resource and its add-ons, nested add-ons included", async (context) => {
   const calls = recordFetch(context, () => cartRecord({ updated_at: 1_700_000_000_002, line_items: [visit] }));
   const client = storefront();
-  await client.commerce.cart.addBooking({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1_700_000_000_002, booking: { ...visitInput(), booking_type: { type: "main" } } });
+  await client.commerce.cart.addBooking({ space_id: ids.tenant, id: ids.cart, expected_updated_at: 1_700_000_000_002, booking: { ...visitInput(), booking_type: { type: "main" } } });
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [["POST", `${clientBase}/carts/${ids.cart}/booking-items`]]);
   assert.deepEqual(calls[0].body.booking, visitInput(), "an old booking_type never reaches the wire");
   assert.equal("booking_type" in calls[0].body.booking, false);
@@ -92,7 +92,7 @@ test("a booking line without its branch, its resource or its add-on list is refu
     { ...input, add_ons: [{ from: 0, booking_service_id: "room", resource: { type: "any" }, add_ons: [] }] },
     { ...input, add_ons: [{ from: 0, booking_service_id: roomService, resource: { type: "chosen" }, add_ons: [] }] },
   ]) {
-    await assert.rejects(async () => client.commerce.cart.addBooking({ tenant_id: ids.tenant, id: ids.cart, expected_updated_at: 1, booking }), TypeError);
+    await assert.rejects(async () => client.commerce.cart.addBooking({ space_id: ids.tenant, id: ids.cart, expected_updated_at: 1, booking }), TypeError);
   }
   assert.equal(calls.length, 0);
 });

@@ -1,4 +1,4 @@
-import type { Currency, PostalAddress, SortDirection, TaxMode } from "./common";
+import type { Currency, PostalAddress, TaxMode } from "./common";
 import type { ClientPaymentOption } from "./payment";
 import type { Field } from "./field";
 import type { Pin, RecordCondition, Signup } from "./permission";
@@ -7,23 +7,26 @@ import type { BookingSelfChanges, BookingServiceStatus, BookingWindow } from "./
 import type { DocumentItem } from "./invoice";
 import type { Duration, EpochMilliseconds } from "./time";
 
-export interface GetClientTenantByKeyParams {
+export interface GetSpaceChildByKeyParams {
   apiUrl?: string;
-  network_tenant_id: string;
+  space_id: string;
   key: string;
 }
 
-export interface GetClientNetworkTenantParams {
-  apiUrl?: string;
-  network_tenant_id: string;
+export interface GetSpaceSetupParams {
+  space_id: string;
 }
 
-export interface ResolveClientTenantParams {
+export interface GetSpaceListingParams {
+  space_id: string;
+}
+
+export interface ResolveSpaceParams {
   apiUrl?: string;
   domain: string;
 }
 
-export interface ClientNetworkTenantLocation {
+export interface SpaceListingLocation {
   id: string;
   key: string;
   address: PostalAddress;
@@ -31,13 +34,13 @@ export interface ClientNetworkTenantLocation {
   fields: Field[];
 }
 
-export interface ClientTenantSalesChannel {
+export interface SpaceListingSalesChannel {
   id: string;
   key: string;
   market_ids: string[];
 }
 
-export interface ClientTenantMarket {
+export interface SpaceListingMarket {
   id: string;
   key: string;
   currency: Currency;
@@ -45,52 +48,43 @@ export interface ClientTenantMarket {
   fields: Field[];
 }
 
-export interface ClientNetworkTenant {
-  tenant_id: string;
+export interface SpaceListing {
+  space_id: string;
   network_tenant_id: string | null;
   key: string;
   records: RecordAssignment[];
-  locations: ClientNetworkTenantLocation[];
-  sales_channels: ClientTenantSalesChannel[];
-  markets: ClientTenantMarket[];
+  locations: SpaceListingLocation[];
+  sales_channels: SpaceListingSalesChannel[];
+  markets: SpaceListingMarket[];
 }
 
-export interface SearchClientNetworkTenantsParams {
-  network_tenant_id: string;
-  query?: string;
-  city?: string;
-  record_ids?: string[];
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface FindClientNetworkTenantsByIdsParams {
-  network_tenant_id: string;
+export interface FindSpaceChildrenParams {
+  space_id: string;
   ids: string[];
 }
 
-export interface ClientBookingResourcePlace {
-  tenant_id: string;
+export interface NetworkBookingResourcePlace {
+  space_id: string;
   tenant_location_ids: string[];
 }
 
-export interface ClientNetworkBookingResource {
+export interface NetworkBookingResource {
   id: string;
   key: string;
   slugs: Record<string, string>;
   fields: Field[];
   records: RecordAssignment[];
   timezone: string;
-  places: ClientBookingResourcePlace[];
+  places: NetworkBookingResourcePlace[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface ClientNetworkBookingService {
+export interface NetworkBookingService {
   id: string;
   key: string;
   slugs: Record<string, string>;
-  tenant_id: string;
+  space_id: string;
   fields: Field[];
   records: RecordAssignment[];
   created_at: EpochMilliseconds;
@@ -106,38 +100,22 @@ export interface ClientNetworkBookingService {
   document_item: DocumentItem;
 }
 
-export interface SearchClientNetworkBookingResourcesParams {
-  network_tenant_id: string;
-  query?: string;
-  record_id?: string;
-  limit?: number;
-  cursor?: string | null;
-}
+export type SetupSeller = { type: "none" } | { type: "seller"; name: string; address: PostalAddress };
 
-export interface SearchClientNetworkBookingServicesParams {
-  network_tenant_id: string;
-  query?: string;
-  record_id?: string;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export type ClientSeller = { type: "none" } | { type: "seller"; name: string; address: PostalAddress };
-
-export type ClientSignIn =
+export type SetupSignIn =
   | { type: "phone"; signup: Signup; pin: Pin }
   | { type: "email"; signup: Signup; pin: Pin };
 
-export interface ClientSetup {
+export interface SpaceSetup {
   key: string;
   timezone: string;
   languages: string[];
   payment_options: ClientPaymentOption[];
-  sign_in: ClientSignIn[];
-  seller: ClientSeller;
+  sign_in: SetupSignIn[];
+  seller: SetupSeller;
 }
 
-export interface ClientMarket {
+export interface PublicMarket {
   id: string;
   key: string;
   currency: Currency;
@@ -147,45 +125,11 @@ export interface ClientMarket {
   countries: string[];
 }
 
-export interface ClientLocation {
+export interface PublicLocation {
   id: string;
   key: string;
   address: PostalAddress;
   timezone: string;
   fields: Field[];
   pickup_point: boolean;
-}
-
-export interface FindClientLocationsParams {
-  tenant_id: string;
-  key?: string;
-  sort_field?: "created_at" | "updated_at";
-  sort_direction?: SortDirection;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface FindClientMarketsParams {
-  tenant_id: string;
-  key?: string;
-  currency?: Currency;
-  sort_field?: "created_at" | "updated_at";
-  sort_direction?: SortDirection;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface ClientGetLocationParams {
-  tenant_id: string;
-  id: string;
-}
-
-export interface ClientGetMarketParams {
-  tenant_id: string;
-  id: string;
-}
-
-export interface ClientGetMarketByKeyParams {
-  tenant_id: string;
-  key: string;
 }

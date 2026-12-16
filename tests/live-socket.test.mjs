@@ -1,0 +1,534 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { QueryClient } from "@tanstack/react-query";
+import {
+  ArkyApiError,
+  LiveSocketMultiplexer,
+  buildLiveSocketUrl,
+  createArky,
+  initialize,
+  isIndexCursorConflict,
+  liveTopicKey,
+} from "../dist/index.js";
+import { createArkyReact, useLive } from "../dist/react.js";
+import {
+  accessToken,
+  apiUrl,
+  fixedIdFactories,
+  ids,
+  recordFetch,
+  signedInStorage,
+  storefrontIdentity,
+} from "./helpers/arky-fixtures.mjs";
+
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function createFakeSocketPool() {
+  const sockets = [];
+  class FakeWebSocket {
+    constructor(url) {
+      this.url = url;
+      this.readyState = 0;
+      this.onopen = null;
+      this.onclose = null;
+      this.onerror = null;
+      this.onmessage = null;
+      this.sent = [];
+      this.closedCalls = [];
+      sockets.push(this);
+    }
+    send(data) {
+      this.sent.push(JSON.parse(data));
+    }
+    close(code, reason) {
+      this.closedCalls.push({ code, reason });
+      this.readyState = 3;
+    }
+    emitOpen() {
+      this.readyState = 1;
+      this.onopen?.({});
+    }
+    emitMessage(frame) {
+      this.onmessage?.({ data: JSON.stringify(frame) });
+    }
+    emitClose() {
+      this.readyState = 3;
+      this.onclose?.({});
+    }
+  }
+  return { sockets, FakeWebSocket };
+}
+
+function createFakeDocument(initialState = "visible") {
+  const listeners = new Map();
+  const doc = {
+    nodeType: 9,
+    documentElement: null,
+    visibilityState: initialState,
+    createElement: null,
+    createTextNode: (t) => ({ nodeType: 3, data: t, nodeValue: t }),
+    createComment: (t) => ({ nodeType: 8, data: t }),
+    addEventListener(type, fn) {
+      let set = listeners.get(type);
+      if (!set) {
+        set = new Set();
+        listeners.set(type, set);
+      }
+      set.add(fn);
+    },
+    removeEventListener(type, fn) {
+      listeners.get(type)?.delete(fn);
+    },
+    dispatchVisibility(nextState) {
+      this.visibilityState = nextState;
+      for (const fn of listeners.get("visibilitychange") ?? []) {
+        fn();
+      }
+    },
+    listenerCount(type) {
+      return listeners.get(type)?.size ?? 0;
+    },
+  };
+  const makeNode = (tag) => ({
+    nodeType: 1,
+    tagName: tag.toUpperCase(),
+    style: {},
+    children: [],
+    ownerDocument: doc,
+    parentNode: null,
+    appendChild(child) {
+      child.parentNode = this;
+      this.children.push(child);
+      return child;
+    },
+    removeChild(child) {
+      this.children = this.children.filter((x) => x !== child);
+      return child;
+    },
+    insertBefore(child) {
+      this.children.push(child);
+      return child;
+    },
+    addEventListener() {},
+    removeEventListener() {},
+    setAttribute() {},
+    removeAttribute() {},
+  });
+  doc.documentElement = makeNode("html");
+  doc.createElement = makeNode;
+  doc.defaultView = { HTMLIFrameElement: function HTMLIFrameElement() {} };
+  return { doc, makeNode };
+}
+
+test("buildLiveSocketUrl, liveTopicKey and isIndexCursorConflict preserve exact wire shapes", () => {
+  assert.equal(
+    buildLiveSocketUrl("https://api.example.test///?ignored=1#hash", ids.tenant),
+    `wss://api.example.test/v1/tenants/${ids.tenant}/live`,
+  );
+  assert.equal(
+    buildLiveSocketUrl("http://localhost:8080/prefix/", ids.network),
+    `ws://localhost:8080/prefix/v1/tenants/${ids.network}/live`,
+  );
+  assert.equal(liveTopicKey({ type: "product", id: "p1" }), "product:p1");
+  assert.equal(liveTopicKey({ type: "booking_service", id: "s1" }), "booking_service:s1");
+  assert.equal(liveTopicKey({ type: "booking_resource", id: "r1" }), "booking_resource:r1");
+  assert.equal(liveTopicKey({ type: "order", id: "o1" }), "order:o1");
+  assert.equal(liveTopicKey({ type: "cart", id: "c1" }), "cart:c1");
+  assert.equal(liveTopicKey({ type: "conversation", id: "v1" }), "conversation:v1");
+  assert.equal(liveTopicKey({ type: "record", id: "rec1" }), "record:rec1");
+  assert.equal(liveTopicKey({ type: "collection", id: "col1" }), "collection:col1");
+  assert.equal(liveTopicKey({ type: "index", index: "orders" }), "index:orders");
+  assert.equal(liveTopicKey({ type: "indexes" }), "indexes");
+  assert.equal(liveTopicKey({ type: "broadcasts" }), "broadcasts");
+  assert.equal(liveTopicKey({ type: "outgoing_deliveries" }), "outgoing_deliveries");
+
+  const conflict = new ArkyApiError({
+    message: "Cursor expired",
+    error: "INDEX.CURSOR_CONFLICT",
+    statusCode: 409,
+    validationErrors: [],
+  });
+  const notFoundError = new ArkyApiError({
+    message: "Not found",
+    error: "GENERAL.NOT_FOUND",
+    statusCode: 404,
+    validationErrors: [],
+  });
+  assert.equal(isIndexCursorConflict(conflict), true);
+  assert.equal(isIndexCursorConflict(notFoundError), false);
+  assert.equal(isIndexCursorConflict(new Error("INDEX.CURSOR_CONFLICT")), false);
+});
+
+test("LiveSocketMultiplexer shares one socket per (apiUrl, space_id), batches topics over 25 ms, refcounts and closes after grace", async () => {
+  const { sockets, FakeWebSocket } = createFakeSocketPool();
+  let credentials = { token: accessToken, act_as: ids.member, cart_token: "ct_1", order_token: "ot_1" };
+  const mux = new LiveSocketMultiplexer({
+    apiUrl,
+    getAuth: () => credentials,
+    createWebSocket: (url) => new FakeWebSocket(url),
+    webSocketKey: {},
+    closeGraceMs: 60,
+    batchWindowMs: 25,
+    debounceWindowMs: 30,
+  });
+
+  const statusesA = [];
+  const eventsA = [];
+  const eventsB = [];
+
+  const unsubA = mux.subscribe(
+    {
+      space_id: ids.tenant,
+      topics: [{ type: "product", id: ids.product }, { type: "index", index: "orders" }],
+      onEvent: (event) => eventsA.push(event),
+    },
+    { onStatus: (status) => statusesA.push(status) },
+  );
+
+  assert.equal(sockets.length, 1);
+  assert.equal(sockets[0].url, `wss://api.example.test/v1/tenants/${ids.tenant}/live`);
+  assert.deepEqual(statusesA, ["connecting"]);
+
+  const unsubB = mux.subscribe({
+    space_id: ids.tenant,
+    topics: [{ type: "product", id: ids.product }, { type: "order", id: ids.order }],
+    onEvent: (event) => eventsB.push(event),
+  });
+  assert.equal(sockets.length, 1);
+
+  sockets[0].emitOpen();
+  assert.deepEqual(sockets[0].sent, [
+    { type: "auth", token: accessToken, act_as: ids.member, cart_token: "ct_1", order_token: "ot_1" },
+  ]);
+
+  sockets[0].emitMessage({ type: "ready" });
+  assert.deepEqual(statusesA, ["connecting", "ready"]);
+  assert.equal(sockets[0].sent.length, 2);
+  assert.equal(sockets[0].sent[1].type, "subscribe");
+  assert.deepEqual(
+    sockets[0].sent[1].topics.map(liveTopicKey).sort(),
+    ["index:orders", `order:${ids.order}`, `product:${ids.product}`],
+  );
+
+  credentials = { token: accessToken, act_as: ids.otherUser };
+  mux.notifyAuthChange();
+  mux.notifyAuthChange();
+  assert.equal(sockets[0].sent.length, 3);
+  assert.deepEqual(sockets[0].sent[2], { type: "auth", token: accessToken, act_as: ids.otherUser });
+
+  unsubA();
+  await delay(40);
+  assert.equal(sockets[0].sent.length, 4);
+  assert.deepEqual(sockets[0].sent[3], {
+    type: "unsubscribe",
+    topics: [{ type: "index", index: "orders" }],
+  });
+  assert.equal(sockets[0].closedCalls.length, 0);
+
+  const unsubC = mux.subscribe({
+    space_id: ids.tenant,
+    topics: [{ type: "cart", id: ids.cart }, { type: "collection", id: ids.form }],
+    onEvent: () => {},
+  });
+  const unsubD = mux.subscribe({
+    space_id: ids.tenant,
+    topics: [{ type: "record", id: ids.submission }],
+    onEvent: () => {},
+  });
+  assert.equal(sockets[0].sent.length, 4);
+  await delay(40);
+  assert.equal(sockets[0].sent.length, 5);
+  assert.equal(sockets[0].sent[4].type, "subscribe");
+  assert.equal(sockets[0].sent[4].topics.length, 3);
+
+  unsubB();
+  unsubC();
+  unsubD();
+  assert.equal(sockets[0].closedCalls.length, 0);
+  await delay(80);
+  assert.equal(sockets[0].closedCalls.length, 1);
+  assert.equal(statusesA.at(-1), "ready");
+});
+
+function patchGlobal(name, value) {
+  const prevDesc = Object.getOwnPropertyDescriptor(globalThis, name);
+  Object.defineProperty(globalThis, name, {
+    value,
+    configurable: true,
+    writable: true,
+    enumerable: true,
+  });
+  return () => {
+    if (prevDesc) {
+      Object.defineProperty(globalThis, name, prevDesc);
+    } else {
+      delete globalThis[name];
+    }
+  };
+}
+
+test("LiveSocketMultiplexer enforces 128-topic cap, isolates refused topics, debounces events and pauses while hidden", async () => {
+  const { doc } = createFakeDocument("hidden");
+  const restoreDocument = patchGlobal("document", doc);
+  const { sockets, FakeWebSocket } = createFakeSocketPool();
+
+  try {
+    const mux = new LiveSocketMultiplexer({
+      apiUrl,
+      getAuth: () => ({ token: accessToken }),
+      createWebSocket: (url) => new FakeWebSocket(url),
+      webSocketKey: {},
+      debounceWindowMs: 30,
+      batchWindowMs: 10,
+      closeGraceMs: 20,
+      maxTopics: 3,
+    });
+
+    const refusedEvents = [];
+    const validEvents = [];
+    const overflowEvents = [];
+
+    const u1 = mux.subscribe({
+      space_id: ids.tenant,
+      topics: [{ type: "product", id: "p1" }, { type: "order", id: "o1" }],
+      onEvent: (event) => {
+        if (event.type === "refused") refusedEvents.push(event);
+        else validEvents.push(event);
+      },
+    });
+    const u2 = mux.subscribe({
+      space_id: ids.tenant,
+      topics: [{ type: "cart", id: "c1" }, { type: "record", id: "r1" }],
+      onEvent: (event) => overflowEvents.push(event),
+    });
+
+    sockets[0].emitOpen();
+    sockets[0].emitMessage({ type: "ready" });
+    const subscribedCount = sockets[0].sent
+      .filter((frame) => frame.type === "subscribe")
+      .flatMap((frame) => frame.topics).length;
+    assert.equal(subscribedCount, 3);
+    assert.deepEqual(overflowEvents, [
+      { type: "refused", topic: { type: "record", id: "r1" }, code: "LIVE.TOPIC_LIMIT" },
+    ]);
+
+    sockets[0].emitMessage({ type: "refused", topic: { type: "order", id: "o1" }, code: "GENERAL.FORBIDDEN" });
+    assert.deepEqual(refusedEvents, [
+      { type: "refused", topic: { type: "order", id: "o1" }, code: "GENERAL.FORBIDDEN" },
+    ]);
+
+    sockets[0].emitMessage({ type: "event", topic: { type: "product", id: "p1" }, updated_at: 100 });
+    sockets[0].emitMessage({ type: "event", topic: { type: "product", id: "p1" }, updated_at: 200 });
+    await delay(50);
+    assert.equal(validEvents.length, 0);
+
+    doc.dispatchVisibility("visible");
+    assert.deepEqual(validEvents, [
+      { type: "event", topic: { type: "product", id: "p1" }, updated_at: 200 },
+    ]);
+
+    sockets[0].emitMessage({ type: "event", topic: { type: "product", id: "p1" }, updated_at: 300 });
+    sockets[0].emitMessage({ type: "event", topic: { type: "product", id: "p1" }, updated_at: 400 });
+    assert.equal(validEvents.length, 1);
+    await delay(50);
+    assert.deepEqual(validEvents, [
+      { type: "event", topic: { type: "product", id: "p1" }, updated_at: 200 },
+      { type: "event", topic: { type: "product", id: "p1" }, updated_at: 400 },
+    ]);
+
+    u1();
+    u2();
+    await delay(40);
+    assert.equal(doc.listenerCount("visibilitychange"), 0);
+  } finally {
+    restoreDocument();
+  }
+});
+
+test("LiveSocketMultiplexer reconnects with backoff, replays topics and emits resync", async () => {
+  const { sockets, FakeWebSocket } = createFakeSocketPool();
+  const mux = new LiveSocketMultiplexer({
+    apiUrl,
+    getAuth: () => ({ token: accessToken }),
+    createWebSocket: (url) => new FakeWebSocket(url),
+    webSocketKey: {},
+    reconnectMinMs: 25,
+    reconnectMaxMs: 60,
+    debounceWindowMs: 15,
+    closeGraceMs: 20,
+    random: () => 0.5,
+  });
+
+  const events = [];
+  const statuses = [];
+  const unsub = mux.subscribe(
+    {
+      space_id: ids.tenant,
+      topics: [{ type: "indexes" }],
+      onEvent: (event) => events.push(event),
+    },
+    { onStatus: (status) => statuses.push(status) },
+  );
+
+  sockets[0].emitOpen();
+  sockets[0].emitMessage({ type: "ready" });
+  sockets[0].emitClose();
+  assert.equal(statuses.at(-1), "reconnecting");
+
+  await delay(50);
+  assert.equal(sockets.length, 2);
+  sockets[1].emitOpen();
+  sockets[1].emitMessage({ type: "ready" });
+  assert.deepEqual(sockets[1].sent, [
+    { type: "auth", token: accessToken },
+    { type: "subscribe", topics: [{ type: "indexes" }] },
+  ]);
+
+  await delay(30);
+  assert.deepEqual(events, [{ type: "resync" }]);
+
+  unsub();
+  await delay(40);
+});
+
+test("arky.live.subscribe and store.live.subscribe wire client auth and react .useLive / .useInfiniteLive / useLive hooks", async (context) => {
+  const { doc, makeNode } = createFakeDocument("visible");
+  const prevISAct = globalThis.IS_REACT_ACT_ENVIRONMENT;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+  const { sockets, FakeWebSocket } = createFakeSocketPool();
+  const restoreDocument = patchGlobal("document", doc);
+  const restoreWindow = patchGlobal("window", globalThis);
+  const restoreWebSocket = patchGlobal("WebSocket", FakeWebSocket);
+
+  let recordFetches = 0;
+  let catalogFetches = 0;
+  let customFetches = 0;
+  recordFetch(context, (call) => {
+    if (call.path.endsWith(`/records/${ids.submission}`)) {
+      recordFetches += 1;
+      return {
+        id: ids.submission,
+        space_id: ids.network,
+        collection_id: ids.form,
+        key: "shared-guide",
+        schema: [],
+        fields: [],
+        status: { type: "active" },
+        created_at: 1,
+        updated_at: 1,
+      };
+    }
+    if (call.path.endsWith("/catalog-items/query")) {
+      catalogFetches += 1;
+      return { items: [{ id: ids.product }], cursor: null };
+    }
+    if (call.path === "/v1/identities/me/memberships/query") {
+      return { items: [{ id: ids.member }], cursor: null };
+    }
+    if (call.path.endsWith(`/products/${ids.product}`)) {
+      customFetches += 1;
+      return { id: ids.product, key: "item" };
+    }
+    return { items: [], cursor: null };
+  });
+
+  try {
+    const client = createArky({
+      apiUrl,
+      ...fixedIdFactories,
+      sessionStorage: signedInStorage(),
+    });
+    const store = initialize(storefrontIdentity, {
+      apiUrl,
+      ...fixedIdFactories,
+      sessionStorage: signedInStorage(),
+    });
+    assert.equal(typeof client.live.subscribe, "function");
+    assert.equal(typeof store.live.subscribe, "function");
+
+    const storeDirectUnsub = store.live.subscribe([{ type: "broadcasts" }], () => {});
+    assert.equal(sockets.length, 1);
+    assert.equal(sockets[0].url, `wss://api.example.test/v1/tenants/${ids.tenant}/live`);
+    sockets[0].emitOpen();
+    assert.deepEqual(sockets[0].sent[0], { type: "auth", token: accessToken });
+    client.setActAs(ids.member);
+    storeDirectUnsub();
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { ArkyProvider, useArky } = createArkyReact();
+    const results = {};
+
+    function Probe() {
+      const hooks = useArky();
+      results.record = hooks.content.record.get.useLive({
+        space_id: ids.tenant,
+        id: ids.submission,
+      });
+      results.catalog = hooks.commerce.catalog.find.useInfiniteLive({
+        space_id: ids.tenant,
+        index: "storefront",
+      });
+      results.memberships = hooks.me.findMemberships.useLive({
+        index: "my-memberships",
+      });
+      results.product = hooks.commerce.product.get.useQuery({
+        space_id: ids.tenant,
+        id: ids.product,
+      });
+      useLive(
+        ids.tenant,
+        [{ type: "product", id: ids.product }],
+        [hooks.commerce.product.get.key({ space_id: ids.tenant, id: ids.product })],
+      );
+      return null;
+    }
+
+    const root = createRoot(makeNode("div"));
+    root.render(createElement(ArkyProvider, { client, queryClient }, createElement(Probe)));
+    await delay(100);
+
+    assert.equal(results.record.data?.space_id, ids.network);
+    assert.equal(results.memberships.data?.items?.length, 1);
+    assert.equal(results.catalog.data?.pages?.length, 1);
+
+    const tenantSockets = sockets.filter((s) => s.url === `wss://api.example.test/v1/tenants/${ids.tenant}/live`);
+    const networkSockets = sockets.filter((s) => s.url === `wss://api.example.test/v1/tenants/${ids.network}/live`);
+    assert.equal(networkSockets.length, 0);
+    assert.ok(tenantSockets.length >= 1);
+
+    const activeSocket = tenantSockets.at(-1);
+    activeSocket.emitOpen();
+    activeSocket.emitMessage({ type: "ready" });
+    await delay(50);
+
+    const subscribed = activeSocket.sent
+      .filter((frame) => frame.type === "subscribe")
+      .flatMap((frame) => frame.topics)
+      .map(liveTopicKey);
+    assert.ok(subscribed.includes(`record:${ids.submission}`));
+    assert.ok(subscribed.includes("index:storefront"));
+    assert.ok(subscribed.includes(`product:${ids.product}`));
+
+    const beforeRecord = recordFetches;
+    const beforeCatalog = catalogFetches;
+    const beforeProduct = customFetches;
+    activeSocket.emitMessage({ type: "event", topic: { type: "record", id: ids.submission }, updated_at: 10 });
+    activeSocket.emitMessage({ type: "event", topic: { type: "index", index: "storefront" }, updated_at: 11 });
+    activeSocket.emitMessage({ type: "event", topic: { type: "product", id: ids.product }, updated_at: 12 });
+    await delay(80);
+
+    assert.ok(recordFetches > beforeRecord);
+    assert.ok(catalogFetches > beforeCatalog);
+    assert.ok(customFetches > beforeProduct);
+
+    root.unmount();
+    await delay(600);
+  } finally {
+    restoreWebSocket();
+    restoreWindow();
+    restoreDocument();
+    globalThis.IS_REACT_ACT_ENVIRONMENT = prevISAct;
+  }
+});

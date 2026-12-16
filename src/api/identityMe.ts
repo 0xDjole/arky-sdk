@@ -5,8 +5,17 @@ import type { PrivateFileLink } from "../types/content";
 import type { BookingResourceScheduleRow, FindOwnBookingResourceBookingsParams } from "../types/order";
 import type { RequestOptions } from "../types/api";
 import type { DeletedResponse, PaginatedResponse } from "../types/common";
+import type { OwnMembership } from "../types/access";
+import type { ContentRecord } from "../types/content";
 import type {
-  FindOwnBookingsParams,
+  MeFindBookingsParams,
+  MeFindMembershipsParams,
+  MeFindRecordsParams,
+  MeFindSpacesParams,
+} from "../types/lookup";
+import type { Space } from "../types/tenant";
+import type {
+  ClientOwnChannelParams,
   GetOwnIdentityFileParams,
   Identity,
   IdentityBooking,
@@ -27,26 +36,12 @@ import type {
   Session,
 } from "../types/session";
 import { requireId } from "../utils/ids";
+import { checkFlatQuery } from "../utils/indexQuery";
 import { requireTenantId } from "../utils/tenantTarget";
-import { segment } from "./paths";
+import { segment, tenantPath } from "./paths";
 
 const mePath = "/v1/identities/me";
 const tokensPath = `${mePath}/tokens`;
-
-export const createOwnBookingsApi = (httpClient: HttpClient) => ({
-  find(params: FindOwnBookingsParams = {}, options?: RequestOptions): Promise<PaginatedResponse<IdentityBooking>> {
-    return httpClient.get<PaginatedResponse<IdentityBooking>>(`${mePath}/bookings`, {
-      ...options,
-      params: {
-        from: params.from,
-        to: params.to,
-        sort_direction: params.sort_direction,
-        limit: params.limit,
-        cursor: params.cursor,
-      },
-    });
-  },
-});
 
 export const createOwnBookingResourceApi = (httpClient: HttpClient) => ({
   get(options?: RequestOptions): Promise<BookingResource> {
@@ -93,99 +88,137 @@ export const createOwnBookingResourceApi = (httpClient: HttpClient) => ({
   },
 });
 
-export const createIdentityMeApi = (apiConfig: ApiConfig) => ({
-  bookingResource: createOwnBookingResourceApi(apiConfig.httpClient),
+export function createIdentityMeApi(apiConfig: ApiConfig) {
+  return {
+    bookingResource: createOwnBookingResourceApi(apiConfig.httpClient),
 
-  bookings: createOwnBookingsApi(apiConfig.httpClient),
-
-  getMe(options?: RequestOptions): Promise<OwnIdentity> {
-    return apiConfig.httpClient.get<OwnIdentity>(mePath, options);
-  },
-
-  getTenants(options?: RequestOptions): Promise<string[]> {
-    return apiConfig.httpClient.get<string[]>(`${mePath}/tenants`, options);
-  },
-
-  getFile(params: GetOwnIdentityFileParams, options?: RequestOptions): Promise<PrivateFileLink> {
-    return apiConfig.httpClient.get<PrivateFileLink>(
-      `${mePath}/files/${segment(requireId(params.media_id, "media"))}`,
-      { ...options, params: { variant: params.variant } },
-    );
-  },
-
-  export(options?: RequestOptions): Promise<IdentityExport> {
-    return apiConfig.httpClient.get<IdentityExport>(`${mePath}/export`, options);
-  },
-
-  delete(options?: RequestOptions): Promise<OwnIdentity> {
-    return apiConfig.httpClient.delete<OwnIdentity>(mePath, options);
-  },
-
-  updateProfile(params: UpdateIdentityProfileParams, options?: RequestOptions): Promise<OwnIdentity> {
-    return apiConfig.httpClient.patch<OwnIdentity>(
-      mePath,
-      {
-        expected_updated_at: params.expected_updated_at,
-        ...(params.records !== undefined ? { records: params.records } : {}),
-        ...(params.addresses !== undefined ? { addresses: params.addresses } : {}),
-      },
-      options,
-    );
-  },
-
-  setAlertPhone(params: SetAlertPhoneParams, options?: RequestOptions): Promise<Identity> {
-    return apiConfig.httpClient.put<Identity>(
-      `${mePath}/alert-phone`,
-      { number: params.number, expected_updated_at: params.expected_updated_at },
-      options,
-    );
-  },
-
-  session: {
-    find(params: FindSessionsParams = {}, options?: RequestOptions): Promise<PaginatedResponse<Session>> {
-      return apiConfig.httpClient.get<PaginatedResponse<Session>>(`${mePath}/sessions`, {
-        ...options,
-        params: { limit: params.limit, cursor: params.cursor },
-      });
+    findBookings(params: MeFindBookingsParams, options?: RequestOptions): Promise<PaginatedResponse<IdentityBooking>> {
+      requireTenantId(params.space_id);
+      checkFlatQuery(params);
+      return apiConfig.httpClient.post<PaginatedResponse<IdentityBooking>>(`${mePath}/bookings/query`, params, options);
     },
 
-    revoke(params: RevokeSessionParams, options?: RequestOptions): Promise<Session> {
-      return apiConfig.httpClient.delete<Session>(`${mePath}/sessions/${segment(requireId(params.id, "session"))}`, options);
+    findRecords(params: MeFindRecordsParams, options?: RequestOptions): Promise<PaginatedResponse<ContentRecord>> {
+      requireTenantId(params.space_id);
+      checkFlatQuery(params);
+      return apiConfig.httpClient.post<PaginatedResponse<ContentRecord>>(`${mePath}/records/query`, params, options);
     },
-  },
 
-  token: {
-    create(params: CreateApiTokenParams, options?: RequestOptions): Promise<ApiTokenCreated> {
-      return apiConfig.httpClient.post<ApiTokenCreated>(
-        tokensPath,
+    findMemberships(params: MeFindMembershipsParams, options?: RequestOptions): Promise<PaginatedResponse<OwnMembership>> {
+      checkFlatQuery(params);
+      return apiConfig.httpClient.post<PaginatedResponse<OwnMembership>>(`${mePath}/memberships/query`, params, options);
+    },
+
+    findSpaces(params: MeFindSpacesParams, options?: RequestOptions): Promise<PaginatedResponse<Space>> {
+      checkFlatQuery(params);
+      return apiConfig.httpClient.post<PaginatedResponse<Space>>(`${mePath}/spaces/query`, params, options);
+    },
+
+    getMe(options?: RequestOptions): Promise<OwnIdentity> {
+      return apiConfig.httpClient.get<OwnIdentity>(mePath, options);
+    },
+
+    getTenants(options?: RequestOptions): Promise<string[]> {
+      return apiConfig.httpClient.get<string[]>(`${mePath}/tenants`, options);
+    },
+
+    getFile(params: GetOwnIdentityFileParams, options?: RequestOptions): Promise<PrivateFileLink> {
+      return apiConfig.httpClient.get<PrivateFileLink>(
+        `${mePath}/files/${segment(requireId(params.media_id, "media"))}`,
+        { ...options, params: { variant: params.variant } },
+      );
+    },
+
+    export(options?: RequestOptions): Promise<IdentityExport> {
+      return apiConfig.httpClient.get<IdentityExport>(`${mePath}/export`, options);
+    },
+
+    delete(options?: RequestOptions): Promise<OwnIdentity> {
+      return apiConfig.httpClient.delete<OwnIdentity>(mePath, options);
+    },
+
+    updateProfile(params: UpdateIdentityProfileParams, options?: RequestOptions): Promise<OwnIdentity> {
+      return apiConfig.httpClient.patch<OwnIdentity>(
+        mePath,
         {
-          id: requireId(params.id, "API token"),
-          tenant_id: requireTenantId(params.tenant_id),
-          name: params.name,
-          standard_tenants: params.standard_tenants,
-          expiry: params.expiry,
+          expected_updated_at: params.expected_updated_at,
+          ...(params.records !== undefined ? { records: params.records } : {}),
+          ...(params.addresses !== undefined ? { addresses: params.addresses } : {}),
         },
         options,
       );
     },
 
-    find(params: FindApiTokensParams = {}, options?: RequestOptions): Promise<PaginatedResponse<ApiToken>> {
-      return apiConfig.httpClient.get<PaginatedResponse<ApiToken>>(tokensPath, { ...options, params });
-    },
-
-    revoke(params: RevokeApiTokenParams, options?: RequestOptions): Promise<ApiToken> {
-      return apiConfig.httpClient.post<ApiToken>(
-        `${tokensPath}/${segment(requireId(params.id, "API token"))}/revoke`,
-        { expected_updated_at: params.expected_updated_at },
+    setAlertPhone(params: SetAlertPhoneParams, options?: RequestOptions): Promise<Identity> {
+      return apiConfig.httpClient.put<Identity>(
+        `${mePath}/alert-phone`,
+        { number: params.number, expected_updated_at: params.expected_updated_at },
         options,
       );
     },
 
-    delete(params: DeleteApiTokenParams, options?: RequestOptions): Promise<DeletedResponse> {
-      return apiConfig.httpClient.delete<DeletedResponse>(`${tokensPath}/${segment(requireId(params.id, "API token"))}`, {
-        ...options,
-        params: { expected_updated_at: params.expected_updated_at },
-      });
+    unsubscribe(params: ClientOwnChannelParams, options?: RequestOptions): Promise<OwnIdentity> {
+      return apiConfig.httpClient.post<OwnIdentity>(
+        tenantPath(params.space_id, "identities/me/contacts/unsubscribe"),
+        { address: params.channel },
+        options,
+      );
     },
-  },
-});
+
+    resubscribe(params: ClientOwnChannelParams, options?: RequestOptions): Promise<OwnIdentity> {
+      return apiConfig.httpClient.post<OwnIdentity>(
+        tenantPath(params.space_id, "identities/me/contacts/resubscribe"),
+        { address: params.channel },
+        options,
+      );
+    },
+
+    session: {
+      find(params: FindSessionsParams = {}, options?: RequestOptions): Promise<PaginatedResponse<Session>> {
+        return apiConfig.httpClient.get<PaginatedResponse<Session>>(`${mePath}/sessions`, {
+          ...options,
+          params: { limit: params.limit, cursor: params.cursor },
+        });
+      },
+
+      revoke(params: RevokeSessionParams, options?: RequestOptions): Promise<Session> {
+        return apiConfig.httpClient.delete<Session>(`${mePath}/sessions/${segment(requireId(params.id, "session"))}`, options);
+      },
+    },
+
+    token: {
+      create(params: CreateApiTokenParams, options?: RequestOptions): Promise<ApiTokenCreated> {
+        return apiConfig.httpClient.post<ApiTokenCreated>(
+          tokensPath,
+          {
+            id: requireId(params.id, "API token"),
+            space_id: requireTenantId(params.space_id),
+            name: params.name,
+            standard_tenants: params.standard_tenants,
+            expiry: params.expiry,
+          },
+          options,
+        );
+      },
+
+      find(params: FindApiTokensParams = {}, options?: RequestOptions): Promise<PaginatedResponse<ApiToken>> {
+        return apiConfig.httpClient.get<PaginatedResponse<ApiToken>>(tokensPath, { ...options, params });
+      },
+
+      revoke(params: RevokeApiTokenParams, options?: RequestOptions): Promise<ApiToken> {
+        return apiConfig.httpClient.post<ApiToken>(
+          `${tokensPath}/${segment(requireId(params.id, "API token"))}/revoke`,
+          { expected_updated_at: params.expected_updated_at },
+          options,
+        );
+      },
+
+      delete(params: DeleteApiTokenParams, options?: RequestOptions): Promise<DeletedResponse> {
+        return apiConfig.httpClient.delete<DeletedResponse>(`${tokensPath}/${segment(requireId(params.id, "API token"))}`, {
+          ...options,
+          params: { expected_updated_at: params.expected_updated_at },
+        });
+      },
+    },
+  };
+}

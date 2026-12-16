@@ -7,10 +7,6 @@ import type {
   PaymentRefundView,
   RecordedRefund,
   RecordedRefundMethod,
-  ClientMonriRefund,
-  ClientPayment,
-  ClientRecordedRefund,
-  ClientStripeRefund,
   StripeDashboardRefund,
   StripePaymentRefund,
   StripeRefund,
@@ -25,29 +21,30 @@ type StaffRefundView =
   | { type: "monri"; refund: MonriRefund }
   | { type: "recorded"; refund: RecordedRefund };
 
-declare const staffPayments: Payment[];
-declare const storefrontPayments: ClientPayment[];
-declare const staffPayment: Payment;
-declare const staffView: StaffRefundView;
+declare const payments: Payment[];
+declare const payment: Payment;
+declare const refundView: StaffRefundView;
 declare const sentWithIdentityDocument: RecordedRefund & {
   status: { type: "sent"; method: Extract<RecordedRefundMethod, { type: "cash_with_identity_document" }> };
 };
 
-export const staffAmounts: PaymentAmounts = paymentAmounts(staffPayments);
-export const storefrontAmounts: PaymentAmounts = paymentAmounts(storefrontPayments);
-export const oneStaffPayment: PaymentAmounts = utilsPaymentAmounts([staffPayment]);
-export const staffRefund: { refunded: number; pending: number } = refundAmounts(staffView);
-export const identityDocumentRefund: { refunded: number; pending: number } = utilsRefundAmounts({ type: "recorded", refund: sentWithIdentityDocument });
+export const totalAmounts: PaymentAmounts = paymentAmounts(payments);
+export const singlePayment: PaymentAmounts = utilsPaymentAmounts([payment]);
+export const refundSummary: { refunded: number; pending: number } = refundAmounts(refundView);
+export const identityDocumentRefund: { refunded: number; pending: number } = utilsRefundAmounts({
+  type: "recorded",
+  refund: sentWithIdentityDocument,
+});
 
 export type PaymentAmountContracts = [
-  Assert<Equal<Parameters<typeof paymentAmounts>[0], readonly (Payment | ClientPayment)[]>>,
+  Assert<Equal<Parameters<typeof paymentAmounts>[0], readonly Payment[]>>,
   Assert<Equal<Parameters<typeof refundAmounts>[0], PaymentRefundView>>,
   Assert<
     Equal<
       PaymentRefundView,
-      | { type: "stripe"; refund: StripePaymentRefund | ClientStripeRefund }
-      | { type: "monri"; refund: MonriRefund | ClientMonriRefund }
-      | { type: "recorded"; refund: RecordedRefund | ClientRecordedRefund }
+      | { type: "stripe"; refund: StripePaymentRefund }
+      | { type: "monri"; refund: MonriRefund }
+      | { type: "recorded"; refund: RecordedRefund }
     >
   >,
   Assert<StaffRefundView extends PaymentRefundView ? true : false>,

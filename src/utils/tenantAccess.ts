@@ -3,6 +3,7 @@ import type { PermissionTenantLocationFilter } from "../types/permissionFilter";
 import type { TenantAccess, TenantAccessLocations } from "../types/access";
 
 const notHeldByAdmin: readonly AccessRuleTypeName[] = [
+  "read_indexes",
   "network_tenants",
   "create_tenant",
   "create_identity",
@@ -41,7 +42,7 @@ function heldPermissions(access: TenantAccess): AccessRule[] {
 }
 
 function isAreaWide(permission: AccessRule): boolean {
-  if (permission.type === "identities_deny") return false;
+  if (permission.type === "identities_deny" || permission.type === "read_indexes") return false;
   return !("filters" in permission) || permission.filters.length === 0;
 }
 

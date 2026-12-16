@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createAdmin } from "../dist/admin.js";
-import * as storefront from "../dist/client.js";
+import { createArky } from "../dist/index.js";
+import * as sdk from "../dist/index.js";
 import * as utils from "../dist/utils.js";
 import { formatFieldValue, getFieldLabel } from "../dist/utils.js";
 
@@ -34,13 +34,13 @@ test("formats a propertyless number field as its numeric value", () => {
 });
 
 test("the helpers are module exports, with no utils object on a client and no English-only date, text, phone or SVG helpers", () => {
-  const admin = createAdmin({ apiUrl: "https://api.example.com", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  assert.equal("utils" in admin, false);
-  assert.equal(typeof storefront.formatFieldValue, "function");
+  const arky = createArky({ apiUrl: "https://api.example.com", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  assert.equal("utils" in arky, false);
+  assert.equal(typeof sdk.formatFieldValue, "function");
   assert.equal(getFieldLabel({ key: "first_name" }), "First Name");
   for (const removed of ["formatDate", "slugify", "humanize", "categorify", "validatePhoneNumber", "fetchSvgContent", "getSvgContentForAstro", "injectSvgIntoElement", "nameToKey", "tzGroups", "findTimeZone", "getBlockObjectValues", "getBlockFromArray", "extractBlockValues", "findBlock", "buildFormAnswers"]) {
     assert.equal(removed in utils, false, removed);
-    assert.equal(removed in storefront, false, removed);
+    assert.equal(removed in sdk, false, removed);
   }
 });
 

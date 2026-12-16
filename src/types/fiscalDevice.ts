@@ -75,7 +75,7 @@ export type FiscalDeviceReadiness =
 
 export interface FiscalDevice {
   id: string;
-  tenant_id: string;
+  space_id: string;
   tenant_location_id: string;
   key: string;
   type: FiscalDeviceType;
@@ -98,7 +98,7 @@ export type CreateFiscalDeviceType =
   | { type: "manual" };
 
 export interface FindFiscalDevicesParams {
-  tenant_id: string;
+  space_id: string;
   tenant_location_id?: string;
   type?: FiscalDeviceTypeName;
   status?: FiscalDeviceStatus;
@@ -107,12 +107,12 @@ export interface FindFiscalDevicesParams {
 }
 
 export interface GetFiscalDeviceParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface CreateFiscalDeviceParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   tenant_location_id: string;
   key: string;
@@ -120,20 +120,20 @@ export interface CreateFiscalDeviceParams {
 }
 
 export interface RenameFiscalDeviceParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
 }
 
 export interface ArchiveFiscalDeviceParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface ReleaseFiscalDeviceParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
@@ -159,19 +159,19 @@ export interface IssuedFiscalDeviceToken {
 }
 
 export interface CreateFiscalDeviceTokenParams {
-  tenant_id: string;
+  space_id: string;
   fiscal_device_id: string;
   id: string;
   name: string;
 }
 
 export interface FindFiscalDeviceTokensParams {
-  tenant_id: string;
+  space_id: string;
   fiscal_device_id: string;
 }
 
 export interface RevokeFiscalDeviceTokenParams {
-  tenant_id: string;
+  space_id: string;
   fiscal_device_id: string;
   id: string;
 }
@@ -196,4 +196,14 @@ export interface FiscalDeviceHeartbeat {
   ready: boolean;
   readiness: FiscalDeviceReadiness;
   due: FiscalDeviceDueReceipt[];
+}
+
+export interface FiscalDeviceFindParams {
+  space_id: string;
+  index: string;
+  tenant_location_id?: string;
+  type?: FiscalDeviceTypeName;
+  status?: FiscalDeviceStatus;
+  limit?: number;
+  cursor?: string | null;
 }

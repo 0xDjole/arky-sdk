@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ArkyApiError, ArkyNetworkError, createAdmin, createFiscalDeviceAgent } from "../dist/admin.js";
-import { createClient } from "../dist/client.js";
+import { ArkyApiError, ArkyNetworkError, createArky, createFiscalDeviceAgent } from "../dist/index.js";
 import { apiUrl as storefrontApiUrl, errorResponse, factoryOrderToken, fixedIdFactories, ids, recordFetch, storefrontIdentity, visitorStorage } from "./helpers/arky-fixtures.mjs";
 
 const tenantId = "4f2a9c61-7e3b-4d85-a0c9-1b6e8d3f5a27";
@@ -16,13 +15,13 @@ const deviceToken = `arky_fd_${"d".repeat(43)}`;
 const apiUrl = "https://api.example.test";
 
 function admin() {
-  return createAdmin({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createArky({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 function device(type = { type: "ofs_box", uid: "AB12CD34", environment: "production" }) {
   return {
     id: deviceId,
-    tenant_id: tenantId,
+    space_id: tenantId,
     tenant_location_id: locationId,
     key: "reception",
     type,
@@ -37,7 +36,7 @@ function device(type = { type: "ofs_box", uid: "AB12CD34", environment: "product
 function receipt(state = { type: "requested" }) {
   return {
     id: receiptId,
-    tenant_id: tenantId,
+    space_id: tenantId,
     order_id: ids.order,
     fiscal_device_id: deviceId,
     type: { type: "sale", targets: [{ type: "booking", line_item_id: ids.line }], payments: [{ payment_id: ids.payment, amount: 5000 }] },
@@ -65,12 +64,13 @@ function receipt(state = { type: "requested" }) {
   };
 }
 
-test("fiscal devices are listed by place, type and status, read, made under the app's id, renamed and archived by version", async (context) => {
-  const calls = recordFetch(context, (call) => (call.method === "GET" && call.path.endsWith("/fiscal-devices") ? { items: [device()], cursor: "devices" } : device()));
-  const api = admin().tenant.fiscalDevice;
-  assert.deepEqual(await api.find({ tenant_id: tenantId, tenant_location_id: locationId, type: "ofs_box", status: "active", limit: 20 }), { items: [device()], cursor: "devices" });
-  await api.find({ tenant_id: tenantId, cursor: "devices" });
-  assert.deepEqual(await api.get({ tenant_id: tenantId, id: deviceId }), device());
+test("fiscal devices are queried by place, type and status, read, made under the app's id, renamed and archived by version", async (context) => {
+  const calls = recordFetch(context, (call) => (call.path.endsWith("/query") ? { items: [device()], cursor: "devices" } : device()));
+  const root = admin();
+  const api = root.space.fiscalDevice;
+  assert.deepEqual(await api.find({ space_id: tenantId, index: "fiscal_devices", tenant_location_id: locationId, type: "ofs_box", status: "active", limit: 20 }), { items: [device()], cursor: "devices" });
+  await api.find({ space_id: tenantId, index: "fiscal_devices", cursor: "devices" });
+  assert.deepEqual(await api.get({ space_id: tenantId, id: deviceId }), device());
   const types = [
     { type: "ofs_box", uid: "AB12CD34", environment: "production" },
     { type: "croatia_cis", provider_id: providerId, premises_mark: "POSL1", device_mark: "1" },
@@ -78,23 +78,24 @@ test("fiscal devices are listed by place, type and status, read, made under the 
     { type: "fbih_printer", ibfm: "AB123456" },
     { type: "manual" },
   ];
-  for (const type of types) await api.create({ tenant_id: tenantId, id: deviceId, tenant_location_id: locationId, key: "reception", type });
-  await api.rename({ tenant_id: tenantId, id: deviceId, expected_updated_at: 2, key: "front-desk" });
-  await api.archive({ tenant_id: tenantId, id: deviceId, expected_updated_at: 3 });
+  for (const type of types) await api.create({ space_id: tenantId, id: deviceId, tenant_location_id: locationId, key: "reception", type });
+  await api.rename({ space_id: tenantId, id: deviceId, expected_updated_at: 2, key: "front-desk" });
+  await api.archive({ space_id: tenantId, id: deviceId, expected_updated_at: 3 });
   const base = `/v1/tenants/${tenantId}/fiscal-devices`;
+  const queryPath = `${base}/query`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["GET", base, { tenant_location_id: locationId, type: "ofs_box", status: "active", limit: "20" }, null],
-    ["GET", base, { cursor: "devices" }, null],
+    ["POST", queryPath, {}, { index: "fiscal_devices", tenant_location_id: locationId, type: "ofs_box", status: "active", limit: 20 }],
+    ["POST", queryPath, {}, { index: "fiscal_devices", cursor: "devices" }],
     ["GET", `${base}/${deviceId}`, {}, null],
     ...types.map((type) => ["POST", base, {}, { id: deviceId, tenant_location_id: locationId, key: "reception", type }]),
     ["PUT", `${base}/${deviceId}`, {}, { expected_updated_at: 2, key: "front-desk" }],
     ["POST", `${base}/${deviceId}/archive`, {}, { expected_updated_at: 3 }],
   ]);
-  await assert.rejects(async () => api.create({ tenant_id: tenantId, id: "reception", tenant_location_id: locationId, key: "reception", type: { type: "manual" } }), {
+  await assert.rejects(async () => api.create({ space_id: tenantId, id: "reception", tenant_location_id: locationId, key: "reception", type: { type: "manual" } }), {
     name: "TypeError",
     message: "The fiscal device id must be a canonical UUID v4 picked by the app",
   });
-  await assert.rejects(async () => api.find({ tenant_id: "tenant" }), TypeError);
+  await assert.rejects(async () => api.find({ space_id: "tenant", index: "fiscal_devices" }), TypeError);
   assert.equal(calls.length, 10);
 });
 
@@ -102,11 +103,11 @@ test("a device's desk keys are listed as the plain array Arky answers, made unde
   const token = { id: tokenId, fiscal_device_id: deviceId, name: "Reception PC", token_hint: "arky_fd_dddd", readiness: { type: "ready" }, last_seen_at: 4, active: true, created_at: 1 };
   const answers = [[token], { token, secret: { type: "created", value: deviceToken } }, { token, secret: { type: "existing" } }, { ...token, active: false }];
   const calls = recordFetch(context, () => answers.shift());
-  const api = admin().tenant.fiscalDevice.token;
-  assert.deepEqual(await api.find({ tenant_id: tenantId, fiscal_device_id: deviceId }), [token]);
-  assert.deepEqual(await api.create({ tenant_id: tenantId, fiscal_device_id: deviceId, id: tokenId, name: "Reception PC" }), { token, secret: { type: "created", value: deviceToken } });
-  assert.deepEqual(await api.create({ tenant_id: tenantId, fiscal_device_id: deviceId, id: tokenId, name: "Reception PC" }), { token, secret: { type: "existing" } });
-  assert.equal((await api.revoke({ tenant_id: tenantId, fiscal_device_id: deviceId, id: tokenId })).active, false);
+  const api = admin().space.fiscalDevice.token;
+  assert.deepEqual(await api.find({ space_id: tenantId, fiscal_device_id: deviceId }), [token]);
+  assert.deepEqual(await api.create({ space_id: tenantId, fiscal_device_id: deviceId, id: tokenId, name: "Reception PC" }), { token, secret: { type: "created", value: deviceToken } });
+  assert.deepEqual(await api.create({ space_id: tenantId, fiscal_device_id: deviceId, id: tokenId, name: "Reception PC" }), { token, secret: { type: "existing" } });
+  assert.equal((await api.revoke({ space_id: tenantId, fiscal_device_id: deviceId, id: tokenId })).active, false);
   const base = `/v1/tenants/${tenantId}/fiscal-devices/${deviceId}/tokens`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["GET", base, null],
@@ -114,33 +115,35 @@ test("a device's desk keys are listed as the plain array Arky answers, made unde
     ["POST", base, { id: tokenId, name: "Reception PC" }],
     ["POST", `${base}/${tokenId}/revoke`, null],
   ]);
-  await assert.rejects(async () => api.create({ tenant_id: tenantId, fiscal_device_id: deviceId, id: "token", name: "Reception PC" }), {
+  await assert.rejects(async () => api.create({ space_id: tenantId, fiscal_device_id: deviceId, id: "token", name: "Reception PC" }), {
     name: "TypeError",
     message: "The fiscal device token id must be a canonical UUID v4 picked by the app",
   });
   assert.equal(calls.length, 4);
 });
 
-test("fiscal receipts are listed for several Orders or the open ones, read, copied and corrected under app-picked ids, and settled by hand", async (context) => {
+test("fiscal receipts are queried for several Orders or the open ones, read, copied and corrected under app-picked ids, and settled by hand", async (context) => {
   const calls = recordFetch(context, (call) => {
-    if (call.method === "GET" && call.path.endsWith("/fiscal-receipts")) return { items: [receipt()], cursor: null };
+    if (call.path.endsWith("/query")) return { items: [receipt()], cursor: null };
     if (call.path.endsWith("/correction")) return [receipt(), receipt()];
     return receipt();
   });
-  const api = admin().commerce.order.fiscalReceipt;
-  assert.deepEqual(await api.find({ tenant_id: tenantId, order_ids: [ids.order, ids.otherOrder] }), { items: [receipt()], cursor: null });
-  await api.find({ tenant_id: tenantId, open: true, limit: 50, cursor: "next" });
-  assert.deepEqual(await api.get({ tenant_id: tenantId, fiscal_receipt_id: receiptId }), receipt());
-  await api.copy({ tenant_id: tenantId, fiscal_receipt_id: receiptId, id: copyId });
-  assert.equal((await api.correct({ tenant_id: tenantId, fiscal_receipt_id: receiptId, id: correctionId, reason: "Wrong buyer", then: { type: "receipt_again" } })).length, 2);
-  await api.correct({ tenant_id: tenantId, fiscal_receipt_id: receiptId, id: correctionId, reason: "Money not taken", then: { type: "wait_for_money" } });
-  await api.settle({ tenant_id: tenantId, fiscal_receipt_id: receiptId, outcome: { type: "issued_on_other_device", number: "BLOCK-17", issued_at: 5 } });
-  await api.settle({ tenant_id: tenantId, fiscal_receipt_id: receiptId, outcome: { type: "written_by_hand", hand_number: "17", written_at: 6 } });
-  await api.settle({ tenant_id: tenantId, fiscal_receipt_id: receiptId, outcome: { type: "not_issued" } });
+  const root = admin();
+  const api = root.commerce.order.fiscalReceipt;
+  assert.deepEqual(await api.find({ space_id: tenantId, index: "fiscal_receipts", order_ids: [ids.order, ids.otherOrder] }), { items: [receipt()], cursor: null });
+  await api.find({ space_id: tenantId, index: "fiscal_receipts", open: true, limit: 50, cursor: "next" });
+  assert.deepEqual(await api.get({ space_id: tenantId, fiscal_receipt_id: receiptId }), receipt());
+  await api.copy({ space_id: tenantId, fiscal_receipt_id: receiptId, id: copyId });
+  assert.equal((await api.correct({ space_id: tenantId, fiscal_receipt_id: receiptId, id: correctionId, reason: "Wrong buyer", then: { type: "receipt_again" } })).length, 2);
+  await api.correct({ space_id: tenantId, fiscal_receipt_id: receiptId, id: correctionId, reason: "Money not taken", then: { type: "wait_for_money" } });
+  await api.settle({ space_id: tenantId, fiscal_receipt_id: receiptId, outcome: { type: "issued_on_other_device", number: "BLOCK-17", issued_at: 5 } });
+  await api.settle({ space_id: tenantId, fiscal_receipt_id: receiptId, outcome: { type: "written_by_hand", hand_number: "17", written_at: 6 } });
+  await api.settle({ space_id: tenantId, fiscal_receipt_id: receiptId, outcome: { type: "not_issued" } });
   const base = `/v1/tenants/${tenantId}/fiscal-receipts`;
+  const queryPath = `${base}/query`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["GET", base, { order_ids: JSON.stringify([ids.order, ids.otherOrder]) }, null],
-    ["GET", base, { open: "true", limit: "50", cursor: "next" }, null],
+    ["POST", queryPath, {}, { index: "fiscal_receipts", order_ids: [ids.order, ids.otherOrder] }],
+    ["POST", queryPath, {}, { index: "fiscal_receipts", open: true, limit: 50, cursor: "next" }],
     ["GET", `${base}/${receiptId}`, {}, null],
     ["POST", `${base}/${receiptId}/copy`, {}, { id: copyId }],
     ["POST", `${base}/${receiptId}/correction`, {}, { id: correctionId, reason: "Wrong buyer", then: { type: "receipt_again" } }],
@@ -150,35 +153,35 @@ test("fiscal receipts are listed for several Orders or the open ones, read, copi
     ["POST", `${base}/${receiptId}/settle`, {}, { outcome: { type: "not_issued" } }],
   ]);
   for (const call of calls) assert.equal("cashier" in (call.body ?? {}), false, "the Server takes the cashier from the caller's account");
-  await assert.rejects(async () => api.copy({ tenant_id: tenantId, fiscal_receipt_id: receiptId, id: "copy" }), {
+  await assert.rejects(async () => api.copy({ space_id: tenantId, fiscal_receipt_id: receiptId, id: "copy" }), {
     name: "TypeError",
     message: "The fiscal receipt id must be a canonical UUID v4 picked by the app",
   });
-  await assert.rejects(async () => api.correct({ tenant_id: tenantId, fiscal_receipt_id: receiptId, id: "fix", reason: "x", then: { type: "receipt_again" } }), TypeError);
+  await assert.rejects(async () => api.correct({ space_id: tenantId, fiscal_receipt_id: receiptId, id: "fix", reason: "x", then: { type: "receipt_again" } }), TypeError);
   assert.equal(calls.length, 9);
 });
 
 test("the receipts an order owes now are issued on the order's issue route, naming only the desk device", async (context) => {
   const calls = recordFetch(context, () => [receipt()]);
   const api = admin().commerce.order.fiscalReceipt;
-  assert.deepEqual(await api.issue({ tenant_id: tenantId, order_id: ids.order, fiscal_device_id: deviceId }), [receipt()]);
-  await api.issue({ tenant_id: tenantId, order_id: "order/a", fiscal_device_id: deviceId });
+  assert.deepEqual(await api.issue({ space_id: tenantId, order_id: ids.order, fiscal_device_id: deviceId }), [receipt()]);
+  await api.issue({ space_id: tenantId, order_id: "order/a", fiscal_device_id: deviceId });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `/v1/tenants/${tenantId}/orders/${ids.order}/fiscal-receipts/issue`, {}, { fiscal_device_id: deviceId }],
     ["POST", `/v1/tenants/${tenantId}/orders/order%2Fa/fiscal-receipts/issue`, {}, { fiscal_device_id: deviceId }],
   ]);
   assert.equal("makeDue" in api, false);
-  await assert.rejects(async () => api.issue({ tenant_id: "tenant", order_id: ids.order, fiscal_device_id: deviceId }), TypeError);
+  await assert.rejects(async () => api.issue({ space_id: "tenant", order_id: ids.order, fiscal_device_id: deviceId }), TypeError);
   assert.equal(calls.length, 2);
 });
 
 test("a tenant location's fiscal setting is set with its version, naming the jurisdiction and the online device", async (context) => {
   const calls = recordFetch(context, (call) => ({ id: locationId, fiscal: call.body.fiscal }));
-  const api = admin().tenant.location;
+  const api = admin().space.location;
   const fiscal = { type: "republika_srpska", online_fiscal_device: { type: "device", fiscal_device_id: deviceId } };
-  assert.deepEqual(await api.setFiscal({ tenant_id: tenantId, id: locationId, expected_updated_at: 4, fiscal }), { id: locationId, fiscal });
-  await api.setFiscal({ tenant_id: tenantId, id: locationId, expected_updated_at: 5, fiscal: { type: "fbih2009" } });
-  await api.setFiscal({ tenant_id: tenantId, id: locationId, expected_updated_at: 6, fiscal: { type: "not_fiscal" } });
+  assert.deepEqual(await api.setFiscal({ space_id: tenantId, id: locationId, expected_updated_at: 4, fiscal }), { id: locationId, fiscal });
+  await api.setFiscal({ space_id: tenantId, id: locationId, expected_updated_at: 5, fiscal: { type: "fbih2009" } });
+  await api.setFiscal({ space_id: tenantId, id: locationId, expected_updated_at: 6, fiscal: { type: "not_fiscal" } });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["PUT", `/v1/tenants/${tenantId}/locations/${locationId}/fiscal`, { expected_updated_at: 4, fiscal }],
     ["PUT", `/v1/tenants/${tenantId}/locations/${locationId}/fiscal`, { expected_updated_at: 5, fiscal: { type: "fbih2009" } }],
@@ -188,12 +191,12 @@ test("a tenant location's fiscal setting is set with its version, naming the jur
 
 test("Croatian CIS and OFS cloud logins connect under the app's id, a CIS certificate is replaced by version, and the twins connect keyless", async (context) => {
   const calls = recordFetch(context, () => ({ id: providerId }));
-  const api = admin().tenant.provider;
-  await api.connectCroatiaCis({ tenant_id: tenantId, id: providerId, certificate_p12: "MIIK...base64", password: "certificate-password" });
-  await api.replaceCroatiaCisCertificate({ tenant_id: tenantId, id: providerId, expected_updated_at: 2, certificate_p12: "MIIL...base64", password: "next-password" });
-  await api.connectArkyCroatiaCis({ tenant_id: tenantId, id: providerId });
-  await api.connectOfsCloud({ tenant_id: tenantId, id: providerId, api_key: "ofs-api-key" });
-  await api.connectArkyOfsCloud({ tenant_id: tenantId, id: providerId });
+  const api = admin().space.provider;
+  await api.connectCroatiaCis({ space_id: tenantId, id: providerId, certificate_p12: "MIIK...base64", password: "certificate-password" });
+  await api.replaceCroatiaCisCertificate({ space_id: tenantId, id: providerId, expected_updated_at: 2, certificate_p12: "MIIL...base64", password: "next-password" });
+  await api.connectArkyCroatiaCis({ space_id: tenantId, id: providerId });
+  await api.connectOfsCloud({ space_id: tenantId, id: providerId, api_key: "ofs-api-key" });
+  await api.connectArkyOfsCloud({ space_id: tenantId, id: providerId });
   const base = `/v1/tenants/${tenantId}/tenant-providers`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `${base}/croatia-cis`, { id: providerId, certificate_p12: "MIIK...base64", password: "certificate-password" }],
@@ -203,7 +206,7 @@ test("Croatian CIS and OFS cloud logins connect under the app's id, a CIS certif
     ["POST", `${base}/arky-ofs-cloud`, { id: providerId }],
   ]);
   for (const connect of ["connectCroatiaCis", "connectArkyCroatiaCis", "connectOfsCloud", "connectArkyOfsCloud"]) {
-    await assert.rejects(async () => api[connect]({ tenant_id: tenantId, id: "cis", certificate_p12: "x", password: "x", api_key: "x" }), TypeError, connect);
+    await assert.rejects(async () => api[connect]({ space_id: tenantId, id: "cis", certificate_p12: "x", password: "x", api_key: "x" }), TypeError, connect);
   }
   assert.equal(calls.length, 5);
 });
@@ -252,13 +255,13 @@ test("the desk agent takes only a device key and an exact tenant", () => {
 
 test("a Croatian CIS device whose receipt numbers are held after a restore reads not ready with counter_held", async (context) => {
   const held = { ...device({ type: "croatia_cis", provider_id: providerId, premises_mark: "POSL1", device_mark: "1" }), readiness: { type: "not_ready", reason: "counter_held" } };
-  const calls = recordFetch(context, (call) => (call.path.endsWith("/fiscal-devices") ? { items: [held], cursor: null } : held));
-  const api = admin().tenant.fiscalDevice;
-  assert.deepEqual(await api.get({ tenant_id: tenantId, id: deviceId }), held);
-  assert.deepEqual((await api.find({ tenant_id: tenantId, type: "croatia_cis" })).items.map((item) => item.readiness), [{ type: "not_ready", reason: "counter_held" }]);
-  assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
-    ["GET", `/v1/tenants/${tenantId}/fiscal-devices/${deviceId}`, {}],
-    ["GET", `/v1/tenants/${tenantId}/fiscal-devices`, { type: "croatia_cis" }],
+  const calls = recordFetch(context, (call) => (call.path.endsWith("/query") ? { items: [held], cursor: null } : held));
+  const root = admin();
+  assert.deepEqual(await root.space.fiscalDevice.get({ space_id: tenantId, id: deviceId }), held);
+  assert.deepEqual((await root.space.fiscalDevice.find({ space_id: tenantId, index: "fiscal_devices", type: "croatia_cis" })).items.map((item) => item.readiness), [{ type: "not_ready", reason: "counter_held" }]);
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
+    ["GET", `/v1/tenants/${tenantId}/fiscal-devices/${deviceId}`, {}, null],
+    ["POST", `/v1/tenants/${tenantId}/fiscal-devices/query`, {}, { index: "fiscal_devices", type: "croatia_cis" }],
   ]);
 });
 
@@ -287,12 +290,13 @@ test("a Croatian receipt is read with what it froze when it was made: the seller
   });
   const business = croatian(receiptId, { type: "business", oib: "98765432106" }, "Ana Kovač", "card");
   const consumer = croatian(copyId, { type: "consumer" }, "Online", "other");
-  const calls = recordFetch(context, (call) => (call.method === "GET" && call.path.endsWith("/fiscal-receipts") ? { items: [consumer, business], cursor: null } : business));
-  const api = admin().commerce.order.fiscalReceipt;
-  const read = await api.get({ tenant_id: tenantId, fiscal_receipt_id: receiptId });
+  const calls = recordFetch(context, (call) => (call.path.endsWith("/query") ? { items: [consumer, business], cursor: null } : business));
+  const root = admin();
+  const api = root.commerce.order.fiscalReceipt;
+  const read = await api.get({ space_id: tenantId, fiscal_receipt_id: receiptId });
   assert.deepEqual(read, business);
   assert.deepEqual([read.document.seller, read.document.cashier, read.document.payment_method, read.document.buyer], [seller, "Ana Kovač", "card", { type: "business", oib: "98765432106" }]);
-  assert.deepEqual((await api.find({ tenant_id: tenantId, order_ids: [ids.order] })).items.map((item) => [item.document.buyer, item.document.cashier, item.document.payment_method, item.document.seller.oib]), [
+  assert.deepEqual((await api.find({ space_id: tenantId, index: "fiscal_receipts", order_ids: [ids.order] })).items.map((item) => [item.document.buyer, item.document.cashier, item.document.payment_method, item.document.seller.oib]), [
     [{ type: "consumer" }, "Online", "other", "12345678903"],
     [{ type: "business", oib: "98765432106" }, "Ana Kovač", "card", "12345678903"],
   ]);
@@ -305,20 +309,20 @@ test("a buyer's order carries its fiscal receipts as light copies, oldest first,
     { id: copyId, type: "advance_settle", document: { type: "tax_core", state: { type: "done_on_other_device", invoice_number: "BLOCK-17" } }, created_at: 4 },
     { id: correctionId, type: "final", document: { type: "tax_core", state: { type: "requested" } }, created_at: 5 },
   ];
-  const order = { id: ids.order, number: "1001", tenant_id: ids.tenant, invoices: [], receipts, reductions: [], created_at: 1, updated_at: 5 };
-  const calls = recordFetch(context, (call) => (call.path.endsWith("/orders") ? { items: [order], cursor: null } : order));
-  const client = createClient({ ...fixedIdFactories, apiUrl: storefrontApiUrl, sessionStorage: visitorStorage() });
-  const read = await client.commerce.order.get({ tenant_id: storefrontIdentity.tenantId, id: ids.order }, { order_token: factoryOrderToken });
+  const order = { id: ids.order, number: "1001", space_id: ids.tenant, invoices: [], receipts, reductions: [], created_at: 1, updated_at: 5 };
+  const calls = recordFetch(context, (call) => (call.path.endsWith("/query") ? { items: [order], cursor: null } : order));
+  const client = createArky({ ...fixedIdFactories, apiUrl: storefrontApiUrl, sessionStorage: visitorStorage() });
+  const read = await client.commerce.order.get({ space_id: storefrontIdentity.spaceId, id: ids.order }, { order_token: factoryOrderToken });
   assert.deepEqual(read, order);
   assert.deepEqual(read.receipts.map((copy) => [copy.type, copy.document.type, copy.document.state.type]), [
     ["advance", "tax_core", "done"],
     ["advance_settle", "tax_core", "done_on_other_device"],
     ["final", "tax_core", "requested"],
   ]);
-  assert.deepEqual((await client.commerce.order.find({ tenant_id: storefrontIdentity.tenantId })).items[0].receipts, receipts);
+  assert.deepEqual((await client.commerce.order.find({ space_id: storefrontIdentity.spaceId, index: "orders" })).items[0].receipts, receipts);
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
-    ["GET", `/v1/client/tenants/${storefrontIdentity.tenantId}/orders/${ids.order}`],
-    ["GET", `/v1/client/tenants/${storefrontIdentity.tenantId}/orders`],
+    ["GET", `/v1/tenants/${storefrontIdentity.spaceId}/orders/${ids.order}`],
+    ["POST", `/v1/tenants/${storefrontIdentity.spaceId}/orders/query`],
   ]);
   assert.equal(calls[0].headers.get("x-arky-order-token"), factoryOrderToken);
   for (const call of calls) assert.equal(call.headers.get("x-arky-tenant-id"), null);
@@ -328,23 +332,24 @@ test("a restore holds a device until the owner releases it: the held device read
   const held = { ...device(), status: "held_after_restore", readiness: { type: "not_ready", reason: "held_after_restore" }, updated_at: 4 };
   const released = { ...device(), status: "active", updated_at: 5 };
   const calls = recordFetch(context, (call) => {
-    if (call.method === "GET" && call.path.endsWith("/fiscal-devices")) return { items: [held], cursor: null };
+    if (call.path.endsWith("/query")) return { items: [held], cursor: null };
     if (call.path.endsWith("/release")) return released;
     return held;
   });
-  const api = admin().tenant.fiscalDevice;
-  assert.deepEqual(await api.get({ tenant_id: tenantId, id: deviceId }), held);
-  assert.deepEqual((await api.find({ tenant_id: tenantId, status: "held_after_restore" })).items.map((item) => [item.status, item.readiness]), [["held_after_restore", { type: "not_ready", reason: "held_after_restore" }]]);
-  assert.deepEqual(await api.release({ tenant_id: tenantId, id: deviceId, expected_updated_at: 4 }), released);
-  await api.release({ tenant_id: tenantId, id: "device/a", expected_updated_at: 5 });
+  const root = admin();
+  const api = root.space.fiscalDevice;
+  assert.deepEqual(await api.get({ space_id: tenantId, id: deviceId }), held);
+  assert.deepEqual((await api.find({ space_id: tenantId, index: "fiscal_devices", status: "held_after_restore" })).items.map((item) => [item.status, item.readiness]), [["held_after_restore", { type: "not_ready", reason: "held_after_restore" }]]);
+  assert.deepEqual(await api.release({ space_id: tenantId, id: deviceId, expected_updated_at: 4 }), released);
+  await api.release({ space_id: tenantId, id: "device/a", expected_updated_at: 5 });
   const base = `/v1/tenants/${tenantId}/fiscal-devices`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", `${base}/${deviceId}`, {}, null],
-    ["GET", base, { status: "held_after_restore" }, null],
+    ["POST", `${base}/query`, {}, { index: "fiscal_devices", status: "held_after_restore" }],
     ["POST", `${base}/${deviceId}/release`, {}, { expected_updated_at: 4 }],
     ["POST", `${base}/device%2Fa/release`, {}, { expected_updated_at: 5 }],
   ]);
-  await assert.rejects(async () => api.release({ tenant_id: "tenant", id: deviceId, expected_updated_at: 4 }), TypeError);
+  await assert.rejects(async () => api.release({ space_id: "tenant", id: deviceId, expected_updated_at: 4 }), TypeError);
   assert.equal(calls.length, 4);
 });
 
@@ -355,9 +360,9 @@ test("a release Arky refuses ends with Arky's own code: an archived device, a st
     errorResponse(403, "GENERAL.UNAUTHORIZED", "Only the tenant owner releases a fiscal device"),
   ];
   const calls = recordFetch(context, () => refusals.shift());
-  const api = admin().tenant.fiscalDevice;
+  const api = admin().space.fiscalDevice;
   for (const [statusCode, code] of [[409, "FISCAL_DEVICE.ARCHIVED"], [409, "GENERAL.CONFLICT"], [403, "GENERAL.UNAUTHORIZED"]]) {
-    await assert.rejects(api.release({ tenant_id: tenantId, id: deviceId, expected_updated_at: 4 }), (error) => error instanceof ArkyApiError && error.statusCode === statusCode && error.code === code);
+    await assert.rejects(api.release({ space_id: tenantId, id: deviceId, expected_updated_at: 4 }), (error) => error instanceof ArkyApiError && error.statusCode === statusCode && error.code === code);
   }
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), Array.from({ length: 3 }, () => ["POST", `/v1/tenants/${tenantId}/fiscal-devices/${deviceId}/release`]));
 });
@@ -378,10 +383,10 @@ test("an advance receipt is read with the chain its first advance recorded: the 
   });
   const visit = advance(receiptId, { type: "target", target: { type: "booking", line_item_id: ids.line } });
   const goods = advance(copyId, { type: "goods" });
-  const calls = recordFetch(context, (call) => (call.method === "GET" && call.path.endsWith("/fiscal-receipts") ? { items: [visit, goods], cursor: null } : visit));
-  const api = admin().commerce.order.fiscalReceipt;
-  assert.deepEqual((await api.get({ tenant_id: tenantId, fiscal_receipt_id: receiptId })).type.chain, { type: "target", target: { type: "booking", line_item_id: ids.line } });
-  const page = await api.find({ tenant_id: tenantId, order_ids: [ids.order] });
+  const calls = recordFetch(context, (call) => (call.path.endsWith("/query") ? { items: [visit, goods], cursor: null } : visit));
+  const root = admin();
+  assert.deepEqual((await root.commerce.order.fiscalReceipt.get({ space_id: tenantId, fiscal_receipt_id: receiptId })).type.chain, { type: "target", target: { type: "booking", line_item_id: ids.line } });
+  const page = await root.commerce.order.fiscalReceipt.find({ space_id: tenantId, index: "fiscal_receipts", order_ids: [ids.order] });
   assert.deepEqual(page.items.map((item) => [item.type.type, item.type.chain, item.print]), [
     ["advance", { type: "target", target: { type: "booking", line_item_id: ids.line } }, "not_printed"],
     ["advance", { type: "goods" }, "not_printed"],
@@ -407,9 +412,9 @@ test("hand-path receipts read in the states Arky answers: TaxCore done on anothe
   const answers = [taxcore, ...states.map(printer)];
   const calls = recordFetch(context, () => answers.shift());
   const api = admin().commerce.order.fiscalReceipt;
-  assert.deepEqual((await api.get({ tenant_id: tenantId, fiscal_receipt_id: receiptId })).document.state, { type: "done_on_other_device", invoice_number: "AB12CD34-AB12CD34-17", issued_at: 5, actor });
+  assert.deepEqual((await api.get({ space_id: tenantId, fiscal_receipt_id: receiptId })).document.state, { type: "done_on_other_device", invoice_number: "AB12CD34-AB12CD34-17", issued_at: 5, actor });
   const read = [];
-  for (let index = 0; index < states.length; index++) read.push((await api.get({ tenant_id: tenantId, fiscal_receipt_id: receiptId })).document.state);
+  for (let index = 0; index < states.length; index++) read.push((await api.get({ space_id: tenantId, fiscal_receipt_id: receiptId })).document.state);
   assert.deepEqual(read, states);
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), Array.from({ length: 6 }, () => ["GET", `/v1/tenants/${tenantId}/fiscal-receipts/${receiptId}`]));
 });
@@ -420,7 +425,7 @@ test("a settle on the other hand path ends with HAND_PATH_MISMATCH, and a held d
     errorResponse(409, "FISCAL_RECEIPT.DEVICE_HELD", "The fiscal device is held after a restore until the owner releases it"),
   ];
   const calls = recordFetch(context, () => answers.shift());
-  await assert.rejects(admin().commerce.order.fiscalReceipt.settle({ tenant_id: tenantId, fiscal_receipt_id: receiptId, outcome: { type: "issued_on_other_device", number: "BLOCK-17", issued_at: 5 } }), (error) => error instanceof ArkyApiError && error.statusCode === 409 && error.code === "FISCAL_RECEIPT.HAND_PATH_MISMATCH");
+  await assert.rejects(admin().commerce.order.fiscalReceipt.settle({ space_id: tenantId, fiscal_receipt_id: receiptId, outcome: { type: "issued_on_other_device", number: "BLOCK-17", issued_at: 5 } }), (error) => error instanceof ArkyApiError && error.statusCode === 409 && error.code === "FISCAL_RECEIPT.HAND_PATH_MISMATCH");
   const agent = createFiscalDeviceAgent({ apiUrl, tenantId, token: deviceToken });
   await assert.rejects(agent.claim({ fiscal_receipt_id: receiptId }), (error) => error instanceof ArkyApiError && error.statusCode === 409 && error.code === "FISCAL_RECEIPT.DEVICE_HELD");
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
@@ -508,10 +513,10 @@ test("a buyer's order carries the hand-path receipt copies a printer and TaxCore
     { id: correctionId, type: "sale", document: { type: "fbih_printer", state: { type: "done_on_other_device", receipt_number: "BLOCK-17" } }, created_at: 5 },
     { id: tokenId, type: "sale", document: { type: "tax_core", state: { type: "done_on_other_device", invoice_number: "AB12CD34-AB12CD34-17" } }, created_at: 6 },
   ];
-  const order = { id: ids.order, number: "1001", tenant_id: ids.tenant, invoices: [], receipts, reductions: [], created_at: 1, updated_at: 6 };
+  const order = { id: ids.order, number: "1001", space_id: ids.tenant, invoices: [], receipts, reductions: [], created_at: 1, updated_at: 6 };
   recordFetch(context, () => order);
-  const client = createClient({ ...fixedIdFactories, apiUrl: storefrontApiUrl, sessionStorage: visitorStorage() });
-  const read = await client.commerce.order.get({ tenant_id: storefrontIdentity.tenantId, id: ids.order }, { order_token: factoryOrderToken });
+  const client = createArky({ ...fixedIdFactories, apiUrl: storefrontApiUrl, sessionStorage: visitorStorage() });
+  const read = await client.commerce.order.get({ space_id: storefrontIdentity.spaceId, id: ids.order }, { order_token: factoryOrderToken });
   assert.deepEqual(read.receipts, receipts);
   assert.deepEqual(read.receipts.map((copy) => copy.document.state.type), ["written_by_hand", "done_after_hand", "done_on_other_device", "done_on_other_device"]);
 });
@@ -521,34 +526,36 @@ test("a Croatian receipt past its clearance deadline is delivered once more by h
   const receiptId = "3e5a7c9b-1d2f-4b6a-8c0e-2f4a6c8e0b1d";
   const receipt = { id: receiptId, status: { type: "done" } };
   const calls = recordFetch(context, () => receipt);
-  assert.deepEqual(await admin().commerce.order.fiscalReceipt.deliver({ tenant_id: tenantId, fiscal_receipt_id: receiptId }), receipt);
+  assert.deepEqual(await admin().commerce.order.fiscalReceipt.deliver({ space_id: tenantId, fiscal_receipt_id: receiptId }), receipt);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/tenants/${tenantId}/fiscal-receipts/${receiptId}/deliver`, {}],
   ]);
 });
 
-test("the tenant's receipts are listed within a creation-time range, never by the old order_id, and every staff answer says whether deliver takes the receipt now", async (context) => {
+test("the tenant's receipts are queried within a creation-time range, never by the old order_id, and every staff answer says whether deliver takes the receipt now", async (context) => {
   const triesEnded = { ...receipt(), deliverable: true };
   const done = { ...receipt({ type: "done", invoice_number: "AB12CD34-AB12CD34-17", verification_url: "https://tap.suf.purs.gov.rs/v/?vl=1", signed_at: 4, sdc_date_time: "2027-01-15T09:00:00.000+01:00" }), deliverable: false };
   const calls = recordFetch(context, (call) => {
-    if (call.method === "GET" && call.path.endsWith("/fiscal-receipts")) return { items: [triesEnded, done], cursor: "receipts" };
+    if (call.path.endsWith("/query")) return { items: [triesEnded, done], cursor: "receipts" };
     if (call.path.endsWith("/issue")) return [done];
     return triesEnded;
   });
-  const api = admin().commerce.order.fiscalReceipt;
-  const page = await api.find({ tenant_id: tenantId, created_at_from: 1, created_at_to: 5, limit: 2 });
+  const root = admin();
+  const api = root.commerce.order.fiscalReceipt;
+  const page = await api.find({ space_id: tenantId, index: "fiscal_receipts", created_at_from: 1, created_at_to: 5, limit: 2 });
   assert.deepEqual(page.items.map((item) => item.deliverable), [true, false]);
-  await api.find({ tenant_id: tenantId, open: true, created_at_from: 1 });
-  assert.equal((await api.get({ tenant_id: tenantId, fiscal_receipt_id: receiptId })).deliverable, true);
-  assert.equal((await api.deliver({ tenant_id: tenantId, fiscal_receipt_id: receiptId })).deliverable, true);
-  assert.deepEqual((await api.issue({ tenant_id: tenantId, order_id: ids.order, fiscal_device_id: deviceId })).map((item) => item.deliverable), [false]);
+  await api.find({ space_id: tenantId, index: "fiscal_receipts", open: true, created_at_from: 1 });
+  assert.equal((await api.get({ space_id: tenantId, fiscal_receipt_id: receiptId })).deliverable, true);
+  assert.equal((await api.deliver({ space_id: tenantId, fiscal_receipt_id: receiptId })).deliverable, true);
+  assert.deepEqual((await api.issue({ space_id: tenantId, order_id: ids.order, fiscal_device_id: deviceId })).map((item) => item.deliverable), [false]);
   const base = `/v1/tenants/${tenantId}/fiscal-receipts`;
-  assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
-    ["GET", base, { created_at_from: "1", created_at_to: "5", limit: "2" }],
-    ["GET", base, { open: "true", created_at_from: "1" }],
-    ["GET", `${base}/${receiptId}`, {}],
-    ["POST", `${base}/${receiptId}/deliver`, {}],
-    ["POST", `/v1/tenants/${tenantId}/orders/${ids.order}/fiscal-receipts/issue`, {}],
+  const queryPath = `${base}/query`;
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
+    ["POST", queryPath, {}, { index: "fiscal_receipts", created_at_from: 1, created_at_to: 5, limit: 2 }],
+    ["POST", queryPath, {}, { index: "fiscal_receipts", open: true, created_at_from: 1 }],
+    ["GET", `${base}/${receiptId}`, {}, null],
+    ["POST", `${base}/${receiptId}/deliver`, {}, {}],
+    ["POST", `/v1/tenants/${tenantId}/orders/${ids.order}/fiscal-receipts/issue`, {}, { fiscal_device_id: deviceId }],
   ]);
   for (const call of calls) assert.equal("order_id" in call.query, false, "the Server refuses the old order_id");
 });
@@ -565,7 +572,7 @@ test("the desk agent passes its redirect choice to every request, a refused redi
   await refusing.heartbeat({ readiness: "ready" });
   await assert.rejects(refusing.getDevice(), (error) => error instanceof ArkyNetworkError && error.code === "network" && !(error instanceof ArkyApiError));
   await createFiscalDeviceAgent({ apiUrl, tenantId, token: deviceToken }).getDevice();
-  await admin().tenant.fiscalDevice.get({ tenant_id: tenantId, id: deviceId });
+  await admin().space.fiscalDevice.get({ space_id: tenantId, id: deviceId });
   assert.deepEqual(seen, [
     [`/v1/tenants/${tenantId}/fiscal-device`, "error"],
     [`/v1/tenants/${tenantId}/fiscal-device/heartbeat`, "error"],

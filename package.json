@@ -17,16 +17,6 @@
         "default": "./dist/index.cjs"
       }
     },
-    "./admin": {
-      "import": {
-        "types": "./dist/admin.d.ts",
-        "default": "./dist/admin.js"
-      },
-      "require": {
-        "types": "./dist/admin.d.cts",
-        "default": "./dist/admin.cjs"
-      }
-    },
     "./react": {
       "import": {
         "types": "./dist/react.d.ts",
@@ -35,16 +25,6 @@
       "require": {
         "types": "./dist/react.d.cts",
         "default": "./dist/react.cjs"
-      }
-    },
-    "./client": {
-      "import": {
-        "types": "./dist/client.d.ts",
-        "default": "./dist/client.js"
-      },
-      "require": {
-        "types": "./dist/client.d.cts",
-        "default": "./dist/client.cjs"
       }
     },
     "./utils": {

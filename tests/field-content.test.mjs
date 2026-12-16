@@ -6,7 +6,7 @@ import {
   getFieldContentValue,
   getFieldTextValue,
   selectLocalizedText,
-} from "../dist/client.js";
+} from "../dist/index.js";
 
 test("LocalizedText selects only the requested language", () => {
   const translations = { en: "Shirt", "sr-Latn-BA": "Košulja", ja: "シャツ" };

@@ -9,7 +9,7 @@ export type PhoneNumberSetup =
 
 export interface PhoneNumber {
   id: string;
-  tenant_id: string;
+  space_id: string;
   provider_id: string;
   number: string;
   setup: PhoneNumberSetup;
@@ -19,31 +19,31 @@ export interface PhoneNumber {
 }
 
 export interface FindPhoneNumbersParams {
-  tenant_id: string;
+  space_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
 export interface GetPhoneNumberParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface CreatePhoneNumberParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   provider_id: string;
   number: string;
 }
 
 export interface SetUpPhoneNumberParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface DeletePhoneNumberParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }

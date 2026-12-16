@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAdmin } from "../dist/admin.js";
+import { createArky } from "../dist/index.js";
 import { FulfillmentSelectionError, selectFulfillmentMoveUnits, selectFulfillmentUnits } from "../dist/utils.js";
 import { recordFetch } from "./helpers/arky-fixtures.mjs";
 
@@ -9,7 +9,7 @@ const actor = { type: "session", identity_id: "0e7d3b59-8a14-4c62-b9f0-3d6a2c8e1
 const address = { name: null, company: null, street1: "1 Main Street", street2: null, city: "Sarajevo", state: null, postal_code: "71000", country: "BA", phone: null, email: null };
 const replacement = { predecessor_inventory_unit_id: "old-unit", predecessor_fulfillment_job_line_id: "delivered-line", predecessor_fulfillment_unit_index: 0, overlap_authorized: false };
 
-test("order execution reads keep empty continuations, the order filter and exact read routes", async (context) => {
+test("order execution queries keep empty continuations, the order filter and exact read routes", async (context) => {
   const cursor = "next:/+==";
   const replies = [
     { items: [], cursor },
@@ -20,33 +20,32 @@ test("order execution reads keep empty continuations, the order filter and exact
     [{ fulfillment_job_line_id: "line", order_number: "1042", product_key: "stock-item", product_blocks: [], variant_sku: null, image: null, quantity: 2, source: { type: "order_product", order_product_line_item_id: "product", order_unit_spans: [] } }],
   ];
   const calls = recordFetch(context, () => replies.shift());
-  const api = createAdmin({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce;
-  const scope = { tenant_id: TENANT_ID, order_ids: ["accepted", "settled"], limit: 20 };
-  assert.deepEqual(await api.fulfillment.find(scope), { items: [], cursor });
+  const arky = createArky({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const api = arky.commerce;
+  const scope = { order_ids: ["accepted", "settled"], limit: 20 };
+  assert.deepEqual(await api.fulfillment.find({ space_id: TENANT_ID, index: "fulfillments", ...scope }), { items: [], cursor });
   assert.equal(calls.length, 1);
-  assert.deepEqual(await api.fulfillment.find({ ...scope, cursor }), { items: [], cursor: null });
-  assert.deepEqual((await api.fulfillment.get({ tenant_id: TENANT_ID, fulfillment_id: "fulfillment/id" })).type.trackings, []);
-  assert.deepEqual(await api.fulfillmentJob.find(scope), { items: [], cursor });
-  assert.equal((await api.fulfillmentJob.get({ tenant_id: TENANT_ID, fulfillment_job_id: "work/id" })).type.order_id, "accepted");
-  const items = await api.fulfillmentJob.findItems({ tenant_id: TENANT_ID, fulfillment_job_id: "work/id" });
+  assert.deepEqual(await api.fulfillment.find({ space_id: TENANT_ID, index: "fulfillments", ...scope, cursor }), { items: [], cursor: null });
+  assert.deepEqual((await api.fulfillment.get({ space_id: TENANT_ID, fulfillment_id: "fulfillment/id" })).type.trackings, []);
+  assert.deepEqual(await api.fulfillmentJob.find({ space_id: TENANT_ID, index: "fulfillment-jobs", ...scope }), { items: [], cursor });
+  assert.equal((await api.fulfillmentJob.get({ space_id: TENANT_ID, fulfillment_job_id: "work/id" })).type.order_id, "accepted");
+  const items = await api.fulfillmentJob.findItems({ space_id: TENANT_ID, fulfillment_job_id: "work/id" });
   assert.equal(Array.isArray(items), true);
   assert.equal(items[0].product_key, "stock-item");
   assert.equal(items[0].order_number, "1042");
-  const orders = JSON.stringify(["accepted", "settled"]);
-  assert.deepEqual(calls[0].query, { order_ids: orders, limit: "20" });
-  assert.deepEqual(calls[1].query, { order_ids: orders, limit: "20", cursor });
-  assert.deepEqual(calls[3].query, { order_ids: orders, limit: "20" });
-  assert.deepEqual(calls.map((call) => call.path), [
-    `/v1/tenants/${TENANT_ID}/fulfillments`,
-    `/v1/tenants/${TENANT_ID}/fulfillments`,
-    `/v1/tenants/${TENANT_ID}/fulfillments/fulfillment%2Fid`,
-    `/v1/tenants/${TENANT_ID}/fulfillment-jobs`,
-    `/v1/tenants/${TENANT_ID}/fulfillment-jobs/work%2Fid`,
-    `/v1/tenants/${TENANT_ID}/fulfillment-jobs/work%2Fid/items`,
+  assert.deepEqual(calls[0].body, { index: "fulfillments", ...scope });
+  assert.deepEqual(calls[1].body, { index: "fulfillments", ...scope, cursor });
+  assert.deepEqual(calls[3].body, { index: "fulfillment-jobs", ...scope });
+  assert.deepEqual(calls.map((call) => [call.method, call.path]), [
+    ["POST", `/v1/tenants/${TENANT_ID}/fulfillments/query`],
+    ["POST", `/v1/tenants/${TENANT_ID}/fulfillments/query`],
+    ["GET", `/v1/tenants/${TENANT_ID}/fulfillments/fulfillment%2Fid`],
+    ["POST", `/v1/tenants/${TENANT_ID}/fulfillment-jobs/query`],
+    ["GET", `/v1/tenants/${TENANT_ID}/fulfillment-jobs/work%2Fid`],
+    ["GET", `/v1/tenants/${TENANT_ID}/fulfillment-jobs/work%2Fid/items`],
   ]);
   assert.ok([2, 4, 5].every((index) => calls[index].url.search === ""));
-  assert.ok(calls.every((call) => call.method === "GET"));
-  await assert.rejects(async () => api.fulfillment.find({ ...scope, tenant_id: "selected/tenant" }), TypeError);
+  await assert.rejects(async () => api.fulfillment.find({ space_id: "selected/tenant", index: "fulfillments", ...scope }), TypeError);
   await assert.rejects(async () => api.fulfillmentJob.get({ fulfillment_job_id: "work/id" }), TypeError);
   assert.equal(calls.length, 6);
 });
@@ -77,7 +76,7 @@ function rentalLine(overrides = {}) {
 function job(method = "delivery") {
   return {
     id: "work",
-    tenant_id: "tenant",
+    space_id: "tenant",
     type: { type: "order_delivery", order_id: "order", order_delivery_group_id: "group", timing: { type: "asap" }, lines: [productLine()] },
     method: method === "pickup"
       ? { type: "pickup", tenant_location_id: "location" }
@@ -102,7 +101,7 @@ function handedOver(method = "delivery", lines = [selection(0, 2)]) {
   const execution = { executed_at: 1, actor, timing: { type: "on_time" } };
   return {
     id: "fulfillment",
-    tenant_id: "tenant",
+    space_id: "tenant",
     fulfillment_job_id: "work",
     actor,
     lines,
@@ -200,7 +199,7 @@ test("selection refuses incomplete or foreign history, invalid quantities and jo
   assert.throws(() => selectFulfillmentUnits(work, "line", 1, []), /Load or refresh fulfillment history/);
   assert.throws(() => selectFulfillmentUnits(work, "line", 6, [handedOver()]), /exceeds/);
   assert.throws(() => selectFulfillmentUnits(work, "line", 1, [handedOver(), handedOver()]), /overlapping/);
-  assert.throws(() => selectFulfillmentUnits(work, "line", 1, [{ ...handedOver(), tenant_id: "foreign" }]), /another tenant/);
+  assert.throws(() => selectFulfillmentUnits(work, "line", 1, [{ ...handedOver(), space_id: "foreign" }]), /another tenant/);
   assert.throws(() => selectFulfillmentUnits(work, "line", 1, [{ ...handedOver(), fulfillment_job_id: "foreign" }]), /Load or refresh fulfillment history/);
   assert.throws(() => selectFulfillmentUnits(work, "unknown-line", 1, [handedOver()]), FulfillmentSelectionError);
   assert.throws(() => selectFulfillmentUnits(work, "line", 1, [handedOver("delivery", [{ ...selection(0, 2), unit_spans: [] }])]), /nonempty/);

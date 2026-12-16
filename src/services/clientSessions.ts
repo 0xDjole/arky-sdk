@@ -1,9 +1,10 @@
 import { isRecord } from "../utils/record";
 import { isEpochMilliseconds } from "../utils/time";
+import { requireTenantId } from "../utils/tenantTarget";
 import { isCanonicalId } from "../utils/ids";
 import type { TokenSet } from "../types/httpClient";
 import type { OwnIdentity } from "../types/user";
-import type { AnonymousSession, AuthToken, ProvedChannel } from "../types/session";
+import type { AnonymousSession, AuthToken, IdentityScope, ProvedChannel } from "../types/session";
 
 export type StoredSession =
   | { type: "anonymous"; session: AnonymousSession; identity: OwnIdentity | null }
@@ -15,9 +16,27 @@ export type ClientSession =
   | { type: "signed_in"; id: string; identity_id: string; identity: OwnIdentity | null; signed_in_with: ProvedChannel }
   | { type: "parent"; id: string; identity_id: string; identity: OwnIdentity | null };
 
-export function clientSessionStorageKey(apiUrl: string, tenantId?: string): string {
-  const base = `arky_identity_session:v9:${encodeURIComponent(apiUrl)}`;
-  return tenantId ? `${base}:${tenantId}` : base;
+export interface ClientSessionContext {
+  space_id: string;
+  identity_scope?: IdentityScope;
+}
+
+export function identityScope(value: unknown): IdentityScope | undefined {
+  if (value === undefined) return undefined;
+  if (isRecord(value) && Object.keys(value).length === 1 && Object.prototype.hasOwnProperty.call(value, "type")) {
+    const type = value.type;
+    if (type === "network" || type === "tenant") return { type };
+  }
+  throw new TypeError("An identity scope must contain only a network or tenant type");
+}
+
+export function sessionContext(value: ClientSessionContext): ClientSessionContext {
+  return { space_id: requireTenantId(value.space_id), identity_scope: identityScope(value.identity_scope) };
+}
+
+export function clientSessionStorageKey(apiUrl: string, context?: ClientSessionContext): string {
+  const base = `arky_identity_session:v10:${encodeURIComponent(apiUrl)}`;
+  return `${base}:${context?.space_id ?? "unbound"}:${context?.identity_scope?.type ?? "auto"}`;
 }
 
 export function sameEmail(left: string, right: string): boolean {
@@ -30,11 +49,11 @@ export function sameChannel(left: ProvedChannel, right: ProvedChannel): boolean 
   return false;
 }
 
-function isStoredIdentity(value: unknown): value is OwnIdentity {
+export function isStoredIdentity(value: unknown): value is OwnIdentity {
   return (
     isRecord(value) &&
     typeof value.id === "string" &&
-    typeof value.tenant_id === "string" &&
+    typeof value.space_id === "string" &&
     typeof value.key === "string" &&
     isRecord(value.status) &&
     Array.isArray(value.channels) &&
@@ -122,7 +141,7 @@ export function storedIdentityId(current: StoredSession): string {
   }
 }
 
-export function hasRefreshToken(current: StoredSession): boolean {
+export function hasRefreshToken(current: StoredSession): current is Extract<StoredSession, { type: "signed_in" }> {
   return current.type === "signed_in";
 }
 
@@ -141,7 +160,7 @@ export function parseStoredSession(value: string | null): StoredSession | null {
   if (!value) return null;
   try {
     const parsed: unknown = JSON.parse(value);
-    if (!isRecord(parsed) || parsed.version !== 9) return null;
+    if (!isRecord(parsed) || parsed.version !== 10) return null;
     return storedSessionOf(parsed.session);
   } catch {
     return null;
@@ -149,7 +168,7 @@ export function parseStoredSession(value: string | null): StoredSession | null {
 }
 
 export function storedSessionText(current: StoredSession): string {
-  return JSON.stringify({ version: 9, session: current });
+  return JSON.stringify({ version: 10, session: current });
 }
 
 export function publicSession(current: StoredSession): ClientSession {

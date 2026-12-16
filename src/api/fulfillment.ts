@@ -5,10 +5,10 @@ import type {
   ActOnFulfillmentJobParams,
   ActOnFulfillmentParams,
   CreateFulfillmentParams,
-  FindFulfillmentJobsParams,
-  FindFulfillmentsParams,
   Fulfillment,
+  FulfillmentFindParams,
   FulfillmentJob,
+  FulfillmentJobFindParams,
   FulfillmentJobItem,
   FulfillmentRouting,
   GetFulfillmentJobParams,
@@ -25,47 +25,50 @@ import type {
 import type { Payment } from "../types/payment";
 import type { FulfillmentUnitSlots, GetFulfillmentUnitSlotsParams } from "../types/fulfillmentUnitSelection";
 import { requireId } from "../utils/ids";
+import { checkFlatQuery } from "../utils/indexQuery";
 import { tenantPath, tenantRecordPath } from "./paths";
 
 export const createFulfillmentRoutingApi = (apiConfig: ApiConfig) => ({
   get(params: GetFulfillmentRoutingParams, options?: RequestOptions): Promise<FulfillmentRouting> {
-    return apiConfig.httpClient.get<FulfillmentRouting>(tenantPath(params.tenant_id, "fulfillment-routing"), options);
+    return apiConfig.httpClient.get<FulfillmentRouting>(tenantPath(params.space_id, "fulfillment-routing"), options);
   },
 
   update(params: UpdateFulfillmentRoutingParams, options?: RequestOptions): Promise<FulfillmentRouting> {
-    const { tenant_id, ...body } = params;
-    return apiConfig.httpClient.put<FulfillmentRouting>(tenantPath(tenant_id, "fulfillment-routing"), body, options);
+    const { space_id, ...body } = params;
+    return apiConfig.httpClient.put<FulfillmentRouting>(tenantPath(space_id, "fulfillment-routing"), body, options);
   },
 });
 
 export const createFulfillmentJobApi = (apiConfig: ApiConfig) => {
   const jobPath = (tenantId: string, id: string) => tenantRecordPath(tenantId, "fulfillment-jobs", id);
   return {
-    find(params: FindFulfillmentJobsParams, options?: RequestOptions): Promise<PaginatedResponse<FulfillmentJob>> {
-      const { tenant_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<FulfillmentJob>>(tenantPath(tenant_id, "fulfillment-jobs"), {
-        ...options,
-        params: query,
-      });
+    find(params: FulfillmentJobFindParams, options?: RequestOptions): Promise<PaginatedResponse<FulfillmentJob>> {
+      checkFlatQuery(params);
+      const { space_id, ...body } = params;
+      return apiConfig.httpClient.post<PaginatedResponse<FulfillmentJob>>(
+        tenantPath(space_id, "fulfillment-jobs/query"),
+        body,
+        options,
+      );
     },
 
     get(params: GetFulfillmentJobParams, options?: RequestOptions): Promise<FulfillmentJob> {
-      return apiConfig.httpClient.get<FulfillmentJob>(jobPath(params.tenant_id, params.fulfillment_job_id), options);
+      return apiConfig.httpClient.get<FulfillmentJob>(jobPath(params.space_id, params.fulfillment_job_id), options);
     },
 
     findItems(params: GetFulfillmentJobParams, options?: RequestOptions): Promise<FulfillmentJobItem[]> {
-      return apiConfig.httpClient.get<FulfillmentJobItem[]>(`${jobPath(params.tenant_id, params.fulfillment_job_id)}/items`, options);
+      return apiConfig.httpClient.get<FulfillmentJobItem[]>(`${jobPath(params.space_id, params.fulfillment_job_id)}/items`, options);
     },
 
     getUnitSlots(params: GetFulfillmentUnitSlotsParams, options?: RequestOptions): Promise<FulfillmentUnitSlots> {
-      const { tenant_id, fulfillment_job_id, ...body } = params;
-      return apiConfig.httpClient.post<FulfillmentUnitSlots>(`${jobPath(tenant_id, fulfillment_job_id)}/unit-slots`, body, options);
+      const { space_id, fulfillment_job_id, ...body } = params;
+      return apiConfig.httpClient.post<FulfillmentUnitSlots>(`${jobPath(space_id, fulfillment_job_id)}/unit-slots`, body, options);
     },
 
     execute(params: ActOnFulfillmentJobParams, options?: RequestOptions): Promise<FulfillmentJob> {
       if (params.command.type === "split") requireId(params.command.fulfillment_job_id, "fulfillment job");
       return apiConfig.httpClient.post<FulfillmentJob>(
-        `${jobPath(params.tenant_id, params.fulfillment_job_id)}/execute`,
+        `${jobPath(params.space_id, params.fulfillment_job_id)}/execute`,
         { expected_updated_at: params.expected_updated_at, command: params.command },
         options,
       );
@@ -73,7 +76,7 @@ export const createFulfillmentJobApi = (apiConfig: ApiConfig) => {
 
     getPickupCash(params: GetFulfillmentJobParams, options?: RequestOptions): Promise<PickupCash | null> {
       return apiConfig.httpClient.get<PickupCash | null>(
-        `${jobPath(params.tenant_id, params.fulfillment_job_id)}/cash-collections`,
+        `${jobPath(params.space_id, params.fulfillment_job_id)}/cash-collections`,
         options,
       );
     },
@@ -81,7 +84,7 @@ export const createFulfillmentJobApi = (apiConfig: ApiConfig) => {
     recordPickupCash(params: RecordPickupCashParams, options?: RequestOptions): Promise<Payment> {
       requireId(params.id, "payment");
       return apiConfig.httpClient.post<Payment>(
-        `${jobPath(params.tenant_id, params.fulfillment_job_id)}/cash-collections`,
+        `${jobPath(params.space_id, params.fulfillment_job_id)}/cash-collections`,
         {
           id: params.id,
           expected_job_updated_at: params.expected_job_updated_at,
@@ -99,27 +102,29 @@ export const createFulfillmentJobApi = (apiConfig: ApiConfig) => {
 export const createFulfillmentApi = (apiConfig: ApiConfig) => {
   const fulfillmentPath = (tenantId: string, id: string) => tenantRecordPath(tenantId, "fulfillments", id);
   return {
-    find(params: FindFulfillmentsParams, options?: RequestOptions): Promise<PaginatedResponse<Fulfillment>> {
-      const { tenant_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<Fulfillment>>(tenantPath(tenant_id, "fulfillments"), {
-        ...options,
-        params: query,
-      });
+    find(params: FulfillmentFindParams, options?: RequestOptions): Promise<PaginatedResponse<Fulfillment>> {
+      checkFlatQuery(params);
+      const { space_id, ...body } = params;
+      return apiConfig.httpClient.post<PaginatedResponse<Fulfillment>>(
+        tenantPath(space_id, "fulfillments/query"),
+        body,
+        options,
+      );
     },
 
     get(params: GetFulfillmentParams, options?: RequestOptions): Promise<Fulfillment> {
-      return apiConfig.httpClient.get<Fulfillment>(fulfillmentPath(params.tenant_id, params.fulfillment_id), options);
+      return apiConfig.httpClient.get<Fulfillment>(fulfillmentPath(params.space_id, params.fulfillment_id), options);
     },
 
     create(params: CreateFulfillmentParams, options?: RequestOptions): Promise<Fulfillment> {
       requireId(params.id, "fulfillment");
-      const { tenant_id, ...body } = params;
-      return apiConfig.httpClient.post<Fulfillment>(tenantPath(tenant_id, "fulfillments"), body, options);
+      const { space_id, ...body } = params;
+      return apiConfig.httpClient.post<Fulfillment>(tenantPath(space_id, "fulfillments"), body, options);
     },
 
     execute(params: ActOnFulfillmentParams, options?: RequestOptions): Promise<Fulfillment> {
       return apiConfig.httpClient.post<Fulfillment>(
-        `${fulfillmentPath(params.tenant_id, params.fulfillment_id)}/execute`,
+        `${fulfillmentPath(params.space_id, params.fulfillment_id)}/execute`,
         {
           expected_updated_at: params.expected_updated_at,
           command: params.command,
@@ -131,20 +136,20 @@ export const createFulfillmentApi = (apiConfig: ApiConfig) => {
     },
 
     updateTracking(params: UpdateFulfillmentTrackingParams, options?: RequestOptions): Promise<Fulfillment> {
-      const { tenant_id, fulfillment_id, ...body } = params;
-      return apiConfig.httpClient.post<Fulfillment>(`${fulfillmentPath(tenant_id, fulfillment_id)}/tracking`, body, options);
+      const { space_id, fulfillment_id, ...body } = params;
+      return apiConfig.httpClient.post<Fulfillment>(`${fulfillmentPath(space_id, fulfillment_id)}/tracking`, body, options);
     },
 
     markDelivered(params: MarkFulfillmentDeliveredParams, options?: RequestOptions): Promise<Fulfillment> {
-      const { tenant_id, fulfillment_id, ...body } = params;
-      return apiConfig.httpClient.post<Fulfillment>(`${fulfillmentPath(tenant_id, fulfillment_id)}/delivered`, body, options);
+      const { space_id, fulfillment_id, ...body } = params;
+      return apiConfig.httpClient.post<Fulfillment>(`${fulfillmentPath(space_id, fulfillment_id)}/delivered`, body, options);
     },
   };
 };
 
 export const createMinimumProgressApi = (apiConfig: ApiConfig) => ({
   get(params: GetMinimumProgressParams, options?: RequestOptions): Promise<MinimumProgress> {
-    const { tenant_id, ...query } = params;
-    return apiConfig.httpClient.get<MinimumProgress>(tenantPath(tenant_id, "minimum-progress"), { ...options, params: query });
+    const { space_id, ...query } = params;
+    return apiConfig.httpClient.get<MinimumProgress>(tenantPath(space_id, "minimum-progress"), { ...options, params: query });
   },
 });

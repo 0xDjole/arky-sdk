@@ -1,31 +1,19 @@
-import type { createAdmin } from "arky-sdk/admin";
 import type {
-  Action,
-  ActionAnalytics,
-  ActionKeys,
+  createArky,
   ActionOrigin,
-  FindActionKeysParams,
-  FindActionsParams,
   GetActionAnalyticsParams,
-  PaginatedResponse,
 } from "arky-sdk";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
-type Admin = ReturnType<typeof createAdmin>;
-
-export const filters: FindActionsParams = { tenant_id: "0f7c2d4e-5a61-4b8c-9d3e-2f1a6b7c8d90", identity_id: "identity", limit: 1, cursor: null };
+type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
+type Arky = ReturnType<typeof createArky>;
 
 export type ActionDiscoveryContracts = [
-  Assert<Equal<keyof FindActionsParams, "tenant_id" | "identity_id" | "limit" | "cursor">>,
-  Assert<Equal<Parameters<Admin["actions"]["find"]>[0], FindActionsParams>>,
-  Assert<Equal<Awaited<ReturnType<Admin["actions"]["find"]>>, PaginatedResponse<Action>>>,
+  Assert<"find" extends keyof Arky["actions"] ? true : false>,
   Assert<Equal<ActionOrigin["type"], "client" | "tenant" | "arky">>,
   Assert<Equal<Extract<ActionOrigin, { type: "client" }>, { type: "client"; session_id: string }>>,
-  Assert<Equal<keyof FindActionKeysParams, "tenant_id" | "limit" | "cursor">>,
-  Assert<Equal<Awaited<ReturnType<Admin["actions"]["findKeys"]>>, ActionKeys>>,
-  Assert<Equal<keyof ActionKeys, "built_in" | "custom" | "cursor">>,
-  Assert<Equal<keyof GetActionAnalyticsParams, "tenant_id" | "from" | "to" | "keys">>,
-  Assert<Equal<Awaited<ReturnType<Admin["actions"]["getAnalytics"]>>, ActionAnalytics>>,
-  Assert<Equal<keyof ActionAnalytics, "tenant_id" | "from" | "to" | "page_views" | "actions">>,
+  Assert<Equal<keyof GetActionAnalyticsParams, "space_id" | "from" | "to" | "keys">>,
+  Assert<Equal<Awaited<ReturnType<Arky["actions"]["getAnalytics"]>>, import("arky-sdk").ActionAnalytics>>,
+  Assert<Equal<keyof import("arky-sdk").ActionAnalytics, "space_id" | "from" | "to" | "page_views" | "actions">>,
 ];

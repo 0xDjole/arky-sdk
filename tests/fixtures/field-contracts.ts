@@ -1,6 +1,6 @@
 import type { Field, FieldQuery, LocalizedMarkdown, LocalizedText, IdentityFieldDelete, FieldSchemaType, FieldTypeName } from "arky-sdk";
 import type { Field as PublicField } from "arky-sdk/types";
-import { selectLocalizedText } from "arky-sdk/client";
+import { selectLocalizedText } from "arky-sdk";
 
 type AssertTrue<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { initialize } from "../dist/client.js";
+import { initialize } from "../dist/index.js";
 import {
   apiUrl,
   cartRecord,
@@ -20,7 +20,7 @@ const scope = { buyer: userBuyer };
 
 const contactCollection = {
   id: ids.form,
-  tenant_id: ids.tenant,
+  space_id: ids.tenant,
   key: "contact-form",
   schema: [
     { key: "name", label: { it: "Nome" }, type: { type: "text" }, min: 1, max: 100 },
@@ -34,10 +34,10 @@ const contactCollection = {
   updated_at: 1,
 };
 
-const clientBase = `/v1/client/tenants/${storefrontIdentity.tenantId}`;
+const clientBase = `/v1/tenants/${storefrontIdentity.spaceId}`;
 
 function storedSessionOf(storage) {
-  const [key] = storage.keys("arky_identity_session:v9:");
+  const [key] = storage.keys("arky_identity_session:v10:");
   return key ? JSON.parse(storage.getItem(key)) : null;
 }
 
@@ -46,18 +46,18 @@ test("the tenant loads its setup and confirms the selected market before it expo
   const market = { id: ids.market, key: "ita", currency: "eur", tax_mode: "exclusive", payment_option_ids: [ids.paymentOption] };
   let marketKey = "ita";
   const calls = recordFetch(context, (call) => {
-    if (call.path === clientBase) return setupRecord;
+    if (call.path === `${clientBase}/setup`) return setupRecord;
     if (call.path === `${clientBase}/markets/by-key/ita`) return { ...market, key: marketKey };
     throw new Error(`Unexpected setup request: ${call.method} ${call.path}`);
   }, { answerMarkets: false });
   const tenant = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "ita", locale: "it", sessionStorage: visitorStorage() });
-  assert.deepEqual(await tenant.tenant.load(), setupRecord);
+  assert.deepEqual(await tenant.space.load(), setupRecord);
   assert.deepEqual(tenant.market.get(), market);
   assert.equal(tenant.currency.get(), "eur");
   assert.equal("allowed_payment_option_ids" in tenant, false);
   assert.deepEqual(tenant.setup.get(), setupRecord);
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
-    ["GET", clientBase],
+    ["GET", `${clientBase}/setup`],
     ["GET", `${clientBase}/markets/by-key/ita`],
   ]);
   for (const call of calls) {
@@ -68,7 +68,7 @@ test("the tenant loads its setup and confirms the selected market before it expo
   }
   marketKey = "deu";
   const other = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "ita", sessionStorage: visitorStorage() });
-  await assert.rejects(other.tenant.load(), /didn't confirm the selected key/);
+  await assert.rejects(other.space.load(), /didn't confirm the selected key/);
   assert.equal(other.market.get(), null);
   assert.equal(other.currency.get(), null);
   assert.equal(other.setup.get(), null);
@@ -116,7 +116,7 @@ test("a fresh visitor's first cart load sends nothing, and a create opens the an
     assert.equal(call.headers.has("x-arky-sales-channel"), false);
   }
   const stored = storedSessionOf(storage);
-  assert.equal(stored.version, 9);
+  assert.equal(stored.version, 10);
   assert.equal(stored.session.session.token, visitorToken);
 });
 
@@ -158,7 +158,7 @@ test("content.record.create reads the collection anonymously, opens the create_r
     if (call.path === `${clientBase}/records`) {
       return {
         id: call.body.id,
-        tenant_id: ids.tenant,
+        space_id: ids.tenant,
         collection_id: ids.form,
         key: call.body.key,
         fields: call.body.fields,
@@ -199,6 +199,6 @@ test("content.record.create reads the collection anonymously, opens the create_r
     language: "it",
     challenge_token: "turnstile-token",
   });
-  assert.equal(calls.some((call) => call.href.includes("tenant_id")), false);
-  assert.equal(storedSessionOf(storage).version, 9);
+  assert.equal(calls.some((call) => call.href.includes("space_id")), false);
+  assert.equal(storedSessionOf(storage).version, 10);
 });

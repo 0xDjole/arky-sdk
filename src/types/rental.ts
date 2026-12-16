@@ -35,7 +35,7 @@ export type RentalStatus =
 
 export interface Rental {
   id: string;
-  tenant_id: string;
+  space_id: string;
   grant_id: string;
   grant_item_id: string | null;
   terms_id: string;
@@ -82,12 +82,12 @@ export type RentalCommand =
   | { type: "cancel_issue"; fulfillment_job_id: string; fulfillment_job_line_id: string };
 
 export interface GetRentalParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface FindRentalsBySearchParams {
-  tenant_id: string;
+  space_id: string;
   ids?: never;
   grant_ids?: string[];
   company_id?: string;
@@ -99,8 +99,12 @@ export interface FindRentalsBySearchParams {
   cursor?: string | null;
 }
 
+export interface RentalFindParams extends Omit<FindRentalsBySearchParams, "ids"> {
+  index: string;
+}
+
 export interface FindRentalsByIdsParams {
-  tenant_id: string;
+  space_id: string;
   ids: string[];
   grant_ids?: never;
   company_id?: never;
@@ -194,13 +198,13 @@ interface FindUserRentalsPage {
   cursor?: string | null;
 }
 
-export type FindUserRentalsParams = FindUserRentalsPage & { tenant_id: string } & (
+export type FindUserRentalsParams = FindUserRentalsPage & { space_id: string } & (
     | { grant_ids: string[]; company_id?: string; company_location_id?: string }
     | { grant_ids?: string[]; company_id: string; company_location_id?: string }
     | { grant_ids?: string[]; company_id?: string; company_location_id: string }
   );
 
 export interface GetUserRentalParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }

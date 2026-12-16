@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { CheckoutFlowError, initialize } from "../dist/client.js";
+import { CheckoutFlowError, initialize } from "../dist/index.js";
 import { ExclusiveLockManager, MemoryStorage } from "./helpers/durable-request-fixtures.mjs";
 import {
   apiUrl,
@@ -77,7 +77,7 @@ function quoteFor(cart) {
 function payment(status) {
   return {
     id: ids.payment,
-    tenant_id: ids.tenant,
+    space_id: ids.tenant,
     order_id: ids.order,
     invoice_id: ids.credit,
     payment_option_id: ids.paymentOption,
@@ -98,13 +98,13 @@ function refreshed() {
 function server(context, accept, paymentStatus = "paid", readPayment = () => payment(paymentStatus), cart = cartRecord({ line_items: [line] }), refresh = refreshed) {
   let current = cart;
   const calls = recordFetch(context, (call) => {
-    if (call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19") return { name: "Shop", timezone: "Europe/Zagreb", languages: ["en"], payment_options: [] };
-    if (call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/markets/by-key/hrv") return { id: ids.market, key: "hrv", currency: "eur", payment_option_ids: [ids.paymentOption] };
+    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/setup") return { name: "Shop", timezone: "Europe/Zagreb", languages: ["en"], payment_options: [] };
+    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/markets/by-key/hrv") return { id: ids.market, key: "hrv", currency: "eur", payment_option_ids: [ids.paymentOption] };
     if (call.path === "/v1/auth/refresh") return refresh();
     if (call.path === `/v1/tenants/${ids.tenant}/auth/anonymous`) return visitorSession(ids.otherUser, ids.otherSession, `arky_access_${"w".repeat(43)}`);
-    if (call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") return { type: "created", cart: current, recovery_token: "token" };
-    if (call.method === "GET" && call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`) return current;
-    if (call.method === "PUT" && call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`) {
+    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") return { type: "created", cart: current, recovery_token: "token" };
+    if (call.method === "GET" && call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`) return current;
+    if (call.method === "PUT" && call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`) {
       current = {
         ...current,
         updated_at: current.updated_at + 1,
@@ -113,10 +113,10 @@ function server(context, accept, paymentStatus = "paid", readPayment = () => pay
       };
       return current;
     }
-    if (call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/quote`) return quoteFor(current);
-    if (call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept") return accept(call);
-    if (call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/orders/${ids.order}`) return placedOrder();
-    if (call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/orders/${ids.order}/payments/${ids.payment}`) return readPayment();
+    if (call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/quote`) return quoteFor(current);
+    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept") return accept(call);
+    if (call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/orders/${ids.order}`) return placedOrder();
+    if (call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/orders/${ids.order}/payments/${ids.payment}`) return readPayment();
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
   return calls;
@@ -161,7 +161,7 @@ test("the headless checkout walks details, shipping and payment, then places wit
   assert.equal(state.placed.order_id, ids.order);
   assert.equal(state.pending, null);
   assert.equal(state.error, null);
-  const accept = calls.find((call) => call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
+  const accept = calls.find((call) => call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
   assert.equal(accept.body.order_id, ids.order);
   assert.equal(accept.body.order_token, `arky_ot_${"C".repeat(42)}A`);
   assert.deepEqual(accept.body.contact_email, ana);
@@ -202,7 +202,7 @@ test("a lost checkout answer leaves a pending checkout that recover places with 
   state = await checkout.recover();
   assert.equal(state.step, "placed");
   assert.equal(state.pending, null);
-  const accepts = calls.filter((call) => call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
+  const accepts = calls.filter((call) => call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
   assert.equal(accepts.length, 2);
   assert.deepEqual(accepts[0].body, accepts[1].body);
 });
@@ -231,9 +231,9 @@ test("a signed-in shopper's token refresh while placing keeps the checkout and r
   assert.equal(state.step, "placed");
   assert.equal(state.error, null);
   assert.equal(state.placed.order_id, ids.order);
-  assert.equal(arky.client.session.id, ids.session);
+  assert.equal(arky.arky.session.id, ids.session);
   assert.equal("last_order" in checkout.cart, false);
-  const accepts = calls.filter((call) => call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
+  const accepts = calls.filter((call) => call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
   assert.equal(accepts.length, 2);
   assert.deepEqual(accepts[0].body, accepts[1].body);
   assert.equal(calls.filter((call) => call.path === "/v1/auth/refresh").length, 1);
@@ -259,8 +259,8 @@ test("a signed-in shopper's token refresh that fails for a moment while placing 
   const { arky, checkout } = await readyCheckout(signedInStorage());
   await assert.rejects(checkout.place(), (error) => error instanceof CheckoutFlowError && error.code === "interrupted");
   let state = checkout.state.get();
-  assert.equal(arky.client.isAuthenticated, true);
-  assert.equal(arky.client.session.id, ids.session);
+  assert.equal(arky.arky.isAuthenticated, true);
+  assert.equal(arky.arky.session.id, ids.session);
   assert.equal(state.step, "paying");
   assert.equal(state.pending.order_id, ids.order);
   assert.equal(state.error.code, "interrupted");
@@ -268,8 +268,8 @@ test("a signed-in shopper's token refresh that fails for a moment while placing 
   assert.equal(state.step, "placed");
   assert.equal(state.pending, null);
   assert.equal(state.placed.order_id, ids.order);
-  assert.equal(arky.client.session.id, ids.session);
-  const accepts = calls.filter((call) => call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
+  assert.equal(arky.arky.session.id, ids.session);
+  const accepts = calls.filter((call) => call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
   assert.deepEqual(accepts.map((call) => call.headers.get("authorization")), [
     `Bearer ${accessToken}`,
     `Bearer ${accessToken}`,
@@ -437,7 +437,7 @@ test("placing a subscription that a waiting subscription change holds is refused
   assert.equal(state.error.code, "refused");
   assert.equal(state.pending, null);
   assert.equal(state.placed, null);
-  assert.equal(calls.filter((call) => call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept").length, 1);
+  assert.equal(calls.filter((call) => call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept").length, 1);
 });
 
 test("a line whose price can't hold its fixed fee shows on the cart step, and a delivery that no longer fits its lines on the details step", () => {
@@ -503,18 +503,18 @@ test("the flow keeps its checkout in its own cart scope, so the client's shared 
   });
   const { arky, checkout } = await readyCheckout();
   await assert.rejects(checkout.place(), (error) => error instanceof CheckoutFlowError && error.code === "interrupted");
-  const shared = `arky:cart-checkout:v6:${encodeURIComponent(`client:${apiUrl}:${storefrontIdentity.tenantId}:${ids.user}`)}`;
+  const shared = `arky:cart-checkout:v6:${encodeURIComponent(`client:${storefrontIdentity.spaceId}`)}`;
   assert.equal(storage.getItem(shared), null);
   assert.ok(storage.getItem(`${shared}:${encodeURIComponent(`identity|${ids.market}`)}`));
-  assert.equal(await arky.client.commerce.cart.pendingCheckout({ tenant_id: storefrontIdentity.tenantId }), null);
-  assert.equal((await arky.client.commerce.cart.pendingCheckout({ tenant_id: storefrontIdentity.tenantId, market_id: ids.market, scope: { buyer: user } })).order_id, ids.order);
+  assert.equal(await arky.arky.commerce.cart.pendingCheckout({ space_id: storefrontIdentity.spaceId }), null);
+  assert.equal((await arky.arky.commerce.cart.pendingCheckout({ space_id: storefrontIdentity.spaceId, market_id: ids.market, scope: { buyer: user } })).order_id, ids.order);
   assert.equal((await checkout.recover()).step, "placed");
 });
 
 function storageWithContact(contact) {
   return new SessionStorage(
     JSON.stringify({
-      version: 9,
+      version: 10,
       session: {
         type: "signed_in",
         token: authToken(ids.user, ids.session),
@@ -555,7 +555,7 @@ test("opening the checkout names no contact: a billing email and a signed-in con
   assert.equal(state.contact_email, null);
   assert.equal(state.step, "details");
   await assert.rejects(checkout.place(), (error) => error instanceof CheckoutFlowError && error.code === "not_ready");
-  assert.equal(calls.some((call) => call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept"), false);
+  assert.equal(calls.some((call) => call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept"), false);
   checkout.setContact({ contact_email: ana });
   assert.equal(checkout.state.get().step, "payment");
   state = await checkout.open();
@@ -568,7 +568,7 @@ test("opening the checkout names no contact: a billing email and a signed-in con
   assert.ok(quotes.slice(0, 4).every((call) => !Object.hasOwn(call.body, "contact_email")));
   assert.deepEqual(quotes[4].query, { sales_channel_id: ids.channel, market_id: ids.market, language: "hr" });
   assert.deepEqual(quotes[4].body, { contact_email: "ana@example.test" });
-  const accept = calls.find((call) => call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
+  const accept = calls.find((call) => call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
   assert.deepEqual(accept.body.contact_email, ana);
 });
 
@@ -588,7 +588,7 @@ test("a signed-in checkout whose saved language the tenant dropped sends the pag
   assert.equal(state.step, "payment");
   state = await checkout.place();
   assert.equal(state.step, "placed");
-  const accept = calls.find((call) => call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
+  const accept = calls.find((call) => call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
   assert.deepEqual(accept.body.contact_email, pageContact);
   assert.deepEqual(state.contact_email, pageContact);
 });
@@ -607,7 +607,7 @@ test("a contact name stays complete and can be cleared as a whole", async (conte
   const state = await checkout.place();
   assert.equal(state.step, "placed");
   assert.deepEqual(state.contact_name, { type: "none" });
-  const accept = calls.find((call) => call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
+  const accept = calls.find((call) => call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
   assert.deepEqual(accept.body.contact_name, { type: "none" });
   assert.deepEqual(accept.body.contact_email, ana);
   for (const quote of calls.filter((call) => call.path.endsWith("/quote"))) assert.equal("contact_name" in quote.body, false);
@@ -621,7 +621,7 @@ test("both contact names the page sets are sent with the acceptance", async (con
   const state = await checkout.place();
   assert.equal(state.step, "placed");
   assert.deepEqual(state.contact_name, { type: "name", first_name: "Ana", last_name: "Horvat" });
-  const accept = calls.find((call) => call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
+  const accept = calls.find((call) => call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
   assert.deepEqual(accept.body.contact_name, { type: "name", first_name: "Ana", last_name: "Horvat" });
 });
 
@@ -633,7 +633,7 @@ test("a zero total placed with a card to save sends the payment option, and plac
   const setup = {
     method: {
       id: methodId,
-      tenant_id: ids.tenant,
+      space_id: ids.tenant,
       party: { type: "identity", identity_id: ids.user },
       payment_option_id: ids.paymentOption,
       consent: { accepted_at: 1, language: "en", terms: "Save my card for renewals" },
@@ -651,7 +651,7 @@ test("a zero total placed with a card to save sends the payment option, and plac
   const terms = "Save my card for renewals";
   const state = await checkout.place({ return_url: (orderId) => `https://shop.example.test/order/${orderId}`, save_payment_method: true, payment_method_terms: terms });
   assert.equal(state.step, "placed");
-  const accept = calls.find((call) => call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
+  const accept = calls.find((call) => call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
   assert.deepEqual(accept.body.payment, {
     type: "payment_option",
     payment_option_id: ids.paymentOption,
@@ -672,8 +672,8 @@ test("an order opened from its link is placed with no card setup to mount", asyn
   browser(context);
   const token = `arky_ot_${"L".repeat(42)}A`;
   const calls = recordFetch(context, (call) => {
-    if (call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/orders/${ids.order}`) return placedOrder();
-    if (call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/orders/${ids.order}/payments`) return [];
+    if (call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/orders/${ids.order}`) return placedOrder();
+    if (call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/orders/${ids.order}/payments`) return [];
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
   const arky = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "en", market: "hrv", sessionStorage: visitorStorage() });
@@ -683,8 +683,8 @@ test("an order opened from its link is placed with no card setup to mount", asyn
   assert.equal(state.step, "placed");
   assert.deepEqual(state.placed, { order_id: ids.order, number: "1001", payment_id: null, payment_action: { type: "none" }, payment_method_id: null, payment_method_setup: null });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.headers.get("x-arky-order-token")]), [
-    ["GET", `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/orders/${ids.order}`, token],
-    ["GET", `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/orders/${ids.order}/payments`, token],
+    ["GET", `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/orders/${ids.order}`, token],
+    ["GET", `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/orders/${ids.order}/payments`, token],
   ]);
 });
 
@@ -695,7 +695,7 @@ test("a zero total placed without a card to save is free", async (context) => {
   checkout.cart.quote_result.set({ ...checkout.cart.quote_result.get(), totals: freeTotals });
   const state = await checkout.place({ return_url: "https://shop.example.test/return", payment_method_terms: "Ignored without a saved card" });
   assert.equal(state.step, "placed");
-  const accept = calls.find((call) => call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
+  const accept = calls.find((call) => call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
   assert.deepEqual(accept.body.payment, { type: "free" });
   assert.equal(state.placed.payment_method_id, null);
   assert.equal(state.placed.payment_method_setup, null);
@@ -732,21 +732,21 @@ test("a fiscal branch shop names its place of sale on the new cart, and a missin
   const branchSale = { type: "tenant_location", tenant_location_id: branch };
   const carts = new Map();
   const calls = recordFetch(context, (call) => {
-    if (call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19") return { name: "Shop", timezone: "Europe/Sarajevo", languages: ["en"], payment_options: [] };
-    if (call.method === "POST" && call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") {
+    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/setup") return { name: "Shop", timezone: "Europe/Sarajevo", languages: ["en"], payment_options: [] };
+    if (call.method === "POST" && call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") {
       const created = cartRecord({ id: call.body.id, line_items: [line], place_of_sale: call.body.place_of_sale ?? { type: "none" } });
       carts.set(created.id, created);
       return { type: "created", cart: created, recovery_token: "token" };
     }
-    const id = call.path.split("/")[6];
+    const id = call.path.split("/")[5];
     const current = carts.get(id);
-    if (call.method === "GET" && call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${id}`) return current;
-    if (call.method === "PUT" && call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${id}`) {
+    if (call.method === "GET" && call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${id}`) return current;
+    if (call.method === "PUT" && call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${id}`) {
       const saved = { ...current, updated_at: current.updated_at + 1, place_of_sale: call.body.place_of_sale ?? current.place_of_sale };
       carts.set(id, saved);
       return saved;
     }
-    if (call.path === `/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${id}/quote`) {
+    if (call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${id}/quote`) {
       return current.place_of_sale.type === "none"
         ? quoteRecord({ cart_id: id, ready: false, lines: [quoteLine], blockers: [{ type: "place_of_sale_required" }] })
         : quoteRecord({ cart_id: id, ready: true, lines: [quoteLine], blockers: [] });
@@ -766,13 +766,13 @@ test("a fiscal branch shop names its place of sale on the new cart, and a missin
   const branchCart = arky.commerce.cart({ buyer: user });
   await branchCart.create({ id: ids.otherCart, place_of_sale: branchSale });
   await branchCart.setPlaceOfSale({ place_of_sale: { type: "none" } });
-  const creates = calls.filter((call) => call.method === "POST" && call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts");
+  const creates = calls.filter((call) => call.method === "POST" && call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts");
   assert.equal("place_of_sale" in creates[0].body, false);
   assert.deepEqual(creates[1].body.place_of_sale, branchSale);
   const updates = calls.filter((call) => call.method === "PUT");
   assert.deepEqual(updates.map((call) => [call.path, call.body]), [
-    [`/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`, { expected_updated_at: 1_700_000_000_001, market_id: ids.market, place_of_sale: branchSale }],
-    [`/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.otherCart}`, { expected_updated_at: 1_700_000_000_001, market_id: ids.market, place_of_sale: { type: "none" } }],
+    [`/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`, { expected_updated_at: 1_700_000_000_001, market_id: ids.market, place_of_sale: branchSale }],
+    [`/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.otherCart}`, { expected_updated_at: 1_700_000_000_001, market_id: ids.market, place_of_sale: { type: "none" } }],
   ]);
 });
 
@@ -785,11 +785,11 @@ test("a quote that saves the buyer's card places with the card saved under the w
   await assert.rejects(checkout.place(), (error) => error instanceof CheckoutFlowError && error.code === "not_ready");
   await assert.rejects(checkout.place({ save_payment_method: false, payment_method_terms: "Save my card" }), (error) => error instanceof CheckoutFlowError && error.code === "not_ready");
   await assert.rejects(checkout.place({ payment_method_terms: "   " }), (error) => error instanceof CheckoutFlowError && error.code === "not_ready");
-  assert.equal(calls.filter((call) => call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept").length, 0);
+  assert.equal(calls.filter((call) => call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept").length, 0);
   const terms = "Save my card for the monthly plan";
   const state = await checkout.place({ payment_method_terms: terms });
   assert.equal(state.step, "placed");
-  const accept = calls.find((call) => call.path === "/v1/client/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
+  const accept = calls.find((call) => call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
   assert.deepEqual(accept.body.payment.save_payment_method, { type: "save", terms });
 });
 

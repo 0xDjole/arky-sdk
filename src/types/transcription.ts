@@ -1,7 +1,7 @@
 import type { EpochMilliseconds } from "./time";
 
 export interface CreateTranscriptionParams {
-  tenant_id: string;
+  space_id: string;
   language: string;
   keyterms: string[];
   identity_ids: string[];
@@ -14,7 +14,7 @@ export interface Transcription {
 }
 
 export interface CreateWrittenTextParams {
-  tenant_id: string;
+  space_id: string;
   instruction: string;
   text: string;
   schema: Record<string, unknown>;

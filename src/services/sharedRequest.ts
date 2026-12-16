@@ -7,6 +7,7 @@ export interface SharedRequestTarget {
 
 export interface SharedRequest<T> {
   readonly abandoned: boolean;
+  cancel(): void;
   join(signal?: AbortSignal): Promise<T>;
 }
 
@@ -20,6 +21,7 @@ export function shareRequest<T>(
   const aborted = () =>
     new ArkyNetworkError("aborted", "The request was aborted", { method: target.method, url: target.url });
   return {
+    cancel: () => controller.abort(),
     get abandoned() {
       return controller.signal.aborted;
     },

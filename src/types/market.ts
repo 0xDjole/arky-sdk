@@ -6,7 +6,7 @@ export type MarketStatus = { type: "active" } | { type: "deleting" };
 
 export interface Market {
   id: string;
-  tenant_id: string;
+  space_id: string;
   key: string;
   currency: Currency;
   tax_mode: TaxMode;
@@ -22,7 +22,7 @@ export type SalesChannelStatus = { type: "active" } | { type: "archived" };
 
 export interface SalesChannel {
   id: string;
-  tenant_id: string;
+  space_id: string;
   key: string;
   market_ids: string[];
   status: SalesChannelStatus;
@@ -38,7 +38,7 @@ export type ZoneArea =
 
 export interface Zone {
   id: string;
-  tenant_id: string;
+  space_id: string;
   market_id: string;
   key: string;
   areas: ZoneArea[];
@@ -80,7 +80,7 @@ export type TenantLocationFiscal =
 
 export interface TenantLocation {
   id: string;
-  tenant_id: string;
+  space_id: string;
   key: string;
   address: PostalAddress;
   timezone: string;
@@ -92,23 +92,23 @@ export interface TenantLocation {
 }
 
 export interface TenantRecordParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface TenantRecordByKeyParams {
-  tenant_id: string;
+  space_id: string;
   key: string;
 }
 
 export interface GetZoneByKeyParams {
-  tenant_id: string;
+  space_id: string;
   market_id: string;
   key: string;
 }
 
 export interface FindMarketsParams {
-  tenant_id: string;
+  space_id: string;
   key?: string;
   currency?: Currency;
   status?: MarketStatus["type"];
@@ -119,7 +119,7 @@ export interface FindMarketsParams {
 }
 
 export interface CreateMarketParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   key: string;
   currency: Currency;
@@ -129,7 +129,7 @@ export interface CreateMarketParams {
 }
 
 export interface UpdateMarketParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   payment_option_ids?: string[];
@@ -138,13 +138,13 @@ export interface UpdateMarketParams {
 }
 
 export interface DeleteMarketParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface FindSalesChannelsParams {
-  tenant_id: string;
+  space_id: string;
   key?: string;
   status?: SalesChannelStatus["type"];
   sort_field?: "created_at" | "updated_at";
@@ -154,7 +154,7 @@ export interface FindSalesChannelsParams {
 }
 
 export interface CreateSalesChannelParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   key: string;
   market_ids: string[];
@@ -162,7 +162,7 @@ export interface CreateSalesChannelParams {
 }
 
 export interface UpdateSalesChannelParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   market_ids: string[];
@@ -170,13 +170,13 @@ export interface UpdateSalesChannelParams {
 }
 
 export interface DeleteSalesChannelParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface FindZonesParams {
-  tenant_id: string;
+  space_id: string;
   market_id?: string;
   key?: string;
   sort_field?: "created_at" | "updated_at";
@@ -186,7 +186,7 @@ export interface FindZonesParams {
 }
 
 export interface CreateZoneParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   market_id: string;
   key: string;
@@ -194,7 +194,7 @@ export interface CreateZoneParams {
 }
 
 export interface UpdateZoneParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
@@ -202,13 +202,13 @@ export interface UpdateZoneParams {
 }
 
 export interface DeleteZoneParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface FindTenantLocationsParams {
-  tenant_id: string;
+  space_id: string;
   key?: string;
   status?: TenantLocationStatus["type"];
   sort_field?: "created_at" | "updated_at";
@@ -217,8 +217,24 @@ export interface FindTenantLocationsParams {
   cursor?: string | null;
 }
 
+export interface MarketFindParams extends FindMarketsParams {
+  index: string;
+}
+
+export interface SalesChannelFindParams extends FindSalesChannelsParams {
+  index: string;
+}
+
+export interface ZoneFindParams extends FindZonesParams {
+  index: string;
+}
+
+export interface TenantLocationFindParams extends FindTenantLocationsParams {
+  index: string;
+}
+
 export interface CreateTenantLocationParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   key: string;
   address: PostalAddressInput;
@@ -228,7 +244,7 @@ export interface CreateTenantLocationParams {
 }
 
 export interface UpdateTenantLocationParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
@@ -239,14 +255,14 @@ export interface UpdateTenantLocationParams {
 }
 
 export interface SetTenantLocationFiscalParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   fiscal: TenantLocationFiscal;
 }
 
 export interface DeleteTenantLocationParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }

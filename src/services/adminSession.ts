@@ -66,7 +66,7 @@ function parsedBody(body: string): unknown {
 }
 
 function sameCredentials(left: AdminSessionInternal | null, right: AdminSessionInternal): boolean {
-  return left?.id === right.id && left.access_token === right.access_token
+  return left?.id === right.id && left.identity_id === right.identity_id && left.access_token === right.access_token
     && left.refresh_token === right.refresh_token;
 }
 
@@ -220,7 +220,7 @@ export function createAdminSessionState(
       throw Object.assign(new ArkyError('refresh_failed', 'Session refresh failed'), { statusCode: response.status });
     }
     const result = response.data;
-    if (!validRefreshAnswer(result, expected.id)) {
+    if (!validRefreshAnswer(result, expected.id) || result.identity_id !== expected.identity_id) {
       throw new ArkyError('answer_mismatch', 'Session refresh returned invalid credentials');
     }
     return result;

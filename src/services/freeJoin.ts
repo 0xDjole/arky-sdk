@@ -1,5 +1,4 @@
 import type { RequestOptions } from "../types/httpClient";
-import { ArkyError } from "../types/apiError";
 import type { EmailContact } from "../types/common";
 import type {
   ClientCart,
@@ -16,7 +15,7 @@ import {
   type JoinFreeSubscriptionParams,
   type JoinFreeSubscriptionResult,
 } from "../types/subscription";
-import type { ClientOrder } from "../types/order";
+import type { Order } from "../types/order";
 import {
   clearDurableRequest,
   DurableRequestError,
@@ -31,7 +30,7 @@ import { isCanonicalId, requireId } from "../utils/ids";
 import { isOrderToken } from "../utils/orderToken";
 import { isRecord } from "../utils/record";
 
-export type FreeJoinParamsWithoutScope<T> = T extends unknown ? Omit<T, "tenant_id" | "sales_channel_id"> : never;
+export type FreeJoinParamsWithoutScope<T> = T extends unknown ? Omit<T, "space_id" | "sales_channel_id"> : never;
 
 export interface FreeJoinDeps {
   verifiedContact(): EmailContact | null;
@@ -50,12 +49,12 @@ export interface FreeJoinDeps {
     options?: RequestOptions,
   ): Promise<ClientCreatedCart>;
   addSubscriptionLine(
-    params: Omit<ClientAddCartSubscriptionParams, "tenant_id">,
+    params: Omit<ClientAddCartSubscriptionParams, "space_id">,
     options?: RequestOptions,
   ): Promise<ClientCart>;
   quote(params: { id: string; language?: string }, options?: RequestOptions): Promise<ClientCartQuote>;
   accept(request: CartCheckoutRequest, options?: RequestOptions): Promise<ClientCheckoutAcceptance>;
-  getOrder(id: string, orderToken: string, options?: RequestOptions): Promise<ClientOrder>;
+  getOrder(id: string, orderToken: string, options?: RequestOptions): Promise<Order>;
 }
 
 interface FreeJoinRequest {

@@ -31,7 +31,7 @@ const callConversations = "simulator/calls/conversations";
 export const createTenantSimulatorApi = (apiConfig: ApiConfig) => {
   const paymentControl = (params: SimulatorPaymentControlParams, verb: string, options?: RequestOptions) =>
     apiConfig.httpClient.post<void>(
-      tenantPath(params.tenant_id, `simulator/payments/${segment(params.payment_id)}/${verb}`),
+      tenantPath(params.space_id, `simulator/payments/${segment(params.payment_id)}/${verb}`),
       undefined,
       options,
     );
@@ -53,8 +53,8 @@ export const createTenantSimulatorApi = (apiConfig: ApiConfig) => {
 
     emails: {
       find(params: FindSimulatedEmailsParams, options?: RequestOptions): Promise<PaginatedResponse<SimulatedEmail>> {
-        const { tenant_id, ...query } = params;
-        return apiConfig.httpClient.get<PaginatedResponse<SimulatedEmail>>(tenantPath(tenant_id, "simulator/emails"), {
+        const { space_id, ...query } = params;
+        return apiConfig.httpClient.get<PaginatedResponse<SimulatedEmail>>(tenantPath(space_id, "simulator/emails"), {
           ...options,
           params: query,
         });
@@ -63,8 +63,8 @@ export const createTenantSimulatorApi = (apiConfig: ApiConfig) => {
 
     sms: {
       find(params: FindSimulatedSmsParams, options?: RequestOptions): Promise<PaginatedResponse<SimulatedSms>> {
-        const { tenant_id, ...query } = params;
-        return apiConfig.httpClient.get<PaginatedResponse<SimulatedSms>>(tenantPath(tenant_id, "simulator/sms"), {
+        const { space_id, ...query } = params;
+        return apiConfig.httpClient.get<PaginatedResponse<SimulatedSms>>(tenantPath(space_id, "simulator/sms"), {
           ...options,
           params: query,
         });
@@ -74,7 +74,7 @@ export const createTenantSimulatorApi = (apiConfig: ApiConfig) => {
     calls: {
       start(params: StartSimulatedCallParams, options?: RequestOptions): Promise<SimulatedCall> {
         return apiConfig.httpClient.post<SimulatedCall>(
-          tenantPath(params.tenant_id, "simulator/calls"),
+          tenantPath(params.space_id, "simulator/calls"),
           { to: params.to, from: params.from },
           options,
         );
@@ -82,14 +82,14 @@ export const createTenantSimulatorApi = (apiConfig: ApiConfig) => {
 
       get(params: GetSimulatedCallParams, options?: RequestOptions): Promise<SimulatedCall> {
         return apiConfig.httpClient.get<SimulatedCall>(
-          tenantPath(params.tenant_id, `simulator/calls/${segment(params.call_sid)}`),
+          tenantPath(params.space_id, `simulator/calls/${segment(params.call_sid)}`),
           options,
         );
       },
 
       setStatus(params: SetSimulatedCallStatusParams, options?: RequestOptions): Promise<SimulatedCall> {
         return apiConfig.httpClient.post<SimulatedCall>(
-          tenantPath(params.tenant_id, `simulator/calls/${segment(params.call_sid)}/status`),
+          tenantPath(params.space_id, `simulator/calls/${segment(params.call_sid)}/status`),
           { status: params.status, duration_seconds: params.duration_seconds },
           options,
         );
@@ -99,8 +99,8 @@ export const createTenantSimulatorApi = (apiConfig: ApiConfig) => {
         params: FindSimulatedCallConversationsParams,
         options?: RequestOptions,
       ): Promise<PaginatedResponse<SimulatedCallConversation>> {
-        const { tenant_id, ...query } = params;
-        return apiConfig.httpClient.get<PaginatedResponse<SimulatedCallConversation>>(tenantPath(tenant_id, callConversations), {
+        const { space_id, ...query } = params;
+        return apiConfig.httpClient.get<PaginatedResponse<SimulatedCallConversation>>(tenantPath(space_id, callConversations), {
           ...options,
           params: query,
         });
@@ -108,7 +108,7 @@ export const createTenantSimulatorApi = (apiConfig: ApiConfig) => {
 
       simulateTurn(params: SimulateCallTurnParams, options?: RequestOptions): Promise<SimulatedCallTurn> {
         return apiConfig.httpClient.post<SimulatedCallTurn>(
-          tenantPath(params.tenant_id, `${callConversations}/${segment(params.conversation_id)}/turn`),
+          tenantPath(params.space_id, `${callConversations}/${segment(params.conversation_id)}/turn`),
           {
             message: params.message,
             ...(params.abort_after_chunks !== undefined ? { abort_after_chunks: params.abort_after_chunks } : {}),
@@ -122,7 +122,7 @@ export const createTenantSimulatorApi = (apiConfig: ApiConfig) => {
         options?: RequestOptions,
       ): Promise<SimulatedCallConversation> {
         return apiConfig.httpClient.post<SimulatedCallConversation>(
-          tenantPath(params.tenant_id, `${callConversations}/${segment(params.conversation_id)}/finish`),
+          tenantPath(params.space_id, `${callConversations}/${segment(params.conversation_id)}/finish`),
           { transcript: params.transcript },
           options,
         );
@@ -132,13 +132,13 @@ export const createTenantSimulatorApi = (apiConfig: ApiConfig) => {
     plannedOutcomes: {
       create(params: CreateSimulatorPlannedOutcomeParams, options?: RequestOptions): Promise<SimulatorPlannedOutcome> {
         requireId(params.id, "planned outcome");
-        const { tenant_id, ...body } = params;
-        return apiConfig.httpClient.post<SimulatorPlannedOutcome>(tenantPath(tenant_id, plannedOutcomes), body, options);
+        const { space_id, ...body } = params;
+        return apiConfig.httpClient.post<SimulatorPlannedOutcome>(tenantPath(space_id, plannedOutcomes), body, options);
       },
 
       find(params: FindSimulatorPlannedOutcomesParams, options?: RequestOptions): Promise<PaginatedResponse<SimulatorPlannedOutcome>> {
-        const { tenant_id, ...query } = params;
-        return apiConfig.httpClient.get<PaginatedResponse<SimulatorPlannedOutcome>>(tenantPath(tenant_id, plannedOutcomes), {
+        const { space_id, ...query } = params;
+        return apiConfig.httpClient.get<PaginatedResponse<SimulatorPlannedOutcome>>(tenantPath(space_id, plannedOutcomes), {
           ...options,
           params: query,
         });
@@ -146,7 +146,7 @@ export const createTenantSimulatorApi = (apiConfig: ApiConfig) => {
 
       remove(params: RemoveSimulatorPlannedOutcomeParams, options?: RequestOptions): Promise<SimulatorPlannedOutcomeRemoval> {
         return apiConfig.httpClient.delete<SimulatorPlannedOutcomeRemoval>(
-          tenantRecordPath(params.tenant_id, plannedOutcomes, params.id),
+          tenantRecordPath(params.space_id, plannedOutcomes, params.id),
           options,
         );
       },

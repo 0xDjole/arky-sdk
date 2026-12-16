@@ -5,6 +5,7 @@ export type * from "./api";
 export type { RequestSuccessContext, RequestErrorContext } from "./httpClient";
 export type * from "./field";
 export type * from "./content";
+export type * from "./lookup";
 export type * from "./layout";
 export { LAYOUT_FLOORS, LAYOUT_MODELS, LAYOUT_ROOM_STYLES, LAYOUT_WALL_FINISHES } from "./layout";
 export type * from "./tenant";
@@ -79,7 +80,8 @@ export type {
   ArkyNetworkErrorCode,
   ArkyNetworkErrorDetails,
 } from "./apiError";
-export { ArkyError, ArkyApiError, ArkyNetworkError, isArkyApiError } from "./apiError";
+export { ArkyError, ArkyApiError, ArkyNetworkError, isArkyApiError, isIndexCursorConflict } from "./apiError";
+export type * from "./live";
 export type * from "./contentView";
 export type * from "./cartCheckout";
 export { CartPresentationChangedError } from "./cartCheckout";

@@ -5,9 +5,9 @@ import type { PaginatedResponse } from "../types/common";
 import type {
   CreateMediaParams,
   DeleteMediaParams,
-  FindMediaParams,
   GetMediaParams,
   Media,
+  MediaFindParams,
   MediaTypeName,
   ReplaceMediaContentParams,
   UpdateMediaParams,
@@ -21,6 +21,7 @@ import {
 } from "../utils/durableMediaCreate";
 import { DurableRequestError, isDefiniteRefusal, withDurableRequestLock } from "../utils/durableRequest";
 import { requireId } from "../utils/ids";
+import { checkFlatQuery } from "../utils/indexQuery";
 import { requireTenantId } from "../utils/tenantTarget";
 import { tenantPath, tenantRecordPath } from "./paths";
 
@@ -39,7 +40,7 @@ function matchingMedia(media: Media, tenantId: string, mediaId: string, type: Me
     typeof media === "object" &&
     media !== null &&
     media.id === mediaId &&
-    media.tenant_id === tenantId &&
+    media.space_id === tenantId &&
     media.type.type === type
   );
 }
@@ -51,7 +52,10 @@ function requireMediaType(value: unknown): MediaTypeName {
   return value;
 }
 
-export const createMediaApi = (apiConfig: ApiConfig) => {
+export const createMediaApi = (
+  apiConfig: ApiConfig,
+  prepareSession?: (spaceId: string) => Promise<void>,
+) => {
   const send = (exact: CreateMediaParams, options?: RequestOptions) => {
     const formData = new FormData();
     if (exact.file) formData.append("file", exact.file);
@@ -59,14 +63,21 @@ export const createMediaApi = (apiConfig: ApiConfig) => {
     const type = requireMediaType(exact.type);
     if (exact.alt && type === "public") formData.append("alt", JSON.stringify(exact.alt));
     formData.append("type", type);
-    return apiConfig.httpClient.put<Media>(tenantRecordPath(exact.tenant_id, "media", exact.id), formData, options);
+    return apiConfig.httpClient.put<Media>(tenantRecordPath(exact.space_id, "media", exact.id), formData, options);
   };
 
   return {
+    find(params: MediaFindParams, options?: RequestOptions): Promise<PaginatedResponse<Media>> {
+      checkFlatQuery(params);
+      const { space_id, ...body } = params;
+      return apiConfig.httpClient.post<PaginatedResponse<Media>>(tenantPath(space_id, "media/query"), body, options);
+    },
+
     async create(params: CreateMediaParams, options?: RequestOptions): Promise<Media> {
-      const tenantId = requireTenantId(params.tenant_id);
+      const tenantId = requireTenantId(params.space_id);
       requireId(params.id, "media");
       requireMediaType(params.type);
+      await prepareSession?.(tenantId);
       if (oneContext()) return send(params, options);
       const storageKey = mediaCreateStorageKey(tenantId, params.id);
       return withDurableRequestLock(storageKey, mediaCreateLabel, async () => {
@@ -103,21 +114,13 @@ export const createMediaApi = (apiConfig: ApiConfig) => {
       });
     },
 
-    find(params: FindMediaParams, options?: RequestOptions): Promise<PaginatedResponse<Media>> {
-      const { tenant_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<Media>>(tenantPath(tenant_id, "media"), {
-        ...options,
-        params: query,
-      });
-    },
-
     get(params: GetMediaParams, options?: RequestOptions): Promise<Media> {
-      return apiConfig.httpClient.get<Media>(tenantRecordPath(params.tenant_id, "media", params.id), options);
+      return apiConfig.httpClient.get<Media>(tenantRecordPath(params.space_id, "media", params.id), options);
     },
 
     update(params: UpdateMediaParams, options?: RequestOptions): Promise<Media> {
       return apiConfig.httpClient.patch<Media>(
-        tenantRecordPath(params.tenant_id, "media", params.id),
+        tenantRecordPath(params.space_id, "media", params.id),
         { expected_updated_at: params.expected_updated_at, alt: params.alt },
         options,
       );
@@ -128,14 +131,14 @@ export const createMediaApi = (apiConfig: ApiConfig) => {
       formData.append("expected_updated_at", String(params.expected_updated_at));
       formData.append("file", params.file);
       return apiConfig.httpClient.put<Media>(
-        `${tenantRecordPath(params.tenant_id, "media", params.id)}/content`,
+        `${tenantRecordPath(params.space_id, "media", params.id)}/content`,
         formData,
         options,
       );
     },
 
     delete(params: DeleteMediaParams, options?: RequestOptions): Promise<Media> {
-      return apiConfig.httpClient.delete<Media>(tenantRecordPath(params.tenant_id, "media", params.id), {
+      return apiConfig.httpClient.delete<Media>(tenantRecordPath(params.space_id, "media", params.id), {
         ...options,
         params: { expected_updated_at: params.expected_updated_at },
       });
@@ -143,13 +146,13 @@ export const createMediaApi = (apiConfig: ApiConfig) => {
 
     speak(params: SpeakMediaParams, options?: RequestOptions): Promise<Media> {
       requireId(params.media_id, "media");
-      const { tenant_id, ...body } = params;
-      return apiConfig.httpClient.post<Media>(tenantPath(tenant_id, "spoken-prompts"), body, options);
+      const { space_id, ...body } = params;
+      return apiConfig.httpClient.post<Media>(tenantPath(space_id, "spoken-prompts"), body, options);
     },
 
     findVoices(params: FindVoicesParams, options?: RequestOptions): Promise<PaginatedResponse<ElevenLabsVoice>> {
-      const { tenant_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<ElevenLabsVoice>>(tenantPath(tenant_id, "voices"), {
+      const { space_id, ...query } = params;
+      return apiConfig.httpClient.get<PaginatedResponse<ElevenLabsVoice>>(tenantPath(space_id, "voices"), {
         ...options,
         params: query,
       });

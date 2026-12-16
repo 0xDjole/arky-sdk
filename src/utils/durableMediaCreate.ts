@@ -358,7 +358,7 @@ function paramsFrom(
 ): CreateMediaParams {
   if (payload.type === "source_url") {
     return {
-      tenant_id: payload.tenant_id,
+      space_id: payload.tenant_id,
       id: payload.media_id,
       ...(payload.alt !== null ? { alt: payload.alt } : {}),
       type: payload.media_type,
@@ -370,7 +370,7 @@ function paramsFrom(
     throw unavailable("Blob cannot be reconstructed as a File");
   }
   return {
-    tenant_id: payload.tenant_id,
+    space_id: payload.tenant_id,
     id: payload.media_id,
     ...(payload.alt !== null ? { alt: payload.alt } : {}),
     type: payload.media_type,

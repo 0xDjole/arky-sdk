@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAdmin } from "../dist/admin.js";
+import { createArky } from "../dist/index.js";
 import { recordFetch } from "./helpers/arky-fixtures.mjs";
 
 const tenantId = "6d2b8f41-3a75-4c09-9e1d-7b5c2a8f0e36";
 const marketId = "1c8e4a97-5d23-4f60-b9a1-3e7d5c0b2f84";
 
 function admin() {
-  return createAdmin({ apiUrl: "https://counts.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  return createArky({ apiUrl: "https://counts.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 test("status counts read the named counts by status in one call", async (context) => {
@@ -26,7 +26,7 @@ test("status counts read the named counts by status in one call", async (context
     ],
   };
   const calls = recordFetch(context, () => answer);
-  const read = await admin().counts.getStatuses({ tenant_id: tenantId, types: ["orders_by_status", "identities_by_verification"] });
+  const read = await admin().space.counts.getStatuses({ space_id: tenantId, types: ["orders_by_status", "identities_by_verification"] });
   assert.deepEqual(read, answer);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].method, "GET");
@@ -57,7 +57,7 @@ test("a count report sends its span and reads as JSON query values and leaves ou
     { type: "unique_visitors_day" },
   ];
   const breakdowns = [{ type: "page_views_by_page_day", limit: 10 }];
-  const read = await admin().counts.getReport({ tenant_id: tenantId, from: "2026-09-17", to: "2026-10-16", totals, breakdowns });
+  const read = await admin().space.counts.getReport({ space_id: tenantId, from: "2026-09-17", to: "2026-10-16", totals, breakdowns });
   assert.deepEqual(read, answer);
   assert.equal(calls[0].method, "GET");
   assert.equal(calls[0].path, `/v1/tenants/${tenantId}/counts/report`);
@@ -68,7 +68,7 @@ test("a count report sends its span and reads as JSON query values and leaves ou
     breakdowns: JSON.stringify(breakdowns),
   });
   assert.equal(calls[0].url.searchParams.has("series"), false);
-  assert.equal(calls[0].url.searchParams.has("tenant_id"), false);
+  assert.equal(calls[0].url.searchParams.has("space_id"), false);
 });
 
 test("status counts read what a tenant still has open, with every segment the Server returns", async (context) => {
@@ -117,7 +117,7 @@ test("status counts read what a tenant still has open, with every segment the Se
     ],
   };
   const calls = recordFetch(context, () => answer);
-  const read = await admin().counts.getStatuses({ tenant_id: tenantId, types: open });
+  const read = await admin().space.counts.getStatuses({ space_id: tenantId, types: open });
   assert.deepEqual(read, answer);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].method, "GET");
@@ -134,8 +134,8 @@ test("upcoming booked slots are one day total over the span the caller names", a
     series: [],
   };
   const calls = recordFetch(context, () => answer);
-  const read = await admin().counts.getReport({
-    tenant_id: tenantId,
+  const read = await admin().space.counts.getReport({
+    space_id: tenantId,
     from: "2026-10-17",
     to: "2027-10-16",
     totals: [{ type: "booked_slots_day" }],
@@ -165,7 +165,7 @@ test("conversation counts name the team's waiting segment as the Server does", a
     ],
   };
   const calls = recordFetch(context, () => answer);
-  const read = await admin().counts.getStatuses({ tenant_id: tenantId, types: ["conversations_by_status", "broadcasts_by_status"] });
+  const read = await admin().space.counts.getStatuses({ space_id: tenantId, types: ["conversations_by_status", "broadcasts_by_status"] });
   assert.deepEqual(read, answer);
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", `/v1/tenants/${tenantId}/counts/statuses`, { types: JSON.stringify(["conversations_by_status", "broadcasts_by_status"]) }],
@@ -174,9 +174,9 @@ test("conversation counts name the team's waiting segment as the Server does", a
 
 test("count reads refuse a tenant id that is not canonical before sending", async (context) => {
   const calls = recordFetch(context, () => ({ counts: [] }));
-  await assert.rejects(async () => admin().counts.getStatuses({ tenant_id: "", types: ["orders_by_status"] }), TypeError);
+  await assert.rejects(async () => admin().space.counts.getStatuses({ space_id: "", types: ["orders_by_status"] }), TypeError);
   await assert.rejects(
-    async () => admin().counts.getReport({ tenant_id: "", from: "2026-10-01", to: "2026-10-02", totals: [{ type: "orders_placed_day" }] }),
+    async () => admin().space.counts.getReport({ space_id: "", from: "2026-10-01", to: "2026-10-02", totals: [{ type: "orders_placed_day" }] }),
     TypeError,
   );
   assert.equal(calls.length, 0);
@@ -208,7 +208,7 @@ test("a report reads bookings by day and a location's money inside one market", 
     { type: "paid_value_by_location_day", market_id: marketId, segment: locationId },
   ];
   const breakdowns = [{ type: "paid_value_by_location_day", market_id: marketId, limit: 1 }];
-  const read = await admin().counts.getReport({ tenant_id: tenantId, from: "2026-10-01", to: "2026-10-31", totals, breakdowns });
+  const read = await admin().space.counts.getReport({ space_id: tenantId, from: "2026-10-01", to: "2026-10-31", totals, breakdowns });
   assert.deepEqual(read, answer);
   assert.equal(calls[0].path, `/v1/tenants/${tenantId}/counts/report`);
   assert.deepEqual(calls[0].query, {
@@ -242,7 +242,7 @@ test("a report reads one branch's bookings by outcome and by sales channel under
   const totals = [{ type: "booking_lines_by_location_status_day", tenant_location_id: locationId, segment: "attended" }];
   const breakdowns = [{ type: "bookings_by_location_sales_channel_day", tenant_location_id: locationId, limit: 5 }];
   const series = [{ type: "booking_lines_by_location_status_day", tenant_location_id: locationId, segment: "no_show" }];
-  const read = await admin().counts.getReport({ tenant_id: tenantId, from: "2026-11-01", to: "2026-11-30", totals, breakdowns, series });
+  const read = await admin().space.counts.getReport({ space_id: tenantId, from: "2026-11-01", to: "2026-11-30", totals, breakdowns, series });
   assert.deepEqual(read, answer);
   assert.deepEqual(calls[0].query, {
     from: "2026-11-01",
@@ -275,7 +275,7 @@ test("a report reads one booking resource's lines by outcome under the resource 
   const calls = recordFetch(context, () => answer);
   const totals = [{ type: "booking_lines_by_resource_status_day", booking_resource_id: resourceId, segment: "attended" }];
   const breakdowns = [{ type: "booking_lines_by_resource_status_day", booking_resource_id: resourceId }];
-  assert.deepEqual(await admin().counts.getReport({ tenant_id: tenantId, from: "2026-11-01", to: "2026-11-30", totals, breakdowns }), answer);
+  assert.deepEqual(await admin().space.counts.getReport({ space_id: tenantId, from: "2026-11-01", to: "2026-11-30", totals, breakdowns }), answer);
   assert.deepEqual(calls[0].query, {
     from: "2026-11-01",
     to: "2026-11-30",

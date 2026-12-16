@@ -5,7 +5,7 @@ import type { DocumentItem } from "./invoice";
 
 export interface ShippingProfile {
   id: string;
-  tenant_id: string;
+  space_id: string;
   key: string;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -56,7 +56,7 @@ export type ShippingMethodStatus = { type: "active" } | { type: "archived" };
 
 export interface ShippingMethod {
   id: string;
-  tenant_id: string;
+  space_id: string;
   key: string;
   fields: Field[];
   type: ShippingMethodType;
@@ -69,7 +69,7 @@ export interface ShippingMethod {
 }
 
 export interface FindShippingProfilesParams {
-  tenant_id: string;
+  space_id: string;
   key?: string;
   sort_field?: "created_at" | "updated_at";
   sort_direction?: SortDirection;
@@ -77,27 +77,31 @@ export interface FindShippingProfilesParams {
   cursor?: string | null;
 }
 
+export interface ShippingProfileFindParams extends FindShippingProfilesParams {
+  index: string;
+}
+
 export interface CreateShippingProfileParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   key: string;
 }
 
 export interface UpdateShippingProfileParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
 }
 
 export interface DeleteShippingProfileParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface FindShippingMethodsParams {
-  tenant_id: string;
+  space_id: string;
   key?: string;
   status?: ShippingMethodStatus["type"];
   type?: ShippingMethodType["type"];
@@ -108,8 +112,12 @@ export interface FindShippingMethodsParams {
   cursor?: string | null;
 }
 
+export interface ShippingMethodFindParams extends FindShippingMethodsParams {
+  index: string;
+}
+
 export interface CreateShippingMethodParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   key: string;
   fields: Field[];
@@ -121,7 +129,7 @@ export interface CreateShippingMethodParams {
 }
 
 export interface UpdateShippingMethodParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
@@ -133,7 +141,7 @@ export interface UpdateShippingMethodParams {
 }
 
 export interface DeleteShippingMethodParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }

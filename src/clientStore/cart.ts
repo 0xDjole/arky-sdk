@@ -23,7 +23,7 @@ import { cartBookingItems, cartProductItems, cartSubscriptionItems } from "../ty
 import { CartError } from "../types/cartSelection";
 import { ArkyApiError, ArkyNetworkError, errorInfo } from "../types/apiError";
 import type { CompanyPartyQuery } from "../types/common";
-import type { ClientCheckoutCartRequest } from "../api/client";
+import type { ClientCheckoutCartRequest } from "../services/visitorStoreSupport";
 import type { ArkyClient } from "../index";
 import { cartBuyerKey } from "../services/cartSelection";
 import { copyBookingLineResource, copyBookingLineSession } from "../utils/cartInputs";
@@ -92,12 +92,12 @@ function quoteBody(
   id: string,
   language: string,
   params: ArkyCartQuoteParams,
-): { tenant_id: string; id: string; language: string; contact_email?: string; contact_phone?: string } {
+): { space_id: string; id: string; language: string; contact_email?: string; contact_phone?: string } {
   if (Object.keys(params).some((key) => key !== "contact_email" && key !== "contact_phone")) {
     throw new TypeError("A store cart quote takes { contact_email, contact_phone }; request options come second");
   }
   return {
-    tenant_id: tenantId,
+    space_id: tenantId,
     id,
     language,
     ...(params.contact_email !== undefined ? { contact_email: params.contact_email } : {}),
@@ -314,7 +314,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
 
   function currentScope(marketId: string | undefined) {
     return {
-      tenant_id: tenantId,
+      space_id: tenantId,
       sales_channel_id: salesChannelId,
       ...(marketId !== undefined ? { market_id: marketId } : {}),
       ...scope,
@@ -356,7 +356,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
       const language = context.locale.get() || undefined;
       if (started.marketId === undefined) throw new CartError("not_ready", "A cart names its market; set the store's market first");
       const created = await client.commerce.cart.create({
-        tenant_id: tenantId,
+        space_id: tenantId,
         sales_channel_id: salesChannelId,
         market_id: started.marketId,
         ...(language !== undefined ? { language } : {}),
@@ -385,7 +385,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
   function version(current: ClientCart) {
     const marketId = context.marketId();
     return {
-      tenant_id: tenantId,
+      space_id: tenantId,
       id: current.id,
       expected_updated_at: current.updated_at,
       ...(marketId !== undefined ? { market_id: marketId } : {}),
@@ -530,7 +530,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     const current = requireCart();
     const language = context.requireLocale();
     const result = await client.commerce.cart.quoteFutureDeliveries(
-      { tenant_id: tenantId, id: current.id, language, subscriptions: params.subscriptions },
+      { space_id: tenantId, id: current.id, language, subscriptions: params.subscriptions },
       storeContextOnly(options),
     );
     started.assertCurrent();
@@ -560,10 +560,9 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
       quote.set(value);
       return value;
     } catch (error) {
-      if (started.isCurrent()) {
-        quote.set(null);
-        cart_status.setKey("quote_error", errorInfo(error));
-      }
+      started.assertCurrent();
+      quote.set(null);
+      cart_status.setKey("quote_error", errorInfo(error));
       throw error;
     } finally {
       if (started.isCurrent()) cart_status.setKey("fetching_quote", false);
@@ -580,8 +579,10 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     }
     const language = context.locale.get() || undefined;
     return {
-      tenant_id: tenantId,
-      ...(params.order_id !== undefined ? { order_id: params.order_id, order_token: params.order_token } : {}),
+      space_id: tenantId,
+      ...(params.order_id !== undefined && params.order_token !== undefined
+        ? { order_id: params.order_id, order_token: params.order_token }
+        : {}),
       cart_id: current.id,
       expected_updated_at: current.updated_at,
       presentation_digest: reviewed.presentation_digest,
@@ -648,7 +649,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     context.assertMarket();
     const marketId = context.marketId();
     return client.commerce.cart.pendingCheckout({
-      tenant_id: tenantId,
+      space_id: tenantId,
       ...(marketId !== undefined ? { market_id: marketId } : {}),
       scope,
     });
@@ -657,7 +658,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
   function recoverCheckout(): Promise<ClientCheckoutAcceptance | null> {
     return runCheckout(async (started) => {
       const kept = {
-        tenant_id: tenantId,
+        space_id: tenantId,
         ...(started.marketId !== undefined ? { market_id: started.marketId } : {}),
         scope,
       };

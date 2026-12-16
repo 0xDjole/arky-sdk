@@ -120,7 +120,7 @@ export type GrantItemType =
 
 export interface AccessGrantItem {
   id: string;
-  tenant_id: string;
+  space_id: string;
   grant_id: string;
   effective_at?: EpochMilliseconds;
   valid_until?: When;
@@ -278,7 +278,7 @@ export interface Subscription {
   switches?: AccessPlanSwitch[];
   items?: AccessGrantItem[];
   usage?: GrantItemUsage[];
-  tenant_id: string;
+  space_id: string;
   offering_id: string;
   access_id: string;
   subject: CommerceParty;
@@ -370,7 +370,7 @@ export type AccessGrantHistoryType =
 
 export interface AccessGrantHistory {
   id: string;
-  tenant_id: string;
+  space_id: string;
   grant_id: string;
   offering_id: string;
   terms_id: string;
@@ -394,7 +394,7 @@ export interface SubscriptionDeliveryOptions {
 export type CancelHorizon = { type: "immediate" } | { type: "period_end" };
 
 export interface FindSubscriptionsParams {
-  tenant_id: string;
+  space_id: string;
   ids?: string[];
   identity_id?: string;
   company_id?: string;
@@ -409,13 +409,13 @@ export interface FindSubscriptionsParams {
 }
 
 export interface GetSubscriptionParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
 export interface AssignSubscriptionParams {
   minimum_amount?: number;
-  tenant_id: string;
+  space_id: string;
   id: string;
   offering_id: string;
   plan_id: string;
@@ -446,7 +446,7 @@ export interface CancelSubscriptionParams extends ClientCancelSubscriptionParams
 }
 
 export interface ScheduleSubscriptionEndParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   end_at: EpochMilliseconds;
@@ -454,7 +454,7 @@ export interface ScheduleSubscriptionEndParams {
 }
 
 export interface PauseSubscriptionParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   reason: string;
@@ -462,20 +462,20 @@ export interface PauseSubscriptionParams {
 }
 
 export interface SubscriptionActionParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface SkipNextSubscriptionRenewalParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   occurrence_index: number;
 }
 
 export interface SelectSubscriptionPaymentMethodParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   payment_method_id: string;
@@ -484,7 +484,7 @@ export interface SelectSubscriptionPaymentMethodParams {
 export interface ReviewSwitchSubscriptionParams {
   minimum_amount?: number | null;
   policy?: AccessPlanSwitch;
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   access_id: string;
@@ -497,7 +497,7 @@ export interface ReviewSwitchSubscriptionParams {
 export interface SwitchSubscriptionParams {
   minimum_amount?: number | null;
   policy?: AccessPlanSwitch;
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   target_access_id: string;
@@ -508,14 +508,14 @@ export interface SwitchSubscriptionParams {
 }
 
 export interface RevokeSubscriptionParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   reason: string;
 }
 
 export interface ChangeSubscriptionTermsParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   quantity: number;
@@ -527,7 +527,7 @@ export interface ChangeSubscriptionTermsParams {
 }
 
 export interface WithdrawSubscriptionTermsParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   reason: string;
@@ -535,18 +535,39 @@ export interface WithdrawSubscriptionTermsParams {
 }
 
 export interface FindSubscriptionHistoryParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export type ClientFindSubscriptionsParams = FindClientSubscriptionsParams;
+export interface ClientFindSubscriptionsParams {
+  space_id: string;
+  index: string;
+  company_id?: string;
+  company_location_id?: string;
+  status?: SubscriptionStatusName;
+  limit?: number;
+  cursor?: string | null;
+}
 
-export type ClientGetSubscriptionParams = GetClientSubscriptionParams;
+export interface SubscriptionFindParams {
+  space_id: string;
+  index: string;
+  identity_id?: string;
+  company_id?: string;
+  company_location_id?: string;
+  offering_id?: string;
+  access_id?: string;
+  target_tenant_id?: string;
+  renewal_type?: "every" | "never";
+  status?: SubscriptionStatusName;
+  limit?: number;
+  cursor?: string | null;
+}
 
 export interface FindClientSubscriptionsParams {
-  tenant_id: string;
+  space_id: string;
   company_id?: string;
   company_location_id?: string;
   status?: SubscriptionStatusName;
@@ -555,7 +576,7 @@ export interface FindClientSubscriptionsParams {
 }
 
 export interface GetClientSubscriptionParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
 }
 
@@ -579,7 +600,7 @@ export type ClientWithdrawSubscriptionTermsParams = Omit<WithdrawSubscriptionTer
 export interface ClientFindSubscriptionHistoryParams extends FindSubscriptionHistoryParams {}
 
 export interface ClientGetSubscriptionTermsParams {
-  tenant_id: string;
+  space_id: string;
   id: string;
   terms_id: string;
 }
@@ -587,7 +608,7 @@ export interface ClientGetSubscriptionTermsParams {
 export interface ClientGetSubscriptionDeliveryOptionsParams {
   minimum_amount?: number | null;
   policy?: AccessPlanSwitch;
-  tenant_id: string;
+  space_id: string;
   id: string;
   delivery_id: string;
   expected_updated_at: EpochMilliseconds;
@@ -651,7 +672,7 @@ export interface JoinFreeSubscriptionParams {
 }
 
 export type ClientJoinFreeSubscriptionParams = JoinFreeSubscriptionParams & {
-  tenant_id: string;
+  space_id: string;
   sales_channel_id: string;
   market_id: string;
 };
@@ -665,7 +686,7 @@ export interface RequestNewsletterCodeParams {
 }
 
 export type ClientRequestNewsletterCodeParams = RequestNewsletterCodeParams & {
-  tenant_id: string;
+  space_id: string;
 };
 
 export type RequestNewsletterCodeResult = { type: "code_sent" } | { type: "verified" };
@@ -676,7 +697,7 @@ export type JoinNewsletterParams = JoinFreeSubscriptionParams & {
 };
 
 export type ClientJoinNewsletterParams = JoinNewsletterParams & {
-  tenant_id: string;
+  space_id: string;
   sales_channel_id: string;
   market_id: string;
 };

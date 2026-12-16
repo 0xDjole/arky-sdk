@@ -31,7 +31,6 @@ import type {
   PaymentStatusName,
   PaymentVoid,
   PermissionAction,
-  ClientPayment,
 } from "arky-sdk";
 
 type Assert<T extends true> = T;
@@ -78,7 +77,7 @@ const refund: MonriRefund = {
 
 export const monriPayment: Payment = {
   id: "f17c0b95-2e4d-4a83-9b6c-31d5e8a70f24",
-  tenant_id: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19",
+  space_id: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19",
   order_id: "4a2c7c0d-4389-4aae-b3d7-02ff834a024d",
   payment_option_id: "5b8c1e47-3d29-4a6f-9c15-7e0d2f4a8b31",
   payment_option_key: "monri-cards",
@@ -168,9 +167,8 @@ export type PaymentRecordContracts = [
   >,
   Assert<Missing<Payment, "route" | "captures" | "refund_ids" | "status_revision">>,
   Assert<Equal<Payment["status"], PaymentStatusName>>,
-  Assert<Equal<Payment["void"], PaymentVoid>>,
-  Assert<Equal<Payment["access"], PermissionAction>>,
-  Assert<Missing<ClientPayment, "access">>,
+  Assert<Equal<Payment["void"], PaymentVoid | undefined>>,
+  Assert<Equal<Payment["access"], PermissionAction | undefined>>,
   Assert<Equal<PaymentVoid["type"], "available" | "not_recorded" | "voided" | "refunded" | "receipted">>,
   Assert<Equal<Extract<PaymentVoid, { type: "receipted" }>, { type: "receipted" }>>,
   Assert<Equal<"invoice_id" extends keyof Payment ? true : false, false>>,
@@ -182,8 +180,8 @@ export type PaymentRecordContracts = [
   Assert<Equal<Of<"recorded">["method"], RecordedMethod>>,
   Assert<Equal<Of<"recorded">["status"], RecordedPaymentStatus>>,
   Assert<Missing<Of<"recorded">, "collections" | "requested" | "receipt_device">>,
-  Assert<Equal<Of<"monri_checkout">["receipt_device"], CardReceiptDevice>>,
-  Assert<Equal<Of<"stripe_card">["receipt_device"], CardReceiptDevice>>,
+  Assert<Equal<Of<"monri_checkout">["receipt_device"], CardReceiptDevice | undefined>>,
+  Assert<Equal<Of<"stripe_card">["receipt_device"], CardReceiptDevice | undefined>>,
   Assert<Equal<MonriTransaction["transaction_id"], string>>,
   Assert<
     Missing<
@@ -258,7 +256,7 @@ export type PaymentRecordContracts = [
   Assert<
     Equal<
       RecordedRefundReturned,
-      { reference: string; recorded_at: EpochMilliseconds }
+      { reference?: string; recorded_at: EpochMilliseconds }
     >
   >,
   Assert<Missing<RecordedRefund, "receipts">>,

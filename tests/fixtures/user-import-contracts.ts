@@ -1,5 +1,5 @@
-import type { createAdmin } from "arky-sdk/admin";
 import type {
+  createArky,
   ApiErrorResponse,
   ImportIdentityPreviewOutcome,
   ImportIdentityPreviewRow,
@@ -11,7 +11,7 @@ import type {
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
-type Identities = ReturnType<typeof createAdmin>["identities"];
+type Identities = ReturnType<typeof createArky>["identities"];
 
 export type UserImportContracts = [
   Assert<Equal<ImportIdentityPreviewOutcome, { type: "create" } | { type: "existing" } | { type: "failed"; error: ApiErrorResponse }>>,

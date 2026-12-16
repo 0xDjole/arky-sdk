@@ -1,4 +1,4 @@
-import { ArkyApiError } from "arky-sdk/client";
+import { ArkyApiError } from "arky-sdk";
 import { arky } from "./setup.js";
 
 const collection = await arky.content.collection.getByKey({ key: "contact" });

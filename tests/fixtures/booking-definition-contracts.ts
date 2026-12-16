@@ -42,17 +42,16 @@ import type {
   ClientBookingOffering,
   PermissionAction,
 } from "arky-sdk/types";
-import type { createAdmin } from "arky-sdk/admin";
-import type { createClient } from "arky-sdk/client";
+import type { createArky } from "arky-sdk";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = [A] extends [B] ? [B] extends [A] ? true : false : false;
 type Required<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 type Missing<T, K extends PropertyKey> = Extract<K, keyof T> extends never ? true : false;
-type Admin = ReturnType<typeof createAdmin>;
+type Arky = ReturnType<typeof createArky>;
 
 type MoveRead = {
-  tenant_id: string;
+  space_id: string;
   booking_service_id: string;
   tenant_location_id: string;
   from: GetAvailabilityParams["from"];
@@ -90,26 +89,26 @@ export type BookingDefinitionContracts = [
   Assert<Missing<BookingService, "age">>,
   Assert<Required<CreateBookingResourceParams, "type">>,
   Assert<Equal<CreateBookingResourceParams["hours"], BookingResourceHours | undefined>>,
-  Assert<Equal<BookingResource["tenant_id"], string>>,
+  Assert<Equal<BookingResource["space_id"], string>>,
   Assert<Equal<BookingResource["hours"], BookingResourceHours>>,
-  Assert<Missing<ClientBookingResource, "type" | "tenant_id">>,
+  Assert<Missing<ClientBookingResource, "type" | "space_id">>,
   Assert<Equal<BookingResource["type"], BookingResourceType>>,
   Assert<Equal<ClientBookingResource["hours"], BookingResourceHours>>,
   Assert<Equal<BookingResourceType, { type: "general" } | { type: "identity"; identity_id: string }>>,
   Assert<Equal<CreateBookingResourceParams["type"], BookingResourceType>>,
   Assert<Equal<BookingResourceHours["date_overrides"][string], BookingResourceDateEntry[]>>,
   Assert<Equal<BookingResourceDateEntry, { tenant_location_id: string; windows: WorkingWindow[] }>>,
-  Assert<Equal<keyof UpdateBookingResourceLocationHoursParams, "tenant_id" | "id" | "expected_updated_at" | "hours" | "daily_limits">>,
-  Assert<Missing<Admin, "network">>,
+  Assert<Equal<keyof UpdateBookingResourceLocationHoursParams, "space_id" | "id" | "expected_updated_at" | "hours" | "daily_limits">>,
+  Assert<Missing<Arky, "network">>,
   Assert<Equal<BookingResourceRefusalCode, "BOOKING_RESOURCE.NOT_RECEIVING_BOOKINGS" | "BOOKING_RESOURCE.TIME_UNAVAILABLE" | "BOOKING_RESOURCE.TIME_IN_USE" | "BOOKING_RESOURCE.BOOKINGS_OUTSTANDING" | "BOOKING_RESOURCE.IDENTITY_TAKEN" | "BOOKING_RESOURCE.SELF_BOOKING">>,
-  Assert<Equal<Extract<keyof Admin["commerce"]["bookingResource"], "findParent" | "updateLocationHours">, "findParent" | "updateLocationHours">>,
-  Assert<Equal<Parameters<Admin["commerce"]["bookingResource"]["findParent"]>[0], FindParentBookingResourcesParams>>,
-  Assert<Equal<Awaited<ReturnType<Admin["commerce"]["bookingResource"]["findParent"]>>, PaginatedResponse<BookingResource>>>,
-  Assert<Equal<Awaited<ReturnType<Admin["commerce"]["bookingResource"]["updateLocationHours"]>>, BookingResource>>,
+  Assert<Equal<Extract<keyof Arky["commerce"]["bookingResource"], "findParent" | "updateLocationHours">, "findParent" | "updateLocationHours">>,
+  Assert<Equal<Parameters<Arky["commerce"]["bookingResource"]["findParent"]>[0], FindParentBookingResourcesParams>>,
+  Assert<Equal<Awaited<ReturnType<Arky["commerce"]["bookingResource"]["findParent"]>>, PaginatedResponse<BookingResource>>>,
+  Assert<Equal<Awaited<ReturnType<Arky["commerce"]["bookingResource"]["updateLocationHours"]>>, BookingResource>>,
   Assert<Equal<BookingResourceWindow, { tenant_location_id: string; from: Duration; to: Duration }>>,
   Assert<Equal<WorkingWindow, { from: Duration; to: Duration }>>,
   Assert<Equal<BookingResource["daily_limits"], BookingResourceDailyLimit[]>>,
-  Assert<Equal<BookingResourceDailyLimit, { tenant_id: string; booking_service_id: string; bookings: number }>>,
+  Assert<Equal<BookingResourceDailyLimit, { space_id: string; booking_service_id: string; bookings: number }>>,
   Assert<Equal<NonNullable<UpdateBookingResourceLocationHoursParams["daily_limits"]>[number], { booking_service_id: string; bookings: number }>>,
   Assert<Missing<ClientBookingResource, "daily_limits" | "access">>,
   Assert<Equal<BookingResource["access"], PermissionAction>>,
@@ -133,25 +132,21 @@ export type BookingDefinitionContracts = [
   Assert<Missing<BookingOffering, "booking_resource_id" | "venue" | "segments" | "tax_category_id" | "weekly_availability" | "reminder_offsets_minutes">>,
   Assert<Missing<CreateBookingOfferingParams, "booking_resource_id" | "venue" | "segments" | "tax_category_id" | "date_overrides">>,
   Assert<Missing<UpdateBookingOfferingParams, "booking_service_id" | "booking_resource_id">>,
-  Assert<Missing<Admin["commerce"]["bookingOffering"], "getByServiceAndResource">>,
+  Assert<Missing<Arky["commerce"]["bookingOffering"], "getByServiceAndResource" | "findAll">>,
+  Assert<Missing<Arky["commerce"]["bookingService"], "findAll">>,
+  Assert<Missing<Arky["commerce"]["bookingResource"], "findAll">>,
   Assert<Required<GetClientAvailabilityParams, "sales_channel_id">>,
-  Assert<Equal<{ tenant_id: string; ids: string[]; booking_service_id: string } extends FindBookingOfferingsParams ? true : false, false>>,
-  Assert<Equal<{ tenant_id: string; ids: string[]; cursor: string } extends FindBookingOfferingsParams ? true : false, false>>,
-  Assert<Equal<{ tenant_id: string; ids: string[]; limit: number } extends FindBookingOfferingsParams ? true : false, true>>,
-  Assert<Equal<{ tenant_id: string } extends FindBookingOfferingsParams ? true : false, true>>,
-  Assert<Equal<Awaited<ReturnType<Admin["commerce"]["bookingOffering"]["findByService"]>>, PaginatedResponse<BookingOffering>>>,
-  Assert<Equal<Awaited<ReturnType<Admin["commerce"]["bookingOffering"]["findByResource"]>>, PaginatedResponse<BookingOffering>>>,
-  Assert<Equal<Awaited<ReturnType<Admin["commerce"]["bookingOffering"]["findAll"]>>, PaginatedResponse<BookingOffering>>>,
-  Assert<Equal<Parameters<Admin["commerce"]["bookingOffering"]["findAll"]>[0], { tenant_id: string; limit?: number; cursor?: string | null }>>,
-  Assert<Equal<Awaited<ReturnType<Admin["commerce"]["bookingService"]["findAll"]>>, PaginatedResponse<BookingService>>>,
-  Assert<Awaited<ReturnType<Admin["commerce"]["bookingService"]["findByFieldTarget"]>> extends PaginatedResponse<BookingService> ? true : false>,
-  Assert<Equal<Awaited<ReturnType<Admin["commerce"]["bookingResource"]["findAll"]>>, PaginatedResponse<BookingResource>>>,
-  Assert<Equal<Awaited<ReturnType<Admin["commerce"]["bookingResource"]["findByRecord"]>>, PaginatedResponse<BookingResource>>>,
-  Assert<Equal<Parameters<Shop["commerce"]["bookingOffering"]["findByIds"]>[0], FindClientBookingOfferingsByIdsParams>>,
-  Assert<Equal<Awaited<ReturnType<Shop["commerce"]["bookingOffering"]["findByIds"]>>, PaginatedResponse<ClientBookingOffering>>>,
-  Assert<Equal<Parameters<Shop["commerce"]["bookingResource"]["findByIds"]>[0], FindClientBookingResourcesByIdsParams>>,
-  Assert<Equal<Awaited<ReturnType<Shop["commerce"]["bookingResource"]["findByIds"]>>, PaginatedResponse<ClientBookingResource>>>,
+  Assert<Equal<{ space_id: string; ids: string[]; booking_service_id: string } extends FindBookingOfferingsParams ? true : false, false>>,
+  Assert<Equal<{ space_id: string; ids: string[]; cursor: string } extends FindBookingOfferingsParams ? true : false, false>>,
+  Assert<Equal<{ space_id: string; ids: string[]; limit: number } extends FindBookingOfferingsParams ? true : false, true>>,
+  Assert<Equal<{ space_id: string } extends FindBookingOfferingsParams ? true : false, true>>,
+  Assert<Equal<Awaited<ReturnType<Arky["commerce"]["bookingOffering"]["findByService"]>>, PaginatedResponse<BookingOffering>>>,
+  Assert<Equal<Awaited<ReturnType<Arky["commerce"]["bookingOffering"]["findByResource"]>>, PaginatedResponse<BookingOffering>>>,
+  Assert<Awaited<ReturnType<Arky["commerce"]["bookingService"]["findByFieldTarget"]>> extends PaginatedResponse<BookingService> ? true : false>,
+  Assert<Equal<Awaited<ReturnType<Arky["commerce"]["bookingResource"]["findByRecord"]>>, PaginatedResponse<BookingResource>>>,
+  Assert<Equal<Parameters<Arky["commerce"]["catalog"]["findBookingOfferingsByIds"]>[0], FindClientBookingOfferingsByIdsParams>>,
+  Assert<Equal<Awaited<ReturnType<Arky["commerce"]["catalog"]["findBookingOfferingsByIds"]>>, PaginatedResponse<ClientBookingOffering>>>,
+  Assert<Equal<Parameters<Arky["commerce"]["catalog"]["findBookingResourcesByIds"]>[0], FindClientBookingResourcesByIdsParams>>,
+  Assert<Equal<Awaited<ReturnType<Arky["commerce"]["catalog"]["findBookingResourcesByIds"]>>, PaginatedResponse<ClientBookingResource>>>,
   Assert<Required<FindClientBookingResourcesByIdsParams, "offering_id">>,
 ];
-
-type Shop = ReturnType<typeof createClient>;
