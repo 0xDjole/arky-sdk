@@ -299,7 +299,7 @@ export type * from "./clientStore";
 export type { AdminSessionStorage, CarriedSignIn, ParentSession, SessionCarrier } from "./services/clientTypes";
 export type { ClientSession, ClientSessionContext } from "./services/clientSessions";
 
-export const SDK_VERSION = "0.32.0";
+export const SDK_VERSION = "0.33.0";
 export const DEFAULT_API_URL = "https://api.arky.io";
 
 export interface ArkySessionStorage {
