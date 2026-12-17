@@ -64,10 +64,10 @@ export const createAuditLogApi = (apiConfig: ApiConfig) => ({
 });
 
 export const createTenantApi = (apiConfig: ApiConfig) => ({
-  resolve(params: ResolveSpaceParams, options?: RequestOptions): Promise<Space> {
+  resolve(params: ResolveSpaceParams, options?: RequestOptions): Promise<SpaceListing> {
     const domain = params.domain.trim();
     if (!domain) throw new TypeError("Resolving a space needs its domain");
-    return apiConfig.httpClient.get<Space>("/v1/resolve", { ...options, params: { domain } });
+    return apiConfig.httpClient.get<SpaceListing>("/v1/resolve", { ...options, params: { domain } });
   },
 
   setup(params: GetSpaceSetupParams, options?: RequestOptions): Promise<SpaceSetup> {

@@ -10,6 +10,9 @@ import type {
   Agent,
   AgentStreamDoneData,
   AgentStreamEvent,
+  AgentTool,
+  AgentToolConfig,
+  AgentToolContext,
   AssignConversationParams,
   BlockedCallCleanup,
   CallListItem,
@@ -116,6 +119,53 @@ function checkAgentRecordTools(tools: CreateAgentParams["tools"]): void {
       }
     }
   }
+}
+
+function normalizeAgentTool(tool: AgentTool): AgentTool {
+  switch (tool.type) {
+    case "read_links": {
+      const links = (tool.links ?? []).map((link) => ({
+        url: link.url,
+        instructions: link.instructions ?? "",
+      }));
+      const follow = tool.follow ?? (links.length > 0 ? { type: "none" } : { type: "all" });
+      return { type: "read_links", links, follow, max_uses: tool.max_uses };
+    }
+    case "save_record":
+      return {
+        type: "save_record",
+        collection_id: tool.collection_id,
+        status: tool.status ?? "draft",
+        fields: tool.fields ?? [],
+        when: tool.when ?? "tool_call",
+      };
+    case "check_stock":
+      return {
+        type: "check_stock",
+        tenant_location_ids: tool.tenant_location_ids ?? [],
+      };
+    default:
+      return tool;
+  }
+}
+
+function normalizeAgentToolContext(context: AgentToolContext | undefined): AgentToolContext {
+  if (!context || context.type === "off") return { type: "off" };
+  return { type: context.type, refresh: context.refresh ?? null };
+}
+
+function normalizeAgentTools(tools: CreateAgentParams["tools"]): Record<string, AgentToolConfig> {
+  checkAgentRecordTools(tools);
+  return Object.fromEntries(
+    Object.entries(tools).map(([key, config]) => [
+      key,
+      {
+        instructions: config.instructions ?? "",
+        context: normalizeAgentToolContext(config.context),
+        type: normalizeAgentTool(config.type),
+      },
+    ]),
+  );
 }
 
 function messageWithFiles(part: string, message: Record<string, unknown>, files: File[] | undefined): Record<string, unknown> | FormData {
@@ -402,15 +452,15 @@ export function createSupportApi(apiConfig: ApiConfig, visitorDeps?: SupportFlow
 
       create(params: CreateAgentParams, options?: RequestOptions): Promise<Agent> {
         requireId(params.id, "agent");
-        checkAgentRecordTools(params.tools);
+        const tools = normalizeAgentTools(params.tools);
         const { space_id, ...body } = params;
-        return apiConfig.httpClient.post<Agent>(tenantPath(space_id, "agents"), body, options);
+        return apiConfig.httpClient.post<Agent>(tenantPath(space_id, "agents"), { ...body, tools }, options);
       },
 
       update(params: UpdateAgentParams, options?: RequestOptions): Promise<Agent> {
-        checkAgentRecordTools(params.tools);
+        const tools = normalizeAgentTools(params.tools);
         const { space_id, id, ...body } = params;
-        return apiConfig.httpClient.put<Agent>(tenantRecordPath(space_id, "agents", id), body, options);
+        return apiConfig.httpClient.put<Agent>(tenantRecordPath(space_id, "agents", id), { ...body, tools }, options);
       },
 
       delete(params: DeleteAgentParams, options?: RequestOptions): Promise<{ deleted: boolean }> {

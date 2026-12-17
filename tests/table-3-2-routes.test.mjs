@@ -244,13 +244,17 @@ test("Cerebras providers, 9-field stateless Agent and WebRTC call routes send ex
         instructions: "Help visitors concisely.",
         model: { type: "cerebras", model: "gpt-oss-120b", effort: "low", provider_id: providerId },
         tools: {
-          links: { instructions: "Read links cleanly", context: { type: "start" }, type: { type: "read_links", max_uses: 3 } },
+          links: {
+            instructions: "Read links cleanly",
+            context: { type: "start", refresh: null },
+            type: { type: "read_links", links: [], follow: { type: "all" }, max_uses: 3 },
+          },
           save: {
             instructions: "Save booking",
-            context: { type: "remember" },
-            type: { type: "save_record", collection_id: COLLECTION_ID, when: "tool_call" },
+            context: { type: "remember", refresh: null },
+            type: { type: "save_record", collection_id: COLLECTION_ID, status: "draft", fields: [], when: "tool_call" },
           },
-          ctx: { instructions: "Pin verified email", context: { type: "start" }, type: { type: "update_context" } },
+          ctx: { instructions: "Pin verified email", context: { type: "start", refresh: null }, type: { type: "update_context" } },
           escalate: { instructions: "Escalate when asked", context: { type: "off" }, type: { type: "hand_over" } },
           callback: { instructions: "Offer callback", context: { type: "off" }, type: { type: "request_callback" } },
         },

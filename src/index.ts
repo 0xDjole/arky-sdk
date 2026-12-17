@@ -97,7 +97,6 @@ import type {
   SpaceListing,
   SpaceSetup,
 } from "./types/client";
-import type { Space } from "./types/tenant";
 import type { EmailContact } from "./types/common";
 import type {
   AddCartBookingParams,
@@ -934,7 +933,12 @@ function createArkyCore(
 
   async function ensureVisitorSession(spaceId: string, action: AnonymousAction): Promise<void> {
     refuseApiToken("Opening a visitor session");
-    bindSession(spaceId);
+    const targetSpaceId = requireTenantId(spaceId);
+    if (authorizationToken()) {
+      scopeFor(targetSpaceId);
+      return;
+    }
+    bindSession(targetSpaceId);
     if (authorizationToken()) return;
     if (parent) {
       throw new ArkyError(
@@ -1923,10 +1927,10 @@ function unauthenticatedHttp(apiUrl?: string) {
   });
 }
 
-export function resolveSpace(params: ResolveSpaceParams & { apiUrl?: string }, options?: RequestOptions): Promise<Space> {
+export function resolveSpace(params: ResolveSpaceParams & { apiUrl?: string }, options?: RequestOptions): Promise<SpaceListing> {
   const domain = params.domain.trim();
   if (!domain) throw new TypeError("Resolving a space needs the domain it is served on");
-  return unauthenticatedHttp(params.apiUrl).get<Space>("/v1/resolve", { ...options, params: { domain } });
+  return unauthenticatedHttp(params.apiUrl).get<SpaceListing>("/v1/resolve", { ...options, params: { domain } });
 }
 
 export function getSpaceSetup(

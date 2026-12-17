@@ -354,15 +354,39 @@ test("inboxes, agents, and conversation lifecycle carry app-picked ids and expec
   await api.conversation.resolve({ space_id: TENANT_ID, conversation_id: conversationId, newest_message_sequence: null });
   await api.conversation.assign({ space_id: TENANT_ID, conversation_id: conversationId, expected_assigned_identity_id: ids.member, assigned_identity_id: null });
   await api.conversation.assign({ space_id: TENANT_ID, conversation_id: conversationId, expected_assigned_identity_id: null, assigned_identity_id: ids.member });
+  const normalizedReceptionTools = {
+    slots: { instructions: "", context: { type: "off" }, type: { type: "find_slots", ...sale } },
+    book: { instructions: "", context: { type: "off" }, type: { type: "book", ...sale } },
+    move: { instructions: "", context: { type: "off" }, type: { type: "move_booking" } },
+    cancel: { instructions: "", context: { type: "off" }, type: { type: "cancel_booking" } },
+    attendance: { instructions: "", context: { type: "off" }, type: { type: "confirm_attendance" } },
+    guides: {
+      instructions: "Answer patient guide questions.",
+      context: { type: "off" },
+      type: {
+        type: "read_records",
+        source: {
+          type: "collections",
+          collections: [
+            { collection_id: promptId, index: "patient-guides", mode: "keyword" },
+            { collection_id: replyRuleId, index: "checkups", mode: "semantic" },
+            { collection_id: returnsRuleId, index: "opening-hours", mode: "hybrid" },
+          ],
+        },
+      },
+    },
+  };
+  const normalizedReceptionAgent = { ...receptionAgent, tools: normalizedReceptionTools };
+  const normalizedReceptionUpdate = { ...receptionUpdate, tools: normalizedReceptionTools };
   const base = `/v1/tenants/${TENANT_ID}/conversations/${conversationId}`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `/v1/tenants/${TENANT_ID}/inboxes`, {}, { id: inboxId, key: "welcome", ...chatInbox }],
     ["POST", `/v1/tenants/${TENANT_ID}/inboxes`, {}, { id: promptId, key: "phone", ...phoneInbox }],
     ["PUT", `/v1/tenants/${TENANT_ID}/inboxes/${inboxId}`, {}, { expected_updated_at: 3, key: "hello", ...chatInbox }],
     ["DELETE", `/v1/tenants/${TENANT_ID}/inboxes/${inboxId}`, { expected_updated_at: "4" }, null],
-    ["POST", `/v1/tenants/${TENANT_ID}/agents`, {}, receptionAgent],
-    ["PUT", `/v1/tenants/${TENANT_ID}/agents/${proposalId}`, {}, receptionUpdate],
-    ["PUT", `/v1/tenants/${TENANT_ID}/agents/${proposalId}`, {}, { ...receptionUpdate, expected_updated_at: 3, status: { type: "paused" } }],
+    ["POST", `/v1/tenants/${TENANT_ID}/agents`, {}, normalizedReceptionAgent],
+    ["PUT", `/v1/tenants/${TENANT_ID}/agents/${proposalId}`, {}, normalizedReceptionUpdate],
+    ["PUT", `/v1/tenants/${TENANT_ID}/agents/${proposalId}`, {}, { ...normalizedReceptionUpdate, expected_updated_at: 3, status: { type: "paused" } }],
     ["POST", `${base}/resolve`, {}, { newest_message_sequence: 7 }],
     ["POST", `${base}/resolve`, {}, { newest_message_sequence: null }],
     ["POST", `${base}/assign`, {}, { expected_assigned_identity_id: ids.member, assigned_identity_id: null }],
@@ -401,7 +425,9 @@ test("agent record tools require explicit unique collection, search and mode bin
   assert.deepEqual(calls, []);
   const tools = { faq: { type: { type: "read_records", source: { type: "collections", collections } } } };
   await api.create({ space_id: TENANT_ID, id: proposalId, tools });
-  assert.deepEqual(calls[0].body.tools, tools);
+  assert.deepEqual(calls[0].body.tools, {
+    faq: { instructions: "", context: { type: "off" }, type: tools.faq.type },
+  });
 });
 
 test("an account reply is one write of the app-picked message id, its text and its delivery", async (context) => {
