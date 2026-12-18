@@ -315,3 +315,100 @@ test("account deletion returns the accepted deleting identity", async (context) 
   assert.deepEqual(await admin.me.deleteMe(), identity);
   assert.deepEqual(calls.at(-1), { url: `${logoutBaseUrl}/v1/identities/me`, method: "DELETE", authorization: "Bearer access-current", body: undefined });
 });
+
+test("manual auth.refresh and concurrent 401 recovery share the refresh lock without duplicating refresh calls", async (context) => {
+  const storage = installWindow(context);
+  storage.seed(logoutStorageKey, JSON.stringify(storedLogin()));
+  let releaseRefresh;
+  let markRefreshStarted;
+  const refreshStarted = new Promise((resolve) => { markRefreshStarted = resolve; });
+  const refreshGate = new Promise((resolve) => { releaseRefresh = resolve; });
+  const rotated = issuedCredentials({ access_token: "access-rotated", refresh_token: "refresh-rotated" });
+  const calls = recordFetch(context, async (call) => {
+    if (call.url.endsWith("/v1/auth/refresh")) {
+      markRefreshStarted();
+      await refreshGate;
+      return [200, rotated];
+    }
+    if (call.authorization === "Bearer access-rotated") {
+      return [200, { items: [], cursor: null }];
+    }
+    return [401, { message: "Expired", status_code: 401, error: "GENERAL.UNAUTHENTICATED" }];
+  });
+  const admin = createArky({ apiUrl: logoutBaseUrl });
+  const refreshing = admin.auth.refresh();
+  await refreshStarted;
+  const reading = admin.me.session.find();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  releaseRefresh();
+  const [token, sessions] = await Promise.all([refreshing, reading]);
+  assert.equal(token.access_token, "access-rotated");
+  assert.deepEqual(sessions, { items: [], cursor: null });
+  assert.equal(calls.filter((call) => call.url.endsWith("/v1/auth/refresh")).length, 1);
+  assert.deepEqual(
+    calls.filter((call) => call.url.endsWith("/v1/identities/me/sessions")).map((call) => call.authorization),
+    ["Bearer access-current", "Bearer access-rotated"],
+  );
+});
+
+test("concurrent 401 refresh and auth.logout serialize on the refresh lock without racing", async (context) => {
+  const storage = installWindow(context);
+  storage.seed(logoutStorageKey, JSON.stringify(storedLogin()));
+  let releaseRefresh;
+  let markRefreshStarted;
+  const refreshStarted = new Promise((resolve) => { markRefreshStarted = resolve; });
+  const refreshGate = new Promise((resolve) => { releaseRefresh = resolve; });
+  const rotated = issuedCredentials({ access_token: "access-rotated", refresh_token: "refresh-rotated" });
+  const calls = recordFetch(context, async (call) => {
+    if (call.url.endsWith("/v1/auth/refresh")) {
+      markRefreshStarted();
+      await refreshGate;
+      return [200, rotated];
+    }
+    if (call.url.endsWith("/v1/auth/logout")) {
+      return [200, true];
+    }
+    return [401, { message: "Expired", status_code: 401, error: "GENERAL.UNAUTHENTICATED" }];
+  });
+  const admin = createArky({ apiUrl: logoutBaseUrl });
+  const reading = admin.me.session.find();
+  await refreshStarted;
+  const loggingOut = admin.auth.logout();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(calls.filter((call) => call.url.endsWith("/v1/auth/logout")).length, 0);
+  releaseRefresh();
+  const [logoutResult] = await Promise.all([
+    loggingOut,
+    assert.rejects(reading, (error) => error.code === "session_changed"),
+  ]);
+  assert.deepEqual(logoutResult, { type: "revoked", session_id: loginSessionId });
+  assert.equal(storage.getItem(logoutStorageKey), null);
+  assert.deepEqual(
+    calls.filter((call) => call.url.endsWith("/v1/auth/logout")).map((call) => call.authorization),
+    ["Bearer access-rotated"],
+  );
+
+  storage.seed(logoutStorageKey, JSON.stringify(storedLogin()));
+  let releaseLogout;
+  let markLogoutStarted;
+  const logoutStarted = new Promise((resolve) => { markLogoutStarted = resolve; });
+  const logoutGate = new Promise((resolve) => { releaseLogout = resolve; });
+  context.mock.restoreAll();
+  const secondCalls = recordFetch(context, async (call) => {
+    if (call.url.endsWith("/v1/auth/logout")) {
+      markLogoutStarted();
+      await logoutGate;
+      return [200, true];
+    }
+    return [200, rotated];
+  });
+  const logoutPromise = admin.auth.logout();
+  await logoutStarted;
+  const refreshPromise = admin.auth.refresh();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(secondCalls.filter((call) => call.url.endsWith("/v1/auth/refresh")).length, 0);
+  releaseLogout();
+  assert.deepEqual(await logoutPromise, { type: "revoked", session_id: loginSessionId });
+  await assert.rejects(refreshPromise, (error) => error.code === "no_session");
+  assert.equal(secondCalls.filter((call) => call.url.endsWith("/v1/auth/refresh")).length, 0);
+});

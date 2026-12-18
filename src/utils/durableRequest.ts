@@ -134,23 +134,43 @@ export function durableRequestKeys(prefix: string, label: string): string[] {
   return keys;
 }
 
+const localQueues = new Map<string, Promise<unknown>>();
+
+function webLocks(): LockManager | undefined {
+  try {
+    const locks = typeof globalThis.navigator === "undefined" ? undefined : globalThis.navigator.locks;
+    return locks && typeof locks.request === "function" ? locks : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function runInLocalQueue<T>(lockName: string, task: () => Promise<T>): Promise<T> {
+  const previous = localQueues.get(lockName) ?? Promise.resolve();
+  const current = previous.then(task, task);
+  localQueues.set(lockName, current);
+  try {
+    return await current;
+  } finally {
+    if (localQueues.get(lockName) === current) localQueues.delete(lockName);
+  }
+}
+
 export async function withDurableRequestLock<T>(
   storageKey: string,
   label: string,
   task: () => Promise<T>,
 ): Promise<T> {
-  let locks: LockManager;
-  try {
-    locks = globalThis.navigator.locks;
-    if (!locks) throw new Error("Web Locks are unavailable");
-  } catch {
-    throw unavailable(label, "cross-tab lock is unavailable");
+  const lockName = `arky:durable-request:${storageKey}`;
+  const locks = webLocks();
+  if (!locks) {
+    return runInLocalQueue(lockName, task);
   }
 
   let callbackEntered = false;
   try {
     return await locks.request(
-      `arky:durable-request:${storageKey}`,
+      lockName,
       { mode: "exclusive", ifAvailable: true },
       async (lock) => {
         callbackEntered = true;

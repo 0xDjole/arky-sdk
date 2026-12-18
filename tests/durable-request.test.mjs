@@ -240,20 +240,53 @@ test("durable request clear verifies the exact saved state and physical removal"
   });
 });
 
-test("unavailable or contended Web Locks execute zero protected tasks", async (t) => {
+test("Web Locks contention rejects concurrently, while missing Web Locks fall back to a per-key in-process queue", async (t) => {
   const operations = await importDurableRequests();
   const storageKey = "arky:provider:test-lock";
 
-  await t.test("unavailable Web Locks", async () => {
+  await t.test("unavailable Web Locks serialize same-key tasks without blocking other keys", async () => {
     installGlobal("navigator", {});
-    let calls = 0;
+    const events = [];
+    let releaseFirst;
+    let markFirstEntered;
+    const firstEntered = new Promise((resolve) => (markFirstEntered = resolve));
+    const firstGate = new Promise((resolve) => (releaseFirst = resolve));
+
+    const first = operations.withDurableRequestLock(storageKey, "payment", async () => {
+      events.push("first:start");
+      markFirstEntered();
+      await firstGate;
+      events.push("first:end");
+      return "first-result";
+    });
+    await firstEntered;
+
+    const second = operations.withDurableRequestLock(storageKey, "payment", async () => {
+      events.push("second:start");
+      return "second-result";
+    });
+
+    const otherKey = await operations.withDurableRequestLock(`${storageKey}:other`, "payment", async () => {
+      events.push("other:run");
+      return "other-result";
+    });
+    assert.equal(otherKey, "other-result");
+    assert.deepEqual(events, ["first:start", "other:run"]);
+
+    releaseFirst();
+    assert.deepEqual(await Promise.all([first, second]), ["first-result", "second-result"]);
+    assert.deepEqual(events, ["first:start", "other:run", "first:end", "second:start"]);
+
     await assert.rejects(
       operations.withDurableRequestLock(storageKey, "payment", async () => {
-        calls += 1;
+        throw new Error("boom");
       }),
-      /cross-tab lock is unavailable/,
+      /boom/,
     );
-    assert.equal(calls, 0);
+    assert.equal(
+      await operations.withDurableRequestLock(storageKey, "payment", async () => "recovered"),
+      "recovered",
+    );
   });
 
   await t.test("immediate contention", async () => {

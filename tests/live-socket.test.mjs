@@ -168,7 +168,6 @@ test("LiveSocketMultiplexer shares one socket per (apiUrl, space_id), batches to
     apiUrl,
     getAuth: () => credentials,
     createWebSocket: (url) => new FakeWebSocket(url),
-    webSocketKey: {},
     closeGraceMs: 60,
     batchWindowMs: 25,
     debounceWindowMs: 30,
@@ -279,7 +278,6 @@ test("LiveSocketMultiplexer enforces 128-topic cap, isolates refused topics, deb
       apiUrl,
       getAuth: () => ({ token: accessToken }),
       createWebSocket: (url) => new FakeWebSocket(url),
-      webSocketKey: {},
       debounceWindowMs: 30,
       batchWindowMs: 10,
       closeGraceMs: 20,
@@ -353,7 +351,6 @@ test("LiveSocketMultiplexer reconnects with backoff, replays topics and emits re
     apiUrl,
     getAuth: () => ({ token: accessToken }),
     createWebSocket: (url) => new FakeWebSocket(url),
-    webSocketKey: {},
     reconnectMinMs: 25,
     reconnectMaxMs: 60,
     debounceWindowMs: 15,
@@ -603,4 +600,126 @@ test("LiveSocketMultiplexer refreshes auth on 4001 close, isolates separate clie
   unsubA();
   unsubB();
   await delay(40);
+});
+
+test("LiveSocketMultiplexer emits resync on fast reconnects via online event, 4001 auth recovery, and notifyAuthChange", async () => {
+  const windowListeners = new Map();
+  const fakeWindow = {
+    addEventListener(type, fn) {
+      let set = windowListeners.get(type);
+      if (!set) {
+        set = new Set();
+        windowListeners.set(type, set);
+      }
+      set.add(fn);
+    },
+    removeEventListener(type, fn) {
+      windowListeners.get(type)?.delete(fn);
+    },
+    dispatch(type) {
+      for (const fn of windowListeners.get(type) ?? []) {
+        fn();
+      }
+    },
+  };
+  const restoreWindow = patchGlobal("window", fakeWindow);
+  const { sockets, FakeWebSocket } = createFakeSocketPool();
+
+  try {
+    let currentToken = "token-1";
+    let authFailureMode = "recover";
+    const mux = new LiveSocketMultiplexer({
+      apiUrl,
+      getAuth: () => ({ token: currentToken }),
+      onAuthFailure: async () => {
+        if (authFailureMode === "recover") {
+          currentToken = "token-2";
+          return true;
+        }
+        if (authFailureMode === "external") {
+          currentToken = "token-3";
+          return false;
+        }
+        return false;
+      },
+      createWebSocket: (url) => new FakeWebSocket(url),
+      reconnectMinMs: 500,
+      reconnectMaxMs: 1000,
+      debounceWindowMs: 10,
+      batchWindowMs: 10,
+      closeGraceMs: 20,
+    });
+
+    const events = [];
+    const statuses = [];
+    const unsub = mux.subscribe(
+      {
+        space_id: ids.tenant,
+        topics: [{ type: "indexes" }],
+        onEvent: (event) => events.push(event),
+      },
+      { onStatus: (status) => statuses.push(status) },
+    );
+
+    sockets[0].emitOpen();
+    sockets[0].emitMessage({ type: "ready" });
+    await delay(25);
+    assert.deepEqual(events, []);
+
+    currentToken = "token-1b";
+    mux.notifyAuthChange();
+    sockets[0].emitMessage({ type: "ready" });
+    await delay(25);
+    assert.deepEqual(events, []);
+
+    sockets[0].emitClose();
+    assert.equal(statuses.at(-1), "reconnecting");
+    fakeWindow.dispatch("online");
+    assert.equal(sockets.length, 2);
+    assert.equal(statuses.at(-1), "reconnecting");
+    sockets[1].emitOpen();
+    sockets[1].emitMessage({ type: "ready" });
+    await delay(25);
+    assert.deepEqual(events, [{ type: "resync" }]);
+
+    authFailureMode = "recover";
+    sockets[1].emitClose(4001, "unauthorized");
+    await delay(25);
+    assert.equal(sockets.length, 3);
+    assert.equal(statuses.at(-1), "reconnecting");
+    sockets[2].emitOpen();
+    sockets[2].emitMessage({ type: "ready" });
+    await delay(25);
+    assert.deepEqual(events, [{ type: "resync" }, { type: "resync" }]);
+
+    authFailureMode = "external";
+    sockets[2].emitClose(4001, "unauthorized");
+    await delay(25);
+    assert.equal(sockets.length, 4);
+    sockets[3].emitOpen();
+    sockets[3].emitMessage({ type: "ready" });
+    await delay(25);
+    assert.deepEqual(events, [{ type: "resync" }, { type: "resync" }, { type: "resync" }]);
+
+    authFailureMode = "fail";
+    sockets[3].emitClose(4001, "unauthorized");
+    await delay(25);
+    assert.equal(statuses.at(-1), "closed");
+    assert.equal(sockets.length, 4);
+
+    currentToken = "token-4";
+    mux.notifyAuthChange();
+    assert.equal(sockets.length, 5);
+    assert.equal(statuses.at(-1), "reconnecting");
+    sockets[4].emitOpen();
+    sockets[4].emitMessage({ type: "ready" });
+    await delay(25);
+    assert.deepEqual(events, [{ type: "resync" }, { type: "resync" }, { type: "resync" }, { type: "resync" }]);
+
+    unsub();
+    await delay(40);
+    assert.equal(windowListeners.get("online")?.size ?? 0, 0);
+  } finally {
+    restoreWindow();
+  }
 });

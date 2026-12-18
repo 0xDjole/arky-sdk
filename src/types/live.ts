@@ -42,7 +42,6 @@ export type LiveEvent =
 
 export interface LiveSubscribeOptions {
   onStatus?: (status: LiveStatus) => void;
-  immediate?: boolean;
 }
 
 export interface LiveSubscribeParams {

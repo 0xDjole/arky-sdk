@@ -215,7 +215,7 @@ test("every changed checkout field stays blocked after ambiguity without another
   assert.deepEqual(await storefront().commerce.cart.pendingCheckout({ space_id: ids.tenant }), request);
 });
 
-test("unavailable or corrupt durable storage and unavailable locks fail before checkout POST", async () => {
+test("unavailable or corrupt durable storage fails before checkout POST, while missing Web Locks fall back cleanly", async () => {
   for (const storage of [undefined, new MemoryStorage({ readError: new Error("denied") }), new MemoryStorage({ writeError: new Error("full") }), new MemoryStorage({ discardWrites: true })]) {
     browser(storage);
     install("localStorage", storage);
@@ -231,13 +231,15 @@ test("unavailable or corrupt durable storage and unavailable locks fail before c
     assert.equal(calls.length, 0);
     assert.equal(storage.getItem(storageKey), value);
   }
-  browser();
+  const { storage } = browser();
   install("navigator", {});
   install("document", {});
   const calls = capture(success);
-  await assert.rejects(storefront().commerce.cart.retainCheckout({ space_id: ids.tenant, ...request }), /cross-tab lock/);
-  await assert.rejects(storefront().commerce.cart.recoverCheckout({ space_id: ids.tenant }), /cross-tab lock/);
-  assert.equal(calls.length, 0);
+  assert.deepEqual(await storefront().commerce.cart.retainCheckout({ space_id: ids.tenant, ...request }), request);
+  assert.deepEqual(await storefront().commerce.cart.pendingCheckout({ space_id: ids.tenant }), request);
+  assert.deepEqual(await storefront().commerce.cart.recoverCheckout({ space_id: ids.tenant }), placedAcceptance());
+  assert.equal(storage.getItem(storageKey), null);
+  assert.equal(calls.length, 2);
 });
 
 test("a concurrent tab cannot queue a duplicate checkout or read pending state through an active lock", async () => {
@@ -634,4 +636,57 @@ test("a cart write refused by another cart's running write keeps the read it rac
   assert.equal(club.cart.get().updated_at, 1_700_000_000_009);
   write.release.open();
   assert.equal((await writing).line_items.length, 1);
+});
+
+test("a scoped branch checkout shares the scope lock with cart mutations so mutations cannot race an in-flight recovery", async () => {
+  browser();
+  const branchA = { buyer: { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } } };
+  const accept = { started: opened(), release: opened() };
+  const calls = capture(async (call) => {
+    if (call.method === "POST" && call.path === `${clientBase}/carts/accept`) {
+      accept.started.open();
+      await accept.release.gate;
+      return Response.json(placedAcceptance());
+    }
+    if (call.method === "GET" && call.path === `${clientBase}/orders/${ids.order}`) {
+      return Response.json(placedOrder());
+    }
+    throw new Error(`Unexpected request ${call.method} ${call.path}`);
+  });
+  const client = storefront();
+  await client.commerce.cart.retainCheckout({ space_id: ids.tenant, ...request, scope: branchA });
+  const recovering = client.commerce.cart.recoverCheckout({ space_id: ids.tenant, scope: branchA });
+  await accept.started.gate;
+  await assert.rejects(
+    client.commerce.cart.update({ space_id: ids.tenant, id: ids.cart, expected_updated_at: 1, promotion_codes: [] }),
+    (error) => error instanceof DurableRequestError && error.code === "busy",
+  );
+  await assert.rejects(
+    client.commerce.cart.pendingCheckout({ space_id: ids.tenant, scope: branchA }),
+    (error) => error instanceof DurableRequestError && error.code === "busy",
+  );
+  accept.release.open();
+  assert.deepEqual(await recovering, placedAcceptance());
+  assert.equal(await client.commerce.cart.pendingCheckout({ space_id: ids.tenant, scope: branchA }), null);
+  assert.equal(calls.length, 2);
+});
+
+test("a one-context environment with polyfilled localStorage retains and recovers draft checkouts consistently", async () => {
+  const storage = new MemoryStorage();
+  install("window", globalThis);
+  install("navigator", { product: "ReactNative" });
+  install("localStorage", storage);
+  const calls = capture(success);
+  const client = createArky({
+    ...fixedIdFactories,
+    createId: idSequence(ids.order),
+    createOrderToken: () => request.order_token,
+    apiUrl,
+    sessionStorage: visitorStorage(),
+  });
+  const { order_id: _orderId, order_token: _orderToken, ...draft } = request;
+  assert.deepEqual(await client.commerce.cart.checkout({ space_id: ids.tenant, ...draft }), placedAcceptance());
+  assert.equal(await client.commerce.cart.pendingCheckout({ space_id: ids.tenant }), null);
+  assert.equal(storage.getItem(storageKey), null);
+  assert.equal(calls.length, 2);
 });

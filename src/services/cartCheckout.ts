@@ -37,32 +37,63 @@ export interface CartCheckoutViewer {
   knownIdentityIds: readonly string[];
 }
 
+function scopeLockKey(scope: string): string {
+  return slotKey(scope, null);
+}
+
+function availableLocalStorage(): Storage | null {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function skipDurableCheckout(): boolean {
+  return oneContext() && availableLocalStorage() === null;
+}
+
 function ownerKey(key: string): string {
   return `arky:cart-checkout-owner:v1:${key.slice("arky:cart-checkout:v6:".length)}`;
 }
 
 function writeCheckoutOwner(key: string, identityId: string | null | undefined): void {
-  if (!identityId || typeof globalThis.localStorage === "undefined") return;
+  if (!identityId) return;
+  let storage: Storage | undefined;
   try {
-    globalThis.localStorage.setItem(ownerKey(key), identityId);
+    storage = globalThis.localStorage;
+  } catch {
+    throw new DurableRequestError("storage", `Cannot safely start ${label} because its durable request state cannot be saved`);
+  }
+  if (!storage) return;
+  try {
+    storage.setItem(ownerKey(key), identityId);
   } catch {
     throw new DurableRequestError("storage", `Cannot safely start ${label} because its durable request state cannot be saved`);
   }
 }
 
 function clearCheckoutOwner(key: string): void {
-  if (typeof globalThis.localStorage === "undefined") return;
+  const storage = availableLocalStorage();
+  if (!storage) return;
   try {
-    globalThis.localStorage.removeItem(ownerKey(key));
+    storage.removeItem(ownerKey(key));
   } catch {
   }
 }
 
 function isOwnedByViewer(key: string, viewer?: CartCheckoutViewer): boolean {
-  if (!viewer || typeof globalThis.localStorage === "undefined") return true;
+  if (!viewer) return true;
+  let storage: Storage | undefined;
+  try {
+    storage = globalThis.localStorage;
+  } catch {
+    throw new DurableRequestError("storage", `Cannot safely start ${label} because its durable request state cannot be read`);
+  }
+  if (!storage) return true;
   let owner: string | null;
   try {
-    owner = globalThis.localStorage.getItem(ownerKey(key));
+    owner = storage.getItem(ownerKey(key));
   } catch {
     throw new DurableRequestError("storage", `Cannot safely start ${label} because its durable request state cannot be read`);
   }
@@ -298,8 +329,8 @@ export async function withCartMutation<T>(
   operation: () => Promise<T>,
   viewer?: CartCheckoutViewer,
 ): Promise<T> {
-  if (oneContext()) return operation();
-  return withDurableRequestLock(slotKey(scopes[0], null), label, async () => {
+  if (skipDurableCheckout()) return operation();
+  return withDurableRequestLock(scopeLockKey(scopes[0]), label, async () => {
     const blocked = keptCheckouts(scopes, viewer).some(
       (kept) =>
         inSlot(scopes, kept.key, null) ||
@@ -334,7 +365,7 @@ export async function retainCartCheckout(
 ): Promise<CartCheckoutRequest> {
   const request = cartCheckoutRequest(input);
   const key = slotKey(scopes[0], slot);
-  await withDurableRequestLock(key, label, async () => {
+  await withDurableRequestLock(scopeLockKey(scopes[0]), label, async () => {
     const elsewhere = keptCheckouts(scopes, viewer).some(
       (kept) =>
         kept.key !== key &&
@@ -392,10 +423,10 @@ export async function pendingCartCheckout(
   slot: string | null,
   viewer?: CartCheckoutViewer,
 ): Promise<CartCheckoutRequest | null> {
-  if (oneContext()) return null;
+  if (skipDurableCheckout()) return null;
   for (const scope of scopes) {
     const key = slotKey(scope, slot);
-    const pending = await withDurableRequestLock(key, label, async () => {
+    const pending = await withDurableRequestLock(scopeLockKey(scope), label, async () => {
       const kept = readDurableRequest(key, label);
       return kept && isOwnedByViewer(key, viewer) ? keptCheckout(kept) : null;
     });
@@ -411,10 +442,10 @@ export async function recoverCartCheckout(
   options?: RequestOptions,
   viewer?: CartCheckoutViewer,
 ): Promise<ClientCheckoutAcceptance | null> {
-  if (oneContext()) return null;
+  if (skipDurableCheckout()) return null;
   for (const scope of scopes) {
     const key = slotKey(scope, slot);
-    const recovered = await withDurableRequestLock(key, label, async () => {
+    const recovered = await withDurableRequestLock(scopeLockKey(scope), label, async () => {
       const pending = readDurableRequest(key, label);
       if (!pending || !isOwnedByViewer(key, viewer)) return null;
       const request = keptCheckout(pending);

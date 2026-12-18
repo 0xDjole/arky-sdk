@@ -35,7 +35,6 @@ export interface LiveSocketMultiplexerConfig {
   getAuth: () => LiveAuthCredentials;
   onAuthFailure?: (failedToken?: string) => Promise<boolean> | boolean;
   createWebSocket?: LiveWebSocketFactory;
-  webSocketKey?: object;
   closeGraceMs?: number;
   batchWindowMs?: number;
   debounceWindowMs?: number;
@@ -52,8 +51,6 @@ interface SubscriberEntry {
   pendingEvents: Map<string, { topic: LiveTopic; updated_at: EpochMilliseconds }>;
   pendingResync: boolean;
 }
-
-const tabPools = new WeakMap<object, Map<string, SpaceChannel>>();
 
 export function liveTopicKey(topic: LiveTopic): string {
   switch (topic.type) {
@@ -109,8 +106,7 @@ class SpaceChannel {
   private readonly url: string;
   private readonly pool: Map<string, SpaceChannel>;
   private readonly poolKey: string;
-  private readonly onRemoved?: (channel: SpaceChannel) => void;
-  private getAuth: () => LiveAuthCredentials;
+  private readonly getAuth: () => LiveAuthCredentials;
   private readonly onAuthFailure?: (failedToken?: string) => Promise<boolean> | boolean;
   private readonly createWebSocket: LiveWebSocketFactory;
   private readonly closeGraceMs: number;
@@ -136,6 +132,7 @@ class SpaceChannel {
   private refreshingAuth = false;
   private reconnectAttempts = 0;
   private hasConnectedOnce = false;
+  private needsResync = false;
   private disposed = false;
 
   private closeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -150,12 +147,10 @@ class SpaceChannel {
     pool: Map<string, SpaceChannel>,
     poolKey: string,
     config: LiveSocketMultiplexerConfig,
-    onRemoved?: (channel: SpaceChannel) => void,
   ) {
     this.url = url;
     this.pool = pool;
     this.poolKey = poolKey;
-    this.onRemoved = onRemoved;
     this.getAuth = config.getAuth;
     this.onAuthFailure = config.onAuthFailure;
     this.createWebSocket =
@@ -174,10 +169,6 @@ class SpaceChannel {
     this.reconnectMaxMs = config.reconnectMaxMs ?? RECONNECT_MAX_MS;
     this.maxTopics = config.maxTopics ?? MAX_TOPICS_PER_SOCKET;
     this.random = config.random ?? Math.random;
-  }
-
-  updateAuthProvider(getAuth: () => LiveAuthCredentials): void {
-    this.getAuth = getAuth;
   }
 
   subscribe(
@@ -288,6 +279,7 @@ class SpaceChannel {
 
   destroy(): void {
     this.disposed = true;
+    this.needsResync = false;
     this.clearAllTimers();
     this.detachVisibilityListener();
     this.detachOnlineListener();
@@ -317,7 +309,7 @@ class SpaceChannel {
     this.queuedUnsubscribe.clear();
     this.lastAuthJson = "";
     this.lastSentToken = undefined;
-    this.setStatus(this.reconnectAttempts > 0 ? "reconnecting" : "connecting");
+    this.setStatus(this.reconnectAttempts > 0 || this.needsResync ? "reconnecting" : "connecting");
 
     const ws = this.createWebSocket(this.url);
     this.socket = ws;
@@ -351,6 +343,9 @@ class SpaceChannel {
       const failedToken = this.lastSentToken;
       this.socket = null;
       this.ready = false;
+      if (this.hasConnectedOnce) {
+        this.needsResync = true;
+      }
       this.serverTopics.clear();
       this.lastAuthJson = "";
       this.lastSentToken = undefined;
@@ -405,8 +400,9 @@ class SpaceChannel {
   private handleFrame(frame: LiveServerFrame): void {
     switch (frame.type) {
       case "ready": {
-        const isReconnect = this.hasConnectedOnce && this.reconnectAttempts > 0;
+        const isReconnect = this.needsResync;
         this.hasConnectedOnce = true;
+        this.needsResync = false;
         this.reconnectAttempts = 0;
         this.ready = true;
         this.setStatus("ready");
@@ -652,7 +648,6 @@ class SpaceChannel {
     if (this.pool.get(this.poolKey) === this) {
       this.pool.delete(this.poolKey);
     }
-    this.onRemoved?.(this);
   }
 
   private attachOnlineListener(): void {
@@ -709,21 +704,10 @@ class SpaceChannel {
 
 export class LiveSocketMultiplexer {
   private readonly config: LiveSocketMultiplexerConfig;
-  private readonly pool: Map<string, SpaceChannel>;
-  private readonly localChannels = new Set<SpaceChannel>();
+  private readonly channels = new Map<string, SpaceChannel>();
 
   constructor(config: LiveSocketMultiplexerConfig) {
     this.config = config;
-    if (config.webSocketKey) {
-      let existingPool = tabPools.get(config.webSocketKey);
-      if (!existingPool) {
-        existingPool = new Map();
-        tabPools.set(config.webSocketKey, existingPool);
-      }
-      this.pool = existingPool;
-    } else {
-      this.pool = new Map();
-    }
   }
 
   subscribe(params: LiveSubscribeParams, options?: LiveSubscribeOptions): () => void {
@@ -731,32 +715,26 @@ export class LiveSocketMultiplexer {
       throw new TypeError("Subscribing to live updates requires a space_id");
     }
     const url = buildLiveSocketUrl(this.config.apiUrl, params.space_id);
-    let channel = this.pool.get(url);
+    let channel = this.channels.get(url);
     if (!channel) {
-      channel = new SpaceChannel(url, this.pool, url, this.config, (removed) => {
-        this.localChannels.delete(removed);
-      });
-      this.pool.set(url, channel);
-    } else {
-      channel.updateAuthProvider(this.config.getAuth);
+      channel = new SpaceChannel(url, this.channels, url, this.config);
+      this.channels.set(url, channel);
     }
-    this.localChannels.add(channel);
     return channel.subscribe(params.topics, params.onEvent, {
       onStatus: options?.onStatus ?? params.onStatus,
-      immediate: options?.immediate,
     });
   }
 
   notifyAuthChange(): void {
-    for (const channel of this.localChannels) {
+    for (const channel of this.channels.values()) {
       channel.notifyAuthChange();
     }
   }
 
   destroy(): void {
-    for (const channel of [...this.localChannels]) {
+    for (const channel of [...this.channels.values()]) {
       channel.destroy();
     }
-    this.localChannels.clear();
+    this.channels.clear();
   }
 }

@@ -1104,40 +1104,50 @@ function createArkyCore(
     return token;
   }
 
+  async function sendLogout(accessToken: string): Promise<boolean> {
+    const client = createHttpClient({
+      baseUrl: apiUrl,
+      forcedHeaders: config.forcedHeaders,
+      authStorage: { getTokens: () => ({ access_token: accessToken }) },
+      onUnauthorized: () => false,
+    });
+    return client.post<boolean>("/v1/auth/logout", undefined);
+  }
+
   async function logout(): Promise<ArkyLogoutResult> {
     if (apiToken) return { type: "api_token" };
     refuseParentCarried("Signing out");
     anonymousPromise = null;
     pendingSignIn = null;
     authority.reset();
-    const requested = storedSession();
-    if (!requested || !authorizationToken(requested)) {
-      updateSession(() => null);
-      return { type: "local_only" };
-    }
-    const sessionId = storedSessionId(requested);
-    try {
-      let currentToken = authorizationToken(requested);
-      let confirmed = false;
-      try {
-        confirmed = await httpClient.post<boolean>("/v1/auth/logout", undefined);
-      } catch (error) {
-        if (isArkyApiError(error) && refusedByArky({ status: error.statusCode, data: error.response }) && hasRefreshToken(requested)) {
-          const renewed = await refreshWithToken(requested.token.refresh_token);
-          currentToken = renewed.access_token;
-          confirmed = await publicHttpClient.post<boolean>("/v1/auth/logout", undefined, {
-            headers: { Authorization: `Bearer ${currentToken}` },
-          });
-        } else {
-          throw error;
-        }
+    return exclusive(`${storageKey}:refresh`, async () => {
+      const requested = storedSession();
+      if (!requested || !authorizationToken(requested)) {
+        updateSession(() => null);
+        return { type: "local_only" };
       }
-      updateSession((latest) => (latest && storedSessionId(latest) === sessionId ? null : latest));
-      return confirmed ? { type: "revoked", session_id: sessionId } : { type: "unconfirmed", session_id: sessionId };
-    } catch {
-      updateSession((latest) => (latest && storedSessionId(latest) === sessionId ? null : latest));
-      return { type: "unconfirmed", session_id: sessionId };
-    }
+      const sessionId = storedSessionId(requested);
+      try {
+        let currentToken = authorizationToken(requested)!;
+        let confirmed = false;
+        try {
+          confirmed = await sendLogout(currentToken);
+        } catch (error) {
+          if (isArkyApiError(error) && refusedByArky({ status: error.statusCode, data: error.response }) && hasRefreshToken(requested)) {
+            const renewed = await refreshWithToken(requested.token.refresh_token);
+            currentToken = renewed.access_token;
+            confirmed = await sendLogout(currentToken);
+          } else {
+            throw error;
+          }
+        }
+        updateSession((latest) => (latest && storedSessionId(latest) === sessionId ? null : latest));
+        return confirmed ? { type: "revoked", session_id: sessionId } : { type: "unconfirmed", session_id: sessionId };
+      } catch {
+        updateSession((latest) => (latest && storedSessionId(latest) === sessionId ? null : latest));
+        return { type: "unconfirmed", session_id: sessionId };
+      }
+    });
   }
 
   function watchOtherTabs(): void {
@@ -1576,7 +1586,10 @@ function createArkyCore(
         verify,
         enterPin,
         refresh(params?: RefreshSessionParams): Promise<AuthToken> {
-          return refreshWithToken(params?.refresh_token);
+          refuseApiToken("Refreshing a session");
+          refuseParentCarried("Refreshing the session");
+          const requestedRefreshToken = params?.refresh_token;
+          return exclusive(`${storageKey}:refresh`, () => refreshWithToken(requestedRefreshToken));
         },
         getSession(options?: RequestOptions): Promise<Session> {
           return httpClient.get<Session>("/v1/auth/session", options);

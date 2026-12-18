@@ -434,7 +434,7 @@ test('an API address with trailing slashes sends each call to its exact path', a
   assert.deepEqual(calls, [`https://api.example.test/v1/tenants/${TENANT_ID}`]);
 });
 
-test('a browser without Web Locks refuses to refresh the member session instead of racing other tabs', async (t) => {
+test('a browser without Web Locks falls back to the in-process queue and refreshes once for concurrent 401s', async (t) => {
   const storage = new MemoryStorage();
   const browser = Object.assign(new EventTarget(), { localStorage: storage });
   for (const [key, value] of [['window', browser], ['document', {}], ['navigator', {}]]) {
@@ -444,14 +444,20 @@ test('a browser without Web Locks refuses to refresh the member session instead 
   }
   storage.setItem(sessionStorageKey, retainedAdminSession);
   const calls = [];
-  t.mock.method(globalThis, 'fetch', async (url) => {
-    calls.push(new URL(url).pathname);
+  t.mock.method(globalThis, 'fetch', async (url, init = {}) => {
+    const path = new URL(url).pathname;
+    const authorization = new Headers(init.headers).get('authorization');
+    calls.push({ path, authorization });
+    if (path === '/v1/auth/refresh') return Response.json(issued(Date.now(), 2));
+    if (authorization === 'Bearer access-2') return Response.json({ id: TENANT_ID });
     return Response.json({ message: 'Expired', status_code: 401, error: 'GENERAL.UNAUTHENTICATED' }, { status: 401 });
   });
   const admin = createArky({ apiUrl: 'https://api.example.test' });
-  await assert.rejects(admin.space.get({ id: TENANT_ID }), (error) => error.name === 'ArkyError' && error.code === 'storage');
-  assert.deepEqual(calls, [`/v1/tenants/${TENANT_ID}`]);
-  assert.equal(storage.getItem(sessionStorageKey), retainedAdminSession);
+  const [first, second] = await Promise.all([admin.space.get({ id: TENANT_ID }), admin.space.get({ id: TENANT_ID })]);
+  assert.deepEqual(first, { id: TENANT_ID });
+  assert.deepEqual(second, { id: TENANT_ID });
+  assert.equal(calls.filter((call) => call.path === '/v1/auth/refresh').length, 1);
+  assert.equal(admin.getAccessToken(), 'access-2');
 });
 
 test('an Arky client on a phone, with neither Web Locks nor a document, keeps its sign-in in memory and refreshes it once for calls refused together', async (t) => {
