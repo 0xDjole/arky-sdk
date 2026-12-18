@@ -621,7 +621,8 @@ function useLiveEffect(
     return resolved.subscribe({
       space_id: spaceId,
       topics: currentTopics,
-      onEvent: () => {
+      onEvent: (event) => {
+        if (event.type === "refused") return;
         for (const queryKey of queryKeysRef.current) {
           void queryClient.invalidateQueries({ queryKey });
         }

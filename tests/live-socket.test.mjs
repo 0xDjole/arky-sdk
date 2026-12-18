@@ -53,9 +53,9 @@ function createFakeSocketPool() {
     emitMessage(frame) {
       this.onmessage?.({ data: JSON.stringify(frame) });
     }
-    emitClose() {
+    emitClose(code, reason) {
       this.readyState = 3;
-      this.onclose?.({});
+      this.onclose?.(code === undefined ? {} : { code, reason });
     }
   }
   return { sockets, FakeWebSocket };
@@ -531,4 +531,76 @@ test("arky.live.subscribe and store.live.subscribe wire client auth and react .u
     restoreDocument();
     globalThis.IS_REACT_ACT_ENVIRONMENT = prevISAct;
   }
+});
+
+test("LiveSocketMultiplexer refreshes auth on 4001 close, isolates separate clients, and avoids re-subscribing refused topics on reauth", async () => {
+  const { sockets, FakeWebSocket } = createFakeSocketPool();
+  let currentToken = "expired-token";
+  let refreshCalls = 0;
+
+  const muxA = new LiveSocketMultiplexer({
+    apiUrl,
+    getAuth: () => ({ token: currentToken }),
+    onAuthFailure: async (failedToken) => {
+      refreshCalls += 1;
+      assert.equal(failedToken, "expired-token");
+      currentToken = "fresh-token";
+      return true;
+    },
+    createWebSocket: (url) => new FakeWebSocket(url),
+    batchWindowMs: 10,
+    debounceWindowMs: 10,
+    closeGraceMs: 20,
+    reconnectMinMs: 500,
+  });
+
+  const muxB = new LiveSocketMultiplexer({
+    apiUrl,
+    getAuth: () => ({ token: "other-client-token" }),
+    createWebSocket: (url) => new FakeWebSocket(url),
+    batchWindowMs: 10,
+    debounceWindowMs: 10,
+    closeGraceMs: 20,
+  });
+
+  const unsubA = muxA.subscribe({
+    space_id: ids.tenant,
+    topics: [{ type: "indexes" }, { type: "broadcasts" }],
+    onEvent: () => {},
+  });
+  const unsubB = muxB.subscribe({
+    space_id: ids.tenant,
+    topics: [{ type: "indexes" }],
+    onEvent: () => {},
+  });
+
+  assert.equal(sockets.length, 2);
+  sockets[0].emitOpen();
+  sockets[1].emitOpen();
+  assert.deepEqual(sockets[0].sent[0], { type: "auth", token: "expired-token" });
+  assert.deepEqual(sockets[1].sent[0], { type: "auth", token: "other-client-token" });
+
+  sockets[0].emitClose(4001, "unauthorized");
+  await delay(30);
+  assert.equal(refreshCalls, 1);
+  assert.equal(sockets.length, 3);
+  sockets[2].emitOpen();
+  assert.deepEqual(sockets[2].sent[0], { type: "auth", token: "fresh-token" });
+  sockets[2].emitMessage({ type: "ready" });
+  sockets[2].emitMessage({
+    type: "subscribed",
+    topics: [{ type: "indexes" }, { type: "broadcasts" }],
+  });
+
+  currentToken = "demoted-token";
+  muxA.notifyAuthChange();
+  sockets[2].emitMessage({ type: "refused", topic: { type: "broadcasts" }, code: "forbidden" });
+  const sentBeforeReady = sockets[2].sent.length;
+  sockets[2].emitMessage({ type: "ready" });
+  const sentAfterReady = sockets[2].sent.slice(sentBeforeReady);
+  assert.equal(sentAfterReady.length, 0);
+
+  unsubA();
+  unsubB();
+  await delay(40);
 });

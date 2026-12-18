@@ -16,11 +16,12 @@ const DEBOUNCE_WINDOW_MS = 30;
 const RECONNECT_MIN_MS = 250;
 const RECONNECT_MAX_MS = 5000;
 const MAX_TOPICS_PER_SOCKET = 128;
+const WS_CLOSE_UNAUTHORIZED = 4001;
 
 export interface LiveWebSocket {
   readonly readyState: number;
   onopen: ((event: unknown) => void) | null;
-  onclose: ((event: unknown) => void) | null;
+  onclose: ((event?: { code?: number; reason?: string }) => void) | null;
   onerror: ((event: unknown) => void) | null;
   onmessage: ((event: { data?: unknown }) => void) | null;
   send(data: string): void;
@@ -32,6 +33,7 @@ export type LiveWebSocketFactory = (url: string) => LiveWebSocket;
 export interface LiveSocketMultiplexerConfig {
   apiUrl: string;
   getAuth: () => LiveAuthCredentials;
+  onAuthFailure?: (failedToken?: string) => Promise<boolean> | boolean;
   createWebSocket?: LiveWebSocketFactory;
   webSocketKey?: object;
   closeGraceMs?: number;
@@ -51,7 +53,6 @@ interface SubscriberEntry {
   pendingResync: boolean;
 }
 
-const defaultSocketKey = {};
 const tabPools = new WeakMap<object, Map<string, SpaceChannel>>();
 
 export function liveTopicKey(topic: LiveTopic): string {
@@ -108,7 +109,9 @@ class SpaceChannel {
   private readonly url: string;
   private readonly pool: Map<string, SpaceChannel>;
   private readonly poolKey: string;
+  private readonly onRemoved?: (channel: SpaceChannel) => void;
   private getAuth: () => LiveAuthCredentials;
+  private readonly onAuthFailure?: (failedToken?: string) => Promise<boolean> | boolean;
   private readonly createWebSocket: LiveWebSocketFactory;
   private readonly closeGraceMs: number;
   private readonly batchWindowMs: number;
@@ -121,6 +124,7 @@ class SpaceChannel {
   private readonly subscribers = new Set<SubscriberEntry>();
   private readonly topicRefs = new Map<string, { topic: LiveTopic; count: number }>();
   private readonly serverTopics = new Set<string>();
+  private readonly refusedTopics = new Set<string>();
   private readonly queuedSubscribe = new Map<string, LiveTopic>();
   private readonly queuedUnsubscribe = new Map<string, LiveTopic>();
 
@@ -128,6 +132,8 @@ class SpaceChannel {
   private status: LiveStatus = "closed";
   private ready = false;
   private lastAuthJson = "";
+  private lastSentToken: string | undefined = undefined;
+  private refreshingAuth = false;
   private reconnectAttempts = 0;
   private hasConnectedOnce = false;
   private disposed = false;
@@ -137,17 +143,21 @@ class SpaceChannel {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
   private visibilityListener: (() => void) | null = null;
+  private onlineListener: (() => void) | null = null;
 
   constructor(
     url: string,
     pool: Map<string, SpaceChannel>,
     poolKey: string,
     config: LiveSocketMultiplexerConfig,
+    onRemoved?: (channel: SpaceChannel) => void,
   ) {
     this.url = url;
     this.pool = pool;
     this.poolKey = poolKey;
+    this.onRemoved = onRemoved;
     this.getAuth = config.getAuth;
+    this.onAuthFailure = config.onAuthFailure;
     this.createWebSocket =
       config.createWebSocket ??
       ((targetUrl) => {
@@ -199,6 +209,7 @@ class SpaceChannel {
     const wasEmpty = this.subscribers.size === 0;
     this.subscribers.add(entry);
     this.attachVisibilityListener();
+    this.attachOnlineListener();
 
     for (const [key, topic] of uniqueTopics) {
       const existing = this.topicRefs.get(key);
@@ -206,6 +217,7 @@ class SpaceChannel {
         existing.count += 1;
       } else {
         this.topicRefs.set(key, { topic, count: 1 });
+        this.refusedTopics.delete(key);
         this.queuedUnsubscribe.delete(key);
         if (!this.serverTopics.has(key)) {
           this.queuedSubscribe.set(key, topic);
@@ -213,7 +225,7 @@ class SpaceChannel {
       }
     }
 
-    if (wasEmpty && this.socket === null && this.reconnectTimer === null) {
+    if (wasEmpty && this.socket === null && this.reconnectTimer === null && !this.refreshingAuth) {
       this.openSocket();
     } else if (options?.onStatus) {
       options.onStatus(this.status);
@@ -235,6 +247,7 @@ class SpaceChannel {
         ref.count -= 1;
         if (ref.count <= 0) {
           this.topicRefs.delete(key);
+          this.refusedTopics.delete(key);
           this.queuedSubscribe.delete(key);
           if (this.serverTopics.has(key)) {
             this.queuedUnsubscribe.set(key, topic);
@@ -251,25 +264,41 @@ class SpaceChannel {
   }
 
   notifyAuthChange(): void {
-    if (!isSocketOpen(this.socket)) return;
-    const frame = cleanAuthPayload(this.getAuth());
-    const serialized = JSON.stringify(frame);
-    if (serialized === this.lastAuthJson) return;
-    this.lastAuthJson = serialized;
-    this.socket.send(serialized);
+    if (this.disposed) return;
+    if (isSocketOpen(this.socket)) {
+      const credentials = this.getAuth();
+      const frame = cleanAuthPayload(credentials);
+      const serialized = JSON.stringify(frame);
+      if (serialized === this.lastAuthJson) return;
+      this.refusedTopics.clear();
+      this.lastAuthJson = serialized;
+      this.lastSentToken = credentials.token;
+      this.socket.send(serialized);
+      return;
+    }
+    if (this.socket === null && this.subscribers.size > 0 && !this.refreshingAuth) {
+      if (this.reconnectTimer !== null) {
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+      }
+      this.reconnectAttempts = 0;
+      this.openSocket();
+    }
   }
 
   destroy(): void {
     this.disposed = true;
     this.clearAllTimers();
     this.detachVisibilityListener();
+    this.detachOnlineListener();
     this.subscribers.clear();
     this.topicRefs.clear();
     this.serverTopics.clear();
+    this.refusedTopics.clear();
     this.queuedSubscribe.clear();
     this.queuedUnsubscribe.clear();
     this.closeSocketCleanly();
-    this.pool.delete(this.poolKey);
+    this.removeFromPool();
   }
 
   private setStatus(next: LiveStatus): void {
@@ -284,7 +313,10 @@ class SpaceChannel {
     if (this.disposed || this.subscribers.size === 0) return;
     this.ready = false;
     this.serverTopics.clear();
+    this.refusedTopics.clear();
+    this.queuedUnsubscribe.clear();
     this.lastAuthJson = "";
+    this.lastSentToken = undefined;
     this.setStatus(this.reconnectAttempts > 0 ? "reconnecting" : "connecting");
 
     const ws = this.createWebSocket(this.url);
@@ -292,9 +324,11 @@ class SpaceChannel {
 
     ws.onopen = () => {
       if (this.socket !== ws || this.disposed) return;
-      const frame = cleanAuthPayload(this.getAuth());
+      const credentials = this.getAuth();
+      const frame = cleanAuthPayload(credentials);
       const serialized = JSON.stringify(frame);
       this.lastAuthJson = serialized;
+      this.lastSentToken = credentials.token;
       ws.send(serialized);
     };
 
@@ -312,19 +346,56 @@ class SpaceChannel {
 
     ws.onerror = () => {};
 
-    ws.onclose = () => {
+    ws.onclose = (event) => {
       if (this.socket !== ws) return;
+      const failedToken = this.lastSentToken;
       this.socket = null;
       this.ready = false;
       this.serverTopics.clear();
       this.lastAuthJson = "";
+      this.lastSentToken = undefined;
       if (this.batchTimer !== null) {
         clearTimeout(this.batchTimer);
         this.batchTimer = null;
       }
       if (this.disposed || this.subscribers.size === 0) {
         this.setStatus("closed");
-        this.pool.delete(this.poolKey);
+        this.removeFromPool();
+        return;
+      }
+      if (event?.code === WS_CLOSE_UNAUTHORIZED && this.onAuthFailure && !this.refreshingAuth) {
+        this.refreshingAuth = true;
+        this.setStatus("reconnecting");
+        Promise.resolve(this.onAuthFailure(failedToken))
+          .then((recovered) => {
+            this.refreshingAuth = false;
+            if (this.disposed || this.subscribers.size === 0) {
+              this.setStatus("closed");
+              this.removeFromPool();
+              return;
+            }
+            if (recovered) {
+              this.reconnectAttempts = 0;
+              this.openSocket();
+              return;
+            }
+            const nextToken = this.getAuth().token;
+            if (nextToken !== failedToken) {
+              this.reconnectAttempts = 0;
+              this.openSocket();
+              return;
+            }
+            this.setStatus("closed");
+          })
+          .catch(() => {
+            this.refreshingAuth = false;
+            if (this.disposed || this.subscribers.size === 0) {
+              this.setStatus("closed");
+              this.removeFromPool();
+              return;
+            }
+            this.scheduleReconnect();
+          });
         return;
       }
       this.scheduleReconnect();
@@ -339,10 +410,11 @@ class SpaceChannel {
         this.reconnectAttempts = 0;
         this.ready = true;
         this.setStatus("ready");
-        this.queuedUnsubscribe.clear();
         this.queuedSubscribe.clear();
         for (const [key, ref] of this.topicRefs) {
-          this.queuedSubscribe.set(key, ref.topic);
+          if (!this.serverTopics.has(key) && !this.refusedTopics.has(key)) {
+            this.queuedSubscribe.set(key, ref.topic);
+          }
         }
         this.flushTopicBatch();
         if (isReconnect) {
@@ -353,6 +425,7 @@ class SpaceChannel {
       case "subscribed": {
         for (const topic of frame.topics) {
           const key = liveTopicKey(topic);
+          this.refusedTopics.delete(key);
           if (this.topicRefs.has(key)) {
             this.serverTopics.add(key);
           }
@@ -362,6 +435,7 @@ class SpaceChannel {
       case "refused": {
         const key = liveTopicKey(frame.topic);
         this.serverTopics.delete(key);
+        this.refusedTopics.add(key);
         this.queuedSubscribe.delete(key);
         for (const subscriber of this.subscribers) {
           if (subscriber.topics.has(key)) {
@@ -493,10 +567,11 @@ class SpaceChannel {
       this.closeTimer = null;
       if (this.subscribers.size > 0) return;
       this.detachVisibilityListener();
+      this.detachOnlineListener();
       this.clearPendingOperationTimers();
       this.closeSocketCleanly();
       this.setStatus("closed");
-      this.pool.delete(this.poolKey);
+      this.removeFromPool();
     }, this.closeGraceMs);
   }
 
@@ -573,6 +648,51 @@ class SpaceChannel {
     doc.addEventListener("visibilitychange", this.visibilityListener);
   }
 
+  private removeFromPool(): void {
+    if (this.pool.get(this.poolKey) === this) {
+      this.pool.delete(this.poolKey);
+    }
+    this.onRemoved?.(this);
+  }
+
+  private attachOnlineListener(): void {
+    if (this.onlineListener !== null) return;
+    const win = typeof globalThis !== "undefined"
+      ? (globalThis as {
+          window?: {
+            addEventListener?: (type: string, listener: () => void) => void;
+            removeEventListener?: (type: string, listener: () => void) => void;
+          };
+        }).window
+      : undefined;
+    if (!win?.addEventListener) return;
+    this.onlineListener = () => {
+      if (this.disposed || this.subscribers.size === 0 || this.socket !== null || this.refreshingAuth) {
+        return;
+      }
+      if (this.reconnectTimer !== null) {
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+      }
+      this.reconnectAttempts = 0;
+      this.openSocket();
+    };
+    win.addEventListener("online", this.onlineListener);
+  }
+
+  private detachOnlineListener(): void {
+    if (this.onlineListener === null) return;
+    const win = typeof globalThis !== "undefined"
+      ? (globalThis as {
+          window?: {
+            removeEventListener?: (type: string, listener: () => void) => void;
+          };
+        }).window
+      : undefined;
+    win?.removeEventListener?.("online", this.onlineListener);
+    this.onlineListener = null;
+  }
+
   private detachVisibilityListener(): void {
     if (this.visibilityListener === null) return;
     const doc = typeof globalThis !== "undefined"
@@ -594,17 +714,16 @@ export class LiveSocketMultiplexer {
 
   constructor(config: LiveSocketMultiplexerConfig) {
     this.config = config;
-    const key =
-      config.webSocketKey ??
-      (config.createWebSocket
-        ? config
-        : ((globalThis as { WebSocket?: object }).WebSocket ?? defaultSocketKey));
-    let existingPool = tabPools.get(key);
-    if (!existingPool) {
-      existingPool = new Map();
-      tabPools.set(key, existingPool);
+    if (config.webSocketKey) {
+      let existingPool = tabPools.get(config.webSocketKey);
+      if (!existingPool) {
+        existingPool = new Map();
+        tabPools.set(config.webSocketKey, existingPool);
+      }
+      this.pool = existingPool;
+    } else {
+      this.pool = new Map();
     }
-    this.pool = existingPool;
   }
 
   subscribe(params: LiveSubscribeParams, options?: LiveSubscribeOptions): () => void {
@@ -614,7 +733,9 @@ export class LiveSocketMultiplexer {
     const url = buildLiveSocketUrl(this.config.apiUrl, params.space_id);
     let channel = this.pool.get(url);
     if (!channel) {
-      channel = new SpaceChannel(url, this.pool, url, this.config);
+      channel = new SpaceChannel(url, this.pool, url, this.config, (removed) => {
+        this.localChannels.delete(removed);
+      });
       this.pool.set(url, channel);
     } else {
       channel.updateAuthProvider(this.config.getAuth);

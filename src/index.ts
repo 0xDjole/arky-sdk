@@ -533,6 +533,30 @@ function createArkyCore(
         ...(actAs ? { act_as: actAs } : {}),
       };
     },
+    onAuthFailure: apiToken
+      ? undefined
+      : parent
+        ? async (failedToken) => {
+            try {
+              const tokens = parent.credentials.getTokens();
+              if (!tokens) return false;
+              await parent.credentials.refresh(tokens);
+              return parent.credentials.getTokens()?.access_token !== failedToken;
+            } catch {
+              return false;
+            }
+          }
+        : async (failedToken) => {
+            if (!failedToken) return false;
+            try {
+              return await recoverUnauthorized(failedToken, "/live", {
+                status: 401,
+                data: { status_code: 401, error: "GENERAL.UNAUTHENTICATED" },
+              });
+            } catch {
+              return false;
+            }
+          },
   });
 
   function emit(): void {
