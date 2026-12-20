@@ -44,6 +44,8 @@ import type {
   UpdateCompanyLocationParams,
   UpdateCompanyParams,
   ClientFindCompanyAssignableAccessParams,
+  ClientFindCompanyIdentityAccessParams,
+  ClientFindCompanyLocationsParams,
   ClientGetCompanyAccessParams,
 } from "../types/company";
 import type {
@@ -1097,6 +1099,10 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
           client.companies.create({ space_id: spaceId, ...params }, options),
         getAccess: (params: WithoutSpace<ClientGetCompanyAccessParams>, options?: RequestOptions) =>
           client.companies.getAccess({ space_id: spaceId, ...params }, options),
+        findMemberships: (params: WithoutSpace<ClientFindCompanyIdentityAccessParams> = {}, options?: RequestOptions) =>
+          withCursorReset(params, (next) => client.companies.findMemberships({ space_id: spaceId, ...next }, options)),
+        findLocations: (params: WithoutSpace<ClientFindCompanyLocationsParams>, options?: RequestOptions) =>
+          withCursorReset(params, (next) => client.companies.findLocations({ space_id: spaceId, ...next }, options)),
         update: (params: Omit<UpdateCompanyParams, "space_id">, options?: RequestOptions) =>
           client.companies.update({ space_id: spaceId, ...params }, options),
         location: {

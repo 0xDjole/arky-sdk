@@ -342,7 +342,7 @@ export type FindCompanyLocationsParams = FindCompanyLocationsByCompanyParams | F
 
 export interface ClientFindCompanyLocationsParams {
   space_id: string;
-  company_id?: string;
+  company_id: string;
   limit?: number;
   cursor?: string | null;
 }
@@ -470,7 +470,6 @@ export type FindCompanyIdentityAccessParams =
 
 export interface ClientFindCompanyIdentityAccessParams {
   space_id: string;
-  company_id?: string;
   limit?: number;
   cursor?: string | null;
 }

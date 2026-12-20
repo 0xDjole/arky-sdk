@@ -60,7 +60,7 @@ const arkySurface = {
   "commerce.rental": ["execute", "find", "get"],
   "commerce.return": ["cancel", "create", "execute", "find", "findRentalOptions", "get", "getDestinationOptions", "getInspectionUnit", "getOrderOptions", "reduction", "updateTrackings"],
   "commerce.subscription": ["assign", "cancel", "changeTerms", "find", "findChanges", "findHistory", "findOrders", "get", "getCalendar", "getDeliveryOptions", "getSwitchDeliveryOptions", "getTerms", "pause", "resume", "reviewCancellation", "reviewSwitch", "reviewTerms", "revoke", "scheduleEnd", "selectPaymentMethod", "skipNext", "switch", "transferMinimum", "withdrawTerms"],
-  companies: ["create", "delete", "find", "findAssignableAccess", "get", "getAccess", "reviewTaxRegistration", "setPurchasing", "setTax", "submitTaxRegistration", "update"],
+  companies: ["create", "delete", "find", "findAssignableAccess", "findLocations", "findMemberships", "get", "getAccess", "reviewTaxRegistration", "setPurchasing", "setTax", "submitTaxRegistration", "update"],
   "companies.identityAccess": ["create", "delete", "find", "get", "resendInvite", "update"],
   "companies.location": ["create", "delete", "find", "get", "reviewTaxRegistration", "setPurchasing", "setTax", "submitTaxRegistration", "update"],
   "content": ["load", "loadRecords", "resolveFields"],

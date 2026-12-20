@@ -4,7 +4,7 @@ import type { Order, OrderBookingLineItem, OrderProductLineItem, OrderRentalLine
 export type WebhookOrderLineItem =
   | ({ type: "product" } & Omit<OrderProductLineItem, "product_id">)
   | ({ type: "booking" } & OrderBookingLineItem)
-  | ({ type: "subscription" } & Omit<OrderSubscriptionLineItem, "access" | "access_offering">)
+  | ({ type: "subscription" } & Omit<OrderSubscriptionLineItem, "access" | "access_offering" | "access_plan">)
   | ({ type: "rental" } & Omit<OrderRentalLineItem, "product_id">);
 
 export type WebhookOrder = Omit<Order, "status" | "totals" | "line_items" | "access"> & { line_items: WebhookOrderLineItem[] };

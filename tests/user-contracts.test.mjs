@@ -31,13 +31,13 @@ function clientFor(sessionStorage) {
   return createArky({ ...idFactories, apiUrl: baseUrl, sessionStorage });
 }
 
-test("the Admin identity query reads holders of one contact email or number as a page with its cursor", async (context) => {
+test("Admin can filter by verification independently of a contact search and page with the returned cursor", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
-  await admin().identities.find({ space_id: tenantId, index: "identities", contact_email: "ana@example.test", limit: 10, cursor: "next" });
-  await admin().identities.find({ space_id: tenantId, index: "identities", contact_number: "+38761222333" });
+  await admin().identities.find({ space_id: tenantId, index: "identities", query: "ana@example.test", type: "anonymous", has_contact: true, limit: 10, cursor: "next" });
+  await admin().identities.find({ space_id: tenantId, index: "identities", query: "+38761222333", type: "verified" });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/tenants/${tenantId}/identities/query`, { index: "identities", contact_email: "ana@example.test", limit: 10, cursor: "next" }],
-    ["POST", `/v1/tenants/${tenantId}/identities/query`, { index: "identities", contact_number: "+38761222333" }],
+    ["POST", `/v1/tenants/${tenantId}/identities/query`, { index: "identities", query: "ana@example.test", type: "anonymous", has_contact: true, limit: 10, cursor: "next" }],
+    ["POST", `/v1/tenants/${tenantId}/identities/query`, { index: "identities", query: "+38761222333", type: "verified" }],
   ]);
 });
 

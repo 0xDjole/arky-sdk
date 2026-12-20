@@ -426,6 +426,11 @@ export interface OrderLineAccessOffering {
   fields: Field[];
 }
 
+export interface OrderLineAccessPlan {
+  id: string;
+  fields: Field[];
+}
+
 export interface OrderLineAccess {
   id: string;
   key: string;
@@ -453,6 +458,7 @@ export interface OrderSubscriptionLineItem {
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
   access_offering: OrderLineAccessOffering;
+  access_plan?: OrderLineAccessPlan;
   access: OrderLineAccess;
 }
 

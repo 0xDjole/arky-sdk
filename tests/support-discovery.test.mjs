@@ -52,7 +52,7 @@ function storefront() {
 }
 
 function storefrontConversation(state = "flow") {
-  return { id: conversationId, inbox_id: inboxId, channel_id: channelId, subject: "", type: { type: "chat", language: "bs" }, state, unread: true, newest_message_at: 1, user_read: { type: "unread" }, created_at: 1, updated_at: 1 };
+  return { id: conversationId, inbox_id: inboxId, subject: "", type: { type: "chat", language: "bs" }, state, unread: true, newest_message_at: 1, user_read: { type: "unread" }, created_at: 1, updated_at: 1 };
 }
 
 const at = 1_900_000_000_000;
@@ -836,6 +836,17 @@ test("the inbox lists unread or unassigned threads, and a history reads the mess
     ["POST", `/v1/tenants/${TENANT_ID}/conversations/query`, {}, { index: "conversations", participant_identity_id: ids.member, unassigned: true, limit: 20 }],
     ["POST", `/v1/tenants/${TENANT_ID}/conversations/query`, {}, { index: "conversations", assigned_identity_id: ids.member }],
     ["GET", `/v1/tenants/${TENANT_ID}/conversations/${conversationId}/messages`, { after_sequence: "41", limit: "50" }, null],
+  ]);
+});
+
+test("findClient lists the patient's own chats with read positions and no staff fields", async (context) => {
+  const page = { items: [storefrontConversation()], cursor: "threads:3" };
+  const calls = recordFetch(context, () => page);
+  const params = { index: "conversations", limit: 20, cursor: "threads:2" };
+  const found = await storefront().support.conversation.findClient({ space_id: ids.tenant, ...params });
+  assert.deepEqual(found, page);
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
+    ["POST", `/v1/tenants/${ids.tenant}/conversations/query`, {}, params],
   ]);
 });
 

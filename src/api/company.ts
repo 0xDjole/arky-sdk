@@ -3,7 +3,11 @@ import type { RequestOptions } from "../types/api";
 import type { DeletedResponse, PaginatedResponse } from "../types/common";
 import type { AccessDetail } from "../types/access";
 import type {
+  ClientCompanyIdentityAccess,
+  ClientCompanyLocation,
   ClientFindCompanyAssignableAccessParams,
+  ClientFindCompanyIdentityAccessParams,
+  ClientFindCompanyLocationsParams,
   ClientGetCompanyAccessParams,
   Company,
   CompanyFindParams,
@@ -78,6 +82,29 @@ export const createCompanyApi = (apiConfig: ApiConfig) => ({
       tenantPath(params.space_id, `companies/${segment(params.id)}/access`),
       options,
     );
+  },
+
+  findMemberships(
+    params: ClientFindCompanyIdentityAccessParams,
+    options?: RequestOptions,
+  ): Promise<PaginatedResponse<ClientCompanyIdentityAccess>> {
+    const { space_id, limit, cursor } = params;
+    return apiConfig.httpClient.get<PaginatedResponse<ClientCompanyIdentityAccess>>(
+      tenantPath(space_id, "company-identity-access/me"),
+      { ...options, params: { limit, cursor } },
+    );
+  },
+
+  findLocations(
+    params: ClientFindCompanyLocationsParams,
+    options?: RequestOptions,
+  ): Promise<PaginatedResponse<ClientCompanyLocation>> {
+    const { space_id, company_id, limit, cursor } = params;
+    const path = tenantRecordPath(space_id, "companies", requireId(company_id, "company"));
+    return apiConfig.httpClient.get<PaginatedResponse<ClientCompanyLocation>>(`${path}/locations`, {
+      ...options,
+      params: { limit, cursor },
+    });
   },
 
   findAssignableAccess(

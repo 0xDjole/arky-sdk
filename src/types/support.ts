@@ -797,7 +797,6 @@ export type ClientConversationType =
 export interface ClientConversation {
   id: string;
   inbox_id: string;
-  channel_id: string;
   subject: string;
   type: ClientConversationType;
   state: ConversationStateName;

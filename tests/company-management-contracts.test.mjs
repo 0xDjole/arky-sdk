@@ -454,7 +454,7 @@ test("the store's companies binds spaceId for getAccess, findAccess, update, loc
     return response({ id: otherId });
   });
   const shop = tenantCompanies();
-  assert.deepEqual(Object.keys(shop).sort(), ["create", "find", "findAssignableAccess", "get", "getAccess", "identityAccess", "location", "update"]);
+  assert.deepEqual(Object.keys(shop).sort(), ["create", "find", "findAssignableAccess", "findLocations", "findMemberships", "get", "getAccess", "identityAccess", "location", "update"]);
   assert.deepEqual(Object.keys(shop.location).sort(), ["create", "delete", "find", "get", "update"]);
   assert.deepEqual(Object.keys(shop.identityAccess).sort(), ["create", "delete", "find", "get", "resendInvite", "update"]);
   assert.equal("access" in shop, false);
@@ -531,4 +531,25 @@ test("the site's company, location and member answers say what the caller itself
   assert.equal((await shop.update({ space_id, id: selectedTenantId, expected_updated_at: now, key: "buyer", legal_name: "Buyer", contact: null, billing_address: null })).access, "write");
   assert.equal((await shop.location.get({ space_id, id: otherId })).access, "read");
   assert.deepEqual((await shop.identityAccess.find({ space_id, index: "company-identity-access", limit: 10 })).items.map((item) => item.access), ["read"]);
+});
+
+test("company buyers page their own memberships and reached locations through scoped reads", async (context) => {
+  const calls = [];
+  const base = `/v1/tenants/${storefrontIdentity.spaceId}`;
+  context.mock.method(globalThis, "fetch", async (url, init = {}) => {
+    const target = new URL(url);
+    calls.push([init.method ?? "GET", target.pathname, Object.fromEntries(target.searchParams)]);
+    assert.equal(new Headers(init.headers).get("authorization"), `Bearer ${visitorToken}`);
+    return response({ items: [{ id, access: "read" }], cursor: "more" });
+  });
+  const companies = tenantCompanies();
+  const memberships = await companies.findMemberships({ limit: 5, cursor: "next", identity_id: otherId });
+  assert.equal(memberships.cursor, "more");
+  const locations = await companies.findLocations({ company_id: selectedTenantId, limit: 1 });
+  assert.equal(locations.items[0].access, "read");
+  await assert.rejects(async () => companies.findLocations({}), TypeError);
+  assert.deepEqual(calls, [
+    ["GET", `${base}/company-identity-access/me`, { limit: "5", cursor: "next" }],
+    ["GET", `${base}/companies/${selectedTenantId}/locations`, { limit: "1" }],
+  ]);
 });

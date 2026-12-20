@@ -3,7 +3,7 @@ import type { ContentRecord, RecordQuery } from "./content";
 import type { FieldQuery } from "./field";
 import type { IdentityScope } from "./session";
 import type { EpochMilliseconds } from "./time";
-import type { IdentityFieldFilter, IdentitySearchSnapshot } from "./user";
+import type { IdentityFieldFilter, IdentitySearchSnapshot, IdentitySearchType } from "./user";
 
 export type ProductLookupField =
   | "status"
@@ -422,6 +422,7 @@ export interface IdentityQueryParams {
   query?: string;
   filters?: IdentityFieldFilter[];
   records?: RecordQuery[];
+  type?: IdentitySearchType;
   has_contact?: boolean;
   has_cart?: boolean;
   has_order?: boolean;

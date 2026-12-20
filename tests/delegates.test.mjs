@@ -191,3 +191,28 @@ test("a client acting for a child gets the child back from a contact choice and 
     [mePath, null],
   ]);
 });
+
+test("an acted-on profile is checked against the child and never becomes the parent's stored profile", async (context) => {
+  const storage = signedInStorage();
+  const parent = signedInUser(ids.user);
+  const child = userRecord(childId);
+  let wrongAnswer = false;
+  const calls = recordFetch(context, (call) => {
+    if (call.path !== mePath) throw new Error(call.path);
+    if (call.headers.get("x-arky-act-as") === null) return parent;
+    if (call.method === "PATCH") return errorResponse(403, "ACT_AS.NOT_HERE", "Only your own profile can be changed");
+    return wrongAnswer ? parent : child;
+  });
+  const client = createArky({ apiUrl, sessionStorage: storage, ...idFactories });
+  client.setActAs(childId);
+  assert.deepEqual(await client.me.getMe(), child);
+  assert.deepEqual(client.session.identity, parent);
+  assert.deepEqual(createArky({ apiUrl, sessionStorage: storage, ...idFactories }).session.identity, parent);
+  await assert.rejects(client.me.updateProfile({ expected_updated_at: child.updated_at, addresses: [] }), { code: "ACT_AS.NOT_HERE" });
+  wrongAnswer = true;
+  await assert.rejects(client.me.getMe(), { code: "answer_mismatch" });
+  assert.deepEqual(client.session.identity, parent);
+  client.setActAs(null);
+  assert.deepEqual(await client.me.getMe(), parent);
+  assert.deepEqual(calls.map((call) => call.headers.get("x-arky-act-as")), [childId, childId, childId, null]);
+});

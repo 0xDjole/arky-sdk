@@ -891,9 +891,7 @@ function createArkyCore(
   async function hydrateSignedInIdentity(options?: RequestOptions): Promise<OwnIdentity | null> {
     if (apiToken) return null;
     try {
-      const identity = await meApi.getMe(options);
-      updateSession((current) => (current ? { ...current, identity } : current));
-      return identity;
+      return await getMe(options);
     } catch {
       return null;
     }
@@ -1483,24 +1481,30 @@ function createArkyCore(
     if (apiToken || config.forcedHeaders) return meApi.getMe(options);
     const current = storedSession();
     if (!current || (current.type !== "signed_in" && current.type !== "parent")) return null;
-    const expectedIdentityId = current.type === "signed_in" ? current.token.identity_id : current.identity_id;
+    const actingFor = authority.actAs();
+    const expectedIdentityId = actingFor ?? storedIdentityId(current);
     const identity = await meApi.getMe(options);
     if (identity.id !== expectedIdentityId) {
       throw new ArkyError("answer_mismatch", "The identity answer does not match its session");
     }
-    updateSession((latest) => (latest ? { ...latest, identity } : latest));
+    if (!actingFor) {
+      updateSession((latest) => (latest && storedIdentityId(latest) === identity.id ? { ...latest, identity } : latest));
+    }
     return identity;
   };
 
   const updateMe = async (params: UpdateIdentityMeParams, options?: RequestOptions): Promise<OwnIdentity> => {
-    const expectedIdentityId = requireSignedInSession("Updating profile");
+    const sessionIdentityId = requireSignedInSession("Updating profile");
+    const actingFor = authority.actAs();
+    const expectedIdentityId = actingFor ?? sessionIdentityId;
     const identity = await meApi.updateProfile(params, options);
     if (expectedIdentityId !== null) {
       if (identity.id !== expectedIdentityId) {
         throw new ArkyError("answer_mismatch", "The identity answer does not match its session");
       }
+      if (actingFor) return identity;
       updateSession((latest) => {
-        if (!latest) return latest;
+        if (!latest || storedIdentityId(latest) !== expectedIdentityId) return latest;
         if (isStoredIdentity(identity)) return { ...latest, identity };
         if (latest.identity) {
           return { ...latest, identity: { ...latest.identity, ...(identity as Partial<typeof latest.identity>) } };
@@ -1951,7 +1955,7 @@ type ArkyLibraryApi = Omit<ArkySurface<ReturnType<typeof createArkyCore>["commer
 type ArkySupportApi = Omit<ArkySurface<ReturnType<typeof createArkyCore>["support"]>, "conversation"> & {
   conversation: Omit<
     ArkySurface<ReturnType<typeof createArkyCore>["support"]["conversation"]>,
-    "get" | "markRead" | "findClient"
+    "get" | "markRead"
   > & {
     get: {
       (params: ClientGetConversationParams, options?: AdminRequestOptions): Promise<ClientConversation>;
