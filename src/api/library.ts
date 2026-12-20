@@ -5,12 +5,14 @@ import type {
   DigitalDownload,
   DownloadLibraryAssetParams,
   FindLibraryAssetsParams,
+  FindLibraryParams,
   GetLibraryProductParams,
   LibraryAsset,
   LibraryAssetCandidate,
   LibraryAssetsFindParams,
   LibraryGrant,
   LibraryGrantsFindParams,
+  LibraryItem,
   LibraryProduct,
 } from "../types/product";
 import { checkFlatQuery } from "../utils/indexQuery";
@@ -47,6 +49,14 @@ export function createLibraryApi(apiConfig: ApiConfig) {
 
   return {
     findAssets,
+
+    findProducts(params: FindLibraryParams, options?: RequestOptions): Promise<PaginatedResponse<LibraryItem>> {
+      const { space_id, ...query } = params;
+      return apiConfig.httpClient.get<PaginatedResponse<LibraryItem>>(
+        tenantPath(space_id, "digital-products/library"),
+        { ...options, params: query },
+      );
+    },
 
     findGrants(params: LibraryGrantsFindParams, options?: RequestOptions): Promise<PaginatedResponse<LibraryGrant>> {
       checkFlatQuery(params);

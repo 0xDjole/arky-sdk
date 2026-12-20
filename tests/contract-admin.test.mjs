@@ -44,7 +44,7 @@ const arkySurface = {
   "commerce.inventoryLevel": ["create", "find", "findStock", "get", "makeAvailable", "move", "receiveMove", "remove", "setAside"],
   "commerce.inventoryMovement": ["find", "get", "record"],
   "commerce.inventoryUnit": ["allocate", "correctSerial", "find", "get", "makeAvailable", "move", "receive", "setAside", "unassign", "writeOff"],
-  "commerce.library": ["download", "findAssets", "findGrants", "getProduct"],
+  "commerce.library": ["download", "findAssets", "findGrants", "findProducts", "getProduct"],
   "commerce.minimumProgress": ["get"],
   "commerce.order": ["answerBookingByLink", "answerBookingItem", "cancel", "cancelBookingItem", "cancelBookingSeries", "cancelProductItem", "correctDeliveryAddress", "disputeIdentity", "downloadAsset", "find", "findBookingItems", "findBookingReminders", "findFinancialSummaries", "findFulfillments", "findOrdersPayments", "findPayments", "findProducts", "fromLink", "get", "getFinancialSummary", "getPayment", "rescheduleBookingItem", "rescheduleBookingSeries", "resendReceipt", "resizeBookingItem", "resumePayment", "retainedToken", "revokeAccess", "stepBookingItem", "takeOffBookingAddOn", "update", "updateBookingItem"],
   "commerce.order.fiscalReceipt": ["copy", "correct", "deliver", "find", "get", "issue", "settle"],

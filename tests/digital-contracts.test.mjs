@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { File } from "node:buffer";
 import test from "node:test";
 
-import { createArky } from "../dist/index.js";
-import { apiUrl as baseUrl, fixedIdFactories, ids, jsonResponse, recordFetch, visitorStorage, visitorToken } from "./helpers/arky-fixtures.mjs";
+import { createArky, initialize } from "../dist/index.js";
+import { apiUrl as baseUrl, clientIdentity, fixedIdFactories, ids, jsonResponse, recordFetch, visitorStorage, visitorToken } from "./helpers/arky-fixtures.mjs";
 
 const tenantId = ids.tenant;
 const clientBase = `/v1/tenants/${tenantId}`;
@@ -172,4 +172,28 @@ test("library downloads never go to the retired library path", async (context) =
   assert.equal(calls[0].path, `${clientBase}/digital-products/${ids.product}/assets/${mediaId}/download`);
   assert.equal(calls[0].path.startsWith(`${clientBase}/library`), false);
   assert.deepEqual(calls[0].query, { reference: "r" });
+});
+
+test("buyers page their digital products through the scoped library without a staff grant search", async (context) => {
+  const item = { product_id: ids.product, product_key: "guide" };
+  const calls = recordFetch(context, (call) => call.query.cursor
+    ? { items: [item], cursor: null }
+    : { items: [], cursor: "next" });
+  const store = initialize(clientIdentity, { ...fixedIdFactories, apiUrl: baseUrl, sessionStorage: visitorStorage() });
+  const first = await store.commerce.library.findProducts({ limit: 20 });
+  assert.deepEqual(first, { items: [], cursor: "next" });
+  assert.deepEqual(await store.commerce.library.findProducts({ cursor: first.cursor, limit: 20 }), { items: [item], cursor: null });
+  await store.commerce.library.findProducts({ company_id: ids.company });
+  await store.commerce.library.findProducts({ company_location_id: ids.companyLocation });
+  assert.deepEqual(calls.map((call) => call.query), [
+    { limit: "20" },
+    { limit: "20", cursor: "next" },
+    { company_id: ids.company },
+    { company_location_id: ids.companyLocation },
+  ]);
+  for (const call of calls) {
+    assert.equal(call.method, "GET");
+    assert.equal(call.path, `${clientBase}/digital-products/library`);
+    assert.equal(call.headers.get("authorization"), `Bearer ${visitorToken}`);
+  }
 });

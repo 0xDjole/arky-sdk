@@ -152,6 +152,7 @@ import type {
   FindClientProductVariantsParams,
   FindClientProductsByIdsParams,
   FindLibraryAssetsParams,
+  FindLibraryParams,
   GetClientAvailabilityParams,
   GetClientBookingOfferingParams,
   GetClientBookingResourceParams,
@@ -987,6 +988,8 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
             client.commerce.order.disputeIdentity({ space_id: spaceId, ...params }, options),
         },
         library: {
+          findProducts: (params: WithoutSpace<FindLibraryParams> = {}, options?: RequestOptions) =>
+            withCursorReset(params, (next) => client.commerce.library.findProducts({ space_id: spaceId, ...next }, options)),
           findGrants: (params: Omit<LibraryGrantsFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<LibraryGrant>> =>
             withCursorReset(params, (next) => client.commerce.library.findGrants({ space_id: spaceId, ...next }, options)),
           getProduct: (params: WithoutSpace<GetLibraryProductParams>, options?: RequestOptions) =>
