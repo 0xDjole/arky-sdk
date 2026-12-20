@@ -464,10 +464,10 @@ test("the store's companies binds spaceId for getAccess, findAccess, update, loc
   const membershipCreate = { id, company_id: selectedTenantId, invite: { type: "email", email: "buyer@example.test", language: "bs" }, access_ids: [otherId], locations: { type: "all" } };
   const membershipUpdate = { expected_updated_at: now + 3, access_ids: [otherId], locations: { type: "ids", company_location_ids: [otherId] }, status: { type: "disabled" } };
   await shop.getAccess({ id: selectedTenantId });
-  await shop.update({ id: selectedTenantId, ...companyUpdate });
+  await shop.update({ id: selectedTenantId, ...companyUpdate, fields: detailBlocks, status: { type: "active" } });
   await shop.location.get({ id: otherId });
   await shop.location.create(locationCreate);
-  await shop.location.update({ id: otherId, ...locationUpdate });
+  await shop.location.update({ id: otherId, ...locationUpdate, fields: detailBlocks });
   assert.deepEqual(await shop.location.delete({ id: otherId, expected_updated_at: now + 2 }), { deleted: true });
   await shop.identityAccess.get({ id });
   await shop.identityAccess.create(membershipCreate);

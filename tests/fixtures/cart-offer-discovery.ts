@@ -9,7 +9,8 @@ declare const cartFind: ArkyClient["commerce"]["cart"]["find"];
 
 export type CartOfferContracts = [
   Assert<Equal<FindClientCartOffersParams, PublicParams>>,
-  Assert<Missing<ArkyClient["commerce"]["cart"], "findOffers">>,
+  Assert<Equal<Parameters<ArkyClient["commerce"]["cart"]["findOffers"]>[0], FindClientCartOffersParams>>,
+  Assert<Equal<Awaited<ReturnType<ArkyClient["commerce"]["cart"]["findOffers"]>>, PaginatedResponse<ClientCart>>>,
   Assert<Equal<Awaited<ReturnType<typeof cartFind>>, PaginatedResponse<Cart>>>,
   Assert<Equal<FindClientCartOffersParams, ({ company_id: string; company_location_id?: never } | { company_id?: never; company_location_id: string }) & { space_id: string; limit?: number; cursor?: string | null }>>,
   Assert<Equal<keyof FindClientCartOffersParams, "space_id" | "company_id" | "company_location_id" | "limit" | "cursor">>,

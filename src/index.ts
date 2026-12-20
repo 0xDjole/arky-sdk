@@ -1034,7 +1034,8 @@ function createArkyCore(
         : undefined;
     let result: SignInCodeSent;
     try {
-      result = await publicHttpClient.post<SignInCodeSent>(
+      const transport = usesPending && storedSession()?.type === "anonymous" ? httpClient : publicHttpClient;
+      result = await transport.post<SignInCodeSent>(
         tenantPath(spaceId, "auth/code"),
         {
           session_id: sessionId,

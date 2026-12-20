@@ -3,7 +3,11 @@ import type { RequestOptions } from "../types/api";
 import type { DeletedResponse, PaginatedResponse } from "../types/common";
 import type { AccessDetail } from "../types/access";
 import type {
+  ClientCompany,
   ClientCompanyIdentityAccess,
+  ClientCreateCompanyLocationParams,
+  ClientUpdateCompanyLocationParams,
+  ClientUpdateCompanyParams,
   ClientCompanyLocation,
   ClientFindCompanyAssignableAccessParams,
   ClientFindCompanyIdentityAccessParams,
@@ -129,6 +133,15 @@ export const createCompanyApi = (apiConfig: ApiConfig) => ({
     return apiConfig.httpClient.put<Company>(tenantRecordPath(space_id, "companies", id), body, options);
   },
 
+  updateForMember(params: ClientUpdateCompanyParams, options?: RequestOptions): Promise<ClientCompany> {
+    const { space_id, id, expected_updated_at, legal_name, contact, billing_address } = params;
+    return apiConfig.httpClient.put<ClientCompany>(
+      tenantRecordPath(space_id, "companies", id),
+      { expected_updated_at, legal_name, contact, billing_address },
+      options,
+    );
+  },
+
   delete(params: DeleteCompanyParams, options?: RequestOptions): Promise<Company> {
     return apiConfig.httpClient.delete<Company>(tenantRecordPath(params.space_id, "companies", params.id), {
       ...options,
@@ -160,6 +173,21 @@ export const createCompanyLocationApi = (apiConfig: ApiConfig) => {
       requireId(params.id, "company location");
       const { space_id, ...body } = params;
       return apiConfig.httpClient.post<CompanyLocation>(tenantPath(space_id, "company-locations"), body, options);
+    },
+
+    createForMember(params: ClientCreateCompanyLocationParams, options?: RequestOptions): Promise<ClientCompanyLocation> {
+      requireId(params.id, "company location");
+      const { space_id, ...body } = params;
+      return apiConfig.httpClient.post<ClientCompanyLocation>(tenantPath(space_id, "company-locations"), body, options);
+    },
+
+    updateForMember(params: ClientUpdateCompanyLocationParams, options?: RequestOptions): Promise<ClientCompanyLocation> {
+      const { space_id, id, expected_updated_at, legal_name, contact, shipping_address, billing_address, status } = params;
+      return apiConfig.httpClient.put<ClientCompanyLocation>(
+        locationPath(space_id, id),
+        { expected_updated_at, legal_name, contact, shipping_address, billing_address, status },
+        options,
+      );
     },
 
     update(params: UpdateCompanyLocationParams, options?: RequestOptions): Promise<CompanyLocation> {

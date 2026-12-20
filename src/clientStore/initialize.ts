@@ -32,7 +32,7 @@ import type {
   CompanyLocation,
   CompanyLocationFindParams,
   CreateCompanyIdentityAccessParams,
-  CreateCompanyLocationParams,
+  ClientCreateCompanyLocationParams,
   CreateCompanyParams,
   DeleteCompanyIdentityAccessParams,
   DeleteCompanyLocationParams,
@@ -41,8 +41,8 @@ import type {
   GetCompanyParams,
   ResendCompanyInviteParams,
   UpdateCompanyIdentityAccessParams,
-  UpdateCompanyLocationParams,
-  UpdateCompanyParams,
+  ClientUpdateCompanyLocationParams,
+  ClientUpdateCompanyParams,
   ClientFindCompanyAssignableAccessParams,
   ClientFindCompanyIdentityAccessParams,
   ClientFindCompanyLocationsParams,
@@ -673,6 +673,9 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
       },
       auth: {
         ...client.auth,
+        get visitorToken(): string | null {
+          return client.auth.visitorToken;
+        },
         openAnonymous: (action: AnonymousAction, options?: RequestOptions) =>
           client.auth.openAnonymous({ space_id: spaceId, action }, options),
         ensureSession: (action: AnonymousAction = { type: "checkout" }) => client.auth.ensureSession(spaceId, action),
@@ -1103,17 +1106,17 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
           withCursorReset(params, (next) => client.companies.findMemberships({ space_id: spaceId, ...next }, options)),
         findLocations: (params: WithoutSpace<ClientFindCompanyLocationsParams>, options?: RequestOptions) =>
           withCursorReset(params, (next) => client.companies.findLocations({ space_id: spaceId, ...next }, options)),
-        update: (params: Omit<UpdateCompanyParams, "space_id">, options?: RequestOptions) =>
-          client.companies.update({ space_id: spaceId, ...params }, options),
+        update: (params: WithoutSpace<ClientUpdateCompanyParams>, options?: RequestOptions) =>
+          client.companies.updateForMember({ ...params, space_id: spaceId }, options),
         location: {
           find: (params: Omit<CompanyLocationFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<CompanyLocation>> =>
             withCursorReset(params, (next) => client.companies.location.find({ space_id: spaceId, ...next }, options)),
           get: (params: Omit<GetCompanyLocationParams, "space_id">, options?: RequestOptions) =>
             client.companies.location.get({ space_id: spaceId, ...params }, options),
-          create: (params: Omit<CreateCompanyLocationParams, "space_id">, options?: RequestOptions) =>
-            client.companies.location.create({ space_id: spaceId, ...params }, options),
-          update: (params: Omit<UpdateCompanyLocationParams, "space_id">, options?: RequestOptions) =>
-            client.companies.location.update({ space_id: spaceId, ...params }, options),
+          create: (params: WithoutSpace<ClientCreateCompanyLocationParams>, options?: RequestOptions) =>
+            client.companies.location.createForMember({ ...params, space_id: spaceId }, options),
+          update: (params: WithoutSpace<ClientUpdateCompanyLocationParams>, options?: RequestOptions) =>
+            client.companies.location.updateForMember({ ...params, space_id: spaceId }, options),
           delete: (params: Omit<DeleteCompanyLocationParams, "space_id">, options?: RequestOptions) =>
             client.companies.location.delete({ space_id: spaceId, ...params }, options),
         },

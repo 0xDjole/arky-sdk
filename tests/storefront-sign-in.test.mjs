@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createArky } from "../dist/index.js";
+import { createArky, initialize } from "../dist/index.js";
 import {
   accessToken,
   authToken,
@@ -11,6 +11,7 @@ import {
   SessionStorage,
   signedInEmail,
   signedInUser,
+  storefrontIdentity,
   visitorSession,
   visitorToken,
 } from "./helpers/arky-fixtures.mjs";
@@ -38,6 +39,26 @@ test("a visitor's anonymous session is opened once, for the action that needs it
   assert.deepEqual(client.session, { type: "anonymous", id: ids.session, identity_id: ids.user, identity: null });
   assert.equal(client.auth.visitorToken, visitorToken);
   assert.equal(client.isAuthenticated, false);
+});
+
+test("only a bound anonymous visitor accompanies a storefront sign-in code request", async (context) => {
+  const calls = recordFetch(context, (call) => {
+    if (call.path === `${authBase}/anonymous`) return visitorSession(ids.user, ids.session);
+    if (call.path.endsWith("/code")) return { session_id: call.body.session_id, code_expires_at: 900 };
+    if (call.path === `${authBase}/verify`) return { type: "signed_in", token: authToken(ids.user, call.body.session_id) };
+    if (call.path === mePath) return signedInUser(ids.user);
+    return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
+  });
+  const client = clientFor();
+  await client.auth.ensureSession(ids.tenant, { type: "checkout" });
+  await client.auth.requestCode({ space_id: ids.network, session_id: ids.session, channel });
+  assert.equal(calls.at(-1).headers.get("authorization"), null);
+  await client.auth.requestCode({ space_id: ids.tenant, channel });
+  assert.equal(calls.at(-1).headers.get("authorization"), `Bearer ${visitorToken}`);
+  await client.auth.verify({ space_id: ids.tenant, code: "123456" });
+  assert.equal(client.session.identity_id, ids.user);
+  await client.auth.requestCode({ space_id: ids.tenant, channel });
+  assert.equal(calls.at(-1).headers.get("authorization"), null);
 });
 
 test("a sign-in sends the code under the session id the app picks, then the PIN, and keeps the signed-in session and its identity", async (context) => {
@@ -114,4 +135,18 @@ test("a PIN answer that names another session is refused and signs nobody in", a
   await client.auth.verify({ space_id: ids.tenant, code: "123456" });
   await assert.rejects(client.auth.enterPin({ space_id: ids.tenant, pin: "4821" }), (error) => error.code === "answer_mismatch");
   assert.equal(client.isAuthenticated, false);
+});
+
+test("a storefront follows the current visitor token through session creation and logout", async (context) => {
+  recordFetch(context, (call) => {
+    if (call.path === authBase + "/anonymous") return visitorSession(ids.user, ids.session);
+    if (call.path === "/v1/auth/logout") return true;
+    return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
+  });
+  const store = initialize(storefrontIdentity, { apiUrl, sessionStorage: new SessionStorage(), ...idFactories });
+  assert.equal(store.auth.visitorToken, null);
+  await store.auth.ensureSession();
+  assert.equal(store.auth.visitorToken, visitorToken);
+  assert.deepEqual(await store.auth.logout(), { type: "revoked", session_id: ids.session });
+  assert.equal(store.auth.visitorToken, null);
 });

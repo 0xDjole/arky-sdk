@@ -30,6 +30,7 @@ import type {
   ClientAddCartProductParams,
   ClientAddCartSubscriptionParams,
   ClientCart,
+  FindClientCartOffersParams,
   ClientCartQuote,
   ClientCheckoutAcceptance,
   ClientClearCartParams,
@@ -90,6 +91,8 @@ import {
   clientCartSubscription as copyClientCartSubscription,
   clientCartUpdateBody,
 } from "../utils/cartInputs";
+import type { PaginatedResponse } from "../types/common";
+import { checkKeys, checkText } from "../utils/indexQuery";
 import { requireId } from "../utils/ids";
 import {
   createOrderToken,
@@ -953,6 +956,29 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
 
   const cartApi = {
     find: baseCart.find,
+    async findOffers(params: FindClientCartOffersParams, options?: RequestOptions): Promise<PaginatedResponse<ClientCart>> {
+      checkKeys(params, ["space_id", "company_id", "company_location_id", "limit", "cursor"]);
+      const { space_id, company_id, company_location_id, limit, cursor } = params;
+      if ((company_id === undefined) === (company_location_id === undefined)) {
+        throw new TypeError("Name one company or company location to list offers");
+      }
+      requireId(company_id ?? company_location_id, "offer buyer");
+      if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) {
+        throw new TypeError("An offer page limit must be a positive safe integer");
+      }
+      if (cursor != null) checkText(cursor);
+      const binding = storeCartScopes.get(cartApi);
+      const store = binding?.spaceId === space_id ? binding : undefined;
+      return httpClient.get<PaginatedResponse<ClientCart>>(tenantPath(space_id, "carts/offers"), {
+        ...cartTokenOptions(options, null),
+        params: stripUndefinedQuery({
+          company_id, company_location_id, limit, cursor,
+          sales_channel_id: store?.salesChannelId,
+          market_id: store?.marketId(),
+          language: options?.locale ?? store?.language(),
+        }),
+      });
+    },
     async getOrder(params: GetCartOrderParams, options?: RequestOptions): Promise<Order | null> {
       if ("token" in params && (params as { token?: unknown }).token !== undefined) {
         throw new TypeError("Reading a cart's order takes no cart token");
