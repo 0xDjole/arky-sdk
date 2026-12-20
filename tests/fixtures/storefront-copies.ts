@@ -51,7 +51,7 @@ export type ClientCopyContracts = [
   Assert<Equal<Order["receipts"], OrderReceipt[] | undefined>>,
   Assert<Equal<Order["reductions"], OrderReduction[] | undefined>>,
   Assert<OptionalField<OrderReduction, "allocations">>,
-  Assert<Equal<OrderReductionSource, { type: "cancellation" } | { type: "return"; return_id: string } | { type: "merchant"; reason: string } | { type: "booking_removed"; booking_id: string } | { type: "arky" }>>,
+  Assert<Equal<OrderReductionSource, { type: "cancellation" } | { type: "return"; return_id: string } | { type: "merchant"; reason: string } | { type: "booking_add_on_removed"; line_item_id: string } | { type: "arky" }>>,
   Assert<Equal<OrderReductionStatus, { type: "active" } | { type: "voided"; voided_at: EpochMilliseconds; reason: string }>>,
   Assert<Equal<Extract<OrderSource, { type: "client" }>["cart_id"], string>>,
   Assert<Equal<Extract<OrderSource, { type: "renewal" }>["recovery"], RenewalRecovery>>,

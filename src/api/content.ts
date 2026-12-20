@@ -21,7 +21,6 @@ import type {
   PrintRecordParams,
   PrivateFileLink,
   RecordFileLinkParams,
-  ShareRecordParams,
   UpdateCollectionParams,
   UpdateRecordParams,
 } from "../types/content";
@@ -170,14 +169,4 @@ export const createRecordApi = (apiConfig: ApiConfig, writeContext?: ClientWrite
     );
   },
 
-  share(params: ShareRecordParams, options?: RequestOptions): Promise<ContentRecord> {
-    return apiConfig.httpClient.post<ContentRecord>(
-      `${tenantRecordPath(params.space_id, "records", requireId(params.record_id, "record"))}/share`,
-      {
-        target_tenant_id: requireId(params.target_tenant_id, "target tenant"),
-        target_identity_id: requireId(params.target_identity_id, "target identity"),
-      },
-      options,
-    );
-  },
 });

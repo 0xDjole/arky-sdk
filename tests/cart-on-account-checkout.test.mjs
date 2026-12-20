@@ -115,8 +115,7 @@ test("company and location purchasing commands preserve the exact version and th
   const calls = recordFetch(context, (call) => ({ id: call.path.split("/")[5], space_id: ids.tenant, ...call.body }));
   const purchasing = {
     payment: {
-      type: "on_account",
-      terms: { type: "net", term: 30 },
+      type: "on_account_net", term: 30,
       billing_address: { name: "Location", company: "Partner", street1: "1 Main", street2: null, city: "Sarajevo", state: null, postal_code: "71000", country: "BA", phone: null, email: null },
     },
     allowed_payment_option_ids: [ids.paymentOption],
@@ -139,12 +138,7 @@ test("company and location purchasing commands preserve the exact version and th
   assert.equal(calls[2].method, "PUT");
   assert.equal(calls[2].path, `/v1/tenants/${ids.tenant}/companies/${ids.company}/purchasing`);
   assert.deepEqual(calls[2].body, { expected_updated_at: 1_800_000_000_001, purchasing });
-  await admin().companies.location.setFulfillment({ ...target, id: ids.companyLocation, expected_updated_at: 2, fulfillment: { type: "served_from", tenant_location_id: ids.otherCompanyLocation } });
-  assert.equal(calls[3].path, `/v1/tenants/${ids.tenant}/company-locations/${ids.companyLocation}/served-from`);
-  assert.deepEqual(calls[3].body, { expected_updated_at: 2, fulfillment: { type: "served_from", tenant_location_id: ids.otherCompanyLocation } });
-  await admin().companies.location.setFulfillment({ ...target, id: ids.companyLocation, expected_updated_at: 3, fulfillment: { type: "routing" } });
-  assert.deepEqual(calls[4].body, { expected_updated_at: 3, fulfillment: { type: "routing" } });
-  for (const removed of ["setCommercePolicy", "minimumProgress"]) {
+  for (const removed of ["setFulfillment", "setCommercePolicy", "minimumProgress"]) {
     assert.equal(removed in admin().companies.location, false, removed);
     assert.equal(removed in admin().companies, false, removed);
   }

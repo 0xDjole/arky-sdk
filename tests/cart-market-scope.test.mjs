@@ -200,7 +200,7 @@ test("a_market_change_while_the_anonymous_session_opens_reuses_it", async (conte
 });
 
 test("a client cart names its place of sale only when the page names one, on create, reorder and update", async (context) => {
-  const place = { type: "tenant_location", tenant_location_id: "9b3e1d57-2c84-4a06-8f1e-6d2a7c0b3e95" };
+  const place = { type: "location", location_id: "9b3e1d57-2c84-4a06-8f1e-6d2a7c0b3e95" };
   const calls = marketServer(context, (call) => {
     if (call.path === `${clientBase}/carts/reorder`) {
       return { cart: { type: "created", cart: cartRecord({ id: call.body.id, market_id: call.body.market_id }), recovery_token: "token" }, left_out: [] };

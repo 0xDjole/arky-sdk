@@ -5,6 +5,7 @@ import type { ApiConfig, ClientFlowContext } from "./clientTypes";
 import {
   cartCheckoutPresentationChanged,
   cartCheckoutRequest,
+  availableLocalStorage,
   checkoutCart,
   checkoutCartWithAppIds,
   pendingCartCheckout,
@@ -244,7 +245,7 @@ export function createOrderTokenHelpers(
   async function fromLink(params: OrderFromLinkParams, options?: RequestOptions): Promise<OrderFromLink> {
     const spaceId = requireTenantId(params.space_id);
     requireId(params.id, "order");
-    if (typeof globalThis.localStorage === "undefined") {
+    if (availableLocalStorage() === null) {
       throw new TypeError("order.fromLink keeps the order token in localStorage; call it in the browser");
     }
     const scope = checkoutScope(spaceId);
@@ -278,7 +279,7 @@ export function createOrderTokenHelpers(
 
   function retainedToken(params: { space_id: string; order_id: string }): string | null {
     requireId(params.order_id, "order");
-    return typeof globalThis.localStorage === "undefined"
+    return availableLocalStorage() === null
       ? null
       : readOrderToken(checkoutScope(params.space_id), params.order_id);
   }
@@ -496,7 +497,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
             request,
             mergeQuery(cartTokenOptions(options, selectionToken(cleanSpaceId, request.cart_id)), stripUndefinedQuery(query)),
           );
-          if (typeof globalThis.localStorage !== "undefined") {
+          if (availableLocalStorage() !== null) {
             retainOrderToken(scope, request.order_id, request.order_token);
           }
           return accepted;

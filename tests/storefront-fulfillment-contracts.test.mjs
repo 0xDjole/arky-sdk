@@ -57,12 +57,12 @@ test("a buyer's return names the drop-off location as decided only when one is c
     destination: { type: "undecided" },
   };
   await client.commerce.return.create(request);
-  await client.commerce.return.create({ ...request, destination: { type: "decided", tenant_location_id: "warehouse" } });
+  await client.commerce.return.create({ ...request, destination: { type: "decided", location_id: "warehouse" } });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body.destination]), [
     ["POST", `${clientBase}/returns`, { type: "undecided" }],
-    ["POST", `${clientBase}/returns`, { type: "decided", tenant_location_id: "warehouse" }],
+    ["POST", `${clientBase}/returns`, { type: "decided", location_id: "warehouse" }],
   ]);
   const { space_id: _tenant, ...expectedBody } = request;
-  assert.equal("destination_tenant_location_id" in calls[0].body, false);
+  assert.equal("destination_location_id" in calls[0].body, false);
   assert.deepEqual(calls[0].body, expectedBody);
 });

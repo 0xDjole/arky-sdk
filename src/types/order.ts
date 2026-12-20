@@ -20,7 +20,7 @@ import type { InventoryTracking } from "./inventory";
 import type { BackorderPolicy, BookingResourceDemand } from "./product";
 import type { DeliveryEstimate } from "./shipping";
 import type { AcceptedPrice, PriceRef } from "./price";
-import type { SubscriptionOccurrence, SubscriptionTerms, SwitchAdjustment } from "./subscription";
+import type { SubscriptionOccurrence, SubscriptionContract, SwitchAdjustment } from "./subscription";
 import type { DocumentItem, Invoice, OutsideCreditNoteDocument, OutsideInvoiceDocument } from "./invoice";
 import type { ReminderResult } from "./notification";
 import type { OrderMoneyLeft, OrderReduction } from "./orderReduction";
@@ -204,9 +204,9 @@ export type LineTaxTreatment =
   | { type: "exempt"; reason: string };
 
 export type DeliveryTaxSource =
-  | { type: "own"; tax_category_id: string; tax_rule_id: string; treatment: LineTaxTreatment }
-  | { type: "reverse_charge"; tax_category_id: string; tax_rule_id: string | null }
-  | { type: "buyer_exempt"; tax_category_id: string; tax_rule_id: string | null };
+  | { type: "own"; tax_category_id: string; treatment: LineTaxTreatment }
+  | { type: "reverse_charge"; tax_category_id: string }
+  | { type: "buyer_exempt"; tax_category_id: string };
 
 export interface DeliveryTaxPart {
   line_item_id: string;
@@ -216,9 +216,9 @@ export interface DeliveryTaxPart {
 }
 
 export type LineTax =
-  | { type: "own"; tax_category_id: string; tax_rule_id: string; treatment: LineTaxTreatment }
-  | { type: "reverse_charge"; tax_category_id: string; tax_rule_id: string | null }
-  | { type: "buyer_exempt"; tax_category_id: string; tax_rule_id: string | null };
+  | { type: "own"; tax_category_id: string; treatment: LineTaxTreatment }
+  | { type: "reverse_charge"; tax_category_id: string }
+  | { type: "buyer_exempt"; tax_category_id: string };
 
 export interface LineMoney {
   unit_price: number;
@@ -238,9 +238,9 @@ export interface DeliveryDiscount {
 }
 
 export type DeliveryTax =
-  | { type: "own"; tax_category_id: string; tax_rule_id: string; treatment: LineTaxTreatment }
-  | { type: "reverse_charge"; tax_category_id: string; tax_rule_id: string | null }
-  | { type: "buyer_exempt"; tax_category_id: string; tax_rule_id: string | null }
+  | { type: "own"; tax_category_id: string; treatment: LineTaxTreatment }
+  | { type: "reverse_charge"; tax_category_id: string }
+  | { type: "buyer_exempt"; tax_category_id: string }
   | { type: "follow_goods"; parts: DeliveryTaxPart[] };
 
 export interface DeliveryMoney {
@@ -292,15 +292,18 @@ export interface OrderBookingSnapshot {
   document_item: DocumentItem;
 }
 
-export type OrderBookingLineAddOnPrice = { type: "free" } | { type: "listed"; price: PriceRef; amount: number };
+export type BookingAddOnPrice = { type: "free" } | { type: "listed"; price: PriceRef; amount: number };
 
-export type OrderBookingLineAddOnStatus =
+export type BookingAddOnStatus =
   | { type: "held" }
   | { type: "taken_off"; at: EpochMilliseconds };
 
-export interface OrderBookingLineAddOn {
+export interface BookingAddOn {
+  parent_line_item_id: string;
+  money: LineMoney;
+  document_item: DocumentItem;
   resource_demand?: BookingResourceDemand;
-  booking_id: string;
+  line_item_id: string;
   from: Duration;
   booking_offering_id: string;
   booking_service_id: string;
@@ -309,10 +312,9 @@ export interface OrderBookingLineAddOn {
   resource_key: string;
   interval: TimeRange;
   capacity_intervals?: TimeRange[];
-  price: OrderBookingLineAddOnPrice;
+  price: BookingAddOnPrice;
   record_id: string | null;
-  add_ons: OrderBookingLineAddOn[];
-  status: OrderBookingLineAddOnStatus;
+  status: BookingAddOnStatus;
 }
 
 export type OrderBookingChangeType =
@@ -320,10 +322,10 @@ export type OrderBookingChangeType =
       type: "line";
       previous_interval: TimeRange;
       previous_booking_resource_id: string;
-      previous_tenant_location_id: string;
+      previous_location_id: string;
     }
-  | { type: "add_on"; booking_id: string; previous_interval: TimeRange; previous_booking_resource_id: string }
-  | { type: "add_on_added"; booking_id: string }
+  | { type: "add_on"; line_item_id: string; previous_interval: TimeRange; previous_booking_resource_id: string }
+  | { type: "add_on_added"; line_item_id: string }
   | { type: "offering_changed"; previous_booking_offering_id: string };
 
 export interface OrderBookingChange {
@@ -377,12 +379,11 @@ export interface OrderBookingLineItem {
   booking_offering_id: string;
   booking_service_id: string;
   booking_resource_id: string;
-  tenant_location_id: string;
+  location_id: string;
   identity_id?: string;
   interval: TimeRange;
-  total_interval: TimeRange;
   capacity_intervals: TimeRange[];
-  add_ons: OrderBookingLineAddOn[];
+  add_ons: BookingAddOn[];
   capacity_units: number;
   record_id: string | null;
   snapshot: OrderBookingSnapshot;
@@ -428,7 +429,6 @@ export interface OrderLineAccessOffering {
 export interface OrderLineAccess {
   id: string;
   key: string;
-  fields: Field[];
 }
 
 export type OrderSubscriptionFee =
@@ -437,7 +437,7 @@ export type OrderSubscriptionFee =
 
 export interface OrderSubscriptionLineItem {
   id: string;
-  accepted_terms?: SubscriptionTerms;
+  accepted_terms?: SubscriptionContract;
   grant_id: string;
   applied_at: EpochMilliseconds | null;
   renewal_of_grant_id: string | null;
@@ -479,7 +479,7 @@ export type OrderLineItemType = OrderLineItem["type"];
 
 export type OrderDeliveryDestination =
   | { type: "delivery"; address: PostalAddress }
-  | { type: "pickup"; tenant_location_id: string; address: PostalAddress };
+  | { type: "pickup"; location_id: string; address: PostalAddress };
 
 export type DeliveryPricing =
   | { type: "rate"; shipping_rate_id: string }
@@ -678,9 +678,8 @@ export interface OrderBookingItemTakenResource {
 export interface OrderBookingItemTakenRow {
   type: "taken";
   space_id: string;
-  tenant_location_id: string;
+  location_id: string;
   interval: TimeRange;
-  total_interval: TimeRange;
   resources: OrderBookingItemTakenResource[];
 }
 
@@ -811,7 +810,7 @@ export interface CorrectOrderDeliveryAddressParams {
 export interface FindOrderBookingItemsParams {
   space_id: string;
   identity_id?: string;
-  tenant_location_id?: string;
+  location_id?: string;
   not_invoiced?: boolean;
   booking_service_ids?: string[];
   booking_resource_ids?: string[];
@@ -873,10 +872,10 @@ export type OrderBookingResourcePick = { type: "any" } | { type: "resource"; boo
 export type OrderBookingItemUpdate =
   | { type: "start"; starts_at: EpochMilliseconds }
   | { type: "length"; ends_at: EpochMilliseconds }
-  | { type: "branch"; tenant_location_id: string }
+  | { type: "branch"; location_id: string }
   | { type: "offering"; booking_offering_id: string }
   | { type: "resource"; booking_resource_id: string }
-  | { type: "add_on"; booking_id: string; starts_at: EpochMilliseconds; booking_resource_id: string }
+  | { type: "add_on"; line_item_id: string; starts_at: EpochMilliseconds; booking_resource_id: string }
   | { type: "add_add_on"; booking_service_id: string; from: Duration; offering: OrderBookingAddOnOffering; resource: OrderBookingResourcePick };
 
 export interface UpdateOrderBookingItemParams {
@@ -893,7 +892,7 @@ export interface TakeOffOrderBookingAddOnParams {
   space_id: string;
   order_id: string;
   order_booking_item_id: string;
-  booking_id: string;
+  line_item_id: string;
   reduction_id: string;
   expected_updated_at: EpochMilliseconds;
   cashier_name?: string | null;

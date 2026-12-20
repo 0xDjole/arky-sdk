@@ -2,16 +2,16 @@ import type { ApiConfig } from "../services/clientTypes";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
-  CreateTenantLocationParams,
-  DeleteTenantLocationParams,
+  CreateLocationParams,
+  DeleteLocationParams,
   GetCountryParams,
   LocationCountry,
-  SetTenantLocationFiscalParams,
-  TenantLocation,
-  TenantLocationFindParams,
+  SetLocationFiscalParams,
+  Location,
+  LocationFindParams,
   TenantRecordByKeyParams,
   TenantRecordParams,
-  UpdateTenantLocationParams,
+  UpdateLocationParams,
 } from "../types/market";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
@@ -28,48 +28,48 @@ export const createCountryApi = (apiConfig: Pick<ApiConfig, "httpClient">) => ({
 });
 
 export const createLocationApi = (apiConfig: ApiConfig) => ({
-  find(params: TenantLocationFindParams, options?: RequestOptions): Promise<PaginatedResponse<TenantLocation>> {
+  find(params: LocationFindParams, options?: RequestOptions): Promise<PaginatedResponse<Location>> {
     checkFlatQuery(params);
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<PaginatedResponse<TenantLocation>>(
+    return apiConfig.httpClient.post<PaginatedResponse<Location>>(
       tenantPath(space_id, "locations/query"),
       body,
       options,
     );
   },
 
-  get(params: TenantRecordParams, options?: RequestOptions): Promise<TenantLocation> {
-    return apiConfig.httpClient.get<TenantLocation>(tenantRecordPath(params.space_id, "locations", params.id), options);
+  get(params: TenantRecordParams, options?: RequestOptions): Promise<Location> {
+    return apiConfig.httpClient.get<Location>(tenantRecordPath(params.space_id, "locations", params.id), options);
   },
 
-  getByKey(params: TenantRecordByKeyParams, options?: RequestOptions): Promise<TenantLocation> {
-    return apiConfig.httpClient.get<TenantLocation>(
+  getByKey(params: TenantRecordByKeyParams, options?: RequestOptions): Promise<Location> {
+    return apiConfig.httpClient.get<Location>(
       tenantPath(params.space_id, `locations/by-key/${segment(params.key)}`),
       options,
     );
   },
 
-  create(params: CreateTenantLocationParams, options?: RequestOptions): Promise<TenantLocation> {
+  create(params: CreateLocationParams, options?: RequestOptions): Promise<Location> {
     requireId(params.id, "location");
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<TenantLocation>(tenantPath(space_id, "locations"), body, options);
+    return apiConfig.httpClient.post<Location>(tenantPath(space_id, "locations"), body, options);
   },
 
-  update(params: UpdateTenantLocationParams, options?: RequestOptions): Promise<TenantLocation> {
+  update(params: UpdateLocationParams, options?: RequestOptions): Promise<Location> {
     const { space_id, id, ...body } = params;
-    return apiConfig.httpClient.put<TenantLocation>(tenantRecordPath(space_id, "locations", id), body, options);
+    return apiConfig.httpClient.put<Location>(tenantRecordPath(space_id, "locations", id), body, options);
   },
 
-  setFiscal(params: SetTenantLocationFiscalParams, options?: RequestOptions): Promise<TenantLocation> {
-    return apiConfig.httpClient.put<TenantLocation>(
+  setFiscal(params: SetLocationFiscalParams, options?: RequestOptions): Promise<Location> {
+    return apiConfig.httpClient.put<Location>(
       `${tenantRecordPath(params.space_id, "locations", params.id)}/fiscal`,
       { expected_updated_at: params.expected_updated_at, fiscal: params.fiscal },
       options,
     );
   },
 
-  delete(params: DeleteTenantLocationParams, options?: RequestOptions): Promise<TenantLocation> {
-    return apiConfig.httpClient.delete<TenantLocation>(tenantRecordPath(params.space_id, "locations", params.id), {
+  delete(params: DeleteLocationParams, options?: RequestOptions): Promise<Location> {
+    return apiConfig.httpClient.delete<Location>(tenantRecordPath(params.space_id, "locations", params.id), {
       ...options,
       params: { expected_updated_at: params.expected_updated_at },
     });

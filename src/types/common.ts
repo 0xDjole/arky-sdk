@@ -118,7 +118,7 @@ export type Actor =
 
 export type PlaceOfSale =
   | { type: "none" }
-  | { type: "tenant_location"; tenant_location_id: string };
+  | { type: "location"; location_id: string };
 
 export type CommerceParty =
   | { type: "identity"; identity_id: string }

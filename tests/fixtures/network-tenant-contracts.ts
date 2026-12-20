@@ -7,7 +7,6 @@ import type {
   CalendarDate,
   CalendarMonth,
   CarriedSignIn,
-  RecordAssignment,
   ClientTarget,
   CreateApiTokenParams,
   CreateArkyConfig,
@@ -49,11 +48,8 @@ import type {
   StandardTenantsUsage,
   SuspendTenantParams,
   TenantDomain,
-  TenantFulfillmentRouting,
-  TenantInvoicing,
   TenantPlan,
   TenantSearchStatus,
-  TenantSellerState,
   TenantUsageAllowance,
   TenantUsageSummary,
   TestTenantStatus,
@@ -78,7 +74,7 @@ export type NetworkTenantContracts = [
   Assert<Equal<Arky["carrier"]["signedIn"], CarriedSignIn | null>>,
   Assert<Missing<CreateArkyConfig, "networkIdentity">>,
   Assert<Equal<Space["type"], SpaceType>>,
-  Assert<Equal<keyof Space, "id" | "key" | "timezone" | "languages" | "type" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof Space, "id" | "key" | "type" | "created_at" | "updated_at">>,
   Assert<Missing<Space, "status" | "seller" | "invoicing" | "fulfillment">>,
   Assert<
     Equal<
@@ -92,19 +88,12 @@ export type NetworkTenantContracts = [
           identity_id: string;
           status: StandardTenantStatus;
           domains: TenantDomain[];
-          records: RecordAssignment[];
-          seller: TenantSellerState;
-          invoicing: TenantInvoicing;
-          fulfillment: TenantFulfillmentRouting;
         }
       | {
           type: "standard_test";
           network_tenant_id: string;
           standard_tenant_id: string;
           status: TestTenantStatus;
-          seller: TenantSellerState;
-          invoicing: TenantInvoicing;
-          fulfillment: TenantFulfillmentRouting;
         }
     >
   >,
@@ -124,19 +113,17 @@ export type NetworkTenantContracts = [
       | { type: "active" }
       | { type: "suspended"; reason: string; at: EpochMilliseconds }
       | { type: "archived"; at: EpochMilliseconds }
-      | { type: "wiping" }
-      | { type: "wiping_suspended"; reason: string; at: EpochMilliseconds }
       | { type: "deleting" }
     >
   >,
-  Assert<Equal<TestTenantStatus, { type: "active" } | { type: "wiping" } | { type: "deleting" }>>,
+  Assert<Equal<TestTenantStatus, { type: "active" } | { type: "deleting" }>>,
   Assert<Equal<keyof SuspendTenantParams, "space_id" | "expected_updated_at" | "reason">>,
   Assert<Equal<keyof ResumeTenantParams, "space_id" | "expected_updated_at">>,
   Assert<Equal<Parameters<Arky["space"]["suspend"]>[0], SuspendTenantParams>>,
   Assert<Equal<Parameters<Arky["space"]["resume"]>[0], ResumeTenantParams>>,
   Assert<Equal<Awaited<ReturnType<Arky["space"]["suspend"]>>, Space>>,
   Assert<Equal<Awaited<ReturnType<Arky["space"]["resume"]>>, Space>>,
-  Assert<Equal<Extract<SpaceType, { type: "standard" }>["invoicing"], TenantInvoicing>>,
+  Assert<Missing<Extract<SpaceType, { type: "standard" }>, "seller" | "invoicing" | "fulfillment" | "records">>,
   Assert<Equal<CreateTenantParams["type"], CreateTenantType>>,
   Assert<
     Equal<
@@ -145,8 +132,8 @@ export type NetworkTenantContracts = [
     >
   >,
   Assert<Equal<CreateTenantOwner, { type: "caller" } | { type: "email"; email: string; language: string } | { type: "phone"; number: string; language: string }>>,
-  Assert<Missing<CreateTenantParams, "agreement" | "name">>,
-  Assert<Missing<Arky["space"], "open" | "subscription" | "agreement" | "apiKey" | "networkAccess" | "networkCategory" | "replaceStandardAccesss">>,
+  Assert<Missing<CreateTenantParams, "agreement" | "name" | "languages" | "timezone" | "location_id" | "location_address">>,
+  Assert<Missing<Arky["space"], "open" | "subscription" | "agreement" | "apiKey" | "networkAccess" | "networkCategory" | "replaceStandardAccesss" | "setStandardTenantRecords" | "seller" | "invoicing" | "wipe">>,
   Assert<Equal<keyof Arky["space"]["networkTenant"], "create" | "changeType" | "find">>,
   Assert<Equal<Parameters<Arky["space"]["networkTenant"]["changeType"]>[0], import("arky-sdk").ChangeNetworkTypeParams>>,
   Assert<Equal<Awaited<ReturnType<Arky["space"]["networkTenant"]["changeType"]>>, Space>>,
@@ -251,5 +238,5 @@ export type NetworkTenantContracts = [
   Assert<Equal<Awaited<ReturnType<Arky["space"]["children"]>>, SpaceListing[]>>,
   Assert<Equal<SpaceListing["network_tenant_id"], string | null>>,
   Assert<Missing<SpaceListing, "network_id">>,
-  Assert<Equal<keyof IdentityBooking, "space_id" | "tenant_status" | "order_id" | "order_booking_line_item_id" | "total_interval" | "interval" | "status">>,
+  Assert<Equal<keyof IdentityBooking, "space_id" | "tenant_status" | "order_id" | "order_booking_line_item_id" | "interval" | "status">>,
 ];

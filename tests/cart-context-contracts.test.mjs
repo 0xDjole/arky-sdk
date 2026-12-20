@@ -25,7 +25,7 @@ const subscriptionLineId = ids.otherLine;
 const priceRef = { price_id: ids.price };
 const subscriptionSelection = { id: subscriptionLineId, offering_id: ids.accessOffering, plan_id: ids.plan, access_id: ids.access, target: { type: "self_subject" }, quantity: 1, choices: [], minimum_amount: 12000, start: { type: "on_acceptance" }, deliveries: [], price: priceRef };
 const companyBuyer = { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "number", number: "PO-7" } };
-const tenantLocationId = "3d7b9f15-2a64-4c80-9e1b-5f8a2c6d0e93";
+const locationId = "3d7b9f15-2a64-4c80-9e1b-5f8a2c6d0e93";
 
 function admin() {
   return createArky({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
@@ -244,7 +244,7 @@ test("Client Cart lines carry their own ids and exact price references and strip
       { type: "product", id: ids.line, product_id: ids.product, variant_id: ids.variant, quantity: 2, price_override: override, price: { ...priceRef, spoof: true }, space_id: "spoof" },
       { type: "product", id: ids.otherLine, product_id: ids.product, variant_id: ids.variant, quantity: 1, price_override: override, record_id: ids.submission,
         price: { ...priceRef, price_id: ids.otherPrice, amount: 0 } },
-      { type: "booking", id: ids.credit, booking_offering_id: ids.product, tenant_location_id: tenantLocationId, resource: { type: "any", spoof: true }, requested_interval: { from: 0, to: 60000, timezone: "spoof" }, add_ons: [], capacity_units: 1, price: { ...priceRef, price_id: ids.otherPrice, spoof: true }, price_override: override },
+      { type: "booking", id: ids.credit, booking_offering_id: ids.product, location_id: locationId, resource: { type: "any", spoof: true }, requested_interval: { from: 0, to: 60000, timezone: "spoof" }, add_ons: [], capacity_units: 1, price: { ...priceRef, price_id: ids.otherPrice, spoof: true }, price_override: override },
       { type: "subscription", ...subscriptionSelection, id: ids.submission, price_override: override },
     ],
   });
@@ -254,7 +254,7 @@ test("Client Cart lines carry their own ids and exact price references and strip
     line_items: [
       { type: "product", id: ids.line, variant_id: ids.variant, quantity: 2, price: { price_id: ids.price } },
       { type: "product", id: ids.otherLine, variant_id: ids.variant, quantity: 1, price: { price_id: ids.otherPrice }, record_id: ids.submission },
-      { type: "booking", id: ids.credit, booking_offering_id: ids.product, tenant_location_id: tenantLocationId, resource: { type: "any" }, requested_interval: { from: 0, to: 60000 }, add_ons: [], capacity_units: 1, price: { price_id: ids.otherPrice } },
+      { type: "booking", id: ids.credit, booking_offering_id: ids.product, location_id: locationId, resource: { type: "any" }, requested_interval: { from: 0, to: 60000 }, add_ons: [], capacity_units: 1, price: { price_id: ids.otherPrice } },
       { type: "subscription", ...subscriptionSelection, id: ids.submission },
     ],
   });
@@ -344,7 +344,7 @@ test("initialize quotes and checks out a subscription-only cart through the revi
 });
 
 test("Admin and client future delivery choices are quoted and saved with the explicit version", async (context) => {
-  const choice = { id: ids.credit, entitlement_ids: [ids.variant], destination: { type: "pickup", tenant_location_id: ids.companyLocation } };
+  const choice = { id: ids.credit, entitlement_ids: [ids.variant], destination: { type: "pickup", location_id: ids.companyLocation } };
   const choices = [{ cart_line_item_id: subscriptionLineId, deliveries: [choice] }];
   const saved = [{ cart_line_item_id: subscriptionLineId, deliveries: [{ ...choice, shipping: { type: "unselected" } }] }];
   const offers = [{ cart_line_item_id: subscriptionLineId, occurrence: { type: "start", starts_at: 1 }, deliveries: [] }];
@@ -462,7 +462,7 @@ test("Explicit Order capability replaces every casing of a caller header without
 });
 
 test("an admin cart, its change and a purchase quote name their place of sale as staff set it", async (context) => {
-  const place = { type: "tenant_location", tenant_location_id: "9b3e1d57-2c84-4a06-8f1e-6d2a7c0b3e95" };
+  const place = { type: "location", location_id: "9b3e1d57-2c84-4a06-8f1e-6d2a7c0b3e95" };
   const calls = recordFetch(context, (call) => (call.path.endsWith("/orders/quote") ? quoteRecord({ place_of_sale: place }) : { type: "created", cart: cartRecord({ place_of_sale: place }), recovery_token: "token" }));
   const api = admin().commerce.cart;
   const cart = { space_id: TENANT_ID, id: ids.cart, identity_id: ids.user, buyer: { type: "identity" }, sales_channel_id: ids.channel, market_id: ids.market };
@@ -499,7 +499,7 @@ test("authenticated staff sessions calling cart.create, allow_overbook/amend upd
         type: "booking",
         id: ids.otherLine,
         booking_offering_id: ids.product,
-        tenant_location_id: tenantLocationId,
+        location_id: locationId,
         resource: { type: "any" },
         requested_interval: { from: 1_800_000_000_000, to: 1_800_003_600_000 },
         add_ons: [],

@@ -14,9 +14,7 @@ export type CollectionEditableStatus = Exclude<CollectionStatus, { type: "deleti
 
 export type CollectionAudit = { type: "none" } | { type: "reads" } | { type: "writes" } | { type: "reads_and_writes" };
 
-export type CollectionShare = { type: "none" } | { type: "identity_snapshot"; recipient_field: string };
 
-export type CollectionSubject = { type: "none" } | { type: "field"; key: string };
 
 export interface Collection {
   id: string;
@@ -26,8 +24,6 @@ export interface Collection {
   fields: Field[];
   status: CollectionStatus;
   audit: CollectionAudit;
-  share: CollectionShare;
-  subject_field: CollectionSubject;
   challenge?: ChallengeWidget;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -165,7 +161,6 @@ export type MediaContentType = MediaContent["type"];
 
 export type MediaImageSize = "original" | "thumbnail" | "small" | "medium" | "large";
 
-export type MediaStatus = { type: "active" } | { type: "deleting" };
 
 export type MediaType =
   | { type: "public"; generation_id: string; alt: LocalizedText; content: MediaContent }
@@ -178,7 +173,6 @@ export interface Media {
   space_id: string;
   file_name: string;
   type: MediaType;
-  status: MediaStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -210,8 +204,6 @@ export interface CreateCollectionParams {
   fields: Field[];
   status?: CollectionEditableStatus;
   audit?: CollectionAudit;
-  share?: CollectionShare;
-  subject_field?: CollectionSubject;
 }
 
 export interface UpdateCollectionParams {
@@ -223,8 +215,6 @@ export interface UpdateCollectionParams {
   fields?: Field[];
   status?: CollectionEditableStatus;
   audit?: CollectionAudit;
-  share?: CollectionShare;
-  subject_field?: CollectionSubject;
 }
 
 export interface DeleteCollectionParams {
@@ -237,12 +227,6 @@ export type FindCollectionRecordsParams =
   | { space_id: string; collection_id: string; identity_id: string; status?: undefined; limit?: number; cursor?: string | null }
   | { space_id: string; collection_id: string; identity_id?: undefined; status?: RecordStatus["type"]; limit?: number; cursor?: string | null };
 
-export interface ShareRecordParams {
-  space_id: string;
-  record_id: string;
-  target_tenant_id: string;
-  target_identity_id: string;
-}
 
 export interface GetRecordParams {
   space_id: string;

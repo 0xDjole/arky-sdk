@@ -13,10 +13,9 @@ import type { ApiErrorResponse } from "./apiError";
 export type ProductStatus =
   | { type: "active" }
   | { type: "draft" }
-  | { type: "archived" }
-  | { type: "deleting" };
+  | { type: "archived" };
 
-export type ProductEditableStatus = Exclude<ProductStatus, { type: "deleting" }>;
+export type ProductEditableStatus = ProductStatus;
 
 export interface Product {
   id: string;
@@ -58,10 +57,9 @@ export type ProductFulfillment =
 export type ProductVariantStatus =
   | { type: "active" }
   | { type: "draft" }
-  | { type: "archived" }
-  | { type: "deleting" };
+  | { type: "archived" };
 
-export type ProductVariantEditableStatus = Exclude<ProductVariantStatus, { type: "deleting" }>;
+export type ProductVariantEditableStatus = ProductVariantStatus;
 
 export type ProductVariantMeasure =
   { type: "not_counted" } | { type: "counts"; amount: number; unit: GrantUnit };
@@ -85,10 +83,9 @@ export interface ProductVariant {
 export type BookingServiceStatus =
   | { type: "draft" }
   | { type: "active" }
-  | { type: "archived" }
-  | { type: "deleting" };
+  | { type: "archived" };
 
-export type BookingServiceEditableStatus = Exclude<BookingServiceStatus, { type: "deleting" }>;
+export type BookingServiceEditableStatus = BookingServiceStatus;
 
 export interface BookingService {
   id: string;
@@ -131,13 +128,13 @@ export interface BookingHours {
 }
 
 export interface BookingResourceWindow {
-  tenant_location_id: string;
+  location_id: string;
   from: Duration;
   to: Duration;
 }
 
 export interface BookingResourceDateEntry {
-  tenant_location_id: string;
+  location_id: string;
   windows: WorkingWindow[];
 }
 
@@ -195,8 +192,8 @@ export interface BookingOfferingTime {
 
 export type BookingOfferingLocations =
   | { type: "all" }
-  | { type: "ids"; tenant_location_ids: string[] }
-  | { type: "elsewhere"; tenant_location_id: string };
+  | { type: "ids"; location_ids: string[] }
+  | { type: "elsewhere"; location_id: string };
 
 export type BookingOfferingAddOnResources =
   | { type: "all" }
@@ -213,10 +210,9 @@ export interface BookingOfferingAddOn {
 export type BookingOfferingStatus =
   | { type: "draft" }
   | { type: "active" }
-  | { type: "archived" }
-  | { type: "deleting" };
+  | { type: "archived" };
 
-export type BookingOfferingEditableStatus = Exclude<BookingOfferingStatus, { type: "deleting" }>;
+export type BookingOfferingEditableStatus = BookingOfferingStatus;
 
 export type BookingResourceDemand = { type: "party" } | { type: "fixed"; units: number };
 
@@ -385,7 +381,7 @@ export interface DaySlots {
 
 export interface BookingResourceAvailability {
   booking_offering_id: string;
-  tenant_location_id: string;
+  location_id: string;
   booking_resource_id: string;
   resource_key: string;
   resource_fields: Field[];
@@ -897,7 +893,7 @@ export type GetAvailabilityParams = {
   selection?: BookingSlotSelection;
   space_id: string;
   booking_service_id: string;
-  tenant_location_id: string;
+  location_id: string;
   from: EpochMilliseconds;
   to: EpochMilliseconds;
   booking_resource_id?: string;
@@ -964,7 +960,7 @@ export type FindClientBookingOfferingsByIdsParams = CatalogReadOptions & {
 export type GetClientAvailabilityParams = CatalogReadOptions & {
   selection?: BookingSlotSelection;
   booking_service_id: string;
-  tenant_location_id: string;
+  location_id: string;
   from: EpochMilliseconds;
   to: EpochMilliseconds;
   booking_resource_id?: string;

@@ -506,8 +506,6 @@ export type PlatformSpaceStatusFilter =
   | "active"
   | "suspended"
   | "archived"
-  | "wiping"
-  | "wiping_suspended"
   | "deleting";
 
 export interface PlatformSpacesFindParams {

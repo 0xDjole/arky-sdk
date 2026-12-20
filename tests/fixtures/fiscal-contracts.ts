@@ -188,6 +188,9 @@ export type FiscalReceiptListContracts = [
 export type FiscalDeviceHoldContracts = [
   Assert<Equal<FiscalDeviceStatus, "active" | "held_after_restore" | "archived">>,
   Assert<Equal<FiscalDevice["status"], FiscalDeviceStatus>>,
+  Assert<Equal<FiscalDevice["location_id"], string>>,
+  Assert<Equal<FindFiscalDevicesParams["location_id"], string | undefined>>,
+  Assert<Equal<Extract<import("arky-sdk").LocationFiscal, { fiscal_device_id: string }>["type"], "croatia_online" | "republika_srpska_online">>,
   Assert<Equal<FindFiscalDevicesParams["status"], FiscalDeviceStatus | undefined>>,
   Assert<Equal<keyof Arky["space"]["fiscalDevice"], "find" | "get" | "create" | "rename" | "archive" | "release" | "token">>,
   Assert<Equal<Parameters<Arky["space"]["fiscalDevice"]["release"]>[0], ReleaseFiscalDeviceParams>>,

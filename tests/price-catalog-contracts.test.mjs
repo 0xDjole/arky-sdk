@@ -197,7 +197,7 @@ test("client and store catalog.find forward params straight to POST /v1/tenants/
   };
   const calls = recordFetch(context, (call) => {
     if (call.method === "GET" && call.path === `/v1/tenants/${ids.tenant}/setup`) {
-      return { key: "shop", timezone: "UTC", languages: ["it", "en"], payment_options: [], sign_in: [], seller: { type: "none" } };
+      return { key: "shop", payment_options: [], sign_in: [] };
     }
     return { items: [item], cursor: "next:/+==" };
   });

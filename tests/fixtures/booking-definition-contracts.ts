@@ -53,7 +53,7 @@ type Arky = ReturnType<typeof createArky>;
 type MoveRead = {
   space_id: string;
   booking_service_id: string;
-  tenant_location_id: string;
+  location_id: string;
   from: GetAvailabilityParams["from"];
   to: GetAvailabilityParams["to"];
 };
@@ -63,10 +63,10 @@ export type BookingDefinitionContracts = [
   Assert<Equal<(MoveRead & { moving_order_booking_line_item_id: string }) extends GetAvailabilityParams ? true : false, false>>,
   Assert<Equal<(MoveRead & { moving_order_id: string; moving_order_booking_line_item_id: string }) extends GetAvailabilityParams ? true : false, true>>,
   Assert<Equal<MoveRead extends GetAvailabilityParams ? true : false, true>>,
-  Assert<Equal<Omit<MoveRead, "tenant_location_id"> extends GetAvailabilityParams ? true : false, false>>,
+  Assert<Equal<Omit<MoveRead, "location_id"> extends GetAvailabilityParams ? true : false, false>>,
   Assert<Missing<GetClientAvailabilityParams, "moving_order_id" | "moving_order_booking_line_item_id">>,
-  Assert<Required<GetClientAvailabilityParams, "tenant_location_id">>,
-  Assert<Equal<BookingResourceAvailability["tenant_location_id"], string>>,
+  Assert<Required<GetClientAvailabilityParams, "location_id">>,
+  Assert<Equal<BookingResourceAvailability["location_id"], string>>,
   Assert<Equal<BookingResourceAvailability["resource_fields"], Field[]>>,
   Assert<Equal<Duration, number>>,
   Assert<Required<CreateBookingServiceParams, "length">>,
@@ -97,7 +97,7 @@ export type BookingDefinitionContracts = [
   Assert<Equal<BookingResourceType, { type: "general" } | { type: "identity"; identity_id: string }>>,
   Assert<Equal<CreateBookingResourceParams["type"], BookingResourceType>>,
   Assert<Equal<BookingResourceHours["date_overrides"][string], BookingResourceDateEntry[]>>,
-  Assert<Equal<BookingResourceDateEntry, { tenant_location_id: string; windows: WorkingWindow[] }>>,
+  Assert<Equal<BookingResourceDateEntry, { location_id: string; windows: WorkingWindow[] }>>,
   Assert<Equal<keyof UpdateBookingResourceLocationHoursParams, "space_id" | "id" | "expected_updated_at" | "hours" | "daily_limits">>,
   Assert<Missing<Arky, "network">>,
   Assert<Equal<BookingResourceRefusalCode, "BOOKING_RESOURCE.NOT_RECEIVING_BOOKINGS" | "BOOKING_RESOURCE.TIME_UNAVAILABLE" | "BOOKING_RESOURCE.TIME_IN_USE" | "BOOKING_RESOURCE.BOOKINGS_OUTSTANDING" | "BOOKING_RESOURCE.IDENTITY_TAKEN" | "BOOKING_RESOURCE.SELF_BOOKING">>,
@@ -105,7 +105,7 @@ export type BookingDefinitionContracts = [
   Assert<Equal<Parameters<Arky["commerce"]["bookingResource"]["findParent"]>[0], FindParentBookingResourcesParams>>,
   Assert<Equal<Awaited<ReturnType<Arky["commerce"]["bookingResource"]["findParent"]>>, PaginatedResponse<BookingResource>>>,
   Assert<Equal<Awaited<ReturnType<Arky["commerce"]["bookingResource"]["updateLocationHours"]>>, BookingResource>>,
-  Assert<Equal<BookingResourceWindow, { tenant_location_id: string; from: Duration; to: Duration }>>,
+  Assert<Equal<BookingResourceWindow, { location_id: string; from: Duration; to: Duration }>>,
   Assert<Equal<WorkingWindow, { from: Duration; to: Duration }>>,
   Assert<Equal<BookingResource["daily_limits"], BookingResourceDailyLimit[]>>,
   Assert<Equal<BookingResourceDailyLimit, { space_id: string; booking_service_id: string; bookings: number }>>,
@@ -124,7 +124,7 @@ export type BookingDefinitionContracts = [
   Assert<Equal<BookingOffering["hours"], BookingOfferingHours>>,
   Assert<Equal<BookingOfferingHours, { type: "all" } | { type: "only"; hours: BookingHours }>>,
   Assert<Equal<BookingOfferingResources, { type: "record"; record_id: string; parent_key: string } | { type: "ids"; booking_resource_ids: string[] }>>,
-  Assert<Equal<BookingOfferingLocations, { type: "all" } | { type: "ids"; tenant_location_ids: string[] } | { type: "elsewhere"; tenant_location_id: string }>>,
+  Assert<Equal<BookingOfferingLocations, { type: "all" } | { type: "ids"; location_ids: string[] } | { type: "elsewhere"; location_id: string }>>,
   Assert<Equal<BookingOfferingTime, { from: Duration; to: Duration }>>,
   Assert<Equal<BookingOfferingAddOn, { required: boolean; booking_service_id: string; resources: BookingOfferingAddOnResources; from: Duration }>>,
   Assert<Equal<BookingOfferingAddOnResources, { type: "all" } | { type: "record"; record_id: string; parent_key: string } | { type: "ids"; booking_resource_ids: string[] }>>,

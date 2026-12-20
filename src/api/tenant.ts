@@ -22,7 +22,6 @@ import type {
   RequestTenantDeletionParams,
   ResumeTenantParams,
   SetDomainSubdomainsParams,
-  SetStandardTenantRecordsParams,
   Space,
   SpaceChildrenFindParams,
   SpaceRead,
@@ -31,7 +30,6 @@ import type {
   TenantPlan,
   TenantUsageSummary,
   UpdateTenantParams,
-  WipeTenantParams,
 } from "../types/tenant";
 import type {
   AcceptTenantInviteParams,
@@ -129,13 +127,6 @@ export const createTenantApi = (apiConfig: ApiConfig) => ({
     return apiConfig.httpClient.get<SpaceRead>(`/v1/tenants/${requireTenantId(params.id)}`, options);
   },
 
-  setStandardTenantRecords(params: SetStandardTenantRecordsParams, options?: RequestOptions): Promise<Space> {
-    return apiConfig.httpClient.put<Space>(
-      tenantPath(params.space_id, "standard-tenant-records"),
-      { expected_updated_at: params.expected_updated_at, records: params.records },
-      options,
-    );
-  },
 
   archive(params: ArchiveTenantParams, options?: RequestOptions): Promise<Space> {
     return apiConfig.httpClient.post<Space>(
@@ -199,10 +190,6 @@ export const createTenantApi = (apiConfig: ApiConfig) => ({
     },
   },
 
-  wipe(params: WipeTenantParams, options?: RequestOptions): Promise<Space> {
-    const { id, ...body } = params;
-    return apiConfig.httpClient.post<Space>(tenantPath(id, "wipe"), body, options);
-  },
 
   domains: {
     add(params: AddTenantDomainParams, options?: RequestOptions): Promise<Space> {

@@ -37,20 +37,20 @@ test("webhook rules keep scoped event types, carry the app-picked id and the ver
     { type: "order.created" },
     { type: "subscription.renewed" },
   ];
-  const type = { type: "webhook", space_id: TENANT_ID, events, url: "https://receiver.test", headers: {}, secret: "secret" };
-  const created = await api.create({ space_id: TENANT_ID, id: hookId, name: "Receiver", type, status: "active" });
+  const type = { type: "webhook", events, url: "https://receiver.test", headers: {}, secret: "secret" };
+  const created = await api.create({ space_id: TENANT_ID, id: hookId, key: "receiver", type, status: "active" });
   assert.deepEqual(created.type.events, events);
-  await api.update({ space_id: TENANT_ID, id: hookId, expected_updated_at: 2, name: "Receiver", type, status: "paused" });
+  await api.update({ space_id: TENANT_ID, id: hookId, expected_updated_at: 2, key: "receiver", type, status: "paused" });
   await api.delete({ space_id: TENANT_ID, id: hookId, expected_updated_at: 3 });
   await api.test({ space_id: TENANT_ID, message_rule_id: hookId, id: testId, language: "en", wording: "main" });
   const base = `/v1/tenants/${TENANT_ID}/message-rules`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", base, {}, { id: hookId, name: "Receiver", type, status: "active" }],
-    ["PUT", `${base}/${hookId}`, {}, { expected_updated_at: 2, name: "Receiver", type, status: "paused" }],
+    ["POST", base, {}, { id: hookId, key: "receiver", type, status: "active" }],
+    ["PUT", `${base}/${hookId}`, {}, { expected_updated_at: 2, key: "receiver", type, status: "paused" }],
     ["DELETE", `${base}/${hookId}`, { expected_updated_at: "3" }, null],
     ["POST", `${base}/${hookId}/test`, {}, { id: testId, language: "en", wording: "main" }],
   ]);
-  await assert.rejects(async () => api.create({ space_id: TENANT_ID, id: "hook", name: "Receiver", type, status: "active" }), TypeError);
+  await assert.rejects(async () => api.create({ space_id: TENANT_ID, id: "hook", key: "receiver", type, status: "active" }), TypeError);
   await assert.rejects(async () => api.test({ space_id: TENANT_ID, message_rule_id: hookId, id: "test", language: "en", wording: "main" }), {
     name: "TypeError",
     message: "The test message id must be a canonical UUID v4 picked by the app",

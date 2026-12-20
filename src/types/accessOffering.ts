@@ -172,17 +172,18 @@ export type UnusedValue = "apply_to_new_order" | "refund" | "forfeit";
 export type SwitchCommitment = "keep" | "start_new" | "waive";
 export type UsageTransfer = "continue_compatible" | "fresh";
 
-export type SwitchBilling =
-  | { type: "at_renewal" }
-  | { type: "keep_period"; adjustment: PeriodAdjustment }
-  | { type: "restart_period"; unused: UnusedValue }
-  | { type: "one_time"; unused: UnusedValue };
+export type SwitchMode =
+  | { type: "at_next_renewal" }
+  | { type: "at_end_of_commitment" }
+  | { type: "keep_period_on_confirmation"; adjustment: PeriodAdjustment }
+  | { type: "restart_period_on_confirmation"; unused: UnusedValue }
+  | { type: "one_time_on_confirmation" }
+  | { type: "one_time_at_next_local_month" };
 
 export interface AccessPlanSwitch {
   to_plan_id: string;
   actor: "buyer" | "operator";
-  timing: SwitchTiming;
-  billing: SwitchBilling;
+  mode: SwitchMode;
   commitment: SwitchCommitment;
   usage: UsageTransfer;
 }
@@ -236,12 +237,14 @@ export interface MigrationProgress {
   skip_reasons: MigrationSkipCount[];
 }
 
+export type MigrationCursor = { type: "start" } | { type: "after"; cursor: string };
+
 export interface MigrationRun {
   generation: number;
   by_identity_id: string;
   started_at: EpochMilliseconds;
   segments: MigrationSegment[];
-  cursor: string | null;
+  cursor: MigrationCursor;
   progress: MigrationProgress;
 }
 
@@ -263,10 +266,13 @@ export interface MigrationPreview {
   cursor: string | null;
 }
 
+export type OneTimeStay = Exclude<SubscriptionStay, { type: "renewals" }>;
+
 export type AccessPlanType =
-  | { type: "one_time"; stay: Exclude<SubscriptionStay, { type: "renewals" }> }
+  | { type: "one_time"; stay: OneTimeStay; timezone: string }
   | {
       type: "recurring";
+      timezone: string;
       cadence: RecurringCadence;
       commitment: SubscriptionStay;
       renewal: RenewalRules;

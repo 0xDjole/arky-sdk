@@ -2,7 +2,31 @@ import type { EpochMilliseconds } from "./time";
 import type { Field } from "./field";
 import type { Currency, PostalAddress, PostalAddressInput, SortDirection, TaxMode } from "./common";
 
-export type MarketStatus = { type: "active" } | { type: "deleting" };
+import type { OptionalText } from "./invoice";
+
+export type SellerTax =
+  | { type: "none" }
+  | { type: "vat_registered"; tax_id: string; vat_id: string }
+  | { type: "tax_id"; tax_id: string };
+
+export type SellerPaymentReference = { type: "plain" } | { type: "model97" } | { type: "creditor" };
+export type SellerBankAccount =
+  | { type: "none" }
+  | { type: "account"; bank: string; account: string; reference: SellerPaymentReference };
+
+export type SellerInvoicing =
+  | { type: "none" }
+  | { type: "outside" }
+  | { type: "arky"; bank_account: SellerBankAccount; invoice_footer: OptionalText };
+
+export interface MarketSeller {
+  name: string;
+  address: PostalAddress;
+  timezone: string;
+  tax: SellerTax;
+  invoicing: SellerInvoicing;
+}
+
 
 export interface Market {
   id: string;
@@ -10,10 +34,10 @@ export interface Market {
   key: string;
   currency: Currency;
   tax_mode: TaxMode;
+  seller: MarketSeller;
   payment_option_ids: string[];
   fields: Field[];
   countries: string[];
-  status: MarketStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -46,12 +70,11 @@ export interface Zone {
   updated_at: EpochMilliseconds;
 }
 
-export type TenantLocationStatus =
+export type LocationStatus =
   | { type: "active" }
-  | { type: "archived" }
-  | { type: "deleting" };
+  | { type: "archived" };
 
-export type TenantLocationEditableStatus = Exclude<TenantLocationStatus, { type: "deleting" }>;
+export type LocationEditableStatus = LocationStatus;
 
 export type FiscalJurisdiction =
   | "croatia"
@@ -61,32 +84,26 @@ export type FiscalJurisdiction =
   | "brcko"
   | "serbia";
 
-export type CroatiaOnlineFiscalDevice =
-  | { type: "none" }
-  | { type: "device"; fiscal_device_id: string };
-
-export type RepublikaSrpskaOnlineFiscalDevice =
-  | { type: "none" }
-  | { type: "device"; fiscal_device_id: string };
-
-export type TenantLocationFiscal =
+export type LocationFiscal =
   | { type: "not_fiscal" }
-  | { type: "croatia"; online_fiscal_device: CroatiaOnlineFiscalDevice }
-  | { type: "republika_srpska"; online_fiscal_device: RepublikaSrpskaOnlineFiscalDevice }
+  | { type: "croatia" }
+  | { type: "croatia_online"; fiscal_device_id: string }
+  | { type: "republika_srpska" }
+  | { type: "republika_srpska_online"; fiscal_device_id: string }
   | { type: "serbia" }
   | { type: "fbih2009" }
   | { type: "fbih2026" }
   | { type: "brcko" };
 
-export interface TenantLocation {
+export interface Location {
   id: string;
   space_id: string;
   key: string;
   address: PostalAddress;
   timezone: string;
   fields: Field[];
-  fiscal: TenantLocationFiscal;
-  status: TenantLocationStatus;
+  fiscal: LocationFiscal;
+  status: LocationStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -111,7 +128,6 @@ export interface FindMarketsParams {
   space_id: string;
   key?: string;
   currency?: Currency;
-  status?: MarketStatus["type"];
   sort_field?: "created_at" | "updated_at";
   sort_direction?: SortDirection;
   limit?: number;
@@ -124,11 +140,13 @@ export interface CreateMarketParams {
   key: string;
   currency: Currency;
   tax_mode: TaxMode;
+  seller: MarketSeller;
   fields: Field[];
   countries: string[];
 }
 
 export interface UpdateMarketParams {
+  seller?: MarketSeller;
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
@@ -207,10 +225,10 @@ export interface DeleteZoneParams {
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface FindTenantLocationsParams {
+export interface FindLocationsParams {
   space_id: string;
   key?: string;
-  status?: TenantLocationStatus["type"];
+  status?: LocationStatus["type"];
   sort_field?: "created_at" | "updated_at";
   sort_direction?: SortDirection;
   limit?: number;
@@ -229,21 +247,21 @@ export interface ZoneFindParams extends FindZonesParams {
   index: string;
 }
 
-export interface TenantLocationFindParams extends FindTenantLocationsParams {
+export interface LocationFindParams extends FindLocationsParams {
   index: string;
 }
 
-export interface CreateTenantLocationParams {
+export interface CreateLocationParams {
   space_id: string;
   id: string;
   key: string;
   address: PostalAddressInput;
   timezone: string;
   fields?: Field[];
-  status?: TenantLocationEditableStatus;
+  status?: LocationEditableStatus;
 }
 
-export interface UpdateTenantLocationParams {
+export interface UpdateLocationParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
@@ -251,17 +269,17 @@ export interface UpdateTenantLocationParams {
   address?: PostalAddressInput;
   timezone?: string;
   fields?: Field[];
-  status?: TenantLocationEditableStatus;
+  status?: LocationEditableStatus;
 }
 
-export interface SetTenantLocationFiscalParams {
+export interface SetLocationFiscalParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  fiscal: TenantLocationFiscal;
+  fiscal: LocationFiscal;
 }
 
-export interface DeleteTenantLocationParams {
+export interface DeleteLocationParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;

@@ -89,7 +89,7 @@ const store = initialize(
 
 const setup = await store.space.load();
 const access = await store.loadCatalogAccess();
-console.log(setup.key, setup.languages, store.currency.get(), preferredCatalogTier(access, "product"));
+console.log(setup.key, store.market.get()?.seller, store.currency.get(), preferredCatalogTier(access, "product"));
 ```
 
 - **Web Crypto defaults for IDs & order tokens**: `createId`, `createSessionId`, and `createOrderToken` default automatically via `globalThis.crypto` (`randomUUID` / `getRandomValues`) and can still be overridden in runtimes without Web Crypto.

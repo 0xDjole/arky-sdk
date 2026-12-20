@@ -1,3 +1,4 @@
+import { marketSeller } from "./helpers/arky-fixtures.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -237,25 +238,21 @@ test("a refusal without Arky's error body is no Arky refusal: the SDK invents no
   });
 });
 
-test("Tenant create carries the app-picked id, its languages, first market and channel; update carries the version", async (context) => {
-  const tenant = { id: tenantId, key: "client-contract", timezone: "Europe/Sarajevo", languages: ["en", "bs"], type: { type: "standard", network_tenant_id: ids.network, identity_id: ids.member, status: { type: "active" }, domains: [], records: [], seller: { type: "none" }, invoicing: { type: "none" }, fulfillment: { type: "none" } }, created_at: 1, updated_at: 1 };
+test("Tenant create carries the app-picked ID, initial market seller and channel and updates carry the version", async (context) => {
+  const tenant = { id: tenantId, key: "client-contract", type: { type: "standard", network_tenant_id: ids.network, identity_id: ids.member, status: { type: "active" }, domains: [] }, created_at: 1, updated_at: 1 };
   const calls = recordFetch(context, () => tenant);
   const create = {
     id: tenantId,
     type: { type: "standard", network_tenant_id: ids.network, owner: { type: "email", email: "owner@example.test", language: "bs" }, initial_plan: { offering_id: ids.accessOffering, plan_id: ids.plan } },
     key: "client-contract",
-    timezone: "Europe/Sarajevo",
-    languages: ["en", "bs"],
-    location_id: ids.companyLocation,
-    location_address: { country: "BA", city: "Sarajevo", postal_code: "71000", street1: "1 Contract Way" },
-    market: { id: ids.market, key: "bih", currency: "bam", tax_mode: "inclusive" },
+    market: { id: ids.market, key: "bih", currency: "bam", tax_mode: "inclusive", seller: marketSeller() },
     sales_channel: { id: ids.channel, key: "web" },
   };
   assert.deepEqual(await admin().space.create(create), tenant);
-  await admin().space.update({ id: tenantId, expected_updated_at: 1, key: "client-contract", languages: ["bs"] });
+  await admin().space.update({ id: tenantId, expected_updated_at: 1, key: "client-contract" });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
     ["POST", "/v1/tenants", create],
-    ["PUT", `/v1/tenants/${tenantId}`, { expected_updated_at: 1, key: "client-contract", languages: ["bs"] }],
+    ["PUT", `/v1/tenants/${tenantId}`, { expected_updated_at: 1, key: "client-contract" }],
   ]);
   await assert.rejects(async () => admin().space.update({ id: "tenant/a?b", expected_updated_at: 1 }), TypeError);
   await assert.rejects(async () => admin().space.create({ ...create, id: undefined }), TypeError);
@@ -301,18 +298,18 @@ test("a market holds its ordered payment options and changes them with one PUT a
     type: { type: "stripe", account_id: "acct_merchant", livemode: false, publishable_key: "pk_test_merchant", charges_enabled: true, account_checked_at: 2, webhook: { type: "not_configured" } },
   };
   const cash = { id: ids.otherPaymentOption, space_id: tenantId, key: "cash", blocks: [], status: "active", created_at: 1, updated_at: 1, type: { type: "cash_on_delivery" } };
-  const market = { id: ids.market, space_id: tenantId, key: "bih", currency: "bam", tax_mode: "inclusive", payment_option_ids: [], status: { type: "active" }, created_at: 1, updated_at: 1 };
+  const market = { id: ids.market, space_id: tenantId, key: "bih", currency: "bam", tax_mode: "inclusive", payment_option_ids: [], seller: marketSeller(), fields: [], countries: ["BA"], created_at: 1, updated_at: 1 };
   const calls = recordFetch(context, (call) => call.path.endsWith("/query") ? { items: [cash, stripe], cursor: null } : market);
   const client = admin();
   const options = await client.space.paymentOption.find({ space_id: tenantId, index: "payment-options" });
   assert.equal(options.items[0].type.type, "cash_on_delivery");
   assert.equal(options.items[1].type.charges_enabled, true);
   assert.equal(options.items[1].type.account_id, "acct_merchant");
-  await client.space.market.create({ space_id: tenantId, id: ids.market, key: "bih", currency: "bam", tax_mode: "inclusive", blocks: [], countries: ["BA"] });
+  await client.space.market.create({ space_id: tenantId, id: ids.market, key: "bih", currency: "bam", tax_mode: "inclusive", seller: marketSeller(), fields: [], countries: ["BA"] });
   await client.space.market.update({ space_id: tenantId, id: ids.market, expected_updated_at: 1, payment_option_ids: [ids.paymentOption, ids.otherPaymentOption] });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
     ["POST", `/v1/tenants/${tenantId}/payment-options/query`, { index: "payment-options" }],
-    ["POST", `/v1/tenants/${tenantId}/markets`, { id: ids.market, key: "bih", currency: "bam", tax_mode: "inclusive", blocks: [], countries: ["BA"] }],
+    ["POST", `/v1/tenants/${tenantId}/markets`, { id: ids.market, key: "bih", currency: "bam", tax_mode: "inclusive", seller: marketSeller(), fields: [], countries: ["BA"] }],
     ["PUT", `/v1/tenants/${tenantId}/markets/${ids.market}`, { expected_updated_at: 1, payment_option_ids: [ids.paymentOption, ids.otherPaymentOption] }],
   ]);
   for (const removed of ["marketPaymentOption", "marketZone", "paymentTerms"]) assert.equal(removed in client.space, false, removed);
@@ -399,17 +396,17 @@ test("admin Product writes carry the app-picked id and version and InventoryLeve
   const create = { id: ids.product, key: "canonical-product", slugs: { en: "canonical-product" }, blocks: [{ id: "name-contract", key: "name", type: "localized_text", value: { en: "Product" } }], records: [] };
   const product = { ...create, space_id: tenantId, status: { type: "active" }, created_at: 1, updated_at: 1 };
   const update = { id: ids.product, expected_updated_at: 1, slugs: { en: "canonical-product-updated" }, status: { type: "draft" } };
-  const inventory = [{ id: ids.variant, space_id: tenantId, inventory_item_id: ids.order, tenant_location_id: ids.companyLocation, on_hand: 12, reserved: 13, set_aside: 2, available: -3, created_at: 1, updated_at: 2 }];
+  const inventory = [{ id: ids.variant, space_id: tenantId, inventory_item_id: ids.order, location_id: ids.companyLocation, on_hand: 12, reserved: 13, set_aside: 2, available: -3, created_at: 1, updated_at: 2 }];
   const responses = [product, { ...product, ...update }, { items: inventory, cursor: null }];
   const calls = recordFetch(context, () => responses.shift());
   const client = admin();
   assert.deepEqual(await client.commerce.product.create({ space_id: tenantId, ...create }), product);
   await client.commerce.product.update({ space_id: tenantId, ...update });
-  assert.deepEqual(await client.commerce.inventoryLevel.find({ space_id: tenantId, index: "inventory_levels", inventory_item_ids: [ids.order], tenant_location_id: ids.companyLocation }), { items: inventory, cursor: null });
+  assert.deepEqual(await client.commerce.inventoryLevel.find({ space_id: tenantId, index: "inventory_levels", inventory_item_ids: [ids.order], location_id: ids.companyLocation }), { items: inventory, cursor: null });
   assert.deepEqual(calls.map((call) => [call.method, call.href, call.body]), [
     ["POST", `${baseUrl}/v1/tenants/${tenantId}/products`, create],
     ["PUT", `${baseUrl}/v1/tenants/${tenantId}/products/${ids.product}`, { expected_updated_at: 1, slugs: update.slugs, status: update.status }],
-    ["POST", `${baseUrl}/v1/tenants/${tenantId}/inventory-levels/query`, { index: "inventory_levels", inventory_item_ids: [ids.order], tenant_location_id: ids.companyLocation }],
+    ["POST", `${baseUrl}/v1/tenants/${tenantId}/inventory-levels/query`, { index: "inventory_levels", inventory_item_ids: [ids.order], location_id: ids.companyLocation }],
   ]);
 });
 
@@ -460,7 +457,7 @@ test("client money helpers preserve exact zero, need an explicit locale and reje
 test("SDK_VERSION equals the package version", async () => {
   const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   assert.equal(SDK_VERSION, packageJson.version);
-  assert.equal(SDK_VERSION, "0.34.0");
+  assert.equal(SDK_VERSION, "0.35.0");
 });
 
 test("recursive storefront declarations never degrade to any", async () => {

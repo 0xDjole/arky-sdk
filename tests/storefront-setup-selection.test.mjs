@@ -4,15 +4,11 @@ import { createArky, initialize, resolveSpace } from "../dist/index.js";
 import { apiUrl, fixedIdFactories, ids, storefrontIdentity, recordFetch, visitorStorage } from "./helpers/arky-fixtures.mjs";
 
 const tenantBase = `/v1/tenants/${ids.tenant}`;
-const market = (key, currency = "eur") => ({ id: `id-${key}`, key, currency, tax_mode: "exclusive", payment_option_ids: [`provider-${key}`] });
+const market = (key, currency = "eur") => ({ id: `id-${key}`, key, currency, tax_mode: "exclusive", seller: { type: "none" }, fields: [], countries: [], payment_option_ids: [`provider-${key}`] });
 const setup = () => ({
-  name: "Tenant",
-  timezone: "UTC",
-  languages: ["en"],
-  payment_options: [{ id: "provider-retail", key: "manual", type: "manual", blocks: [] }],
-  user_sign_in: { type: "tenant" },
-  seller: { type: "none" },
-  bot_check: { type: "none" },
+  key: "tenant",
+  payment_options: [{ id: "provider-retail", key: "manual", type: "manual", fields: [] }],
+  sign_in: [],
 });
 
 test("the setup carries no market, and the selected market is one exact read by key", async (context) => {
@@ -121,11 +117,8 @@ test("terms_changed_rereads_the_setup", async (context) => {
   let wording = "Save this card for renewals.";
   const setupWith = () => ({
     key: "tenant",
-    timezone: "UTC",
-    languages: ["en"],
-    payment_options: [{ id: ids.paymentOption, key: "card", blocks: [], type: "stripe", saved_card_terms: { en: wording } }],
+    payment_options: [{ id: ids.paymentOption, key: "card", fields: [], type: "stripe", saved_card_terms: { en: wording } }],
     sign_in: [],
-    seller: { type: "none" },
   });
   const calls = recordFetch(context, (call) => {
     if (call.path === `${tenantBase}/setup`) return setupWith();
@@ -165,7 +158,7 @@ test("terms_changed_rereads_the_setup", async (context) => {
   assert.deepEqual(tenant.market.get(), market("trade"), "the client's one market cache still answers the unchanged market");
 });
 
-test("the setup names the tenant's seller by its legal name and postal address, or none, as Arky answers it", async (context) => {
+test("the selected market exposes its public seller details and setup carries no seller", async (context) => {
   const address = {
     name: null,
     company: "Klinika Sinapsa d.o.o.",
@@ -178,24 +171,30 @@ test("the setup names the tenant's seller by its legal name and postal address, 
     phone: "+38733000001",
     email: "racuni@example.test",
   };
-  const sellers = [{ type: "seller", name: "Klinika Sinapsa d.o.o.", address }, { type: "none" }];
+  const seller = { type: "seller", name: "Klinika Sinapsa d.o.o.", address };
   const calls = recordFetch(context, (call) => {
-    if (call.path === `${tenantBase}/setup`) return { ...setup(), seller: sellers.shift() };
+    if (call.path === `${tenantBase}/setup`) return setup();
+    if (call.path === `${tenantBase}/markets/by-key/clinic`) return { ...market("clinic"), seller };
+    if (call.path === `${tenantBase}/markets/by-key/other`) return market("other");
     throw new Error(`Unexpected request: ${call.path}`);
   }, { answerMarkets: false });
-  const named = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  assert.deepEqual((await named.getSetup()).seller, { type: "seller", name: "Klinika Sinapsa d.o.o.", address });
-  assert.deepEqual((await named.getSetup()).seller, { type: "seller", name: "Klinika Sinapsa d.o.o.", address });
-  const unnamed = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  assert.deepEqual((await unnamed.getSetup()).seller, { type: "none" });
-  assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
-    ["GET", `${tenantBase}/setup`, null],
-    ["GET", `${tenantBase}/setup`, null],
+  const client = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "clinic", sessionStorage: visitorStorage() });
+  const loaded = await client.space.load();
+  assert.equal("seller" in loaded, false);
+  assert.equal("languages" in loaded, false);
+  assert.equal("timezone" in loaded, false);
+  assert.deepEqual((await client.space.market.getCurrent()).seller, seller);
+  assert.deepEqual(client.market.get().seller, seller);
+  client.setContext({ market: "other" });
+  assert.deepEqual((await client.space.market.getCurrent()).seller, { type: "none" });
+  assert.deepEqual(calls.map((call) => call.path).filter((path) => path.includes("/markets/")), [
+    `${tenantBase}/markets/by-key/clinic`,
+    `${tenantBase}/markets/by-key/other`,
   ]);
 });
 
 test("a client served on its own domain resolves its space by that domain alone, with no session or tenant headers", async (context) => {
-  const resolved = { space_id: ids.tenant, network_tenant_id: ids.network, key: "clinic", records: [], locations: [], sales_channels: [], markets: [] };
+  const resolved = { space_id: ids.tenant, network_tenant_id: ids.network, key: "clinic", locations: [], sales_channels: [], markets: [] };
   const calls = recordFetch(context, () => resolved);
   assert.deepEqual(await resolveSpace({ apiUrl, domain: " clinic.example.test " }), resolved);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.body]), [

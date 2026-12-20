@@ -1,3 +1,4 @@
+import { marketSeller } from "./helpers/arky-fixtures.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createArky } from "../dist/index.js";
@@ -118,7 +119,7 @@ test("a PIN answer that names another session is refused and signs nobody in", a
 });
 
 test("opening one's own store sends the sign-in at the Network tenant, names the caller as owner and answers the store", async (context) => {
-  const tenant = { id: tenantId, key: "northwind", type: { type: "standard", network_tenant_id: ids.network, identity_id: ids.member, domains: [], records: [] } };
+  const tenant = { id: tenantId, key: "northwind", type: { type: "standard", network_tenant_id: ids.network, identity_id: ids.member, domains: [] } };
   const calls = recordFetch(context, (call) => call.path.endsWith("/auth/verify") ? { type: "signed_in", token: authToken(ids.member, call.body.session_id) } : call.path === "/v1/identities/me" ? signedInUser(ids.member) : tenant);
   const admin = createArky({ apiUrl: baseUrl });
   await admin.auth.verify({ space_id: ids.network, session_id: sessionId, code: "123456" });
@@ -126,11 +127,7 @@ test("opening one's own store sends the sign-in at the Network tenant, names the
     id: tenantId,
     type: { type: "standard", network_tenant_id: ids.network, owner: { type: "caller" } },
     key: "northwind",
-    timezone: "Europe/Sarajevo",
-    languages: ["bs"],
-    location_id: ids.line,
-    location_address: { country: "BA" },
-    market: { id: ids.market, key: "ba", currency: "bam", tax_mode: "inclusive" },
+    market: { id: ids.market, key: "ba", currency: "bam", tax_mode: "inclusive", seller: marketSeller() },
     sales_channel: { id: ids.channel, key: "web" },
   };
   assert.deepEqual(await admin.space.create(params), tenant);

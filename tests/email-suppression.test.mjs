@@ -5,11 +5,10 @@ import { createArky } from "../dist/index.js";
 const tenantId = "c8b7fcf9-d026-483a-a549-c6c9bab678e2";
 const id = "78e6daf8-0253-47ac-956a-75b998f838f0";
 const baseUrl = "https://email-restriction-contract.test";
-const actor = { type: "session", identity_id: "2254288f-9778-4e51-8354-20b3d78d2dd4", session_id: "7b3e9a15-4c62-4d08-8f1e-2a6c9d0b5e74" };
 const record = {
   id,
   space_id: tenantId,
-  type: { type: "email_block", email: "person@example.com", status: { type: "active", actor, note: "Operator explanation", at: 1_800_000_000_000 } },
+  type: { type: "email_block", email: "person@example.com", note: "Operator explanation" },
   created_at: 0,
   updated_at: 1_800_000_000_123,
 };
@@ -86,7 +85,7 @@ test("suppression queries keep their flat types, empty filtered-page cursors and
   const released = {
     ...record,
     id: "c99c70e6-1e6a-4c54-b4a0-75786cf4f168",
-    type: { type: "email_unsubscribe", email: "person@example.com", status: { type: "released", release: { type: "storefront", session_id: "5d2f1c8b-6a4e-4c39-9b71-2f8e0d47a3c6" } } },
+    type: { type: "email_unsubscribe_released_client", email: "person@example.com", session_id: "5d2f1c8b-6a4e-4c39-9b71-2f8e0d47a3c6" },
   };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ url: new URL(url), method: init.method, body: init.body ? JSON.parse(String(init.body)) : undefined });
@@ -105,7 +104,7 @@ test("suppression queries keep their flat types, empty filtered-page cursors and
   assert.equal(second.items[0].updated_at, 1_800_000_000_123);
   const exact = await restrictions.find({ space_id: tenantId, index: "suppressions", query: "person@example.com" });
   assert.equal(exact.items.length, 2);
-  assert.deepEqual(exact.items[1].type.status, released.type.status);
+  assert.deepEqual(exact.items[1].type, released.type);
   assert.deepEqual(await restrictions.get({ space_id: tenantId, id }), record);
   assert.equal(calls.length, 4);
   assert.deepEqual(calls[0].body, { index: "suppressions", type: "email_block", status: "active", limit: 50 });

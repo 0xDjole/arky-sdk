@@ -55,7 +55,7 @@ export type InvoiceBuyer =
 
 export type InvoicePlace =
   | { type: "office" }
-  | { type: "tenant_location"; address: PostalAddress };
+  | { type: "location"; address: PostalAddress };
 
 export type InvoiceSupply =
   | { type: "on"; date: CalendarDate }
@@ -157,7 +157,7 @@ export interface CorrectedInvoice {
   issued_on: CalendarDate;
 }
 
-export type CreditNoteSource = "cancellation" | "return" | "tenant" | "booking_removed" | "arky";
+export type CreditNoteSource = "cancellation" | "return" | "tenant" | "booking_add_on_removed" | "arky";
 
 export type OutsideInvoiceDocument =
   | { type: "link"; url: string }
@@ -382,80 +382,6 @@ export interface ConfirmInvoiceNumbersParams {
   count_id: string;
   expected_updated_at: EpochMilliseconds;
   next_number: number;
-}
-
-export type TenantInvoicing =
-  | { type: "none" }
-  | { type: "outside" }
-  | { type: "arky" };
-
-export interface SetTenantInvoicingParams {
-  space_id: string;
-  expected_updated_at: EpochMilliseconds;
-  invoicing: TenantInvoicing;
-}
-
-export type TenantSellerTax =
-  | { type: "vat_registered"; tax_id: string; vat_id: string }
-  | { type: "not_vat_registered"; tax_id: string };
-
-export type TenantSellerPaymentReference =
-  | { type: "plain" }
-  | { type: "model97" }
-  | { type: "creditor" };
-
-export type TenantSellerBankAccount =
-  | { type: "none" }
-  | { type: "account"; bank: string; account: string; reference: TenantSellerPaymentReference };
-
-export interface TenantSeller {
-  space_id: string;
-  name: string;
-  address: PostalAddress;
-  tax: TenantSellerTax;
-  bank_account: TenantSellerBankAccount;
-  invoice_footer: OptionalText;
-  updated_at: EpochMilliseconds;
-}
-
-export type TenantSellerState =
-  | { type: "none" }
-  | {
-      type: "seller";
-      name: string;
-      address: PostalAddress;
-      tax: TenantSellerTax;
-      bank_account: TenantSellerBankAccount;
-      invoice_footer: OptionalText;
-    };
-
-export interface GetTenantSellerParams {
-  space_id: string;
-}
-
-export interface CreateTenantSellerParams {
-  space_id: string;
-  expected_updated_at: EpochMilliseconds;
-  name: string;
-  address: PostalAddressInput;
-  tax: TenantSellerTax;
-  bank_account: TenantSellerBankAccount;
-  invoice_footer: OptionalText;
-}
-
-export interface UpdateTenantSellerParams {
-  space_id: string;
-  expected_updated_at: EpochMilliseconds;
-  name: string;
-  address: PostalAddressInput;
-  tax: TenantSellerTax;
-  bank_account: TenantSellerBankAccount;
-  invoice_footer: OptionalText;
-}
-
-export interface DeleteTenantSellerParams {
-  space_id: string;
-  expected_updated_at: EpochMilliseconds;
 }
 
 export interface FindUnissuedInvoicesParams {

@@ -9,8 +9,8 @@ export type BroadcastSubscriptionTarget =
 export type BroadcastCondition =
   | { type: "ordered_product"; product_id: string }
   | { type: "booked_service"; booking_service_id: string }
-  | { type: "ordered_within"; within: Days }
-  | { type: "not_ordered_within"; within: Days };
+  | { type: "ordered_within"; within: Days; timezone: string }
+  | { type: "not_ordered_within"; within: Days; timezone: string };
 
 export type BroadcastAudience =
   | {
@@ -40,17 +40,19 @@ export type BroadcastStatusName = BroadcastStatus["type"];
 export type BroadcastTypeName = "email" | "phone";
 
 export type BroadcastType =
-  | { type: "email"; email: BroadcastEmail; audience: BroadcastAudience; status: BroadcastStatus }
-  | { type: "phone"; content: Record<string, PhoneContent>; audience: BroadcastAudience; status: BroadcastStatus };
+  | ({ type: "email" } & BroadcastEmail)
+  | { type: "phone"; default_language: string; content: Record<string, PhoneContent> };
 
 export type BroadcastTypeRequest =
   | { type: "email"; email: BroadcastEmail; audience: BroadcastAudience }
-  | { type: "phone"; content: Record<string, PhoneContent>; audience: BroadcastAudience };
+  | { type: "phone"; default_language: string; content: Record<string, PhoneContent>; audience: BroadcastAudience };
 
 export interface Broadcast {
   id: string;
   space_id: string;
   key: string;
+  audience: BroadcastAudience;
+  status: BroadcastStatus;
   type: BroadcastType;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -62,15 +64,15 @@ export type BroadcastSummaryType =
       sender_provider_id: string;
       from_name: string;
       reply_to_provider_id: string;
-      audience: BroadcastAudience;
-      status: BroadcastStatus;
     }
-  | { type: "phone"; audience: BroadcastAudience; status: BroadcastStatus };
+  | { type: "phone" };
 
 export interface BroadcastSummary {
   id: string;
   space_id: string;
   key: string;
+  audience: BroadcastAudience;
+  status: BroadcastStatus;
   type: BroadcastSummaryType;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;

@@ -3,7 +3,7 @@ import { bindRequestLifetime, requestLifetime } from "../services/requestAuthori
 import { CartError } from "../types/cartSelection";
 import { isIndexCursorConflict } from "../types/apiError";
 import type { SpaceListing, SpaceSetup } from "../types/client";
-import type { GetCountryParams, Market, TenantLocation, TenantLocationFindParams, MarketFindParams } from "../types/market";
+import type { GetCountryParams, Market, Location, LocationFindParams, MarketFindParams } from "../types/market";
 import type { PaginatedResponse } from "../types/common";
 import type { RequestOptions } from "../types/api";
 import type { ClientRecordFindParams } from "../types/lookup";
@@ -58,7 +58,6 @@ import type {
   GetRecordParams,
   RecordFileLinkParams,
   ReplaceMediaContentParams,
-  ShareRecordParams,
   UpdateMediaParams,
 } from "../types/content";
 import type { Field } from "../types/field";
@@ -716,7 +715,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
         getChildByKey: (params: Omit<GetSpaceChildByKeyParams, "space_id">, options?: RequestOptions) =>
           client.space.getChildByKey({ space_id: spaceId, ...params }, options),
         location: {
-          find: (params: Omit<TenantLocationFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<TenantLocation>> =>
+          find: (params: Omit<LocationFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<Location>> =>
             withCursorReset(params, (next) => client.space.location.find({ space_id: spaceId, ...next }, options)),
           get: (params: WithoutSpace<TenantRecordParams>, options?: RequestOptions) =>
             client.space.location.get({ space_id: spaceId, ...params }, options),
@@ -778,8 +777,6 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
             client.content.record.create({ space_id: spaceId, ...params }, options),
           fileLink: (params: WithoutSpace<RecordFileLinkParams>, options?: RequestOptions) =>
             client.content.record.fileLink({ space_id: spaceId, ...params }, options),
-          share: (params: WithoutSpace<ShareRecordParams>, options?: RequestOptions) =>
-            client.content.record.share({ space_id: spaceId, ...params }, options),
         },
         load: <P extends LoadContentParams>(params: P, options?: RequestOptions): Promise<LoadedContentFor<P>> =>
           client.content.load({ ...params, space_id: spaceId, locale: options?.locale ?? locale.get() }, options) as Promise<

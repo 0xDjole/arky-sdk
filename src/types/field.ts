@@ -16,6 +16,7 @@ export type FieldType =
   | { type: "media"; media_id: string }
   | { type: "record"; record_id: string }
   | { type: "product"; product_id: string }
+  | { type: "space"; space_id: string }
   | { type: "identity"; identity_id: string }
   | { type: "select_one"; option_key: string }
   | { type: "select_many"; option_keys: string[] }
@@ -49,7 +50,7 @@ export type FieldSchemaType =
       max_length: number | null;
       pattern: string | null;
     }
-  | { type: "localized_text"; required: boolean }
+  | { type: "localized_text"; required: boolean; languages: string[] }
   | {
       type: "markdown";
       required: boolean;
@@ -57,7 +58,7 @@ export type FieldSchemaType =
       max_length: number | null;
       pattern: string | null;
     }
-  | { type: "localized_markdown"; required: boolean }
+  | { type: "localized_markdown"; required: boolean; languages: string[] }
   | { type: "email"; required: boolean }
   | { type: "phone"; required: boolean }
   | { type: "number"; required: boolean; min: number | null; max: number | null }
@@ -68,6 +69,7 @@ export type FieldSchemaType =
   | { type: "media"; required: boolean }
   | { type: "record"; required: boolean; collections: CollectionFilter }
   | { type: "product"; required: boolean }
+  | { type: "space"; required: boolean }
   | { type: "identity"; required: boolean; on_delete: IdentityFieldDelete }
   | { type: "select_one"; required: boolean; options: SelectOption[] }
   | {
@@ -113,6 +115,7 @@ export type FieldQuery =
   | { type: "boolean"; key: string; value: boolean }
   | { type: "date"; key: string; operation: FieldQueryOperation; value: CalendarDate }
   | { type: "date_time"; key: string; operation: FieldQueryOperation; value: EpochMilliseconds }
+  | { type: "space"; key: string; space_ids: string[] }
   | { type: "identity"; key: string; identity_ids: string[] }
   | { type: "select_one"; key: string; values: string[] }
   | { type: "select_many"; key: string; values: string[] }

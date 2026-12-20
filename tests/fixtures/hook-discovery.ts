@@ -22,7 +22,7 @@ const webhooks: Promise<{ items: MessageRule[]; cursor: string | null }> = arky.
 const created: Promise<MessageRule> = arky.notification.messageRule.create({
   space_id: "tenant",
   id: "3c5e7a9b-1d2f-4a6c-8e0b-2d4f6a8c0e1f",
-  name: "Record hook",
+  key: "record-hook",
   type: hook,
   status: "active",
 });

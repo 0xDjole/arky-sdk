@@ -1,6 +1,5 @@
 import type { MessageCollections, MessageKeys } from "./notification";
 import type { Order, OrderBookingLineItem, OrderProductLineItem, OrderRentalLineItem, OrderSubscriptionLineItem } from "./order";
-import type { SetupSeller } from "./client";
 
 export type WebhookOrderLineItem =
   | ({ type: "product" } & Omit<OrderProductLineItem, "product_id">)
@@ -149,24 +148,11 @@ export interface OrderPaymentFailed {
   amount: number;
 }
 
-export type TenantField =
-  | "key"
-  | "domains"
-  | "timezone"
-  | "languages"
-  | "type"
-  | "status"
-  | "seller"
-  | "invoicing"
-  | "fulfillment"
-  | "records";
+export type TenantField = "key" | "domains" | "type" | "status";
 
 export interface TenantUpdated {
   id: string;
   key: string;
-  timezone: string;
-  languages: string[];
-  seller: SetupSeller | null;
   changed: TenantField[];
 }
 

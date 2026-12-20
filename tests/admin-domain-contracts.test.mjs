@@ -1,3 +1,4 @@
+import { marketSeller } from "./helpers/arky-fixtures.mjs";
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createArky } from '../dist/index.js';
@@ -252,11 +253,7 @@ test('a refused member token keeps the native snake_case failure without refresh
     id: TENANT_ID,
     type: { type: 'standard', network_tenant_id: ids.network, owner: { type: 'caller' }, initial_plan: { offering_id: ids.accessOffering, plan_id: ids.plan } },
     key: 'member-authorized',
-    timezone: 'Europe/Sarajevo',
-    languages: ['bs', 'en'],
-    location_id: ids.companyLocation,
-    location_address: { country: 'ba', city: 'Sarajevo' },
-    market: { id: ids.market, key: 'bih', currency: 'bam', tax_mode: 'inclusive' },
+    market: { id: ids.market, key: 'bih', currency: 'bam', tax_mode: 'inclusive', seller: marketSeller() },
     sales_channel: { id: ids.channel, key: 'web' },
   };
   for (const operation of [

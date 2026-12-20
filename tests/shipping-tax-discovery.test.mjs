@@ -73,7 +73,7 @@ test("a shipping method carries its rates with explicit nulls, schedules and pri
 
 const owners = [
   ["zone", "zones", "zones", { market_id: "market", key: "eu" }, { market_id: "market" }],
-  ["shippingMethod", "shipping-methods", "shipping_methods", { key: "pickup", status: "active", type: "pickup", tenant_location_id: "location" }, {}],
+  ["shippingMethod", "shipping-methods", "shipping_methods", { key: "pickup", status: "active", type: "pickup", location_id: "location" }, {}],
   ["shippingProfile", "shipping-profiles", "shipping_profiles", { key: "bulky" }, {}],
   ["taxCategory", "tax-categories", "tax_categories", { key: "reduced" }, {}],
 ];

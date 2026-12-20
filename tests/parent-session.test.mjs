@@ -91,7 +91,6 @@ test("a person pages their own bookings across tenants with the sign-in made at 
     space_id: ids.tenant,
     order_id: ids.order,
     order_booking_line_item_id: ids.line,
-    total_interval: { from: 1_900_000_000_000, to: 1_900_000_900_000 },
     interval: { from: 1_900_000_000_000, to: 1_900_000_900_000 },
     status: { type: "pending", expires_at: 1_900_000_000_000 },
   };

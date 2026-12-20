@@ -23,7 +23,7 @@ test("inventory levels keep combined parent filters, ordering and empty-page con
   ];
   const calls = recordFetch(context, () => responses.shift());
   const client = arkyClient();
-  const query = { inventory_item_ids: ["component", "spare"], tenant_location_id: "warehouse", sort_field: "updated_at", sort_direction: "desc", limit: 25 };
+  const query = { inventory_item_ids: ["component", "spare"], location_id: "warehouse", sort_field: "updated_at", sort_direction: "desc", limit: 25 };
   const first = await client.commerce.inventoryLevel.find({ space_id: TENANT_ID, index: "inventory_levels", ...query });
   assert.deepEqual(first, { items: [], cursor: "next-projected-page" });
   assert.equal(calls.length, 1);
@@ -35,7 +35,7 @@ test("inventory levels keep combined parent filters, ordering and empty-page con
     assert.equal(call.body.index, "inventory_levels");
     assert.deepEqual(call.body.inventory_item_ids, ["component", "spare"]);
     assert.equal("inventory_item_id" in call.body, false);
-    assert.equal(call.body.tenant_location_id, "warehouse");
+    assert.equal(call.body.location_id, "warehouse");
     assert.equal(call.body.sort_field, "updated_at");
     assert.equal(call.body.sort_direction, "desc");
     assert.equal(call.body.limit, 25);
@@ -52,11 +52,11 @@ test("an inventory index failure stays an error rather than zero stock", async (
 });
 
 test("inventory history queries keep combined filters, empty continuations and exact quantity changes", async (context) => {
-  const record = { id: "movement", inventory_item_id: "item", tracking: { type: "individual", inventory_unit_id: "unit" }, tenant_location_id: "location", delta: -1, after: 7, reason: { type: "dispatched" }, action_id: actionId(1) };
+  const record = { id: "movement", inventory_item_id: "item", tracking: { type: "individual", inventory_unit_id: "unit" }, location_id: "location", delta: -1, after: 7, reason: { type: "dispatched" }, action_id: actionId(1) };
   const responses = [{ items: [], cursor: "movement-next" }, { items: [record], cursor: null }];
   const calls = recordFetch(context, () => responses.shift());
   const client = arkyClient();
-  const query = { inventory_item_id: "item", tenant_location_id: "location", inventory_unit_id: "unit", action_id: actionId(1), limit: 10, sort_field: "created_at", sort_direction: "desc" };
+  const query = { inventory_item_id: "item", location_id: "location", inventory_unit_id: "unit", action_id: actionId(1), limit: 10, sort_field: "created_at", sort_direction: "desc" };
   assert.deepEqual(await client.commerce.inventoryMovement.find({ space_id: TENANT_ID, index: "inventory_movements", ...query }), { items: [], cursor: "movement-next" });
   assert.equal(calls.length, 1);
   assert.deepEqual(await client.commerce.inventoryMovement.find({ space_id: TENANT_ID, index: "inventory_movements", ...query, cursor: "movement-next" }), { items: [record], cursor: null });
@@ -71,12 +71,12 @@ test("inventory history queries keep combined filters, empty continuations and e
 });
 
 test("stock reads keep unavailable and negative available quantities with the item's identity", async (context) => {
-  const record = { id: "level", inventory_item_id: "item", tenant_location_id: "location", on_hand: 2, reserved: 5, unavailable: 1, in_inspection: 0, available: -4, item: { key: "stock-item", sku: null, tracking: { type: "tracked" } } };
+  const record = { id: "level", inventory_item_id: "item", location_id: "location", on_hand: 2, reserved: 5, unavailable: 1, in_inspection: 0, available: -4, item: { key: "stock-item", sku: null, tracking: { type: "tracked" } } };
   const calls = recordFetch(context, () => ({ items: [record], cursor: null }));
-  const query = { space_id: OTHER_TENANT_ID, inventory_item_ids: ["item"], tenant_location_id: "location", limit: 5, cursor: "" };
+  const query = { space_id: OTHER_TENANT_ID, inventory_item_ids: ["item"], location_id: "location", limit: 5, cursor: "" };
   assert.deepEqual(await commerce().inventoryLevel.findStock(query), { items: [record], cursor: null });
   assert.equal(calls[0].path, `/v1/tenants/${OTHER_TENANT_ID}/inventory-levels/stock`);
-  assert.deepEqual(calls[0].query, { inventory_item_ids: JSON.stringify(["item"]), tenant_location_id: "location", limit: "5", cursor: "" });
+  assert.deepEqual(calls[0].query, { inventory_item_ids: JSON.stringify(["item"]), location_id: "location", limit: "5", cursor: "" });
 });
 
 test("stock commands carry the app-picked action id and the exact incoming stock", async (context) => {
@@ -86,8 +86,8 @@ test("stock commands carry the app-picked action id and the exact incoming stock
   const cases = [
     ["setAside", "set-aside", { quantity: 3, note: "Awaiting inspection" }],
     ["makeAvailable", "make-available", { quantity: 2, note: "Inspection passed" }],
-    ["move", "move", { to_tenant_location_id: "destination", quantity: 4 }],
-    ["receiveMove", "incoming", { type: { type: "counted", from_tenant_location_id: "origin", quantity: 4 } }],
+    ["move", "move", { to_location_id: "destination", quantity: 4 }],
+    ["receiveMove", "incoming", { type: { type: "counted", from_location_id: "origin", quantity: 4 } }],
     ["receiveMove", "incoming", { type: { type: "unit", asset_tag: "UNIT-42" } }],
   ];
   for (const [index, [method, path, payload]] of cases.entries()) {
@@ -109,15 +109,15 @@ test("stock commands carry the app-picked action id and the exact incoming stock
 test("levels are created under an app-picked id and removed with their version", async (context) => {
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? { deleted: true } : { id: levelId });
   const api = commerce().inventoryLevel;
-  await api.create({ space_id: TENANT_ID, id: levelId, inventory_item_id: "item", tenant_location_id: "warehouse" });
+  await api.create({ space_id: TENANT_ID, id: levelId, inventory_item_id: "item", location_id: "warehouse" });
   await api.get({ space_id: TENANT_ID, id: levelId });
   assert.deepEqual(await api.remove({ space_id: TENANT_ID, id: levelId, expected_updated_at: 9 }), { deleted: true });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `/v1/tenants/${TENANT_ID}/inventory-levels`, {}, { id: levelId, inventory_item_id: "item", tenant_location_id: "warehouse" }],
+    ["POST", `/v1/tenants/${TENANT_ID}/inventory-levels`, {}, { id: levelId, inventory_item_id: "item", location_id: "warehouse" }],
     ["GET", `/v1/tenants/${TENANT_ID}/inventory-levels/${levelId}`, {}, null],
     ["DELETE", `/v1/tenants/${TENANT_ID}/inventory-levels/${levelId}`, { expected_updated_at: "9" }, null],
   ]);
-  await assert.rejects(async () => api.create({ space_id: TENANT_ID, id: "warehouse-item", inventory_item_id: "item", tenant_location_id: "warehouse" }), TypeError);
+  await assert.rejects(async () => api.create({ space_id: TENANT_ID, id: "warehouse-item", inventory_item_id: "item", location_id: "warehouse" }), TypeError);
   assert.equal(calls.length, 3);
 });
 
@@ -125,7 +125,7 @@ test("a manual stock correction names the level and, for an adjustment, the coun
   const calls = recordFetch(context, () => ({ id: "movement" }));
   const body = {
     inventory_item_id: "stock-item",
-    tenant_location_id: "warehouse",
+    location_id: "warehouse",
     action_id: actionId(7),
     expected_level_id: levelId,
     delta: -2,
@@ -134,7 +134,7 @@ test("a manual stock correction names the level and, for an adjustment, the coun
   };
   const adjustment = {
     inventory_item_id: "stock-item",
-    tenant_location_id: "warehouse",
+    location_id: "warehouse",
     action_id: actionId(8),
     expected_level_id: levelId,
     delta: -3,

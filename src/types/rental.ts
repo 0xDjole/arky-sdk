@@ -73,7 +73,7 @@ export type RentalCommand =
       fulfillment_job_id: string;
       fulfillment_job_line_id: string;
       replacement: RentalIssueReplacement;
-      tenant_location_id: string;
+      location_id: string;
       method: RentalReplacementMethod;
     }
   | { type: "end"; reason: string; return_due: When }

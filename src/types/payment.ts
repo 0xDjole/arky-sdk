@@ -843,7 +843,7 @@ export interface FindPaymentsParams {
   created_at_to?: EpochMilliseconds;
   method?: RecordedMethod["type"];
   cashier_identity_id?: string;
-  tenant_location_id?: string;
+  location_id?: string;
   updated_at_from?: EpochMilliseconds;
   sort_field?: "created_at" | "updated_at";
   sort_direction?: SortDirection;

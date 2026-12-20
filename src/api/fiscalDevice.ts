@@ -55,7 +55,7 @@ export const createFiscalDeviceApi = (apiConfig: ApiConfig) => {
       requireId(params.id, "fiscal device");
       return apiConfig.httpClient.post<FiscalDevice>(
         tenantPath(params.space_id, collection),
-        { id: params.id, tenant_location_id: params.tenant_location_id, key: params.key, type: params.type },
+        { id: params.id, location_id: params.location_id, key: params.key, type: params.type },
         options,
       );
     },

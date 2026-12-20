@@ -1,5 +1,5 @@
 import type { AccessRule, AccessRuleTypeName } from "../types/permission";
-import type { PermissionTenantLocationFilter } from "../types/permissionFilter";
+import type { PermissionLocationFilter } from "../types/permissionFilter";
 import type { TenantAccess, TenantAccessLocations } from "../types/access";
 
 const notHeldByAdmin: readonly AccessRuleTypeName[] = [
@@ -57,7 +57,7 @@ function heldByAdmin(access: TenantAccess, type: AccessRuleTypeName): boolean {
 function locationFilterLists(
   access: TenantAccess,
   type: "fulfillment" | "inventory",
-): PermissionTenantLocationFilter[][] {
+): PermissionLocationFilter[][] {
   return heldPermissions(access).flatMap((permission) =>
     (permission.type === "fulfillment" || permission.type === "inventory") && permission.type === type
       ? [permission.filters]
@@ -65,14 +65,14 @@ function locationFilterLists(
   );
 }
 
-function coversLocation(filters: PermissionTenantLocationFilter[], tenantLocationId: string): boolean {
-  return filters.every((filter) => filter.tenant_location_ids.includes(tenantLocationId));
+function coversLocation(filters: PermissionLocationFilter[], locationId: string): boolean {
+  return filters.every((filter) => filter.location_ids.includes(locationId));
 }
 
-function reachedLocations(filters: PermissionTenantLocationFilter[]): string[] {
+function reachedLocations(filters: PermissionLocationFilter[]): string[] {
   const [first, ...rest] = filters;
   if (!first) return [];
-  return first.tenant_location_ids.filter((id) => rest.every((filter) => filter.tenant_location_ids.includes(id)));
+  return first.location_ids.filter((id) => rest.every((filter) => filter.location_ids.includes(id)));
 }
 
 export function tenantAccessIsAdmin(access: TenantAccess | null | undefined): boolean {
@@ -112,11 +112,11 @@ export function tenantAccessPermits(
 export function tenantAccessCovers(
   access: TenantAccess | null | undefined,
   type: "fulfillment" | "inventory",
-  tenantLocationId: string,
+  locationId: string,
 ): boolean {
   if (!access) return false;
   if (tenantAccessIsAdmin(access)) return true;
-  return locationFilterLists(access, type).some((filters) => coversLocation(filters, tenantLocationId));
+  return locationFilterLists(access, type).some((filters) => coversLocation(filters, locationId));
 }
 
 export function tenantAccessLocations(
@@ -129,5 +129,5 @@ export function tenantAccessLocations(
   if (lists.length === 0) return null;
   if (lists.some((filters) => filters.length === 0)) return { type: "all" };
   const ids = lists.flatMap((filters) => reachedLocations(filters));
-  return { type: "at_locations", tenant_location_ids: [...new Set(ids)].sort() };
+  return { type: "at_locations", location_ids: [...new Set(ids)].sort() };
 }

@@ -112,7 +112,7 @@ const removedIdentifiers = [
   "TenantPlanCharge",
   "DigitalAsset",
   "MediaVisibility",
-  "ProviderLogin",
+  "TenantProviderLogin",
   "RoleScope",
   "Role",
   "TenantRole",
@@ -756,7 +756,7 @@ function forbidPattern(path, pattern, message) {
 
 requirePattern("api/notification.ts", /export const createOutgoingMessageApi\b/, "outgoing message history has its own surface");
 requirePattern("api/notification.ts", /export const createTenantMessageRuleApi\b/, "message rules replace notifications, email templates and webhooks");
-requirePattern("api/tenantProvider.ts", /export const createTenantProviderApi\b/, "a tenant's Resend login exposes live domain discovery");
+requirePattern("api/tenantProvider.ts", /export const createProviderApi\b/, "a tenant's Resend login exposes live domain discovery");
 requirePattern("api/notification.ts", /export const createEmailAddressApi\b/, "email addresses replace email senders and support channels");
 requirePattern("api/broadcast.ts", /export const createBroadcastApi\b/, "broadcasts replace campaigns");
 requirePattern("api/support.ts", /"inboxes"/, "inboxes and conversations replace support desks and standalone agents");
@@ -803,8 +803,8 @@ requirePattern("index.ts", /live:\s*\{[\s\S]*\bsubscribe\s*[:(]/, "createArky ex
 requirePattern("clientStore/initialize.ts", /live:\s*\{[\s\S]*\bsubscribe\s*[:(]/, "initialize exposes store.live.subscribe");
 requirePattern("api/support.ts", /startWebrtc\b/, "staff support.call exposes startWebrtc");
 requirePattern("clientStore/initialize.ts", /startWebrtc:/, "storefront support.call exposes startWebrtc");
-requirePattern("types/tenantProvider.ts", /type:\s*"cerebras"/, "TenantProviderType supports Cerebras");
-requirePattern("types/tenantProvider.ts", /type:\s*"arky_cerebras"/, "TenantProviderType supports ArkyCerebras");
+requirePattern("types/tenantProvider.ts", /type:\s*"cerebras"/, "ProviderType supports Cerebras");
+requirePattern("types/tenantProvider.ts", /type:\s*"arky_cerebras"/, "ProviderType supports ArkyCerebras");
 requirePattern("api/access.ts", /getByKey\(/, "Access supports exact key lookup via access.getByKey");
 requirePattern("api/tenant.ts", /"identity-access\/me"/, "space identity-access/me own-membership lookup is preserved");
 requirePattern("api/tenant.ts", /"\/v1\/resolve"/, "domain resolution calls /v1/resolve");
@@ -850,8 +850,8 @@ requirePattern("services/visitorStoreSupport.ts", /recordSignInMerge\(/, "verify
 requirePattern("services/visitorStoreSupport.ts", /\.reorder\(rest, options\)/, "a reordered cart becomes the cart selection, as a created one does");
 requirePattern("types/accessOffering.ts", /export interface AccessOffering\b[^}]*\bownership:\s*AccessOfferingOwnership;\s*conditions:\s*RecordCondition\[\];/, "an offering owns the entry conditions");
 requirePattern("types/accessOffering.ts", /export interface AccessPlan\b[^}]*\boffering_id:\s*string;\s*access_id:\s*string;\s*position:\s*number;/, "a plan links and orders its access in one offering");
-requirePattern("types/access.ts", /export interface Access\b[^}]*\bfields:\s*Field\[\];\s*conditions:\s*AccessCondition\[\];\s*rules:\s*AccessRule\[\];/, "Access carries its fields, conditions and rules");
-forbidPattern("types/access.ts", /export interface (?:Access|(?:Create|Update)AccessParams)\s*\{[^}]*\b(?:offering_id|position|product_choices)\b/, "Access is independent of offerings and plans");
+requirePattern("types/access.ts", /export interface Access\b[^}]*\bconditions:\s*AccessCondition\[\];\s*rules:\s*AccessRule\[\];/, "Access carries its conditions and rules");
+forbidPattern("types/access.ts", /export interface (?:Access|(?:Create|Update)AccessParams)\s*\{[^}]*\b(?:fields|offering_id|position|product_choices)\b/, "Access is independent of offerings and plans");
 requirePattern("types/subscription.ts", /export interface ReviewSwitchSubscriptionParams\b[\s\S]*\bprice:\s*PriceRef;/, "a subscription switch review names the exact price reference it is priced from");
 requirePattern("types/price.ts", /export interface PriceRef \{\s*price_id:\s*string;\s*\}/, "PriceRef carries the exact price_id");
 requirePattern("types/cart.ts", /export interface CartProductLineItem \{[^}]*\bprice:\s*PriceRef;/, "a product cart line names its exact price");
@@ -864,7 +864,7 @@ requirePattern("types/accessOffering.ts", /type: "per_period"/, "deliveries use 
 requirePattern("types/accessOffering.ts", /type: "per_delivery"/, "deliveries per delivery use per_delivery");
 requirePattern("types/accessOffering.ts", /\{ type: "variants"; variant_ids: string\[\] \}/, "a Variants minimum lists variants that count by their measure");
 requirePattern("types/price.ts", /export interface CatalogPriceSummary \{\s*basis:\s*CatalogPriceBasis;\s*min_amount:\s*number;\s*max_amount:\s*number;\s*price_count:\s*number;\s*matching_min_amount\?:\s*number;\s*\}/, "an item's price summary uses CatalogPriceSummary");
-requirePattern("types/subscription.ts", /type: "get_product";\s*grant_item_id:\s*string;\s*variant_id:\s*string;/, "frozen subscription get_product grant item holds its chosen variant");
+requirePattern("types/subscription.ts", /type: "get_product";\s*variant_id:\s*string;/, "a get_product grant item holds its chosen variant");
 forbidPattern("types/order.ts", /export type LineTaxTreatment =(?:(?!\n\nexport )[\s\S])*\b(?:reverse_charge|buyer_exempt)\b/, "a buyer's treatment is a LineTax of its own, never inside an own tax");
 requirePattern("api/subscription.ts", /\/switch-delivery-options\/\$\{segment\(delivery_id\)\}`/, "a client lists the rates a switch's new delivery can take");
 requirePattern("types/cart.ts", /\{ type: "subscription_change_refused"; line_item_id: string; code: string \}/, "a subscription change line's quote names its own refusal");

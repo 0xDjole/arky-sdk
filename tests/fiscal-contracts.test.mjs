@@ -22,7 +22,7 @@ function device(type = { type: "ofs_box", uid: "AB12CD34", environment: "product
   return {
     id: deviceId,
     space_id: tenantId,
-    tenant_location_id: locationId,
+    location_id: locationId,
     key: "reception",
     type,
     status: "active",
@@ -68,7 +68,7 @@ test("fiscal devices are queried by place, type and status, read, made under the
   const calls = recordFetch(context, (call) => (call.path.endsWith("/query") ? { items: [device()], cursor: "devices" } : device()));
   const root = admin();
   const api = root.space.fiscalDevice;
-  assert.deepEqual(await api.find({ space_id: tenantId, index: "fiscal_devices", tenant_location_id: locationId, type: "ofs_box", status: "active", limit: 20 }), { items: [device()], cursor: "devices" });
+  assert.deepEqual(await api.find({ space_id: tenantId, index: "fiscal_devices", location_id: locationId, type: "ofs_box", status: "active", limit: 20 }), { items: [device()], cursor: "devices" });
   await api.find({ space_id: tenantId, index: "fiscal_devices", cursor: "devices" });
   assert.deepEqual(await api.get({ space_id: tenantId, id: deviceId }), device());
   const types = [
@@ -78,20 +78,20 @@ test("fiscal devices are queried by place, type and status, read, made under the
     { type: "fbih_printer", ibfm: "AB123456" },
     { type: "manual" },
   ];
-  for (const type of types) await api.create({ space_id: tenantId, id: deviceId, tenant_location_id: locationId, key: "reception", type });
+  for (const type of types) await api.create({ space_id: tenantId, id: deviceId, location_id: locationId, key: "reception", type });
   await api.rename({ space_id: tenantId, id: deviceId, expected_updated_at: 2, key: "front-desk" });
   await api.archive({ space_id: tenantId, id: deviceId, expected_updated_at: 3 });
   const base = `/v1/tenants/${tenantId}/fiscal-devices`;
   const queryPath = `${base}/query`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", queryPath, {}, { index: "fiscal_devices", tenant_location_id: locationId, type: "ofs_box", status: "active", limit: 20 }],
+    ["POST", queryPath, {}, { index: "fiscal_devices", location_id: locationId, type: "ofs_box", status: "active", limit: 20 }],
     ["POST", queryPath, {}, { index: "fiscal_devices", cursor: "devices" }],
     ["GET", `${base}/${deviceId}`, {}, null],
-    ...types.map((type) => ["POST", base, {}, { id: deviceId, tenant_location_id: locationId, key: "reception", type }]),
+    ...types.map((type) => ["POST", base, {}, { id: deviceId, location_id: locationId, key: "reception", type }]),
     ["PUT", `${base}/${deviceId}`, {}, { expected_updated_at: 2, key: "front-desk" }],
     ["POST", `${base}/${deviceId}/archive`, {}, { expected_updated_at: 3 }],
   ]);
-  await assert.rejects(async () => api.create({ space_id: tenantId, id: "reception", tenant_location_id: locationId, key: "reception", type: { type: "manual" } }), {
+  await assert.rejects(async () => api.create({ space_id: tenantId, id: "reception", location_id: locationId, key: "reception", type: { type: "manual" } }), {
     name: "TypeError",
     message: "The fiscal device id must be a canonical UUID v4 picked by the app",
   });
@@ -178,7 +178,7 @@ test("the receipts an order owes now are issued on the order's issue route, nami
 test("a tenant location's fiscal setting is set with its version, naming the jurisdiction and the online device", async (context) => {
   const calls = recordFetch(context, (call) => ({ id: locationId, fiscal: call.body.fiscal }));
   const api = admin().space.location;
-  const fiscal = { type: "republika_srpska", online_fiscal_device: { type: "device", fiscal_device_id: deviceId } };
+  const fiscal = { type: "republika_srpska_online", fiscal_device_id: deviceId };
   assert.deepEqual(await api.setFiscal({ space_id: tenantId, id: locationId, expected_updated_at: 4, fiscal }), { id: locationId, fiscal });
   await api.setFiscal({ space_id: tenantId, id: locationId, expected_updated_at: 5, fiscal: { type: "fbih2009" } });
   await api.setFiscal({ space_id: tenantId, id: locationId, expected_updated_at: 6, fiscal: { type: "not_fiscal" } });

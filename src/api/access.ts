@@ -29,7 +29,6 @@ import type {
   UpdateDefaultAccessGrantParams,
   UpdateIdentityDirectAccessGrantParams,
 } from "../types/access";
-import type { AccessCondition, AccessRule, RecordCondition } from "../types/permission";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
 import { segment, tenantPath, tenantRecordPath } from "./paths";
@@ -55,28 +54,6 @@ function requireGrantParties(params: CreateDefaultAccessGrantParams | UpdateDefa
   if (seen.has("platform_self") && seen.size > 1) {
     throw new TypeError("A platform_self default access grant must stand alone");
   }
-}
-
-function normalizeCondition<T extends AccessCondition | RecordCondition>(condition: T): T {
-  if (condition.type === "number_range" || condition.type === "date_years") {
-    return { ...condition, min: condition.min ?? null, max: condition.max ?? null };
-  }
-  return condition;
-}
-
-function normalizeRule(rule: AccessRule): AccessRule {
-  if (rule.type === "create_identity") {
-    return { ...rule, conditions: rule.conditions.map(normalizeCondition) };
-  }
-  return rule;
-}
-
-function normalizeAccessBody<T extends { conditions?: AccessCondition[]; rules?: AccessRule[] }>(body: T): T {
-  return {
-    ...body,
-    ...(body.conditions !== undefined ? { conditions: body.conditions.map(normalizeCondition) } : {}),
-    ...(body.rules !== undefined ? { rules: body.rules.map(normalizeRule) } : {}),
-  };
 }
 
 function checkAccessConditions(params: CreateAccessParams | UpdateAccessParams) {
@@ -107,13 +84,13 @@ export const createAccessApi = (apiConfig: ApiConfig) => ({
     requireId(params.id, "access");
     checkAccessConditions(params);
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<AccessDetail>(tenantPath(space_id, "access"), normalizeAccessBody(body), options);
+    return apiConfig.httpClient.post<AccessDetail>(tenantPath(space_id, "access"), body, options);
   },
 
   update(params: UpdateAccessParams, options?: RequestOptions): Promise<AccessDetail> {
     checkAccessConditions(params);
     const { space_id, id, ...body } = params;
-    return apiConfig.httpClient.put<AccessDetail>(tenantRecordPath(space_id, "access", id), normalizeAccessBody(body), options);
+    return apiConfig.httpClient.put<AccessDetail>(tenantRecordPath(space_id, "access", id), body, options);
   },
 
   delete(params: DeleteAccessParams, options?: RequestOptions): Promise<{ deleted: true }> {

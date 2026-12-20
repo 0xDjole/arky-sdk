@@ -105,7 +105,7 @@ export function clientCartBooking(item: CartBookingLineItemInput): CartBookingLi
   return {
     id: item.id,
     booking_offering_id: item.booking_offering_id,
-    tenant_location_id: requireId(item.tenant_location_id, "tenant location"),
+    location_id: requireId(item.location_id, "tenant location"),
     resource: copyBookingLineResource(item.resource),
     requested_interval: { from: item.requested_interval.from, to: item.requested_interval.to },
     add_ons: copyBookingAddOns(item.add_ons),
@@ -129,7 +129,7 @@ export function clientCartSubscription(item: CartSubscriptionLineItemInput): Car
         : { type: "self_subject" },
     quantity: item.quantity,
     ...(item.minimum_amount != null ? { minimum_amount: item.minimum_amount } : {}),
-    choices: item.choices.map(({ grant_item_id, variant_id }) => ({ grant_item_id, variant_id })),
+    choices: item.choices.map(({ access_rule_id, variant_id }) => ({ access_rule_id, variant_id })),
     start: item.start,
     price: copyPriceRef(item.price),
     ...(item.deliveries !== undefined ? { deliveries: item.deliveries } : {}),

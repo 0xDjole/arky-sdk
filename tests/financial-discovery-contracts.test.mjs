@@ -81,7 +81,7 @@ test("payment discovery keeps combined scope, status, ordering and opaque contin
     created_at_to: 9,
     method: "cash",
     cashier_identity_id: ids.member,
-    tenant_location_id: ids.companyLocation,
+    location_id: ids.companyLocation,
     updated_at_from: 5,
     sort_field: "updated_at",
     sort_direction: "asc",

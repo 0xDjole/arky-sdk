@@ -20,7 +20,7 @@ const locationA = "0d4f8b26-7a13-4c95-b2e8-6f1a3d9c5e70";
 const locationB = "9e3a6c10-4b27-4d8f-a5c1-2e7b9d0f3a64";
 const accessEntry = (access_id, rules) => ({ access_id, space_id: tenantId, source: { type: "identity_access" }, rules });
 const accessOf = (...rules) => ({ owner: false, access_definitions: [accessEntry(accessId, rules)] });
-const atBranches = (ids) => [{ type: "at_locations", tenant_location_ids: ids }];
+const atBranches = (ids) => [{ type: "at_locations", location_ids: ids }];
 
 test("platform space discovery uses platform.findSpaces with sorting and opaque continuation without hidden page reads", async (context) => {
   const calls = [];
@@ -280,11 +280,11 @@ test("tenant access helpers follow the Server's tenant-wide and area checks", ()
   assert.equal(tenantAccessCovers(picker, "fulfillment", locationB), true);
   assert.equal(tenantAccessCovers(picker, "fulfillment", locationA), false);
   assert.equal(tenantAccessCovers(picker, "inventory", locationA), true);
-  assert.deepEqual(tenantAccessLocations(picker, "fulfillment"), { type: "at_locations", tenant_location_ids: [locationB] });
+  assert.deepEqual(tenantAccessLocations(picker, "fulfillment"), { type: "at_locations", location_ids: [locationB] });
   assert.equal(tenantAccessHolds(picker, "orders"), false);
 
   const narrowed = accessOf({ type: "fulfillment", filters: [...atBranches([locationA, locationB]), ...atBranches([locationB])] });
-  assert.deepEqual(tenantAccessLocations(narrowed, "fulfillment"), { type: "at_locations", tenant_location_ids: [locationB] }, "the filters of one permission all hold");
+  assert.deepEqual(tenantAccessLocations(narrowed, "fulfillment"), { type: "at_locations", location_ids: [locationB] }, "the filters of one permission all hold");
   assert.equal(tenantAccessCovers(narrowed, "fulfillment", locationA), false);
   assert.equal(tenantAccessCovers(narrowed, "fulfillment", locationB), true);
 
@@ -292,7 +292,7 @@ test("tenant access helpers follow the Server's tenant-wide and area checks", ()
     accessEntry(accessId, [{ type: "fulfillment", filters: atBranches([locationB]) }]),
     accessEntry(otherAccessId, [{ type: "fulfillment", filters: atBranches([locationA]) }]),
   ] };
-  assert.deepEqual(tenantAccessLocations(twoBranches, "fulfillment"), { type: "at_locations", tenant_location_ids: [locationA, locationB].sort() }, "the rules of every access add up");
+  assert.deepEqual(tenantAccessLocations(twoBranches, "fulfillment"), { type: "at_locations", location_ids: [locationA, locationB].sort() }, "the rules of every access add up");
   assert.equal(tenantAccessLocations(twoBranches, "inventory"), null);
   assert.equal(tenantAccessCovers(twoBranches, "fulfillment", locationA), true);
   const everywhere = { ...twoBranches, access_definitions: [...twoBranches.access_definitions, accessEntry(thirdAccessId, [{ type: "fulfillment", filters: [] }])] };
@@ -311,13 +311,13 @@ test("tenant access helpers follow the Server's tenant-wide and area checks", ()
   assert.equal(tenantAccessPermits(bookkeeping, "subscriptions"), true);
   assert.equal(tenantAccessHolds(bookkeeping, "marketing"), false);
 
-  const atSarajevo = [{ type: "booked_at_locations", tenant_location_ids: [locationA] }];
+  const atSarajevo = [{ type: "booked_at_locations", location_ids: [locationA] }];
   const nurse = accessOf(
     { type: "identities", action: "write", filters: atSarajevo },
     { type: "identities", action: "read", filters: [] },
     {
       type: "bookings", action: "write",
-      filters: [{ type: "on_resources", booking_resource_ids: [resourceId] }, { type: "at_locations", tenant_location_ids: [locationA] }],
+      filters: [{ type: "on_resources", booking_resource_ids: [resourceId] }, { type: "at_locations", location_ids: [locationA] }],
     },
     { type: "collections", action: "write", filters: [{ type: "in_collections", collection_ids: [resourceId] }, { type: "own", key: "doctor" }] },
     { type: "layouts", action: "read" },

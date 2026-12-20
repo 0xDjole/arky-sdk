@@ -2,7 +2,7 @@ import type { CalendarDate } from "./time";
 import type { Currency } from "./common";
 
 export interface TenantStatusCountSegments {
-  products_by_status: "active" | "draft" | "archived" | "deleting";
+  products_by_status: "active" | "draft" | "archived";
   booking_services_by_status: "active" | "draft" | "archived" | "deleting";
   booking_resources_by_status: "active" | "draft" | "archived" | "deleting";
   collections_by_status: "active" | "draft" | "archived" | "deleting";
@@ -101,24 +101,24 @@ export interface GetTenantStatusCountsParams {
 }
 
 export type TenantCountTotalRead =
-  | { type: TenantCountDayType | TenantCountUniqueDayType; market_id?: never; tenant_location_id?: never; booking_resource_id?: never; segment?: never }
-  | { type: TenantCountSegmentedDayType; market_id?: never; tenant_location_id?: never; booking_resource_id?: never; segment: string }
-  | { type: TenantCountMarketDayType; market_id: string; tenant_location_id?: never; booking_resource_id?: never; segment: string }
-  | { type: TenantCountLocationDayType; market_id?: never; tenant_location_id: string; booking_resource_id?: never; segment: string }
-  | { type: TenantCountResourceDayType; market_id?: never; tenant_location_id?: never; booking_resource_id: string; segment: string };
+  | { type: TenantCountDayType | TenantCountUniqueDayType; market_id?: never; location_id?: never; booking_resource_id?: never; segment?: never }
+  | { type: TenantCountSegmentedDayType; market_id?: never; location_id?: never; booking_resource_id?: never; segment: string }
+  | { type: TenantCountMarketDayType; market_id: string; location_id?: never; booking_resource_id?: never; segment: string }
+  | { type: TenantCountLocationDayType; market_id?: never; location_id: string; booking_resource_id?: never; segment: string }
+  | { type: TenantCountResourceDayType; market_id?: never; location_id?: never; booking_resource_id: string; segment: string };
 
 export type TenantCountBreakdownRead =
-  | { type: TenantCountSegmentedDayType; market_id?: never; tenant_location_id?: never; booking_resource_id?: never; limit?: number }
-  | { type: TenantCountMarketDayType; market_id: string; tenant_location_id?: never; booking_resource_id?: never; limit?: number }
-  | { type: TenantCountLocationDayType; market_id?: never; tenant_location_id: string; booking_resource_id?: never; limit?: number }
-  | { type: TenantCountResourceDayType; market_id?: never; tenant_location_id?: never; booking_resource_id: string; limit?: number };
+  | { type: TenantCountSegmentedDayType; market_id?: never; location_id?: never; booking_resource_id?: never; limit?: number }
+  | { type: TenantCountMarketDayType; market_id: string; location_id?: never; booking_resource_id?: never; limit?: number }
+  | { type: TenantCountLocationDayType; market_id?: never; location_id: string; booking_resource_id?: never; limit?: number }
+  | { type: TenantCountResourceDayType; market_id?: never; location_id?: never; booking_resource_id: string; limit?: number };
 
 export type TenantCountSeriesRead =
-  | { type: TenantCountDayType; market_id?: never; tenant_location_id?: never; booking_resource_id?: never; segment?: never }
-  | { type: TenantCountSegmentedDayType; market_id?: never; tenant_location_id?: never; booking_resource_id?: never; segment: string }
-  | { type: TenantCountMarketDayType; market_id: string; tenant_location_id?: never; booking_resource_id?: never; segment: string }
-  | { type: TenantCountLocationDayType; market_id?: never; tenant_location_id: string; booking_resource_id?: never; segment: string }
-  | { type: TenantCountResourceDayType; market_id?: never; tenant_location_id?: never; booking_resource_id: string; segment: string };
+  | { type: TenantCountDayType; market_id?: never; location_id?: never; booking_resource_id?: never; segment?: never }
+  | { type: TenantCountSegmentedDayType; market_id?: never; location_id?: never; booking_resource_id?: never; segment: string }
+  | { type: TenantCountMarketDayType; market_id: string; location_id?: never; booking_resource_id?: never; segment: string }
+  | { type: TenantCountLocationDayType; market_id?: never; location_id: string; booking_resource_id?: never; segment: string }
+  | { type: TenantCountResourceDayType; market_id?: never; location_id?: never; booking_resource_id: string; segment: string };
 
 export interface GetTenantCountReportParams {
   space_id: string;
@@ -132,7 +132,7 @@ export interface GetTenantCountReportParams {
 export interface TenantCountTotal {
   type: TenantCountReportType;
   market_id: string | null;
-  tenant_location_id: string | null;
+  location_id: string | null;
   booking_resource_id: string | null;
   segment: string | null;
   value: number;
@@ -150,7 +150,7 @@ export type TenantCountOtherValue =
 export interface TenantCountBreakdown {
   type: TenantCountSegmentedDayType | TenantCountMarketDayType | TenantCountLocationDayType | TenantCountResourceDayType;
   market_id: string | null;
-  tenant_location_id: string | null;
+  location_id: string | null;
   booking_resource_id: string | null;
   segments: TenantCountSegment[];
   other_segments: number;
@@ -165,7 +165,7 @@ export interface TenantCountPoint {
 export interface TenantCountSeries {
   type: TenantCountDayType | TenantCountSegmentedDayType | TenantCountMarketDayType | TenantCountLocationDayType | TenantCountResourceDayType;
   market_id: string | null;
-  tenant_location_id: string | null;
+  location_id: string | null;
   booking_resource_id: string | null;
   segment: string | null;
   points: TenantCountPoint[];

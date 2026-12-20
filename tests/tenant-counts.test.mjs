@@ -229,23 +229,23 @@ test("a report reads one branch's bookings by outcome and by sales channel under
   const answer = {
     from: "2026-11-01",
     to: "2026-11-30",
-    totals: [{ type: "booking_lines_by_location_status_day", market_id: null, tenant_location_id: locationId, segment: "attended", value: 14 }],
+    totals: [{ type: "booking_lines_by_location_status_day", market_id: null, location_id: locationId, segment: "attended", value: 14 }],
     breakdowns: [
       {
         type: "bookings_by_location_sales_channel_day",
         market_id: null,
-        tenant_location_id: locationId,
+        location_id: locationId,
         segments: [{ segment: channelId, value: 9 }],
         other_segments: 0,
         other_value: { type: "count", value: 0 },
       },
     ],
-    series: [{ type: "booking_lines_by_location_status_day", market_id: null, tenant_location_id: locationId, segment: "no_show", points: [] }],
+    series: [{ type: "booking_lines_by_location_status_day", market_id: null, location_id: locationId, segment: "no_show", points: [] }],
   };
   const calls = recordFetch(context, () => answer);
-  const totals = [{ type: "booking_lines_by_location_status_day", tenant_location_id: locationId, segment: "attended" }];
-  const breakdowns = [{ type: "bookings_by_location_sales_channel_day", tenant_location_id: locationId, limit: 5 }];
-  const series = [{ type: "booking_lines_by_location_status_day", tenant_location_id: locationId, segment: "no_show" }];
+  const totals = [{ type: "booking_lines_by_location_status_day", location_id: locationId, segment: "attended" }];
+  const breakdowns = [{ type: "bookings_by_location_sales_channel_day", location_id: locationId, limit: 5 }];
+  const series = [{ type: "booking_lines_by_location_status_day", location_id: locationId, segment: "no_show" }];
   const read = await admin().space.counts.getReport({ space_id: tenantId, from: "2026-11-01", to: "2026-11-30", totals, breakdowns, series });
   assert.deepEqual(read, answer);
   assert.deepEqual(calls[0].query, {
@@ -262,12 +262,12 @@ test("a report reads one booking resource's lines by outcome under the resource 
   const answer = {
     from: "2026-11-01",
     to: "2026-11-30",
-    totals: [{ type: "booking_lines_by_resource_status_day", market_id: null, tenant_location_id: null, booking_resource_id: resourceId, segment: "attended", value: 6 }],
+    totals: [{ type: "booking_lines_by_resource_status_day", market_id: null, location_id: null, booking_resource_id: resourceId, segment: "attended", value: 6 }],
     breakdowns: [
       {
         type: "booking_lines_by_resource_status_day",
         market_id: null,
-        tenant_location_id: null,
+        location_id: null,
         booking_resource_id: resourceId,
         segments: [{ segment: "no_show", value: 1 }],
         other_segments: 0,

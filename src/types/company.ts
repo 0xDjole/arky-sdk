@@ -7,10 +7,9 @@ import type { CompanyGrantLocations, IdentityAccessStatus } from "./access";
 
 export type CompanyStatus =
   | { type: "active" }
-  | { type: "archived" }
-  | { type: "deleting" };
+  | { type: "archived" };
 
-export type CompanyEditableStatus = Exclude<CompanyStatus, { type: "deleting" }>;
+export type CompanyEditableStatus = CompanyStatus;
 
 export type TaxRegistrationStatus =
   | { type: "unverified" }
@@ -59,7 +58,8 @@ export type PaymentTerms =
 
 export type CompanyPaymentPolicy =
   | { type: "standard_checkout"; billing_address: OptionalAddress }
-  | { type: "on_account"; terms: PaymentTerms; billing_address: PostalAddress };
+  | { type: "on_account_due_on_receipt"; billing_address: PostalAddress }
+  | { type: "on_account_net"; term: number; billing_address: PostalAddress };
 
 export interface CompanyPurchasingPolicy {
   payment: CompanyPaymentPolicy;
@@ -69,7 +69,8 @@ export interface CompanyPurchasingPolicy {
 
 export type CompanyPaymentPolicyInput =
   | { type: "standard_checkout"; billing_address: PostalAddressInput | null }
-  | { type: "on_account"; terms: PaymentTerms; billing_address: PostalAddressInput };
+  | { type: "on_account_due_on_receipt"; billing_address: PostalAddressInput }
+  | { type: "on_account_net"; term: number; billing_address: PostalAddressInput };
 
 export interface CompanyPurchasingPolicyInput {
   payment: CompanyPaymentPolicyInput;
@@ -80,7 +81,8 @@ export interface CompanyPurchasingPolicyInput {
 export interface ClientCompany {
   id: string;
   space_id: string;
-  name: string;
+  key: string;
+  legal_name: string;
   contact: EmailContact | null;
   tax: ClientBuyerTax;
   purchasing: CompanyPurchasingPolicy;
@@ -93,7 +95,8 @@ export interface ClientCompany {
 export interface Company {
   id: string;
   space_id: string;
-  name: string;
+  key: string;
+  legal_name: string;
   contact: EmailContact | null;
   tax: BuyerTax;
   purchasing: CompanyPurchasingPolicy;
@@ -102,10 +105,6 @@ export interface Company {
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
-
-export type CompanyLocationFulfillment =
-  | { type: "routing" }
-  | { type: "served_from"; tenant_location_id: string };
 
 export type CompanyLocationStatus =
   | { type: "active" }
@@ -117,12 +116,12 @@ export interface ClientCompanyLocation {
   id: string;
   space_id: string;
   company_id: string;
-  name: string;
+  key: string;
+  legal_name: string;
   contact: EmailContact | null;
   shipping_address: PostalAddress | null;
   tax: ClientBuyerTax;
   purchasing: CompanyPurchasingPolicy;
-  fulfillment: CompanyLocationFulfillment;
   status: CompanyLocationStatus;
   access: PermissionAction;
   created_at: EpochMilliseconds;
@@ -133,12 +132,12 @@ export interface CompanyLocation {
   id: string;
   space_id: string;
   company_id: string;
-  name: string;
+  key: string;
+  legal_name: string;
   contact: EmailContact | null;
   shipping_address: PostalAddress | null;
   tax: BuyerTax;
   purchasing: CompanyPurchasingPolicy;
-  fulfillment: CompanyLocationFulfillment;
   status: CompanyLocationStatus;
   fields: Field[];
   created_at: EpochMilliseconds;
@@ -171,7 +170,7 @@ export interface ClientCompanyIdentityAccess {
 
 export type ClientAccessCompany =
   | ({ type: "company" } & ClientCompany)
-  | { type: "locations"; id: string; name: string; status: CompanyStatus };
+  | { type: "locations"; id: string; key: string; legal_name: string; status: CompanyStatus };
 
 export interface CompanyUserAccess {
   company: ClientAccessCompany;
@@ -182,7 +181,8 @@ export interface CompanyUserAccess {
 export interface CreateCompanyParams {
   space_id: string;
   id: string;
-  name: string;
+  key: string;
+  legal_name: string;
   contact?: EmailContact | null;
   billing_address?: PostalAddressInput | null;
   fields: Field[];
@@ -198,7 +198,7 @@ export interface UpdateCompanyParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  name: string;
+  legal_name: string;
   contact: EmailContact | null;
   billing_address: PostalAddressInput | null;
   fields: Field[];
@@ -256,7 +256,8 @@ export interface CreateCompanyLocationParams {
   space_id: string;
   id: string;
   company_id: string;
-  name: string;
+  key: string;
+  legal_name: string;
   contact?: EmailContact | null;
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;
@@ -273,7 +274,7 @@ export interface UpdateCompanyLocationParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  name: string;
+  legal_name: string;
   contact: EmailContact | null;
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;
@@ -314,12 +315,6 @@ export interface SetCompanyPurchasingParams {
   purchasing: CompanyPurchasingPolicyInput;
 }
 
-export interface SetCompanyLocationFulfillmentParams {
-  space_id: string;
-  id: string;
-  expected_updated_at: EpochMilliseconds;
-  fulfillment: CompanyLocationFulfillment;
-}
 
 export interface DeleteCompanyLocationParams {
   space_id: string;
@@ -366,7 +361,7 @@ export interface ClientUpdateCompanyParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  name: string;
+  legal_name: string;
   contact: EmailContact | null;
   billing_address: PostalAddressInput | null;
 }
@@ -375,7 +370,8 @@ export interface ClientCreateCompanyLocationParams {
   space_id: string;
   id: string;
   company_id: string;
-  name: string;
+  key: string;
+  legal_name: string;
   contact?: EmailContact | null;
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;
@@ -387,7 +383,7 @@ export interface ClientUpdateCompanyLocationParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  name: string;
+  legal_name: string;
   contact: EmailContact | null;
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;

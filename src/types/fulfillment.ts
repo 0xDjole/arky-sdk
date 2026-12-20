@@ -6,47 +6,6 @@ import type { InventoryRequirement } from "./product";
 import type { OrderDeliveryTiming } from "./order";
 import type { GrantUnit, MinimumScope } from "./accessOffering";
 
-export type RoutingCondition =
-  | { type: "markets"; market_ids: string[] }
-  | { type: "sales_channels"; sales_channel_ids: string[] }
-  | { type: "zones"; zone_ids: string[] }
-  | { type: "shipping_profiles"; shipping_profile_ids: string[] };
-
-export type LocationPick = { type: "in_list_order" } | { type: "most_stock" };
-
-export type RoutingSplit = { type: "never" } | { type: "when_needed" };
-
-export type RoutingAssign =
-  | { type: "manual" }
-  | { type: "automatic"; pick: LocationPick; split: RoutingSplit };
-
-export interface RoutingTarget {
-  location_ids: string[];
-  assign: RoutingAssign;
-}
-
-export type RoutingRuleStatus = { type: "active" } | { type: "paused" };
-
-export interface RoutingRule {
-  id: string;
-  key: string;
-  conditions: RoutingCondition[];
-  target: RoutingTarget;
-  status: RoutingRuleStatus;
-}
-
-export interface TenantFulfillmentRouting {
-  rules: RoutingRule[];
-  otherwise: RoutingTarget;
-}
-
-export interface FulfillmentRouting {
-  space_id: string;
-  rules: RoutingRule[];
-  otherwise: RoutingTarget;
-  updated_at: EpochMilliseconds;
-}
-
 export interface FulfillmentUnitSpan {
   first_unit: number;
   quantity: number;
@@ -83,19 +42,17 @@ export type FulfillmentJobType =
   | { type: "rental_replacement"; replacement: RentalIssueReplacement; line: FulfillmentJobLine };
 
 export type FulfillmentAssignmentSource =
-  | { type: "served_from" }
-  | { type: "routing_rule"; rule_id: string }
-  | { type: "otherwise" }
+  | { type: "shipping_rate" }
   | { type: "manual" };
 
 export type FulfillmentJobMethod =
   | {
       type: "delivery";
       destination: PostalAddress;
-      tenant_location_id: string;
+      location_id: string;
       source: FulfillmentAssignmentSource;
     }
-  | { type: "pickup"; tenant_location_id: string };
+  | { type: "pickup"; location_id: string };
 
 export type FulfillmentHoldReason =
   | { type: "awaiting_payment" }
@@ -133,7 +90,7 @@ export type FulfillmentJobStatus = "scheduled" | "on_hold" | "open" | "in_progre
 
 export type FulfillmentJobPlaceOfSale =
   | { type: "none" }
-  | { type: "tenant_location"; tenant_location_id: string; jurisdiction: FiscalJurisdiction | null };
+  | { type: "location"; location_id: string; jurisdiction: FiscalJurisdiction | null };
 
 export interface FulfillmentJob {
   id: string;
@@ -230,27 +187,16 @@ export interface FulfillmentJobMoveLine {
 }
 
 export type FulfillmentJobCommand =
-  | { type: "move"; to_tenant_location_id: string }
+  | { type: "move"; to_location_id: string }
   | {
       type: "split";
       fulfillment_job_id: string;
-      to_tenant_location_id: string;
+      to_location_id: string;
       lines: FulfillmentJobMoveLine[];
     }
   | { type: "hand_back"; note: string }
   | { type: "hold"; note: string }
   | { type: "release_hold"; hold_id: string };
-
-export interface GetFulfillmentRoutingParams {
-  space_id: string;
-}
-
-export interface UpdateFulfillmentRoutingParams {
-  space_id: string;
-  expected_updated_at: EpochMilliseconds;
-  rules: RoutingRule[];
-  otherwise: RoutingTarget;
-}
 
 export interface GetFulfillmentJobParams {
   space_id: string;
@@ -283,7 +229,7 @@ export interface FindFulfillmentJobsParams {
   space_id: string;
   order_ids?: string[];
   rental_id?: string;
-  tenant_location_id?: string;
+  location_id?: string;
   hold?: FulfillmentHoldReason["type"];
   inventory_item_id?: string;
   status?: FulfillmentJobStatus;
@@ -360,7 +306,7 @@ export interface MarkFulfillmentDeliveredParams extends GetFulfillmentParams {
 
 export type UserFulfillmentMethod =
   | { type: "delivery" }
-  | { type: "pickup"; tenant_location_id: string };
+  | { type: "pickup"; location_id: string };
 
 export type UserShipmentStatus =
   | { type: "preparing" }

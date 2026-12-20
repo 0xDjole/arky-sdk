@@ -41,6 +41,7 @@ export interface SpaceListingSalesChannel {
 }
 
 export interface SpaceListingMarket {
+  seller: SetupSeller;
   id: string;
   key: string;
   currency: Currency;
@@ -52,7 +53,6 @@ export interface SpaceListing {
   space_id: string;
   network_tenant_id: string | null;
   key: string;
-  records: RecordAssignment[];
   locations: SpaceListingLocation[];
   sales_channels: SpaceListingSalesChannel[];
   markets: SpaceListingMarket[];
@@ -65,7 +65,7 @@ export interface FindSpaceChildrenParams {
 
 export interface NetworkBookingResourcePlace {
   space_id: string;
-  tenant_location_ids: string[];
+  location_ids: string[];
 }
 
 export interface NetworkBookingResource {
@@ -108,14 +108,12 @@ export type SetupSignIn =
 
 export interface SpaceSetup {
   key: string;
-  timezone: string;
-  languages: string[];
   payment_options: ClientPaymentOption[];
   sign_in: SetupSignIn[];
-  seller: SetupSeller;
 }
 
 export interface PublicMarket {
+  seller: SetupSeller;
   id: string;
   key: string;
   currency: Currency;

@@ -9,7 +9,7 @@ import type {
   FulfillmentJobType,
   FulfillmentLotReference,
   RentalIssueReplacement,
-  RoutingAssign,
+  ShippingFulfillment,
   Tracking,
 } from "arky-sdk";
 import type { RentalIssueReplacement as PublicReplacement } from "arky-sdk/types";
@@ -58,7 +58,7 @@ export type FulfillmentSourceContract = [
   Assert<Equal<Extract<FulfillmentJobCommand, { type: "split" }>["fulfillment_job_id"], string>>,
   Assert<Equal<ActOnFulfillmentJobParams["command"], FulfillmentJobCommand>>,
   Assert<Missing<ActOnFulfillmentJobParams, "request_id" | "action">>,
-  Assert<Equal<RoutingAssign["type"], "manual" | "automatic">>,
+  Assert<Equal<ShippingFulfillment["type"], "manual_delivery" | "automatic_delivery" | "pickup">>,
 ];
 
 function sourceIdentity(source: FulfillmentJobLineSource): string {

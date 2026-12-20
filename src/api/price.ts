@@ -264,7 +264,7 @@ export function createCatalogApi(httpClient: HttpClient) {
             ...catalogQuery(params),
             ...(params.selection ? { selection: JSON.stringify(params.selection) } : {}),
             booking_service_id: params.booking_service_id,
-            tenant_location_id: params.tenant_location_id,
+            location_id: params.location_id,
             booking_resource_id: params.booking_resource_id,
             from: params.from,
             to: params.to,

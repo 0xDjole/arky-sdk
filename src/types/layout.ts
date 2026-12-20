@@ -21,14 +21,13 @@ export interface LayoutCompositeEntry {
 }
 
 export type LayoutType =
-  | { type: "elements"; tenant_location_id: string }
+  | { type: "elements"; location_id: string }
   | { type: "composite"; layouts: LayoutCompositeEntry[] };
 
 export type LayoutBackground =
   | { type: "image"; media_id: string; center: LayoutPoint; width_cm: number; rotation_deg: number }
   | { type: "map"; origin: Coordinates; rotation_deg: number };
 
-export type LayoutStatus = { type: "active" } | { type: "deleting" };
 
 export interface Layout {
   id: string;
@@ -37,7 +36,6 @@ export interface Layout {
   type: LayoutType;
   backgrounds: LayoutBackground[];
   fields: Field[];
-  status: LayoutStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -360,7 +358,7 @@ export interface LayoutElement {
 export interface FindLayoutsParams {
   space_id: string;
   key?: string;
-  tenant_location_id?: string;
+  location_id?: string;
   limit?: number;
   cursor?: string | null;
 }

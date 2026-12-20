@@ -46,7 +46,7 @@ function storefrontService(overrides = {}) {
 }
 
 const resourceHours = {
-  weekly_availability: { monday: [{ tenant_location_id: locationId, from: 32_400_000, to: 61_200_000 }] },
+  weekly_availability: { monday: [{ location_id: locationId, from: 32_400_000, to: 61_200_000 }] },
   date_overrides: { "2026-08-24": [] },
 };
 
@@ -81,7 +81,7 @@ function bookingOffering(overrides = {}) {
     booking_service_id: serviceId,
     resources: { type: "ids", booking_resource_ids: [resourceId] },
     times: [{ from: 0, to: 3_600_000 }],
-    locations: { type: "ids", tenant_location_ids: [locationId] },
+    locations: { type: "ids", location_ids: [locationId] },
     hours: { type: "all" },
     add_ons: [{ required: true, booking_service_id: childServiceId, resources: { type: "all" }, from: 0 }],
     status: { type: "active" },
@@ -118,13 +118,12 @@ function bookingLine() {
     booking_offering_id: offeringId,
     booking_service_id: serviceId,
     booking_resource_id: resourceId,
-    tenant_location_id: locationId,
+    location_id: locationId,
     identity_id: ids.user,
     interval: { from: 1_800_000_000_000, to: 1_800_003_600_000 },
-    total_interval: { from: 1_800_000_000_000, to: 1_800_003_600_000 },
     capacity_intervals: [{ from: 1_800_000_000_000, to: 1_800_003_600_000 }],
     add_ons: [{
-      booking_id: bookingId,
+      line_item_id: bookingId,
       from: 0,
       booking_offering_id: addOnOfferingId,
       booking_service_id: childServiceId,
@@ -143,7 +142,7 @@ function bookingLine() {
     snapshot: { service_key: "consultation", resource_key: "room-one", timezone: "Europe/Sarajevo", price: { type: "listed", price: { price_id: ids.price } }, document_item: { type: "named", name: "Consultation", unit: "h" } },
     status: { type: "confirmed", attendance: { type: "upcoming" } },
     changes: [],
-    money: { unit_price: 5000, discounts: [], tax: { type: "own", tax_category_id: taxCategoryId, tax_rule_id: ids.variant, treatment: { type: "rates", lines: [] } } },
+    money: { unit_price: 5000, discounts: [], tax: { type: "own", tax_category_id: taxCategoryId, treatment: { type: "rates", lines: [] } } },
     created_at: 1,
     updated_at: 2,
   };
@@ -231,9 +230,8 @@ test("Admin booking runtime creates service, resource and offering under app-pic
     assert.equal(removed in admin.commerce.order, false, removed);
   }
   assert.equal("getByServiceAndResource" in admin.commerce.bookingOffering, false);
-  assert.equal(line.tenant_location_id, locationId);
-  assert.deepEqual(line.total_interval, { from: 1_800_000_000_000, to: 1_800_003_600_000 });
-  assert.deepEqual(line.add_ons.map((addOn) => [addOn.booking_id, addOn.booking_service_id, addOn.price.type, addOn.status.type]), [[bookingId, childServiceId, "listed", "held"]]);
+  assert.equal(line.location_id, locationId);
+  assert.deepEqual(line.add_ons.map((addOn) => [addOn.line_item_id, addOn.booking_service_id, addOn.price.type, addOn.status.type]), [[bookingId, childServiceId, "listed", "held"]]);
   assert.deepEqual(calls.map((call) => [call.url.pathname, call.method, call.body]), [
     [`/v1/tenants/${tenantId}/booking-services`, "POST", service],
     [`/v1/tenants/${tenantId}/booking-resources`, "POST", resource],
@@ -246,7 +244,7 @@ test("Admin booking runtime creates service, resource and offering under app-pic
   ]);
   assert.deepEqual(calls[1].body.type, { type: "tenant", hours: resourceHours });
   assert.equal("hours" in calls[1].body, false);
-  assert.deepEqual(calls[1].body.type.hours.weekly_availability.monday, [{ tenant_location_id: locationId, from: 32_400_000, to: 61_200_000 }]);
+  assert.deepEqual(calls[1].body.type.hours.weekly_availability.monday, [{ location_id: locationId, from: 32_400_000, to: 61_200_000 }]);
   assert.equal("type" in calls[7].body, false);
   assert.deepEqual(calls[1].body.daily_limits, [{ booking_service_id: serviceId, bookings: 8 }]);
   assert.deepEqual(calls[7].body.daily_limits, []);
@@ -276,7 +274,7 @@ test("client booking runtime reads one offering and its resource and sends the s
     if (path.endsWith("/catalog-items/booking-services/availability")) {
       return jsonResponse({
         from: 1_800_000_000_000, to: 1_800_086_400_000, cursor: null,
-        booking_resources: [{ booking_offering_id: offeringId, tenant_location_id: locationId, booking_resource_id: resourceId, resource_key: "room-one", timezone: "Europe/Sarajevo", days: [] }],
+        booking_resources: [{ booking_offering_id: offeringId, location_id: locationId, booking_resource_id: resourceId, resource_key: "room-one", timezone: "Europe/Sarajevo", days: [] }],
       });
     }
     if (path.endsWith(`/carts/${ids.cart}/booking-items`)) return jsonResponse(cartRecord({ line_items: [{ type: "booking", ...call.body.booking }] }));
@@ -288,12 +286,12 @@ test("client booking runtime reads one offering and its resource and sends the s
   const resource = await client.commerce.catalog.getBookingResource({ space_id: tenantId, sales_channel_id: ids.channel, market_id: ids.market, id: resourceId, offering_id: offeringId, tier: "default" });
   assert.equal(resource.id, resourceId);
   await client.commerce.catalog.getBookingServiceAvailability({
-    space_id: tenantId, sales_channel_id: ids.channel, market_id: ids.market, booking_service_id: serviceId, tenant_location_id: locationId, booking_resource_id: resourceId, from: 1_800_000_000_000, to: 1_800_086_400_000, tier: "default",
+    space_id: tenantId, sales_channel_id: ids.channel, market_id: ids.market, booking_service_id: serviceId, location_id: locationId, booking_resource_id: resourceId, from: 1_800_000_000_000, to: 1_800_086_400_000, tier: "default",
   });
   const booking = {
     id: lineId,
     booking_offering_id: offeringId,
-    tenant_location_id: locationId,
+    location_id: locationId,
     resource: { type: "resource", booking_resource_id: resourceId },
     requested_interval: { from: 1_800_000_000_000, to: 1_800_003_600_000 },
     add_ons: [{ booking_service_id: childServiceId, from: 0, resource: { type: "any" }, add_ons: [] }],
@@ -310,7 +308,7 @@ test("client booking runtime reads one offering and its resource and sends the s
   await assert.rejects(async () => client.commerce.cart.addBooking({ space_id: tenantId, id: ids.cart, expected_updated_at: 7, booking: { ...booking, id: "slot-one" } }), TypeError);
   const loadedOrder = await client.commerce.order.get({ space_id: tenantId, id: ids.order });
   assert.equal(orderBookingItems(loadedOrder)[0].booking_resource_id, resourceId);
-  assert.equal(orderBookingItems(loadedOrder)[0].tenant_location_id, locationId);
+  assert.equal(orderBookingItems(loadedOrder)[0].location_id, locationId);
   await client.commerce.order.cancelBookingItem({ space_id: tenantId, order_id: loadedOrder.id, order_booking_item_id: lineId, reduction_id: creditId, expected_updated_at: 2 });
 
   assert.equal("service" in client.commerce, false);
@@ -319,7 +317,7 @@ test("client booking runtime reads one offering and its resource and sends the s
     ["GET", `${clientBase}/catalog-items/booking-offerings/${offeringId}`, { sales_channel_id: ids.channel, market_id: ids.market, tier: "default", company_location_id: ids.companyLocation, include_price: "true" }],
     ["GET", `${clientBase}/catalog-items/booking-resources/${resourceId}`, { sales_channel_id: ids.channel, market_id: ids.market, tier: "default", offering_id: offeringId }],
     ["GET", `${clientBase}/catalog-items/booking-services/availability`, {
-      sales_channel_id: ids.channel, market_id: ids.market, tier: "default", booking_service_id: serviceId, tenant_location_id: locationId, booking_resource_id: resourceId, from: "1800000000000", to: "1800086400000",
+      sales_channel_id: ids.channel, market_id: ids.market, tier: "default", booking_service_id: serviceId, location_id: locationId, booking_resource_id: resourceId, from: "1800000000000", to: "1800086400000",
     }],
   ]);
   const addition = calls.find((call) => call.url.pathname.endsWith("/booking-items"));
@@ -413,7 +411,7 @@ test("the booking calendar prices each slot from its offering and adds one cart 
         cursor: null,
         booking_resources: [{
           booking_offering_id: offeringId,
-          tenant_location_id: locationId,
+          location_id: locationId,
           booking_resource_id: resourceId,
           resource_key: "room-one",
           resource_fields: [roomName],
@@ -442,9 +440,9 @@ test("the booking calendar prices each slot from its offering and adds one cart 
   const scope = { buyer: { type: "identity" } };
   await facade.commerce.cart(scope).create({ id: ids.cart });
   const calendar = facade.commerce.bookingCalendar(scope);
-  const selected = await calendar.select({ booking_service_id: serviceId, tenant_location_id: locationId });
+  const selected = await calendar.select({ booking_service_id: serviceId, location_id: locationId });
   assert.equal(selected.booking_service.id, serviceId);
-  assert.equal(selected.tenant_location_id, locationId);
+  assert.equal(selected.location_id, locationId);
   assert.deepEqual(selected.booking_choices.map((choice) => choice.id), [offeringId]);
   assert.deepEqual(selected.booking_resources, [{ id: resourceId, key: "room-one", fields: [roomName], timezone: "Europe/Sarajevo" }]);
   const availableDay = calendar.state.get().days.find((day) => day.iso === availableLocalDate);
@@ -458,7 +456,7 @@ test("the booking calendar prices each slot from its offering and adds one cart 
   assert.equal(slot.from, 1_800_000_000_000);
   assert.equal(slot.booking_offering_id, offeringId);
   assert.equal(slot.booking_resource_id, resourceId);
-  assert.equal(slot.tenant_location_id, locationId);
+  assert.equal(slot.location_id, locationId);
   assert.deepEqual(slot.price_ref, { price_id: ids.price });
   assert.equal(slot.price.unit_price.amount, 5000);
   assert.equal(slot.date_text, new Date(slot.from).toLocaleDateString("en", { weekday: "short", month: "short", day: "numeric", timeZone: timezone }));
@@ -487,7 +485,7 @@ test("the booking calendar prices each slot from its offering and adds one cart 
   const dayMilliseconds = 24 * 60 * 60 * 1_000;
   const firstBounds = availabilityCalls[0].url.searchParams;
   assert.equal(firstBounds.get("limit"), "20");
-  assert.equal(firstBounds.get("tenant_location_id"), locationId);
+  assert.equal(firstBounds.get("location_id"), locationId);
   assert.equal(Number(firstBounds.get("from")), Date.UTC(calendarDate.getFullYear(), calendarDate.getMonth(), 1) - dayMilliseconds);
   assert.equal(Number(firstBounds.get("to")), Date.UTC(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 1) + dayMilliseconds);
   const nextBounds = availabilityCalls.at(-1).url.searchParams;
@@ -501,7 +499,7 @@ test("the booking calendar prices each slot from its offering and adds one cart 
     booking: {
       id: lineId,
       booking_offering_id: offeringId,
-      tenant_location_id: locationId,
+      location_id: locationId,
       resource: { type: "any" },
       requested_interval: { from: slot.from, to: slot.to },
       add_ons: [],
@@ -555,7 +553,7 @@ test("the booking calendar keeps the company location context of its cart, reads
         from: Number(request.searchParams.get("from")), to: Number(request.searchParams.get("to")),
         booking_resources: [{
           booking_offering_id: request.searchParams.has("cursor") ? laterOfferingId : offeringId,
-          tenant_location_id: locationId,
+          location_id: locationId,
           booking_resource_id: request.searchParams.has("cursor") ? laterResourceId : resourceId,
           resource_key: "room", resource_fields: [], timezone: "Europe/Sarajevo", days: [],
         }],
@@ -568,7 +566,7 @@ test("the booking calendar keeps the company location context of its cart, reads
     buyer: { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } },
     tier: "wholesale",
   });
-  await calendar.select({ booking_service_id: serviceId, tenant_location_id: locationId });
+  await calendar.select({ booking_service_id: serviceId, location_id: locationId });
   assert.equal(choiceCalls.length, 1);
   assert.equal(availabilityCalls.length, 2, "a month read follows every availability page");
   assert.equal(availabilityCalls[1].searchParams.get("cursor"), "availability-next");
@@ -606,7 +604,7 @@ test("late availability cannot replace a newer booking service selection in the 
         from: Number(request.searchParams.get("from")),
         to: Number(request.searchParams.get("to")),
         cursor: null,
-        booking_resources: [{ booking_offering_id: offeringId, tenant_location_id: locationId, booking_resource_id: requestedService, resource_key: requestedService, resource_fields: [], timezone: "Europe/Sarajevo", days: [] }],
+        booking_resources: [{ booking_offering_id: offeringId, location_id: locationId, booking_resource_id: requestedService, resource_key: requestedService, resource_fields: [], timezone: "Europe/Sarajevo", days: [] }],
       };
       if (requestedService === serviceId) {
         announcePending();
@@ -625,9 +623,9 @@ test("late availability cannot replace a newer booking service selection in the 
   const facade = store();
   const calendar = facade.commerce.bookingCalendar({ buyer: { type: "identity" } });
   try {
-    const first = calendar.select({ booking_service_id: serviceId, tenant_location_id: locationId });
+    const first = calendar.select({ booking_service_id: serviceId, location_id: locationId });
     await pending;
-    await calendar.select({ booking_service_id: newServiceId, tenant_location_id: locationId });
+    await calendar.select({ booking_service_id: newServiceId, location_id: locationId });
     releaseOld();
     await first;
     const state = calendar.state.get();
@@ -651,8 +649,8 @@ test("a booking offering sends its resources, times, branches, hours and add-ons
   const admin = createArky({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const { id: _id, space_id: _tenant, status: _status, created_at: _created, updated_at: _updated, ...fields } = bookingOffering();
   const created = await admin.commerce.bookingOffering.create({ space_id: tenantId, id: offeringId, ...fields, status: { type: "active" } });
-  assert.deepEqual(created.locations, { type: "ids", tenant_location_ids: [locationId] });
-  const elsewhere = { type: "elsewhere", tenant_location_id: locationId };
+  assert.deepEqual(created.locations, { type: "ids", location_ids: [locationId] });
+  const elsewhere = { type: "elsewhere", location_id: locationId };
   const onlyHours = { type: "only", hours: { weekly_availability: { friday: [{ from: 32_400_000, to: 43_200_000 }] }, date_overrides: {} } };
   await admin.commerce.bookingOffering.update({ space_id: tenantId, id: offeringId, expected_updated_at: 2, locations: elsewhere, hours: onlyHours, resource_demand: { type: "fixed", units: 1 } });
   await admin.commerce.bookingOffering.update({ space_id: tenantId, id: offeringId, expected_updated_at: 3, resources: { type: "record", record_id: ids.picked, parent_key: "parents" }, add_ons: [] });
@@ -679,17 +677,17 @@ test("staff change a booking line through one update route and take an add-on of
   const target = { space_id: tenantId, order_id: ids.order, order_booking_item_id: lineId };
   const updates = [
     { type: "start", starts_at: 1_800_000_000_000 },
-    { type: "branch", tenant_location_id: locationId },
+    { type: "branch", location_id: locationId },
     { type: "resource", booking_resource_id: resourceId },
-    { type: "add_on", booking_id: bookingId, starts_at: 1_800_003_600_000, booking_resource_id: resourceId },
+    { type: "add_on", line_item_id: bookingId, starts_at: 1_800_003_600_000, booking_resource_id: resourceId },
     { type: "add_add_on", booking_service_id: childServiceId, from: 0, offering: { type: "any" }, resource: { type: "any" } },
   ];
   for (const [index, update] of updates.entries()) {
     await admin.commerce.order.updateBookingItem({ ...target, expected_updated_at: index + 1, update, notify_user: index === 0 });
   }
   await assert.rejects(async () => admin.commerce.order.updateBookingItem({ ...target, expected_updated_at: 9, update: updates[0] }), TypeError);
-  await admin.commerce.order.takeOffBookingAddOn({ ...target, booking_id: bookingId, reduction_id: creditId, expected_updated_at: 6 });
-  await assert.rejects(async () => admin.commerce.order.takeOffBookingAddOn({ ...target, booking_id: bookingId, reduction_id: "take-off", expected_updated_at: 6 }), TypeError);
+  await admin.commerce.order.takeOffBookingAddOn({ ...target, line_item_id: bookingId, reduction_id: creditId, expected_updated_at: 6 });
+  await assert.rejects(async () => admin.commerce.order.takeOffBookingAddOn({ ...target, line_item_id: bookingId, reduction_id: "take-off", expected_updated_at: 6 }), TypeError);
   assert.deepEqual(calls.map((call) => [call.method, call.url.pathname, call.body]), [
     ...updates.map((update, index) => [
       "PATCH",

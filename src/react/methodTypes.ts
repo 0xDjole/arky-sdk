@@ -27,7 +27,6 @@ export const ARKY_METHOD_TYPES = {
   "content.load": "read",
   "content.loadRecords": "read",
   "content.record.fileLink": "read",
-  "content.record.share": "write",
   "content.resolveFields": "read",
   "identities.export": "read",
   "identities.previewImport": "read",

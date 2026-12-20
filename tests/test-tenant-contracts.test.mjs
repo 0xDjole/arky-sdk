@@ -1,3 +1,4 @@
+import { marketSeller } from "./helpers/arky-fixtures.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -20,18 +21,14 @@ function requests(calls) {
 }
 
 test("tenant.create names a test tenant's live parent and answers that type, and requestDeletion closes it the ordinary way", async (context) => {
-  const tenant = { id: tenantId, key: "agent-test", timezone: "Europe/Sarajevo", languages: ["en"], type: { type: "standard_test", network_tenant_id: ids.network, standard_tenant_id: ids.tenant, status: { type: "active" }, seller: { type: "none" }, invoicing: { type: "none" }, fulfillment: { rules: [], otherwise: { location_ids: [], assign: { type: "manual" } } } }, created_at: 1, updated_at: 2 };
+  const tenant = { id: tenantId, key: "agent-test", type: { type: "standard_test", network_tenant_id: ids.network, standard_tenant_id: ids.tenant, status: { type: "active" } }, created_at: 1, updated_at: 2 };
   const calls = recordFetch(context, () => tenant);
   const create = {
     id: tenantId,
     type: { type: "standard_test", standard_tenant_id: ids.tenant },
     key: "agent-test",
-    timezone: "Europe/Sarajevo",
-    languages: ["en"],
-    location_id: ids.companyLocation,
-    market: { id: ids.market, key: "eu", currency: "eur", tax_mode: "inclusive" },
+    market: { id: ids.market, key: "eu", currency: "eur", tax_mode: "inclusive", seller: marketSeller() },
     sales_channel: { id: ids.channel, key: "web" },
-    location_address: { country: "BA", city: "Sarajevo", postal_code: "71000", street1: "1 Test Way" },
   };
   const made = await admin().space.create(create);
   assert.equal(made.type.type, "standard_test");

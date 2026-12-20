@@ -275,7 +275,7 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
     async takeOffBookingAddOn(params: TakeOffOrderBookingAddOnParams, options?: RequestOptions): Promise<Order> {
       requireId(params.reduction_id, "credit");
       return apiConfig.httpClient.post<Order>(
-        bookingItemPath(params.space_id, params.order_id, params.order_booking_item_id, `add-ons/${segment(params.booking_id)}/take-off`),
+        bookingItemPath(params.space_id, params.order_id, params.order_booking_item_id, `add-ons/${segment(params.line_item_id)}/take-off`),
         {
           reduction_id: params.reduction_id,
           expected_updated_at: params.expected_updated_at,

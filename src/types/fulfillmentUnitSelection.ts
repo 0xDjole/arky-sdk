@@ -24,7 +24,7 @@ export interface FulfillmentUnitSlotDetail {
 
 export interface FulfillmentUnitSlots {
   fulfillment_job_id: string;
-  tenant_location_id: string;
+  location_id: string;
   updated_at: EpochMilliseconds;
   slots: FulfillmentUnitSlotDetail[];
 }

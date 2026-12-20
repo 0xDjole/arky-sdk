@@ -1,3 +1,4 @@
+import { marketSeller } from "./helpers/arky-fixtures.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createArky } from "../dist/index.js";
@@ -7,25 +8,19 @@ function admin() {
   return createArky({ apiUrl, apiToken: `arky_api_${"a".repeat(42)}A` });
 }
 
-const firstMarket = { id: ids.market, key: "eu", currency: "eur", tax_mode: "inclusive" };
+const firstMarket = { id: ids.market, key: "eu", currency: "eur", tax_mode: "inclusive", seller: marketSeller() };
 const firstChannel = { id: ids.channel, key: "web" };
 
 function storeTenant(overrides = {}) {
   return {
     id: ids.tenant,
     key: "klinika",
-    timezone: "Europe/Sarajevo",
-    languages: ["bs"],
     type: {
       type: "standard",
       network_tenant_id: ids.network,
       identity_id: ids.member,
       status: { type: "active" },
       domains: [],
-      records: [],
-      seller: { type: "none" },
-      invoicing: { type: "outside" },
-      fulfillment: { rules: [], otherwise: { location_ids: [], assign: { type: "manual" } } },
     },
     created_at: 2,
     updated_at: 2,
@@ -38,12 +33,8 @@ test("a Standard tenant's create names its Network tenant, its owner and its fir
   const tenant = {
     id: ids.tenant,
     key: "shop",
-    timezone: "Europe/Sarajevo",
-    languages: ["en"],
     market: firstMarket,
     sales_channel: firstChannel,
-    location_id: ids.picked,
-    location_address: { country: "BA" },
   };
   const client = admin();
   const planned = { ...tenant, type: { type: "standard", network_tenant_id: ids.network, owner: { type: "caller" }, initial_plan: { offering_id: ids.accessOffering, plan_id: ids.plan } } };
@@ -66,8 +57,6 @@ test("a platform admin opens a Network tenant with its owner and its first Resen
   const network = {
     id: ids.network,
     key: "clinics",
-    timezone: "Europe/Sarajevo",
-    languages: ["bs", "en"],
     type: { type: "shared_network", identity_id: ids.member, status: { type: "active" }, domains: [] },
     created_at: 1,
     updated_at: 1,
@@ -78,10 +67,6 @@ test("a platform admin opens a Network tenant with its owner and its first Resen
     id: ids.network,
     type: "shared_network",
     key: "clinics",
-    timezone: "Europe/Sarajevo",
-    languages: ["bs", "en"],
-    location_id: ids.picked,
-    location_address: { country: "BA", city: "Sarajevo" },
     market: firstMarket,
     sales_channel: firstChannel,
     owner: { type: "email", email: "owner@clinics.example.test", language: "bs" },
@@ -154,15 +139,15 @@ test("a Network tenant's Turnstile login a access still asks for is refused as P
   ]);
 });
 
-test("tenant children and wipes send only their own inputs", async (context) => {
+test("tenant children send only their own inputs and the wipe route is absent", async (context) => {
   const calls = recordFetch(context, () => ({ id: ids.tenant }));
   const space = admin().space;
   await space.testTenants.find({ space_id: ids.tenant, limit: 10, cursor: "children" });
-  await space.wipe({ id: ids.tenant, confirmation: "Shop", expected_updated_at: 1 });
+  assert.equal("wipe" in space, false);
+  assert.equal("setStandardTenantRecords" in space, false);
   const path = `/v1/tenants/${ids.tenant}`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", `${path}/test-tenants`, { limit: "10", cursor: "children" }, null],
-    ["POST", `${path}/wipe`, {}, { confirmation: "Shop", expected_updated_at: 1 }],
   ]);
 });
 
@@ -172,12 +157,12 @@ test("the tenant list filters by type and status, and the test tenants of a page
   const space = admin().space;
   assert.equal("find" in space, false);
   await space.standardTenants.find({ space_id: ids.network, index: "standard_tenants", status: "active", limit: 20 });
-  await space.standardTenants.find({ space_id: ids.network, index: "standard_tenants", status: "wiping_suspended" });
+  await space.standardTenants.find({ space_id: ids.network, index: "standard_tenants", status: "suspended" });
   assert.deepEqual(await space.testTenants.findByLiveTenants({ live_tenant_ids: [ids.tenant, ids.otherTenant], limit: 50 }), { items: [testTenant], cursor: "more" });
   await space.testTenants.findByLiveTenants({ live_tenant_ids: [ids.tenant, ids.otherTenant], cursor: "more" });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `/v1/tenants/${ids.network}/standard-tenants/query`, {}, { index: "standard_tenants", status: "active", limit: 20 }],
-    ["POST", `/v1/tenants/${ids.network}/standard-tenants/query`, {}, { index: "standard_tenants", status: "wiping_suspended" }],
+    ["POST", `/v1/tenants/${ids.network}/standard-tenants/query`, {}, { index: "standard_tenants", status: "suspended" }],
     ["GET", "/v1/tenants/test-tenants", { live_tenant_ids: JSON.stringify([ids.tenant, ids.otherTenant]), limit: "50" }, null],
     ["GET", "/v1/tenants/test-tenants", { live_tenant_ids: JSON.stringify([ids.tenant, ids.otherTenant]), cursor: "more" }, null],
   ]);
@@ -297,10 +282,6 @@ test("a tenant's own domain is added, verified, activated and removed by name, e
       identity_id: ids.member,
       status: { type: "active" },
       domains: [pending],
-      records: [],
-      seller: { type: "none" },
-      invoicing: { type: "outside" },
-      fulfillment: { rules: [], otherwise: { location_ids: [], assign: { type: "manual" } } },
     },
   });
   const calls = recordFetch(context, () => tenantRecord);

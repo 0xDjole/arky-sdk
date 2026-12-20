@@ -203,8 +203,7 @@ export type PushNoticeType =
   | "order_booking_item_cancelled"
   | "order_booking_item_reminder"
   | "subscription_action_required"
-  | "conversation_message"
-  | "record_shared";
+  | "conversation_message";
 
 export type WebhookUnacknowledgedReason =
   | { type: "webhook_unavailable" }
@@ -259,6 +258,16 @@ export type EmailDeliveryReport =
   | { type: "bounced"; failure: EmailFailure; at: EpochMilliseconds }
   | { type: "failed"; reason: string; at: EpochMilliseconds }
   | { type: "suppressed"; reason: string; at: EpochMilliseconds };
+
+export type EmailDeliveryState = { type: "pending" } | EmailDeliveryReport;
+
+export type EmailComplaint = { type: "none" } | { type: "complained"; at: EpochMilliseconds };
+
+export type EmailNotSentReason =
+  | { type: "sender_cannot_send" | "sender_name_too_long" | "recipient_suppressed" | "tenant_closing" | "tenant_unavailable" }
+  | { type: "send_before_passed" | "no_recipient" | "retries_exhausted" | "resend_daily_quota_used_up" | "resend_monthly_quota_used_up" }
+  | { type: "order_history_limit" | "parent_login_not_in_plan" | "month_limit_exceeded" }
+  | { type: "render_failed" | "provider_refused" | "provider_call_not_started"; detail: string };
 
 export interface EmailPreviewSummary {
   from_email: string;
@@ -344,21 +353,32 @@ export type MessageCollections = { type: "all" } | { type: "ids"; collection_ids
 
 export type MessageKeys = { type: "all" } | { type: "keys"; keys: string[] };
 
+export interface MessageRulePhone {
+  default_language: string;
+  content: Record<string, PhoneContent>;
+}
+
+export interface MessageRulePush {
+  app_keys: string[];
+  default_language: string;
+  content: Record<string, PushContent>;
+}
+
 export type MessageRuleType =
   | { type: "identity_code_email"; email: MessageRuleEmail }
-  | { type: "identity_code_phone"; content: Record<string, PhoneContent> }
+  | { type: "identity_code_phone"; phone: MessageRulePhone }
   | { type: "identity_channel_changed_email"; email: MessageRuleEmail }
-  | { type: "identity_channel_changed_phone"; content: Record<string, PhoneContent> }
+  | { type: "identity_channel_changed_phone"; phone: MessageRulePhone }
   | { type: "identity_pin_locked_email"; email: MessageRuleEmail }
-  | { type: "identity_pin_locked_phone"; content: Record<string, PhoneContent> }
+  | { type: "identity_pin_locked_phone"; phone: MessageRulePhone }
   | { type: "tenant_identity_access_invite_email"; email: MessageRuleEmail }
-  | { type: "tenant_identity_access_invite_phone"; content: Record<string, PhoneContent> }
+  | { type: "tenant_identity_access_invite_phone"; phone: MessageRulePhone }
   | { type: "identity_access_invite_email"; email: MessageRuleEmail }
-  | { type: "identity_access_invite_phone"; content: Record<string, PhoneContent> }
+  | { type: "identity_access_invite_phone"; phone: MessageRulePhone }
   | { type: "identity_access_changed_email"; email: MessageRuleEmail }
-  | { type: "identity_access_changed_phone"; content: Record<string, PhoneContent> }
+  | { type: "identity_access_changed_phone"; phone: MessageRulePhone }
   | { type: "company_identity_access_invite_email"; email: MessageRuleEmail }
-  | { type: "company_identity_access_invite_phone"; content: Record<string, PhoneContent> }
+  | { type: "company_identity_access_invite_phone"; phone: MessageRulePhone }
   | { type: "company_identity_access_notice_email"; email: MessageRuleEmail }
   | { type: "offer_sent_email"; email: MessageRuleEmail }
   | { type: "offer_revised_email"; email: MessageRuleEmail }
@@ -367,8 +387,8 @@ export type MessageRuleType =
   | { type: "cart_confirmation_requested_email"; code: MessageRuleEmail; link: MessageRuleEmail }
   | {
       type: "cart_confirmation_requested_phone";
-      code: Record<string, PhoneContent>;
-      link: Record<string, PhoneContent>;
+      code: MessageRulePhone;
+      link: MessageRulePhone;
     }
   | { type: "order_first_confirmed_email"; email: MessageRuleEmail }
   | {
@@ -379,26 +399,24 @@ export type MessageRuleType =
   | {
       type: "order_confirmed_alert_phone";
       recipients: AlertPhoneRecipient[];
-      content: Record<string, PhoneContent>;
+      phone: MessageRulePhone;
     }
   | { type: "order_cancelled_email"; email: MessageRuleEmail }
   | { type: "order_booking_item_confirmed_email"; email: MessageRuleEmail }
-  | { type: "order_booking_item_confirmed_phone"; content: Record<string, PhoneContent> }
+  | { type: "order_booking_item_confirmed_phone"; phone: MessageRulePhone }
   | {
       type: "order_booking_item_confirmed_push";
-      app_keys: string[];
-      content: Record<string, PushContent>;
+      push: MessageRulePush;
     }
   | {
       type: "order_booking_item_confirmed_alert_phone";
       recipients: AlertPhoneRecipient[];
-      content: Record<string, PhoneContent>;
+      phone: MessageRulePhone;
     }
   | {
       type: "order_booking_item_confirmed_alert_push";
       recipients: AlertPushRecipient[];
-      app_keys: string[];
-      content: Record<string, PushContent>;
+      push: MessageRulePush;
     }
   | {
       type: "order_booking_item_moved_alert_email";
@@ -408,8 +426,7 @@ export type MessageRuleType =
   | {
       type: "order_booking_item_moved_alert_push";
       recipients: AlertPushRecipient[];
-      app_keys: string[];
-      content: Record<string, PushContent>;
+      push: MessageRulePush;
     }
   | {
       type: "order_booking_item_reminder_email";
@@ -421,14 +438,13 @@ export type MessageRuleType =
       type: "order_booking_item_reminder_phone";
       before: Duration;
       services: MessageServices;
-      content: Record<string, PhoneContent>;
+      phone: MessageRulePhone;
     }
   | {
       type: "order_booking_item_reminder_push";
       before: Duration;
       services: MessageServices;
-      app_keys: string[];
-      content: Record<string, PushContent>;
+      push: MessageRulePush;
     }
   | {
       type: "order_booking_item_after_visit_email";
@@ -440,7 +456,7 @@ export type MessageRuleType =
       type: "order_booking_item_after_visit_phone";
       after: Duration;
       services: MessageServices;
-      content: Record<string, PhoneContent>;
+      phone: MessageRulePhone;
     }
   | {
       type: "order_booking_item_recall_email";
@@ -452,14 +468,13 @@ export type MessageRuleType =
       type: "order_booking_item_recall_phone";
       after_visit: Days;
       services: MessageServices;
-      content: Record<string, PhoneContent>;
+      phone: MessageRulePhone;
     }
   | { type: "order_booking_item_cancelled_email"; email: MessageRuleEmail }
-  | { type: "order_booking_item_cancelled_phone"; content: Record<string, PhoneContent> }
+  | { type: "order_booking_item_cancelled_phone"; phone: MessageRulePhone }
   | {
       type: "order_booking_item_cancelled_push";
-      app_keys: string[];
-      content: Record<string, PushContent>;
+      push: MessageRulePush;
     }
   | {
       type: "order_booking_item_cancelled_alert_email";
@@ -469,8 +484,7 @@ export type MessageRuleType =
   | {
       type: "order_booking_item_cancelled_alert_push";
       recipients: AlertPushRecipient[];
-      app_keys: string[];
-      content: Record<string, PushContent>;
+      push: MessageRulePush;
     }
   | { type: "fulfillment_ready_email"; email: MessageRuleEmail }
   | { type: "fulfillment_dispatched_email"; email: MessageRuleEmail }
@@ -553,19 +567,17 @@ export type MessageRuleType =
   | { type: "subscription_payment_failed_email"; email: MessageRuleEmail }
   | { type: "subscription_cancellation_accepted_email"; email: MessageRuleEmail }
   | { type: "subscription_action_required_email"; email: MessageRuleEmail }
-  | { type: "subscription_action_required_phone"; content: Record<string, PhoneContent> }
+  | { type: "subscription_action_required_phone"; phone: MessageRulePhone }
   | {
       type: "subscription_action_required_push";
-      app_keys: string[];
-      content: Record<string, PushContent>;
+      push: MessageRulePush;
     }
   | { type: "conversation_message_email"; email: MessageRuleEmail }
   | { type: "conversation_message_notice_email"; email: MessageRuleEmail }
-  | { type: "conversation_message_notice_phone"; content: Record<string, PhoneContent> }
+  | { type: "conversation_message_notice_phone"; phone: MessageRulePhone }
   | {
       type: "conversation_message_notice_push";
-      app_keys: string[];
-      content: Record<string, PushContent>;
+      push: MessageRulePush;
     }
   | {
       type: "conversation_message_alert_email";
@@ -575,12 +587,8 @@ export type MessageRuleType =
   | {
       type: "conversation_message_alert_push";
       recipients: AlertPushRecipient[];
-      app_keys: string[];
-      content: Record<string, PushContent>;
+      push: MessageRulePush;
     }
-  | { type: "record_shared_email"; email: MessageRuleEmail }
-  | { type: "record_shared_phone"; content: Record<string, PhoneContent> }
-  | { type: "record_shared_push"; app_keys: string[]; content: Record<string, PushContent> }
   | { type: "record_created_email"; collection_id: string; email_field_id: string; email: MessageRuleEmail }
   | {
       type: "record_created_alert_email";
@@ -588,9 +596,11 @@ export type MessageRuleType =
       recipients: AlertEmailRecipient[];
       email: MessageRuleEmail;
     }
-  | { type: "record_updated_email"; collection_id: string; watched_field_id: string | null; email: MessageRuleEmail }
+  | { type: "record_updated_email"; collection_id: string; email: MessageRuleEmail }
+  | { type: "record_field_updated_email"; collection_id: string; watched_field_id: string; email: MessageRuleEmail }
   | {
       type: "daily_overview_alert_email";
+      timezone: string;
       at: Duration;
       recipients: AlertEmailRecipient[];
       email: MessageRuleEmail;
@@ -614,8 +624,16 @@ export type MessageRuleWording = "main" | "code" | "link";
 export interface MessageRule {
   id: string;
   space_id: string;
-  name: string;
-  type: MessageRuleType;
+  key: string;
+  type:
+    | Exclude<MessageRuleType, { type: "webhook" }>
+    | {
+        type: "webhook";
+        events: WebhookEvent[];
+        encrypted_url: string;
+        encrypted_headers: Record<string, string>;
+        encrypted_secret: string;
+      };
   status: MessageRuleStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -649,7 +667,6 @@ export type MessageRulePreview =
 export type MessageRuleRefusalCode =
   | "MESSAGE_RULE.ALERT_RECIPIENT_COUNT"
   | "MESSAGE_RULE.ALERT_RECIPIENT_DUPLICATE"
-  | "MESSAGE_RULE.ALERT_RECIPIENT_LANGUAGE"
   | "MESSAGE_RULE.ALERT_RECIPIENT_TENANT_ADDRESS"
   | "MESSAGE_RULE.ASSIGNED_IDENTITY"
   | "MESSAGE_RULE.COUNT_LIMIT"
@@ -665,6 +682,7 @@ export type MessageRuleRefusalCode =
   | "MESSAGE_RULE.REMINDER_MISSING"
   | "MESSAGE_RULE.TENANT_CLOSING"
   | "MESSAGE_RULE.TYPE_CHANGED"
+  | "MESSAGE_RULE.KEY_TAKEN"
   | "MESSAGE_RULE.TYPE_TAKEN"
   | "MESSAGE_RULE.WEBHOOK_LIMIT"
   | "MESSAGE_RULE.WORDING_UNAVAILABLE"
@@ -771,7 +789,7 @@ export interface GetTenantMessageRuleParams {
 export interface CreateTenantMessageRuleParams {
   space_id: string;
   id: string;
-  name: string;
+  key: string;
   type: MessageRuleType;
   status: MessageRuleSwitch;
 }
@@ -780,7 +798,7 @@ export interface UpdateTenantMessageRuleParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  name: string;
+  key: string;
   type: MessageRuleType;
   status: MessageRuleSwitch;
 }

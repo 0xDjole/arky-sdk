@@ -52,7 +52,7 @@ export type PushConnection =
   | { type: "fcm"; project_id: string }
   | { type: "web_push"; public_key: string; subject: string };
 
-export type TenantProviderType =
+export type ProviderType =
   | { type: "resend"; webhook_id: string; standard_addresses: StandardAddresses }
   | { type: "resend_address"; provider_id: string; email: string; delegated: boolean }
   | ({ type: "stripe" } & TenantStripeLogin)
@@ -90,20 +90,20 @@ export type TenantProviderType =
   | { type: "turnstile"; site_key: string }
   | { type: "arky_turnstile"; site_key: string };
 
-export interface TenantProvider {
+export interface Provider {
   id: string;
   space_id: string;
-  type: TenantProviderType;
+  type: ProviderType;
   status: ProviderStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export type TenantProviderTypeName = TenantProviderType["type"];
+export type ProviderTypeName = ProviderType["type"];
 
-export interface TenantProviderLogin {
+export interface ProviderLogin {
   id: string;
-  type: TenantProviderTypeName;
+  type: ProviderTypeName;
   status: ProviderStatus;
 }
 
@@ -127,7 +127,7 @@ export interface TenantParentLogin {
   status: ProviderStatus;
 }
 
-export interface FindTenantProviderLoginsParams {
+export interface FindProviderLoginsParams {
   space_id: string;
   limit?: number;
   cursor?: string | null;
@@ -179,38 +179,38 @@ export interface ResendDomain {
   receiving_enabled: boolean;
 }
 
-export interface FindTenantProvidersParams {
+export interface FindProvidersParams {
   space_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface GetTenantProviderParams {
+export interface GetProviderParams {
   space_id: string;
   id: string;
 }
 
-export interface SetTenantProviderStatusParams {
+export interface SetProviderStatusParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   status: ProviderStatus;
 }
 
-export interface DeleteTenantProviderParams {
+export interface DeleteProviderParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface ConnectResendTenantProviderParams {
+export interface ConnectResendProviderParams {
   space_id: string;
   id: string;
   api_key: string;
   webhook_secret: string;
 }
 
-export interface ConnectArkyResendTenantProviderParams {
+export interface ConnectArkyResendProviderParams {
   space_id: string;
   id: string;
   domains: string[];
@@ -224,40 +224,40 @@ export interface ReplaceResendKeyParams {
   webhook_secret: string;
 }
 
-export interface ConnectTwilioTenantProviderParams {
+export interface ConnectTwilioProviderParams {
   space_id: string;
   id: string;
   account_sid: string;
   auth_token: string;
 }
 
-export interface ConnectArkyTwilioTenantProviderParams {
+export interface ConnectArkyTwilioProviderParams {
   space_id: string;
   id: string;
 }
 
-export interface ConnectSmsNumberTenantProviderParams {
+export interface ConnectSmsNumberProviderParams {
   space_id: string;
   id: string;
   provider_id: string;
   number: string;
 }
 
-export interface ConnectSmsNameTenantProviderParams {
+export interface ConnectSmsNameProviderParams {
   space_id: string;
   id: string;
   provider_id: string;
   name: string;
 }
 
-export interface ConnectElevenLabsTenantProviderParams {
+export interface ConnectElevenLabsProviderParams {
   space_id: string;
   id: string;
   api_key: string;
   region: ElevenLabsRegion;
 }
 
-export interface ConnectArkyElevenLabsTenantProviderParams {
+export interface ConnectArkyElevenLabsProviderParams {
   space_id: string;
   id: string;
 }
@@ -275,14 +275,14 @@ export interface ReplaceTwilioAuthTokenParams {
   auth_token: string;
 }
 
-export interface ConnectStripeTenantProviderParams {
+export interface ConnectStripeProviderParams {
   space_id: string;
   id: string;
   restricted_key: string;
   publishable_key: string;
 }
 
-export interface ConnectMonriTenantProviderParams {
+export interface ConnectMonriProviderParams {
   space_id: string;
   id: string;
   environment: MonriEnvironment;
@@ -290,12 +290,12 @@ export interface ConnectMonriTenantProviderParams {
   authenticity_token: string;
 }
 
-export interface ConnectArkyStripeTenantProviderParams {
+export interface ConnectArkyStripeProviderParams {
   space_id: string;
   id: string;
 }
 
-export interface ConnectArkyMonriTenantProviderParams {
+export interface ConnectArkyMonriProviderParams {
   space_id: string;
   id: string;
 }
@@ -316,7 +316,7 @@ export interface SaveStripeWebhookSecretParams {
   previous_secret_expires_at: EpochMilliseconds | null;
 }
 
-export interface RefreshStripeTenantProviderParams {
+export interface RefreshStripeProviderParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
@@ -334,7 +334,7 @@ export interface ReplaceMonriMerchantKeyParams {
   merchant_key: string;
 }
 
-export interface ConnectCroatiaCisTenantProviderParams {
+export interface ConnectCroatiaCisProviderParams {
   space_id: string;
   id: string;
   certificate_p12: string;
@@ -349,45 +349,45 @@ export interface ReplaceCroatiaCisCertificateParams {
   password: string;
 }
 
-export interface ConnectArkyCroatiaCisTenantProviderParams {
+export interface ConnectArkyCroatiaCisProviderParams {
   space_id: string;
   id: string;
 }
 
-export interface ConnectOfsCloudTenantProviderParams {
-  space_id: string;
-  id: string;
-  api_key: string;
-}
-
-export interface ConnectArkyOfsCloudTenantProviderParams {
-  space_id: string;
-  id: string;
-}
-
-export interface ConnectAnthropicTenantProviderParams {
+export interface ConnectOfsCloudProviderParams {
   space_id: string;
   id: string;
   api_key: string;
 }
 
-export interface ConnectArkyAnthropicTenantProviderParams {
+export interface ConnectArkyOfsCloudProviderParams {
   space_id: string;
   id: string;
 }
 
-export interface ConnectDeepSeekTenantProviderParams {
+export interface ConnectAnthropicProviderParams {
   space_id: string;
   id: string;
   api_key: string;
 }
 
-export interface ConnectArkyDeepSeekTenantProviderParams {
+export interface ConnectArkyAnthropicProviderParams {
   space_id: string;
   id: string;
 }
 
-export interface ConnectWhatsAppTenantProviderParams {
+export interface ConnectDeepSeekProviderParams {
+  space_id: string;
+  id: string;
+  api_key: string;
+}
+
+export interface ConnectArkyDeepSeekProviderParams {
+  space_id: string;
+  id: string;
+}
+
+export interface ConnectWhatsAppProviderParams {
   space_id: string;
   id: string;
   phone_number_id: string;
@@ -395,12 +395,12 @@ export interface ConnectWhatsAppTenantProviderParams {
   webhook_secret: string;
 }
 
-export interface ConnectArkyWhatsAppTenantProviderParams {
+export interface ConnectArkyWhatsAppProviderParams {
   space_id: string;
   id: string;
 }
 
-export interface ConnectViberTenantProviderParams {
+export interface ConnectViberProviderParams {
   space_id: string;
   id: string;
   sender: string;
@@ -408,12 +408,12 @@ export interface ConnectViberTenantProviderParams {
   webhook_secret: string;
 }
 
-export interface ConnectArkyViberTenantProviderParams {
+export interface ConnectArkyViberProviderParams {
   space_id: string;
   id: string;
 }
 
-export interface ConnectInstagramTenantProviderParams {
+export interface ConnectInstagramProviderParams {
   space_id: string;
   id: string;
   account_id: string;
@@ -421,7 +421,7 @@ export interface ConnectInstagramTenantProviderParams {
   webhook_secret: string;
 }
 
-export interface ConnectArkyInstagramTenantProviderParams {
+export interface ConnectArkyInstagramProviderParams {
   space_id: string;
   id: string;
 }
@@ -434,14 +434,14 @@ export interface ReplaceInstagramKeysParams {
   webhook_secret: string;
 }
 
-export interface ConnectPushTenantProviderParams {
+export interface ConnectPushProviderParams {
   space_id: string;
   id: string;
   app_key: string;
   credentials: PushCredentials;
 }
 
-export interface ConnectArkyPushTenantProviderParams {
+export interface ConnectArkyPushProviderParams {
   space_id: string;
   id: string;
   app_key: string;
@@ -454,14 +454,14 @@ export interface ReplacePushKeysParams {
   credentials: PushCredentials;
 }
 
-export interface ConnectTurnstileTenantProviderParams {
+export interface ConnectTurnstileProviderParams {
   space_id: string;
   id: string;
   site_key: string;
   secret_key: string;
 }
 
-export interface ConnectArkyTurnstileTenantProviderParams {
+export interface ConnectArkyTurnstileProviderParams {
   space_id: string;
   id: string;
 }
@@ -503,13 +503,13 @@ export interface ReplaceDeepSeekKeyParams {
   api_key: string;
 }
 
-export interface ConnectOpenAiTenantProviderParams {
+export interface ConnectOpenAiProviderParams {
   space_id: string;
   id: string;
   api_key: string;
 }
 
-export interface ConnectArkyOpenAiTenantProviderParams {
+export interface ConnectArkyOpenAiProviderParams {
   space_id: string;
   id: string;
 }
@@ -521,13 +521,13 @@ export interface ReplaceOpenAiKeyParams {
   api_key: string;
 }
 
-export interface ConnectCerebrasTenantProviderParams {
+export interface ConnectCerebrasProviderParams {
   space_id: string;
   id: string;
   api_key: string;
 }
 
-export interface ConnectArkyCerebrasTenantProviderParams {
+export interface ConnectArkyCerebrasProviderParams {
   space_id: string;
   id: string;
 }

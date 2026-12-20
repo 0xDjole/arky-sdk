@@ -42,7 +42,7 @@ function storedSessionOf(storage) {
 }
 
 test("the tenant loads its setup and confirms the selected market before it exposes currency and payment options", async (context) => {
-  const setupRecord = { name: "Bottega", timezone: "Europe/Rome", languages: ["it", "en"], payment_options: [] };
+  const setupRecord = { key: "bottega", payment_options: [], sign_in: [] };
   const market = { id: ids.market, key: "ita", currency: "eur", tax_mode: "exclusive", payment_option_ids: [ids.paymentOption] };
   let marketKey = "ita";
   const calls = recordFetch(context, (call) => {

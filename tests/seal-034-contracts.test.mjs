@@ -414,7 +414,7 @@ test("bookingCalendar.days marks days without priced offerings as unavailable", 
     if (call.path.endsWith("/availability")) {
       return {
         booking_service_id: serviceId,
-        tenant_location_id: locationId,
+        location_id: locationId,
         timezone: "UTC",
         from: Number(call.query.from),
         to: Number(call.query.to),
@@ -426,7 +426,7 @@ test("bookingCalendar.days marks days without priced offerings as unavailable", 
             resource_fields: [],
             timezone: "UTC",
             booking_offering_id: unpricedOffering,
-            tenant_location_id: locationId,
+            location_id: locationId,
             days: [{ date: day1, slots: [{ from: day1From, to: day1From + 1_800_000, spots: 2 }] }],
           },
           {
@@ -435,7 +435,7 @@ test("bookingCalendar.days marks days without priced offerings as unavailable", 
             resource_fields: [],
             timezone: "UTC",
             booking_offering_id: pricedOffering,
-            tenant_location_id: locationId,
+            location_id: locationId,
             days: [{ date: day2, slots: [{ from: day2From, to: day2From + 1_800_000, spots: 2 }] }],
           },
         ],
@@ -447,7 +447,7 @@ test("bookingCalendar.days marks days without priced offerings as unavailable", 
 
   const store = initialize(storefrontIdentity, { apiUrl, ...fixedIdFactories, locale: "en", market: "hrv", sessionStorage: visitorStorage() });
   const calendar = store.commerce.bookingCalendar({ buyer: { type: "identity" } });
-  await calendar.select({ booking_service_id: serviceId, tenant_location_id: locationId });
+  await calendar.select({ booking_service_id: serviceId, location_id: locationId });
   calendar.setTimezone({ timezone: "UTC" });
   const days = calendar.state.get().days;
   assert.equal(days.find((d) => d.iso === day1)?.available, false);
@@ -478,7 +478,7 @@ test("checkoutFlow wires multi-channel confirmation continuation, B2B on_account
   };
   const calls = recordFetch(context, (call) => {
     if (call.path.endsWith("/setup")) {
-      return { key: "shop", timezone: "UTC", languages: ["en"], payment_options: [{ id: ids.paymentOption, key: "invoice", fields: [], type: "manual", saved_card_terms: null }], sign_in: [], seller: { type: "none" } };
+      return { key: "shop", payment_options: [{ id: ids.paymentOption, key: "invoice", fields: [], type: "manual", saved_card_terms: null }], sign_in: [] };
     }
     if (call.path.endsWith("/markets/by-key/hrv")) return marketRecord("hrv");
     if (call.method === "POST" && call.path.endsWith("/carts")) return { type: "created", cart: cartData, recovery_token: "cart-tok" };
@@ -532,7 +532,7 @@ test("new 0.34.0 operator, subscription, me.cartConfirmations, provider, deletio
     if (call.path.endsWith("/transfer-minimum")) return { transferred: 10 };
     if (call.path.endsWith("/calendar")) return { subscription: { id: ids.accessGrant }, next: null, after_skip: null };
     if (call.path.endsWith("/changes")) return { grant_id: ids.accessGrant, change: { type: "allowed" }, select_payment_method: { type: "allowed" } };
-    if (call.path.includes("/delivery-options/")) return { subscription: { id: ids.accessGrant }, terms_id: ids.plan, delivery_id: ids.line, language: "en", currency: "eur", destination: { type: "pickup", tenant_location_id: ids.companyLocation, address: { name: null, company: null, street1: null, street2: null, city: null, state: null, postal_code: null, country: "BA", phone: null, email: null } }, offers: [] };
+    if (call.path.includes("/delivery-options/")) return { subscription: { id: ids.accessGrant }, terms_id: ids.plan, delivery_id: ids.line, language: "en", currency: "eur", destination: { type: "pickup", location_id: ids.companyLocation, address: { name: null, company: null, street1: null, street2: null, city: null, state: null, postal_code: null, country: "BA", phone: null, email: null } }, offers: [] };
     if (call.path.endsWith("/dismiss")) return { success: true };
     return { id: ids.payment };
   });
@@ -550,14 +550,12 @@ test("new 0.34.0 operator, subscription, me.cartConfirmations, provider, deletio
 
   await api.commerce.payment.find({ space_id: ids.tenant, index: "payments", has_open_dispute: true, has_unknown_refund: false });
   await api.commerce.payment.cancel({ space_id: ids.tenant, payment_id: ids.payment, expected_updated_at: 2, reason: "Abandoned" });
-  await api.commerce.payment.dismissIncoming({ space_id: ids.tenant, job_id: "job-1", payment_option_id: ids.paymentOption, expected_budget_started_at: 100, reason: "Pre-wipe" });
+  await api.commerce.payment.dismissIncoming({ space_id: ids.tenant, job_id: "job-1", payment_option_id: ids.paymentOption, expected_budget_started_at: 100, reason: "Unmatched incoming event" });
   await api.commerce.payment.resolveRefund({ space_id: ids.tenant, payment_id: ids.payment, refund_id: ids.line, expected_updated_at: 3, outcome: { type: "stripe_refund", stripe_refund_id: "re_123" } });
 
   await api.space.provider.replaceElevenLabsKey({ space_id: ids.tenant, id: ids.picked, expected_updated_at: 5, api_key: "xi_new" });
   await api.space.requestDeletion({ id: ids.tenant, confirmation: "shop", expected_updated_at: 6, acknowledge_open_disputes: true });
-  await api.space.wipe({ id: ids.tenant, confirmation: "shop", expected_updated_at: 7, acknowledge_open_disputes: true });
 
-  await api.content.record.share({ space_id: ids.tenant, record_id: ids.submission, target_tenant_id: ids.otherTenant, target_identity_id: ids.member });
   await api.identities.startRecovery({ space_id: ids.tenant, id: ids.picked, identity_id: ids.user, action: { type: "clear_pin" }, channel: { type: "email", email: "recover@example.test", language: "en" }, identity_scope: { type: "tenant" } });
   await api.support.conversation.createInvite({ space_id: ids.tenant, conversation_id: ids.cart, id: ids.line, role: "identity", target: { type: "identity", identity_id: ids.user }, identity_scope: { type: "network" } });
   await api.support.conversation.redeemInvite({ space_id: ids.tenant, token: "arky_cinv_abc", identity_scope: { type: "tenant" } });
@@ -579,8 +577,6 @@ test("new 0.34.0 operator, subscription, me.cartConfirmations, provider, deletio
       ["POST", `/v1/tenants/${ids.tenant}/payments/${ids.payment}/refunds/${ids.line}/resolve`],
       ["POST", `/v1/tenants/${ids.tenant}/tenant-providers/elevenlabs/${ids.picked}/replace-api-key`],
       ["POST", `/v1/tenants/${ids.tenant}/deletion`],
-      ["POST", `/v1/tenants/${ids.tenant}/wipe`],
-      ["POST", `/v1/tenants/${ids.tenant}/records/${ids.submission}/share`],
       ["POST", `/v1/tenants/${ids.tenant}/identities/${ids.user}/recovery`],
       ["POST", `/v1/tenants/${ids.tenant}/conversations/${ids.cart}/invites`],
       ["POST", `/v1/tenants/${ids.tenant}/conversations/invites/redeem`],
@@ -591,10 +587,8 @@ test("new 0.34.0 operator, subscription, me.cartConfirmations, provider, deletio
   assert.equal(calls[7].body.has_unknown_refund, false);
   assert.deepEqual(calls[10].body.outcome, { type: "stripe_refund", stripe_refund_id: "re_123" });
   assert.equal(calls[12].body.acknowledge_open_disputes, true);
-  assert.equal(calls[13].body.acknowledge_open_disputes, true);
-  assert.equal(calls[14].body.target_identity_id, ids.member);
+  assert.deepEqual(calls[13].body.identity_scope, { type: "tenant" });
+  assert.deepEqual(calls[14].body.identity_scope, { type: "network" });
   assert.deepEqual(calls[15].body.identity_scope, { type: "tenant" });
-  assert.deepEqual(calls[16].body.identity_scope, { type: "network" });
-  assert.deepEqual(calls[17].body.identity_scope, { type: "tenant" });
-  assert.equal(calls[18].body.visible_in_chat, false);
+  assert.equal(calls[16].body.visible_in_chat, false);
 });

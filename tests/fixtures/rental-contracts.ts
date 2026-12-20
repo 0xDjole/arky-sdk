@@ -124,7 +124,7 @@ const replacement: RentalCommand = {
   fulfillment_job_id: "7f3c1a85-4e29-4b60-a1d7-9c2e5b8f0a36",
   fulfillment_job_line_id: "2d8e4b61-9a37-4c05-8f1e-6b3d0a7c5e92",
   replacement: { predecessor_inventory_unit_id: "unit", predecessor_fulfillment_job_line_id: "delivered-line", predecessor_fulfillment_unit_index: 0, overlap_authorized: false },
-  tenant_location_id: "location",
+  location_id: "location",
   method: { type: "pickup" },
 };
 const waiting: RentalStatus = { type: "waiting" };

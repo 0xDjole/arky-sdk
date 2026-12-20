@@ -34,21 +34,21 @@ export type PermissionIdentityFilter =
   | { type: "booked_on_resources"; booking_resource_ids: string[] }
   | { type: "booked_on_services"; booking_service_ids: string[] }
   | { type: "booked_on_service_keys"; keys: string[] }
-  | { type: "booked_at_locations"; tenant_location_ids: string[] }
+  | { type: "booked_at_locations"; location_ids: string[] }
   | { type: "in_companies"; company_ids: string[] }
   | { type: "in_records"; record_ids: string[] }
   | { type: "own" };
 
-export type PermissionTenantLocationFilter = { type: "at_locations"; tenant_location_ids: string[] };
+export type PermissionLocationFilter = { type: "at_locations"; location_ids: string[] };
 
 export type PermissionBookingFilter =
   | { type: "on_resources"; booking_resource_ids: string[] }
-  | { type: "at_locations"; tenant_location_ids: string[] }
+  | { type: "at_locations"; location_ids: string[] }
   | { type: "own" };
 
 export type PermissionBookingResourceFilter =
   | { type: "ids"; booking_resource_ids: string[] }
-  | { type: "at_locations"; tenant_location_ids: string[] }
+  | { type: "at_locations"; location_ids: string[] }
   | { type: "own" };
 
 export type PermissionBookingServiceFilter =

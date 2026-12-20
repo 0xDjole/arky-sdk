@@ -1,9 +1,16 @@
 import type { EpochMilliseconds } from "./time";
-import type { Actor } from "./common";
+export type AuditClientIp = { type: "known"; ip: string } | { type: "unknown" };
+export type AuditActor =
+  | { type: "session"; identity_id: string; session_id: string; ip: AuditClientIp }
+  | { type: "api_token"; identity_id: string; api_token_id: string; ip: AuditClientIp }
+  | { type: "agent"; step_id: string; conversation_message_id: string }
+  | { type: "arky" };
+export type AuditGrantTarget = { type: "grant" } | { type: "identity"; identity_id: string };
 import type { CheckoutMode } from "./permission";
 
 export type AuditSubjectType =
   | "tenant"
+  | "search_index"
   | "promotion_code"
   | "promotion"
   | "inventory_item"
@@ -44,9 +51,9 @@ export type AuditSubjectType =
   | "booking_service"
   | "broadcast"
   | "payment_option"
-  | "tenant_location"
+  | "location"
   | "market"
-  | "tenant_provider"
+  | "provider"
   | "fiscal_device"
   | "fiscal_device_token"
   | "fiscal_receipt"
@@ -124,15 +131,15 @@ export type AuditLogType =
   | { type: "default_access_grant_created"; grant_id: string }
   | { type: "default_access_grant_updated"; grant_id: string }
   | { type: "default_access_grant_deleted"; grant_id: string }
-  | { type: "tenant_access_grant_created"; grant_id: string; identity_id: string | null }
-  | { type: "tenant_access_grant_updated"; grant_id: string; identity_id: string | null }
-  | { type: "tenant_access_grant_deleted"; grant_id: string; identity_id: string | null }
+  | { type: "tenant_access_grant_created"; grant_id: string; target: AuditGrantTarget }
+  | { type: "tenant_access_grant_updated"; grant_id: string; target: AuditGrantTarget }
+  | { type: "tenant_access_grant_deleted"; grant_id: string; target: AuditGrantTarget }
   | { type: "agent_access_grant_created"; grant_id: string; step_id: string; inbox_id: string }
   | { type: "agent_access_grant_updated"; grant_id: string; step_id: string; inbox_id: string }
   | { type: "agent_access_grant_deleted"; grant_id: string; step_id: string; inbox_id: string }
-  | { type: "company_access_grant_created"; company_id: string; grant_id: string; identity_id: string | null }
-  | { type: "company_access_grant_updated"; company_id: string; grant_id: string; identity_id: string | null }
-  | { type: "company_access_grant_deleted"; company_id: string; grant_id: string; identity_id: string | null }
+  | { type: "company_access_grant_created"; company_id: string; grant_id: string; target: AuditGrantTarget }
+  | { type: "company_access_grant_updated"; company_id: string; grant_id: string; target: AuditGrantTarget }
+  | { type: "company_access_grant_deleted"; company_id: string; grant_id: string; target: AuditGrantTarget }
   | { type: "access_created"; access_id: string }
   | { type: "access_updated"; access_id: string }
   | { type: "access_deleted"; access_id: string }
@@ -156,7 +163,6 @@ export type AuditLogType =
   | { type: "record_printed"; collection_id: string; record_id: string; identity_ids: string[] }
   | { type: "record_finalized"; collection_id: string; record_id: string; identity_ids: string[] }
   | { type: "record_withdrawn"; collection_id: string; record_id: string; identity_ids: string[] }
-  | { type: "record_shared"; collection_id: string; record_id: string; target_tenant_id: string; target_record_id: string; identity_ids: string[] }
   | { type: "record_identity_deleted"; collection_id: string; record_id: string; identity_id: string }
   | { type: "record_identity_erased"; collection_id: string; record_id: string; identity_id: string }
   | { type: "record_identity_merged"; collection_id: string; record_id: string; identity_id: string; target_identity_id: string }
@@ -178,7 +184,8 @@ export type AuditLogType =
   | { type: "identity_suspended"; identity_id: string; reason: string }
   | { type: "identity_unsuspended"; identity_id: string }
   | { type: "sign_in_succeeded"; identity_id: string; session_id: string }
-  | { type: "sign_in_failed"; identity_id?: string | null; session_id?: string | null }
+  | { type: "sign_in_failed"; identity_id: string }
+  | { type: "sign_in_failed_unknown_identity" }
   | { type: "pin_set"; identity_id: string }
   | { type: "pin_verified"; identity_id: string; session_id?: string | null }
   | { type: "pin_failed"; identity_id: string }
@@ -269,16 +276,15 @@ export type AuditLogType =
   | { type: "tenant_created" }
   | { type: "tenant_updated" }
   | { type: "tenant_deleted" }
-  | { type: "tenant_wiped" }
-  | { type: "tenant_location_created"; tenant_location_id: string }
-  | { type: "tenant_location_updated"; tenant_location_id: string }
-  | { type: "tenant_location_deleted"; tenant_location_id: string }
+  | { type: "location_created"; location_id: string }
+  | { type: "location_updated"; location_id: string }
+  | { type: "location_deleted"; location_id: string }
   | { type: "market_created"; market_id: string }
   | { type: "market_updated"; market_id: string }
   | { type: "market_deleted"; market_id: string }
-  | { type: "tenant_provider_created"; provider_id: string }
-  | { type: "tenant_provider_updated"; provider_id: string }
-  | { type: "tenant_provider_deleted"; provider_id: string }
+  | { type: "provider_created"; provider_id: string }
+  | { type: "provider_updated"; provider_id: string }
+  | { type: "provider_deleted"; provider_id: string }
   | { type: "fiscal_device_created"; fiscal_device_id: string }
   | { type: "fiscal_device_updated"; fiscal_device_id: string }
   | { type: "fiscal_device_archived"; fiscal_device_id: string }
@@ -317,7 +323,6 @@ export type AuditLogType =
   | { type: "shipping_method_created"; shipping_method_id: string }
   | { type: "shipping_method_updated"; shipping_method_id: string }
   | { type: "shipping_method_deleted"; shipping_method_id: string }
-  | { type: "fulfillment_routing_updated" }
   | { type: "order_reduction_created"; order_id: string; order_reduction_id: string }
   | { type: "order_reduction_voided"; order_id: string; order_reduction_id: string; reason: string }
   | { type: "invoice_issued"; order_id: string }
@@ -326,9 +331,6 @@ export type AuditLogType =
   | { type: "outside_invoice_detached"; invoice_id: string }
   | { type: "outside_credit_note_attached"; invoice_id: string }
   | { type: "outside_credit_note_detached"; invoice_id: string }
-  | { type: "tenant_seller_created" }
-  | { type: "tenant_seller_updated" }
-  | { type: "tenant_seller_deleted" }
   | { type: "invoice_numbers_confirmed"; count_id: string }
   | { type: "payment_method_created"; payment_method_id: string }
   | { type: "payment_method_updated"; payment_method_id: string }
@@ -341,6 +343,12 @@ export type AuditLogType =
   | { type: "identity_channel_removed"; identity_id: string }
   | { type: "incoming_work_retry_requested"; space_id: string }
   | { type: "incoming_work_retried"; job_id: string; provider_id: string }
+  | { type: "incoming_payment_dismiss_requested"; space_id: string }
+  | { type: "incoming_payment_dismissed"; job_id: string; payment_option_id: string }
+  | { type: "tenant_open_dispute_acknowledged"; payment_id: string }
+  | { type: "search_index_created"; index_id: string }
+  | { type: "search_index_updated"; index_id: string }
+  | { type: "search_index_deleted"; index_id: string }
   | { type: "incoming_payment_retry_requested"; space_id: string }
   | { type: "incoming_payment_retried"; job_id: string; payment_option_id: string }
   | { type: "session_revoked"; identity_id: string; session_id: string }
@@ -356,11 +364,10 @@ export type AuditResult = "allowed" | "refused";
 export interface AuditLog {
   id: string;
   space_id: string;
-  actor: Actor;
+  actor: AuditActor;
   type: AuditLogType;
   result: AuditResult;
-  ip: string | null;
-  at: EpochMilliseconds;
+  created_at: EpochMilliseconds;
 }
 
 interface FindAuditLogsPage {

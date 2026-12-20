@@ -119,13 +119,12 @@ for (const surface of ["admin", "client", "initialized"]) {
 
 test("client setup exposes each option's own saved-card wording and preserves a missing language", async (context) => {
   const setup = {
-    name: "Tenant",
-    timezone: "Europe/Sarajevo",
-    languages: ["en", "bs"],
+    key: "tenant",
+    sign_in: [],
     payment_options: [
-      { id: ids.paymentOption, key: "cards", blocks: [], type: "stripe", saved_card_terms: { bs: terms } },
-      { id: ids.otherPaymentOption, key: "local-cards", blocks: [], type: "monri", saved_card_terms: { en: "The tenant's separate Monri wording." } },
-      { id: "4c7a2e95-1d38-4b60-8f9e-0a5d3c7b2e14", key: "cash", blocks: [], type: "cash_on_delivery", saved_card_terms: null },
+      { id: ids.paymentOption, key: "cards", fields: [], type: "stripe", saved_card_terms: { bs: terms } },
+      { id: ids.otherPaymentOption, key: "local-cards", fields: [], type: "monri", saved_card_terms: { en: "The tenant's separate Monri wording." } },
+      { id: "4c7a2e95-1d38-4b60-8f9e-0a5d3c7b2e14", key: "cash", fields: [], type: "cash_on_delivery", saved_card_terms: null },
     ],
   };
   const calls = recordFetch(context, () => setup);

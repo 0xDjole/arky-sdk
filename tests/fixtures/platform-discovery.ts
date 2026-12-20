@@ -13,7 +13,7 @@ export type PlatformDiscoveryContracts = [
   Assert<Equal<NonNullable<FindTenantsParams["type"]>, TenantSearchType>>,
   Assert<Equal<TenantSearchType, "isolated_network" | "shared_network" | "hybrid_network" | "standard" | "standard_test">>,
   Assert<Equal<NonNullable<FindTenantsParams["status"]>, TenantSearchStatus>>,
-  Assert<Equal<TenantSearchStatus, "active" | "suspended" | "archived" | "wiping" | "wiping_suspended" | "deleting">>,
+  Assert<Equal<TenantSearchStatus, "active" | "suspended" | "archived" | "deleting">>,
   Assert<Equal<Parameters<Arky["space"]["testTenants"]["findByLiveTenants"]>[0], FindTestTenantsByLiveTenantsParams>>,
   Assert<Equal<FindTestTenantsByLiveTenantsParams, { live_tenant_ids: string[]; limit?: number; cursor?: string | null }>>,
   Assert<Equal<Awaited<ReturnType<Arky["space"]["testTenants"]["findByLiveTenants"]>>, PaginatedResponse<Space>>>,

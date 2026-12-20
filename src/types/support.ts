@@ -1,3 +1,5 @@
+import type { OptionalText } from "./invoice";
+import type { EmailComplaint, EmailDeliveryState, EmailNotSentReason } from "./notification";
 import type { Days, Duration, EpochMilliseconds } from "./time";
 import type { PermissionAction } from "./permission";
 import type {
@@ -82,26 +84,24 @@ export type ConversationRefusalCode =
 
 export type InboxChannelType =
   | { type: "chat" }
-  | { type: "collection"; collection_id: string; language: string }
+  | { type: "collection"; collection_id: string }
   | {
       type: "collection_email";
       collection_id: string;
       email_field_id: string;
-      reply_language: string;
       reply_message_rule_id: string;
     }
   | {
       type: "email";
       receiving_provider_id: string;
-      reply_language: string;
       reply_message_rule_id: string;
     }
   | { type: "sms"; provider_id: string }
   | { type: "whats_app"; provider_id: string }
   | { type: "viber"; provider_id: string }
   | { type: "instagram"; provider_id: string }
-  | { type: "phone"; provider_id: string; language: string }
-  | { type: "web_voice"; language: string };
+  | { type: "phone"; provider_id: string }
+  | { type: "web_voice" };
 
 export type InboxChannelTypeName = InboxChannelType["type"];
 
@@ -183,7 +183,7 @@ export type AgentToolType =
   | { type: "save_identity" }
   | { type: "read_company" }
   | { type: "find_items"; sales_channel_id: string; market_id: string }
-  | { type: "check_stock"; sales_channel_id: string; tenant_location_ids: string[] }
+  | { type: "check_stock"; sales_channel_id: string; location_ids: string[] }
   | { type: "find_locations" }
   | { type: "find_subscriptions" }
   | { type: "cancel_subscription" }
@@ -215,6 +215,7 @@ export interface AgentTool {
 export type AgentToolTypeName = AgentToolType["type"];
 
 export interface AgentStepConfig {
+  timezone: string;
   status: AgentStatus;
   model: AgentModel;
   instructions: string;
@@ -226,7 +227,7 @@ export interface AgentStepConfig {
 }
 
 export type InboxStepType =
-  | { type: "working_hours"; hours: BookingHours; open_step_key: string; closed_step_key: string }
+  | { type: "working_hours"; timezone: string; hours: BookingHours; open_step_key: string; closed_step_key: string }
   | { type: "move_inbox"; step_id: string }
   | { type: "tenant" }
   | { type: "peer_chat" }
@@ -267,6 +268,7 @@ export interface InboxChannel {
   id: string;
   key: string;
   step_key: string;
+  default_language: string;
   type: InboxChannelType;
   steps: InboxStep[];
 }
@@ -274,6 +276,7 @@ export interface InboxChannel {
 export interface InboxChannelInput {
   key: string;
   step_key: string;
+  default_language: string;
   type: InboxChannelType;
   steps: InboxStepInput[];
 }
@@ -362,7 +365,7 @@ export interface Conversation {
 
 export interface EmailMailbox {
   email: string;
-  name: string | null;
+  name: OptionalText;
 }
 
 export interface EmailHeaders {
@@ -385,33 +388,16 @@ export interface ReceivedEmail {
   headers: EmailHeaders;
 }
 
-export type ReplyEmailFailureType = "hard_bounce" | "soft_bounce" | "rejected" | "other";
-
-export interface ReplyEmailFailure {
-  type: ReplyEmailFailureType;
-  reason: string;
-}
-
-export type ReplyEmailDelivery =
-  | { type: "pending" }
-  | { type: "delivered"; at: EpochMilliseconds }
-  | { type: "delayed"; reason: string | null; at: EpochMilliseconds }
-  | { type: "bounced"; failure: ReplyEmailFailure; at: EpochMilliseconds }
-  | { type: "failed"; reason: string; at: EpochMilliseconds }
-  | { type: "suppressed"; reason: string; at: EpochMilliseconds };
-
-export type ReplyEmailComplaint = { type: "none" } | { type: "complained"; at: EpochMilliseconds };
-
 export type ConversationEmailSendStatus =
   | { type: "waiting" }
   | {
       type: "sent";
       at: EpochMilliseconds;
       provider_email_id: string;
-      delivery: ReplyEmailDelivery;
-      complaint: ReplyEmailComplaint;
+      delivery: EmailDeliveryState;
+      complaint: EmailComplaint;
     }
-  | { type: "not_sent"; reason: string; at: EpochMilliseconds }
+  | { type: "not_sent"; reason: EmailNotSentReason; at: EpochMilliseconds }
   | { type: "maybe_sent"; at: EpochMilliseconds };
 
 export interface ReplyEmail {
@@ -485,7 +471,7 @@ export type AgentCommand =
       market_id: string;
       booking_offering_id: string;
       terms: AgentBookingTerms;
-      tenant_location_id: string;
+      location_id: string;
       interval: TimeRange;
       contact_name: ContactName;
       record: AttachedRecord;

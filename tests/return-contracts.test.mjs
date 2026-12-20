@@ -68,7 +68,7 @@ test("return query carries every filter and keeps the empty continuation", async
   const calls = recordFetch(context, () => ({ items: [], cursor: "next" }));
   const client = arky();
   const api = client.commerce.return;
-  const query = { order_id: ids.order, rental_id: "rental", destination_tenant_location_id: "warehouse", status: "open", limit: 20, sort_field: "updated_at", sort_direction: "desc" };
+  const query = { order_id: ids.order, rental_id: "rental", destination_location_id: "warehouse", status: "open", limit: 20, sort_field: "updated_at", sort_direction: "desc" };
   assert.deepEqual(await api.find({ space_id: TENANT_ID, index: "returns", ...query }), { items: [], cursor: "next" });
   assert.equal(calls.length, 1);
   await api.find({ space_id: TENANT_ID, index: "returns", ...query, cursor: "next" });
@@ -83,13 +83,13 @@ test("staff returns are created under the app-picked id, and every action goes t
   const retained = { id: returnId, trackings: [], status: { type: "requested", destination: { type: "undecided" } } };
   const calls = recordFetch(context, () => retained);
   const api = returns();
-  const create = { space_id: TENANT_ID, id: returnId, type: orderReturn, destination: { type: "decided", tenant_location_id: "warehouse" } };
+  const create = { space_id: TENANT_ID, id: returnId, type: orderReturn, destination: { type: "decided", location_id: "warehouse" } };
   assert.deepEqual(await api.create(create), retained);
   await api.get({ space_id: OTHER_TENANT_ID, return_id: "return/id" });
   const items = [{ line_id: lineId, inventory_item_id: "item", quantity: 1, inventory_unit_ids: [] }];
   const commands = [
     { type: "approve", destination: { type: "undecided" }, notify_user: true },
-    { type: "decide", tenant_location_id: "warehouse" },
+    { type: "decide", location_id: "warehouse" },
     { type: "decline", reason: "Outside the return window", notify_user: false },
     { type: "receive", items },
     { type: "dispose", action_id: disposeActionId, items: items.map((item) => ({ ...item, disposition: { type: "not_restocked", reason: "Broken seal" } })) },
@@ -126,7 +126,7 @@ test("a return read answers each line's product with the return, for staff and f
     id: returnId,
     space_id: TENANT_ID,
     type: orderReturn,
-    status: { type: "open", tenant_location_id: "warehouse" },
+    status: { type: "open", location_id: "warehouse" },
     products: [
       { line_id: lineId, product: { id: "product", key: "espresso-beans", blocks: [{ id: "name", type: "localized_text", key: "name", value: { en: "Espresso beans" } }] } },
       { line_id: "removed", product: null },
@@ -150,7 +150,7 @@ test("approving or declining a return needs an explicit user email choice and se
   const api = returns();
   const version = { space_id: TENANT_ID, return_id: returnId, expected_updated_at: 9 };
   for (const command of [
-    { type: "approve", destination: { type: "decided", tenant_location_id: "warehouse" } },
+    { type: "approve", destination: { type: "decided", location_id: "warehouse" } },
     { type: "decline", reason: "Outside the return window" },
     { type: "approve", destination: { type: "undecided" }, notify_user: "yes" },
   ]) {
@@ -160,10 +160,10 @@ test("approving or declining a return needs an explicit user email choice and se
     });
   }
   assert.equal(calls.length, 0);
-  await api.execute({ ...version, command: { type: "approve", destination: { type: "decided", tenant_location_id: "warehouse" }, notify_user: false } });
+  await api.execute({ ...version, command: { type: "approve", destination: { type: "decided", location_id: "warehouse" }, notify_user: false } });
   await api.execute({ ...version, command: { type: "decline", reason: "Seal broken", notify_user: true } });
   assert.deepEqual(calls.map((call) => call.body.command), [
-    { type: "approve", destination: { type: "decided", tenant_location_id: "warehouse" }, notify_user: false },
+    { type: "approve", destination: { type: "decided", location_id: "warehouse" }, notify_user: false },
     { type: "decline", reason: "Seal broken", notify_user: true },
   ]);
 });

@@ -17,7 +17,7 @@ test("warehouse slot resolution carries exact job positions and returns the sele
   const lines = [{ fulfillment_job_line_id: "line", unit_spans: [{ first_unit: 2, quantity: 1 }] }];
   const slots = {
     fulfillment_job_id: "work/id",
-    tenant_location_id: "location",
+    location_id: "location",
     updated_at: revision,
     slots: [{ fulfillment_job_line_id: "line", fulfillment_unit_index: 2, inventory_item_id: "item", inventory_item_key: "camera", inventory_unit: null }],
   };
@@ -99,8 +99,8 @@ test("warehouse job commands carry the job version and the exact command, and a 
   const api = commerce().fulfillmentJob;
   const lines = [{ fulfillment_job_line_id: "line", unit_spans: [{ first_unit: 2, quantity: 3 }] }];
   const commands = [
-    { type: "move", to_tenant_location_id: "destination" },
-    { type: "split", fulfillment_job_id: splitJobId, to_tenant_location_id: "destination", lines },
+    { type: "move", to_location_id: "destination" },
+    { type: "split", fulfillment_job_id: splitJobId, to_location_id: "destination", lines },
     { type: "hand_back", note: "Staff will fulfill" },
     { type: "hold", note: "Awaiting user confirmation" },
     { type: "release_hold", hold_id: "hold/id" },
@@ -166,7 +166,7 @@ test("a pickup clerk records the collected cash as a payment on the job, with th
 });
 
 test("a pickup clerk reads the cash a pickup still owes on its invoice from the job, or nothing", async (context) => {
-  const due = { order_id: "5d1c7e93-2a46-4b08-9f3e-6c0a8d2b4e71", place_of_sale: { type: "tenant_location", tenant_location_id: "b63cf6d6-36d4-4c52-b385-52916e66d0b0" }, due: { amount: 4200, currency: "eur" } };
+  const due = { order_id: "5d1c7e93-2a46-4b08-9f3e-6c0a8d2b4e71", place_of_sale: { type: "location", location_id: "b63cf6d6-36d4-4c52-b385-52916e66d0b0" }, due: { amount: 4200, currency: "eur" } };
   const replies = [due, null];
   const calls = recordFetch(context, () => replies.shift());
   const api = commerce().fulfillmentJob;
@@ -192,7 +192,7 @@ test("a job read gives the Order contact and buyer as the Server derives them, w
     phone: "+38761000000",
     buyer: { type: "company_location", company_id: "company", company_name: "Buyer Ltd", company_location_id: "location", company_location_name: "Depot" },
   };
-  const job = { id: "work", space_id: tenantId, type: { type: "order_delivery", order_id: "order", order_delivery_group_id: "group", timing: { type: "asap" }, lines: [] }, method: { type: "pickup", tenant_location_id: "location" }, holds: [], contact, status: "open", created_at: revision, updated_at: revision };
+  const job = { id: "work", space_id: tenantId, type: { type: "order_delivery", order_id: "order", order_delivery_group_id: "group", timing: { type: "asap" }, lines: [] }, method: { type: "pickup", location_id: "location" }, holds: [], contact, status: "open", created_at: revision, updated_at: revision };
   recordFetch(context, () => job);
   const read = await commerce().fulfillmentJob.get({ space_id: tenantId, fulfillment_job_id: "work" });
   assert.deepEqual(read.contact, contact);
@@ -203,7 +203,7 @@ test("warehouse discovery sends the complete job filter and leaves the continuat
   const response = { items: [], cursor: "next:/+=" };
   const calls = recordFetch(context, (call) => call.path.endsWith("/items") ? [] : response);
   const root = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  const query = { order_ids: ["order"], rental_id: "rental", tenant_location_id: "warehouse", hold: "out_of_stock", inventory_item_id: "stock-item", status: "scheduled", scheduled_from: revision, scheduled_to: revision + 86_400_000, sort_field: "scheduled_at", sort_direction: "asc", limit: 20, cursor: null };
+  const query = { order_ids: ["order"], rental_id: "rental", location_id: "warehouse", hold: "out_of_stock", inventory_item_id: "stock-item", status: "scheduled", scheduled_from: revision, scheduled_to: revision + 86_400_000, sort_field: "scheduled_at", sort_direction: "asc", limit: 20, cursor: null };
   assert.deepEqual(await root.commerce.fulfillmentJob.find({ space_id: tenantId, index: "fulfillment_jobs", ...query }), response);
   await root.commerce.fulfillmentJob.get({ space_id: tenantId, fulfillment_job_id: "work/id" });
   assert.deepEqual(await root.commerce.fulfillmentJob.findItems({ space_id: tenantId, fulfillment_job_id: "work/id" }), []);
@@ -216,23 +216,6 @@ test("warehouse discovery sends the complete job filter and leaves the continuat
   ]);
 });
 
-test("fulfillment routing reads and replaces the tenant's one routing record", async (context) => {
-  const rule = {
-    id: "3c9e1a57-2b84-4d60-9f13-7a5c0e2d8b46",
-    key: "domestic",
-    conditions: [{ type: "markets", market_ids: ["market"] }, { type: "zones", zone_ids: ["zone"] }],
-    target: { location_ids: ["warehouse-a", "warehouse-b"], assign: { type: "automatic", pick: { type: "most_stock" }, split: { type: "when_needed" } } },
-    status: { type: "active" },
-  };
-  const otherwise = { location_ids: [], assign: { type: "manual" } };
-  const routing = { space_id: tenantId, rules: [rule], otherwise, updated_at: revision + 1 };
-  const calls = recordFetch(context, () => routing);
-  assert.deepEqual(await commerce().fulfillmentRouting.get({ space_id: tenantId }), routing);
-  assert.deepEqual(await commerce().fulfillmentRouting.update({ space_id: tenantId, expected_updated_at: revision, rules: [rule], otherwise }), routing);
-  assert.deepEqual(calls.map(({ href, method, body }) => ({ href, method, body })), [
-    { href: `${baseUrl}/v1/tenants/${tenantId}/fulfillment-routing`, method: "GET", body: null },
-    { href: `${baseUrl}/v1/tenants/${tenantId}/fulfillment-routing`, method: "PUT", body: { expected_updated_at: revision, rules: [rule], otherwise } },
-  ]);
-  await assert.rejects(async () => commerce().fulfillmentRouting.get({ space_id: "tenant" }), TypeError);
-  assert.deepEqual(Object.keys(commerce().fulfillmentRouting).sort(), ["get", "update"]);
+test("fulfillment is configured on shipping rates", () => {
+  assert.equal("fulfillmentRouting" in commerce(), false);
 });

@@ -1,17 +1,17 @@
 import { epochMilliseconds } from 'arky-sdk';
-import type { createArky, ConnectMonriTenantProviderParams, CreateCardPaymentOptionParams, UpdatePaymentOptionParams, MonriEnvironment, PaymentOption, LocalizedMarkdown, ReplaceMonriMerchantKeyParams, EpochMilliseconds, TenantProvider, ProviderStatus } from 'arky-sdk';
+import type { createArky, ConnectMonriProviderParams, CreateCardPaymentOptionParams, UpdatePaymentOptionParams, MonriEnvironment, PaymentOption, LocalizedMarkdown, ReplaceMonriMerchantKeyParams, EpochMilliseconds, Provider, ProviderStatus } from 'arky-sdk';
 type Arky = ReturnType<typeof createArky>;
 type True<T extends true> = T;
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type MonriOption = Extract<PaymentOption['type'], { type: 'monri' }>;
-type MonriLogin = Extract<TenantProvider['type'], { type: 'monri' }>;
+type MonriLogin = Extract<Provider['type'], { type: 'monri' }>;
 
 export type MonriConfigurationContracts = [
-  True<Same<Parameters<Arky['space']['provider']['connectMonri']>[0], ConnectMonriTenantProviderParams>>,
-  True<Same<Awaited<ReturnType<Arky['space']['provider']['connectMonri']>>, TenantProvider>>,
-  True<Same<ConnectMonriTenantProviderParams, { space_id: string; id: string; environment: MonriEnvironment; merchant_key: string; authenticity_token: string }>>,
+  True<Same<Parameters<Arky['space']['provider']['connectMonri']>[0], ConnectMonriProviderParams>>,
+  True<Same<Awaited<ReturnType<Arky['space']['provider']['connectMonri']>>, Provider>>,
+  True<Same<ConnectMonriProviderParams, { space_id: string; id: string; environment: MonriEnvironment; merchant_key: string; authenticity_token: string }>>,
   True<Same<MonriLogin, { type: 'monri'; environment: MonriEnvironment }>>,
   True<Same<Parameters<Arky['space']['paymentOption']['createMonri']>[0], CreateCardPaymentOptionParams>>,
   True<Same<Awaited<ReturnType<Arky['space']['paymentOption']['createMonri']>>, PaymentOption>>,
@@ -37,11 +37,11 @@ export type MonriConfigurationContracts = [
   True<Same<PaymentOption['status'], 'active' | 'disabled'>>,
   True<Same<Parameters<Arky['space']['provider']['replaceMonriMerchantKey']>[0], ReplaceMonriMerchantKeyParams>>,
   True<Same<ReplaceMonriMerchantKeyParams, { space_id: string; id: string; expected_updated_at: EpochMilliseconds; merchant_key: string }>>,
-  True<Same<Awaited<ReturnType<Arky['space']['provider']['replaceMonriMerchantKey']>>, TenantProvider>>,
+  True<Same<Awaited<ReturnType<Arky['space']['provider']['replaceMonriMerchantKey']>>, Provider>>,
   True<Missing<ReplaceMonriMerchantKeyParams, 'authenticity_token' | 'environment'>>,
 ];
 
-export const login: ConnectMonriTenantProviderParams = {
+export const login: ConnectMonriProviderParams = {
   space_id: 'tenant', id: 'provider', environment: 'test',
   merchant_key: 'submitted-secret', authenticity_token: 'submitted-token',
 };

@@ -48,7 +48,7 @@ declare global {
   const salesChannelId: string;
   const marketId: string;
   const categoryCollectionId: string;
-  const tenant_location_id: string;
+  const location_id: string;
   const collection_id: string;
   const variant_id: string;
   const price_id: string;

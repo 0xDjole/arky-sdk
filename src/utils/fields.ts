@@ -38,6 +38,8 @@ export function fieldContent(field: Field, locale: string): unknown {
       return value.record_id;
     case "product":
       return value.product_id;
+    case "space":
+      return value.space_id;
     case "identity":
       return value.identity_id;
     case "select_one":
@@ -66,6 +68,8 @@ export function getFieldValue<T = unknown>(container: FieldContainer | null | un
       return value.record_id as T;
     case "product":
       return value.product_id as T;
+    case "space":
+      return value.space_id as T;
     case "identity":
       return value.identity_id as T;
     case "select_one":

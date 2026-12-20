@@ -41,7 +41,7 @@ function scopeLockKey(scope: string): string {
   return slotKey(scope, null);
 }
 
-function availableLocalStorage(): Storage | null {
+export function availableLocalStorage(): Storage | null {
   try {
     return globalThis.localStorage ?? null;
   } catch {

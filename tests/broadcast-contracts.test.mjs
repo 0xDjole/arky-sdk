@@ -23,7 +23,7 @@ const emailType = {
   audience,
 };
 const phoneContent = { channels: [{ type: "sms", text: "Spring box is here" }] };
-const phoneType = { type: "phone", content: { en: phoneContent }, audience: { type: "identities", conditions: [] } };
+const phoneType = { type: "phone", default_language: "en", content: { en: phoneContent }, audience: { type: "identities", conditions: [] } };
 
 function broadcasts() {
   return createArky({ apiUrl: "https://broadcasts.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).broadcast;
@@ -79,16 +79,16 @@ test("a phone broadcast carries its wording per language and previews one langua
 });
 
 test("a broadcast's status names only its moments, and its wording stays on the email it was written with", async (context) => {
-  const draft = { id: broadcastId, space_id: tenantId, key: "spring", type: { ...emailType, status: { type: "draft" } }, created_at: 1, updated_at: 1 };
-  const scheduled = { ...draft, type: { ...emailType, status: { type: "scheduled", send_at: 1_900_000_000_000 } }, updated_at: 2 };
+  const draft = { id: broadcastId, space_id: tenantId, key: "spring", audience, type: { type: "email", ...emailType.email }, status: { type: "draft" }, created_at: 1, updated_at: 1 };
+  const scheduled = { ...draft, status: { type: "scheduled", send_at: 1_900_000_000_000 }, updated_at: 2 };
   const calls = recordFetch(context, (call) => call.path.endsWith("/schedule") ? scheduled : draft);
   const api = broadcasts();
-  assert.deepEqual((await api.get({ space_id: tenantId, id: broadcastId })).type.status, { type: "draft" });
+  assert.deepEqual((await api.get({ space_id: tenantId, id: broadcastId })).status, { type: "draft" });
   const read = await api.schedule({ space_id: tenantId, id: broadcastId, expected_updated_at: 1, send_at: 1_900_000_000_000 });
-  assert.deepEqual(read.type.status, { type: "scheduled", send_at: 1_900_000_000_000 });
-  assert.deepEqual(read.type.email.content, emailType.email.content);
+  assert.deepEqual(read.status, { type: "scheduled", send_at: 1_900_000_000_000 });
+  assert.deepEqual(read.type.content, emailType.email.content);
   assert.equal("content" in read, false);
-  assert.equal("content" in read.type, false);
+  assert.equal("email" in read.type, false);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["GET", `/v1/tenants/${tenantId}/broadcasts/${broadcastId}`, null],
     ["POST", `/v1/tenants/${tenantId}/broadcasts/${broadcastId}/schedule`, { expected_updated_at: 1, send_at: 1_900_000_000_000 }],
@@ -129,12 +129,12 @@ test("an unsubscribe with a token the Server can't read comes back as its refusa
 
 test("the broadcasts find queries summary rows without the wording", async (context) => {
   const { sender_provider_id, from_name, reply_to_provider_id } = emailType.email;
-  const summary = { type: "email", sender_provider_id, from_name, reply_to_provider_id, audience, status: { type: "sent", started_at: 1_700_000_000_000, recipient_count: 42 } };
-  const row = { id: broadcastId, space_id: tenantId, key: "spring", type: summary, created_at: 1, updated_at: 2 };
+  const summary = { type: "email", sender_provider_id, from_name, reply_to_provider_id };
+  const row = { id: broadcastId, space_id: tenantId, key: "spring", type: summary, audience, status: { type: "sent", started_at: 1_700_000_000_000, recipient_count: 42 }, created_at: 1, updated_at: 2 };
   const calls = recordFetch(context, () => ({ items: [row], cursor: null }));
   const arky = createArky({ apiUrl: "https://broadcasts.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const page = await arky.broadcast.find({ space_id: tenantId, index: "broadcasts", ids: [broadcastId, testId] });
-  assert.deepEqual(page.items[0].type.status, { type: "sent", started_at: 1_700_000_000_000, recipient_count: 42 });
+  assert.deepEqual(page.items[0].status, { type: "sent", started_at: 1_700_000_000_000, recipient_count: 42 });
   assert.equal("content" in page.items[0].type, false);
   assert.equal("email" in page.items[0].type, false);
   assert.equal(page.items[0].type.reply_to_provider_id, emailType.email.reply_to_provider_id);

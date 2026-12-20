@@ -21,11 +21,11 @@ export type InventoryContracts = [
   True<Same<InventoryLevel, PublicLevel>>,
   True<Same<InventoryMovement, PublicMovement>>,
   True<Same<GetInventoryItemByKeyParams, PublicKeyQuery>>,
-  True<Same<keyof InventoryLevel, "id" | "space_id" | "inventory_item_id" | "tenant_location_id" | "on_hand" | "reserved" | "unavailable" | "in_inspection" | "available" | "created_at" | "updated_at">>,
+  True<Same<keyof InventoryLevel, "id" | "space_id" | "inventory_item_id" | "location_id" | "on_hand" | "reserved" | "unavailable" | "in_inspection" | "available" | "created_at" | "updated_at">>,
   True<Same<keyof InventoryStockLevel["item"], "key" | "sku" | "tracking">>,
   True<Same<InventoryStockLevel["item"]["tracking"], InventoryTracking>>,
   True<Same<InventoryQuantity["type"], "on_hand" | "unavailable">>,
-  True<Same<keyof InventoryMovement, "id" | "space_id" | "inventory_item_id" | "tracking" | "tenant_location_id" | "delta" | "after" | "reason" | "action_id" | "created_at">>,
+  True<Same<keyof InventoryMovement, "id" | "space_id" | "inventory_item_id" | "tracking" | "location_id" | "delta" | "after" | "reason" | "action_id" | "created_at">>,
   True<"request_id" extends keyof InventoryMovement ? false : true>,
   True<Same<keyof Extract<InventoryMovementReason, { type: "dispatched" }>, "type">>,
   True<Same<Extract<InventoryMovementReason, { type: "dispatched" }>, { type: "dispatched" }>>,
@@ -51,7 +51,7 @@ export type InventoryContracts = [
   True<Same<Awaited<ReturnType<Api["inventoryLevel"]["findStock"]>>, PaginatedResponse<InventoryStockLevel>>>,
   True<Same<IncomingStock["type"], "counted" | "unit">>,
   True<Same<keyof Extract<IncomingStock, { type: "unit" }>, "type" | "asset_tag">>,
-  True<Same<keyof Extract<IncomingStock, { type: "counted" }>, "type" | "from_tenant_location_id" | "quantity">>,
+  True<Same<keyof Extract<IncomingStock, { type: "counted" }>, "type" | "from_location_id" | "quantity">>,
   True<Same<Parameters<Api["inventoryMovement"]["record"]>[0], RecordInventoryMovementParams>>,
   True<Same<RecordInventoryMovementParams["reason"], ManualInventoryMovementReason>>,
   True<Same<ManualInventoryMovementReason["type"], "receiving" | "adjustment" | "damage">>,
@@ -64,7 +64,7 @@ export type InventoryContracts = [
   True<"expected_updated_at" extends keyof RecordInventoryMovementParams ? false : true>,
   True<RequiredField<RecordInventoryMovementParams, "expected_level_id">>,
   True<Same<keyof ChangeSetAsideParams, "space_id" | "id" | "action_id" | "quantity" | "note">>,
-  True<Same<keyof MoveInventoryParams, "space_id" | "id" | "action_id" | "to_tenant_location_id" | "quantity">>,
+  True<Same<keyof MoveInventoryParams, "space_id" | "id" | "action_id" | "to_location_id" | "quantity">>,
   True<Same<keyof ReceiveStockMoveParams, "space_id" | "id" | "action_id" | "type">>,
   True<Same<Extract<ManualInventoryMovementReason, { type: "adjustment" }>, { type: "adjustment"; note: string; expected_count: number }>>,
   True<RequiredField<Extract<ManualInventoryMovementReason, { type: "adjustment" }>, "expected_count">>,
@@ -86,7 +86,7 @@ export type InventoryContracts = [
 ];
 
 export const combinedMovementQuery: FindInventoryMovementsParams = {
-  space_id: "tenant", inventory_item_id: "item", tenant_location_id: "location", inventory_unit_id: "unit",
+  space_id: "tenant", inventory_item_id: "item", location_id: "location", inventory_unit_id: "unit",
   action_id: "7c4e1a93-2d58-4b06-9f3e-5a8c0d2b6e19", sort_field: "created_at", sort_direction: "desc", cursor: "next",
 };
 

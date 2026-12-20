@@ -83,10 +83,9 @@ export type PromotionWebhookPayload = Omit<Promotion, "uses">;
 
 export type PromotionCodeStatus =
   | { type: "active" }
-  | { type: "archived" }
-  | { type: "deleting" };
+  | { type: "archived" };
 
-export type PromotionCodeEditableStatus = Exclude<PromotionCodeStatus, { type: "deleting" }>;
+export type PromotionCodeEditableStatus = PromotionCodeStatus;
 
 export interface PromotionCode {
   id: string;

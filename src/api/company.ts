@@ -23,7 +23,6 @@ import type {
   GetCompanyParams,
   ResendCompanyInviteParams,
   ReviewCompanyTaxRegistrationParams,
-  SetCompanyLocationFulfillmentParams,
   SetCompanyPurchasingParams,
   SetCompanyTaxParams,
   SubmitCompanyTaxRegistrationParams,
@@ -141,10 +140,6 @@ export const createCompanyLocationApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.put<CompanyLocation>(locationPath(space_id, id), body, options);
     },
 
-    setFulfillment(params: SetCompanyLocationFulfillmentParams, options?: RequestOptions): Promise<CompanyLocation> {
-      const { space_id, id, ...body } = params;
-      return apiConfig.httpClient.put<CompanyLocation>(`${locationPath(space_id, id)}/served-from`, body, options);
-    },
 
     ...taxRegistrationRoutes<CompanyLocation>(apiConfig, "company-locations"),
 

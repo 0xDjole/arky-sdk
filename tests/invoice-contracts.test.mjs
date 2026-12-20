@@ -67,7 +67,7 @@ function invoiceDocument(sequence, text) {
       footer: { type: "text", text: "Hvala na povjerenju" },
     },
     buyer: { type: "company", name: "Firma d.o.o.", address, tax: companyTax, purchase_order: { type: "number", number: "PO-7" } },
-    place: { type: "tenant_location", address: sellerAddress },
+    place: { type: "location", address: sellerAddress },
     supplied: { type: "on", date: "2026-09-08" },
     currency: "bam",
     pricing: "tax_included",
@@ -272,46 +272,41 @@ test("invoices are their own records with their lines inside, so there is no sep
   assert.equal("invoice" in admin().commerce, false);
 });
 
-test("the tenant's seller with its payment reference format and invoice footer is read, created, changed and deleted under the tenant's version", async (context) => {
+test("market versions carry a seller, its billing time zone, tax registration and invoicing policy", async (context) => {
+  const id = "1288aeb8-8999-4615-a5ea-8fdcac03c007";
   const tax = { type: "vat_registered", tax_id: "4200000000000", vat_id: "200000000000" };
   const bank_account = { type: "account", bank: "Raiffeisen Bank", account: "1610000000000000", reference: { type: "model97" } };
   const invoice_footer = { type: "text", text: "Hvala na povjerenju" };
-  const seller = { space_id: tenantId, name: "Klinika d.o.o.", address: sellerAddress, tax, bank_account, invoice_footer, updated_at: 1 };
-  const calls = recordFetch(context, (call) => (call.method === "DELETE" ? { deleted: true } : seller));
-  const api = admin().space.seller;
-  const typedAddress = { country: "BA", street1: "Titova 1", city: "Sarajevo", phone: "+38761222333" };
-  assert.deepEqual(await api.get({ space_id: tenantId }), seller);
-  await api.create({ space_id: tenantId, expected_updated_at: 1, name: "Klinika d.o.o.", address: typedAddress, tax, bank_account, invoice_footer });
-  await api.update({ space_id: tenantId, expected_updated_at: 1, name: "Klinika d.o.o.", address: sellerAddress, tax: { type: "not_vat_registered", tax_id: "4200000000000" }, bank_account: { type: "account", bank: "UniCredit", account: "3380000000000000", reference: { type: "creditor" } }, invoice_footer: { type: "none" } });
-  await api.update({ space_id: tenantId, expected_updated_at: 2, name: "Klinika d.o.o.", address: sellerAddress, tax, bank_account: { type: "account", bank: "UniCredit", account: "3380000000000000", reference: { type: "plain" } }, invoice_footer });
-  await api.update({ space_id: tenantId, expected_updated_at: 3, name: "Klinika d.o.o.", address: sellerAddress, tax, bank_account: { type: "none" }, invoice_footer });
-  assert.deepEqual(await api.delete({ space_id: tenantId, expected_updated_at: 4 }), { deleted: true });
-  const path = `/v1/tenants/${tenantId}/seller`;
-  assert.deepEqual(calls.map(({ method, path: called, query, body }) => [method, called, query, body]), [
-    ["GET", path, {}, null],
-    ["POST", path, {}, { expected_updated_at: 1, name: "Klinika d.o.o.", address: typedAddress, tax, bank_account, invoice_footer }],
-    ["PUT", path, {}, { expected_updated_at: 1, name: "Klinika d.o.o.", address: sellerAddress, tax: { type: "not_vat_registered", tax_id: "4200000000000" }, bank_account: { type: "account", bank: "UniCredit", account: "3380000000000000", reference: { type: "creditor" } }, invoice_footer: { type: "none" } }],
-    ["PUT", path, {}, { expected_updated_at: 2, name: "Klinika d.o.o.", address: sellerAddress, tax, bank_account: { type: "account", bank: "UniCredit", account: "3380000000000000", reference: { type: "plain" } }, invoice_footer }],
-    ["PUT", path, {}, { expected_updated_at: 3, name: "Klinika d.o.o.", address: sellerAddress, tax, bank_account: { type: "none" }, invoice_footer }],
-    ["DELETE", path, { expected_updated_at: "4" }, null],
-  ]);
-  await assert.rejects(async () => api.get({ space_id: "tenant" }), TypeError);
-  assert.equal(calls.length, 6);
-});
-
-test("a tenant's invoicing is set with the version it read and answers the tenant", async (context) => {
-  const invoicing = { type: "arky" };
-  const tenant = { id: tenantId, name: "Klinika", invoicing, updated_at: 3 };
-  const calls = recordFetch(context, () => tenant);
-  const api = admin().space.invoicing;
-  assert.deepEqual(await api.set({ space_id: tenantId, expected_updated_at: 2, invoicing }), tenant);
-  await api.set({ space_id: tenantId, expected_updated_at: 3, invoicing: { type: "outside" } });
-  await api.set({ space_id: tenantId, expected_updated_at: 4, invoicing: { type: "none" } });
+  const seller = { name: "Klinika d.o.o.", address: sellerAddress, timezone: "Europe/Sarajevo", tax,
+    invoicing: { type: "arky", bank_account, invoice_footer } };
+  const create = { id, key: "bih", currency: "bam", tax_mode: "inclusive", seller, countries: ["BA"], fields: [] };
+  let market = { ...create, space_id: tenantId, payment_option_ids: [], created_at: 1, updated_at: 1 };
+  const calls = recordFetch(context, (call) => {
+    if (call.method === "PUT") market = { ...market, seller: call.body.seller, updated_at: market.updated_at + 1 };
+    return market;
+  });
+  const api = admin().space.market;
+  assert.deepEqual((await api.create({ space_id: tenantId, ...create })).seller, seller);
+  assert.deepEqual((await api.get({ space_id: tenantId, id })).seller, seller);
+  const changes = [
+    { ...seller, tax: { type: "tax_id", tax_id: tax.tax_id }, invoicing: { type: "arky", bank_account: { ...bank_account, reference: { type: "creditor" } }, invoice_footer: { type: "none" } } },
+    { ...seller, invoicing: { type: "arky", bank_account: { ...bank_account, reference: { type: "plain" } }, invoice_footer } },
+    { ...seller, invoicing: { type: "arky", bank_account: { type: "none" }, invoice_footer } },
+    { ...seller, invoicing: { type: "outside" } },
+    { ...seller, tax: { type: "none" }, invoicing: { type: "none" } },
+  ];
+  for (const next of changes) {
+    const changed = await api.update({ space_id: tenantId, id, expected_updated_at: market.updated_at, seller: next });
+    assert.deepEqual(changed.seller, next);
+  }
+  const path = `/v1/tenants/${tenantId}/markets`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["PUT", `/v1/tenants/${tenantId}/invoicing`, { expected_updated_at: 2, invoicing }],
-    ["PUT", `/v1/tenants/${tenantId}/invoicing`, { expected_updated_at: 3, invoicing: { type: "outside" } }],
-    ["PUT", `/v1/tenants/${tenantId}/invoicing`, { expected_updated_at: 4, invoicing: { type: "none" } }],
+    ["POST", path, create],
+    ["GET", `${path}/${id}`, null],
+    ...changes.map((seller, i) => ["PUT", `${path}/${id}`, { expected_updated_at: i + 1, seller }]),
   ]);
+  assert.equal("seller" in admin().space, false);
+  assert.equal("invoicing" in admin().space, false);
 });
 
 test("invoice numbers are listed and numbers held after a restore are confirmed with the next number", async (context) => {

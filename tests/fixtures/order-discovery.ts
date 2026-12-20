@@ -35,7 +35,7 @@ export type OrderDiscoveryContracts = [
   Assert<Equal<OrderBookingItemRow["type"], "full" | "taken">>,
   Assert<Equal<Extract<OrderBookingItemRow, { type: "full" }>["live_invoice"], Invoice | null>>,
   Assert<Equal<Extract<OrderBookingItemRow, { type: "full" }>["booking_line_count"], number>>,
-  Assert<Equal<keyof OrderBookingItemTakenRow, "type" | "space_id" | "tenant_location_id" | "interval" | "total_interval" | "resources">>,
+  Assert<Equal<keyof OrderBookingItemTakenRow, "type" | "space_id" | "location_id" | "interval" | "resources">>,
   Assert<Equal<OrderBookingItemTakenRow["resources"], OrderBookingItemTakenResource[]>>,
   Assert<Equal<OrderBookingItemTakenResource, { booking_resource_id: string; interval: TimeRange; capacity_intervals: TimeRange[] }>>,
   Assert<Missing<OrderBookingItemTakenRow, "order_id" | "identity_id" | "contact" | "line" | "live_invoice">>,

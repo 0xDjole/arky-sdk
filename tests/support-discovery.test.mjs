@@ -513,7 +513,7 @@ test("a call read keeps a booking the caller confirmed via phone_link delivery a
     market_id: "0ae52eaa-570f-4e08-af6f-05422f8a3728",
     booking_offering_id: "6a2e4c8f-1b3d-4f5a-9c7e-2d4f6a8c0e1b",
     terms,
-    tenant_location_id: "3c5e7a9b-1d2f-4b6a-8c0e-4f6a8c0e2d1b",
+    location_id: "3c5e7a9b-1d2f-4b6a-8c0e-4f6a8c0e2d1b",
     interval,
     contact_name: { type: "name", first_name: "Ana", last_name: "Horvat" },
     record: { type: "none" },

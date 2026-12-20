@@ -79,8 +79,8 @@ function job(method = "delivery") {
     space_id: "tenant",
     type: { type: "order_delivery", order_id: "order", order_delivery_group_id: "group", timing: { type: "asap" }, lines: [productLine()] },
     method: method === "pickup"
-      ? { type: "pickup", tenant_location_id: "location" }
-      : { type: "delivery", destination: address, tenant_location_id: "location", source: { type: "otherwise" } },
+      ? { type: "pickup", location_id: "location" }
+      : { type: "delivery", destination: address, location_id: "location", source: { type: "otherwise" } },
     holds: [],
     contact: { email: null, name: null, phone: null, buyer: { type: "identity", identity_id: "user" } },
     status: "open",

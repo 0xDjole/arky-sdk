@@ -68,7 +68,7 @@ export type ReturnRequester =
 
 export type ReturnDestination =
   | { type: "undecided" }
-  | { type: "decided"; tenant_location_id: string };
+  | { type: "decided"; location_id: string };
 
 export type ReturnCancellation =
   | { type: "identity"; cancelled_at: EpochMilliseconds }
@@ -77,8 +77,8 @@ export type ReturnCancellation =
 export type ReturnStatus =
   | { type: "requested"; destination: ReturnDestination }
   | { type: "declined"; declined_at: EpochMilliseconds; reason: string }
-  | { type: "open"; tenant_location_id: string }
-  | { type: "closed"; closed_at: EpochMilliseconds; tenant_location_id: string }
+  | { type: "open"; location_id: string }
+  | { type: "closed"; closed_at: EpochMilliseconds; location_id: string }
   | { type: "cancelled"; cancellation: ReturnCancellation };
 
 export interface Return {
@@ -155,8 +155,8 @@ export interface RentalReturnUnitOption {
 
 export interface ReturnDestinationOptions {
   return_id: string;
-  suggested_tenant_location_id: string | null;
-  tenant_location_ids: string[];
+  suggested_location_id: string | null;
+  location_ids: string[];
 }
 
 export interface ReturnInspectionUnit {
@@ -183,7 +183,7 @@ export interface DisposeReturnItem extends ReceiveReturnItem {
 
 export type ReturnCommand =
   | { type: "approve"; destination: ReturnDestination; notify_user: boolean }
-  | { type: "decide"; tenant_location_id: string }
+  | { type: "decide"; location_id: string }
   | { type: "decline"; reason: string; notify_user: boolean }
   | { type: "cancel" }
   | { type: "receive"; items: ReceiveReturnItem[] }
@@ -222,7 +222,7 @@ export interface FindReturnsParams {
   space_id: string;
   order_id?: string;
   rental_id?: string;
-  destination_tenant_location_id?: string;
+  destination_location_id?: string;
   status?: ReturnStatus["type"];
   sort_field?: "created_at" | "updated_at";
   sort_direction?: SortDirection;

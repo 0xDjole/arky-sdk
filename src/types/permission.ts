@@ -12,7 +12,7 @@ import type {
   PermissionAccessFilter,
   PermissionStandardAccessFilter,
   PermissionStartConversationFilter,
-  PermissionTenantLocationFilter,
+  PermissionLocationFilter,
 } from "./permissionFilter";
 import type { PlanFeatures } from "./tenant";
 import type {
@@ -113,8 +113,8 @@ export type AccessRule =
   | { type: "tenant_features"; features: PlanFeatures }
   | { type: "orders"; action: PermissionAction }
   | { type: "payments"; action: PermissionAction }
-  | { type: "fulfillment"; action: PermissionAction; filters: PermissionTenantLocationFilter[] }
-  | { type: "inventory"; action: PermissionAction; filters: PermissionTenantLocationFilter[] }
+  | { type: "fulfillment"; action: PermissionAction; filters: PermissionLocationFilter[] }
+  | { type: "inventory"; action: PermissionAction; filters: PermissionLocationFilter[] }
   | { type: "marketing" }
   | { type: "analytics" }
   | { type: "company_admin" }
@@ -137,8 +137,12 @@ export type RecordCondition =
   | { type: "field_present"; record_id: string; key: string }
   | { type: "select_in"; record_id: string; key: string; option_keys: string[] }
   | { type: "boolean_equals"; record_id: string; key: string; value: boolean }
-  | { type: "number_range"; record_id: string; key: string; min?: number | null; max?: number | null }
-  | { type: "date_years"; record_id: string; key: string; min?: number | null; max?: number | null };
+  | { type: "number_at_least"; record_id: string; key: string; min: number }
+  | { type: "number_at_most"; record_id: string; key: string; max: number }
+  | { type: "number_between"; record_id: string; key: string; min: number; max: number }
+  | { type: "date_years_at_least"; record_id: string; key: string; min: number; timezone: string }
+  | { type: "date_years_at_most"; record_id: string; key: string; max: number; timezone: string }
+  | { type: "date_years_between"; record_id: string; key: string; min: number; max: number; timezone: string };
 
 export type AccessCondition =
   | { type: "phone" }

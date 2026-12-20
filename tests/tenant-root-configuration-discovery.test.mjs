@@ -1,3 +1,4 @@
+import { marketSeller } from "./helpers/arky-fixtures.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createArky } from "../dist/index.js";
@@ -19,7 +20,7 @@ test("market changes use the named tenant, an app-picked id and the version, wit
   let failure = null;
   const calls = recordFetch(context, () => failure ? errorResponse(failure, "MARKET.REFUSED", "failed") : { id: marketId });
   const api = tenant().market;
-  const create = { id: marketId, key: "europe", currency: "eur", tax_mode: "inclusive" };
+  const create = { id: marketId, key: "europe", currency: "eur", tax_mode: "inclusive", seller: marketSeller(), fields: [], countries: ["BA"] };
   const update = { expected_updated_at: 123, payment_option_ids: ["5b8c1e47-3d29-4a6f-9c15-7e0d2f4a8b31"] };
   for (const space_id of [TENANT_ID, OTHER_TENANT_ID]) {
     await api.create({ space_id, ...create });
@@ -53,7 +54,7 @@ test("market changes use the named tenant, an app-picked id and the version, wit
 });
 
 for (const [owner, path, index, params] of [
-  ["market", "markets", "markets", { key: "trade", currency: "eur", status: "active", sort_field: "updated_at", sort_direction: "asc", limit: 1, cursor: "previous" }],
+  ["market", "markets", "markets", { key: "trade", currency: "eur", sort_field: "updated_at", sort_direction: "asc", limit: 1, cursor: "previous" }],
   ["location", "locations", "locations", { key: "warehouse", status: "archived", sort_field: "updated_at", sort_direction: "asc", limit: 1, cursor: "previous" }],
   ["paymentOption", "payment-options", "payment_options", { key: "cards", type_name: "stripe", status: "disabled", sort_field: "updated_at", sort_direction: "asc", limit: 1, cursor: "previous" }],
 ]) {

@@ -20,13 +20,13 @@ const billingAddress = {
 const productMoney = {
   unit_price: 1000,
   discounts: [{ promotion_id: "promotion", amount: 100 }],
-  tax: { type: "own", tax_category_id: "standard", tax_rule_id: "rule", treatment: { type: "zero_rated", reason: "synthetic fixture" } },
+  tax: { type: "own", tax_category_id: "standard", treatment: { type: "zero_rated", reason: "synthetic fixture" } },
 };
 
 const bookingMoney = {
   unit_price: 2000,
   discounts: [],
-  tax: { type: "own", tax_category_id: "services", tax_rule_id: "rule", treatment: { type: "not_taxable", reason: "synthetic fixture" } },
+  tax: { type: "own", tax_category_id: "services", treatment: { type: "not_taxable", reason: "synthetic fixture" } },
 };
 
 export const retainedOrder = {
@@ -78,10 +78,9 @@ export const retainedOrder = {
       booking_offering_id: "offering",
       booking_service_id: "service",
       booking_resource_id: "resource",
-      tenant_location_id: "0d4f6a8c-2e1b-4c3d-9a5e-7f9b1d3c5e7a",
+      location_id: "0d4f6a8c-2e1b-4c3d-9a5e-7f9b1d3c5e7a",
       identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
       interval: { from: bookingFrom, to: bookingTo },
-      total_interval: { from: bookingFrom, to: bookingTo },
       capacity_intervals: [{ from: bookingFrom, to: bookingTo }],
       add_ons: [],
       capacity_units: 1,

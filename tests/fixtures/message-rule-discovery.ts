@@ -1,5 +1,5 @@
 import { createArky } from 'arky-sdk';
-import type { AlertEmailRecipient, AlertPhoneRecipient, CheckResendSetupParams, ConnectResendTenantProviderParams, CreateEmailAddressParams, CreateTenantMessageRuleParams, Days, Duration, EmailAddress, EmailAddressReadiness, EmailCapabilityReadiness, EmailContent, EmailPreview, EmailPreviewSummary, EmailReadinessReason, EpochMilliseconds, MessageRule, MessageRuleEmail, MessageRulePreview, MessageRuleRefusalCode, MessageRuleStarter, MessageRuleStatus, MessageRuleSwitch, MessageRuleType, MessageRuleTypeName, MessageRuleWording, MessageServices, OutgoingMessage, OutgoingMessageSummary, OutgoingMessageType, OutgoingPhoneLogin, OutgoingPhoneTried, PaginatedResponse, PhoneAttribution, PhoneChannel, PhoneContent, PhoneNotSentReason, ReplaceResendKeyParams, ResendDnsRecord, ResendDomain, ResendDomainStatus, ExhaustedMail, ResendSetup, ResendSetupProblem, TenantProvider, UpdateTenantMessageRuleParams } from 'arky-sdk';
+import type { AlertEmailRecipient, AlertPhoneRecipient, CheckResendSetupParams, ConnectResendProviderParams, CreateEmailAddressParams, CreateTenantMessageRuleParams, Days, Duration, EmailAddress, EmailAddressReadiness, EmailCapabilityReadiness, EmailContent, EmailPreview, EmailPreviewSummary, EmailReadinessReason, EpochMilliseconds, MessageRule, MessageRuleEmail, MessageRulePreview, MessageRuleRefusalCode, MessageRuleStarter, MessageRuleStatus, MessageRuleSwitch, MessageRuleType, MessageRuleTypeName, MessageRuleWording, MessageServices, OutgoingMessage, OutgoingMessageSummary, OutgoingMessageType, OutgoingPhoneLogin, OutgoingPhoneTried, PaginatedResponse, PhoneAttribution, PhoneChannel, PhoneContent, PhoneNotSentReason, ReplaceResendKeyParams, ResendDnsRecord, ResendDomain, ResendDomainStatus, ExhaustedMail, ResendSetup, ResendSetupProblem, Provider, UpdateTenantMessageRuleParams } from 'arky-sdk';
 type Assert<T extends true> = T;
 type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
@@ -15,18 +15,18 @@ const address_id = '4b6d8f0a-2e3a-4b7d-9f1c-3e5a7b9d1f2a';
 const content = { en: { subject: 'Welcome', preheader: null, html: '<p>Welcome {{code}}</p>', text: 'Welcome {{code}}' } };
 const email: MessageRuleEmail = { sender_provider_id: address_id, from_name: 'Shop', reply_to_provider_id: address_id, default_language: 'en', content };
 const phone: PhoneContent = { channels: [{ type: 'sms', text: 'See you at {{time}}' }] };
-const signIn: CreateTenantMessageRuleParams = { space_id, id: '3a5c7e9b-1d2f-4a6c-8e0b-2d4f6a8c0e1f', name: 'Sign-in code', type: { type: 'identity_code_email', email }, status: 'active' };
-const reminder: CreateTenantMessageRuleParams = { space_id, id: '9b1d3f5a-7c2e-4a8b-b0d2-6f8a0c2e4b6d', name: 'Reminder', type: { type: 'order_booking_item_reminder_phone', before: 86400, services: { type: 'all' }, content: { en: phone } }, status: 'paused' };
+const signIn: CreateTenantMessageRuleParams = { space_id, id: '3a5c7e9b-1d2f-4a6c-8e0b-2d4f6a8c0e1f', key: 'sign-in-code', type: { type: 'identity_code_email', email }, status: 'active' };
+const reminder: CreateTenantMessageRuleParams = { space_id, id: '9b1d3f5a-7c2e-4a8b-b0d2-6f8a0c2e4b6d', key: 'reminder', type: { type: 'order_booking_item_reminder_phone', before: 86400, services: { type: 'all' }, phone: { default_language: 'en', content: { en: phone } } }, status: 'paused' };
 const recipients: AlertEmailRecipient[] = [{ type: 'email', email: 'owner@example.test', language: 'en' }, { type: 'access', access_id: '5b7e2c94-1d38-4f60-a9e5-3c8d0f2b6a17', language: 'bs' }];
 const alert: MessageRuleType = { type: 'order_confirmed_alert_email', recipients, email };
-const networkCode: CreateTenantMessageRuleParams = { space_id: network_tenant_id, id: '1c3e5a7b-9d2f-4b6c-8e0a-2c4e6a8b0d1f', name: 'Network code', type: { type: 'identity_code_phone', content: { en: phone } }, status: 'active' };
+const networkCode: CreateTenantMessageRuleParams = { space_id: network_tenant_id, id: '1c3e5a7b-9d2f-4b6c-8e0a-2c4e6a8b0d1f', key: 'network-code', type: { type: 'identity_code_phone', phone: { default_language: 'en', content: { en: phone } } }, status: 'active' };
 const client = createArky({ apiUrl: 'https://rules.test' });
 const tested: Promise<OutgoingMessage> = client.notification.messageRule.test({ space_id, message_rule_id: signIn.id, id: '8e0a2c4e-6b7d-4f9a-b1c3-5d7f9b1d3f5a', language: 'en', wording: 'main' });
 const previewed: Promise<MessageRulePreview> = client.notification.messageRule.preview({ space_id, id: signIn.id, language: 'en', wording: 'main' });
 const starters: Promise<MessageRuleStarter[]> = client.notification.messageRule.findStarters({ space_id });
 const rules: Promise<PaginatedResponse<MessageRule>> = client.notification.messageRule.find({ space_id, index: 'message-rules' });
 const networkRules: Promise<PaginatedResponse<MessageRule>> = client.notification.messageRule.find({ space_id: network_tenant_id, index: 'message-rules' });
-const connection: ConnectResendTenantProviderParams = { space_id, id: '6d8f0a2c-4e5b-4d9f-b1e3-5a7c9e1b3d4f', api_key: 're_key', webhook_secret: 'whsec_secret' };
+const connection: ConnectResendProviderParams = { space_id, id: '6d8f0a2c-4e5b-4d9f-b1e3-5a7c9e1b3d4f', api_key: 're_key', webhook_secret: 'whsec_secret' };
 const setup: Promise<ResendSetup> = client.space.provider.checkResendSetup({ space_id, id: connection.id });
 const receiptResends: Promise<PaginatedResponse<OutgoingMessageSummary>> = client.notification.outgoingMessage.find({ space_id, index: 'outgoing-messages', type: 'order_created_resend_email', order_id: '4a2c7c0d-4389-4aae-b3d7-02ff834a024d' });
 const address: CreateEmailAddressParams = { space_id, id: address_id, email: 'orders@example.test', provider_id: connection.id };
@@ -42,29 +42,33 @@ export type MessageRuleContracts = [
   Assert<Equal<Extract<PhoneNotSentReason, { type: 'render_failed' | 'recipient_unavailable' | 'message_budget_reached' }>, { type: 'render_failed' } | { type: 'recipient_unavailable' } | { type: 'message_budget_reached' }>>,
   Assert<Equal<Extract<MessageRuleRefusalCode, 'MESSAGE_RULE.MISSING' | 'MESSAGE_RULE.REMINDER_MISSING'>, 'MESSAGE_RULE.MISSING' | 'MESSAGE_RULE.REMINDER_MISSING'>>,
   Assert<Equal<Extract<MessageRuleRefusalCode, 'MESSAGE_RULE.STILL_HELD'>, never>>,
-  Assert<Equal<keyof MessageRule, 'id' | 'space_id' | 'name' | 'type' | 'status' | 'created_at' | 'updated_at'>>,
-  Assert<Equal<MessageRule['type'], MessageRuleType>>,
+  Assert<Equal<keyof MessageRule, 'id' | 'space_id' | 'key' | 'type' | 'status' | 'created_at' | 'updated_at'>>,
+  Assert<Equal<MessageRule['type']['type'], MessageRuleTypeName>>,
   Assert<Equal<MessageRuleType['type'], MessageRuleTypeName>>,
   Assert<Equal<MessageRuleStatus, { type: 'active'; since: EpochMilliseconds } | { type: 'paused' }>>,
   Assert<Equal<MessageRuleSwitch, 'active' | 'paused'>>,
   Assert<Equal<CreateTenantMessageRuleParams['type'], MessageRuleType>>,
   Assert<Equal<UpdateTenantMessageRuleParams['type'], MessageRuleType>>,
-  Assert<Equal<keyof UpdateTenantMessageRuleParams, 'space_id' | 'id' | 'expected_updated_at' | 'name' | 'type' | 'status'>>,
+  Assert<Equal<keyof UpdateTenantMessageRuleParams, 'space_id' | 'id' | 'expected_updated_at' | 'key' | 'type' | 'status'>>,
   Assert<Equal<Extract<MessageRuleType['type'], NetworkRuleName>, never>>,
   Assert<Equal<keyof MessageRuleEmail, 'sender_provider_id' | 'from_name' | 'reply_to_provider_id' | 'default_language' | 'content'>>,
   Assert<Equal<MessageRuleEmail['content'], Record<string, EmailContent>>>,
   Assert<Equal<Extract<MessageRuleType, { type: 'identity_code_email' }>, { type: 'identity_code_email'; email: MessageRuleEmail }>>,
-  Assert<Equal<Extract<MessageRuleType, { type: 'identity_code_phone' }>, { type: 'identity_code_phone'; content: Record<string, PhoneContent> }>>,
+  Assert<Equal<Extract<MessageRuleType, { type: 'identity_code_phone' }>, { type: 'identity_code_phone'; phone: { default_language: string; content: Record<string, PhoneContent> } }>>,
   Assert<Equal<PhoneContent, { channels: PhoneChannel[] }>>,
   Assert<Equal<PhoneChannel, { type: 'viber'; name: string; values: Record<string, string> } | { type: 'whats_app'; name: string; values: Record<string, string> } | { type: 'sms'; text: string }>>,
   Assert<Equal<AlertEmailRecipient, { type: 'access'; access_id: string; language: string } | { type: 'email'; email: string; language: string }>>,
   Assert<Equal<AlertPhoneRecipient, { type: 'access'; access_id: string; language: string } | { type: 'assigned_identity' }>>,
   Assert<Equal<Extract<MessageRuleType, { type: 'order_confirmed_alert_email' }>, { type: 'order_confirmed_alert_email'; recipients: AlertEmailRecipient[]; email: MessageRuleEmail }>>,
-  Assert<Equal<Extract<MessageRuleType, { type: 'order_booking_item_reminder_phone' }>, { type: 'order_booking_item_reminder_phone'; before: Duration; services: MessageServices; content: Record<string, PhoneContent> }>>,
+  Assert<Equal<Extract<MessageRuleType, { type: 'order_booking_item_reminder_phone' }>, { type: 'order_booking_item_reminder_phone'; before: Duration; services: MessageServices; phone: { default_language: string; content: Record<string, PhoneContent> } }>>,
   Assert<Equal<Extract<MessageRuleType, { type: 'cart_confirmation_requested_email' }>, { type: 'cart_confirmation_requested_email'; code: MessageRuleEmail; link: MessageRuleEmail }>>,
-  Assert<Equal<Extract<MessageRuleType, { type: 'cart_confirmation_requested_phone' }>, { type: 'cart_confirmation_requested_phone'; code: Record<string, PhoneContent>; link: Record<string, PhoneContent> }>>,
+  Assert<Equal<Extract<MessageRuleType, { type: 'cart_confirmation_requested_phone' }>, { type: 'cart_confirmation_requested_phone'; code: { default_language: string; content: Record<string, PhoneContent> }; link: { default_language: string; content: Record<string, PhoneContent> } }>>,
   Assert<Equal<Extract<MessageRuleType, { type: 'offer_reminder_email' }>['after'], Days>>,
   Assert<Equal<Extract<MessageRuleType, { type: 'daily_overview_alert_email' }>['at'], Duration>>,
+  Assert<Equal<Extract<MessageRuleType, { type: 'daily_overview_alert_email' }>['timezone'], string>>,
+  Assert<Missing<Extract<MessageRuleType, { type: 'record_updated_email' }>, 'watched_field_id'>>,
+  Assert<Equal<Extract<MessageRuleType, { type: 'record_field_updated_email' }>['watched_field_id'], string>>,
+  Assert<Equal<Extract<MessageRuleType, { type: 'record_shared_email' | 'record_shared_push' | 'record_shared_phone' }>, never>>,
   Assert<Equal<keyof Extract<MessageRuleType, { type: 'webhook' }>, 'type' | 'events' | 'url' | 'headers' | 'secret'>>,
   Assert<Equal<MessageServices, { type: 'all' } | { type: 'ids'; booking_service_ids: string[] }>>,
   Assert<Equal<MessageRuleWording, 'main' | 'code' | 'link'>>,
@@ -84,19 +88,19 @@ export type MessageRuleContracts = [
   Assert<Equal<OutgoingPhoneLogin, { type: 'viber'; provider_id: string; attribution: PhoneAttribution } | { type: 'whats_app'; provider_id: string; attribution: PhoneAttribution } | { type: 'sms'; provider_id: string; attribution: PhoneAttribution }>>,
   Assert<Equal<PhoneAttribution, { type: 'own' } | { type: 'parent'; standard_tenant_id: string }>>,
   Assert<Equal<keyof OutgoingPhoneTried, 'login' | 'code' | 'at'>>,
-  Assert<Equal<keyof TenantProvider, 'id' | 'space_id' | 'type' | 'status' | 'created_at' | 'updated_at'>>,
+  Assert<Equal<keyof Provider, 'id' | 'space_id' | 'type' | 'status' | 'created_at' | 'updated_at'>>,
   Assert<Equal<ResendDomainStatus, 'not_started' | 'pending' | 'verified' | 'partially_verified' | 'partially_failed' | 'failed' | 'temporary_failure' | 'unknown'>>,
   Assert<Equal<ResendDomain['status'], ResendDomainStatus>>,
   Assert<Equal<ResendDomain['records'], ResendDnsRecord[]>>,
   Assert<Equal<keyof ResendDnsRecord, 'record' | 'status' | 'type' | 'name' | 'value' | 'priority'>>,
   Assert<Equal<ReplaceResendKeyParams, { space_id: string; id: string; expected_updated_at: EpochMilliseconds; api_key: string; webhook_secret: string }>>,
-  Assert<Equal<ConnectResendTenantProviderParams, { space_id: string; id: string; api_key: string; webhook_secret: string }>>,
+  Assert<Equal<ConnectResendProviderParams, { space_id: string; id: string; api_key: string; webhook_secret: string }>>,
   Assert<Equal<Parameters<typeof client.space.provider.checkResendSetup>[0], CheckResendSetupParams>>,
   Assert<Equal<CheckResendSetupParams, { space_id: string; id: string }>>,
   Assert<Equal<Awaited<ReturnType<typeof client.space.provider.checkResendSetup>>, ResendSetup>>,
   Assert<Equal<ResendSetup, { webhook_address: string; events: string[]; webhook_id: string | null; problems: ResendSetupProblem[] }>>,
   Assert<Equal<ResendSetupProblem['type'], 'webhook_missing' | 'webhook_duplicated' | 'webhook_secret_mismatch' | 'webhook_disabled' | 'webhook_events_missing'>>,
-  Assert<Equal<Awaited<ReturnType<typeof client.space.provider.find>>, PaginatedResponse<TenantProvider>>>,
+  Assert<Equal<Awaited<ReturnType<typeof client.space.provider.find>>, PaginatedResponse<Provider>>>,
   Assert<Equal<keyof EmailAddress, 'id' | 'space_id' | 'provider_id' | 'email' | 'delegated'>>,
   Assert<Equal<EmailAddress['provider_id'], string>>,
   Assert<Equal<CreateEmailAddressParams['provider_id'], string>>,

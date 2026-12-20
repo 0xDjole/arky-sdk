@@ -76,7 +76,7 @@ export type FiscalDeviceReadiness =
 export interface FiscalDevice {
   id: string;
   space_id: string;
-  tenant_location_id: string;
+  location_id: string;
   key: string;
   type: FiscalDeviceType;
   status: FiscalDeviceStatus;
@@ -99,7 +99,7 @@ export type CreateFiscalDeviceType =
 
 export interface FindFiscalDevicesParams {
   space_id: string;
-  tenant_location_id?: string;
+  location_id?: string;
   type?: FiscalDeviceTypeName;
   status?: FiscalDeviceStatus;
   limit?: number;
@@ -114,7 +114,7 @@ export interface GetFiscalDeviceParams {
 export interface CreateFiscalDeviceParams {
   space_id: string;
   id: string;
-  tenant_location_id: string;
+  location_id: string;
   key: string;
   type: CreateFiscalDeviceType;
 }
@@ -201,7 +201,7 @@ export interface FiscalDeviceHeartbeat {
 export interface FiscalDeviceFindParams {
   space_id: string;
   index: string;
-  tenant_location_id?: string;
+  location_id?: string;
   type?: FiscalDeviceTypeName;
   status?: FiscalDeviceStatus;
   limit?: number;

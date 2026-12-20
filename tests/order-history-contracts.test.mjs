@@ -215,7 +215,7 @@ test("an order read keeps each booking line's branch, add-ons, changes and the v
   const mark = { at: 1_800_000_100_000 };
   const addOn = {
     from: 0,
-    booking_id: "4a6c8e0b-2d4f-4b6a-8c0e-2a4c6e8a0b2d",
+    line_item_id: "4a6c8e0b-2d4f-4b6a-8c0e-2a4c6e8a0b2d",
     booking_offering_id: ids.otherLine,
     booking_service_id: "5b7d9f1c-3e5a-4c7b-9d1f-3b5d7f9b1c3e",
     booking_resource_id: "6c8e0a2d-4f6b-4d8c-8e2a-4c6e8a0c2d4f",
@@ -228,7 +228,7 @@ test("an order read keeps each booking line's branch, add-ons, changes and the v
     add_ons: [],
     status: { type: "taken_off", at: 1_800_000_300_000 },
   };
-  const change = { type: { type: "add_on_added", booking_id: addOn.booking_id }, at: 1_800_000_050_000 };
+  const change = { type: { type: "add_on_added", line_item_id: addOn.line_item_id }, at: 1_800_000_050_000 };
   const visit = {
     ...orderBookingItems(retained)[0],
     add_ons: [addOn],
@@ -240,8 +240,7 @@ test("an order read keeps each booking line's branch, add-ons, changes and the v
   const order = await client().commerce.order.get({ space_id: tenantId, id: retained.id });
   const [first] = orderBookingItems(order);
   assert.equal("booking_type" in first, false);
-  assert.equal(first.tenant_location_id, visit.tenant_location_id);
-  assert.deepEqual(first.total_interval, visit.total_interval);
+  assert.equal(first.location_id, visit.location_id);
   assert.deepEqual(first.add_ons, [addOn]);
   assert.deepEqual(first.changes, [change]);
   assert.deepEqual(first.status.attendance, { type: "attended", arrived: { type: "marked", ...mark }, started: { type: "none" }, finished: { ...mark, at: 1_800_000_200_000 } });

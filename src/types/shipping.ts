@@ -13,7 +13,7 @@ export interface ShippingProfile {
 
 export type ShippingMethodType =
   | { type: "delivery" }
-  | { type: "pickup"; tenant_location_id: string };
+  | { type: "pickup"; location_id: string };
 
 export type ShippingRateCondition =
   | { type: "sales_channel"; sales_channel_ids: string[] }
@@ -39,7 +39,17 @@ export type ShippingRatePricing =
 
 export type DeliveryEstimate = { type: "none" } | { type: "business_days"; min: BusinessDays; max: BusinessDays };
 
+export type LocationPick = { type: "in_list_order" } | { type: "most_stock" };
+
+export type RoutingSplit = { type: "never" } | { type: "when_needed" };
+
+export type ShippingFulfillment =
+  | { type: "pickup"; location_id: string }
+  | { type: "manual_delivery"; location_ids: string[] }
+  | { type: "automatic_delivery"; location_ids: string[]; pick: LocationPick; split: RoutingSplit };
+
 export interface ShippingRate {
+  fulfillment: ShippingFulfillment;
   id: string;
   zone_id: string;
   shipping_profile_id: string;
@@ -105,7 +115,7 @@ export interface FindShippingMethodsParams {
   key?: string;
   status?: ShippingMethodStatus["type"];
   type?: ShippingMethodType["type"];
-  tenant_location_id?: string;
+  location_id?: string;
   sort_field?: "created_at" | "updated_at";
   sort_direction?: SortDirection;
   limit?: number;

@@ -6,7 +6,7 @@ export type OrderReductionSource =
   | { type: "cancellation" }
   | { type: "return"; return_id: string }
   | { type: "merchant"; reason: string }
-  | { type: "booking_removed"; booking_id: string }
+  | { type: "booking_add_on_removed"; line_item_id: string }
   | { type: "arky" };
 
 export type ReductionTarget =

@@ -93,8 +93,22 @@ function decodeBody(body, headers) {
   return JSON.parse(String(body));
 }
 
+export function marketSeller(overrides = {}) {
+  return {
+    name: "Test Company",
+    address: {
+      name: null, company: "Test Company", street1: "1 Contract Way", street2: null,
+      city: "Sarajevo", state: null, postal_code: "71000", country: "BA", phone: null, email: null,
+    },
+    timezone: "Europe/Sarajevo",
+    tax: { type: "none" },
+    invoicing: { type: "outside" },
+    ...overrides,
+  };
+}
+
 export function marketRecord(key = "hrv", overrides = {}) {
-  return { id: ids.market, key, currency: "eur", tax_mode: "inclusive", payment_option_ids: [ids.paymentOption], ...overrides };
+  return { id: ids.market, key, seller: { type: "none" }, fields: [], countries: [], currency: "eur", tax_mode: "inclusive", payment_option_ids: [ids.paymentOption], ...overrides };
 }
 
 export function recordFetch(context, respond, { answerMarkets = true } = {}) {

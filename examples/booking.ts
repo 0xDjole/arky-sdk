@@ -18,7 +18,7 @@ const { items: branches } = await arky.space.location.find({
 const [service] = items;
 const [branch] = branches;
 if (service?.item.type === "booking_service" && branch) {
-  await calendar.select({ booking_service_id: service.item.booking_service_id, tenant_location_id: branch.id });
+  await calendar.select({ booking_service_id: service.item.booking_service_id, location_id: branch.id });
   const day = calendar.state.get().days.find((cell) => cell.available);
   if (!day) await calendar.nextMonth();
   calendar.selectFirstAvailableDate();

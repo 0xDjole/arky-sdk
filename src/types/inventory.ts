@@ -43,7 +43,7 @@ export interface InventoryLevel {
   id: string;
   space_id: string;
   inventory_item_id: string;
-  tenant_location_id: string;
+  location_id: string;
   on_hand: number;
   reserved: number;
   unavailable: number;
@@ -72,15 +72,15 @@ export type InventoryMovementReason =
   | { type: "return_restock"; return_id: string }
   | { type: "set_aside"; note: string }
   | { type: "made_available"; note: string }
-  | { type: "moved_out"; to_tenant_location_id: string }
-  | { type: "moved_in"; from_tenant_location_id: string };
+  | { type: "moved_out"; to_location_id: string }
+  | { type: "moved_in"; from_location_id: string };
 
 export interface InventoryMovement {
   id: string;
   space_id: string;
   inventory_item_id: string;
   tracking: InventoryMovementTracking;
-  tenant_location_id: string;
+  location_id: string;
   delta: number;
   after: number;
   reason: InventoryMovementReason;
@@ -100,16 +100,16 @@ export interface InventoryUnitAllocation {
 }
 
 export type InventoryUnitStatus =
-  | { type: "available"; tenant_location_id: string }
-  | { type: "set_aside"; tenant_location_id: string }
-  | { type: "allocated"; tenant_location_id: string; allocation: InventoryUnitAllocation }
+  | { type: "available"; location_id: string }
+  | { type: "set_aside"; location_id: string }
+  | { type: "allocated"; location_id: string; allocation: InventoryUnitAllocation }
   | { type: "issued"; fulfillment_id: string }
   | { type: "rented"; rental_id: string; fulfillment_id: string }
   | { type: "returning"; rental_id: string; fulfillment_id: string; return_id: string }
-  | { type: "inspection"; tenant_location_id: string; return_id: string; received_at: EpochMilliseconds }
+  | { type: "inspection"; location_id: string; return_id: string; received_at: EpochMilliseconds }
   | {
       type: "written_off_at_warehouse";
-      tenant_location_id: string;
+      location_id: string;
       reason: string;
       written_off_at: EpochMilliseconds;
     }
@@ -123,7 +123,7 @@ export type InventoryUnitStatus =
   | {
       type: "written_off_at_return";
       return_id: string;
-      tenant_location_id: string;
+      location_id: string;
       reason: string;
       written_off_at: EpochMilliseconds;
     };
@@ -214,7 +214,7 @@ export interface CreateInventoryLevelParams {
   space_id: string;
   id: string;
   inventory_item_id: string;
-  tenant_location_id: string;
+  location_id: string;
 }
 
 export interface GetInventoryLevelParams {
@@ -231,7 +231,7 @@ export interface RemoveInventoryLevelParams {
 export interface FindInventoryLevelsParams {
   space_id: string;
   inventory_item_ids?: string[];
-  tenant_location_id?: string;
+  location_id?: string;
   sort_field?: "created_at" | "updated_at";
   sort_direction?: SortDirection;
   limit?: number;
@@ -255,12 +255,12 @@ export interface MoveInventoryParams {
   space_id: string;
   id: string;
   action_id: string;
-  to_tenant_location_id: string;
+  to_location_id: string;
   quantity: number;
 }
 
 export type IncomingStock =
-  | { type: "counted"; from_tenant_location_id: string; quantity: number }
+  | { type: "counted"; from_location_id: string; quantity: number }
   | { type: "unit"; asset_tag: string };
 
 export interface ReceiveStockMoveParams {
@@ -273,7 +273,7 @@ export interface ReceiveStockMoveParams {
 export interface RecordInventoryMovementParams {
   space_id: string;
   inventory_item_id: string;
-  tenant_location_id: string;
+  location_id: string;
   action_id: string;
   expected_level_id: string;
   delta: number;
@@ -289,7 +289,7 @@ export interface GetInventoryMovementParams {
 export interface FindInventoryMovementsParams {
   space_id: string;
   inventory_item_id?: string;
-  tenant_location_id?: string;
+  location_id?: string;
   inventory_unit_id?: string;
   action_id?: string;
   sort_field?: "created_at";
@@ -311,7 +311,7 @@ export interface FindInventoryUnitsBySearchParams {
   space_id: string;
   ids?: never;
   inventory_item_id?: string;
-  tenant_location_id?: string;
+  location_id?: string;
   rental_id?: string;
   asset_tag?: string;
   status?: "available" | "set_aside" | "allocated" | "issued" | "rented" | "returning" | "inspection" | "written_off";
@@ -325,7 +325,7 @@ export interface FindInventoryUnitsByIdsParams {
   space_id: string;
   ids: string[];
   inventory_item_id?: never;
-  tenant_location_id?: never;
+  location_id?: never;
   rental_id?: never;
   asset_tag?: never;
   status?: never;
@@ -345,7 +345,7 @@ export interface ReceiveInventoryUnitParams {
   space_id: string;
   id: string;
   inventory_item_id: string;
-  tenant_location_id: string;
+  location_id: string;
   asset_tag: string;
   manufacturer_serial: string | null;
   expected_level_id: string;
@@ -371,7 +371,7 @@ export interface ChangeInventoryUnitSetAsideParams extends GetInventoryUnitParam
 export interface MoveInventoryUnitParams extends GetInventoryUnitParams {
   expected_updated_at: EpochMilliseconds;
   action_id: string;
-  to_tenant_location_id: string;
+  to_location_id: string;
 }
 
 export interface WriteOffInventoryUnitParams extends GetInventoryUnitParams {

@@ -105,7 +105,7 @@ export type SubscriptionContracts = [
   Assert<Equal<Awaited<ReturnType<SubApi["getTerms"]>>, SubscriptionTermsDetail>>,
   Assert<Equal<keyof SubscriptionTermsDetail, "terms_id" | "offering_id" | "terms" | "access_offering" | "access">>,
   Assert<Equal<keyof SubscriptionTermsAccessOffering, "id" | "key" | "fields">>,
-  Assert<Equal<keyof SubscriptionTermsAccess, "id" | "key" | "fields">>,
+  Assert<Equal<keyof SubscriptionTermsAccess, "id" | "key">>,
   Assert<Equal<AccessGrantHistory["access_offering"], SubscriptionTermsAccessOffering>>,
   Assert<Equal<AccessGrantHistory["access"], SubscriptionTermsAccess>>,
   Assert<Equal<Parameters<SubApi["transferMinimum"]>[0], TransferSubscriptionMinimumParams>>,

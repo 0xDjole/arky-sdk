@@ -109,35 +109,31 @@ export type SuppressionTypeName =
   | "phone_block"
   | "phone_opt_out";
 
-export type UnsubscribeCause =
-  | { type: "client"; session_id: string }
-  | { type: "unsubscribe_link"; broadcast_id: string }
-  | { type: "tenant"; note: string };
-
-export type UnsubscribeRelease =
-  | { type: "client"; session_id: string }
-  | { type: "tenant"; note: string };
-
-export type UnsubscribeStatus =
-  | { type: "active"; cause: UnsubscribeCause; at: EpochMilliseconds }
-  | { type: "released"; release: UnsubscribeRelease; at: EpochMilliseconds };
-
-export type ManualSuppressionStatus =
-  | { type: "active"; note: string; at: EpochMilliseconds }
-  | { type: "released"; note: string; at: EpochMilliseconds };
-
-export type RecordedSuppressionStatus =
-  | { type: "active"; at: EpochMilliseconds }
-  | { type: "released"; note: string; at: EpochMilliseconds };
+export type PhoneSuppressionSource =
+  | { type: "manual" }
+  | {
+      type: "incoming";
+      evidence: { key: string; owner_space_id: string; provider_id: string; route_hash: string; immutable_hash: string };
+    };
 
 export type SuppressionType =
-  | { type: "email_unsubscribe"; email: string; status: UnsubscribeStatus }
-  | { type: "email_block"; email: string; status: ManualSuppressionStatus }
-  | { type: "email_hard_bounce"; email: string; status: RecordedSuppressionStatus }
-  | { type: "email_complaint"; email: string; status: RecordedSuppressionStatus }
-  | { type: "phone_unsubscribe"; number: string; status: RecordedSuppressionStatus }
-  | { type: "phone_block"; number: string; status: ManualSuppressionStatus }
-  | { type: "phone_opt_out"; number: string; status: RecordedSuppressionStatus };
+  | { type: "email_unsubscribe_client"; email: string; session_id: string }
+  | { type: "email_unsubscribe_link"; email: string; broadcast_id: string }
+  | { type: "email_unsubscribe_tenant"; email: string; note: string }
+  | { type: "email_unsubscribe_released_client"; email: string; session_id: string }
+  | { type: "email_unsubscribe_released_tenant"; email: string; note: string }
+  | { type: "email_block"; email: string; note: string }
+  | { type: "email_block_released"; email: string; note: string }
+  | { type: "email_hard_bounce"; email: string }
+  | { type: "email_hard_bounce_released"; email: string; note: string }
+  | { type: "email_complaint"; email: string }
+  | { type: "email_complaint_released"; email: string; note: string }
+  | { type: "phone_block"; number: string; note: string }
+  | { type: "phone_block_released"; number: string; note: string }
+  | { type: "phone_unsubscribe"; number: string; source: PhoneSuppressionSource }
+  | { type: "phone_unsubscribe_released"; number: string; source: PhoneSuppressionSource; note: string }
+  | { type: "phone_opt_out"; number: string; source: PhoneSuppressionSource }
+  | { type: "phone_opt_out_released"; number: string; source: PhoneSuppressionSource; note: string };
 
 export type SuppressionStatusName = "active" | "released";
 
@@ -233,7 +229,6 @@ export interface IdentityBooking {
   tenant_status: StandardTenantStatus;
   order_id: string;
   order_booking_line_item_id: string;
-  total_interval: TimeRange;
   interval: TimeRange;
   status: OrderBookingLineStatus;
 }

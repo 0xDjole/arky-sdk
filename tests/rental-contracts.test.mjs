@@ -51,7 +51,7 @@ test("rental commands send the loaded version and the typed command, and a repla
       fulfillment_job_id: jobId,
       fulfillment_job_line_id: jobLineId,
       replacement: { predecessor_inventory_unit_id: "unit", predecessor_fulfillment_job_line_id: "delivered-line", predecessor_fulfillment_unit_index: 0, overlap_authorized: false },
-      tenant_location_id: "location",
+      location_id: "location",
       method: { type: "delivery", destination: { name: null, company: null, street1: "Hauptstrasse 1", street2: null, city: "Berlin", state: null, postal_code: "10115", country: "DE", phone: null, email: null } },
     },
     { type: "end", reason: "User ended the agreement", return_due: { type: "never" } },

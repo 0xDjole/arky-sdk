@@ -476,7 +476,7 @@ test("a phone app with neither Web Locks nor a document books on its cart and ch
   const booking = {
     id: ids.otherLine,
     booking_offering_id: ids.product,
-    tenant_location_id: ids.companyLocation,
+    location_id: ids.companyLocation,
     resource: { type: "any" },
     requested_interval: { from: 1_800_000_000_000, to: 1_800_003_600_000 },
     add_ons: [],

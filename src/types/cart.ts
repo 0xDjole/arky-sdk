@@ -40,7 +40,7 @@ import type {
   DeliveryMoney,
   LineDiscount,
   LineMoney,
-  OrderBookingLineAddOnPrice,
+  BookingAddOnPrice,
   OrderContact,
   OrderDeliveryDestination,
   OrderDeliveryTiming,
@@ -100,7 +100,7 @@ export interface CartBookingLineAddOn {
 export interface CartBookingLineItem {
   id: string;
   booking_offering_id: string;
-  tenant_location_id: string;
+  location_id: string;
   resource: CartBookingLineResource;
   requested_interval: TimeRange;
   add_ons: CartBookingLineAddOn[];
@@ -113,13 +113,13 @@ export interface CartBookingLineItem {
 
 export type CartDeliveryDestination =
   | { type: "delivery"; address: PostalAddress }
-  | { type: "pickup"; tenant_location_id: string };
+  | { type: "pickup"; location_id: string };
 
 export type CartShipping = { type: "unselected" } | { type: "selected"; shipping_rate_id: string };
 
 export interface CartSubscriptionDelivery {
   id: string;
-  grant_item_ids: string[];
+  access_rule_ids: string[];
   destination: CartDeliveryDestination;
   shipping: CartShipping;
 }
@@ -145,7 +145,7 @@ export type CartLineItem =
 
 export type CartPhysicalLineRef =
   | { type: "product"; line_item_id: string }
-  | { type: "subscription_entitlement"; line_item_id: string; grant_item_id: string };
+  | { type: "subscription_entitlement"; line_item_id: string; access_rule_id: string };
 
 export interface CartDeliveryGroupItem {
   line_item: CartPhysicalLineRef;
@@ -323,7 +323,7 @@ export interface CartBookingLineAddOnInput {
 export interface CartBookingLineItemInput {
   id: string;
   booking_offering_id: string;
-  tenant_location_id: string;
+  location_id: string;
   resource: CartBookingLineResource;
   requested_interval: TimeRange;
   add_ons: CartBookingLineAddOnInput[];
@@ -360,7 +360,7 @@ export interface CartSubscriptionDeliveries {
 
 export interface SubscriptionDeliveryChoice {
   id: string;
-  grant_item_ids: string[];
+  access_rule_ids: string[];
   destination: CartDeliveryDestination;
 }
 
@@ -453,7 +453,6 @@ export interface QuoteBookingPlan {
   resource_key: string;
   timezone: string;
   interval: TimeRange;
-  total_interval: TimeRange;
   capacity_intervals: TimeRange[];
   add_ons: QuoteBookingPlanAddOn[];
 }
@@ -464,12 +463,14 @@ export type QuoteBookingAvailability =
   | { type: "unavailable"; code: string };
 
 export interface QuoteBookingAddOn {
+  document_item: DocumentItem;
+  money: QuoteMoney;
   from: Duration;
   booking_service_id: string;
   booking_offering_id: string;
   resource: CartBookingLineAddOnResource;
   record_id: string | null;
-  price: OrderBookingLineAddOnPrice;
+  price: BookingAddOnPrice;
   add_ons: QuoteBookingAddOn[];
 }
 
@@ -477,7 +478,7 @@ export interface QuoteBookingLine {
   line_item_id: string;
   booking_offering_id: string;
   booking_service_id: string;
-  tenant_location_id: string;
+  location_id: string;
   resource: CartBookingLineResource;
   requested_interval: TimeRange;
   add_ons: QuoteBookingAddOn[];
@@ -495,7 +496,7 @@ export interface QuoteBookingLine {
 export type QuoteSubscriptionEntitlementLine =
   | {
       type: "get_product";
-      grant_item_id: string;
+      access_rule_id: string;
       product_id: string;
       variant_id: string;
       quantity: number;
@@ -506,7 +507,7 @@ export type QuoteSubscriptionEntitlementLine =
     }
   | {
       type: "rent_product";
-      grant_item_id: string;
+      access_rule_id: string;
       product_id: string;
       product: ProductReference;
       variant_id: string;
@@ -517,7 +518,7 @@ export type QuoteSubscriptionEntitlementLine =
     };
 
 export interface QuoteRentalChangeItem {
-  grant_item_id: string;
+  access_rule_id: string;
   rental_id: string | null;
   kept_quantity: number;
   shipped_quantity: number;
@@ -563,7 +564,7 @@ export interface QuoteDeliveryItem {
 
 export interface QuoteDeliveryRental {
   cart_line_item_id: string;
-  grant_item_id: string;
+  access_rule_id: string;
 }
 
 export interface QuoteShippingOffer {
@@ -605,7 +606,7 @@ export type QuoteBlocker =
   | { type: "booking_session"; line_item_id: string; code: string }
   | { type: "tax_unavailable"; line_item_id: string; code: string }
   | { type: "delivery_unavailable"; delivery_group_id: string; code: string }
-  | { type: "subscription_delivery_required"; line_item_id: string; grant_item_id: string }
+  | { type: "subscription_delivery_required"; line_item_id: string; access_rule_id: string }
   | { type: "subscription_shipping_required"; line_item_id: string; delivery_id: string }
   | { type: "subscription_delivery_fee_varies"; line_item_id: string; delivery_id: string }
   | { type: "subscription_minimum_conflict"; line_item_id: string }
@@ -633,11 +634,11 @@ export type QuoteBlocker =
       code: string;
     }
   | { type: "place_of_sale_required" }
-  | { type: "place_of_sale_not_active"; tenant_location_id: string }
+  | { type: "place_of_sale_not_active"; location_id: string }
   | { type: "place_of_sale_jurisdiction"; line_item_id: string }
   | { type: "delivery_place_of_sale_jurisdiction"; delivery_group_id: string }
   | { type: "document_unavailable"; line_item_id: string; code: string }
-  | { type: "subscription_document_unavailable"; line_item_id: string; grant_item_id: string; code: string }
+  | { type: "subscription_document_unavailable"; line_item_id: string; access_rule_id: string; code: string }
   | { type: "delivery_document_unavailable"; delivery_group_id: string; code: string }
   | { type: "documents_unavailable"; code: string }
   | { type: "fiscal_buyer_tax_id_required" }

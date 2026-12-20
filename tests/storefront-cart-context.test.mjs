@@ -61,7 +61,7 @@ test("the tenant saves delivery groups exactly as given, with the loaded cart's 
   const group = {
     id: "8b79e7c7-7e98-4962-a245-7836a7774054",
     items: [{ line_item: { type: "product", line_item_id: ids.line }, quantity: 1 }],
-    destination: { type: "pickup", tenant_location_id: "location-a" },
+    destination: { type: "pickup", location_id: "location-a" },
     shipping: { type: "selected", shipping_rate_id: "rate-a" },
     timing: { type: "window", from: 1_800_000_000_000, to: 1_800_003_600_000 },
   };

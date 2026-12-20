@@ -98,7 +98,7 @@ function refreshed() {
 function server(context, accept, paymentStatus = "paid", readPayment = () => payment(paymentStatus), cart = cartRecord({ line_items: [line] }), refresh = refreshed) {
   let current = cart;
   const calls = recordFetch(context, (call) => {
-    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/setup") return { name: "Shop", timezone: "Europe/Zagreb", languages: ["en"], payment_options: [] };
+    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/setup") return { key: "shop", payment_options: [], sign_in: [] };
     if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/markets/by-key/hrv") return { id: ids.market, key: "hrv", currency: "eur", payment_option_ids: [ids.paymentOption] };
     if (call.path === "/v1/auth/refresh") return refresh();
     if (call.path === `/v1/tenants/${ids.tenant}/auth/anonymous`) return visitorSession(ids.otherUser, ids.otherSession, `arky_access_${"w".repeat(43)}`);
@@ -729,10 +729,10 @@ test("a line its place of sale can't supply or whose document Arky can't issue s
 test("a fiscal branch shop names its place of sale on the new cart, and a missing one holds the details step until setPlaceOfSale", async (context) => {
   browser(context);
   const branch = "3c5e7a9b-1d2f-4a6c-8e0b-2d4f6a8c0e1f";
-  const branchSale = { type: "tenant_location", tenant_location_id: branch };
+  const branchSale = { type: "location", location_id: branch };
   const carts = new Map();
   const calls = recordFetch(context, (call) => {
-    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/setup") return { name: "Shop", timezone: "Europe/Sarajevo", languages: ["en"], payment_options: [] };
+    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/setup") return { key: "shop", payment_options: [], sign_in: [] };
     if (call.method === "POST" && call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") {
       const created = cartRecord({ id: call.body.id, line_items: [line], place_of_sale: call.body.place_of_sale ?? { type: "none" } });
       carts.set(created.id, created);
@@ -829,7 +829,7 @@ test("every quote blocker has its step, and a blocker this SDK doesn't know yet 
     [{ type: "booking_session", line_item_id: ids.line, code: "BOOKING.SESSION_USED" }, "cart"],
     [{ type: "a_blocker_added_later", line_item_id: ids.line }, "cart"],
     [{ type: "place_of_sale_required" }, "details"],
-    [{ type: "place_of_sale_not_active", tenant_location_id: ids.otherCart }, "details"],
+    [{ type: "place_of_sale_not_active", location_id: ids.otherCart }, "details"],
     [{ type: "purchase_order_number_required" }, "details"],
     [{ type: "units_without_delivery", line_item: { type: "product", line_item_id: ids.line }, quantity: 1 }, "details"],
   ]) {

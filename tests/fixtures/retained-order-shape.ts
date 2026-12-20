@@ -21,13 +21,13 @@ const billingAddress: PostalAddress = {
 const productMoney: LineMoney = {
   unit_price: 1000,
   discounts: [{ promotion_id: "promotion", amount: 100 }],
-  tax: { type: "own", tax_category_id: "standard", tax_rule_id: "rule", treatment: { type: "zero_rated", reason: "synthetic fixture" } },
+  tax: { type: "own", tax_category_id: "standard", treatment: { type: "zero_rated", reason: "synthetic fixture" } },
 };
 
 const bookingMoney: LineMoney = {
   unit_price: 2000,
   discounts: [],
-  tax: { type: "own", tax_category_id: "services", tax_rule_id: "rule", treatment: { type: "not_taxable", reason: "synthetic fixture" } },
+  tax: { type: "own", tax_category_id: "services", treatment: { type: "not_taxable", reason: "synthetic fixture" } },
 };
 
 export const typedRetainedOrder: Order = {
@@ -85,10 +85,9 @@ export const typedRetainedOrder: Order = {
       booking_service_id: "service",
       resource_demand: { type: "party" },
       booking_resource_id: "resource",
-      tenant_location_id: "0d4f6a8c-2e1b-4c3d-9a5e-7f9b1d3c5e7a",
+      location_id: "0d4f6a8c-2e1b-4c3d-9a5e-7f9b1d3c5e7a",
       identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
       interval: { from: bookingFrom, to: bookingTo },
-      total_interval: { from: bookingFrom, to: bookingTo },
       capacity_intervals: [{ from: bookingFrom, to: bookingTo }],
       add_ons: [],
       capacity_units: 1,
@@ -149,7 +148,7 @@ export const typedRetainedOrder: Order = {
       access_id: "7b2a6c90-1e45-4f80-9a12-3d5c7e9b0a12",
       price_id: "3f8d1c52-6a9e-4b07-8c31-d5e2a7f90b64",
       access_offering: { id: "e4c8a2f6-1b73-4d95-a0e7-5f2c9b6d3a18", key: "plans", fields: [] },
-      access: { id: "7b2a6c90-1e45-4f80-9a12-3d5c7e9b0a12", key: "consultation-plan", fields: [] },
+      access: { id: "7b2a6c90-1e45-4f80-9a12-3d5c7e9b0a12", key: "consultation-plan" },
     },
   ],
   delivery_groups: [],

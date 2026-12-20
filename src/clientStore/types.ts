@@ -244,7 +244,7 @@ export interface ArkyCalendarDay {
 export interface ArkyBookingSlot {
   id: string;
   booking_service_id: string;
-  tenant_location_id: string;
+  location_id: string;
   booking_resource_id: string;
   booking_offering_id: string;
   price_ref: PriceRef;
@@ -266,7 +266,7 @@ export interface ArkyBookingCalendarResource {
 
 export interface ArkyBookingCalendarState {
   booking_service: ClientBookingService | null;
-  tenant_location_id: string | null;
+  location_id: string | null;
   booking_choices: ClientBookingOffering[];
   booking_choices_cursor: string | null;
   booking_resources: ArkyBookingCalendarResource[];
@@ -284,7 +284,7 @@ export interface ArkyBookingCalendarState {
 
 export interface ArkySelectBookingServiceParams {
   booking_service_id: string;
-  tenant_location_id: string;
+  location_id: string;
 }
 
 export interface ArkySelectBookingResourceParams {

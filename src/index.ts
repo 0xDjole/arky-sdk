@@ -176,7 +176,6 @@ import { createExperimentsApi } from "./api/experiments";
 import {
   createFulfillmentApi,
   createFulfillmentJobApi,
-  createFulfillmentRoutingApi,
   createMinimumProgressApi,
 } from "./api/fulfillment";
 import { createInventoryItemApi } from "./api/inventoryItem";
@@ -195,7 +194,7 @@ import {
   createTenantMessageRuleApi,
 } from "./api/notification";
 import { createOrderApi } from "./api/order";
-import { createInvoiceApi, createInvoiceNumbersApi, createTenantInvoicingApi, createTenantSellerApi } from "./api/invoice";
+import { createInvoiceApi, createInvoiceNumbersApi } from "./api/invoice";
 import { createFiscalDeviceApi } from "./api/fiscalDevice";
 import { createFiscalReceiptApi } from "./api/fiscalReceipt";
 import { createPaymentApi } from "./api/payment";
@@ -216,7 +215,7 @@ import { createShippingProfileApi } from "./api/shippingProfile";
 import { createTenantSimulatorApi } from "./api/simulator";
 import { createSubscriptionApi } from "./api/subscription";
 import { createAuditLogApi, createTenantApi } from "./api/tenant";
-import { createTenantProviderApi } from "./api/tenantProvider";
+import { createProviderApi } from "./api/tenantProvider";
 import {
   createAccessApi,
   createAccessGrantApi,
@@ -1682,11 +1681,9 @@ function createArkyCore(
         taxCategory: createTaxCategoryApi(apiConfig),
         shippingProfile: createShippingProfileApi(apiConfig),
         shippingMethod: createShippingMethodApi(apiConfig),
-        provider: createTenantProviderApi(apiConfig),
+        provider: createProviderApi(apiConfig),
         phoneNumber: createPhoneNumberApi(apiConfig),
         simulator: createTenantSimulatorApi(apiConfig),
-        seller: createTenantSellerApi(apiConfig),
-        invoicing: createTenantInvoicingApi(apiConfig),
         invoiceNumbers: createInvoiceNumbersApi(apiConfig),
         fiscalDevice: createFiscalDeviceApi(apiConfig),
         auditLog: createAuditLogApi(apiConfig),
@@ -1793,7 +1790,6 @@ function createArkyCore(
         inventoryLevel: createInventoryLevelApi(apiConfig),
         inventoryUnit: createInventoryUnitApi(apiConfig),
         inventoryMovement: createInventoryMovementApi(apiConfig),
-        fulfillmentRouting: createFulfillmentRoutingApi(apiConfig),
         fulfillmentJob: createFulfillmentJobApi(apiConfig),
         fulfillment: createFulfillmentApi(apiConfig),
         minimumProgress: createMinimumProgressApi(apiConfig),

@@ -1,8 +1,6 @@
 import type { CalendarDate, CalendarMonth, EpochMilliseconds } from "./time";
-import type { Currency, PostalAddressInput, SortDirection, TaxMode, When } from "./common";
-import type { TenantFulfillmentRouting } from "./fulfillment";
-import type { TenantInvoicing, TenantSellerState } from "./invoice";
-import type { QueryMode, RecordAssignment, RecordQuery } from "./content";
+import type { Currency, SortDirection, TaxMode, When } from "./common";
+import type { QueryMode, RecordQuery } from "./content";
 
 export type TenantDomainStatus =
   | { type: "pending"; txt_token: string }
@@ -32,13 +30,10 @@ export type StandardTenantStatus =
   | { type: "active" }
   | { type: "suspended"; reason: string; at: EpochMilliseconds }
   | { type: "archived"; at: EpochMilliseconds }
-  | { type: "wiping" }
-  | { type: "wiping_suspended"; reason: string; at: EpochMilliseconds }
   | { type: "deleting" };
 
 export type TestTenantStatus =
   | { type: "active" }
-  | { type: "wiping" }
   | { type: "deleting" };
 
 export type SpaceType =
@@ -51,19 +46,12 @@ export type SpaceType =
       identity_id: string;
       status: StandardTenantStatus;
       domains: TenantDomain[];
-      records: RecordAssignment[];
-      seller: TenantSellerState;
-      invoicing: TenantInvoicing;
-      fulfillment: TenantFulfillmentRouting;
     }
   | {
       type: "standard_test";
       network_tenant_id: string;
       standard_tenant_id: string;
       status: TestTenantStatus;
-      seller: TenantSellerState;
-      invoicing: TenantInvoicing;
-      fulfillment: TenantFulfillmentRouting;
     };
 
 export type SpaceTypeName = SpaceType["type"];
@@ -88,8 +76,6 @@ export interface SetDomainSubdomainsParams {
 export interface Space {
   id: string;
   key: string;
-  timezone: string;
-  languages: string[];
   type: SpaceType;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -164,7 +150,7 @@ export type CreateTenantOwner =
 export interface InitialPlan {
   offering_id: string;
   plan_id: string;
-  sale?: { sales_channel_id: string; price_id: string };
+  sale?: { language: string; sales_channel_id: string; price_id: string };
 }
 
 export type CreateTenantType =
@@ -176,6 +162,7 @@ export interface CreateTenantMarketInput {
   key: string;
   currency: Currency;
   tax_mode: TaxMode;
+  seller: import("./market").MarketSeller;
 }
 
 export interface CreateTenantSalesChannelInput {
@@ -187,10 +174,6 @@ export interface CreateTenantParams {
   id: string;
   type: CreateTenantType;
   key: string;
-  timezone: string;
-  languages: string[];
-  location_id: string;
-  location_address: PostalAddressInput;
   market: CreateTenantMarketInput;
   sales_channel: CreateTenantSalesChannelInput;
 }
@@ -219,10 +202,6 @@ export interface CreateNetworkTenantParams {
   id: string;
   type: "isolated_network" | "shared_network" | "hybrid_network";
   key: string;
-  timezone: string;
-  languages: string[];
-  location_id: string;
-  location_address: PostalAddressInput;
   market: CreateTenantMarketInput;
   sales_channel: CreateTenantSalesChannelInput;
   owner: CreateNetworkTenantOwner;
@@ -238,15 +217,8 @@ export interface UpdateTenantParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
-  timezone?: string;
-  languages?: string[];
 }
 
-export interface SetStandardTenantRecordsParams {
-  space_id: string;
-  expected_updated_at: EpochMilliseconds;
-  records: RecordAssignment[];
-}
 
 export interface ArchiveTenantParams {
   space_id: string;
@@ -259,7 +231,7 @@ export interface GetTenantParams {
 
 export type TenantSearchType = SpaceTypeName;
 
-export type TenantSearchStatus = "active" | "suspended" | "archived" | "wiping" | "wiping_suspended" | "deleting";
+export type TenantSearchStatus = "active" | "suspended" | "archived" | "deleting";
 
 export interface FindTenantsParams {
   query?: string;
@@ -382,7 +354,6 @@ export interface RequestTenantDeletionParams {
 
 export interface FindTestTenantsParams { space_id: string; limit?: number; cursor?: string | null }
 export interface FindTestTenantsByLiveTenantsParams { live_tenant_ids: string[]; limit?: number; cursor?: string | null }
-export interface WipeTenantParams extends RequestTenantDeletionParams {}
 
 export interface GetTenantUsageParams {
   space_id: string;

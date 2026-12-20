@@ -62,13 +62,13 @@ test("staff query Orders and order booking lines and read invoices of several Or
   const otherOrder = "4b6d8f0a-2c3e-4f5a-9b7c-1d3e5f7a9b2c";
   const branch = "5c7e9a1b-3d4f-4a6b-8c9d-2e4f6a8b0c3d";
   await admin.find({ space_id: TENANT_ID, index: "orders", ids: [ids.order, otherOrder] });
-  await admin.findBookingItems({ space_id: TENANT_ID, index: "order_booking_lines", tenant_location_id: branch, not_invoiced: true, statuses: ["attended"], limit: 50 });
+  await admin.findBookingItems({ space_id: TENANT_ID, index: "order_booking_lines", location_id: branch, not_invoiced: true, statuses: ["attended"], limit: 50 });
   await admin.invoice.find({ space_id: TENANT_ID, order_ids: [ids.order, otherOrder] });
   await admin.invoice.find({ space_id: TENANT_ID, number: "2026-00042" });
   await admin.invoice.find({ space_id: TENANT_ID, document_at_from: 1_700_000_000_000, document_at_to: 1_700_086_400_000, limit: 20 });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `/v1/tenants/${TENANT_ID}/orders/query`, {}, { index: "orders", ids: [ids.order, otherOrder] }],
-    ["POST", `/v1/tenants/${TENANT_ID}/orders/booking-items/query`, {}, { index: "order_booking_lines", tenant_location_id: branch, not_invoiced: true, statuses: ["attended"], limit: 50 }],
+    ["POST", `/v1/tenants/${TENANT_ID}/orders/booking-items/query`, {}, { index: "order_booking_lines", location_id: branch, not_invoiced: true, statuses: ["attended"], limit: 50 }],
     ["GET", `/v1/tenants/${TENANT_ID}/invoices`, { order_ids: JSON.stringify([ids.order, otherOrder]) }, null],
     ["GET", `/v1/tenants/${TENANT_ID}/invoices`, { number: "2026-00042" }, null],
     ["GET", `/v1/tenants/${TENANT_ID}/invoices`, { document_at_from: "1700000000000", document_at_to: "1700086400000", limit: "20" }, null],

@@ -26,7 +26,7 @@ const visit = {
   type: "booking",
   id: ids.line,
   booking_offering_id: doctorOffering,
-  tenant_location_id: branch,
+  location_id: branch,
   resource: { type: "any" },
   requested_interval: { from: 1_800_000_000_000, to: 1_800_001_800_000 },
   add_ons: [
@@ -49,7 +49,7 @@ function visitInput() {
   return {
     id: ids.line,
     booking_offering_id: doctorOffering,
-    tenant_location_id: branch,
+    location_id: branch,
     resource: { type: "any" },
     requested_interval: { from: 1_800_000_000_000, to: 1_800_001_800_000 },
     add_ons: [
@@ -82,7 +82,7 @@ test("a booking line without its branch, its resource or its add-on list is refu
   const client = storefront();
   const input = visitInput();
   for (const booking of [
-    { ...input, tenant_location_id: "branch" },
+    { ...input, location_id: "branch" },
     { ...input, resource: undefined },
     { ...input, resource: { type: "resource", booking_resource_id: "room" } },
     { ...input, add_ons: undefined },

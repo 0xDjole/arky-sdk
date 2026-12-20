@@ -10,16 +10,13 @@ import type {
   FulfillmentJob,
   FulfillmentJobFindParams,
   FulfillmentJobItem,
-  FulfillmentRouting,
   GetFulfillmentJobParams,
   GetFulfillmentParams,
-  GetFulfillmentRoutingParams,
   GetMinimumProgressParams,
   MarkFulfillmentDeliveredParams,
   MinimumProgress,
   PickupCash,
   RecordPickupCashParams,
-  UpdateFulfillmentRoutingParams,
   UpdateFulfillmentTrackingParams,
 } from "../types/fulfillment";
 import type { Payment } from "../types/payment";
@@ -27,17 +24,6 @@ import type { FulfillmentUnitSlots, GetFulfillmentUnitSlotsParams } from "../typ
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
 import { tenantPath, tenantRecordPath } from "./paths";
-
-export const createFulfillmentRoutingApi = (apiConfig: ApiConfig) => ({
-  get(params: GetFulfillmentRoutingParams, options?: RequestOptions): Promise<FulfillmentRouting> {
-    return apiConfig.httpClient.get<FulfillmentRouting>(tenantPath(params.space_id, "fulfillment-routing"), options);
-  },
-
-  update(params: UpdateFulfillmentRoutingParams, options?: RequestOptions): Promise<FulfillmentRouting> {
-    const { space_id, ...body } = params;
-    return apiConfig.httpClient.put<FulfillmentRouting>(tenantPath(space_id, "fulfillment-routing"), body, options);
-  },
-});
 
 export const createFulfillmentJobApi = (apiConfig: ApiConfig) => {
   const jobPath = (tenantId: string, id: string) => tenantRecordPath(tenantId, "fulfillment-jobs", id);

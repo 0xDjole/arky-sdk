@@ -61,6 +61,6 @@ export type RecordDiscoveryContracts = [
   Assert<Equal<keyof FindCollectionRecordPageParams, "space_id" | "id" | "identity_id" | "status" | "limit" | "cursor">>,
   Assert<Equal<FindCollectionRecordPageParams["status"], RecordStatus["type"] | undefined>>,
   Assert<Equal<{ space_id: string; id: string; identity_id: string; status: "draft" } extends FindCollectionRecordPageParams ? true : false, false>>,
-  Assert<Equal<keyof Arky["content"]["record"], "find" | "get" | "getByKey" | "create" | "import" | "update" | "delete" | "print" | "fileLink" | "share">>,
+  Assert<Equal<keyof Arky["content"]["record"], "find" | "get" | "getByKey" | "create" | "import" | "update" | "delete" | "print" | "fileLink">>,
   Assert<Missing<Arky["content"]["record"], "query">>,
 ];
