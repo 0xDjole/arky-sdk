@@ -61,6 +61,17 @@ export const createAuditLogApi = (apiConfig: ApiConfig) => ({
   },
 });
 
+function childrenByIds(apiConfig: ApiConfig, params: FindSpaceChildrenParams, options?: RequestOptions): Promise<SpaceListing[]> {
+  const ids = params.ids.map((id) => requireTenantId(id));
+  if (!ids.length) return Promise.resolve([]);
+  return apiConfig.httpClient
+    .get<PaginatedResponse<SpaceListing>>(tenantPath(params.space_id, "children"), {
+      ...options,
+      params: { ids },
+    })
+    .then((page) => page.items);
+}
+
 export const createTenantApi = (apiConfig: ApiConfig) => ({
   resolve(params: ResolveSpaceParams, options?: RequestOptions): Promise<SpaceListing> {
     const domain = params.domain.trim();
@@ -77,21 +88,11 @@ export const createTenantApi = (apiConfig: ApiConfig) => ({
   },
 
   children(params: FindSpaceChildrenParams, options?: RequestOptions): Promise<SpaceListing[]> {
-    const ids = params.ids.map((id) => requireTenantId(id));
-    if (!ids.length) return Promise.resolve([]);
-    return apiConfig.httpClient.get<SpaceListing[]>(tenantPath(params.space_id, "children"), {
-      ...options,
-      params: { ids },
-    });
+    return childrenByIds(apiConfig, params, options);
   },
 
   findChildrenByIds(params: FindSpaceChildrenParams, options?: RequestOptions): Promise<SpaceListing[]> {
-    const ids = params.ids.map((id) => requireTenantId(id));
-    if (!ids.length) return Promise.resolve([]);
-    return apiConfig.httpClient.get<SpaceListing[]>(tenantPath(params.space_id, "children"), {
-      ...options,
-      params: { ids },
-    });
+    return childrenByIds(apiConfig, params, options);
   },
 
   findChildren(params: SpaceChildrenFindParams, options?: RequestOptions): Promise<PaginatedResponse<SpaceListing>> {

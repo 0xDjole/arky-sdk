@@ -492,10 +492,14 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     return {
       async post(request, options) {
         try {
+          const { language, ...body } = request;
           const accepted = await httpClient.post<ClientCheckoutAcceptance>(
             tenantPath(cleanSpaceId, "carts/accept"),
-            request,
-            mergeQuery(cartTokenOptions(options, selectionToken(cleanSpaceId, request.cart_id)), stripUndefinedQuery(query)),
+            body,
+            mergeQuery(
+              cartTokenOptions(options, selectionToken(cleanSpaceId, request.cart_id)),
+              stripUndefinedQuery({ ...query, language: language ?? query.language }),
+            ),
           );
           if (availableLocalStorage() !== null) {
             retainOrderToken(scope, request.order_id, request.order_token);
@@ -608,14 +612,12 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
   ) {
     const bound = storeCartScopes.get(cartApi);
     const isStore = bound?.spaceId === target.space_id;
-    const scopeQuery = isStore
-      ? cartScopeQuery(target.space_id, target.id, { market_id: target.market_id, language: target.language }, options)
-      : stripUndefinedQuery({
-          ...(target.market_id !== undefined ? { market_id: target.market_id } : {}),
-          ...(marketsByCart.get(`${target.space_id}:${target.id}`) !== undefined
-            ? { market_id: target.market_id ?? marketsByCart.get(`${target.space_id}:${target.id}`) }
-            : {}),
-        });
+    const scopeQuery = cartScopeQuery(
+      target.space_id,
+      target.id,
+      { market_id: target.market_id, language: isStore ? target.language : undefined },
+      isStore ? options : undefined,
+    );
     return { isStore, scopeQuery };
   }
 
@@ -1044,7 +1046,11 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
       await visitor.ensureVisitorSession(params.space_id, { type: "checkout" });
       const market = params.market_id ?? storeCartScopes.get(cartApi)?.marketId() ?? null;
       const slot = params.scope ? cartScopeKey(params.scope, market) : null;
-      const transport = checkoutTransportFor(params.space_id, { market_id: params.market_id, language: options?.locale });
+      const bound = storeCartScopes.get(cartApi);
+      const transport = checkoutTransportFor(params.space_id, {
+        market_id: params.market_id,
+        language: options?.locale ?? (bound?.spaceId === params.space_id ? bound.language() : undefined),
+      });
       return recoverCartCheckout(keptCheckoutScopes(params.space_id), slot, transport, options, checkoutViewer(params.space_id));
     },
 

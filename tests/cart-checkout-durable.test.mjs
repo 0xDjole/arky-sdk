@@ -43,7 +43,7 @@ function capture(respond) {
   const calls = [];
   install("fetch", async (url, init = {}) => {
     const parsed = new URL(url);
-    const call = { path: parsed.pathname, method: init.method, body: init.body ? JSON.parse(init.body) : null, headers: new Headers(init.headers) };
+    const call = { path: parsed.pathname, query: Object.fromEntries(parsed.searchParams), method: init.method, body: init.body ? JSON.parse(init.body) : null, headers: new Headers(init.headers) };
     calls.push(call);
     return respond(call, calls.length);
   });
@@ -131,12 +131,25 @@ test("an unresolved checkout blocks every cart change and a new cart until it is
   assert.equal(await cart.pendingCheckout({ space_id: ids.tenant }), null);
 });
 
+test("checkout recovery sends the original page language as a query after a reload", async () => {
+  const { storage } = browser();
+  const calls = capture(success);
+  const kept = { ...request, language: "bs" };
+  await storefront().commerce.cart.retainCheckout({ space_id: ids.tenant, ...kept });
+  assert.deepEqual(retained(storage), kept);
+  assert.deepEqual(await storefront().commerce.cart.recoverCheckout({ space_id: ids.tenant }, { locale: "it" }), placedAcceptance());
+  assert.deepEqual(calls[0].query, { language: "bs" });
+  assert.deepEqual(calls[0].body, request);
+  assert.equal(retained(storage), null);
+});
+
 test("direct checkout submits the caller's exact request, never a body language, and creates no recovery state", async () => {
   const { storage } = browser();
   const calls = capture(success);
   assert.deepEqual(await storefront().commerce.cart.checkout({ ...request, language: "bs", locale: "bs", space_id: ids.tenant }), placedAcceptance());
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [["POST", `${clientBase}/carts/accept`]]);
   assert.deepEqual(calls[0].body, request);
+  assert.equal(calls[0].query.language, "bs");
   assert.equal("language" in calls[0].body, false);
   assert.equal(calls[0].headers.get("x-arky-locale"), null);
   assert.equal(storage.getItem(storageKey), null);

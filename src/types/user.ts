@@ -92,6 +92,7 @@ export interface IdentityContactSummary {
 export interface IdentitySearchSnapshot {
   user: IdentityRead;
   contacts: IdentityContactSummary[];
+  delegate_identity_ids: string[];
   has_cart: boolean;
   has_user_action: boolean;
   has_order: boolean;

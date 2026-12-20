@@ -139,6 +139,24 @@ test("a Network tenant's Turnstile login a access still asks for is refused as P
   ]);
 });
 
+test("both named clinic reads send one JSON id list and return the server's listings in order", async (context) => {
+  const wanted = [ids.tenant, ids.otherTenant];
+  const items = wanted.map((space_id) => ({ space_id, key: space_id, locations: [] }));
+  const calls = recordFetch(context, () => ({ items, cursor: null }));
+  const { space } = createArky({ apiUrl });
+  for (const load of [space.children, space.findChildrenByIds]) {
+    assert.deepEqual(await load({ space_id: ids.network, ids: [] }), []);
+    assert.deepEqual(await load({ space_id: ids.network, ids: wanted }), items);
+  }
+  assert.equal(calls.length, 2);
+  for (const call of calls) {
+    assert.equal(call.method, "GET");
+    assert.equal(call.path, `/v1/tenants/${ids.network}/children`);
+    assert.deepEqual(call.query, { ids: JSON.stringify(wanted) });
+    assert.equal(call.body, null);
+  }
+});
+
 test("tenant children send only their own inputs and the wipe route is absent", async (context) => {
   const calls = recordFetch(context, () => ({ id: ids.tenant }));
   const space = admin().space;

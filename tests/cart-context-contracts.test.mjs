@@ -202,6 +202,25 @@ test("Cart find preserves combined predicates, ordering and empty-page continuat
   await assert.rejects(admin().commerce.cart.find({ space_id: TENANT_ID, ...filters }), (error) => error.statusCode === 503);
 });
 
+test("direct client quotes keep the cart's sales channel with its market", async (context) => {
+  const calls = recordFetch(context, (call) => {
+    if (call.path.endsWith("/carts")) return { type: "created", cart: cartRecord(), recovery_token: "cart-recovery-token" };
+    return call.path.endsWith("/quote") ? quoteRecord() : [];
+  });
+  const client = storefront({ sessionStorage: signedInStorage() });
+  const scope = { sales_channel_id: ids.channel, market_id: ids.market };
+  const target = { space_id: TENANT_ID, id: ids.cart };
+  await client.commerce.cart.create({ ...target, ...scope, buyer: { type: "identity" } });
+  await client.commerce.cart.quote({ ...target, language: "bs" });
+  await client.commerce.cart.quoteFutureDeliveries({ ...target, language: "bs", subscriptions: [] });
+  assert.equal(calls.length, 3);
+  for (const call of calls.slice(1)) {
+    assert.deepEqual(call.query, scope);
+    assert.equal(call.body.language, "bs");
+    assert.equal(call.headers.get("x-arky-cart-token"), "cart-recovery-token");
+  }
+});
+
 test("client quote and delivery quote carry optional body language and send no x-arky-locale header", async (context) => {
   const calls = recordFetch(context, (call) => call.path.endsWith("/quote") ? quoteRecord({ language: "en" }) : []);
   const client = storefront();

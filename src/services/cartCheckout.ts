@@ -207,6 +207,7 @@ export function cartCheckoutRequest(input: unknown): CartCheckoutRequest {
     typeof input.expected_updated_at !== "number" ||
     !Number.isSafeInteger(input.expected_updated_at) ||
     !text(input.presentation_digest, 256) ||
+    (input.language !== undefined && !text(input.language, 35)) ||
     contact === undefined ||
     !isCheckoutContactPhone(phone) ||
     !isCheckoutContactName(name) ||
@@ -225,6 +226,7 @@ export function cartCheckoutRequest(input: unknown): CartCheckoutRequest {
     cart_id: input.cart_id as string,
     expected_updated_at: input.expected_updated_at as CartCheckoutRequest["expected_updated_at"],
     presentation_digest: input.presentation_digest as string,
+    ...(input.language !== undefined ? { language: input.language } : {}),
     contact_email: contact,
     ...(phone !== undefined ? { contact_phone: phone } : {}),
     ...(name !== undefined ? { contact_name: name } : {}),
