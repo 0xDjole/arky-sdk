@@ -1,6 +1,6 @@
 import { createCartApi } from "../api/cart";
 import { createAccessOfferingApi } from "../api/accessOffering";
-import { segment, tenantPath, tenantRecordPath } from "../api/paths";
+import { tenantPath, tenantRecordPath } from "../api/paths";
 import type { ApiConfig, ClientFlowContext } from "./clientTypes";
 import {
   cartCheckoutPresentationChanged,
@@ -453,23 +453,26 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     });
   }
 
-  async function cartMutation<T>(
+  function withCartOptions<T>(
     target: { space_id: string; id: string; token?: string | null; market_id?: string },
-    verb: string | null,
-    body: () => unknown,
+    options?: RequestOptions,
+    scopeOverride?: Record<string, unknown>,
+  ): TransportOptions<T> {
+    return mergeQuery(
+      cartTokenOptions(options, cartToken(target)),
+      scopeOverride ?? cartScopeQuery(target.space_id, target.id, { market_id: target.market_id }, options),
+    ) as TransportOptions<T>;
+  }
+
+  async function mutateCart<T>(
+    target: { space_id: string; id: string; token?: string | null; market_id?: string },
+    call: (requestOptions: TransportOptions<T>) => Promise<T>,
     options?: RequestOptions,
     scopeOverride?: Record<string, unknown>,
   ): Promise<T> {
     await visitor.ensureVisitorSession(target.space_id, { type: "checkout" });
     const run = async () => {
-      const url = verb ? `${cartPath(target.space_id, target.id)}/${verb}` : cartPath(target.space_id, target.id);
-      const requestOptions = mergeQuery(
-        cartTokenOptions(options, cartToken(target)),
-        scopeOverride ?? cartScopeQuery(target.space_id, target.id, { market_id: target.market_id }, options),
-      );
-      const answer = verb
-        ? await httpClient.post<T>(url, body(), requestOptions)
-        : await httpClient.put<T>(url, body(), requestOptions);
+      const answer = await call(withCartOptions<T>(target, options, scopeOverride));
       if (isRecord(answer) && "line_items" in answer) {
         rememberCart(target.space_id, answer as unknown as ClientCart);
       }
@@ -500,9 +503,6 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
         } catch (error) {
           throw cartCheckoutPresentationChanged(error) as Error;
         }
-      },
-      getOrder(id, options) {
-        return httpClient.get<Order>(orderPath(cleanSpaceId, id), orderTokenOptions(options));
       },
     };
   }
@@ -552,20 +552,24 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
         });
       },
       addSubscriptionLine: (params, options) =>
-        cartMutation<ClientCart>(
+        mutateCart<Cart>(
           { space_id: spaceId, ...params },
-          "subscription-items",
-          () => ({
-            expected_updated_at: params.expected_updated_at,
-            subscription: clientCartSubscription(params.subscription),
-          }),
+          (requestOptions) =>
+            baseCart.addSubscription(
+              {
+                space_id: spaceId,
+                id: params.id,
+                expected_updated_at: params.expected_updated_at,
+                subscription: clientCartSubscription(params.subscription),
+              },
+              requestOptions,
+            ),
           options,
           { sales_channel_id: cleanChannelId, market_id: marketId },
         ),
       quote: (params, options) =>
-        httpClient.post<ClientCartQuote>(
-          `${cartPath(spaceId, params.id)}/quote`,
-          {},
+        baseCart.quote(
+          { space_id: spaceId, id: params.id },
           mergeQuery(
             cartTokenOptions(options, selectionToken(spaceId, params.id)),
             stripUndefinedQuery({
@@ -573,7 +577,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
               market_id: marketId,
               language: params.language ?? options?.locale,
             }),
-          ),
+          ) as TransportOptions<CartQuote>,
         ),
       accept: (request, options) =>
         checkoutTransportFor(spaceId, {
@@ -597,6 +601,23 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     return true;
   }
 
+  function quoteScopeQuery(
+    target: { space_id: string; id: string; market_id?: string; language?: string },
+    options?: RequestOptions,
+  ) {
+    const bound = storeCartScopes.get(cartApi);
+    const isStore = bound?.spaceId === target.space_id;
+    const scopeQuery = isStore
+      ? cartScopeQuery(target.space_id, target.id, { market_id: target.market_id, language: target.language }, options)
+      : stripUndefinedQuery({
+          ...(target.market_id !== undefined ? { market_id: target.market_id } : {}),
+          ...(marketsByCart.get(`${target.space_id}:${target.id}`) !== undefined
+            ? { market_id: target.market_id ?? marketsByCart.get(`${target.space_id}:${target.id}`) }
+            : {}),
+        });
+    return { isStore, scopeQuery };
+  }
+
   function getCart(params: ClientGetCartParams & { token: string | null }, options?: RequestOptions): Promise<ClientCart>;
   function getCart(params: GetCartParams, options?: RequestOptions): Promise<Cart>;
   async function getCart(params: GetCartParams | ClientGetCartParams, options?: RequestOptions): Promise<Cart | ClientCart> {
@@ -604,9 +625,9 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
       return baseCart.get(params, options);
     }
     await visitor.ensureVisitorSession(params.space_id, { type: "checkout" });
-    const loaded = await httpClient.get<Cart>(
-      cartPath(params.space_id, params.id),
-      cartTokenOptions(options, cartToken(params)),
+    const loaded = await baseCart.get(
+      { space_id: params.space_id, id: params.id },
+      cartTokenOptions(options, cartToken(params)) as TransportOptions<Cart>,
     );
     rememberCart(params.space_id, loaded);
     return loaded;
@@ -641,11 +662,13 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     ) {
       return baseCart.update(params as UpdateCartParams, options);
     }
-    const { space_id, id, token, market_id } = params;
-    return cartMutation<Cart>(
-      { space_id, id, token, market_id },
-      null,
-      () => clientCartUpdateBody(params),
+    return mutateCart<Cart>(
+      params,
+      (requestOptions) =>
+        baseCart.update(
+          { space_id: params.space_id, id: params.id, ...clientCartUpdateBody(params) } as UpdateCartParams,
+          requestOptions,
+        ),
       options,
     );
   }
@@ -662,11 +685,9 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     if (visitor.isApiToken || (isStaffCartOperation(params.space_id, params.id, params) && !("market_id" in params))) {
       return baseCart.addProduct(params, options);
     }
-    requireId(params.product.id, "cart line");
-    return cartMutation<Cart>(
+    return mutateCart<Cart>(
       params,
-      "product-items",
-      () => ({ expected_updated_at: params.expected_updated_at, product: params.product }),
+      (requestOptions) => baseCart.addProduct(params, requestOptions),
       options,
     );
   }
@@ -687,11 +708,18 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     ) {
       return baseCart.addBooking(params, options);
     }
-    requireId(params.booking.id, "cart line");
-    return cartMutation<Cart>(
+    return mutateCart<Cart>(
       params,
-      "booking-items",
-      () => ({ expected_updated_at: params.expected_updated_at, booking: clientCartBooking(params.booking) }),
+      (requestOptions) =>
+        baseCart.addBooking(
+          {
+            space_id: params.space_id,
+            id: params.id,
+            expected_updated_at: params.expected_updated_at,
+            booking: clientCartBooking(params.booking),
+          },
+          requestOptions,
+        ),
       options,
     );
   }
@@ -712,11 +740,18 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     ) {
       return baseCart.addSubscription(params, options);
     }
-    requireId(params.subscription.id, "cart line");
-    return cartMutation<Cart>(
+    return mutateCart<Cart>(
       params,
-      "subscription-items",
-      () => ({ expected_updated_at: params.expected_updated_at, subscription: clientCartSubscription(params.subscription) }),
+      (requestOptions) =>
+        baseCart.addSubscription(
+          {
+            space_id: params.space_id,
+            id: params.id,
+            expected_updated_at: params.expected_updated_at,
+            subscription: clientCartSubscription(params.subscription),
+          },
+          requestOptions,
+        ),
       options,
     );
   }
@@ -733,12 +768,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     if (visitor.isApiToken || (isStaffCartOperation(params.space_id, params.id, params) && !("market_id" in params))) {
       return baseCart.removeItem(params, options);
     }
-    return cartMutation<Cart>(
-      params,
-      "items/remove",
-      () => ({ expected_updated_at: params.expected_updated_at, line_item_id: params.line_item_id }),
-      options,
-    );
+    return mutateCart<Cart>(params, (requestOptions) => baseCart.removeItem(params, requestOptions), options);
   }
 
   function clearCart(
@@ -750,12 +780,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     if (visitor.isApiToken || (isStaffCartOperation(params.space_id, params.id, params) && !("market_id" in params))) {
       return baseCart.clear(params, options);
     }
-    return cartMutation<Cart>(
-      params,
-      "clear",
-      () => ({ expected_updated_at: params.expected_updated_at }),
-      options,
-    );
+    return mutateCart<Cart>(params, (requestOptions) => baseCart.clear(params, requestOptions), options);
   }
 
   function selectCartShippingMethod(
@@ -770,12 +795,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     if (visitor.isApiToken || (isStaffCartOperation(params.space_id, params.id, params) && !("market_id" in params))) {
       return baseCart.selectShippingMethod(params, options);
     }
-    return cartMutation<Cart>(
-      params,
-      "shipping-method",
-      () => ({ expected_updated_at: params.expected_updated_at, shipping_method_id: params.shipping_method_id }),
-      options,
-    );
+    return mutateCart<Cart>(params, (requestOptions) => baseCart.selectShippingMethod(params, requestOptions), options);
   }
 
   function setCartFutureDeliveries(params: SetCartFutureDeliveriesParams, options?: RequestOptions): Promise<Cart>;
@@ -787,21 +807,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     if (visitor.isApiToken || (isStaffCartOperation(params.space_id, params.id, params) && !("market_id" in params))) {
       return baseCart.setFutureDeliveries(params, options);
     }
-    const target: ClientSetCartFutureDeliveriesParams = params;
-    return visitor.ensureVisitorSession(target.space_id, { type: "checkout" }).then(() =>
-      withCartMutation(keptCheckoutScopes(target.space_id), { type: "cart", cart_id: target.id }, async () => {
-        const updated = await httpClient.put<Cart>(
-          `${cartPath(target.space_id, target.id)}/future-deliveries`,
-          { expected_updated_at: target.expected_updated_at, subscriptions: target.subscriptions },
-          mergeQuery(
-            cartTokenOptions(options, cartToken(target)),
-            cartScopeQuery(target.space_id, target.id, { market_id: target.market_id }, options),
-          ),
-        );
-        rememberCart(target.space_id, updated);
-        return updated;
-      }, checkoutViewer(target.space_id)),
-    );
+    return mutateCart<Cart>(params, (requestOptions) => baseCart.setFutureDeliveries(params, requestOptions), options);
   }
 
   function quoteCartFutureDeliveries(
@@ -821,20 +827,10 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     }
     const target: ClientQuoteCartFutureDeliveriesParams = params;
     await visitor.ensureVisitorSession(target.space_id, { type: "checkout" });
-    const bound = storeCartScopes.get(cartApi);
-    const isStore = bound?.spaceId === target.space_id;
-    const scopeQuery = isStore
-      ? cartScopeQuery(target.space_id, target.id, { market_id: target.market_id, language: target.language }, options)
-      : stripUndefinedQuery({
-          ...(target.market_id !== undefined ? { market_id: target.market_id } : {}),
-          ...(marketsByCart.get(`${target.space_id}:${target.id}`) !== undefined
-            ? { market_id: target.market_id ?? marketsByCart.get(`${target.space_id}:${target.id}`) }
-            : {}),
-        });
-    return httpClient.post<SubscriptionDeliveryOffers[]>(
-      `${cartPath(target.space_id, target.id)}/future-delivery-quote`,
-      { language: target.language, subscriptions: target.subscriptions },
-      mergeQuery(cartTokenOptions(options, cartToken(target)), scopeQuery),
+    const { scopeQuery } = quoteScopeQuery(target, options);
+    return baseCart.quoteFutureDeliveries(
+      target as QuoteCartFutureDeliveriesParams,
+      withCartOptions<SubscriptionDeliveryOffers[]>(target, options, scopeQuery),
     );
   }
 
@@ -849,24 +845,16 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     }
     const target: ClientQuoteCartParams = params;
     await visitor.ensureVisitorSession(target.space_id, { type: "checkout" });
-    const bound = storeCartScopes.get(cartApi);
-    const isStore = bound?.spaceId === target.space_id;
-    const scopeQuery = isStore
-      ? cartScopeQuery(target.space_id, target.id, { market_id: target.market_id, language: target.language }, options)
-      : stripUndefinedQuery({
-          ...(target.market_id !== undefined ? { market_id: target.market_id } : {}),
-          ...(marketsByCart.get(`${target.space_id}:${target.id}`) !== undefined
-            ? { market_id: target.market_id ?? marketsByCart.get(`${target.space_id}:${target.id}`) }
-            : {}),
-        });
-    return httpClient.post<CartQuote>(
-      `${cartPath(target.space_id, target.id)}/quote`,
-      stripUndefinedQuery({
+    const { isStore, scopeQuery } = quoteScopeQuery(target, options);
+    return baseCart.quote(
+      {
+        space_id: target.space_id,
+        id: target.id,
         ...(isStore ? {} : { language: target.language }),
         contact_email: target.contact_email,
         contact_phone: target.contact_phone,
-      }),
-      mergeQuery(cartTokenOptions(options, cartToken(target)), scopeQuery),
+      },
+      withCartOptions<CartQuote>(target, options, scopeQuery),
     );
   }
 
@@ -906,8 +894,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     const scopes = keptCheckoutScopes(space_id);
     const tokenScope = checkoutScope(space_id);
     if (rest.order_id !== undefined && rest.order_token !== undefined) {
-      const result = await checkoutCart(rest as CartCheckoutRequest, transport, options);
-      return result;
+      return checkoutCart(rest as CartCheckoutRequest, transport, options);
     }
     const market = rest.market_id ?? storeCartScopes.get(cartApi)?.marketId() ?? null;
     const slot = scope ? cartScopeKey(scope, market) : null;
@@ -925,23 +912,16 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
 
   function reviewCart(params: ReviewCartParams, options?: RequestOptions): Promise<CartReview>;
   function reviewCart(params: ClientReviewCartParams, options?: RequestOptions): Promise<CartReview>;
-  async function reviewCart(params: ReviewCartParams | ClientReviewCartParams, options?: RequestOptions): Promise<CartReview> {
+  function reviewCart(params: ReviewCartParams | ClientReviewCartParams, options?: RequestOptions): Promise<CartReview> {
     if (visitor.isApiToken || (isStaffCartOperation(params.space_id, params.id, params) && !("market_id" in params))) {
       return baseCart.review(params, options);
     }
     const target: ClientReviewCartParams = params;
-    await visitor.ensureVisitorSession(target.space_id, { type: "checkout" });
-    return httpClient.post<CartReview>(
-      `${cartPath(target.space_id, target.id)}/confirmation/review`,
-      {
-        expected_updated_at: target.expected_updated_at,
-        presentation_digest: target.presentation_digest,
-        language: target.language,
-        phone: target.phone,
-        email: target.email,
-      },
-      mergeQuery(
-        cartTokenOptions(options, cartToken(target)),
+    return baseCart.review(
+      target,
+      withCartOptions<CartReview>(
+        target,
+        options,
         cartScopeQuery(target.space_id, target.id, { market_id: target.market_id, language: target.language }, options),
       ),
     );
@@ -949,7 +929,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
 
   function issueCartChallenge(params: IssueCartChallengeParams, options?: RequestOptions): Promise<CartConfirmation>;
   function issueCartChallenge(params: ClientIssueCartChallengeParams, options?: RequestOptions): Promise<CartConfirmation>;
-  async function issueCartChallenge(
+  function issueCartChallenge(
     params: IssueCartChallengeParams | ClientIssueCartChallengeParams,
     options?: RequestOptions,
   ): Promise<CartConfirmation> {
@@ -958,16 +938,11 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     }
     const target: ClientIssueCartChallengeParams = params;
     requireId(target.confirmation_id, "cart confirmation");
-    await visitor.ensureVisitorSession(target.space_id, { type: "checkout" });
-    return httpClient.post<CartConfirmation>(
-      `${cartPath(target.space_id, target.id)}/confirmation/challenges`,
-      {
-        confirmation_id: target.confirmation_id,
-        method: target.method,
-        language: target.language,
-      },
-      mergeQuery(
-        cartTokenOptions(options, cartToken(target)),
+    return baseCart.issueChallenge(
+      target,
+      withCartOptions<CartConfirmation>(
+        target,
+        options,
         cartScopeQuery(target.space_id, target.id, { market_id: target.market_id, language: target.language }, options),
       ),
     );
@@ -1072,83 +1047,32 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
       return recoverCartCheckout(keptCheckoutScopes(params.space_id), slot, transport, options, checkoutViewer(params.space_id));
     },
 
-    async precheck(params: ClientPrecheckCartParams, options?: RequestOptions): Promise<CartConfirmation> {
-      await visitor.ensureVisitorSession(params.space_id, { type: "checkout" });
-      return httpClient.post<CartConfirmation>(
-        `${cartPath(params.space_id, params.id)}/confirmation/precheck`,
-        {
-          phone: params.phone,
-          email: params.email,
-        },
-        mergeQuery(
-          cartTokenOptions(options, cartToken(params)),
-          cartScopeQuery(params.space_id, params.id, { market_id: params.market_id }, options),
-        ),
-      );
+    precheck(params: ClientPrecheckCartParams, options?: RequestOptions): Promise<CartConfirmation> {
+      return baseCart.precheck(params, withCartOptions<CartConfirmation>(params, options));
     },
 
     review: reviewCart,
     issueChallenge: issueCartChallenge,
 
-    async proveCode(params: ClientProveCartCodeParams, options?: RequestOptions): Promise<CartConfirmation> {
+    proveCode(params: ClientProveCartCodeParams, options?: RequestOptions): Promise<CartConfirmation> {
       if (visitor.isApiToken) {
         return baseCart.proveCode(params, options);
       }
       requireId(params.confirmation_id, "cart confirmation");
-      await visitor.ensureVisitorSession(params.space_id, { type: "checkout" });
-      return httpClient.post<CartConfirmation>(
-        `${cartPath(params.space_id, params.id)}/confirmation/code`,
-        {
-          confirmation_id: params.confirmation_id,
-          code: params.code,
-          continuation: params.continuation,
-        },
-        mergeQuery(
-          cartTokenOptions(options, cartToken(params)),
-          cartScopeQuery(params.space_id, params.id, { market_id: params.market_id }, options),
-        ),
-      );
+      return baseCart.proveCode(params, withCartOptions<CartConfirmation>(params, options));
     },
 
     previewLink(params: ClientPreviewCartLinkParams, options?: RequestOptions): Promise<CartLinkPreview> {
-      return visitor.publicHttpClient.get<CartLinkPreview>(
-        tenantPath(params.space_id, `carts/links/${segment(params.token)}`),
-        {
-          ...options,
-          params: stripUndefinedQuery({
-            sales_channel_id: requireId(params.sales_channel_id, "sales channel"),
-            market_id: params.market_id,
-            language: params.language,
-          }),
-        },
-      );
+      return baseCart.previewLink(params, options);
     },
 
     async acceptLink(params: ClientAcceptCartLinkParams, options?: RequestOptions): Promise<CartLinkAcceptance> {
       requireId(params.order_id, "order");
       if (!isOrderToken(params.order_token)) throw new TypeError("A canonical order token is required");
-      await visitor.ensureVisitorSession(params.space_id, { type: "checkout" });
-      const { space_id, token } = params;
       try {
-        return await httpClient.post<CartLinkAcceptance>(
-          tenantPath(space_id, `carts/links/${segment(token)}/accept`),
-          {
-            continuation: params.continuation,
-            order_id: params.order_id,
-            order_token: params.order_token,
-            expected_updated_at: params.expected_updated_at,
-            presentation_digest: params.presentation_digest,
-            language: params.language,
-            payment: params.payment,
-          },
-          mergeQuery(
-            cartTokenOptions(options, null),
-            stripUndefinedQuery({
-              sales_channel_id: requireId(params.sales_channel_id, "sales channel"),
-              market_id: params.market_id,
-              language: params.language,
-            }),
-          ),
+        return await baseCart.acceptLink(
+          params,
+          cartTokenOptions(options, null) as TransportOptions<CartLinkAcceptance>,
         );
       } catch (error) {
         throw cartCheckoutPresentationChanged(error);

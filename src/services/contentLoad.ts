@@ -14,6 +14,7 @@ import type {
   LoadContentParams,
   LoadContentRecordParams,
   LoadedContent,
+  ResolvedContentFields,
 } from "../types/contentView";
 import type { ClientRecordFindParams } from "../types/lookup";
 import { ArkyError } from "../types/apiError";
@@ -75,7 +76,7 @@ function contentFields(fields: Field[], locale: string, mediaById: Readonly<Reco
 }
 
 async function readMedia(
-  reads: ContentReads,
+  reads: Pick<ContentReads, "getMedia">,
   records: readonly { fields: readonly Field[] }[],
   options?: RequestOptions,
 ): Promise<Record<string, Media>> {
@@ -97,6 +98,16 @@ function loaded<T extends Collection | ContentRecord>(
 async function readRecord(reads: ContentReads, params: LoadContentRecordParams, options?: RequestOptions): Promise<ContentRecord> {
   if ("id" in params) return reads.getRecord({ id: params.id }, options);
   return reads.getRecordByKey({ collection_id: params.collection_id, key: params.key }, options);
+}
+
+export async function resolveFields(
+  reads: Pick<ContentReads, "getMedia">,
+  fields: Field[],
+  locale: string,
+  options?: RequestOptions,
+): Promise<ResolvedContentFields> {
+  const mediaById = await readMedia(reads, [{ fields }], options);
+  return { ...contentFields(fields, locale, mediaById), media_by_id: mediaById };
 }
 
 export async function loadContent(

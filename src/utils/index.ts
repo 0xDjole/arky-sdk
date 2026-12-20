@@ -83,5 +83,6 @@ export {
 export { FulfillmentSelectionError } from "../types/fulfillmentSelection";
 export { copyPriceRef } from "./cartInputs";
 export { isCanonicalId, requireId } from "./ids";
-
+export { PIN_MIN_DIGITS, PIN_MAX_DIGITS, isValidPin } from "./pin";
+export { preferredCatalogTier } from "./catalog";
 export { createOrderToken, isOrderToken, retainOrderToken, replaceOrderToken, readOrderToken } from "./orderToken";

@@ -224,8 +224,8 @@ export type PaymentRecordContracts = [
     Equal<RefundApplication["type"], "commercial_reduction" | "excess_collection">
   >,
   Assert<Equal<StripeDashboardRefundSource["type"], "unallocated" | "allocated">>,
-  Assert<Equal<StripeDashboardRefundStatus["type"], "unknown" | "pending" | "succeeded" | "returned" | "failed" | "cancelled">>,
-  Assert<Equal<Extract<StripeCardPaymentStatus, { type: "confirmed_made" }>, { type: "confirmed_made"; stripe_payment_intent_id: string }>>,
+  Assert<Equal<StripeDashboardRefundStatus["type"], "unknown" | "pending" | "succeeded" | "returned" | "failed" | "cancelled" | "confirmed_made" | "confirmed_not_made">>,
+  Assert<Equal<Extract<StripeCardPaymentStatus, { type: "confirmed_made" }>, { type: "confirmed_made"; stripe_payment_intent_id: string; stripe_charge_id: string }>>,
   Assert<Equal<Extract<MonriCheckoutStatus, { type: "confirmed_made" }>, { type: "confirmed_made"; transaction_id: string }>>,
   Assert<Equal<RecordedPaymentStatus["type"], "active" | "voided">>,
   Assert<Equal<RecordedRefund["status"], RecordedRefundStatus>>,

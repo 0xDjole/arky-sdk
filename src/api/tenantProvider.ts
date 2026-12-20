@@ -56,6 +56,7 @@ import type {
   GetTenantProviderParams,
   RefreshStripeTenantProviderParams,
   ReplaceCroatiaCisCertificateParams,
+  ReplaceElevenLabsKeyParams,
   ReplaceMonriMerchantKeyParams,
   ReplaceResendKeyParams,
   ReplaceStripeKeysParams,
@@ -222,6 +223,14 @@ export const createTenantProviderApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.post<TenantProvider>(
         `${tenantRecordPath(params.space_id, collection, params.id)}/elevenlabs-setup`,
         { expected_updated_at: params.expected_updated_at },
+        options,
+      );
+    },
+
+    replaceElevenLabsKey(params: ReplaceElevenLabsKeyParams, options?: RequestOptions): Promise<TenantProvider> {
+      return apiConfig.httpClient.post<TenantProvider>(
+        tenantPath(params.space_id, `${collection}/elevenlabs/${segment(requireId(params.id, "tenant provider"))}/replace-api-key`),
+        { expected_updated_at: params.expected_updated_at, api_key: params.api_key },
         options,
       );
     },

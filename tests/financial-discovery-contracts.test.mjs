@@ -124,7 +124,7 @@ test("payment discovery keeps combined scope, status, ordering and opaque contin
   );
   for (const removed of ["refund", "dispute", "paymentDispute", "capture"])
     assert.equal(removed in client.commerce, false, removed);
-  for (const removed of ["createManual", "recordCollection", "voidCollection", "cancel"])
+  for (const removed of ["createManual", "recordCollection", "voidCollection"])
     assert.equal(removed in client.commerce.payment, false, removed);
 });
 

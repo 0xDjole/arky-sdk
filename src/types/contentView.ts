@@ -12,9 +12,12 @@ export interface ContentFields {
   list(key: string): ContentFields[];
 }
 
-export interface LoadedContent<T extends Collection | ContentRecord> extends ContentFields {
-  readonly record: T;
+export interface ResolvedContentFields extends ContentFields {
   readonly media_by_id: Readonly<Record<string, Media>>;
+}
+
+export interface LoadedContent<T extends Collection | ContentRecord> extends ResolvedContentFields {
+  readonly record: T;
 }
 
 export type LoadContentRecordParams =

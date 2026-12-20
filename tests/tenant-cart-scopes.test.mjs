@@ -316,7 +316,7 @@ test("the market changes while a scoped cart has items, each market keeps its ow
   assert.equal(arky.commerce.cart(scope), croatia);
   assert.equal((await croatia.ensure()).id, factoryId(1));
   assert.equal(croatia.item_count.get(), 1);
-  await arky.identity.logout();
+  await arky.auth.logout();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(croatia.cart.get(), null);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body?.market_id ?? null, call.headers.has("x-arky-market")]), [
@@ -419,7 +419,7 @@ test("after_logout_another_user_gets_a_new_cart", async (context) => {
   const kept = durable.getItem(keptKeys[0]);
   assert.deepEqual(await arky.arky.commerce.cart.pendingCheckout({ space_id: ids.tenant, scope: cart.scope }), request);
 
-  assert.deepEqual(await arky.identity.logout(), { type: "revoked", session_id: ids.session });
+  assert.deepEqual(await arky.auth.logout(), { type: "revoked", session_id: ids.session });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(cart.cart.get(), null);
   const fresh = await cart.ensure();

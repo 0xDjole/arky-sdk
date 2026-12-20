@@ -152,7 +152,8 @@ export type TestTenantContracts = [
   Assert<Equal<Awaited<ReturnType<PaymentOptions["createArkyStripe"]>>, PaymentOption>>,
   Assert<Equal<Awaited<ReturnType<PaymentOptions["createArkyMonri"]>>, PaymentOption>>,
 
-  Assert<Equal<Extract<TenantProvider["type"], { type: "arky_resend" }>, { type: "arky_resend"; email: string | null }>>,
+  Assert<Equal<Extract<TenantProvider["type"], { type: "arky_resend" }>, { type: "arky_resend" }>>,
+  Assert<Equal<Extract<TenantProvider["type"], { type: "resend_address" }>, { type: "resend_address"; provider_id: string; email: string; delegated: boolean }>>,
   Assert<Equal<Extract<TenantProvider["type"], { type: "resend" }>["webhook_id"], string>>,
   Assert<Equal<Parameters<Providers["connectArkyResend"]>[0], ConnectArkyResendTenantProviderParams>>,
   Assert<Equal<ConnectArkyResendTenantProviderParams, { space_id: string; id: string; domains: string[] }>>,

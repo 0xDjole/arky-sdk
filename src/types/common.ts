@@ -108,10 +108,12 @@ export interface Money {
   currency: Currency;
 }
 
+export type AttachedRecord = { type: "none" } | { type: "record"; record_id: string };
+
 export type Actor =
   | { type: "session"; identity_id: string; session_id: string }
   | { type: "api_token"; identity_id: string; api_token_id: string }
-  | { type: "agent"; agent_id: string; conversation_message_id: string }
+  | { type: "agent"; step_id: string; conversation_message_id: string }
   | { type: "arky" };
 
 export type PlaceOfSale =

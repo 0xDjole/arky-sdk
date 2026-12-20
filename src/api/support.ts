@@ -1,18 +1,14 @@
-import type { ApiConfig, ClientFlowContext } from "../services/clientTypes";
+import type { ApiConfig, ClientWriteContext } from "../services/clientTypes";
 import { sessionChanged } from "../services/requestAuthority";
-import { arkyRefusal, callerHeaders } from "../services/createHttpClient";
 import { runDurableCreate } from "../services/durableCreate";
 import { ArkyApiError, ArkyNetworkError } from "../types/apiError";
+import type { HttpClient } from "../types/httpClient";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
   AddConversationParticipantParams,
-  Agent,
   AgentStreamDoneData,
   AgentStreamEvent,
-  AgentTool,
-  AgentToolConfig,
-  AgentToolContext,
   AssignConversationParams,
   BlockedCallCleanup,
   CallListItem,
@@ -25,37 +21,40 @@ import type {
   ClientFindConversationsParams,
   ClientGetConversationParams,
   Conversation,
+  ConversationInvite,
   ConversationMediaLink,
   ConversationMessage,
   ConversationReply,
-  CreateAgentParams,
+  CreateConversationInviteParams,
+  CreateConversationInviteReply,
   CreateInboxParams,
-  DeleteAgentParams,
   DeleteInboxParams,
-  FindAgentsParams,
   FindBlockedCallCleanupParams,
   FindCallsParams,
+  FindConversationInvitesParams,
   FindConversationMessagesParams,
   FindConversationsParams,
   FindInboxesParams,
   FindPendingPhoneParams,
-  GetAgentParams,
   GetCallParams,
   GetConversationMediaLinkParams,
   GetConversationMessageParams,
   GetConversationParams,
   GetInboxParams,
-  HandBackToAgentParams,
+  HandBackConversationParams,
   Inbox,
   MarkClientConversationReadParams,
   MarkConversationReadParams,
   PendingPhone,
+  RedeemConversationInviteParams,
+  RedeemConversationInviteReply,
   RemoveConversationParticipantParams,
   ReopenConversationParams,
   ReplyConversationParams,
   ResolveConversationParams,
   RetryCallCleanupParams,
   RetryIncomingPhoneParams,
+  RevokeConversationInviteParams,
   SelectConversationReplyEmailParams,
   SendConversationMessageParams,
   SendConversationSmsParams,
@@ -66,107 +65,15 @@ import type {
   StartEmailConversationParams,
   StartWebRtcCallParams,
   StreamConversationMessageParams,
-  UpdateAgentParams,
   UpdateConversationDetailsParams,
   UpdateInboxParams,
   WebRtcCall,
 } from "../types/support";
 import { requireId } from "../utils/ids";
-import { checkKeys, checkFlatQuery } from "../utils/indexQuery";
+import { checkFlatQuery } from "../utils/indexQuery";
 import { isValidKey } from "../utils/keyValidation";
 import { isRecord } from "../utils/record";
 import { segment, tenantPath, tenantRecordPath } from "./paths";
-
-function checkAgentRecordTools(tools: CreateAgentParams["tools"]): void {
-  if (!isRecord(tools)) throw new TypeError("Agent tools must be an object");
-  for (const config of Object.values(tools)) {
-    if (!isRecord(config) || !isRecord(config.type)) throw new TypeError("Agent tool config must carry a tool type");
-    const tool = config.type;
-    if (tool.type !== "read_records") continue;
-    checkKeys(tool, ["type", "source"]);
-    const source = tool.source;
-    if (!isRecord(source) || (source.type !== "collections" && source.type !== "records")) {
-      throw new TypeError("A record tool requires a valid source");
-    }
-    if (source.type === "records") {
-      checkKeys(source, ["type", "record_ids"]);
-      if (!Array.isArray(source.record_ids) || !source.record_ids.length || source.record_ids.length > 64) {
-        throw new TypeError("A record tool requires 1 to 64 record_ids");
-      }
-      const seen = new Set<string>();
-      for (const recordId of source.record_ids) {
-        const id = requireId(recordId, "record");
-        if (seen.has(id)) throw new TypeError("Duplicate record in a record tool");
-        seen.add(id);
-      }
-      continue;
-    }
-    checkKeys(source, ["type", "collections"]);
-    if (!Array.isArray(source.collections) || !source.collections.length || source.collections.length > 20) {
-      throw new TypeError("A record tool requires 1 to 20 collections");
-    }
-    const seen = new Set<string>();
-    for (const binding of source.collections) {
-      checkKeys(binding, ["collection_id", "index", "mode"]);
-      const id = requireId(binding.collection_id, "collection");
-      if (seen.has(id)) throw new TypeError("Duplicate collection in a record tool");
-      seen.add(id);
-      if (typeof binding.index !== "string" || !isValidKey(binding.index)) {
-        throw new TypeError("A record tool requires a valid search index key");
-      }
-      if (binding.mode !== "keyword" && binding.mode !== "semantic" && binding.mode !== "hybrid") {
-        throw new TypeError("A record tool requires a search mode");
-      }
-    }
-  }
-}
-
-function normalizeAgentTool(tool: AgentTool): AgentTool {
-  switch (tool.type) {
-    case "read_links": {
-      const links = (tool.links ?? []).map((link) => ({
-        url: link.url,
-        instructions: link.instructions ?? "",
-      }));
-      const follow = tool.follow ?? (links.length > 0 ? { type: "none" } : { type: "all" });
-      return { type: "read_links", links, follow, max_uses: tool.max_uses };
-    }
-    case "save_record":
-      return {
-        type: "save_record",
-        collection_id: tool.collection_id,
-        status: tool.status ?? "draft",
-        fields: tool.fields ?? [],
-        when: tool.when ?? "tool_call",
-      };
-    case "check_stock":
-      return {
-        type: "check_stock",
-        tenant_location_ids: tool.tenant_location_ids ?? [],
-      };
-    default:
-      return tool;
-  }
-}
-
-function normalizeAgentToolContext(context: AgentToolContext | undefined): AgentToolContext {
-  if (!context || context.type === "off") return { type: "off" };
-  return { type: context.type, refresh: context.refresh ?? null };
-}
-
-function normalizeAgentTools(tools: CreateAgentParams["tools"]): Record<string, AgentToolConfig> {
-  checkAgentRecordTools(tools);
-  return Object.fromEntries(
-    Object.entries(tools).map(([key, config]) => [
-      key,
-      {
-        instructions: config.instructions ?? "",
-        context: normalizeAgentToolContext(config.context),
-        type: normalizeAgentTool(config.type),
-      },
-    ]),
-  );
-}
 
 function messageWithFiles(part: string, message: Record<string, unknown>, files: File[] | undefined): Record<string, unknown> | FormData {
   if (files === undefined || files.length === 0) return message;
@@ -209,114 +116,22 @@ function parseSseChunk(block: string): AgentStreamEvent | null {
   return isAgentStreamEvent(candidate) ? candidate : null;
 }
 
-interface ConversationStreamConfig {
-  apiUrl: string;
-  authority: () => AbortSignal;
-  bearerToken: () => string | null;
-  actAs?: () => string | null;
-  refreshAuth?: (failure: {
-    hadAuthorization: boolean;
-    authorizationToken: string | null;
-    path: string;
-    response: { status: number; data: unknown };
-  }) => Promise<boolean>;
-  onRefused?: (error: ArkyApiError) => void;
-}
-
-async function postConversationStream(
-  apiConfig: ConversationStreamConfig,
+async function streamConversationMessage(
+  httpClient: HttpClient,
+  baseUrl: string,
   path: string,
   body: Record<string, unknown>,
   onEvent: ((event: AgentStreamEvent) => void) | undefined,
   options: RequestOptions | undefined,
-  retry?: { body: string },
+  writeContext: ClientWriteContext | undefined,
 ): Promise<AgentStreamDoneData> {
-  const fullUrl = `${apiConfig.apiUrl}${path}`;
-  const lifetime = apiConfig.authority();
+  const fullUrl = `${baseUrl}${path}`;
+  const lifetime = writeContext?.authority?.();
   const assertCurrent = () => {
-    if (lifetime !== apiConfig.authority()) throw sessionChanged();
+    if (lifetime !== undefined && lifetime !== writeContext?.authority?.()) throw sessionChanged();
   };
-  const encoded = retry?.body ?? JSON.stringify(body);
-  const headers: Record<string, string> = {
-    ...callerHeaders(options?.headers),
-    Accept: "text/event-stream",
-    "Content-Type": "application/json",
-  };
-  const token = apiConfig.bearerToken();
-  let hadAuthorization = false;
-  let authorizationToken: string | null = null;
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
-    hadAuthorization = true;
-    authorizationToken = token;
-    const actingFor = apiConfig.actAs?.() ?? null;
-    if (actingFor) headers["X-Arky-Act-As"] = actingFor;
-  } else {
-    delete headers["Authorization"];
-  }
-
-  let res: Response;
-  try {
-    res = await fetch(fullUrl, {
-      method: "POST",
-      headers,
-      body: encoded,
-      signal: options?.signal ?? lifetime,
-    });
-  } catch (error) {
-    assertCurrent();
-    const aborted = options?.signal?.aborted || (error instanceof Error && error.name === "AbortError");
-    throw new ArkyNetworkError(aborted ? "aborted" : "network", error instanceof Error ? error.message : "Network request failed", {
-      method: "POST",
-      url: fullUrl,
-    });
-  }
-
+  const res = await httpClient.postStream(path, body, options as unknown as Parameters<HttpClient["postStream"]>[2]);
   assertCurrent();
-  if (!res.ok) {
-    let data: unknown = {};
-    const contentType = res.headers.get("content-type");
-    if (contentType?.includes("application/json")) {
-      try {
-        data = await res.json();
-      } catch {
-        data = {};
-      }
-    }
-    assertCurrent();
-    if (res.status === 401 && !retry && !options?.signal?.aborted && apiConfig.refreshAuth) {
-      const recovered = await apiConfig.refreshAuth({
-        hadAuthorization,
-        authorizationToken,
-        path,
-        response: { status: res.status, data },
-      });
-      if (recovered) {
-        assertCurrent();
-        return postConversationStream(apiConfig, path, body, onEvent, options, { body: encoded });
-      }
-    }
-    const refusal = arkyRefusal(data, res.status);
-    if (!refusal) {
-      throw new ArkyNetworkError("unreadable_answer", "The refused answer carries no Arky refusal", {
-        method: "POST",
-        url: fullUrl,
-        statusCode: res.status,
-      });
-    }
-    const err = new ArkyApiError({
-      message: refusal.message,
-      code: refusal.error,
-      response: data,
-      statusCode: refusal.statusCode,
-      validationErrors: refusal.validationErrors,
-      method: "POST",
-      url: fullUrl,
-    });
-    apiConfig.onRefused?.(err);
-    throw err;
-  }
-
   if (!res.body) {
     throw new ArkyNetworkError("unreadable_answer", "Arky answered without a readable event stream", {
       method: "POST",
@@ -346,7 +161,7 @@ async function postConversationStream(
         method: "POST",
         url: fullUrl,
       });
-      apiConfig.onRefused?.(err);
+      writeContext?.onRefused?.(err);
       throw err;
     }
   };
@@ -377,15 +192,7 @@ async function postConversationStream(
   return finalReply;
 }
 
-export interface SupportFlowDeps {
-  baseUrl: string;
-  authority: () => AbortSignal;
-  bearerToken: () => string | null;
-  prepareSession: (spaceId: string) => Promise<void>;
-  flows: ClientFlowContext;
-}
-
-export function createSupportApi(apiConfig: ApiConfig, visitorDeps?: SupportFlowDeps) {
+export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWriteContext) {
   const { httpClient } = apiConfig;
   const basePath = (tenantId: string) => tenantPath(tenantId, "conversations");
   const conversationPath = (tenantId: string, id: string) => tenantRecordPath(tenantId, "conversations", id);
@@ -404,6 +211,26 @@ export function createSupportApi(apiConfig: ApiConfig, visitorDeps?: SupportFlow
     const conversationId = "conversation_id" in params ? params.conversation_id : params.id;
     return apiConfig.httpClient.get<Conversation | ClientConversation>(
       conversationPath(params.space_id, conversationId),
+      options,
+    );
+  }
+
+  function markConversationRead(
+    params: { space_id: string; id: string; sequence: number },
+    options?: RequestOptions,
+  ): Promise<ClientConversation>;
+  function markConversationRead(
+    params: MarkConversationReadParams,
+    options?: RequestOptions,
+  ): Promise<Conversation>;
+  function markConversationRead(
+    params: MarkConversationReadParams | MarkClientConversationReadParams | { space_id: string; id: string; sequence: number },
+    options?: RequestOptions,
+  ): Promise<Conversation | ClientConversation> {
+    const conversationId = "conversation_id" in params ? params.conversation_id : params.id;
+    return apiConfig.httpClient.post<Conversation | ClientConversation>(
+      `${conversationPath(params.space_id, conversationId)}/read`,
+      { sequence: params.sequence },
       options,
     );
   }
@@ -434,38 +261,6 @@ export function createSupportApi(apiConfig: ApiConfig, visitorDeps?: SupportFlow
       delete(params: DeleteInboxParams, options?: RequestOptions): Promise<{ deleted: boolean }> {
         return apiConfig.httpClient.delete<{ deleted: boolean }>(
           tenantRecordPath(params.space_id, "inboxes", params.id),
-          { ...options, params: { expected_updated_at: params.expected_updated_at } },
-        );
-      },
-    },
-
-    agent: {
-      find(params: FindAgentsParams, options?: RequestOptions): Promise<PaginatedResponse<Agent>> {
-        checkFlatQuery(params);
-        const { space_id, ...body } = params;
-        return apiConfig.httpClient.post<PaginatedResponse<Agent>>(tenantPath(space_id, "agents/query"), body, options);
-      },
-
-      get(params: GetAgentParams, options?: RequestOptions): Promise<Agent> {
-        return apiConfig.httpClient.get<Agent>(tenantRecordPath(params.space_id, "agents", params.id), options);
-      },
-
-      create(params: CreateAgentParams, options?: RequestOptions): Promise<Agent> {
-        requireId(params.id, "agent");
-        const tools = normalizeAgentTools(params.tools);
-        const { space_id, ...body } = params;
-        return apiConfig.httpClient.post<Agent>(tenantPath(space_id, "agents"), { ...body, tools }, options);
-      },
-
-      update(params: UpdateAgentParams, options?: RequestOptions): Promise<Agent> {
-        const tools = normalizeAgentTools(params.tools);
-        const { space_id, id, ...body } = params;
-        return apiConfig.httpClient.put<Agent>(tenantRecordPath(space_id, "agents", id), { ...body, tools }, options);
-      },
-
-      delete(params: DeleteAgentParams, options?: RequestOptions): Promise<{ deleted: boolean }> {
-        return apiConfig.httpClient.delete<{ deleted: boolean }>(
-          tenantRecordPath(params.space_id, "agents", params.id),
           { ...options, params: { expected_updated_at: params.expected_updated_at } },
         );
       },
@@ -503,19 +298,20 @@ export function createSupportApi(apiConfig: ApiConfig, visitorDeps?: SupportFlow
             { id, language: params.language, inbox_key: params.inbox_key, subject },
             options,
           );
-        if (visitorDeps) await visitorDeps.prepareSession(params.space_id);
+        await writeContext?.prepareSession?.(params.space_id);
         if (params.id !== undefined) {
           requireId(params.id, "conversation");
           return send(params.id);
         }
-        if (!visitorDeps) {
+        const flows = writeContext?.flows;
+        if (!flows) {
           throw new TypeError("Starting a conversation requires an explicit id");
         }
         return runDurableCreate({
-          key: visitorDeps.flows.pendingKey("conversation", `${params.space_id}:${params.inbox_key}`),
+          key: flows.pendingKey("conversation", `${params.space_id}:${params.inbox_key}`),
           label: "support conversation",
           input: { space_id: params.space_id, language: params.language, inbox_key: params.inbox_key, subject },
-          appId: () => visitorDeps.flows.appId("conversation"),
+          appId: () => flows.appId("conversation"),
           send,
           confirms: (reply, id) => reply.conversation.id === id,
         });
@@ -602,16 +398,17 @@ export function createSupportApi(apiConfig: ApiConfig, visitorDeps?: SupportFlow
             },
             options,
           );
-        if (visitorDeps) await visitorDeps.prepareSession(params.space_id);
+        await writeContext?.prepareSession?.(params.space_id);
         if (params.id !== undefined) {
           requireId(params.id, "conversation message");
           return send(params.id);
         }
-        if (!visitorDeps) {
+        const flows = writeContext?.flows;
+        if (!flows) {
           throw new TypeError("Sending a message requires an explicit id");
         }
         return runDurableCreate({
-          key: visitorDeps.flows.pendingKey("conversation-message", `${params.space_id}:${params.conversation_id}`),
+          key: flows.pendingKey("conversation-message", `${params.space_id}:${params.conversation_id}`),
           label: "support message",
           input: {
             space_id: params.space_id,
@@ -620,7 +417,7 @@ export function createSupportApi(apiConfig: ApiConfig, visitorDeps?: SupportFlow
             media_ids: params.media_ids ?? null,
             prompt_message_id: params.prompt_message_id ?? null,
           },
-          appId: () => visitorDeps.flows.appId("conversation message"),
+          appId: () => flows.appId("conversation message"),
           send,
           confirms: (reply, id) =>
             reply.conversation.id === params.conversation_id && reply.messages.some((message) => message.id === id),
@@ -628,20 +425,18 @@ export function createSupportApi(apiConfig: ApiConfig, visitorDeps?: SupportFlow
       },
 
       async streamMessage(params: StreamConversationMessageParams, options?: RequestOptions): Promise<AgentStreamDoneData> {
-        if (!visitorDeps) {
-          throw new TypeError("Streaming a message requires visitor session configuration");
-        }
+        await writeContext?.prepareSession?.(params.space_id);
+        let id: string;
         if (params.id !== undefined) {
-          requireId(params.id, "conversation message");
+          id = requireId(params.id, "conversation message");
+        } else if (writeContext?.flows) {
+          id = writeContext.flows.appId("conversation message");
+        } else {
+          throw new TypeError("Streaming a message requires an explicit id");
         }
-        await visitorDeps.prepareSession(params.space_id);
-        const id = params.id ?? visitorDeps.flows.appId("conversation message");
-        return postConversationStream(
-          {
-            apiUrl: visitorDeps.baseUrl,
-            authority: visitorDeps.authority,
-            bearerToken: visitorDeps.bearerToken,
-          },
+        return streamConversationMessage(
+          httpClient,
+          apiConfig.baseUrl,
           `${conversationPath(params.space_id, params.conversation_id)}/messages/stream`,
           {
             id,
@@ -649,6 +444,7 @@ export function createSupportApi(apiConfig: ApiConfig, visitorDeps?: SupportFlow
           },
           params.onEvent,
           options,
+          writeContext,
         );
       },
 
@@ -656,7 +452,7 @@ export function createSupportApi(apiConfig: ApiConfig, visitorDeps?: SupportFlow
         params: ClientAgentProposalParams,
         options?: RequestOptions,
       ): Promise<ClientConversationMessage> {
-        if (visitorDeps) await visitorDeps.prepareSession(params.space_id);
+        await writeContext?.prepareSession?.(params.space_id);
         return httpClient.post<ClientConversationMessage>(
           `${proposalPath(params.space_id, params.conversation_id, params.message_id, params.proposal_id)}/confirm`,
           undefined,
@@ -668,7 +464,7 @@ export function createSupportApi(apiConfig: ApiConfig, visitorDeps?: SupportFlow
         params: ClientAgentProposalParams,
         options?: RequestOptions,
       ): Promise<ClientConversationMessage> {
-        if (visitorDeps) await visitorDeps.prepareSession(params.space_id);
+        await writeContext?.prepareSession?.(params.space_id);
         return httpClient.post<ClientConversationMessage>(
           `${proposalPath(params.space_id, params.conversation_id, params.message_id, params.proposal_id)}/decline`,
           undefined,
@@ -752,13 +548,7 @@ export function createSupportApi(apiConfig: ApiConfig, visitorDeps?: SupportFlow
         );
       },
 
-      markRead(params: MarkConversationReadParams | MarkClientConversationReadParams, options?: RequestOptions): Promise<Conversation> {
-        return apiConfig.httpClient.post<Conversation>(
-          `${conversationPath(params.space_id, params.conversation_id)}/read`,
-          { sequence: params.sequence },
-          options,
-        );
-      },
+      markRead: markConversationRead,
 
       markUnread(params: MarkConversationReadParams, options?: RequestOptions): Promise<Conversation> {
         return apiConfig.httpClient.post<Conversation>(
@@ -788,10 +578,59 @@ export function createSupportApi(apiConfig: ApiConfig, visitorDeps?: SupportFlow
         );
       },
 
-      handBackToAgent(params: HandBackToAgentParams, options?: RequestOptions): Promise<Conversation> {
+      handBack(params: HandBackConversationParams, options?: RequestOptions): Promise<Conversation> {
         return apiConfig.httpClient.post<Conversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/hand-back`,
-          { agent_id: params.agent_id },
+          { step_id: params.step_id },
+          options,
+        );
+      },
+
+      createInvite(
+        params: CreateConversationInviteParams,
+        options?: RequestOptions,
+      ): Promise<CreateConversationInviteReply> {
+        requireId(params.id, "conversation invite");
+        const { space_id, conversation_id, ...body } = params;
+        return apiConfig.httpClient.post<CreateConversationInviteReply>(
+          `${conversationPath(space_id, conversation_id)}/invites`,
+          body,
+          options,
+        );
+      },
+
+      findInvites(
+        params: FindConversationInvitesParams,
+        options?: RequestOptions,
+      ): Promise<PaginatedResponse<ConversationInvite>> {
+        return apiConfig.httpClient.get<PaginatedResponse<ConversationInvite>>(
+          `${conversationPath(params.space_id, params.conversation_id)}/invites`,
+          { ...options, params: { cursor: params.cursor } },
+        );
+      },
+
+      revokeInvite(
+        params: RevokeConversationInviteParams,
+        options?: RequestOptions,
+      ): Promise<ConversationInvite> {
+        return apiConfig.httpClient.delete<ConversationInvite>(
+          `${conversationPath(params.space_id, params.conversation_id)}/invites/${segment(params.invite_id)}`,
+          { ...options, params: { expected_updated_at: params.expected_updated_at } },
+        );
+      },
+
+      async redeemInvite(
+        params: RedeemConversationInviteParams,
+        options?: RequestOptions,
+      ): Promise<RedeemConversationInviteReply> {
+        await writeContext?.prepareSession?.(params.space_id);
+        return httpClient.post<RedeemConversationInviteReply>(
+          tenantPath(params.space_id, "conversations/invites/redeem"),
+          {
+            token: params.token,
+            ...(params.pin !== undefined ? { pin: params.pin } : {}),
+            ...(params.identity_scope !== undefined ? { identity_scope: params.identity_scope } : {}),
+          },
           options,
         );
       },
@@ -834,7 +673,7 @@ export function createSupportApi(apiConfig: ApiConfig, visitorDeps?: SupportFlow
         if (typeof params.inbox_key !== "string" || !isValidKey(params.inbox_key)) {
           throw new TypeError("Starting a WebRTC call needs an inbox_key");
         }
-        if (visitorDeps) await visitorDeps.prepareSession(params.space_id);
+        await writeContext?.prepareSession?.(params.space_id);
         return httpClient.post<WebRtcCall>(
           tenantPath(params.space_id, "calls/webrtc"),
           {

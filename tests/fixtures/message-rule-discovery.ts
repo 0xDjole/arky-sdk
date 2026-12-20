@@ -97,7 +97,7 @@ export type MessageRuleContracts = [
   Assert<Equal<ResendSetup, { webhook_address: string; events: string[]; webhook_id: string | null; problems: ResendSetupProblem[] }>>,
   Assert<Equal<ResendSetupProblem['type'], 'webhook_missing' | 'webhook_duplicated' | 'webhook_secret_mismatch' | 'webhook_disabled' | 'webhook_events_missing'>>,
   Assert<Equal<Awaited<ReturnType<typeof client.space.provider.find>>, PaginatedResponse<TenantProvider>>>,
-  Assert<Equal<keyof EmailAddress, 'id' | 'space_id' | 'provider_id' | 'email'>>,
+  Assert<Equal<keyof EmailAddress, 'id' | 'space_id' | 'provider_id' | 'email' | 'delegated'>>,
   Assert<Equal<EmailAddress['provider_id'], string>>,
   Assert<Equal<CreateEmailAddressParams['provider_id'], string>>,
   Assert<Equal<EmailCapabilityReadiness, { type: 'ready' } | { type: 'unavailable'; reason: EmailReadinessReason } | { type: 'check_failed'; reason: EmailReadinessReason }>>,

@@ -53,11 +53,11 @@ export type PushConnection =
   | { type: "web_push"; public_key: string; subject: string };
 
 export type TenantProviderType =
-  | { type: "resend"; webhook_id: string; email: string | null; standard_addresses: StandardAddresses }
-  | { type: "parent_resend"; provider_id: string; email: string | null }
+  | { type: "resend"; webhook_id: string; standard_addresses: StandardAddresses }
+  | { type: "resend_address"; provider_id: string; email: string; delegated: boolean }
   | ({ type: "stripe" } & TenantStripeLogin)
   | { type: "monri"; environment: MonriEnvironment }
-  | { type: "arky_resend"; email: string | null }
+  | { type: "arky_resend" }
   | ({ type: "arky_stripe" } & TenantStripeLogin)
   | { type: "arky_monri"; environment: MonriEnvironment }
   | { type: "twilio"; account_sid: string }
@@ -533,6 +533,13 @@ export interface ConnectArkyCerebrasTenantProviderParams {
 }
 
 export interface ReplaceCerebrasKeyParams {
+  space_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  api_key: string;
+}
+
+export interface ReplaceElevenLabsKeyParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;

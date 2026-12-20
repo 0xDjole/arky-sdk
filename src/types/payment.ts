@@ -151,6 +151,13 @@ export type StripeCardStatus =
       stripe_payment_method_id: string;
       details: CardDetails;
     }
+  | {
+      type: "revoking";
+      stripe_customer_id: string;
+      stripe_payment_method_id: string;
+      details: CardDetails;
+      claim: ProviderOperationClaim;
+    }
   | { type: "failed"; error: ProviderEffectError }
   | { type: "cancelled" }
   | { type: "removed"; details: CardDetails; reason: CardRemoval };
@@ -250,6 +257,12 @@ export type ClientStripeCardStatus =
       stripe_payment_method_id: string;
       details: CardDetails;
     }
+  | {
+      type: "revoking";
+      stripe_customer_id: string;
+      stripe_payment_method_id: string;
+      details: CardDetails;
+    }
   | { type: "failed" }
   | { type: "cancelled" }
   | { type: "removed"; details: CardDetails; reason: ClientCardRemoval };
@@ -329,6 +342,8 @@ export type StripeRefundStatus =
     }
   | { type: "failed"; stripe_refund_id: string }
   | { type: "cancelled"; stripe_refund_id: string }
+  | { type: "confirmed_made"; stripe_refund_id: string }
+  | { type: "confirmed_not_made" }
   | { type: "refused"; error?: ProviderEffectError }
   | { type: "not_sent"; error?: ProviderEffectError };
 
@@ -365,7 +380,9 @@ export type StripeDashboardRefundStatus =
       failure_balance_transaction_id: string;
     }
   | { type: "failed"; stripe_refund_id: string }
-  | { type: "cancelled"; stripe_refund_id: string };
+  | { type: "cancelled"; stripe_refund_id: string }
+  | { type: "confirmed_made"; stripe_refund_id: string }
+  | { type: "confirmed_not_made" };
 
 export interface StripeDashboardRefund {
   type: "stripe_dashboard";
@@ -519,7 +536,7 @@ export type StripeCardPaymentStatus =
     }
   | { type: "cancelled"; stripe_payment_intent_id: string }
   | { type: "failed"; error?: ProviderEffectError }
-  | { type: "confirmed_made"; stripe_payment_intent_id: string }
+  | { type: "confirmed_made"; stripe_payment_intent_id: string; stripe_charge_id: string }
   | { type: "confirmed_not_made" };
 
 export interface StripeCardPayment {
@@ -820,6 +837,8 @@ export interface FindPaymentsParams {
   status?: PaymentStatusName;
   type?: PaymentTypeName;
   on_hold?: boolean;
+  has_open_dispute?: boolean;
+  has_unknown_refund?: boolean;
   created_at_from?: EpochMilliseconds;
   created_at_to?: EpochMilliseconds;
   method?: RecordedMethod["type"];
@@ -867,6 +886,12 @@ export interface VoidPaymentParams {
   payment_id: string;
   expected_updated_at: EpochMilliseconds;
   reason: string;
+}
+
+export interface CancelPaymentParams {
+  space_id: string;
+  payment_id: string;
+  expected_updated_at: EpochMilliseconds;
 }
 
 export interface AllocatePaymentRefundParams {
@@ -920,6 +945,11 @@ export interface CancelPaymentRefundParams {
   expected_updated_at: EpochMilliseconds;
 }
 
+export type RefundResolution =
+  | { type: "made"; transaction_id: string }
+  | { type: "stripe_refund"; stripe_refund_id: string }
+  | { type: "not_made" };
+
 export type MonriConfirmation =
   { type: "made"; transaction_id: string } | { type: "not_made" };
 
@@ -928,12 +958,12 @@ export interface ResolvePaymentRefundParams {
   payment_id: string;
   refund_id: string;
   expected_updated_at: EpochMilliseconds;
-  outcome: MonriConfirmation;
+  outcome: RefundResolution;
 }
 
 export type ChargeResolution =
   | { type: "made"; transaction_id: string }
-  | { type: "payment_intent"; stripe_payment_intent_id: string }
+  | { type: "payment_intent"; stripe_payment_intent_id: string; stripe_charge_id: string }
   | { type: "not_made" };
 
 export interface ResolvePaymentChargeParams {
@@ -954,7 +984,7 @@ export interface ResolvePaymentHoldParams {
 export interface ExhaustedPayment {
   job_id: string;
   payment_option_id: string;
-  kind: "stripe" | "monri";
+  type: "stripe" | "monri";
   received_at: EpochMilliseconds;
   budget_started_at: EpochMilliseconds;
   attempts: number;
@@ -970,3 +1000,5 @@ export interface RetryIncomingPaymentParams extends FindIncomingPaymentsParams {
   payment_option_id: string;
   expected_budget_started_at: EpochMilliseconds;
 }
+
+export interface DismissIncomingPaymentParams extends RetryIncomingPaymentParams {}

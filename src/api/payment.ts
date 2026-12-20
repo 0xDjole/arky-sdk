@@ -3,8 +3,10 @@ import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
   AllocatePaymentRefundParams,
+  CancelPaymentParams,
   CancelPaymentRefundParams,
   CreatePaymentRefundParams,
+  DismissIncomingPaymentParams,
   ExhaustedPayment,
   FindIncomingPaymentsParams,
   GetPaymentParams,
@@ -65,6 +67,15 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
       );
     },
 
+    dismissIncoming(params: DismissIncomingPaymentParams, options?: RequestOptions): Promise<{ success: boolean }> {
+      const { space_id, cursor, job_id, payment_option_id, expected_budget_started_at } = params;
+      return apiConfig.httpClient.post<{ success: boolean }>(
+        tenantPath(space_id, "incoming-payments/dismiss"),
+        { cursor, job_id, payment_option_id, expected_budget_started_at },
+        options,
+      );
+    },
+
     get(params: GetPaymentParams, options?: RequestOptions): Promise<Payment> {
       return apiConfig.httpClient.get<Payment>(paymentPath(params.space_id, params.id), options);
     },
@@ -92,6 +103,14 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.post<Payment>(
         `${paymentPath(params.space_id, params.payment_id)}/void`,
         { expected_updated_at: params.expected_updated_at, reason: params.reason },
+        options,
+      );
+    },
+
+    cancel(params: CancelPaymentParams, options?: RequestOptions): Promise<Payment> {
+      return apiConfig.httpClient.post<Payment>(
+        `${paymentPath(params.space_id, params.payment_id)}/cancel`,
+        { expected_updated_at: params.expected_updated_at },
         options,
       );
     },

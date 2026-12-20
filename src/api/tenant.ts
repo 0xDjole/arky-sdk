@@ -174,7 +174,13 @@ export const createTenantApi = (apiConfig: ApiConfig) => ({
   requestDeletion(params: RequestTenantDeletionParams, options?: RequestOptions): Promise<Space> {
     return apiConfig.httpClient.post<Space>(
       `/v1/tenants/${requireTenantId(params.id)}/deletion`,
-      { confirmation: params.confirmation, expected_updated_at: params.expected_updated_at },
+      {
+        confirmation: params.confirmation,
+        expected_updated_at: params.expected_updated_at,
+        ...(params.acknowledge_open_disputes !== undefined
+          ? { acknowledge_open_disputes: params.acknowledge_open_disputes }
+          : {}),
+      },
       options,
     );
   },

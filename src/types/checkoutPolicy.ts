@@ -1,6 +1,6 @@
 import type { EpochMilliseconds } from "./time";
 import type { Currency, TimeRange } from "./common";
-import type { CheckoutPaymentAction } from "./payment";
+import type { CheckoutPaymentAction, ClientPaymentMethodSetupStart } from "./payment";
 import type { CheckoutPaymentChoice } from "./cart";
 import type { CheckoutMode } from "./permission";
 
@@ -13,8 +13,7 @@ export type CheckoutChallengeMethod =
 export type CheckoutChallengePurpose =
   | { type: "precheck" }
   | { type: "review_access" }
-  | { type: "checkout" }
-  | { type: "checkout_after_link"; link_challenge_id: string };
+  | { type: "checkout" };
 
 export type CheckoutChallengeStatus =
   | { type: "pending" }
@@ -42,6 +41,8 @@ export interface CartConfirmation {
   cart_id: string;
   status: CartConfirmationStatus;
   confirmed: boolean;
+  phone_confirmed: boolean;
+  email_confirmed: boolean;
   phone: string | null;
   email: string | null;
   failed_attempts: number;
@@ -76,15 +77,58 @@ export type CartLinkAcceptance =
       type: "placed";
       order_id: string;
       number: string;
+      cart_id?: string;
+      payment_id: string | null;
       payment_action: CheckoutPaymentAction;
+      payment_method_id: string | null;
+      payment_method_setup: ClientPaymentMethodSetupStart | null;
       sign_in: CheckoutSignIn;
     }
   | ({ type: "continue" } & CartConfirmation);
 
 export interface CartConfirmationProof {
   confirmation_id: string;
+  challenge_id?: string | null;
   code: string | null;
   continuation: string | null;
+}
+
+export interface IdentityCartConfirmation {
+  id: string;
+  space_id: string;
+  tenant_key: string;
+  cart_id: string;
+  phone: string | null;
+  email: string | null;
+  lines: CartLinkPreviewLine[];
+  total: number;
+  currency: Currency;
+  mode: CheckoutMode;
+  expires_at: EpochMilliseconds;
+  expected_updated_at: EpochMilliseconds;
+  presentation_digest: string;
+}
+
+export interface IdentityCartConfirmations {
+  items: IdentityCartConfirmation[];
+}
+
+export interface FindIdentityCartConfirmationsParams {
+  language?: string;
+}
+
+export interface AcceptIdentityCartConfirmationParams {
+  id: string;
+  order_id: string;
+  order_token: string;
+  expected_updated_at: EpochMilliseconds;
+  presentation_digest: string;
+  language: string;
+  payment: CheckoutPaymentChoice;
+}
+
+export interface DeclineIdentityCartConfirmationParams {
+  id: string;
 }
 
 export type CartConfirmationRefusalCode =
@@ -122,6 +166,16 @@ export interface IssueCartChallengeParams {
   confirmation_id: string;
   method: CheckoutChallengeMethod;
   language: string;
+  continuation?: string | null;
+}
+
+export interface ProveCartCodeParams {
+  space_id: string;
+  id: string;
+  confirmation_id: string;
+  challenge_id?: string | null;
+  code: string;
+  continuation: string | null;
 }
 
 export interface ClientPrecheckCartParams {
@@ -153,6 +207,7 @@ export interface ClientIssueCartChallengeParams {
   confirmation_id: string;
   method: CheckoutChallengeMethod;
   language: string;
+  continuation?: string | null;
 }
 
 export interface ClientProveCartCodeParams {
@@ -161,6 +216,7 @@ export interface ClientProveCartCodeParams {
   token?: string | null;
   market_id?: string;
   confirmation_id: string;
+  challenge_id?: string | null;
   code: string;
   continuation: string | null;
 }

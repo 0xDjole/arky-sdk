@@ -71,7 +71,7 @@ export type AccessOfferingContracts = [
   Assert<Equal<keyof CreateAccessOfferingParams, Exclude<keyof AccessOffering, "created_at" | "updated_at">>>,
   Assert<Equal<keyof UpdateAccessOfferingParams, keyof CreateAccessOfferingParams | "expected_updated_at">>,
   Assert<Equal<Extract<AccessPlanType, { type: "recurring" }>["renewal"], RenewalRules>>,
-  Assert<Equal<keyof RenewalRules, "on_exhaustion" | "unpaid_order" | "retry_offsets" | "recovery_window" | "access_grace" | "reminder">>,
+  Assert<Equal<keyof RenewalRules, "on_exhaustion" | "unpaid_renewal" | "retry_offsets" | "access_grace" | "reminder">>,
   Assert<Equal<RenewalRules["access_grace"]["type"], "none" | "for">>,
   Assert<Equal<RenewalPolicy["type"], "one_time_only" | "recurring">>,
   Assert<Equal<ClientAccessOfferingPlan["type"], AccessPlanType>>,

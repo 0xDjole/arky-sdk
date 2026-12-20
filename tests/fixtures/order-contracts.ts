@@ -112,7 +112,7 @@ export type OrderContracts = [
   Assert<Equal<OrderStatus, Public.OrderStatus>>,
   Assert<Equal<OrderStatus, "pending" | "confirmed" | "partially_cancelled" | "cancelled">>,
   Assert<Equal<OrderSource["type"], "client" | "reorder" | "tenant" | "agent_call" | "agent_chat" | "renewal">>,
-  Assert<Equal<Exclude<OrderSource, { type: "renewal" }>, { type: "client"; cart_id: string; session_id?: string; acting?: Acting; identity?: OrderIdentity } | { type: "reorder"; cart_id: string; session_id?: string; order_id: string; acting?: Acting } | { type: "tenant"; cart_id: string; identity?: OrderIdentity } | { type: "agent_call"; cart_id: string; agent_id?: string; conversation_message_id?: string; caller?: OrderCaller; identity?: OrderIdentity } | { type: "agent_chat"; cart_id: string; agent_id?: string; conversation_message_id?: string; identity?: OrderIdentity }>>,
+  Assert<Equal<Exclude<OrderSource, { type: "renewal" }>, { type: "client"; cart_id: string; session_id?: string; acting?: Acting; identity?: OrderIdentity } | { type: "reorder"; cart_id: string; session_id?: string; order_id: string; acting?: Acting } | { type: "tenant"; cart_id: string; identity?: OrderIdentity } | { type: "agent_call"; cart_id: string; step_id?: string; conversation_message_id?: string; caller?: OrderCaller; identity?: OrderIdentity } | { type: "agent_chat"; cart_id: string; step_id?: string; conversation_message_id?: string; identity?: OrderIdentity }>>,
   Assert<Equal<OrderIdentity, { type: "created_unconfirmed" } | { type: "created_confirmed" } | { type: "existing_unconfirmed" } | { type: "existing_confirmed" } | { type: "disputed_unconfirmed" } | { type: "unconfirmed" } | { type: "confirmed" }>>,
   Assert<Equal<OrderCaller, { type: "number"; number: string } | { type: "withheld" }>>,
   Assert<RequiredField<Order, "identity_id">>,
@@ -170,7 +170,7 @@ export type OrderContracts = [
   Assert<Equal<OrderBuyerTax["type"], "standard" | "reverse_charge" | "exempt">>,
   Assert<Equal<Extract<OrderBuyerTax, { type: "standard" }>, { type: "standard"; registrations: OrderTaxRegistration[] }>>,
   Assert<Equal<Extract<OrderBuyerTax, { type: "exempt" }>, { type: "exempt"; reason: string; registrations: OrderTaxRegistration[] }>>,
-  Assert<Equal<Actor, { type: "session"; identity_id: string; session_id: string } | { type: "api_token"; identity_id: string; api_token_id: string } | { type: "agent"; agent_id: string; conversation_message_id: string } | { type: "arky" }>>,
+  Assert<Equal<Actor, { type: "session"; identity_id: string; session_id: string } | { type: "api_token"; identity_id: string; api_token_id: string } | { type: "agent"; step_id: string; conversation_message_id: string } | { type: "arky" }>>,
   Assert<Equal<Extract<Actor, { type: "session" | "api_token" }>["identity_id"], string>>,
   Assert<Equal<Order["collection"], OrderCollection>>,
   Assert<Equal<OrderCollection["type"], "free" | "payment_option" | "subscription" | "on_account">>,
@@ -179,12 +179,12 @@ export type OrderContracts = [
   Assert<Equal<Extract<OrderSource, { type: "renewal" }>, { type: "renewal"; recovery: RenewalRecovery }>>,
   Assert<Equal<RenewalRecovery, { type: "none" } | { type: "recovering"; first_failure_at: EpochMilliseconds; retries_started: number } | { type: "exhausted"; first_failure_at: EpochMilliseconds; retries_started: number } | { type: "resolved"; first_failure_at: EpochMilliseconds; retries_started: number }>>,
   Assert<Missing<Extract<OrderSource, { type: "renewal" }>, "order_package_line_item_id">>,
-  Assert<Equal<keyof OrderSubscriptionLineItem, "id" | "accepted_terms" | "grant_id" | "applied_grant_id" | "applied_at" | "renewal_of_grant_id" | "switch_adjustment" | "terms_id" | "offering_id" | "access_id" | "price_id" | "occurrence" | "fee" | "revocation" | "status" | "created_at" | "updated_at" | "access_offering" | "access">>,
+  Assert<Equal<keyof OrderSubscriptionLineItem, "id" | "accepted_terms" | "grant_id" | "applied_at" | "renewal_of_grant_id" | "switch_adjustment" | "terms_id" | "offering_id" | "access_id" | "price_id" | "occurrence" | "fee" | "revocation" | "status" | "created_at" | "updated_at" | "access_offering" | "access">>,
   Assert<Equal<OrderSubscriptionLineItem["occurrence"], SubscriptionOccurrence>>,
   Assert<Equal<OrderSubscriptionLineItem["accepted_terms"], SubscriptionTerms | undefined>>,
   Assert<Missing<Extract<WebhookOrderLineItem, { type: "subscription" }>, "access_offering">>,
   Assert<Equal<Extract<WebhookOrderLineItem, { type: "subscription" }>["accepted_terms"], SubscriptionTerms | undefined>>,
-  Assert<Equal<OrderLineItemOrigin, { type: "direct" } | { type: "subscription"; order_subscription_line_item_id: string; entitlement_id: string }>>,
+  Assert<Equal<OrderLineItemOrigin, { type: "direct" } | { type: "subscription"; order_subscription_line_item_id: string; grant_item_id: string }>>,
   Assert<Equal<DeliveryPricing["type"], "rate" | "subscription_delivery_terms">>,
   Assert<Equal<Parameters<ReturnType<typeof createArky>["commerce"]["subscription"]["findOrders"]>[0]["id"], string>>,
   Assert<Equal<Order["market_id"], string>>,
@@ -227,8 +227,8 @@ export type OrderContracts = [
     Equal<
       BookingResponse,
       | { type: "unanswered" }
-      | { type: "coming"; responder?: { type: "link" } | { type: "identity" } | { type: "agent"; agent_id?: string; conversation_message_id?: string } | { type: "tenant" }; at: EpochMilliseconds }
-      | { type: "change_requested"; responder?: { type: "link" } | { type: "identity" } | { type: "agent"; agent_id?: string; conversation_message_id?: string } | { type: "tenant" }; at: EpochMilliseconds }
+      | { type: "coming"; responder?: { type: "link" } | { type: "identity" } | { type: "agent"; step_id?: string; conversation_message_id?: string } | { type: "tenant" }; at: EpochMilliseconds }
+      | { type: "change_requested"; responder?: { type: "link" } | { type: "identity" } | { type: "agent"; step_id?: string; conversation_message_id?: string } | { type: "tenant" }; at: EpochMilliseconds }
     >
   >,
   Assert<

@@ -14,6 +14,10 @@ export type CollectionEditableStatus = Exclude<CollectionStatus, { type: "deleti
 
 export type CollectionAudit = { type: "none" } | { type: "reads" } | { type: "writes" } | { type: "reads_and_writes" };
 
+export type CollectionShare = { type: "none" } | { type: "identity_snapshot"; recipient_field: string };
+
+export type CollectionSubject = { type: "none" } | { type: "field"; key: string };
+
 export interface Collection {
   id: string;
   space_id: string;
@@ -22,6 +26,8 @@ export interface Collection {
   fields: Field[];
   status: CollectionStatus;
   audit: CollectionAudit;
+  share: CollectionShare;
+  subject_field: CollectionSubject;
   challenge?: ChallengeWidget;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -204,6 +210,8 @@ export interface CreateCollectionParams {
   fields: Field[];
   status?: CollectionEditableStatus;
   audit?: CollectionAudit;
+  share?: CollectionShare;
+  subject_field?: CollectionSubject;
 }
 
 export interface UpdateCollectionParams {
@@ -215,6 +223,8 @@ export interface UpdateCollectionParams {
   fields?: Field[];
   status?: CollectionEditableStatus;
   audit?: CollectionAudit;
+  share?: CollectionShare;
+  subject_field?: CollectionSubject;
 }
 
 export interface DeleteCollectionParams {
@@ -231,7 +241,7 @@ export interface ShareRecordParams {
   space_id: string;
   record_id: string;
   target_tenant_id: string;
-  target_doctor_id: string;
+  target_identity_id: string;
 }
 
 export interface GetRecordParams {

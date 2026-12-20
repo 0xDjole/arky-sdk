@@ -689,6 +689,7 @@ export interface EmailAddress {
   space_id: string;
   provider_id: string;
   email: string;
+  delegated: boolean;
 }
 
 export interface ParentEmailDomain {

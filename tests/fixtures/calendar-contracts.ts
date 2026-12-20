@@ -132,6 +132,11 @@ export type CalendarContracts = [
   Assert<Equal<Extract<AuditSubjectType, "default_access_grant" | "tenant_access_grant" | "agent_access_grant" | "company_access_grant" | "api_token">, "default_access_grant" | "tenant_access_grant" | "agent_access_grant" | "company_access_grant" | "api_token">>,
   Assert<Equal<Extract<AuditSubjectType, "all_standard_tenants_identity_access" | "tenant_identity_access" | "company_identity_access">, never>>,
   Assert<Equal<Extract<AuditSubjectType, "tenant_plan_charge" | "tenant_subscription" | "digital_asset">, never>>,
-  Assert<Equal<Extract<AuditSubjectType, "inbox" | "agent">, "inbox" | "agent">>,
+  Assert<Equal<Extract<AuditSubjectType, "inbox" | "agent">, "inbox">>,
+  Assert<Equal<Extract<AuditSubjectType, "agent">, never>>,
+  Assert<Equal<Extract<AuditLogType, { type: "agent_access_grant_created" | "agent_access_grant_updated" | "agent_access_grant_deleted" }>,
+    | { type: "agent_access_grant_created"; grant_id: string; step_id: string; inbox_id: string }
+    | { type: "agent_access_grant_updated"; grant_id: string; step_id: string; inbox_id: string }
+    | { type: "agent_access_grant_deleted"; grant_id: string; step_id: string; inbox_id: string }>>,
   Assert<Equal<Extract<AuditSubjectType, "identity_direct_access_grant" | "company_direct_access_grant">, never>>,
 ];

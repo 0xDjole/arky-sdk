@@ -20,10 +20,14 @@ import type { ArkyClient } from "../index";
 import { DurableRequestError, isDefiniteRefusal } from "../utils/durableRequest";
 import { latestPayment, paymentOutcome } from "../utils/paymentOutcome";
 import type { CartScope, CartStore } from "./cart";
+import type { CartConfirmation, CartConfirmationProof, CartReview } from "../types/checkoutPolicy";
 import type {
   ArkyCartQuoteParams,
   ArkyCheckoutErrorCode,
+  ArkyCheckoutIssueChallengeParams,
+  ArkyCheckoutPaymentMode,
   ArkyCheckoutPlaceParams,
+  ArkyCheckoutProveCodeParams,
   ArkyCheckoutShipToParams,
   ArkyCheckoutState,
   ArkyCheckoutStep,
@@ -83,6 +87,9 @@ interface CheckoutLocal {
   contact_phone: string | null;
   contact_name: ContactName;
   payment_option_id: string | null;
+  payment_mode: ArkyCheckoutPaymentMode;
+  confirmation: CartConfirmation | null;
+  confirmation_proof: CartConfirmationProof | null;
   pending: ArkyCheckoutState["pending"];
   placed: ArkyPlacedCheckout | null;
   payment: Payment | null;
@@ -137,6 +144,9 @@ const initialLocal: CheckoutLocal = {
   contact_phone: null,
   contact_name: { type: "none" },
   payment_option_id: null,
+  payment_mode: "payment_option",
+  confirmation: null,
+  confirmation_proof: null,
   pending: null,
   placed: null,
   payment: null,
@@ -208,6 +218,9 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
     destination: currentCart ? destinationOf(currentCart) : null,
     billing_address: currentCart?.billing_address.type === "address" ? currentCart.billing_address.address : null,
     payment_option_id: current.payment_option_id,
+    payment_mode: current.payment_mode,
+    confirmation: current.confirmation,
+    confirmation_proof: current.confirmation_proof,
     pending: current.pending,
     placed: current.placed,
     payment: current.payment,
@@ -323,7 +336,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
       payment_method_id: result.payment_method_id,
       payment_method_setup: result.payment_method_setup,
     };
-    patch({ pending: null, placed, payment: null });
+    patch({ pending: null, placed, payment: null, confirmation: null, confirmation_proof: null });
     if (placed.payment_id !== null && placed.payment_action.type === "none") {
       const payment = await readPayment(operation, placed);
       operation.assertCurrent();
@@ -366,6 +379,14 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
   }
 
   function paymentChoice(current: ClientCartQuote, params: ArkyCheckoutPlaceParams): CheckoutPaymentChoice {
+    const useOnAccount = params.on_account ?? local.get().payment_mode === "on_account";
+    if (useOnAccount) {
+      const paymentOptionId = local.get().payment_option_id;
+      if (paymentOptionId === null || !current.payment_option_ids.includes(paymentOptionId)) {
+        throw new CheckoutFlowError("not_ready", "Choose one of the quote's payment options first");
+      }
+      return { type: "on_account", payment_option_id: paymentOptionId };
+    }
     const save = savedCard(current, params);
     if (current.totals.total === 0 && save.type === "dont_save") return { type: "free" };
     const paymentOptionId = local.get().payment_option_id;
@@ -373,6 +394,16 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
       throw new CheckoutFlowError("not_ready", "Choose one of the quote's payment options first");
     }
     return { type: "payment_option", payment_option_id: paymentOptionId, return_url: null, save_payment_method: save };
+  }
+
+  function proofForConfirmation(confirmation: CartConfirmation, challengeId?: string | null): CartConfirmationProof | null {
+    if (!confirmation.confirmed) return null;
+    return {
+      confirmation_id: confirmation.id,
+      ...(challengeId !== undefined ? { challenge_id: challengeId } : {}),
+      code: null,
+      continuation: confirmation.continuation,
+    };
   }
 
   function withReturnUrl(payment: CheckoutPaymentChoice, orderId: string, params: ArkyCheckoutPlaceParams): CheckoutPaymentChoice {
@@ -422,6 +453,8 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
         contact_email: email === null || language === null ? null : { email, language },
         contact_phone: phone,
         contact_name: params.contact_name === undefined ? { type: "none" } : { ...params.contact_name },
+        confirmation: null,
+        confirmation_proof: null,
         error: null,
       });
     },
@@ -482,7 +515,99 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
       if (!reviewed || !reviewed.payment_option_ids.includes(params.payment_option_id)) {
         throw new CheckoutFlowError("not_ready", "Choose one of the quote's payment options");
       }
-      patch({ payment_option_id: params.payment_option_id, error: null });
+      patch({
+        payment_option_id: params.payment_option_id,
+        payment_mode: params.mode ?? "payment_option",
+        error: null,
+      });
+    },
+
+    precheck(options?: RequestOptions): Promise<CartConfirmation> {
+      return step(async (operation) => {
+        const current = local.get();
+        const confirmation = await cart.precheck(
+          { phone: current.contact_phone, email: current.contact_email?.email ?? null },
+          options,
+        );
+        operation.assertCurrent();
+        patch({ confirmation, confirmation_proof: proofForConfirmation(confirmation) });
+        return confirmation;
+      });
+    },
+
+    reviewConfirmation(options?: RequestOptions): Promise<CartReview> {
+      return step(async (operation) => {
+        const current = local.get();
+        const reviewed = await cart.review(
+          { phone: current.contact_phone, email: current.contact_email?.email ?? null },
+          options,
+        );
+        operation.assertCurrent();
+        if (reviewed.type === "direct") {
+          patch({ confirmation: null, confirmation_proof: null });
+        } else {
+          const { type: _type, ...confirmation } = reviewed;
+          patch({ confirmation, confirmation_proof: proofForConfirmation(confirmation) });
+        }
+        return reviewed;
+      });
+    },
+
+    continueConfirmation(confirmation: CartConfirmation): ArkyCheckoutState {
+      patch({
+        confirmation,
+        confirmation_proof: proofForConfirmation(confirmation),
+        error: null,
+      });
+      return state.get();
+    },
+
+    issueChallenge(params: ArkyCheckoutIssueChallengeParams, options?: RequestOptions): Promise<CartConfirmation> {
+      return step(async (operation) => {
+        const existing = local.get().confirmation;
+        const confirmationId = params.confirmation_id ?? existing?.id;
+        if (!confirmationId) {
+          throw new CheckoutFlowError("not_ready", "Review the cart confirmation before requesting a challenge");
+        }
+        const continuation = params.continuation !== undefined ? params.continuation : existing?.continuation ?? undefined;
+        const updated = await cart.issueChallenge(
+          {
+            confirmation_id: confirmationId,
+            method: params.method,
+            ...(continuation !== undefined ? { continuation } : {}),
+          },
+          options,
+        );
+        operation.assertCurrent();
+        patch({ confirmation: updated, confirmation_proof: proofForConfirmation(updated) });
+        return updated;
+      });
+    },
+
+    proveCode(params: ArkyCheckoutProveCodeParams, options?: RequestOptions): Promise<CartConfirmation> {
+      return step(async (operation) => {
+        const existing = local.get().confirmation;
+        const confirmationId = params.confirmation_id ?? existing?.id;
+        if (!confirmationId) {
+          throw new CheckoutFlowError("not_ready", "Review the cart confirmation before proving a code");
+        }
+        const continuation = params.continuation !== undefined ? params.continuation : existing?.continuation ?? null;
+        const updated = await cart.proveCode(
+          {
+            confirmation_id: confirmationId,
+            ...(params.challenge_id !== undefined ? { challenge_id: params.challenge_id } : {}),
+            code: params.code,
+            continuation,
+          },
+          options,
+        );
+        operation.assertCurrent();
+        patch({
+          confirmation: updated,
+          confirmation_proof: proofForConfirmation(updated, params.challenge_id),
+        });
+        return updated;
+      });
     },
 
     setPromotionCodes(params: ArkySetPromotionCodesParams): Promise<ArkyCheckoutState> {
@@ -514,6 +639,13 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
         const contactPhone = local.get().contact_phone;
         if (contactEmail === null && contactPhone === null) throw new CheckoutFlowError("not_ready", "Add a contact email or phone first");
         const chosen = paymentChoice(reviewed, params);
+        const currentLocal = local.get();
+        const confirmation =
+          params.confirmation !== undefined
+            ? params.confirmation
+            : currentLocal.confirmation_proof ??
+              (currentLocal.confirmation ? proofForConfirmation(currentLocal.confirmation) : null) ??
+              undefined;
         const orderId = context.appId("order");
         await cart.retainCheckout({
           order_id: orderId,
@@ -522,6 +654,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
           ...(contactPhone !== null ? { contact_phone: contactPhone } : {}),
           ...contactNames(),
           payment: withReturnUrl(chosen, orderId, params),
+          ...(confirmation !== undefined ? { confirmation } : {}),
         });
         const result = await recoverKept(operation);
         if (!result) throw new CheckoutFlowError("interrupted", "The kept checkout was settled elsewhere; read the order");

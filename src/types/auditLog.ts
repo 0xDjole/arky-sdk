@@ -55,7 +55,6 @@ export type AuditSubjectType =
   | "phone_number"
   | "email_address"
   | "inbox"
-  | "agent"
   | "sales_channel"
   | "zone"
   | "tax_category"
@@ -128,9 +127,9 @@ export type AuditLogType =
   | { type: "tenant_access_grant_created"; grant_id: string; identity_id: string | null }
   | { type: "tenant_access_grant_updated"; grant_id: string; identity_id: string | null }
   | { type: "tenant_access_grant_deleted"; grant_id: string; identity_id: string | null }
-  | { type: "agent_access_grant_created"; grant_id: string }
-  | { type: "agent_access_grant_updated"; grant_id: string }
-  | { type: "agent_access_grant_deleted"; grant_id: string }
+  | { type: "agent_access_grant_created"; grant_id: string; step_id: string; inbox_id: string }
+  | { type: "agent_access_grant_updated"; grant_id: string; step_id: string; inbox_id: string }
+  | { type: "agent_access_grant_deleted"; grant_id: string; step_id: string; inbox_id: string }
   | { type: "company_access_grant_created"; company_id: string; grant_id: string; identity_id: string | null }
   | { type: "company_access_grant_updated"; company_id: string; grant_id: string; identity_id: string | null }
   | { type: "company_access_grant_deleted"; company_id: string; grant_id: string; identity_id: string | null }
@@ -178,6 +177,13 @@ export type AuditLogType =
   | { type: "identity_recovery_completed"; identity_id: string; recovery_id: string }
   | { type: "identity_suspended"; identity_id: string; reason: string }
   | { type: "identity_unsuspended"; identity_id: string }
+  | { type: "sign_in_succeeded"; identity_id: string; session_id: string }
+  | { type: "sign_in_failed"; identity_id?: string | null; session_id?: string | null }
+  | { type: "pin_set"; identity_id: string }
+  | { type: "pin_verified"; identity_id: string; session_id?: string | null }
+  | { type: "pin_failed"; identity_id: string }
+  | { type: "pin_locked"; identity_id: string }
+  | { type: "pin_changed"; identity_id: string }
   | { type: "api_token_created"; identity_id: string; api_token_id: string }
   | { type: "api_token_revoked"; identity_id: string; api_token_id: string }
   | { type: "api_token_deleted"; identity_id: string; api_token_id: string }
@@ -296,9 +302,6 @@ export type AuditLogType =
   | { type: "inbox_created"; inbox_id: string }
   | { type: "inbox_updated"; inbox_id: string }
   | { type: "inbox_deleted"; inbox_id: string }
-  | { type: "agent_created"; agent_id: string }
-  | { type: "agent_updated"; agent_id: string }
-  | { type: "agent_deleted"; agent_id: string }
   | { type: "sales_channel_created"; sales_channel_id: string }
   | { type: "sales_channel_updated"; sales_channel_id: string }
   | { type: "sales_channel_deleted"; sales_channel_id: string }

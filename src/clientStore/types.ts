@@ -19,6 +19,11 @@ import type {
   ClientCheckoutCartInput,
   ClientCurrentCartParams,
 } from "../types/cart";
+import type {
+  CartConfirmation,
+  CartConfirmationProof,
+  CheckoutChallengeMethod,
+} from "../types/checkoutPolicy";
 import type { ClientPrice, PriceRef } from "../types/price";
 import type { BookingLineSession } from "../types/order";
 import type { CheckoutPaymentAction, ClientPaymentMethodSetupStart, Payment } from "../types/payment";
@@ -102,6 +107,29 @@ export interface ArkyCartQuoteParams {
   contact_phone?: string;
 }
 
+export interface ArkyCartPrecheckParams {
+  phone: string | null;
+  email: string | null;
+}
+
+export interface ArkyCartReviewParams {
+  phone: string | null;
+  email: string | null;
+}
+
+export interface ArkyCartIssueChallengeParams {
+  confirmation_id: string;
+  method: CheckoutChallengeMethod;
+  continuation?: string | null;
+}
+
+export interface ArkyCartProveCodeParams {
+  confirmation_id: string;
+  challenge_id?: string | null;
+  code: string;
+  continuation: string | null;
+}
+
 export interface ArkyCartCheckoutParams {
   order_token?: string;
   order_id?: string;
@@ -109,6 +137,7 @@ export interface ArkyCartCheckoutParams {
   contact_phone?: string | null;
   contact_name?: ContactName;
   payment: CheckoutPaymentChoice;
+  confirmation?: CartConfirmationProof | null;
   clear_after_checkout?: boolean;
 }
 
@@ -133,6 +162,8 @@ export type ArkyCheckoutErrorCode =
   | "unavailable"
   | "failed";
 
+export type ArkyCheckoutPaymentMode = "payment_option" | "on_account";
+
 export interface ArkyCheckoutState {
   step: ArkyCheckoutStep;
   busy: boolean;
@@ -144,6 +175,9 @@ export interface ArkyCheckoutState {
   destination: CartDeliveryDestination | null;
   billing_address: PostalAddress | null;
   payment_option_id: string | null;
+  payment_mode: ArkyCheckoutPaymentMode;
+  confirmation: CartConfirmation | null;
+  confirmation_proof: CartConfirmationProof | null;
   pending: ClientCheckoutCartInput | null;
   placed: ArkyPlacedCheckout | null;
   payment: Payment | null;
@@ -168,12 +202,28 @@ export interface ArkySelectShippingParams {
 
 export interface ArkySelectPaymentOptionParams {
   payment_option_id: string;
+  mode?: ArkyCheckoutPaymentMode;
+}
+
+export interface ArkyCheckoutIssueChallengeParams {
+  method: CheckoutChallengeMethod;
+  confirmation_id?: string;
+  continuation?: string | null;
+}
+
+export interface ArkyCheckoutProveCodeParams {
+  code: string;
+  confirmation_id?: string;
+  challenge_id?: string | null;
+  continuation?: string | null;
 }
 
 export interface ArkyCheckoutPlaceParams {
   return_url?: string | ((order_id: string) => string);
   save_payment_method?: boolean;
   payment_method_terms?: string;
+  on_account?: boolean;
+  confirmation?: CartConfirmationProof | null;
 }
 
 export interface ArkyOpenOrderParams {

@@ -71,8 +71,8 @@ export type CartOrigin =
   | { type: "client"; session_id: string }
   | { type: "reorder"; session_id: string; order_id: string }
   | { type: "tenant" }
-  | { type: "agent_call"; agent_id: string; conversation_message_id: string }
-  | { type: "agent_chat"; agent_id: string; conversation_message_id: string };
+  | { type: "agent_call"; step_id: string; conversation_message_id: string }
+  | { type: "agent_chat"; step_id: string; conversation_message_id: string };
 
 export interface CartProductLineItem {
   id: string;
@@ -119,7 +119,7 @@ export type CartShipping = { type: "unselected" } | { type: "selected"; shipping
 
 export interface CartSubscriptionDelivery {
   id: string;
-  entitlement_ids: string[];
+  grant_item_ids: string[];
   destination: CartDeliveryDestination;
   shipping: CartShipping;
 }
@@ -145,7 +145,7 @@ export type CartLineItem =
 
 export type CartPhysicalLineRef =
   | { type: "product"; line_item_id: string }
-  | { type: "subscription_entitlement"; line_item_id: string; entitlement_id: string };
+  | { type: "subscription_entitlement"; line_item_id: string; grant_item_id: string };
 
 export interface CartDeliveryGroupItem {
   line_item: CartPhysicalLineRef;
@@ -360,7 +360,7 @@ export interface CartSubscriptionDeliveries {
 
 export interface SubscriptionDeliveryChoice {
   id: string;
-  entitlement_ids: string[];
+  grant_item_ids: string[];
   destination: CartDeliveryDestination;
 }
 
@@ -495,7 +495,7 @@ export interface QuoteBookingLine {
 export type QuoteSubscriptionEntitlementLine =
   | {
       type: "get_product";
-      entitlement_id: string;
+      grant_item_id: string;
       product_id: string;
       variant_id: string;
       quantity: number;
@@ -506,7 +506,7 @@ export type QuoteSubscriptionEntitlementLine =
     }
   | {
       type: "rent_product";
-      entitlement_id: string;
+      grant_item_id: string;
       product_id: string;
       product: ProductReference;
       variant_id: string;
@@ -517,7 +517,7 @@ export type QuoteSubscriptionEntitlementLine =
     };
 
 export interface QuoteRentalChangeItem {
-  entitlement_id: string;
+  grant_item_id: string;
   rental_id: string | null;
   kept_quantity: number;
   shipped_quantity: number;
@@ -563,7 +563,7 @@ export interface QuoteDeliveryItem {
 
 export interface QuoteDeliveryRental {
   cart_line_item_id: string;
-  entitlement_id: string;
+  grant_item_id: string;
 }
 
 export interface QuoteShippingOffer {
@@ -605,7 +605,7 @@ export type QuoteBlocker =
   | { type: "booking_session"; line_item_id: string; code: string }
   | { type: "tax_unavailable"; line_item_id: string; code: string }
   | { type: "delivery_unavailable"; delivery_group_id: string; code: string }
-  | { type: "subscription_delivery_required"; line_item_id: string; entitlement_id: string }
+  | { type: "subscription_delivery_required"; line_item_id: string; grant_item_id: string }
   | { type: "subscription_shipping_required"; line_item_id: string; delivery_id: string }
   | { type: "subscription_delivery_fee_varies"; line_item_id: string; delivery_id: string }
   | { type: "subscription_minimum_conflict"; line_item_id: string }
@@ -637,7 +637,7 @@ export type QuoteBlocker =
   | { type: "place_of_sale_jurisdiction"; line_item_id: string }
   | { type: "delivery_place_of_sale_jurisdiction"; delivery_group_id: string }
   | { type: "document_unavailable"; line_item_id: string; code: string }
-  | { type: "subscription_document_unavailable"; line_item_id: string; entitlement_id: string; code: string }
+  | { type: "subscription_document_unavailable"; line_item_id: string; grant_item_id: string; code: string }
   | { type: "delivery_document_unavailable"; delivery_group_id: string; code: string }
   | { type: "documents_unavailable"; code: string }
   | { type: "fiscal_buyer_tax_id_required" }
@@ -795,6 +795,7 @@ export type CheckoutAcceptance =
       type: "placed";
       order_id: string;
       number: string;
+      cart_id?: string;
       payment_id: string | null;
       payment_action: CheckoutPaymentAction;
       payment_method_id: string | null;
@@ -808,6 +809,7 @@ export type ClientCheckoutAcceptance =
       type: "placed";
       order_id: string;
       number: string;
+      cart_id?: string;
       payment_id: string | null;
       payment_action: CheckoutPaymentAction;
       payment_method_id: string | null;

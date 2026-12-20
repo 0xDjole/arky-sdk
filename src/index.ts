@@ -1,16 +1,17 @@
 import { ArkyApiError, ArkyError, ArkyNetworkError, isArkyApiError, isIndexCursorConflict } from "./types/apiError";
 import { LiveSocketMultiplexer, buildLiveSocketUrl, liveTopicKey } from "./services/liveSocket";
 import type { LiveSubscribeOptions, LiveSubscribeParams } from "./types/live";
-import { requireId } from "./utils/ids";
+import { defaultCreateId, requireId } from "./utils/ids";
 import { isDefiniteRefusal } from "./utils/durableRequest";
-import { isOrderToken } from "./utils/orderToken";
+import { createOrderToken, isOrderToken } from "./utils/orderToken";
 import { requireTenantId } from "./utils/tenantTarget";
+import { DEFAULT_API_URL } from "./constants";
 import { bindRequestLifetime, createRequestAuthority, sessionChanged } from "./services/requestAuthority";
 import { exclusive } from "./services/sessionLock";
 import { shareRequest, type SharedRequest } from "./services/sharedRequest";
 import { createHttpClient, refusedByArky } from "./services/createHttpClient";
 import { durableCreateKey } from "./services/durableCreate";
-import { loadContent, loadRecords, type ContentReads } from "./services/contentLoad";
+import { loadContent, loadRecords, resolveFields, type ContentReads } from "./services/contentLoad";
 import {
   COMMON_ACTION_KEYS,
   bindStoreCartScope,
@@ -50,11 +51,13 @@ import type {
   VerifyOwnChannelParams,
 } from "./types/user";
 import type { PrivateFileLink } from "./types/content";
+import type { Field } from "./types/field";
 import type {
   LoadContentParams,
   LoadSpaceContentParams,
   LoadSpaceContentRecordsParams,
   LoadedContentFor,
+  ResolvedContentFields,
 } from "./types/contentView";
 import type {
   AnonymousSession,
@@ -147,6 +150,7 @@ import type {
   ClientGetConversationParams,
   Conversation,
   GetConversationParams,
+  MarkConversationReadParams,
 } from "./types/support";
 import type {
   FindLibraryAssetsParams,
@@ -216,7 +220,6 @@ import { createTenantProviderApi } from "./api/tenantProvider";
 import {
   createAccessApi,
   createAccessGrantApi,
-  createAgentIdentityAccessApi,
   createDefaultAccessGrantApi,
   createParentAccessApi,
 } from "./api/access";
@@ -290,16 +293,25 @@ export {
   getCurrencySymbol,
   getPriceAmount,
 } from "./utils/price";
+export { PIN_MIN_DIGITS, PIN_MAX_DIGITS, isValidPin } from "./utils/pin";
+export { preferredCatalogTier } from "./utils/catalog";
+export {
+  ChallengeUnavailableError,
+  challengeScriptUrl,
+  challengeSiteKey,
+  isChallengeRefusal,
+  mountChallenge,
+  sendWithChallenge,
+} from "./challenge";
+export type { ChallengeAppearance, FormChallenge, MountChallengeOptions } from "./challenge";
 export { mountCheckoutAction, mountPaymentMethodSetup } from "./checkout";
 export { isSimulatedPayment, simulatePayment } from "./paymentSimulator";
 export type { PaymentSimulation, SimulatePaymentOptions, SimulatePaymentParams } from "./paymentSimulator";
 export { CheckoutFlowError, initialize } from "./clientStore";
 export type * from "./clientStore";
-export type { AdminSessionStorage, CarriedSignIn, ParentSession, SessionCarrier } from "./services/clientTypes";
+export type { CarriedSignIn, ParentSession, SessionCarrier } from "./services/clientTypes";
 export type { ClientSession, ClientSessionContext } from "./services/clientSessions";
-
-export const SDK_VERSION = "0.33.0";
-export const DEFAULT_API_URL = "https://api.arky.io";
+export { DEFAULT_API_URL, SDK_VERSION } from "./constants";
 
 export interface ArkySessionStorage {
   getItem(key: string): string | null;
@@ -684,28 +696,28 @@ function createArkyCore(
   }
 
   function requireSessionIdFactory(): string {
-    if (typeof config.createSessionId !== "function") {
-      throw new TypeError("Creating a session id requires createSessionId in createArky");
+    if (typeof config.createSessionId === "function") {
+      return requireId(config.createSessionId(), "sign-in session");
     }
-    return requireId(config.createSessionId(), "sign-in session");
+    return defaultCreateId("sign-in session");
   }
 
   function appId(label: string): string {
-    if (typeof config.createId !== "function") {
-      throw new TypeError(`Generating an ${label} id requires createId in createArky`);
+    if (typeof config.createId === "function") {
+      return requireId(config.createId(), label);
     }
-    return requireId(config.createId(), label);
+    return defaultCreateId(label);
   }
 
   function appOrderToken(): string {
-    if (typeof config.createOrderToken !== "function") {
-      throw new TypeError("Generating an order token requires createOrderToken in createArky");
+    if (typeof config.createOrderToken === "function") {
+      const token = config.createOrderToken();
+      if (!isOrderToken(token)) {
+        throw new TypeError("createOrderToken must answer an order token: 32 random bytes in canonical base64url after arky_ot_");
+      }
+      return token;
     }
-    const token = config.createOrderToken();
-    if (!isOrderToken(token)) {
-      throw new TypeError("createOrderToken must answer an order token: 32 random bytes in canonical base64url after arky_ot_");
-    }
-    return token;
+    return createOrderToken();
   }
 
   function currentIdentityId(): string | null {
@@ -1336,38 +1348,42 @@ function createArkyCore(
     }
   }
 
-  const mediaApi = createMediaApi(apiConfig, apiToken || parent ? undefined : prepareMediaSession);
+  const canPrepareSession = !apiToken && !parent;
+  const mediaApi = createMediaApi(apiConfig, canPrepareSession ? { prepareSession: prepareMediaSession } : undefined);
 
   const recordApi = createRecordApi(
     apiConfig,
-    apiToken || parent
+    apiToken
       ? undefined
       : {
-          prepareSession: (spaceId) => ensureVisitorSession(spaceId, { type: "create_record" }),
           flows,
+          ...(canPrepareSession
+            ? { prepareSession: (spaceId: string) => ensureVisitorSession(spaceId, { type: "create_record" }) }
+            : {}),
         },
   );
 
   const supportApi = createSupportApi(
     apiConfig,
-    apiToken || parent
+    apiToken
       ? undefined
       : {
-          baseUrl: apiUrl,
-          authority: authority.current,
-          bearerToken: () => authorizationToken(),
-          prepareSession: (spaceId) => ensureVisitorSession(spaceId, { type: "start_conversation" }),
           flows,
+          authority: authority.current,
+          onRefused: forgetChangedSetup,
+          ...(canPrepareSession
+            ? { prepareSession: (spaceId: string) => ensureVisitorSession(spaceId, { type: "start_conversation" }) }
+            : {}),
         },
   );
 
   const actionsApi = createActionsApi(
     apiConfig,
-    apiToken || typeof config.createId !== "function"
+    apiToken
       ? undefined
       : {
-          hasSession: () => Boolean(authorizationToken()),
           flows,
+          hasSession: () => Boolean(authorizationToken()),
         },
   );
 
@@ -1571,12 +1587,9 @@ function createArkyCore(
         ...meApi,
         getMe,
         updateProfile: updateMe,
-        updateMe,
         getFile: getMeFile,
         export: exportMe,
-        exportMe,
         delete: deleteMe,
-        deleteMe,
       },
 
       auth: {
@@ -1684,7 +1697,6 @@ function createArkyCore(
 
       access: createAccessApi(apiConfig),
       parentAccess: createParentAccessApi(apiConfig),
-      agentIdentityAccess: createAgentIdentityAccessApi(apiConfig),
       accessGrant: createAccessGrantApi(apiConfig),
       defaultAccessGrant: createDefaultAccessGrantApi(apiConfig),
 
@@ -1728,6 +1740,16 @@ function createArkyCore(
             targetLocale,
             options,
           );
+        },
+        async resolveFields(
+          params: { space_id: string; fields: Field[]; locale?: string },
+          options?: RequestOptions,
+        ): Promise<ResolvedContentFields> {
+          const spaceId = requireTenantId(params.space_id);
+          const requestedLocale = params.locale ?? options?.locale;
+          const targetLocale = typeof requestedLocale === "string" ? requestedLocale.trim() : "";
+          if (!targetLocale) throw new TypeError("Pass a language or locale when resolving content fields");
+          return resolveFields(contentReadsFor(spaceId), params.fields, targetLocale, options);
         },
       },
 
@@ -1933,11 +1955,15 @@ type ArkyLibraryApi = Omit<ArkySurface<ReturnType<typeof createArkyCore>["commer
 type ArkySupportApi = Omit<ArkySurface<ReturnType<typeof createArkyCore>["support"]>, "conversation"> & {
   conversation: Omit<
     ArkySurface<ReturnType<typeof createArkyCore>["support"]["conversation"]>,
-    "get" | "findClient"
+    "get" | "markRead" | "findClient"
   > & {
     get: {
       (params: ClientGetConversationParams, options?: AdminRequestOptions): Promise<ClientConversation>;
       (params: GetConversationParams, options?: AdminRequestOptions): Promise<Conversation>;
+    };
+    markRead: {
+      (params: { space_id: string; id: string; sequence: number }, options?: AdminRequestOptions): Promise<ClientConversation>;
+      (params: MarkConversationReadParams, options?: AdminRequestOptions): Promise<Conversation>;
     };
   };
 };

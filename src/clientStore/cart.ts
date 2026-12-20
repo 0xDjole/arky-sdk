@@ -29,13 +29,18 @@ import { cartBuyerKey } from "../services/cartSelection";
 import { copyBookingLineResource, copyBookingLineSession } from "../utils/cartInputs";
 import { DurableRequestError, isDefiniteRefusal } from "../utils/durableRequest";
 import { fingerprint } from "../utils/fingerprint";
+import type { CartConfirmation, CartReview } from "../types/checkoutPolicy";
 import type {
   ArkyAddBookingParams,
   ArkyAddSubscriptionParams,
   ArkyAddProductParams,
   ArkyCartCheckoutParams,
   ArkyCartCreateParams,
+  ArkyCartIssueChallengeParams,
+  ArkyCartPrecheckParams,
+  ArkyCartProveCodeParams,
   ArkyCartQuoteParams,
+  ArkyCartReviewParams,
   ArkyCartScope,
   ArkyCartStatus,
   ArkyQuoteFutureDeliveriesParams,
@@ -164,7 +169,7 @@ function cartLineInput(line: ClientCartLineItem): CartLineItemInput {
         target: line.target,
         quantity: line.quantity,
         ...(line.minimum_amount != null ? { minimum_amount: line.minimum_amount } : {}),
-        choices: line.choices.map(({ entitlement_id, variant_id }) => ({ entitlement_id, variant_id })),
+        choices: line.choices.map(({ grant_item_id, variant_id }) => ({ grant_item_id, variant_id })),
         start: subscriptionStartInput(line.start),
         deliveries: line.deliveries,
         price: line.price,
@@ -592,8 +597,91 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
       ...(params.contact_phone !== undefined ? { contact_phone: params.contact_phone } : {}),
       ...(params.contact_name !== undefined ? { contact_name: params.contact_name } : {}),
       payment: params.payment,
+      ...(params.confirmation !== undefined ? { confirmation: params.confirmation } : {}),
       scope,
     };
+  }
+
+  async function precheck(params: ArkyCartPrecheckParams, options?: RequestOptions): Promise<CartConfirmation> {
+    const started = await context.beginCartOperation();
+    const current = requireCart();
+    const result = await client.commerce.cart.precheck(
+      {
+        space_id: tenantId,
+        id: current.id,
+        ...(started.marketId !== undefined ? { market_id: started.marketId } : {}),
+        phone: params.phone,
+        email: params.email,
+      },
+      storeContextOnly(options),
+    );
+    started.assertCurrent();
+    return result;
+  }
+
+  async function review(params: ArkyCartReviewParams, options?: RequestOptions): Promise<CartReview> {
+    const started = await context.beginCartOperation();
+    const current = requireCart();
+    const reviewed = quote.get();
+    if (!reviewed || reviewed.cart_id !== current.id) throw new CartError("not_ready", "Quote the cart before reviewing confirmation");
+    const language = context.requireLocale();
+    const result = await client.commerce.cart.review(
+      {
+        space_id: tenantId,
+        id: current.id,
+        ...(started.marketId !== undefined ? { market_id: started.marketId } : {}),
+        expected_updated_at: current.updated_at,
+        presentation_digest: reviewed.presentation_digest,
+        language,
+        phone: params.phone,
+        email: params.email,
+      },
+      storeContextOnly(options),
+    );
+    started.assertCurrent();
+    return result;
+  }
+
+  async function issueChallenge(
+    params: ArkyCartIssueChallengeParams,
+    options?: RequestOptions,
+  ): Promise<CartConfirmation> {
+    const started = await context.beginCartOperation();
+    const current = requireCart();
+    const language = context.requireLocale();
+    const result = await client.commerce.cart.issueChallenge(
+      {
+        space_id: tenantId,
+        id: current.id,
+        ...(started.marketId !== undefined ? { market_id: started.marketId } : {}),
+        confirmation_id: params.confirmation_id,
+        method: params.method,
+        language,
+        ...(params.continuation !== undefined ? { continuation: params.continuation } : {}),
+      },
+      storeContextOnly(options),
+    );
+    started.assertCurrent();
+    return result;
+  }
+
+  async function proveCode(params: ArkyCartProveCodeParams, options?: RequestOptions): Promise<CartConfirmation> {
+    const started = await context.beginCartOperation();
+    const current = requireCart();
+    const result = await client.commerce.cart.proveCode(
+      {
+        space_id: tenantId,
+        id: current.id,
+        ...(started.marketId !== undefined ? { market_id: started.marketId } : {}),
+        confirmation_id: params.confirmation_id,
+        ...(params.challenge_id !== undefined ? { challenge_id: params.challenge_id } : {}),
+        code: params.code,
+        continuation: params.continuation,
+      },
+      storeContextOnly(options),
+    );
+    started.assertCurrent();
+    return result;
   }
 
   function finishCheckout(
@@ -700,6 +788,10 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     quoteFutureDeliveries,
     clear,
     quote: fetchQuote,
+    precheck,
+    review,
+    issueChallenge,
+    proveCode,
     checkout,
     retainCheckout,
     pendingCheckout,

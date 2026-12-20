@@ -12,6 +12,7 @@ import {
   storefrontIdentity,
   recordFetch,
   refreshToken,
+  SessionStorage,
   signedInStorage,
   signedInUser,
   visitorStorage,
@@ -26,16 +27,34 @@ const authBase = `/v1/tenants/${ids.tenant}/auth`;
 const mePath = "/v1/identities/me";
 const channel = { type: "email", email: "user@example.test", language: "en" };
 
-test("missing id factories are refused only when a client or store operation needs them", async () => {
-  const client = createArky({ apiUrl });
-  const store = initialize(storefrontIdentity, { apiUrl });
+test("default Web Crypto factories generate canonical ids while un-polyfilled runtimes refuse when needed", async (context) => {
+  const calls = recordFetch(context, (call) => ({ session_id: call.body.session_id, code_expires_at: 900 }));
+  const client = createArky({ apiUrl, sessionStorage: new SessionStorage() });
+  const store = initialize(storefrontIdentity, { apiUrl, sessionStorage: new SessionStorage() });
   assert.equal(client.session, null);
   assert.equal(store.session.get(), null);
-  await assert.rejects(client.auth.requestCode({ space_id: ids.tenant, channel }), missingSessionFactory);
-  await assert.rejects(store.identity.requestCode({ channel }), missingSessionFactory);
+  const first = await client.auth.requestCode({ space_id: ids.tenant, channel });
+  const second = await store.auth.requestCode({ channel });
+  assert.match(first.session_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.match(second.session_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.equal(calls.length, 2);
   await assert.rejects(createArky({ ...idFactories, createSessionId: () => "bad" }).auth.requestCode({ space_id: ids.tenant, channel }), {
     name: "TypeError",
   });
+  const previousCrypto = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+  Object.defineProperty(globalThis, "crypto", { value: undefined, configurable: true, writable: true });
+  try {
+    await assert.rejects(
+      createArky({ apiUrl, sessionStorage: new SessionStorage() }).auth.requestCode({ space_id: ids.tenant, channel }),
+      TypeError,
+    );
+    await assert.rejects(
+      initialize(storefrontIdentity, { apiUrl, sessionStorage: new SessionStorage() }).auth.requestCode({ channel }),
+      TypeError,
+    );
+  } finally {
+    if (previousCrypto) Object.defineProperty(globalThis, "crypto", previousCrypto);
+  }
 });
 
 test("a code request picks its sign-in session id from createSessionId, a wrong code is retried under that same id, and a code asked again after a refused one starts a new id", async (context) => {

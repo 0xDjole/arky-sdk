@@ -10,20 +10,23 @@ export type LiveTopic =
   | { type: "record"; id: string }
   | { type: "collection"; id: string }
   | { type: "index"; index: string }
-  | { type: "indexes" }
-  | { type: "broadcasts" }
-  | { type: "outgoing_deliveries" };
+  | { type: "indexes" };
+
+export interface LiveSubscribeItem {
+  topic: LiveTopic;
+  token?: string;
+}
+
+export type LiveSubscribeInput = LiveTopic | LiveSubscribeItem;
 
 export interface LiveAuthCredentials {
   token?: string;
   act_as?: string;
-  cart_token?: string;
-  order_token?: string;
 }
 
 export type LiveClientFrame =
   | ({ type: "auth" } & LiveAuthCredentials)
-  | { type: "subscribe"; topics: LiveTopic[] }
+  | { type: "subscribe"; topics: LiveSubscribeItem[] }
   | { type: "unsubscribe"; topics: LiveTopic[] };
 
 export type LiveServerFrame =
@@ -44,9 +47,8 @@ export interface LiveSubscribeOptions {
   onStatus?: (status: LiveStatus) => void;
 }
 
-export interface LiveSubscribeParams {
+export interface LiveSubscribeParams extends LiveSubscribeOptions {
   space_id: string;
-  topics: readonly LiveTopic[];
+  topics: readonly LiveSubscribeInput[];
   onEvent: (event: LiveEvent) => void;
-  onStatus?: (status: LiveStatus) => void;
 }

@@ -7,8 +7,14 @@ export function isOrderToken(value: unknown): value is string {
 }
 
 export function createOrderToken(): string {
-  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(32));
-  return `arky_ot_${btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+  const cryptoApi = globalThis.crypto;
+  if (!cryptoApi || typeof cryptoApi.getRandomValues !== "function") {
+    throw new TypeError("Generating an order token requires Web Crypto getRandomValues or an explicit createOrderToken factory");
+  }
+  const bytes = cryptoApi.getRandomValues(new Uint8Array(32));
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]!);
+  return `arky_ot_${btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
 }
 
 export function orderTokenOptions(options?: RequestOptions): RequestOptions | undefined {

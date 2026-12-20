@@ -78,7 +78,8 @@ test("an unclear charge, a hold and a void each name the payment and its version
     ["POST", `${base}/resolve-hold`, { expected_updated_at: 6, hold_id: "native-hold", note: "Reviewed original provider evidence" }],
     ["POST", `${base}/void`, { expected_updated_at: 7, reason: "Recorded twice" }],
   ]);
-  assert.equal("cancel" in api, false);
+  assert.equal(typeof api.cancel, "function");
+  assert.equal(typeof api.dismissIncoming, "function");
 });
 
 test("money commands refuse an invented id or tenant before any request", async (context) => {

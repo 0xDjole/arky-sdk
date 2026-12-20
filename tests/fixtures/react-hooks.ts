@@ -82,7 +82,7 @@ export function useHookContracts() {
     mode: "hybrid",
     query: "silk",
   });
-  const catalogPages = store.commerce.catalog.find.useInfiniteLive({
+  const catalogPages = store.commerce.catalog.find.useInfiniteQuery({
     index: "storefront-eu",
     mode: "hybrid",
     query: "silk",
@@ -94,7 +94,7 @@ export function useHookContracts() {
   const quote = useQuery(arky.commerce.cart.quote.options({ space_id, id, language: "en" }));
   const setup = useQuery(arky.space.setup.options({ space_id }));
   const shopper = useQuery(store.me.getMe.options());
-  const order = store.commerce.order.get.useLive({ id }, { request: { order_token } });
+  const order = store.commerce.order.get.useQuery({ id }, { request: { order_token } });
   const countries = useQuery(store.space.country.find.options(undefined, { request: { locale: "bs" } }));
   const save = useMutation(
     arky.identities.update.options({
@@ -112,7 +112,12 @@ export function useHookContracts() {
   queryClient.setQueryData(arky.identities.get.key({ space_id, id }), (old) => old);
   const cached = queryClient.getQueryData(arky.identities.get.key({ space_id, id }));
   const orderKey = store.commerce.order.get.key({ id }, { order_token });
-  useLive(space_id, [{ type: "indexes" }], [arky.index.find.key({ space_id })], true);
+  useLive(
+    space_id,
+    [{ type: "indexes" }],
+    [arky.index.find.key({ space_id }), arky.index.find.infiniteKey({ space_id })],
+    true,
+  );
   return {
     user,
     me,
@@ -166,7 +171,7 @@ export type ReactHookContracts = [
   Assert<Equal<NonNullable<MutationRequest<typeof arky.identities.update.options>>, AdminRequestOptions>>,
   Assert<Equal<NonNullable<QueryRequest<typeof store.space.country.find.options>>, Omit<RequestOptions, "signal">>>,
   Assert<Equal<Extract<ReturnType<typeof arky.identities.get.key>, { length: 5 }>, never>>,
-  Assert<Equal<NonNullable<MutationRequest<typeof arky.me.deleteMe.options>>, AdminRequestOptions>>,
+  Assert<Equal<NonNullable<MutationRequest<typeof arky.me.delete.options>>, AdminRequestOptions>>,
   Assert<Equal<NonNullable<MutationRequest<typeof store.commerce.order.resumePayment.options>>, RequestOptions>>,
   Assert<Equal<MutationRequest<typeof arky.logout.options>, undefined>>,
   Assert<Equal<NonNullable<MutationRequest<typeof arky.auth.openAnonymous.options>>, AdminRequestOptions>>,
@@ -186,7 +191,9 @@ export type ReactHookContracts = [
   Assert<Missing<typeof arky.space.provider.checkStripeSetup, "useMutation">>,
   Assert<Missing<typeof store.commerce.order.fromLink, "useMutation">>,
   Assert<Missing<typeof store.auth.verify, "useQuery" | "key">>,
-  Assert<Missing<typeof store.space.country.find, "useInfiniteQuery" | "useInfiniteLive" | "infiniteOptions">>,
+  Assert<Missing<typeof store.space.country.find, "useInfiniteQuery" | "infiniteOptions" | "infiniteKey">>,
+  Assert<Missing<typeof store.commerce.order.get, "useLive">>,
+  Assert<Missing<typeof store.commerce.catalog.find, "useLive" | "useInfiniteLive">>,
   Assert<Equal<Used["availableIndexes"]["data"], AvailableIndex[] | undefined>>,
   Assert<Equal<Used["catalogSearch"]["data"], PaginatedResponse<CatalogItem> | undefined>>,
   Assert<Equal<Used["catalogPages"]["data"], { pages: PaginatedResponse<CatalogItem>[]; pageParams: (string | null)[] } | undefined>>,

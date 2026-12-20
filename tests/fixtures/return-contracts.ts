@@ -25,7 +25,6 @@ import type {
   ReturnStatus,
   ReturnType as ArkyReturnType,
   ReturnTypeRequest,
-  ClientCreateReturnParams,
 } from "arky-sdk";
 import type { Field, ProductReference, Return as PublicReturn } from "arky-sdk/types";
 
@@ -45,7 +44,7 @@ export type ReturnContract = [
   Assert<Equal<ReturnDestination, { type: "undecided" } | { type: "decided"; tenant_location_id: string }>>,
   Assert<Equal<ReturnStatus["type"], "requested" | "declined" | "open" | "closed" | "cancelled">>,
   Assert<Equal<keyof ReturnItem, "inventory_item_id" | "quantity" | "received" | "missing" | "decisions">>,
-  Assert<Equal<ReturnDisposition, { type: "restocked" } | { type: "not_restocked"; reason: string }>>,
+  Assert<Equal<ReturnDisposition, { type: "restocked" } | { type: "not_restocked"; reason?: string }>>,
   Assert<Equal<keyof ReturnDestinationOptions, "return_id" | "suggested_tenant_location_id" | "tenant_location_ids">>,
   Assert<Equal<ReturnInspectionUnit, { space_id: string; return_id: string; line_id: string; inventory_item_id: string; inventory_unit_id: string }>>,
   Assert<Equal<ReturnCommand["type"], "approve" | "decide" | "decline" | "cancel" | "receive" | "dispose" | "missing" | "tracking">>,
@@ -62,13 +61,11 @@ export type ReturnContract = [
   Assert<Missing<CreateReturnParams, "request_id" | "source" | "lines">>,
   Assert<Equal<keyof CreateReturnParams, "space_id" | "id" | "type" | "destination">>,
   Assert<Equal<CreateReturnParams["destination"], ReturnDestination>>,
-  Assert<Equal<keyof ClientCreateReturnParams, "space_id" | "id" | "type" | "destination">>,
-  Assert<Equal<ClientCreateReturnParams["destination"], ReturnDestination>>,
   Assert<Equal<ReturnDestination, { type: "undecided" } | { type: "decided"; tenant_location_id: string }>>,
   Assert<Missing<CreateReturnParams, "destination_tenant_location_id">>,
   Assert<Equal<Extract<ReturnCommand, { type: "approve" }>, { type: "approve"; destination: ReturnDestination; notify_user: boolean }>>,
   Assert<Equal<Extract<ReturnCommand, { type: "decline" }>, { type: "decline"; reason: string; notify_user: boolean }>>,
-  Assert<RequiredField<ClientCreateReturnParams, "space_id">>,
+  Assert<RequiredField<CreateReturnParams, "space_id">>,
   Assert<Equal<Parameters<Api["getOrderOptions"]>[0], { space_id: string; order_id: string }>>,
   Assert<Equal<Awaited<ReturnType<Api["getOrderOptions"]>>, OrderReturnOptions>>,
   Assert<Equal<keyof Api, "find" | "get" | "create" | "cancel" | "updateTrackings" | "getDestinationOptions" | "getInspectionUnit" | "getOrderOptions" | "findRentalOptions" | "execute" | "reduction">>,

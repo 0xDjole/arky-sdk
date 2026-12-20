@@ -7,10 +7,13 @@ import type {
   AssignSubscriptionParams,
   CancelSubscriptionParams,
   ChangeSubscriptionTermsParams,
-  ClientGetSubscriptionDeliveryOptionsParams,
-  ClientGetSubscriptionTermsParams,
+  FindSubscriptionChangesParams,
   FindSubscriptionHistoryParams,
+  GetSubscriptionCalendarParams,
+  GetSubscriptionDeliveryOptionsParams,
   GetSubscriptionParams,
+  GetSubscriptionSwitchDeliveryOptionsParams,
+  GetSubscriptionTermsParams,
   PauseSubscriptionParams,
   ReviewSubscriptionCancellationParams,
   ReviewSwitchSubscriptionParams,
@@ -20,14 +23,18 @@ import type {
   SkipNextSubscriptionRenewalParams,
   Subscription,
   SubscriptionActionParams,
+  SubscriptionCalendar,
   SubscriptionCancellationReview,
+  SubscriptionChanges,
   SubscriptionDeliveryOptions,
   SubscriptionDetail,
   SubscriptionFindParams,
+  SubscriptionMinimumTransfer,
   SubscriptionSwitchReview,
   SubscriptionTermsChange,
   SubscriptionTermsDetail,
   SwitchSubscriptionParams,
+  TransferSubscriptionMinimumParams,
   WithdrawSubscriptionTermsParams,
 } from "../types/subscription";
 import { requireId } from "../utils/ids";
@@ -145,7 +152,7 @@ export const createSubscriptionApi = (apiConfig: ApiConfig) => {
       });
     },
 
-    getTerms(params: ClientGetSubscriptionTermsParams, options?: RequestOptions): Promise<SubscriptionTermsDetail> {
+    getTerms(params: GetSubscriptionTermsParams, options?: RequestOptions): Promise<SubscriptionTermsDetail> {
       const { space_id, id, terms_id } = params;
       return apiConfig.httpClient.get<SubscriptionTermsDetail>(`${pathFor(space_id, id)}/terms/${segment(terms_id)}`, options);
     },
@@ -158,8 +165,45 @@ export const createSubscriptionApi = (apiConfig: ApiConfig) => {
       });
     },
 
+    transferMinimum(
+      params: TransferSubscriptionMinimumParams,
+      options?: RequestOptions,
+    ): Promise<SubscriptionMinimumTransfer> {
+      const { space_id, from_grant_id, to_grant_id, quantity, reason } = params;
+      return apiConfig.httpClient.post<SubscriptionMinimumTransfer>(
+        tenantPath(space_id, `${collection}/transfer-minimum`),
+        {
+          from_grant_id: requireId(from_grant_id, "subscription"),
+          to_grant_id: requireId(to_grant_id, "subscription"),
+          quantity,
+          reason,
+        },
+        options,
+      );
+    },
+
+    getCalendar(params: GetSubscriptionCalendarParams, options?: RequestOptions): Promise<SubscriptionCalendar> {
+      return apiConfig.httpClient.get<SubscriptionCalendar>(`${pathFor(params.space_id, params.id)}/calendar`, options);
+    },
+
+    findChanges(params: FindSubscriptionChangesParams, options?: RequestOptions): Promise<SubscriptionChanges> {
+      return apiConfig.httpClient.get<SubscriptionChanges>(`${pathFor(params.space_id, params.id)}/changes`, options);
+    },
+
+    getDeliveryOptions(
+      params: GetSubscriptionDeliveryOptionsParams,
+      options?: RequestOptions,
+    ): Promise<SubscriptionDeliveryOptions> {
+      const { space_id, id, delivery_id, ...body } = params;
+      return apiConfig.httpClient.post<SubscriptionDeliveryOptions>(
+        `${pathFor(space_id, id)}/delivery-options/${segment(delivery_id)}`,
+        body,
+        options,
+      );
+    },
+
     getSwitchDeliveryOptions(
-      params: ClientGetSubscriptionDeliveryOptionsParams,
+      params: GetSubscriptionSwitchDeliveryOptionsParams,
       options?: RequestOptions,
     ): Promise<SubscriptionDeliveryOptions> {
       const { space_id, id, delivery_id, ...body } = params;

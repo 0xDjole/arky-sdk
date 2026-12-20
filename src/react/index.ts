@@ -16,7 +16,7 @@ import type {
 import { createContext, createElement, useContext, useEffect, useMemo, useRef } from "react";
 import type { ReactElement, ReactNode } from "react";
 import type { AdminRequestOptions, RequestOptions } from "../types/httpClient";
-import type { LiveEvent, LiveSubscribeOptions, LiveTopic } from "../types/live";
+import type { LiveEvent, LiveSubscribeInput, LiveSubscribeOptions } from "../types/live";
 import { ARKY_METHOD_TYPES, ARKY_METHODS_WITHOUT_PARAMS, ARKY_NON_INFINITE_FINDS } from "./methodTypes";
 import type { ArkyMethodType } from "./methodTypes";
 
@@ -164,10 +164,6 @@ export interface ArkyRead<Params, Data, Key extends QueryKey, Request = never> {
     params: Params,
     options?: ArkyQueryInput<Data, Selected, Key> & ArkyRequestInput<Request>,
   ): UseQueryResult<Selected, DefaultError>;
-  useLive<Selected = Data>(
-    params: Params,
-    options?: ArkyQueryInput<Data, Selected, Key> & ArkyRequestInput<Request>,
-  ): UseQueryResult<Selected, DefaultError>;
   options<Selected = Data>(
     params: Params,
     options?: ArkyQueryInput<Data, Selected, Key> & ArkyRequestInput<Request>,
@@ -177,10 +173,6 @@ export interface ArkyRead<Params, Data, Key extends QueryKey, Request = never> {
 
 export interface ArkyOptionalRead<Params, Data, Key extends QueryKey, Request = never> {
   useQuery<Selected = Data>(
-    params?: Params,
-    options?: ArkyQueryInput<Data, Selected, Key> & ArkyRequestInput<Request>,
-  ): UseQueryResult<Selected, DefaultError>;
-  useLive<Selected = Data>(
     params?: Params,
     options?: ArkyQueryInput<Data, Selected, Key> & ArkyRequestInput<Request>,
   ): UseQueryResult<Selected, DefaultError>;
@@ -202,14 +194,14 @@ export interface ArkyInfiniteRead<
     params: OmitCursor<Params>,
     options?: ArkyInfiniteQueryInput<Page, Selected, InfKey> & ArkyRequestInput<Request>,
   ): UseInfiniteQueryResult<Selected, DefaultError>;
-  useInfiniteLive<Selected = InfiniteData<Page, string | null>>(
-    params: OmitCursor<Params>,
-    options?: ArkyInfiniteQueryInput<Page, Selected, InfKey> & ArkyRequestInput<Request>,
-  ): UseInfiniteQueryResult<Selected, DefaultError>;
   infiniteOptions<Selected = InfiniteData<Page, string | null>>(
     params: OmitCursor<Params>,
     options?: ArkyInfiniteQueryInput<Page, Selected, InfKey> & ArkyRequestInput<Request>,
   ): ArkyInfiniteQueryOptions<Page, Selected, InfKey>;
+  infiniteKey(
+    params: OmitCursor<Params>,
+    request?: Request,
+  ): DataTag<InfKey, InfiniteData<Page, string | null>, DefaultError>;
 }
 
 export interface ArkyInfiniteOptionalRead<
@@ -223,14 +215,14 @@ export interface ArkyInfiniteOptionalRead<
     params?: OmitCursor<Params>,
     options?: ArkyInfiniteQueryInput<Page, Selected, InfKey> & ArkyRequestInput<Request>,
   ): UseInfiniteQueryResult<Selected, DefaultError>;
-  useInfiniteLive<Selected = InfiniteData<Page, string | null>>(
-    params?: OmitCursor<Params>,
-    options?: ArkyInfiniteQueryInput<Page, Selected, InfKey> & ArkyRequestInput<Request>,
-  ): UseInfiniteQueryResult<Selected, DefaultError>;
   infiniteOptions<Selected = InfiniteData<Page, string | null>>(
     params?: OmitCursor<Params>,
     options?: ArkyInfiniteQueryInput<Page, Selected, InfKey> & ArkyRequestInput<Request>,
   ): ArkyInfiniteQueryOptions<Page, Selected, InfKey>;
+  infiniteKey(
+    params?: OmitCursor<Params>,
+    request?: Request,
+  ): DataTag<InfKey, InfiniteData<Page, string | null>, DefaultError>;
 }
 
 export type ArkyMutationInput<Data, Variables, OnMutateResult> = Omit<
@@ -360,7 +352,7 @@ type Hooks = Record<string, unknown>;
 type LiveSubscribeFn = (
   params: {
     space_id: string;
-    topics: readonly LiveTopic[];
+    topics: readonly LiveSubscribeInput[];
     onEvent: (event: LiveEvent) => void;
   },
   options?: LiveSubscribeOptions,
@@ -380,18 +372,12 @@ interface MutationInput {
 interface ClientContext {
   client: object;
   queryClient: QueryClient;
-  boundSpaceId: string | undefined;
   locale(): string;
   market(): string;
   actAs(): string;
   scope(): string | undefined;
   lifetime(): AbortSignal | undefined;
   track(key: QueryKey): QueryKey;
-}
-
-interface LiveTarget {
-  spaceId: string;
-  topics: LiveTopic[];
 }
 
 function contextValue(client: object, name: "getLocale" | "getMarket"): () => string {
@@ -425,7 +411,6 @@ function clientContext(client: object, queryClient: QueryClient): ClientContext 
   return {
     client,
     queryClient,
-    boundSpaceId: readBoundSpaceId(client),
     lifetime,
     scope() {
       const signal = lifetime(true);
@@ -487,81 +472,6 @@ function keyRequest(request: RequestOptions | undefined, context: ClientContext)
   return Object.keys(keyed).length > 0 ? keyed : null;
 }
 
-function readString(source: unknown, field: string): string | undefined {
-  if (!source || typeof source !== "object") return undefined;
-  const value: unknown = Reflect.get(source, field);
-  return typeof value === "string" && value.length > 0 ? value : undefined;
-}
-
-function isSpacelessGroup(dotted: string): boolean {
-  return (
-    dotted.startsWith("me.") ||
-    dotted.startsWith("identity.") ||
-    dotted.startsWith("auth.") ||
-    dotted.startsWith("platform.") ||
-    dotted === "space.country.find" ||
-    dotted === "space.resolve"
-  );
-}
-
-function resolveLiveTarget(dotted: string, params: unknown, data: unknown, boundSpaceId: string | undefined): LiveTarget | null {
-  const explicitSpaceId = readString(params, "space_id");
-  const spaceId = isSpacelessGroup(dotted)
-    ? explicitSpaceId
-    : explicitSpaceId ?? (dotted === "space.get" ? readString(params, "id") : undefined) ?? boundSpaceId;
-  if (!spaceId) return null;
-
-  if (dotted === "content.record.get" || dotted === "content.record.getByKey") {
-    const id = readString(data, "id");
-    return { spaceId, topics: id ? [{ type: "record", id }] : [] };
-  }
-  if (dotted === "content.collection.get" || dotted === "content.collection.getByKey" || dotted === "content.collection.findRecords") {
-    const id = readString(data, "id") ?? readString(params, "id") ?? readString(params, "collection_id");
-    return { spaceId, topics: id ? [{ type: "collection", id }] : [] };
-  }
-  const index = readString(params, "index");
-  if (index) return { spaceId, topics: [{ type: "index", index }] };
-  if (dotted === "index.find") return { spaceId, topics: [{ type: "indexes" }] };
-  if (dotted === "broadcast.find") return { spaceId, topics: [{ type: "broadcasts" }] };
-  if (dotted === "notification.outgoingMessage.find") return { spaceId, topics: [{ type: "outgoing_deliveries" }] };
-  if (dotted === "commerce.product.get" || dotted === "commerce.catalog.getProduct" || dotted === "commerce.catalog.getProductByKey") {
-    const id = readString(data, "id") ?? readString(params, "id");
-    return { spaceId, topics: id ? [{ type: "product", id }] : [] };
-  }
-  if (
-    dotted === "commerce.bookingService.get" ||
-    dotted === "commerce.bookingService.getAvailability" ||
-    dotted === "commerce.catalog.getBookingService" ||
-    dotted === "commerce.catalog.getBookingServiceByKey" ||
-    dotted === "commerce.catalog.getBookingServiceAvailability"
-  ) {
-    const id = readString(data, "id") ?? readString(params, "booking_service_id") ?? readString(params, "id");
-    return { spaceId, topics: id ? [{ type: "booking_service", id }] : [] };
-  }
-  if (
-    dotted === "commerce.bookingResource.get" ||
-    dotted === "commerce.bookingResource.getAvailability" ||
-    dotted === "commerce.catalog.getBookingResource" ||
-    dotted === "commerce.catalog.getBookingResourceAvailability"
-  ) {
-    const id = readString(data, "id") ?? readString(params, "booking_resource_id") ?? readString(params, "id");
-    return { spaceId, topics: id ? [{ type: "booking_resource", id }] : [] };
-  }
-  if (dotted.startsWith("commerce.order.")) {
-    const id = readString(params, "order_id") ?? readString(params, "id");
-    return { spaceId, topics: id ? [{ type: "order", id }] : [] };
-  }
-  if (dotted.startsWith("commerce.cart.")) {
-    const id = readString(data, "id") ?? readString(params, "id") ?? readString(params, "cart_id");
-    return { spaceId, topics: id ? [{ type: "cart", id }] : [] };
-  }
-  if (dotted.startsWith("support.conversation.")) {
-    const id = readString(params, "conversation_id") ?? readString(params, "id");
-    return { spaceId, topics: id ? [{ type: "conversation", id }] : [] };
-  }
-  return null;
-}
-
 function resolveLiveSubscriber(client: object): { subscribe: LiveSubscribeFn; boundSpaceId?: string } | null {
   const arkyClient: unknown = Reflect.get(client, "arky");
   const target = arkyClient && typeof arkyClient === "object" ? arkyClient : client;
@@ -582,7 +492,7 @@ function resolveLiveSubscriber(client: object): { subscribe: LiveSubscribeFn; bo
       return {
         boundSpaceId,
         subscribe: (params, options) =>
-          (subscribe as (topics: readonly LiveTopic[], onEvent: (event: LiveEvent) => void, opts?: LiveSubscribeOptions) => () => void).call(
+          (subscribe as (topics: readonly LiveSubscribeInput[], onEvent: (event: LiveEvent) => void, opts?: LiveSubscribeOptions) => () => void).call(
             directLive,
             params.topics,
             params.onEvent,
@@ -600,7 +510,7 @@ function useLiveEffect(
   client: object | null,
   queryClient: QueryClient,
   spaceId: string | undefined,
-  topics: readonly LiveTopic[],
+  topics: readonly LiveSubscribeInput[],
   queryKeys: readonly QueryKey[],
   enabled: boolean,
 ): void {
@@ -633,7 +543,7 @@ function useLiveEffect(
 
 export function useLive(
   spaceId: string | undefined,
-  topics: readonly LiveTopic[],
+  topics: readonly LiveSubscribeInput[],
   queryKeys: readonly QueryKey[],
   enabled = true,
 ): void {
@@ -670,26 +580,8 @@ function readHooks(send: Send, path: readonly string[], name: string, dotted: st
   const useQueryHook = (params?: unknown, input?: QueryInput) =>
     useQuery(buildOptions(params, input) as UseQueryOptions<unknown, DefaultError, unknown, QueryKey>, context.queryClient);
 
-  const useLiveHook = (params?: unknown, input?: QueryInput) => {
-    const queryOptions = buildOptions(params, input);
-    const result = useQuery(
-      queryOptions as UseQueryOptions<unknown, DefaultError, unknown, QueryKey>,
-      context.queryClient,
-    );
-    const target = resolveLiveTarget(dotted, params, result.data, context.boundSpaceId);
-    useLiveEffect(
-      context.client,
-      context.queryClient,
-      target?.spaceId,
-      target?.topics ?? [],
-      [queryOptions.queryKey],
-      input?.enabled !== false && Boolean(target && target.topics.length > 0),
-    );
-    return result;
-  };
-
   if (!name.startsWith("find") || nonInfiniteFinds.has(dotted)) {
-    return { key, options: buildOptions, useQuery: useQueryHook, useLive: useLiveHook };
+    return { key, options: buildOptions, useQuery: useQueryHook };
   }
 
   const infiniteKey = (params?: unknown, request?: RequestOptions): QueryKey => {
@@ -738,38 +630,14 @@ function readHooks(send: Send, path: readonly string[], name: string, dotted: st
       >,
       context.queryClient,
     );
-  const useInfiniteLiveHook = (params?: unknown, input?: QueryInput) => {
-    const queryOptions = buildInfiniteOptions(params, input);
-    const result = useInfiniteQuery(
-      queryOptions as UseInfiniteQueryOptions<
-        unknown,
-        DefaultError,
-        InfiniteData<unknown, string | null>,
-        QueryKey,
-        string | null
-      >,
-      context.queryClient,
-    );
-    const target = resolveLiveTarget(dotted, params, undefined, context.boundSpaceId);
-    useLiveEffect(
-      context.client,
-      context.queryClient,
-      target?.spaceId,
-      target?.topics ?? [],
-      [queryOptions.queryKey],
-      input?.enabled !== false && Boolean(target && target.topics.length > 0),
-    );
-    return result;
-  };
 
   return {
     key,
     options: buildOptions,
     useQuery: useQueryHook,
-    useLive: useLiveHook,
+    infiniteKey,
     infiniteOptions: buildInfiniteOptions,
     useInfiniteQuery: useInfiniteQueryHook,
-    useInfiniteLive: useInfiniteLiveHook,
   };
 }
 

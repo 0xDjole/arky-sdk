@@ -157,7 +157,11 @@ test("conversation counts name the team's waiting segment as the Server does", a
         type: "conversations_by_status",
         segments: [
           { segment: "flow", value: 2 },
+          { segment: "agent", value: 1 },
           { segment: "waiting_for_tenant", value: 5 },
+          { segment: "waiting_for_identity", value: 1 },
+          { segment: "active", value: 3 },
+          { segment: "snoozed", value: 0 },
           { segment: "resolved", value: 9 },
         ],
       },

@@ -20,8 +20,6 @@ export type RenewalExhaustionAction = { type: "pause" } | { type: "cancel" };
 
 export type UnpaidRenewalDisposition = { type: "retain_debt" } | { type: "cancel_unfulfilled" };
 
-export type RenewalRecoveryPolicy = { type: "none" } | { type: "window"; duration: Duration };
-
 export type RenewalReminder = { type: "none" } | { type: "before"; period: Days };
 
 export type AccessGrace = { type: "none" } | { type: "for"; duration: Duration };
@@ -29,10 +27,9 @@ export type AccessGrace = { type: "none" } | { type: "for"; duration: Duration }
 export interface RenewalRules {
   reminder: RenewalReminder;
   retry_offsets: Days[];
-  recovery_window: RenewalRecoveryPolicy;
   access_grace: AccessGrace;
   on_exhaustion: RenewalExhaustionAction;
-  unpaid_order: UnpaidRenewalDisposition;
+  unpaid_renewal: UnpaidRenewalDisposition;
 }
 
 export type RenewalPolicy = { type: "one_time_only" } | ({ type: "recurring" } & RenewalRules);

@@ -5,10 +5,8 @@ import type {
   AccessDetail,
   AccessFindParams,
   AccessGrantFindParams,
-  AgentIdentityAccess,
   CompanyDirectAccessGrant,
   CreateAccessParams,
-  CreateAgentIdentityAccessParams,
   CreateCompanyDirectAccessGrantParams,
   CreateDefaultAccessGrantParams,
   CreateIdentityDirectAccessGrantParams,
@@ -16,25 +14,22 @@ import type {
   DefaultAccessGrantFindParams,
   DeleteAccessGrantParams,
   DeleteAccessParams,
-  DeleteAgentIdentityAccessParams,
   DeleteDefaultAccessGrantParams,
-  FindAgentIdentityAccessParams,
   FindCompanyDirectAccessGrantsParams,
   FindIdentityDirectAccessGrantsParams,
   FindParentAccessParams,
   GetAccessByKeyParams,
   GetAccessGrantParams,
   GetAccessParams,
-  GetAgentIdentityAccessParams,
   GetDefaultAccessGrantParams,
   IdentityDirectAccessGrant,
   ListedTenantIdentityAccess,
   UpdateAccessParams,
-  UpdateAgentIdentityAccessParams,
   UpdateCompanyDirectAccessGrantParams,
   UpdateDefaultAccessGrantParams,
   UpdateIdentityDirectAccessGrantParams,
 } from "../types/access";
+import type { AccessCondition, AccessRule, RecordCondition } from "../types/permission";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
 import { segment, tenantPath, tenantRecordPath } from "./paths";
@@ -60,6 +55,28 @@ function requireGrantParties(params: CreateDefaultAccessGrantParams | UpdateDefa
   if (seen.has("platform_self") && seen.size > 1) {
     throw new TypeError("A platform_self default access grant must stand alone");
   }
+}
+
+function normalizeCondition<T extends AccessCondition | RecordCondition>(condition: T): T {
+  if (condition.type === "number_range" || condition.type === "date_years") {
+    return { ...condition, min: condition.min ?? null, max: condition.max ?? null };
+  }
+  return condition;
+}
+
+function normalizeRule(rule: AccessRule): AccessRule {
+  if (rule.type === "create_identity") {
+    return { ...rule, conditions: rule.conditions.map(normalizeCondition) };
+  }
+  return rule;
+}
+
+function normalizeAccessBody<T extends { conditions?: AccessCondition[]; rules?: AccessRule[] }>(body: T): T {
+  return {
+    ...body,
+    ...(body.conditions !== undefined ? { conditions: body.conditions.map(normalizeCondition) } : {}),
+    ...(body.rules !== undefined ? { rules: body.rules.map(normalizeRule) } : {}),
+  };
 }
 
 function checkAccessConditions(params: CreateAccessParams | UpdateAccessParams) {
@@ -90,13 +107,13 @@ export const createAccessApi = (apiConfig: ApiConfig) => ({
     requireId(params.id, "access");
     checkAccessConditions(params);
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<AccessDetail>(tenantPath(space_id, "access"), body, options);
+    return apiConfig.httpClient.post<AccessDetail>(tenantPath(space_id, "access"), normalizeAccessBody(body), options);
   },
 
   update(params: UpdateAccessParams, options?: RequestOptions): Promise<AccessDetail> {
     checkAccessConditions(params);
     const { space_id, id, ...body } = params;
-    return apiConfig.httpClient.put<AccessDetail>(tenantRecordPath(space_id, "access", id), body, options);
+    return apiConfig.httpClient.put<AccessDetail>(tenantRecordPath(space_id, "access", id), normalizeAccessBody(body), options);
   },
 
   delete(params: DeleteAccessParams, options?: RequestOptions): Promise<{ deleted: true }> {
@@ -147,41 +164,6 @@ export const createDefaultAccessGrantApi = (apiConfig: ApiConfig) => ({
 
   delete(params: DeleteDefaultAccessGrantParams, options?: RequestOptions): Promise<void> {
     return apiConfig.httpClient.delete<void>(tenantRecordPath(params.space_id, "default-access-grants", params.id), options);
-  },
-});
-
-export const createAgentIdentityAccessApi = (apiConfig: ApiConfig) => ({
-  find(params: FindAgentIdentityAccessParams, options?: RequestOptions): Promise<PaginatedResponse<AgentIdentityAccess>> {
-    const { space_id, ...query } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<AgentIdentityAccess>>(tenantPath(space_id, "agent-identity-access"), {
-      ...options,
-      params: query,
-    });
-  },
-
-  get(params: GetAgentIdentityAccessParams, options?: RequestOptions): Promise<AgentIdentityAccess> {
-    return apiConfig.httpClient.get<AgentIdentityAccess>(
-      tenantRecordPath(params.space_id, "agent-identity-access", params.id),
-      options,
-    );
-  },
-
-  create(params: CreateAgentIdentityAccessParams, options?: RequestOptions): Promise<AgentIdentityAccess> {
-    requireId(params.id, "agent identity access");
-    const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<AgentIdentityAccess>(tenantPath(space_id, "agent-identity-access"), body, options);
-  },
-
-  update(params: UpdateAgentIdentityAccessParams, options?: RequestOptions): Promise<AgentIdentityAccess> {
-    const { space_id, id, ...body } = params;
-    return apiConfig.httpClient.put<AgentIdentityAccess>(tenantRecordPath(space_id, "agent-identity-access", id), body, options);
-  },
-
-  delete(params: DeleteAgentIdentityAccessParams, options?: RequestOptions): Promise<{ deleted: true }> {
-    return apiConfig.httpClient.delete<{ deleted: true }>(
-      tenantRecordPath(params.space_id, "agent-identity-access", params.id),
-      { ...options, params: { expected_updated_at: params.expected_updated_at } },
-    );
   },
 });
 

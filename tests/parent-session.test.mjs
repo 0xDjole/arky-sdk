@@ -204,7 +204,7 @@ test("a Standard tenant's client carrying the Network tenant's sign-in calls the
     () => clinic.auth.openAnonymous(ids.tenant, { type: "checkout" }),
     () => clinic.auth.refresh(),
     () => clinic.auth.changePin({ pin: "4821", new_pin: "9034" }),
-    () => clinic.me.deleteMe(),
+    () => clinic.me.delete(),
     () => clinic.auth.logout(),
   ]) {
     await assert.rejects(async () => refused(), (error) => error.name === "ArkyError" && error.code === "parent_session");

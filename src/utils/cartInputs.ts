@@ -129,7 +129,7 @@ export function clientCartSubscription(item: CartSubscriptionLineItemInput): Car
         : { type: "self_subject" },
     quantity: item.quantity,
     ...(item.minimum_amount != null ? { minimum_amount: item.minimum_amount } : {}),
-    choices: item.choices.map(({ entitlement_id, variant_id }) => ({ entitlement_id, variant_id })),
+    choices: item.choices.map(({ grant_item_id, variant_id }) => ({ grant_item_id, variant_id })),
     start: item.start,
     price: copyPriceRef(item.price),
     ...(item.deliveries !== undefined ? { deliveries: item.deliveries } : {}),

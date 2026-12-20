@@ -290,7 +290,7 @@ for (const change of ["shopper", "market"]) {
     assert.deepEqual(checkout.state.get().contact_name, { type: "name", first_name: "Ana", last_name: "Horvat" });
     assert.equal(checkout.state.get().placed.order_id, ids.order);
     if (change === "shopper") {
-      await arky.identity.openAnonymous({ type: "checkout" });
+      await arky.auth.openAnonymous({ type: "checkout" });
     } else {
       arky.setContext({ market: "other-market" });
     }
@@ -345,7 +345,7 @@ test("a payment read finishing after the shopper changes cannot restore the prev
   delay = true;
   const reading = checkout.refreshPayment();
   await started;
-  await arky.identity.openAnonymous({ type: "checkout" });
+  await arky.auth.openAnonymous({ type: "checkout" });
   release();
   await assert.rejects(reading, (error) => error instanceof CheckoutFlowError && error.code === "interrupted");
   const state = checkout.state.get();

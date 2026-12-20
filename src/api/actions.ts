@@ -1,6 +1,5 @@
-import type { ApiConfig } from "../services/clientTypes";
+import type { ApiConfig, ClientWriteContext } from "../services/clientTypes";
 import { runDurableCreate } from "../services/durableCreate";
-import type { ClientFlowContext } from "../services/clientTypes";
 import { ArkyError } from "../types/apiError";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
@@ -17,12 +16,7 @@ import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
 import { tenantPath } from "./paths";
 
-export interface ActionTrackDeps {
-  hasSession: () => boolean;
-  flows: Pick<ClientFlowContext, "pendingKey" | "appId">;
-}
-
-export const createActionsApi = (apiConfig: ApiConfig, trackDeps?: ActionTrackDeps) => ({
+export const createActionsApi = (apiConfig: ApiConfig, writeContext?: ClientWriteContext) => ({
   find(params: ActionFindParams, options?: RequestOptions): Promise<PaginatedResponse<Action>> {
     checkFlatQuery(params);
     const { space_id, ...body } = params;
@@ -51,7 +45,7 @@ export const createActionsApi = (apiConfig: ApiConfig, trackDeps?: ActionTrackDe
         params.data !== undefined ? { id, key: params.key, data: params.data } : { id, key: params.key },
         options,
       );
-    if (trackDeps && !trackDeps.hasSession()) {
+    if (writeContext?.hasSession && !writeContext.hasSession()) {
       throw new ArkyError("no_session", "An action needs a session first");
     }
     if (params.id !== undefined) {
@@ -59,14 +53,15 @@ export const createActionsApi = (apiConfig: ApiConfig, trackDeps?: ActionTrackDe
       await post(params.id);
       return;
     }
-    if (!trackDeps) {
+    const flows = writeContext?.flows;
+    if (!flows) {
       throw new TypeError("Tracking an action requires an explicit id when durable flow context is absent");
     }
     await runDurableCreate({
-      key: trackDeps.flows.pendingKey("action", `${params.space_id}:${params.key}`),
+      key: flows.pendingKey("action", `${params.space_id}:${params.key}`),
       label: "action",
       input: { space_id: params.space_id, key: params.key, data: params.data ?? null },
-      appId: () => trackDeps.flows.appId("action"),
+      appId: () => flows.appId("action"),
       send: (id) => post(id),
       confirms: () => true,
     });

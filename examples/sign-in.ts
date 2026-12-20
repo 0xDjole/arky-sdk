@@ -29,7 +29,7 @@ if (step?.type === "pin_needed") {
 if (arky.session.get()?.type === "signed_in") {
   const me = await arky.me.getMe();
   if (!me) throw new Error("Signed-in session has no loaded identity");
-  await arky.me.updateMe({
+  await arky.me.updateProfile({
     expected_updated_at: me.updated_at,
     addresses: [
       {

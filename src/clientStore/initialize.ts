@@ -7,11 +7,11 @@ import type { GetCountryParams, Market, TenantLocation, TenantLocationFindParams
 import type { PaginatedResponse } from "../types/common";
 import type { RequestOptions } from "../types/api";
 import type { ClientRecordFindParams } from "../types/lookup";
-import type { LiveEvent, LiveSubscribeOptions, LiveTopic } from "../types/live";
+import type { LiveEvent, LiveSubscribeInput, LiveSubscribeOptions } from "../types/live";
 import type { ClientSession } from "../services/clientSessions";
 import { isValidKey } from "../utils/keyValidation";
-import { isOrderToken } from "../utils/orderToken";
-import { requireId } from "../utils/ids";
+import { createOrderToken, isOrderToken } from "../utils/orderToken";
+import { defaultCreateId, requireId } from "../utils/ids";
 import { requireTenantId } from "../utils/tenantTarget";
 import {
   createArky,
@@ -61,11 +61,13 @@ import type {
   ShareRecordParams,
   UpdateMediaParams,
 } from "../types/content";
+import type { Field } from "../types/field";
 import type {
   LoadContentParams,
   LoadSpaceContentRecordsParams,
   LoadedContent,
   LoadedContentFor,
+  ResolvedContentFields,
 } from "../types/contentView";
 import type {
   AcceptDelegateInviteParams,
@@ -101,7 +103,7 @@ import type {
   Order,
   OrderFindParams,
 } from "../types/order";
-import type { CatalogFindParams, CatalogItem, GetCatalogAccessParams } from "../types/price";
+import type { CatalogAccess, CatalogFindParams, CatalogItem, GetCatalogAccessParams } from "../types/price";
 import type {
   FindClientAccessOfferingsParams,
   GetClientAccessOfferingByKeyParams,
@@ -110,11 +112,12 @@ import type {
 import type {
   CancelSubscriptionParams,
   ChangeSubscriptionTermsParams,
-  ClientFindSubscriptionsParams,
-  ClientGetSubscriptionDeliveryOptionsParams,
-  ClientGetSubscriptionTermsParams,
   FindSubscriptionHistoryParams,
+  GetSubscriptionCalendarParams,
+  GetSubscriptionDeliveryOptionsParams,
   GetSubscriptionParams,
+  GetSubscriptionSwitchDeliveryOptionsParams,
+  GetSubscriptionTermsParams,
   JoinFreeSubscriptionParams,
   JoinNewsletterParams,
   PauseSubscriptionParams,
@@ -123,6 +126,7 @@ import type {
   SkipNextSubscriptionRenewalParams,
   Subscription,
   SubscriptionActionParams,
+  SubscriptionFindParams,
   SwitchSubscriptionParams,
   WithdrawSubscriptionTermsParams,
 } from "../types/subscription";
@@ -163,14 +167,14 @@ import type {
 import type { GetPromotionByKeyParams, GetPromotionCodeByCodeParams, GetPromotionParams } from "../types/promotion";
 import type { GetRentalParams, Rental, RentalFindParams } from "../types/rental";
 import type {
-  ClientCancelReturnParams,
-  ClientUpdateReturnTrackingsParams,
+  CancelReturnParams,
   CreateReturnParams,
   FindRentalReturnOptionsParams,
   GetOrderReturnOptionsParams,
   GetReturnParams,
   Return,
   ReturnFindParams,
+  UpdateReturnTrackingsParams,
 } from "../types/return";
 import type {
   ClientAgentProposalParams,
@@ -182,6 +186,8 @@ import type {
   ClientGetConversationMessageParams,
   ClientGetConversationParams,
   MarkClientConversationReadParams,
+  RedeemConversationInviteParams,
+  RedeemConversationInviteReply,
   SendConversationMessageParams,
   StartConversationParams,
   StartWebRtcCallParams,
@@ -203,6 +209,21 @@ import type { ArkyCartScope, ArkyStoreConfig } from "./types";
 type WithoutSpace<T> = T extends unknown ? Omit<T, "space_id"> : never;
 
 type WithoutCommerceScope<T> = T extends unknown ? Omit<T, "space_id" | "sales_channel_id"> : never;
+
+const MAX_CACHED_SCOPES = 32;
+
+interface CachedScope<T> {
+  value: T;
+  invalidate: () => void;
+  relabel?: () => void;
+}
+
+interface ClientSupportConversationSurface {
+  findClient(
+    params: ClientFindConversationsParams,
+    options?: RequestOptions,
+  ): Promise<PaginatedResponse<ClientConversation>>;
+}
 
 function cleanContextKey(value: string | undefined, label: string): string {
   const key = value?.trim() ?? "";
@@ -237,6 +258,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
   });
   const session = atom<ClientSession | null>(client.session);
   const setup = atom<SpaceSetup | null>(null);
+  const catalog_access = atom<CatalogAccess | null>(null);
   const locale = atom(config.locale?.trim() ?? "");
   const market_key = atom(cleanContextKey(config.market, "market"));
   const resolvedMarket = atom<Market | null>(null);
@@ -247,15 +269,44 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
   let sessionRequest: Promise<ClientSession | null> | null = null;
   let setupRequest: { key: string; read: Promise<SpaceSetup> } | null = null;
   let marketRequest: { key: string; read: Promise<Market> } | null = null;
+  let catalogAccessRequest: { key: string; read: Promise<CatalogAccess> } | null = null;
 
-  const cartStores = new Map<string, CartStore>();
+  const cartStores = new Map<string, CachedScope<CartStore>>();
   const contextInvalidators = new Set<() => void>();
   const languageListeners = new Set<() => void>();
-  const checkoutFlows = new Map<string, CheckoutFlow>();
-  const bookingCalendars = new Map<string, BookingCalendar>();
+  const checkoutFlows = new Map<string, CachedScope<CheckoutFlow>>();
+  const bookingCalendars = new Map<string, CachedScope<BookingCalendar>>();
+
+  function readCachedScope<T>(cache: Map<string, CachedScope<T>>, key: string): T | null {
+    const existing = cache.get(key);
+    if (!existing) return null;
+    cache.delete(key);
+    cache.set(key, existing);
+    return existing.value;
+  }
+
+  function storeCachedScope<T>(cache: Map<string, CachedScope<T>>, key: string, entry: CachedScope<T>): T {
+    if (cache.size >= MAX_CACHED_SCOPES) {
+      const oldestKey = cache.keys().next().value;
+      if (oldestKey !== undefined) {
+        const evicted = cache.get(oldestKey);
+        cache.delete(oldestKey);
+        if (evicted) {
+          contextInvalidators.delete(evicted.invalidate);
+          if (evicted.relabel) languageListeners.delete(evicted.relabel);
+        }
+      }
+    }
+    cache.set(key, entry);
+    contextInvalidators.add(entry.invalidate);
+    if (entry.relabel) languageListeners.add(entry.relabel);
+    return entry.value;
+  }
 
   function invalidateContext(): void {
     contextRevision += 1;
+    catalogAccessRequest = null;
+    catalog_access.set(null);
     for (const invalidate of contextInvalidators) invalidate();
   }
 
@@ -268,8 +319,10 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
     lifetime().addEventListener("abort", resetForAuthority, { once: true });
     setupRequest = null;
     marketRequest = null;
+    catalogAccessRequest = null;
     setup.set(null);
     resolvedMarket.set(null);
+    catalog_access.set(null);
     invalidateContext();
   }
   lifetime().addEventListener("abort", resetForAuthority, { once: true });
@@ -288,21 +341,21 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
   }
 
   function appId(label: string): string {
-    if (typeof config.createId !== "function") {
-      throw new TypeError(`Generating an ${label} id requires createId in initialize options`);
+    if (typeof config.createId === "function") {
+      return requireId(config.createId(), label);
     }
-    return requireId(config.createId(), label);
+    return defaultCreateId(label);
   }
 
   function appOrderToken(): string {
-    if (typeof config.createOrderToken !== "function") {
-      throw new TypeError("Generating an order token requires createOrderToken in initialize options");
+    if (typeof config.createOrderToken === "function") {
+      const token = config.createOrderToken();
+      if (!isOrderToken(token)) {
+        throw new TypeError("createOrderToken must answer an order token: 32 random bytes in canonical base64url after arky_ot_");
+      }
+      return token;
     }
-    const token = config.createOrderToken();
-    if (!isOrderToken(token)) {
-      throw new TypeError("createOrderToken must answer an order token: 32 random bytes in canonical base64url after arky_ot_");
-    }
-    return token;
+    return createOrderToken();
   }
 
   async function resolveMarket(key: string, options?: RequestOptions): Promise<Market> {
@@ -392,7 +445,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
     if (context.locale !== undefined) {
       const nextLocale = context.locale.trim();
       if (nextLocale !== locale.get()) {
-        for (const store of cartStores.values()) store.quote_result.set(null);
+        for (const entry of cartStores.values()) entry.value.quote_result.set(null);
         locale.set(nextLocale);
         for (const listener of languageListeners) listener();
       }
@@ -461,13 +514,14 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
 
   function withCommerceScope<T extends object>(params: T) {
     const defaults = commerceScope();
+    const scoped = params as { market_id?: unknown; language?: unknown };
     return {
       ...params,
       sales_channel_id: salesChannelId,
-      ...(defaults.market_id !== undefined && Reflect.get(params, "market_id") === undefined
+      ...(defaults.market_id !== undefined && scoped.market_id === undefined
         ? { market_id: defaults.market_id }
         : {}),
-      ...(defaults.language !== undefined && Reflect.get(params, "language") === undefined
+      ...(defaults.language !== undefined && scoped.language === undefined
         ? { language: defaults.language }
         : {}),
     };
@@ -480,10 +534,48 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
     } as Result;
   }
 
+  async function loadCatalogAccess(
+    params: WithoutCommerceScope<GetCatalogAccessParams> = {},
+    options?: RequestOptions,
+  ): Promise<CatalogAccess> {
+    lifetime();
+    const key = market_key.get();
+    const revision = contextRevision;
+    const requestKey = JSON.stringify([
+      key,
+      params.market_id ?? "",
+      params.company_id ?? "",
+      params.company_location_id ?? "",
+      params.language ?? locale.get(),
+    ]);
+    const currentRead = catalogAccessRequest;
+    const read =
+      currentRead && currentRead.key === requestKey
+        ? currentRead.read
+        : (async () => {
+            if (params.market_id === undefined && key) {
+              await resolveMarket(key, options);
+            }
+            const result = await client.commerce.catalog.getAccess(
+              commerceContext<WithoutCommerceScope<GetCatalogAccessParams>, GetCatalogAccessParams>(params),
+              options,
+            );
+            if (revision !== contextRevision || key !== market_key.get()) {
+              throw new CartError("context_changed", "The storefront context changed while catalog access was loading");
+            }
+            catalog_access.set(result);
+            return result;
+          })().finally(() => {
+            if (catalogAccessRequest?.read === read) catalogAccessRequest = null;
+          });
+    if (!currentRead || currentRead.key !== requestKey) catalogAccessRequest = { key: requestKey, read };
+    return read;
+  }
+
   function cart(scope: ArkyCartScope = {}): CartStore {
     const marketKey = market_key.get();
     const key = cartScopeKey(scope, marketKey);
-    const existing = cartStores.get(key);
+    const existing = readCachedScope(cartStores, key);
     if (existing) return existing;
     const { store, invalidate } = createCartStore(
       {
@@ -499,15 +591,13 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
       },
       { buyer: scope.buyer, ...(scope.tier !== undefined ? { tier: scope.tier } : {}) },
     );
-    cartStores.set(key, store);
-    contextInvalidators.add(invalidate);
-    return store;
+    return storeCachedScope(cartStores, key, { value: store, invalidate });
   }
 
   function checkoutFlow(scope: ArkyCartScope = {}): CheckoutFlow {
     const marketKey = market_key.get();
     const key = cartScopeKey(scope, marketKey);
-    const existing = checkoutFlows.get(key);
+    const existing = readCachedScope(checkoutFlows, key);
     if (existing) return existing;
     const { flow, invalidate } = createCheckoutFlow(
       {
@@ -520,14 +610,12 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
       },
       cart(scope),
     );
-    checkoutFlows.set(key, flow);
-    contextInvalidators.add(invalidate);
-    return flow;
+    return storeCachedScope(checkoutFlows, key, { value: flow, invalidate });
   }
 
   function bookingCalendar(scope: ArkyCartScope = {}): BookingCalendar {
     const key = cartScopeKey(scope, market_key.get());
-    const existing = bookingCalendars.get(key);
+    const existing = readCachedScope(bookingCalendars, key);
     if (existing) return existing;
     const { calendar, invalidate, relabel } = createBookingCalendar(
       {
@@ -541,44 +629,8 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
       },
       cart(scope),
     );
-    bookingCalendars.set(key, calendar);
-    contextInvalidators.add(invalidate);
-    languageListeners.add(relabel);
-    return calendar;
+    return storeCachedScope(bookingCalendars, key, { value: calendar, invalidate, relabel });
   }
-
-  const identityConvenience = {
-    openAnonymous: (action: AnonymousAction, options?: RequestOptions) =>
-      client.auth.openAnonymous({ space_id: spaceId, action }, options),
-    ensureSession: (action: AnonymousAction = { type: "checkout" }) => client.auth.ensureSession(spaceId, action),
-    requestCode: (params: Omit<RequestClientSignInCodeParams, "space_id">) =>
-      client.auth.requestCode({ space_id: spaceId, ...params }),
-    verify: (params: Omit<VerifyClientSignInCodeParams, "space_id">) =>
-      client.auth.verify({ space_id: spaceId, ...params }),
-    enterPin: (params: Omit<EnterClientSignInPinParams, "space_id">) =>
-      client.auth.enterPin({ space_id: spaceId, ...params }),
-    requestChannelCode: client.auth.channel.requestCode,
-    verifyChannel: client.auth.channel.verify,
-    removeChannel: client.auth.channel.remove,
-    get visitorToken() {
-      return client.auth.visitorToken;
-    },
-    refresh: () => client.auth.refresh(),
-    logout: client.auth.logout,
-    changePin: client.auth.changePin,
-    deleteMe: client.me.deleteMe,
-    getMe: client.me.getMe,
-    updateMe: client.me.updateMe,
-    getMyTenants: client.me.getTenants,
-    getFile: client.me.getFile,
-    exportMe: client.me.exportMe,
-    resubscribe: (params: OwnChannelParams, options?: RequestOptions) =>
-      client.me.resubscribe({ space_id: spaceId, ...params }, options),
-    unsubscribe: (params: OwnChannelParams, options?: RequestOptions) =>
-      client.me.unsubscribe({ space_id: spaceId, ...params }, options),
-    push: client.auth.push,
-    bookings: client.me.bookingResource,
-  };
 
   return bindRequestLifetime(
     {
@@ -587,6 +639,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
       salesChannelId,
       session,
       setup,
+      catalog_access,
       market,
       market_key,
       locale,
@@ -603,12 +656,13 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
       },
       setActAs: client.setActAs,
       getSetup: (options?: RequestOptions) => client.space.setup({ space_id: spaceId }, options),
+      loadCatalogAccess,
       setContext,
       getMarket: () => market_key.get(),
       getLocale: () => locale.get(),
       live: {
         subscribe: (
-          topics: readonly LiveTopic[],
+          topics: readonly LiveSubscribeInput[],
           onEvent: (event: LiveEvent) => void,
           options?: LiveSubscribeOptions,
         ): (() => void) =>
@@ -619,18 +673,23 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
       },
       auth: {
         ...client.auth,
-        openAnonymous: identityConvenience.openAnonymous,
-        ensureSession: identityConvenience.ensureSession,
-        requestCode: identityConvenience.requestCode,
-        verify: identityConvenience.verify,
-        enterPin: identityConvenience.enterPin,
+        openAnonymous: (action: AnonymousAction, options?: RequestOptions) =>
+          client.auth.openAnonymous({ space_id: spaceId, action }, options),
+        ensureSession: (action: AnonymousAction = { type: "checkout" }) => client.auth.ensureSession(spaceId, action),
+        requestCode: (params: Omit<RequestClientSignInCodeParams, "space_id">) =>
+          client.auth.requestCode({ space_id: spaceId, ...params }),
+        verify: (params: Omit<VerifyClientSignInCodeParams, "space_id">) =>
+          client.auth.verify({ space_id: spaceId, ...params }),
+        enterPin: (params: Omit<EnterClientSignInPinParams, "space_id">) =>
+          client.auth.enterPin({ space_id: spaceId, ...params }),
       },
       me: {
         ...client.me,
-        resubscribe: identityConvenience.resubscribe,
-        unsubscribe: identityConvenience.unsubscribe,
+        resubscribe: (params: OwnChannelParams, options?: RequestOptions) =>
+          client.me.resubscribe({ space_id: spaceId, ...params }, options),
+        unsubscribe: (params: OwnChannelParams, options?: RequestOptions) =>
+          client.me.unsubscribe({ space_id: spaceId, ...params }, options),
       },
-      identity: identityConvenience,
       newsletter: {
         requestCode: (
           params: Parameters<typeof client.newsletter.requestCode>[0] extends infer P ? Omit<P, "space_id"> : never,
@@ -734,6 +793,11 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
             { ...params, space_id: spaceId, locale: options?.locale ?? locale.get() } as LoadSpaceContentRecordsParams,
             options,
           ),
+        resolveFields: (fields: Field[], options?: RequestOptions): Promise<ResolvedContentFields> =>
+          client.content.resolveFields(
+            { space_id: spaceId, fields, locale: options?.locale ?? locale.get() },
+            options,
+          ),
       },
       commerce: {
         accessOffering: {
@@ -764,121 +828,6 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
           getAccess: (params: WithoutCommerceScope<GetCatalogAccessParams> = {}, options?: RequestOptions) =>
             client.commerce.catalog.getAccess(
               commerceContext<WithoutCommerceScope<GetCatalogAccessParams>, GetCatalogAccessParams>(params),
-              options,
-            ),
-          getProduct: (params: WithoutCommerceScope<GetClientProductParams>, options?: RequestOptions) =>
-            client.commerce.catalog.getProduct(
-              commerceContext<WithoutCommerceScope<GetClientProductParams>, GetClientProductParams>(params),
-              options,
-            ),
-          getProductByKey: (params: WithoutCommerceScope<GetClientProductByKeyParams>, options?: RequestOptions) =>
-            client.commerce.catalog.getProductByKey(
-              commerceContext<WithoutCommerceScope<GetClientProductByKeyParams>, GetClientProductByKeyParams>(params),
-              options,
-            ),
-          findProductsByIds: (params: WithoutCommerceScope<FindClientProductsByIdsParams>, options?: RequestOptions) =>
-            client.commerce.catalog.findProductsByIds(
-              commerceContext<WithoutCommerceScope<FindClientProductsByIdsParams>, FindClientProductsByIdsParams>(params),
-              options,
-            ),
-          findProductVariants: (
-            params: WithoutCommerceScope<FindClientProductVariantsParams>,
-            options?: RequestOptions,
-          ) =>
-            client.commerce.catalog.findProductVariants(
-              commerceContext<WithoutCommerceScope<FindClientProductVariantsParams>, FindClientProductVariantsParams>(params),
-              options,
-            ),
-          findProductVariantsByIds: (
-            params: WithoutCommerceScope<FindClientProductVariantsByIdsParams>,
-            options?: RequestOptions,
-          ) =>
-            client.commerce.catalog.findProductVariantsByIds(
-              commerceContext<WithoutCommerceScope<FindClientProductVariantsByIdsParams>, FindClientProductVariantsByIdsParams>(
-                params,
-              ),
-              options,
-            ),
-          getProductVariantById: (
-            params: WithoutCommerceScope<GetClientProductVariantByIdParams>,
-            options?: RequestOptions,
-          ) =>
-            client.commerce.catalog.getProductVariantById(
-              commerceContext<WithoutCommerceScope<GetClientProductVariantByIdParams>, GetClientProductVariantByIdParams>(params),
-              options,
-            ),
-          getProductVariant: (params: WithoutCommerceScope<GetClientProductVariantParams>, options?: RequestOptions) =>
-            client.commerce.catalog.getProductVariant(
-              commerceContext<WithoutCommerceScope<GetClientProductVariantParams>, GetClientProductVariantParams>(params),
-              options,
-            ),
-          findBookingServicesByIds: (
-            params: WithoutCommerceScope<FindClientBookingServicesByIdsParams>,
-            options?: RequestOptions,
-          ) =>
-            client.commerce.catalog.findBookingServicesByIds(
-              commerceContext<WithoutCommerceScope<FindClientBookingServicesByIdsParams>, FindClientBookingServicesByIdsParams>(
-                params,
-              ),
-              options,
-            ),
-          getBookingService: (params: WithoutCommerceScope<GetClientBookingServiceParams>, options?: RequestOptions) =>
-            client.commerce.catalog.getBookingService(
-              commerceContext<WithoutCommerceScope<GetClientBookingServiceParams>, GetClientBookingServiceParams>(params),
-              options,
-            ),
-          getBookingServiceByKey: (
-            params: WithoutCommerceScope<GetClientBookingServiceByKeyParams>,
-            options?: RequestOptions,
-          ) =>
-            client.commerce.catalog.getBookingServiceByKey(
-              commerceContext<WithoutCommerceScope<GetClientBookingServiceByKeyParams>, GetClientBookingServiceByKeyParams>(params),
-              options,
-            ),
-          getBookingServiceAvailability: (
-            params: WithoutCommerceScope<GetClientAvailabilityParams>,
-            options?: RequestOptions,
-          ) =>
-            client.commerce.catalog.getBookingServiceAvailability(
-              commerceContext<WithoutCommerceScope<GetClientAvailabilityParams>, GetClientAvailabilityParams>(params),
-              options,
-            ),
-          findBookingServiceOfferings: (
-            params: WithoutCommerceScope<FindClientBookingOfferingsParams>,
-            options?: RequestOptions,
-          ) =>
-            client.commerce.catalog.findBookingServiceOfferings(
-              commerceContext<WithoutCommerceScope<FindClientBookingOfferingsParams>, FindClientBookingOfferingsParams>(params),
-              options,
-            ),
-          getBookingOffering: (params: WithoutCommerceScope<GetClientBookingOfferingParams>, options?: RequestOptions) =>
-            client.commerce.catalog.getBookingOffering(
-              commerceContext<WithoutCommerceScope<GetClientBookingOfferingParams>, GetClientBookingOfferingParams>(params),
-              options,
-            ),
-          findBookingOfferingsByIds: (
-            params: WithoutCommerceScope<FindClientBookingOfferingsByIdsParams>,
-            options?: RequestOptions,
-          ) =>
-            client.commerce.catalog.findBookingOfferingsByIds(
-              commerceContext<WithoutCommerceScope<FindClientBookingOfferingsByIdsParams>, FindClientBookingOfferingsByIdsParams>(
-                params,
-              ),
-              options,
-            ),
-          getBookingResource: (params: WithoutCommerceScope<GetClientBookingResourceParams>, options?: RequestOptions) =>
-            client.commerce.catalog.getBookingResource(
-              commerceContext<WithoutCommerceScope<GetClientBookingResourceParams>, GetClientBookingResourceParams>(params),
-              options,
-            ),
-          findBookingResourcesByIds: (
-            params: WithoutCommerceScope<FindClientBookingResourcesByIdsParams>,
-            options?: RequestOptions,
-          ) =>
-            client.commerce.catalog.findBookingResourcesByIds(
-              commerceContext<WithoutCommerceScope<FindClientBookingResourcesByIdsParams>, FindClientBookingResourcesByIdsParams>(
-                params,
-              ),
               options,
             ),
         },
@@ -1059,13 +1008,15 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
             client.commerce.paymentMethod.revoke({ space_id: spaceId, ...params }, options),
         },
         subscription: {
-          find: (params: Omit<ClientFindSubscriptionsParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<Subscription>> =>
+          find: (params: Omit<SubscriptionFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<Subscription>> =>
             withCursorReset(params, (next) => client.commerce.subscription.find({ space_id: spaceId, ...next }, options)),
           get: (params: Omit<GetSubscriptionParams, "space_id">, options?: RequestOptions) =>
             client.commerce.subscription.get({ space_id: spaceId, ...params }, options),
+          getCalendar: (params: Omit<GetSubscriptionCalendarParams, "space_id">, options?: RequestOptions) =>
+            client.commerce.subscription.getCalendar({ space_id: spaceId, ...params }, options),
           findHistory: (params: Omit<FindSubscriptionHistoryParams, "space_id">, options?: RequestOptions) =>
             client.commerce.subscription.findHistory({ space_id: spaceId, ...params }, options),
-          getTerms: (params: Omit<ClientGetSubscriptionTermsParams, "space_id">, options?: RequestOptions) =>
+          getTerms: (params: Omit<GetSubscriptionTermsParams, "space_id">, options?: RequestOptions) =>
             client.commerce.subscription.getTerms({ space_id: spaceId, ...params }, options),
           findOrders: (params: Omit<FindSubscriptionHistoryParams, "space_id">, options?: RequestOptions) =>
             client.commerce.subscription.findOrders({ space_id: spaceId, ...params }, options),
@@ -1091,8 +1042,12 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
             client.commerce.subscription.changeTerms({ space_id: spaceId, ...params }, options),
           withdrawTerms: (params: Omit<WithdrawSubscriptionTermsParams, "space_id">, options?: RequestOptions) =>
             client.commerce.subscription.withdrawTerms({ space_id: spaceId, ...params }, options),
+          getDeliveryOptions: (
+            params: Omit<GetSubscriptionDeliveryOptionsParams, "space_id">,
+            options?: RequestOptions,
+          ) => client.commerce.subscription.getDeliveryOptions({ space_id: spaceId, ...params }, options),
           getSwitchDeliveryOptions: (
-            params: Omit<ClientGetSubscriptionDeliveryOptionsParams, "space_id">,
+            params: Omit<GetSubscriptionSwitchDeliveryOptionsParams, "space_id">,
             options?: RequestOptions,
           ) => client.commerce.subscription.getSwitchDeliveryOptions({ space_id: spaceId, ...params }, options),
           joinFree: async (params: JoinFreeSubscriptionParams, options?: RequestOptions) => {
@@ -1120,9 +1075,9 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
             client.commerce.return.create({ space_id: spaceId, ...params }, options),
           get: (params: Omit<GetReturnParams, "space_id">, options?: RequestOptions) =>
             client.commerce.return.get({ space_id: spaceId, ...params }, options),
-          cancel: (params: Omit<ClientCancelReturnParams, "space_id">, options?: RequestOptions) =>
+          cancel: (params: Omit<CancelReturnParams, "space_id">, options?: RequestOptions) =>
             client.commerce.return.cancel({ space_id: spaceId, ...params }, options),
-          updateTrackings: (params: Omit<ClientUpdateReturnTrackingsParams, "space_id">, options?: RequestOptions) =>
+          updateTrackings: (params: Omit<UpdateReturnTrackingsParams, "space_id">, options?: RequestOptions) =>
             client.commerce.return.updateTrackings({ space_id: spaceId, ...params }, options),
           getOrderOptions: (params: Omit<GetOrderReturnOptionsParams, "space_id">, options?: RequestOptions) =>
             client.commerce.return.getOrderOptions({ space_id: spaceId, ...params }, options),
@@ -1221,11 +1176,9 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
             params: Omit<ClientFindConversationsParams, "space_id">,
             options?: RequestOptions,
           ): Promise<PaginatedResponse<ClientConversation>> => {
-            const findClient = Reflect.get(client.support.conversation, "findClient") as (
-              input: ClientFindConversationsParams,
-              reqOptions?: RequestOptions,
-            ) => Promise<PaginatedResponse<ClientConversation>>;
-            return withCursorReset(params, (next) => findClient({ space_id: spaceId, ...next }, options));
+            const conversationApi = client.support.conversation as typeof client.support.conversation &
+              ClientSupportConversationSurface;
+            return withCursorReset(params, (next) => conversationApi.findClient({ space_id: spaceId, ...next }, options));
           },
           get: (params: Omit<ClientGetConversationParams, "space_id">, options?: RequestOptions): Promise<ClientConversation> =>
             client.support.conversation.get({ space_id: spaceId, ...params }, options),
@@ -1244,7 +1197,10 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
             params: Omit<MarkClientConversationReadParams, "space_id">,
             options?: RequestOptions,
           ): Promise<ClientConversation> =>
-            client.support.conversation.markRead({ space_id: spaceId, ...params }, options) as unknown as Promise<ClientConversation>,
+            client.support.conversation.markRead(
+              { space_id: spaceId, id: params.conversation_id, sequence: params.sequence },
+              options,
+            ),
           confirmProposal: (params: Omit<ClientAgentProposalParams, "space_id">, options?: RequestOptions) =>
             client.support.conversation.confirmProposal({ space_id: spaceId, ...params }, options),
           declineProposal: (params: Omit<ClientAgentProposalParams, "space_id">, options?: RequestOptions) =>
@@ -1253,6 +1209,11 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
             client.support.conversation.sendMessage({ space_id: spaceId, ...params }, options),
           streamMessage: (params: Omit<StreamConversationMessageParams, "space_id">, options?: RequestOptions) =>
             client.support.conversation.streamMessage({ space_id: spaceId, ...params }, options),
+          redeemInvite: (
+            params: Omit<RedeemConversationInviteParams, "space_id">,
+            options?: RequestOptions,
+          ): Promise<RedeemConversationInviteReply> =>
+            client.support.conversation.redeemInvite({ space_id: spaceId, ...params }, options),
         },
         call: {
           startWebrtc: (params: Omit<StartWebRtcCallParams, "space_id">, options?: RequestOptions): Promise<WebRtcCall> =>

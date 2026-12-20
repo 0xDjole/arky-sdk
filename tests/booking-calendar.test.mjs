@@ -391,7 +391,7 @@ test("signing out resets the calendar, and a language change writes its slot tex
   const [german] = calendar.state.get().slots;
   assert.equal(german.date_text, new Date(german.from).toLocaleDateString("de", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }));
   assert.equal(calendar.state.get().booking_choices.length, 1);
-  await store.identity.logout();
+  await store.auth.logout();
   await new Promise((resolve) => setTimeout(resolve, 0));
   const reset = calendar.state.get();
   assert.equal(reset.booking_service, null);

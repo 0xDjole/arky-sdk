@@ -24,7 +24,6 @@ const arkySurface = {
   access: ["create", "delete", "find", "get", "getByKey", "update"],
   accessGrant: ["createCompanyDirect", "createIdentityDirect", "deleteCompanyDirect", "deleteIdentityDirect", "find", "findCompanyDirect", "findIdentityDirect", "getCompanyDirect", "getIdentityDirect", "updateCompanyDirect", "updateIdentityDirect"],
   actions: ["find", "findKeys", "getAnalytics", "track"],
-  agentIdentityAccess: ["create", "delete", "find", "get", "update"],
   auth: ["changePin", "ensureSession", "enterPin", "enterSessionPin", "getSession", "logout", "openAnonymous", "refresh", "requestCode", "verify"],
   "auth.channel": ["remove", "requestCode", "verify"],
   "auth.push": ["register", "stop"],
@@ -52,7 +51,7 @@ const arkySurface = {
   "commerce.order.fiscalReceipt": ["copy", "correct", "deliver", "find", "get", "issue", "settle"],
   "commerce.order.invoice": ["attachOutside", "createOutsideCreditNote", "deleteOutsideCreditNote", "detachOutside", "find", "findUnissued", "get", "issue", "reissue"],
   "commerce.order.reduction": ["create", "find", "get", "void"],
-  "commerce.payment": ["allocateRefund", "cancelRefund", "createRefund", "find", "findIncoming", "get", "record", "recordMadeRefund", "recordRefundReceipt", "resolveCharge", "resolveHold", "resolveRefund", "retryIncoming", "void"],
+  "commerce.payment": ["allocateRefund", "cancel", "cancelRefund", "createRefund", "dismissIncoming", "find", "findIncoming", "get", "record", "recordMadeRefund", "recordRefundReceipt", "resolveCharge", "resolveHold", "resolveRefund", "retryIncoming", "void"],
   "commerce.paymentMethod": ["cancelSetup", "completeSetup", "find", "get", "requestSetup", "revoke", "startSetup"],
   "commerce.price": ["batch", "copy", "create", "delete", "find", "get", "update"],
   "commerce.product": ["create", "delete", "find", "get", "getByKey", "import", "update"],
@@ -61,11 +60,11 @@ const arkySurface = {
   "commerce.promotionCode": ["create", "createBatch", "delete", "find", "get", "getByCode", "update"],
   "commerce.rental": ["execute", "find", "get"],
   "commerce.return": ["cancel", "create", "execute", "find", "findRentalOptions", "get", "getDestinationOptions", "getInspectionUnit", "getOrderOptions", "reduction", "updateTrackings"],
-  "commerce.subscription": ["assign", "cancel", "changeTerms", "find", "findHistory", "findOrders", "get", "getSwitchDeliveryOptions", "getTerms", "pause", "resume", "reviewCancellation", "reviewSwitch", "reviewTerms", "revoke", "scheduleEnd", "selectPaymentMethod", "skipNext", "switch", "withdrawTerms"],
+  "commerce.subscription": ["assign", "cancel", "changeTerms", "find", "findChanges", "findHistory", "findOrders", "get", "getCalendar", "getDeliveryOptions", "getSwitchDeliveryOptions", "getTerms", "pause", "resume", "reviewCancellation", "reviewSwitch", "reviewTerms", "revoke", "scheduleEnd", "selectPaymentMethod", "skipNext", "switch", "transferMinimum", "withdrawTerms"],
   companies: ["create", "delete", "find", "findAssignableAccess", "get", "getAccess", "reviewTaxRegistration", "setPurchasing", "setTax", "submitTaxRegistration", "update"],
   "companies.identityAccess": ["create", "delete", "find", "get", "resendInvite", "update"],
   "companies.location": ["create", "delete", "find", "get", "reviewTaxRegistration", "setFulfillment", "setPurchasing", "setTax", "submitTaxRegistration", "update"],
-  "content": ["load", "loadRecords"],
+  "content": ["load", "loadRecords", "resolveFields"],
   "content.collection": ["create", "delete", "find", "findRecords", "get", "getByKey", "getCleanup", "update"],
   "content.record": ["create", "delete", "fileLink", "find", "get", "getByKey", "import", "print", "share", "update"],
   defaultAccessGrant: ["create", "delete", "find", "get", "update"],
@@ -76,8 +75,9 @@ const arkySurface = {
   layout: ["create", "delete", "find", "get", "getByKey", "update"],
   "layout.element": ["find", "save"],
   live: ["subscribe"],
-  me: ["delete", "deleteMe", "export", "exportMe", "findBookings", "findMemberships", "findRecords", "findSpaces", "getFile", "getMe", "getTenants", "resubscribe", "setAlertPhone", "unsubscribe", "updateMe", "updateProfile"],
+  me: ["delete", "export", "findBookings", "findMemberships", "findRecords", "findSpaces", "getFile", "getMe", "getTenants", "resubscribe", "setAlertPhone", "unsubscribe", "updateProfile"],
   "me.bookingResource": ["create", "findBookings", "get", "update"],
+  "me.cartConfirmations": ["accept", "decline", "find"],
   "me.session": ["find", "revoke"],
   "me.token": ["create", "delete", "find", "revoke"],
   media: ["create", "delete", "find", "findVoices", "get", "replaceContent", "speak", "update"],
@@ -107,7 +107,7 @@ const arkySurface = {
   "space.paymentOption": ["create", "createArkyMonri", "createArkyStripe", "createMonri", "createStripe", "find", "get", "getByKey", "update"],
   "space.phoneNumber": ["create", "delete", "find", "get", "setUpAgain"],
   "space.plan": ["get"],
-  "space.provider": ["checkResendSetup", "checkStripeSetup", "connectAnthropic", "connectArkyAnthropic", "connectArkyCerebras", "connectArkyCroatiaCis", "connectArkyDeepSeek", "connectArkyElevenLabs", "connectArkyInstagram", "connectArkyMonri", "connectArkyOfsCloud", "connectArkyOpenAi", "connectArkyPush", "connectArkyResend", "connectArkyStripe", "connectArkyTurnstile", "connectArkyTwilio", "connectArkyViber", "connectArkyWhatsApp", "connectCerebras", "connectCroatiaCis", "connectDeepSeek", "connectElevenLabs", "connectInstagram", "connectMonri", "connectOfsCloud", "connectOpenAi", "connectPush", "connectResend", "connectSmsName", "connectSmsNumber", "connectStripe", "connectTurnstile", "connectTwilio", "connectViber", "connectWhatsApp", "delete", "find", "findLogins", "findParentLogins", "findResendDomains", "get", "refreshStripe", "replaceAnthropicKey", "replaceCerebrasKey", "replaceCroatiaCisCertificate", "replaceDeepSeekKey", "replaceInstagramKeys", "replaceMonriMerchantKey", "replaceOpenAiKey", "replacePushKeys", "replaceResendKey", "replaceStripeKeys", "replaceTurnstileKey", "replaceTwilioAuthToken", "replaceViberKeys", "replaceWhatsAppKeys", "saveStripeWebhookSecret", "setResendStandardAddresses", "setStatus", "setUpElevenLabsAgain"],
+  "space.provider": ["checkResendSetup", "checkStripeSetup", "connectAnthropic", "connectArkyAnthropic", "connectArkyCerebras", "connectArkyCroatiaCis", "connectArkyDeepSeek", "connectArkyElevenLabs", "connectArkyInstagram", "connectArkyMonri", "connectArkyOfsCloud", "connectArkyOpenAi", "connectArkyPush", "connectArkyResend", "connectArkyStripe", "connectArkyTurnstile", "connectArkyTwilio", "connectArkyViber", "connectArkyWhatsApp", "connectCerebras", "connectCroatiaCis", "connectDeepSeek", "connectElevenLabs", "connectInstagram", "connectMonri", "connectOfsCloud", "connectOpenAi", "connectPush", "connectResend", "connectSmsName", "connectSmsNumber", "connectStripe", "connectTurnstile", "connectTwilio", "connectViber", "connectWhatsApp", "delete", "find", "findLogins", "findParentLogins", "findResendDomains", "get", "refreshStripe", "replaceAnthropicKey", "replaceCerebrasKey", "replaceCroatiaCisCertificate", "replaceDeepSeekKey", "replaceElevenLabsKey", "replaceInstagramKeys", "replaceMonriMerchantKey", "replaceOpenAiKey", "replacePushKeys", "replaceResendKey", "replaceStripeKeys", "replaceTurnstileKey", "replaceTwilioAuthToken", "replaceViberKeys", "replaceWhatsAppKeys", "saveStripeWebhookSecret", "setResendStandardAddresses", "setStatus", "setUpElevenLabsAgain"],
   "space.salesChannel": ["create", "delete", "find", "get", "getByKey", "update"],
   "space.seller": ["create", "delete", "get", "update"],
   "space.shippingMethod": ["create", "delete", "find", "get", "getByKey", "update"],
@@ -124,9 +124,8 @@ const arkySurface = {
   "space.usage": ["get"],
   "space.writtenText": ["create"],
   "space.zone": ["create", "delete", "find", "get", "getByKey", "update"],
-  "support.agent": ["create", "delete", "find", "get", "update"],
   "support.call": ["blockedCleanup", "find", "get", "getRecordingLink", "retryCleanup", "startWebrtc"],
-  "support.conversation": ["addParticipant", "assign", "changeChatVisibility", "confirmProposal", "declineProposal", "find", "findClient", "findClientMessages", "findMessages", "get", "getMessage", "getMessageMediaLink", "handBackToAgent", "markRead", "markUnread", "removeParticipant", "reopen", "reply", "resolve", "selectReplyEmail", "sendIdentityPhoneMessage", "sendMessage", "sendSms", "snooze", "start", "startChat", "startEmail", "streamMessage", "updateDetails"],
+  "support.conversation": ["addParticipant", "assign", "changeChatVisibility", "confirmProposal", "createInvite", "declineProposal", "find", "findClient", "findClientMessages", "findInvites", "findMessages", "get", "getMessage", "getMessageMediaLink", "handBack", "markRead", "markUnread", "redeemInvite", "removeParticipant", "reopen", "reply", "resolve", "revokeInvite", "selectReplyEmail", "sendIdentityPhoneMessage", "sendMessage", "sendSms", "snooze", "start", "startChat", "startEmail", "streamMessage", "updateDetails"],
   "support.inbox": ["create", "delete", "find", "get", "update"],
   "support.incomingPhone": ["find", "retry"],
 };
@@ -204,7 +203,8 @@ test("deleted features, split index managers, and discovery list methods are abs
   assert.equal("query" in client.access, false);
   assert.equal("query" in client.commerce.catalog, false);
   assert.equal("submitFeedback" in client.support.conversation, false);
-  for (const removed of ["channel", "ai", "desk", "assistant"]) assert.equal(removed in client.support, false, removed);
+  for (const removed of ["channel", "ai", "desk", "assistant", "agent"]) assert.equal(removed in client.support, false, removed);
+  assert.equal("agentIdentityAccess" in client, false);
   assert.equal("category" in client.content, false);
   for (const removed of ["subscription", "open", "networkCategory", "networkAccess"]) assert.equal(removed in client.space, false, removed);
   assert.equal("digitalAsset" in client.commerce, false);

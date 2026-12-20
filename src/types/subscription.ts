@@ -42,11 +42,7 @@ export interface SwitchSettlement {
   status: SwitchSettlementStatus;
 }
 
-export type SwitchAdjustmentKind = "prorate_difference" | "waive" | "restart_forfeit" | "restart_apply" | "restart_refund";
-
-export interface SwitchAdjustment {
-  kind: SwitchAdjustmentKind;
-  settlement: SwitchSettlement | null;
+export interface SwitchAdjustmentBase {
   source_line_id: string;
   from_plan_id: string;
   to_plan_id: string;
@@ -58,6 +54,13 @@ export interface SwitchAdjustment {
   waived: number;
   forfeited: number;
 }
+
+export type SwitchAdjustment =
+  | ({ type: "prorate_difference" } & SwitchAdjustmentBase)
+  | ({ type: "waive" } & SwitchAdjustmentBase)
+  | ({ type: "restart_forfeit" } & SwitchAdjustmentBase)
+  | ({ type: "restart_apply"; settlement: SwitchSettlement } & SwitchAdjustmentBase)
+  | ({ type: "restart_refund"; settlement: SwitchSettlement } & SwitchAdjustmentBase);
 
 export interface CardPaymentBinding {
   payment_method_id: string;
@@ -167,10 +170,10 @@ export type SubscriptionTermsSchedule =
       anchor_occurrence_index: number;
     };
 
-export type SubscriptionEntitlement =
+export type GrantItem =
   | {
       type: "get_product";
-      entitlement_id: string;
+      grant_item_id: string;
       variant_id: string;
       quantity: number;
       delivery: EntitlementDelivery;
@@ -178,7 +181,7 @@ export type SubscriptionEntitlement =
     }
   | {
       type: "rent_product";
-      entitlement_id: string;
+      grant_item_id: string;
       variant_id: string;
       quantity: number;
       allocation_weight: number;
@@ -186,18 +189,18 @@ export type SubscriptionEntitlement =
     }
   | {
       type: "booking_sessions";
-      entitlement_id: string;
+      grant_item_id: string;
       booking_service_ids: string[];
       sessions: number;
       reset: ItemReset;
     }
-  | { type: "product_allowance"; entitlement_id: string; variants: MeasuredVariant[]; amount: number; unit: GrantUnit; reset: ItemReset }
-  | { type: "purchase_limit"; entitlement_id: string; variants: MeasuredVariant[]; amount: number; unit: GrantUnit; reset: ItemReset }
-  | ({ type: "purchase_minimum"; entitlement_id: string } & MinimumDescriptor);
+  | { type: "product_allowance"; grant_item_id: string; variants: MeasuredVariant[]; amount: number; unit: GrantUnit; reset: ItemReset }
+  | { type: "purchase_limit"; grant_item_id: string; variants: MeasuredVariant[]; amount: number; unit: GrantUnit; reset: ItemReset }
+  | ({ type: "purchase_minimum"; grant_item_id: string } & MinimumDescriptor);
 
 export interface SubscriptionDeliveryTerms {
   id: string;
-  entitlement_ids: string[];
+  grant_item_ids: string[];
   destination: OrderDeliveryDestination;
   shipping_method_id: string;
   shipping_profile_id: string;
@@ -235,7 +238,7 @@ export interface SubscriptionTerms {
   fee_tax: SubscriptionFeeTax;
   schedule: SubscriptionTermsSchedule;
   features: PlanFeatures | null;
-  entitlements: SubscriptionEntitlement[];
+  entitlements: GrantItem[];
 }
 
 export type AccessGrantSubscriptionTermsState =
@@ -306,10 +309,6 @@ export type SubscriptionStatusName =
   | "paused"
   | "cancelled";
 
-export type ClientSubscription = Subscription;
-
-export type ClientSubscriptionDetail = SubscriptionDetail;
-
 export type SubscriptionStart =
   | { type: "on_acceptance" }
   | { type: "scheduled"; starts_at: EpochMilliseconds }
@@ -331,10 +330,9 @@ export type SubscriptionOccurrence =
   | { type: "period"; occurrence_index: number; period: TimeRange };
 
 export interface SubscriptionProductChoice {
-  entitlement_id: string;
+  grant_item_id: string;
   variant_id: string;
 }
-
 
 export interface SubscriptionSnapshot {
   fee_tax: SubscriptionFeeTax;
@@ -351,17 +349,17 @@ export interface SubscriptionSnapshot {
   billing: AccessBilling;
   stay: SubscriptionStay;
   features: PlanFeatures | null;
-  entitlements: SubscriptionEntitlement[];
+  entitlements: GrantItem[];
 }
 
-export type ClientSubscriptionEntitlement = {
-  [K in SubscriptionEntitlement["type"]]: Omit<Extract<SubscriptionEntitlement, { type: K }>, "allocation_weight">
-}[SubscriptionEntitlement["type"]];
+export type ClientGrantItem = {
+  [K in GrantItem["type"]]: Omit<Extract<GrantItem, { type: K }>, "allocation_weight">
+}[GrantItem["type"]];
 
 export type SubscriptionSelfSnapshot = Omit<
   SubscriptionSnapshot,
   "renewal" | "features" | "price" | "unit_price" | "fee_tax" | "entitlements"
-> & { entitlements: ClientSubscriptionEntitlement[] };
+> & { entitlements: ClientGrantItem[] };
 
 export type AccessGrantHistoryType =
   | { type: "replaced"; next_terms_id: string }
@@ -382,7 +380,7 @@ export interface AccessGrantHistory {
 }
 
 export interface SubscriptionDeliveryOptions {
-  subscription: ClientSubscription;
+  subscription: Subscription;
   terms_id: string;
   delivery_id: string;
   language: string;
@@ -426,11 +424,11 @@ export interface AssignSubscriptionParams {
   timezone: string;
 }
 
-export interface ClientCancelSubscriptionParams extends SubscriptionActionParams {
+export interface CancelSubscriptionBaseParams extends SubscriptionActionParams {
   horizon: CancelHorizon;
 }
 
-export interface ReviewSubscriptionCancellationParams extends ClientCancelSubscriptionParams {
+export interface ReviewSubscriptionCancellationParams extends CancelSubscriptionBaseParams {
   settlement: CancellationSettlement;
 }
 
@@ -440,7 +438,7 @@ export interface SubscriptionCancellationReview {
   refund: Money | null;
 }
 
-export interface CancelSubscriptionParams extends ClientCancelSubscriptionParams {
+export interface CancelSubscriptionParams extends CancelSubscriptionBaseParams {
   settlement?: CancellationSettlement;
   expected_refund?: Money | null;
 }
@@ -541,16 +539,6 @@ export interface FindSubscriptionHistoryParams {
   cursor?: string | null;
 }
 
-export interface ClientFindSubscriptionsParams {
-  space_id: string;
-  index: string;
-  company_id?: string;
-  company_location_id?: string;
-  status?: SubscriptionStatusName;
-  limit?: number;
-  cursor?: string | null;
-}
-
 export interface SubscriptionFindParams {
   space_id: string;
   index: string;
@@ -566,46 +554,66 @@ export interface SubscriptionFindParams {
   cursor?: string | null;
 }
 
-export interface FindClientSubscriptionsParams {
-  space_id: string;
-  company_id?: string;
-  company_location_id?: string;
-  status?: SubscriptionStatusName;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface GetClientSubscriptionParams {
-  space_id: string;
-  id: string;
-}
-
-
-export interface ClientPauseSubscriptionParams extends PauseSubscriptionParams {}
-
-export interface ClientSubscriptionActionParams extends SubscriptionActionParams {}
-
-export interface ClientSkipNextSubscriptionRenewalParams extends SkipNextSubscriptionRenewalParams {}
-
-export interface ClientSelectSubscriptionPaymentMethodParams extends SelectSubscriptionPaymentMethodParams {}
-
-export interface ClientReviewSwitchSubscriptionParams extends ReviewSwitchSubscriptionParams {}
-
-export interface ClientSwitchSubscriptionParams extends SwitchSubscriptionParams {}
-
-export interface ClientChangeSubscriptionTermsParams extends ChangeSubscriptionTermsParams {}
-
-export type ClientWithdrawSubscriptionTermsParams = Omit<WithdrawSubscriptionTermsParams, "cashier_name">;
-
-export interface ClientFindSubscriptionHistoryParams extends FindSubscriptionHistoryParams {}
-
-export interface ClientGetSubscriptionTermsParams {
+export interface GetSubscriptionTermsParams {
   space_id: string;
   id: string;
   terms_id: string;
 }
 
-export interface ClientGetSubscriptionDeliveryOptionsParams {
+export interface TransferSubscriptionMinimumParams {
+  space_id: string;
+  from_grant_id: string;
+  to_grant_id: string;
+  quantity: number;
+  reason: string;
+}
+
+export interface SubscriptionMinimumTransfer {
+  transferred: number;
+}
+
+export interface GetSubscriptionCalendarParams {
+  space_id: string;
+  id: string;
+}
+
+export interface SubscriptionCalendar {
+  subscription: SubscriptionDetail | Subscription;
+  next: SubscriptionOccurrence | null;
+  after_skip: SubscriptionOccurrence | null;
+}
+
+export interface FindSubscriptionChangesParams {
+  space_id: string;
+  id: string;
+}
+
+export type SubscriptionChangeAccess =
+  | { type: "allowed" }
+  | { type: "forbidden" }
+  | { type: "change_scheduled" };
+
+export interface SubscriptionChanges {
+  grant_id: string;
+  change: SubscriptionChangeAccess;
+  select_payment_method: SubscriptionChangeAccess;
+}
+
+export interface GetSubscriptionDeliveryOptionsParams {
+  space_id: string;
+  id: string;
+  delivery_id: string;
+  expected_updated_at: EpochMilliseconds;
+  terms_id: string;
+  language: string;
+  quantity: number;
+  choices?: SubscriptionProductChoice[];
+  deliveries?: SubscriptionDeliveryTerms[];
+  billing_address: PostalAddressInput | null;
+  purchase_order: PurchaseOrder;
+}
+
+export interface GetSubscriptionSwitchDeliveryOptionsParams {
   minimum_amount?: number | null;
   policy?: AccessPlanSwitch;
   space_id: string;

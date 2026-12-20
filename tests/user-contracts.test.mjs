@@ -96,7 +96,7 @@ test("a signed-in identity saves its addresses with its profile", async (context
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
   const client = clientFor(signedInStorage());
-  assert.deepEqual(await client.me.updateMe({ expected_updated_at: 5, addresses }), me);
+  assert.deepEqual(await client.me.updateProfile({ expected_updated_at: 5, addresses }), me);
   assert.deepEqual(client.session.identity, me);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["PATCH", mePath, { expected_updated_at: 5, addresses }],
@@ -111,7 +111,7 @@ test("a signed-in identity reads itself, a Private file of its picks and its own
   const client = clientFor(signedInStorage());
   assert.deepEqual(await client.me.getMe(), me);
   assert.deepEqual(await client.me.getFile({ media_id: mediaId, variant: "original" }), link);
-  assert.deepEqual(await client.me.exportMe(), exported);
+  assert.deepEqual(await client.me.export(), exported);
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", mePath, {}],
     ["GET", `${mePath}/files/${mediaId}`, { variant: "original" }],
@@ -126,7 +126,7 @@ test("an identity answer that names someone other than the session's identity is
   const before = client.session.identity;
   const mismatch = { name: "ArkyError", code: "answer_mismatch", message: "The identity answer does not match its session" };
   await assert.rejects(client.me.getMe(), mismatch);
-  await assert.rejects(client.me.updateMe({ expected_updated_at: 5, addresses: [] }), mismatch);
+  await assert.rejects(client.me.updateProfile({ expected_updated_at: 5, addresses: [] }), mismatch);
   assert.deepEqual(client.session.identity, before);
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
     ["GET", mePath],
@@ -138,9 +138,9 @@ test("a visitor without a sign-in never reads or changes /me: getMe answers null
   const calls = recordFetch(context, () => errorResponse(401, "GENERAL.UNAUTHENTICATED", "Signed-in callers only"));
   const client = clientFor(visitorStorage());
   assert.equal(await client.me.getMe(), null);
-  await assert.rejects(client.me.updateMe({ expected_updated_at: 5, addresses: [] }), (error) => error.code === "no_session");
+  await assert.rejects(client.me.updateProfile({ expected_updated_at: 5, addresses: [] }), (error) => error.code === "no_session");
   await assert.rejects(client.me.getFile({ media_id: mediaId, variant: "original" }), (error) => error.code === "no_session");
-  await assert.rejects(client.me.exportMe(), (error) => error.code === "no_session");
+  await assert.rejects(client.me.export(), (error) => error.code === "no_session");
   assert.equal(client.session.type, "anonymous");
   assert.deepEqual(calls, []);
 });

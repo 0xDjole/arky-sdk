@@ -85,20 +85,33 @@ test("initialize exposes the unified store facade without tenant switching or re
     assert.equal(typeof facade.companies.location.find, "function");
     assert.equal(typeof facade.companies.identityAccess.find, "function");
     assert.equal(typeof facade.support.conversation.find, "function");
+    assert.equal(typeof facade.support.conversation.redeemInvite, "function");
     assert.equal(typeof facade.support.call.startWebrtc, "function");
     assert.equal(typeof facade.space.findChildren, "function");
     assert.equal(typeof facade.space.location.find, "function");
     assert.equal(typeof facade.space.market.find, "function");
     assert.equal(typeof facade.commerce.bookingOffering.get, "function");
     assert.equal(typeof facade.commerce.minimumProgress.get, "function");
-    for (const call of ["openAnonymous", "ensureSession", "requestCode", "verify", "enterPin", "requestChannelCode", "verifyChannel", "removeChannel", "refresh", "logout", "getMe", "updateMe", "exportMe", "resubscribe", "unsubscribe"]) {
-      assert.equal(typeof facade.identity[call], "function", call);
+    for (const call of ["openAnonymous", "ensureSession", "requestCode", "verify", "enterPin", "refresh", "logout"]) {
+      assert.equal(typeof facade.auth[call], "function", call);
     }
+    for (const call of ["requestCode", "verify", "remove"]) {
+      assert.equal(typeof facade.auth.channel[call], "function", `auth.channel.${call}`);
+    }
+    for (const call of ["getMe", "updateProfile", "export", "delete", "resubscribe", "unsubscribe"]) {
+      assert.equal(typeof facade.me[call], "function", `me.${call}`);
+    }
+    assert.equal(typeof facade.me.cartConfirmations.find, "function");
+    assert.equal(typeof facade.loadCatalogAccess, "function");
+    assert.equal(facade.catalog_access.get(), null);
+    assert.equal(typeof facade.content.resolveFields, "function");
+    assert.equal("identity" in facade, false);
+    assert.equal("getProduct" in facade.commerce.catalog, false);
     for (const call of ["createIdentity", "find", "get", "invite", "findInvites", "acceptInvite", "resendInvite", "setStatus", "delete"]) {
       assert.equal(typeof facade.delegates[call], "function", call);
     }
     assert.equal(typeof facade.setActAs, "function");
-    for (const removed of ["identify", "useTenantKey", "guardian", "updateChannel", "addContact", "verifyContact", "removeLogin"]) assert.equal(removed in facade.identity, false, removed);
+    for (const removed of ["identify", "useTenantKey", "guardian", "updateChannel", "addContact", "verifyContact", "removeLogin"]) assert.equal(removed in facade.auth, false, removed);
     assert.equal(typeof facade.setContext, "function");
     assert.equal(typeof facade.commerce.checkoutFlow, "function");
     assert.equal(typeof facade.commerce.bookingCalendar, "function");
@@ -189,7 +202,6 @@ test("checkout from the space sends the reviewed cart through unified /v1/tenant
   assert.deepEqual(answer, placedAcceptance());
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [
     ["POST", `${tenantBase}/carts/accept`],
-    ["GET", `${tenantBase}/orders/${ids.order}`],
   ]);
   assert.deepEqual(calls[0].body, {
     order_id: ids.order,
@@ -200,7 +212,6 @@ test("checkout from the space sends the reviewed cart through unified /v1/tenant
     contact_email: contact,
     payment: cardPayment(),
   });
-  assert.equal(calls[1].body, null);
   for (const call of calls) {
     assert.equal(call.headers.get("authorization"), `Bearer ${visitorToken}`);
     assert.equal(call.headers.get("x-arky-tenant-id"), null);
@@ -271,7 +282,6 @@ test("outside a browser a lost checkout keeps no recovery state, and the retry s
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body?.order_id ?? null]), [
     ["POST", `${tenantBase}/carts/accept`, ids.order],
     ["POST", `${tenantBase}/carts/accept`, ids.order],
-    ["GET", `${tenantBase}/orders/${ids.order}`, null],
   ]);
 });
 
@@ -354,8 +364,8 @@ test("unified order, payment, record, return and cart types are emitted cleanly 
   const directory = new URL("../dist/", import.meta.url);
   const names = (await readdir(directory)).filter((name) => name.endsWith(".d.ts"));
   const declarations = (await Promise.all(names.map((name) => readFile(new URL(name, directory), "utf8")))).join("\n");
-  for (const name of ["Order", "Payment", "OrderPayments", "ContentRecord", "ClientReturn", "ClientCart", "ClientCheckoutAcceptance", "ClientPaymentMethod"]) {
+  for (const name of ["Order", "Payment", "OrderPayments", "ContentRecord", "Return", "Subscription", "ClientCart", "ClientCheckoutAcceptance", "ClientPaymentMethod"]) {
     assert.match(declarations, new RegExp(`interface ${name}\\b|type ${name}\\b`), name);
   }
-  assert.equal(/\b(?:interface|type)\s+(?:ClientOrder|ClientPayment|ClientOrderPayments|ClientRecord)\b/.test(declarations), false);
+  assert.equal(/\b(?:interface|type)\s+(?:ClientOrder|ClientPayment|ClientOrderPayments|ClientRecord|ClientReturn|ClientSubscription)\b/.test(declarations), false);
 });

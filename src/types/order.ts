@@ -52,12 +52,12 @@ export type OrderSource =
   | {
       type: "agent_call";
       cart_id: string;
-      agent_id?: string;
+      step_id?: string;
       conversation_message_id?: string;
       caller?: OrderCaller;
       identity?: OrderIdentity;
     }
-  | { type: "agent_chat"; cart_id: string; agent_id?: string; conversation_message_id?: string; identity?: OrderIdentity }
+  | { type: "agent_chat"; cart_id: string; step_id?: string; conversation_message_id?: string; identity?: OrderIdentity }
   | { type: "renewal"; recovery: RenewalRecovery };
 
 export interface OrderContact {
@@ -130,7 +130,7 @@ export type OrderLineItemStatus =
 
 export type OrderLineItemOrigin =
   | { type: "direct" }
-  | { type: "subscription"; order_subscription_line_item_id: string; entitlement_id: string };
+  | { type: "subscription"; order_subscription_line_item_id: string; grant_item_id: string };
 
 export interface OrderAccessRevocation {
   effective_at: EpochMilliseconds;
@@ -334,7 +334,7 @@ export interface OrderBookingChange {
 export type BookingResponder =
   | { type: "link" }
   | { type: "identity" }
-  | { type: "agent"; agent_id?: string; conversation_message_id?: string }
+  | { type: "agent"; step_id?: string; conversation_message_id?: string }
   | { type: "tenant" };
 
 export type BookingResponse =
@@ -439,7 +439,6 @@ export interface OrderSubscriptionLineItem {
   id: string;
   accepted_terms?: SubscriptionTerms;
   grant_id: string;
-  applied_grant_id: string | null;
   applied_at: EpochMilliseconds | null;
   renewal_of_grant_id: string | null;
   switch_adjustment: SwitchAdjustment | null;

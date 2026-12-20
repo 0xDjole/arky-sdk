@@ -141,8 +141,6 @@ test("buildLiveSocketUrl, liveTopicKey and isIndexCursorConflict preserve exact 
   assert.equal(liveTopicKey({ type: "collection", id: "col1" }), "collection:col1");
   assert.equal(liveTopicKey({ type: "index", index: "orders" }), "index:orders");
   assert.equal(liveTopicKey({ type: "indexes" }), "indexes");
-  assert.equal(liveTopicKey({ type: "broadcasts" }), "broadcasts");
-  assert.equal(liveTopicKey({ type: "outgoing_deliveries" }), "outgoing_deliveries");
 
   const conflict = new ArkyApiError({
     message: "Cursor expired",
@@ -163,7 +161,7 @@ test("buildLiveSocketUrl, liveTopicKey and isIndexCursorConflict preserve exact 
 
 test("LiveSocketMultiplexer shares one socket per (apiUrl, space_id), batches topics over 25 ms, refcounts and closes after grace", async () => {
   const { sockets, FakeWebSocket } = createFakeSocketPool();
-  let credentials = { token: accessToken, act_as: ids.member, cart_token: "ct_1", order_token: "ot_1" };
+  let credentials = { token: accessToken, act_as: ids.member };
   const mux = new LiveSocketMultiplexer({
     apiUrl,
     getAuth: () => credentials,
@@ -199,7 +197,7 @@ test("LiveSocketMultiplexer shares one socket per (apiUrl, space_id), batches to
 
   sockets[0].emitOpen();
   assert.deepEqual(sockets[0].sent, [
-    { type: "auth", token: accessToken, act_as: ids.member, cart_token: "ct_1", order_token: "ot_1" },
+    { type: "auth", token: accessToken, act_as: ids.member },
   ]);
 
   sockets[0].emitMessage({ type: "ready" });
@@ -380,7 +378,7 @@ test("LiveSocketMultiplexer reconnects with backoff, replays topics and emits re
   sockets[1].emitMessage({ type: "ready" });
   assert.deepEqual(sockets[1].sent, [
     { type: "auth", token: accessToken },
-    { type: "subscribe", topics: [{ type: "indexes" }] },
+    { type: "subscribe", topics: [{ topic: { type: "indexes" } }] },
   ]);
 
   await delay(30);
@@ -390,7 +388,7 @@ test("LiveSocketMultiplexer reconnects with backoff, replays topics and emits re
   await delay(40);
 });
 
-test("arky.live.subscribe and store.live.subscribe wire client auth and react .useLive / .useInfiniteLive / useLive hooks", async (context) => {
+test("arky.live.subscribe and store.live.subscribe wire client auth and explicit react useLive hook", async (context) => {
   const { doc, makeNode } = createFakeDocument("visible");
   const prevISAct = globalThis.IS_REACT_ACT_ENVIRONMENT;
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
@@ -445,7 +443,7 @@ test("arky.live.subscribe and store.live.subscribe wire client auth and react .u
     assert.equal(typeof client.live.subscribe, "function");
     assert.equal(typeof store.live.subscribe, "function");
 
-    const storeDirectUnsub = store.live.subscribe([{ type: "broadcasts" }], () => {});
+    const storeDirectUnsub = store.live.subscribe([{ type: "indexes" }], () => {});
     assert.equal(sockets.length, 1);
     assert.equal(sockets[0].url, `wss://api.example.test/v1/tenants/${ids.tenant}/live`);
     sockets[0].emitOpen();
@@ -459,15 +457,15 @@ test("arky.live.subscribe and store.live.subscribe wire client auth and react .u
 
     function Probe() {
       const hooks = useArky();
-      results.record = hooks.content.record.get.useLive({
+      results.record = hooks.content.record.get.useQuery({
         space_id: ids.tenant,
         id: ids.submission,
       });
-      results.catalog = hooks.commerce.catalog.find.useInfiniteLive({
+      results.catalog = hooks.commerce.catalog.find.useInfiniteQuery({
         space_id: ids.tenant,
         index: "storefront",
       });
-      results.memberships = hooks.me.findMemberships.useLive({
+      results.memberships = hooks.me.findMemberships.useQuery({
         index: "my-memberships",
       });
       results.product = hooks.commerce.product.get.useQuery({
@@ -476,8 +474,16 @@ test("arky.live.subscribe and store.live.subscribe wire client auth and react .u
       });
       useLive(
         ids.tenant,
-        [{ type: "product", id: ids.product }],
-        [hooks.commerce.product.get.key({ space_id: ids.tenant, id: ids.product })],
+        [
+          { type: "record", id: ids.submission },
+          { type: "index", index: "storefront" },
+          { type: "product", id: ids.product },
+        ],
+        [
+          hooks.content.record.get.key({ space_id: ids.tenant, id: ids.submission }),
+          hooks.commerce.catalog.find.infiniteKey({ space_id: ids.tenant, index: "storefront" }),
+          hooks.commerce.product.get.key({ space_id: ids.tenant, id: ids.product }),
+        ],
       );
       return null;
     }
@@ -562,7 +568,7 @@ test("LiveSocketMultiplexer refreshes auth on 4001 close, isolates separate clie
 
   const unsubA = muxA.subscribe({
     space_id: ids.tenant,
-    topics: [{ type: "indexes" }, { type: "broadcasts" }],
+    topics: [{ type: "indexes" }, { type: "order", id: ids.order }],
     onEvent: () => {},
   });
   const unsubB = muxB.subscribe({
@@ -586,12 +592,12 @@ test("LiveSocketMultiplexer refreshes auth on 4001 close, isolates separate clie
   sockets[2].emitMessage({ type: "ready" });
   sockets[2].emitMessage({
     type: "subscribed",
-    topics: [{ type: "indexes" }, { type: "broadcasts" }],
+    topics: [{ type: "indexes" }, { type: "order", id: ids.order }],
   });
 
   currentToken = "demoted-token";
   muxA.notifyAuthChange();
-  sockets[2].emitMessage({ type: "refused", topic: { type: "broadcasts" }, code: "forbidden" });
+  sockets[2].emitMessage({ type: "refused", topic: { type: "order", id: ids.order }, code: "forbidden" });
   const sentBeforeReady = sockets[2].sent.length;
   sockets[2].emitMessage({ type: "ready" });
   const sentAfterReady = sockets[2].sent.slice(sentBeforeReady);

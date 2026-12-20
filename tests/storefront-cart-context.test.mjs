@@ -192,7 +192,7 @@ for (const change of ["buyer", "language"]) {
     const pending = cart.quote();
     const rejected = assert.rejects(pending, change === "buyer" ? /changed during the cart operation/ : /language changed while quoting/);
     await quote.started;
-    if (change === "buyer") await store.identity.openAnonymous({ type: "checkout" });
+    if (change === "buyer") await store.auth.openAnonymous({ type: "checkout" });
     else store.setContext({ locale: "de" });
     quote.release();
     await rejected;
@@ -231,7 +231,7 @@ test("a buyer or market change leaves an unresolved checkout request byte for by
   const retained = durable.getItem(key);
   assert.ok(retained);
   store.setContext({ market: "market-b" });
-  await store.identity.openAnonymous({ type: "checkout" });
+  await store.auth.openAnonymous({ type: "checkout" });
   assert.equal(scoped.cart.get(), null);
   assert.equal(durable.getItem(key), retained);
   assert.equal(await store.commerce.cart(scope).pendingCheckout(), null);

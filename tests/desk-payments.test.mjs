@@ -120,7 +120,7 @@ test("a recorded payment is voided with the version and reason, and a void a rec
     ["POST", `/v1/tenants/${ids.tenant}/payments/${ids.payment}/void`, { expected_updated_at: 2, reason: "Typed the wrong amount" }],
     ["POST", `/v1/tenants/${ids.tenant}/payments/${ids.payment}/void`, { expected_updated_at: 3, reason: "Again" }],
   ]);
-  for (const removed of ["createManual", "recordCollection", "voidCollection", "cancel"]) assert.equal(removed in api, false, removed);
+  for (const removed of ["createManual", "recordCollection", "voidCollection"]) assert.equal(removed in api, false, removed);
 });
 
 test("a refund Stripe started is allocated with the payment version, to the order's credits or as excess money with its reason", async (context) => {

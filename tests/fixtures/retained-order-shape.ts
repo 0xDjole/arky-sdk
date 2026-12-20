@@ -113,7 +113,6 @@ export const typedRetainedOrder: Order = {
       grant_id: "d397ff50-690b-4da7-9fb9-17740e535d69",
       renewal_of_grant_id: null,
       switch_adjustment: null,
-      applied_grant_id: "d397ff50-690b-4da7-9fb9-17740e535d69",
       applied_at: placedAt,
       accepted_terms: {
         access_id: "7b2a6c90-1e45-4f80-9a12-3d5c7e9b0a12",

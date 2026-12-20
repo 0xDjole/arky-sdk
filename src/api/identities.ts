@@ -115,7 +115,12 @@ export const createIdentitiesApi = (apiConfig: ApiConfig) => {
     startRecovery(params: StartIdentityRecoveryParams, options?: RequestOptions): Promise<IdentityRecoveryStarted> {
       return apiConfig.httpClient.post<IdentityRecoveryStarted>(
         `${identityPath(params.space_id, params.identity_id)}/recovery`,
-        { recovery_id: requireId(params.id, "identity recovery"), action: params.action, channel: params.channel },
+        {
+          recovery_id: requireId(params.id, "identity recovery"),
+          action: params.action,
+          channel: params.channel,
+          ...(params.identity_scope !== undefined ? { identity_scope: params.identity_scope } : {}),
+        },
         options,
       );
     },

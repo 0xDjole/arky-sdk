@@ -338,7 +338,7 @@ test("initialize quotes and checks out a subscription-only cart through the revi
   });
   assert.equal(accept.headers.get("x-arky-cart-token"), "cart-recovery-token");
   assert.equal(calls.filter((call) => call.path.endsWith("/quote")).every((call) => call.headers.get("x-arky-locale") === null && call.query.language === "bs"), true);
-  assert.equal(calls.at(-1).path, `${clientBase}/orders/${ids.order}`);
+  assert.equal(calls.at(-1).path, `${clientBase}/carts/accept`);
   assert.deepEqual(cart.cart.get(), current);
   assert.equal("last_order" in cart, false);
 });

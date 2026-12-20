@@ -179,7 +179,7 @@ export type FinancialContracts = [
   Assert<Equal<keyof AllocatePaymentRefundParams, "space_id" | "payment_id" | "refund_id" | "expected_updated_at" | "application" | "cashier_name">>,
   Assert<Equal<AllocatePaymentRefundParams["application"], RefundApplication>>,
   Assert<Missing<AllocatePaymentRefundParams, "allocations">>,
-  Assert<Missing<Arky["commerce"]["payment"], "createManual" | "recordCollection" | "voidCollection" | "cancel">>,
+  Assert<Missing<Arky["commerce"]["payment"], "createManual" | "recordCollection" | "voidCollection">>,
   Assert<RequiredField<CreatePaymentRefundParams, "notify_buyer">>,
   Assert<Equal<CreatePaymentRefundParams["notify_buyer"], boolean>>,
   Assert<

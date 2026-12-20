@@ -8,8 +8,8 @@ cart.status.subscribe((status) => {
   if (status.error) console.log("show the CMS text for", status.error.code);
 });
 
-const product = await arky.commerce.catalog.getProduct({ slug: "classic" });
-const variant = await arky.commerce.catalog.getProductVariant({
+const product = await arky.commerce.product.get({ slug: "classic" });
+const variant = await arky.commerce.productVariant.get({
   product_id: product.id,
   id: "0195f7c2-6a4b-7d8e-9f01-23456789abcd",
   include_price: true,

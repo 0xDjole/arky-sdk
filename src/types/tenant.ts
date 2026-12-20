@@ -115,7 +115,6 @@ export type FeatureType =
   | "email_and_phone_rules"
   | "webhooks"
   | "inboxes"
-  | "agents"
   | "broadcasts"
   | "test_tenants"
   | "tenant_locations";
@@ -123,7 +122,6 @@ export type FeatureType =
 export type MonthFeatureType =
   | "agent_seconds_month"
   | "ai_spend_nanodollars_month"
-  | "web_searches_month"
   | "transcriptions_month"
   | "call_seconds_month"
   | "sms_month"
@@ -282,7 +280,6 @@ export interface StandardTenantUsage {
   month: CalendarMonth;
   agent_seconds: number;
   ai_spend_nanodollars: number;
-  web_searches: number;
   model_input_tokens: number;
   model_cached_input_tokens: number;
   model_output_tokens: number;
@@ -313,7 +310,6 @@ export interface FindStandardTenantsParams {
 export type StandardTenantUsageField =
   | "agent_seconds"
   | "ai_spend_nanodollars"
-  | "web_searches"
   | "model_input_tokens"
   | "model_cached_input_tokens"
   | "model_output_tokens"
@@ -351,7 +347,6 @@ export interface StandardTenantMonthUsage {
   call_seconds_by_login: UsageByLogin;
   agent_seconds_by_login: UsageByLogin;
   ai_spend_nanodollars_by_login: UsageByLogin;
-  web_searches_by_login: UsageByLogin;
   model_input_tokens_by_login: UsageByLogin;
   model_cached_input_tokens_by_login: UsageByLogin;
   model_output_tokens_by_login: UsageByLogin;
@@ -382,6 +377,7 @@ export interface RequestTenantDeletionParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   confirmation: string;
+  acknowledge_open_disputes?: boolean;
 }
 
 export interface FindTestTenantsParams { space_id: string; limit?: number; cursor?: string | null }

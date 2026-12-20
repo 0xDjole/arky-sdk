@@ -210,7 +210,7 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
       cells.push({
         date,
         iso,
-        available: (slots.get(iso)?.length ?? 0) > 0,
+        available: (slots.get(iso) ?? []).some((slot) => Boolean(choiceFor(current, slot.bookingOfferingId)?.price)),
         is_selected: iso === current.selected_date,
         is_in_range: range !== null && iso >= range.from && iso <= range.to,
         is_today: date.getTime() === today.getTime(),

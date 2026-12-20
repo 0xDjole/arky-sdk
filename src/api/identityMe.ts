@@ -35,6 +35,15 @@ import type {
   RevokeSessionParams,
   Session,
 } from "../types/session";
+import { cartCheckoutPresentationChanged } from "../services/cartCheckout";
+import type {
+  AcceptIdentityCartConfirmationParams,
+  CartLinkAcceptance,
+  DeclineIdentityCartConfirmationParams,
+  FindIdentityCartConfirmationsParams,
+  IdentityCartConfirmations,
+} from "../types/checkoutPolicy";
+import { isOrderToken } from "../utils/orderToken";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
 import { requireTenantId } from "../utils/tenantTarget";
@@ -218,6 +227,52 @@ export function createIdentityMeApi(apiConfig: ApiConfig) {
           ...options,
           params: { expected_updated_at: params.expected_updated_at },
         });
+      },
+    },
+
+    cartConfirmations: {
+      find(
+        params: FindIdentityCartConfirmationsParams = {},
+        options?: RequestOptions,
+      ): Promise<IdentityCartConfirmations> {
+        return apiConfig.httpClient.get<IdentityCartConfirmations>(`${mePath}/cart-confirmations`, {
+          ...options,
+          params: params.language !== undefined ? { language: params.language } : undefined,
+        });
+      },
+
+      async accept(
+        params: AcceptIdentityCartConfirmationParams,
+        options?: RequestOptions,
+      ): Promise<CartLinkAcceptance> {
+        requireId(params.id, "cart confirmation");
+        requireId(params.order_id, "order");
+        if (!isOrderToken(params.order_token)) throw new TypeError("A canonical order token is required");
+        try {
+          return await apiConfig.httpClient.post<CartLinkAcceptance>(
+            `${mePath}/cart-confirmations/${segment(params.id)}/accept`,
+            {
+              order_id: params.order_id,
+              order_token: params.order_token,
+              expected_updated_at: params.expected_updated_at,
+              presentation_digest: params.presentation_digest,
+              language: params.language,
+              payment: params.payment,
+            },
+            options,
+          );
+        } catch (error) {
+          throw cartCheckoutPresentationChanged(error);
+        }
+      },
+
+      decline(params: DeclineIdentityCartConfirmationParams, options?: RequestOptions): Promise<void> {
+        requireId(params.id, "cart confirmation");
+        return apiConfig.httpClient.post<void>(
+          `${mePath}/cart-confirmations/${segment(params.id)}/decline`,
+          undefined,
+          options,
+        );
       },
     },
   };

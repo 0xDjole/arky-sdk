@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { CommerceParty, When } from "./common";
+import type { CommerceParty, PlaceOfSale, When } from "./common";
 import type { RecordAssignment } from "./content";
 import type { PlanFeatures, SpaceType } from "./tenant";
 import type { AccessPlanRef, AccessOfferingOwnership, EntitlementDelivery } from "./accessOffering";
@@ -7,7 +7,7 @@ import type { Field } from "./field";
 import type { AccessCondition, AccessRule } from "./permission";
 import type {
   AccessGrantSubscriptionTermsState,
-  SubscriptionEntitlement,
+  GrantItem,
   SubscriptionEveryStatus,
   SubscriptionNeverStatus,
   SubscriptionPaymentMethod,
@@ -16,7 +16,7 @@ import type {
 } from "./subscription";
 
 export interface AccessProductChoice {
-  entitlement_id: string;
+  grant_item_id: string;
   variant_ids: string[];
   quantity: number;
   delivery: EntitlementDelivery;
@@ -46,6 +46,8 @@ export type AccessSource =
 export interface AccessEntry {
   access_id: string;
   space_id: string;
+  key: string;
+  fields: Field[];
   source: AccessSource;
   rules: AccessRule[];
 }
@@ -94,7 +96,7 @@ export type AssignedPlan =
       ownership: AccessOfferingOwnership;
       entered_plan_at: EpochMilliseconds;
       features: PlanFeatures | null;
-      entitlements: SubscriptionEntitlement[];
+      entitlements: GrantItem[];
     };
 
 interface PurchasedGrant {
@@ -109,11 +111,15 @@ interface PurchasedGrant {
   terms: AccessGrantSubscriptionTermsState;
 }
 
+export type CheckoutTool =
+  | { type: "book"; sales_channel_id: string; market_id: string }
+  | { type: "order"; sales_channel_id: string; market_id: string; place_of_sale: PlaceOfSale };
+
 export type AccessGrantType =
   | { type: "default"; parties: DefaultGrantParty[]; access_ids: string[] }
   | { type: "tenant"; access_ids: string[]; status: AccessGrantStatus }
   | { type: "delegate"; access_ids: string[]; identity_id: string; status: AccessGrantStatus }
-  | { type: "agent"; access_ids: string[]; agent_id: string }
+  | { type: "agent"; step_id: string; access_ids: string[]; checkout_tools: CheckoutTool[] }
   | { type: "company"; access_ids: string[]; company_id: string; locations: CompanyGrantLocations; status: AccessGrantStatus }
   | {
       type: "assigned";
@@ -181,15 +187,6 @@ export interface TenantIdentityAccessWithTenant extends TenantIdentityAccess {
   tenant_key: string;
   tenant_type: SpaceType;
   access: TenantAccess;
-}
-
-export interface AgentIdentityAccess {
-  id: string;
-  space_id: string;
-  agent_id: string;
-  access_ids: string[];
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
 }
 
 export interface DefaultAccessGrant {
@@ -390,38 +387,6 @@ export interface FindParentAccessParams {
   cursor?: string | null;
 }
 
-export interface FindAgentIdentityAccessParams {
-  space_id: string;
-  agent_id?: string;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface GetAgentIdentityAccessParams {
-  space_id: string;
-  id: string;
-}
-
-export interface CreateAgentIdentityAccessParams {
-  space_id: string;
-  id: string;
-  agent_id: string;
-  access_ids: string[];
-}
-
-export interface UpdateAgentIdentityAccessParams {
-  space_id: string;
-  id: string;
-  expected_updated_at: EpochMilliseconds;
-  access_ids: string[];
-}
-
-export interface DeleteAgentIdentityAccessParams {
-  space_id: string;
-  id: string;
-  expected_updated_at: EpochMilliseconds;
-}
-
 export interface InviteTenantIdentityAccessParams {
   space_id: string;
   id: string;
@@ -462,8 +427,6 @@ export interface AcceptTenantInviteParams {
 }
 
 export type IdentityAccessSearchStatus = "active" | "disabled" | "invited";
-
-export type IdentityAccessSortField = "email";
 
 export interface GetOwnTenantIdentityAccessParams {
   space_id: string;

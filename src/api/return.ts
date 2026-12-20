@@ -4,9 +4,7 @@ import type { PaginatedResponse } from "../types/common";
 import type { OrderReduction } from "../types/orderReduction";
 import type {
   ActOnReturnParams,
-  ClientCancelReturnParams,
-  ClientReturn,
-  ClientUpdateReturnTrackingsParams,
+  CancelReturnParams,
   CreateReturnParams,
   GetOrderReturnOptionsParams,
   GetReturnInspectionUnitParams,
@@ -19,6 +17,7 @@ import type {
   ReturnDetail,
   ReturnFindParams,
   ReturnInspectionUnit,
+  UpdateReturnTrackingsParams,
 } from "../types/return";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
@@ -50,16 +49,16 @@ export const createReturnApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.post<Return>(tenantPath(space_id, "returns"), body, options);
     },
 
-    cancel(params: ClientCancelReturnParams, options?: RequestOptions): Promise<ClientReturn> {
-      return apiConfig.httpClient.post<ClientReturn>(
+    cancel(params: CancelReturnParams, options?: RequestOptions): Promise<Return> {
+      return apiConfig.httpClient.post<Return>(
         `${returnPath(params.space_id, params.id)}/cancel`,
         { expected_updated_at: params.expected_updated_at },
         options,
       );
     },
 
-    updateTrackings(params: ClientUpdateReturnTrackingsParams, options?: RequestOptions): Promise<ClientReturn> {
-      return apiConfig.httpClient.post<ClientReturn>(
+    updateTrackings(params: UpdateReturnTrackingsParams, options?: RequestOptions): Promise<Return> {
+      return apiConfig.httpClient.post<Return>(
         `${returnPath(params.space_id, params.id)}/trackings`,
         { expected_updated_at: params.expected_updated_at, trackings: params.trackings },
         options,

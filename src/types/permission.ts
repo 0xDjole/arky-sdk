@@ -93,21 +93,23 @@ export type AccessRule =
   | { type: "catalog"; level: CatalogLevel; price_tiers: string[]; targets: CatalogTargets; channels: CatalogChannels }
   | {
       type: "get_product";
+      id: string;
       variant_ids: string[];
       quantity: number;
       delivery: EntitlementDelivery;
       allocation_weight: number;
     }
-  | { type: "rent_product"; variant_id: string; quantity: number; tax_category_id: string; allocation_weight: number }
+  | { type: "rent_product"; id: string; variant_id: string; quantity: number; tax_category_id: string; allocation_weight: number }
   | {
       type: "booking_sessions";
+      id: string;
       booking_service_ids: string[];
       sessions: number;
       reset: ItemReset;
     }
-  | { type: "product_allowance"; variant_ids: string[]; amount: number; unit: GrantUnit; reset: ItemReset }
-  | { type: "purchase_limit"; variant_ids: string[]; amount: number; unit: GrantUnit; reset: ItemReset }
-  | { type: "purchase_minimum"; amount: MinimumAmount; unit: GrantUnit; counts: MinimumCounts; scope: MinimumScope }
+  | { type: "product_allowance"; id: string; variant_ids: string[]; amount: number; unit: GrantUnit; reset: ItemReset }
+  | { type: "purchase_limit"; id: string; variant_ids: string[]; amount: number; unit: GrantUnit; reset: ItemReset }
+  | { type: "purchase_minimum"; id: string; amount: MinimumAmount; unit: GrantUnit; counts: MinimumCounts; scope: MinimumScope }
   | { type: "tenant_features"; features: PlanFeatures }
   | { type: "orders"; action: PermissionAction }
   | { type: "payments"; action: PermissionAction }
@@ -135,8 +137,8 @@ export type RecordCondition =
   | { type: "field_present"; record_id: string; key: string }
   | { type: "select_in"; record_id: string; key: string; option_keys: string[] }
   | { type: "boolean_equals"; record_id: string; key: string; value: boolean }
-  | { type: "number_range"; record_id: string; key: string; min?: number; max?: number }
-  | { type: "date_years"; record_id: string; key: string; min?: number; max?: number };
+  | { type: "number_range"; record_id: string; key: string; min?: number | null; max?: number | null }
+  | { type: "date_years"; record_id: string; key: string; min?: number | null; max?: number | null };
 
 export type AccessCondition =
   | { type: "phone" }

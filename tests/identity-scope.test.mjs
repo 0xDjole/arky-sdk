@@ -41,9 +41,9 @@ test("two stores can open independent guest carts on one device, with no scope o
   assert.deepEqual(carts.map(({ headers }) => headers.get("authorization")), ["Bearer shared-guest", "Bearer private-guest"]);
   assert.ok(carts.every(({ body }) => !("identity_scope" in body)));
   const restored = store(tenant);
-  await restored.identity.ensureSession();
-  assert.equal(restored.identity.visitorToken, "private-guest");
-  assert.equal(store(network).identity.visitorToken, "shared-guest");
+  await restored.auth.ensureSession();
+  assert.equal(restored.auth.visitorToken, "private-guest");
+  assert.equal(store(network).auth.visitorToken, "shared-guest");
   assert.equal(store(undefined).hasSession, false);
   assert.equal(initialize({ ...storefrontIdentity, spaceId: ids.otherTenant }, { ...config, identity_scope: tenant }).hasSession, false);
   assert.equal(initialize(storefrontIdentity, { ...config, apiUrl: "https://elsewhere.test", identity_scope: tenant }).hasSession, false);
@@ -169,10 +169,10 @@ test("an active-code refusal at one entry point cannot overwrite or verify a cha
   });
   const shared = initialize(storefrontIdentity, { ...options(storage), identity_scope: network });
   const local = initialize(storefrontIdentity, { ...options(storage), identity_scope: tenant });
-  await shared.identity.requestCode({ channel, session_id: ids.session });
-  await assert.rejects(local.identity.requestCode({ channel, session_id: ids.otherSession }), { code: "SIGN_IN.CODE_RECENT" });
-  await assert.rejects(local.identity.verify({ code: "111111" }), { code: "no_session" });
-  await shared.identity.verify({ code: "111111" });
+  await shared.auth.requestCode({ channel, session_id: ids.session });
+  await assert.rejects(local.auth.requestCode({ channel, session_id: ids.otherSession }), { code: "SIGN_IN.CODE_RECENT" });
+  await assert.rejects(local.auth.verify({ code: "111111" }), { code: "no_session" });
+  await shared.auth.verify({ code: "111111" });
   assert.equal(calls.length, 3);
   assert.deepEqual(calls[2].body, { session_id: ids.session, code: "111111" });
 });
@@ -186,14 +186,14 @@ test("a late proof cannot replace a newer sign-in request or a completed logout"
     throw new Error("Unexpected request");
   });
   const store = initialize(storefrontIdentity, { ...options(new SessionStorage()), identity_scope: tenant });
-  await store.identity.requestCode({ channel, session_id: ids.session });
-  const late = assert.rejects(store.identity.verify({ code: "111111" }), { code: "session_changed" });
-  await store.identity.requestCode({ channel, session_id: ids.otherSession });
+  await store.auth.requestCode({ channel, session_id: ids.session });
+  const late = assert.rejects(store.auth.verify({ code: "111111" }), { code: "session_changed" });
+  await store.auth.requestCode({ channel, session_id: ids.otherSession });
   finish({ type: "signed_in", token: authToken(ids.user, ids.session) });
   await late;
   assert.equal(store.arky.session, null);
-  await store.identity.logout();
-  await assert.rejects(store.identity.verify({ code: "222222" }), { code: "no_session" });
+  await store.auth.logout();
+  await assert.rejects(store.auth.verify({ code: "222222" }), { code: "no_session" });
   assert.equal(calls.length, 3);
 });
 
@@ -212,8 +212,8 @@ for (const outcome of ["success", "refusal"]) {
     const store = initialize(storefrontIdentity, { ...options(storage), identity_scope: tenant });
     const upload = store.media.create({ id: ids.picked, type: "private", file: new File(["hi"], "hello.pdf", { type: "application/pdf" }) });
     const rejected = assert.rejects(upload, { code: "session_changed" });
-    await store.identity.requestCode({ channel });
-    await store.identity.verify({ code: "111111" });
+    await store.auth.requestCode({ channel });
+    await store.auth.verify({ code: "111111" });
     finish(outcome === "success" ? visitorSession() : errorResponse(403, "ANONYMOUS_SESSION.NOT_ALLOWED"));
     await rejected;
     assert.equal(store.arky.session.identity_id, ids.otherUser);

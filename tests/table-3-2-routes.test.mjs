@@ -64,7 +64,6 @@ test("every Table 3.2 entity-owned .find and me.find* route posts flat JSON to i
     ["identity-records/query", () => admin.identities.findRecords({ space_id: ids.tenant, index: "identity-records", limit: 5 }), { index: "identity-records", limit: 5 }],
     ["suppressions/query", () => admin.identities.suppression.find({ space_id: ids.tenant, index: "suppressions", limit: 5 }), { index: "suppressions", limit: 5 }],
     ["inboxes/query", () => admin.support.inbox.find({ space_id: ids.tenant, index: "inboxes", limit: 5 }), { index: "inboxes", limit: 5 }],
-    ["agents/query", () => admin.support.agent.find({ space_id: ids.tenant, index: "agents", limit: 5 }), { index: "agents", limit: 5 }],
     ["conversations/query", () => admin.support.conversation.find({ space_id: ids.tenant, index: "conversations", limit: 5 }), { index: "conversations", limit: 5 }],
     ["calls/query", () => admin.support.call.find({ space_id: ids.tenant, index: "calls", limit: 5 }), { index: "calls", limit: 5 }],
     ["broadcasts/query", () => admin.broadcast.find({ space_id: ids.tenant, index: "broadcasts", limit: 5 }), { index: "broadcasts", limit: 5 }],
@@ -155,22 +154,21 @@ test("every Table 3.2 entity-owned .find and me.find* route posts flat JSON to i
   assert.equal("submitFeedback" in store.support.conversation, false);
 });
 
-test("Cerebras providers, 9-field stateless Agent and WebRTC call routes send exact server payloads", async (context) => {
+test("Cerebras providers, step-embedded Agent config and WebRTC call routes send exact server payloads", async (context) => {
   const providerId = "a4a9d81a-95d7-4f6b-9f16-d9f482b90c66";
-  const agentId = "b5b0e92b-06e8-4a7c-8027-eaf593ca1d77";
+  const inboxId = "b5b0e92b-06e8-4a7c-8027-eaf593ca1d77";
   const webrtcCall = {
     conversation_id: ids.picked,
     message_id: ids.submission,
     voice_session_id: "vs_test_1",
     conversation_token: "conv-token",
-    custom_llm_token: "llm-token",
     greeting: "Hello, how can I help?",
     language: "en",
     voice_id: "voice_1",
   };
   const calls = recordFetch(context, (call) => {
     if (call.path.endsWith("/calls/webrtc")) return webrtcCall;
-    if (call.path.endsWith("/agents")) return { id: agentId, space_id: ids.tenant };
+    if (call.path.endsWith("/inboxes")) return { id: inboxId, space_id: ids.tenant, key: "intake-inbox", channels: [], created_at: 1, updated_at: 1 };
     return { id: providerId, space_id: ids.tenant, type: { type: "cerebras" } };
   });
 
@@ -193,24 +191,61 @@ test("Cerebras providers, 9-field stateless Agent and WebRTC call routes send ex
     expected_updated_at: 5,
     api_key: "csk-next",
   });
-  await admin.support.agent.create({
-    space_id: ids.tenant,
-    id: agentId,
-    key: "intake-assistant",
-    instructions: "Help visitors concisely.",
-    model: { type: "cerebras", model: "gpt-oss-120b", effort: "low", provider_id: providerId },
-    tools: {
-      links: { instructions: "Read links cleanly", context: { type: "start" }, type: { type: "read_links", max_uses: 3 } },
-      save: {
-        instructions: "Save booking",
-        context: { type: "remember" },
-        type: { type: "save_record", collection_id: COLLECTION_ID, when: "tool_call" },
+  const inboxBody = {
+    id: inboxId,
+    key: "intake-inbox",
+    channels: [
+      {
+        key: "chat",
+        step_key: "assistant",
+        type: { type: "chat" },
+        steps: [
+          {
+            key: "assistant",
+            type: {
+              type: "agent",
+              config: {
+                status: { type: "active" },
+                model: { type: "cerebras", model_id: "gpt-oss-120b", effort: "low", provider_id: providerId },
+                instructions: "Help visitors concisely.",
+                confirmation: "explicit",
+                verification: "pin_or_link",
+                access_ids: [],
+                tools: {
+                  links: {
+                    instructions: "Read links cleanly",
+                    preload: true,
+                    type: { type: "read_links", links: [], follow: { type: "all" }, max_uses: 3 },
+                  },
+                  save: {
+                    instructions: "Save booking",
+                    preload: false,
+                    type: { type: "save_record", collection_id: COLLECTION_ID, status: "draft", fields: [] },
+                  },
+                  escalate: {
+                    instructions: "Escalate when asked",
+                    preload: false,
+                    type: { type: "hand_to_step", step_key: "team" },
+                  },
+                  callback: {
+                    instructions: "Offer callback",
+                    preload: false,
+                    type: { type: "request_callback" },
+                  },
+                },
+                on_end_extract: [],
+              },
+              hand_over_step_key: "team",
+            },
+          },
+          { key: "team", type: { type: "tenant" } },
+        ],
       },
-      ctx: { instructions: "Pin verified email", context: { type: "start" }, type: { type: "update_context" } },
-      escalate: { instructions: "Escalate when asked", context: { type: "off" }, type: { type: "hand_over" } },
-      callback: { instructions: "Offer callback", context: { type: "off" }, type: { type: "request_callback" } },
-    },
-    status: { type: "active" },
+    ],
+  };
+  await admin.support.inbox.create({
+    space_id: ids.tenant,
+    ...inboxBody,
   });
 
   const store = initialize(clientIdentity, {
@@ -223,6 +258,7 @@ test("Cerebras providers, 9-field stateless Agent and WebRTC call routes send ex
     language: "en",
   });
   assert.deepEqual(started, webrtcCall);
+  assert.equal("custom_llm_token" in started, false);
   assert.deepEqual(
     await admin.support.call.startWebrtc({
       space_id: ids.tenant,
@@ -235,32 +271,7 @@ test("Cerebras providers, 9-field stateless Agent and WebRTC call routes send ex
     ["POST", `/v1/tenants/${ids.tenant}/tenant-providers/cerebras`, { id: providerId, api_key: "csk-test" }],
     ["POST", `/v1/tenants/${ids.tenant}/tenant-providers/arky-cerebras`, { id: providerId }],
     ["POST", `/v1/tenants/${ids.tenant}/tenant-providers/cerebras/${providerId}/replace-api-key`, { expected_updated_at: 5, api_key: "csk-next" }],
-    [
-      "POST",
-      `/v1/tenants/${ids.tenant}/agents`,
-      {
-        id: agentId,
-        key: "intake-assistant",
-        instructions: "Help visitors concisely.",
-        model: { type: "cerebras", model: "gpt-oss-120b", effort: "low", provider_id: providerId },
-        tools: {
-          links: {
-            instructions: "Read links cleanly",
-            context: { type: "start", refresh: null },
-            type: { type: "read_links", links: [], follow: { type: "all" }, max_uses: 3 },
-          },
-          save: {
-            instructions: "Save booking",
-            context: { type: "remember", refresh: null },
-            type: { type: "save_record", collection_id: COLLECTION_ID, status: "draft", fields: [], when: "tool_call" },
-          },
-          ctx: { instructions: "Pin verified email", context: { type: "start", refresh: null }, type: { type: "update_context" } },
-          escalate: { instructions: "Escalate when asked", context: { type: "off" }, type: { type: "hand_over" } },
-          callback: { instructions: "Offer callback", context: { type: "off" }, type: { type: "request_callback" } },
-        },
-        status: { type: "active" },
-      },
-    ],
+    ["POST", `/v1/tenants/${ids.tenant}/inboxes`, inboxBody],
     ["POST", `/v1/tenants/${ids.tenant}/calls/webrtc`, { inbox_key: "voice_desk", language: "en" }],
     ["POST", `/v1/tenants/${ids.tenant}/calls/webrtc`, { inbox_key: "voice_desk" }],
   ]);

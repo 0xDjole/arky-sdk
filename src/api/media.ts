@@ -1,4 +1,4 @@
-import type { ApiConfig } from "../services/clientTypes";
+import type { ApiConfig, ClientWriteContext } from "../services/clientTypes";
 import { oneContext } from "../services/sessionLock";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
@@ -54,7 +54,7 @@ function requireMediaType(value: unknown): MediaTypeName {
 
 export const createMediaApi = (
   apiConfig: ApiConfig,
-  prepareSession?: (spaceId: string) => Promise<void>,
+  writeContext?: ClientWriteContext,
 ) => {
   const send = (exact: CreateMediaParams, options?: RequestOptions) => {
     const formData = new FormData();
@@ -77,7 +77,7 @@ export const createMediaApi = (
       const tenantId = requireTenantId(params.space_id);
       requireId(params.id, "media");
       requireMediaType(params.type);
-      await prepareSession?.(tenantId);
+      await writeContext?.prepareSession?.(tenantId);
       if (oneContext()) return send(params, options);
       const storageKey = mediaCreateStorageKey(tenantId, params.id);
       return withDurableRequestLock(storageKey, mediaCreateLabel, async () => {

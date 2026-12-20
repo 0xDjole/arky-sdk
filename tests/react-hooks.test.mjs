@@ -12,7 +12,7 @@ const reviewedWriteVerbs = new Set([
   "accept", "activate", "add", "allocate", "allow", "answer", "archive", "assign", "attach", "attend", "batch", "block", "call", "cancel", "change",
   "checkout", "clear", "close", "complete", "confirm", "connect", "copy", "correct", "create", "reduction", "decline", "delete", "deliver", "detach", "dispute", "end", "enter",
   "ensure", "erase", "execute", "expire", "finish", "forget", "grant", "identify", "import", "invite", "issue", "join", "logout", "make", "mark", "merge",
-  "move", "name", "new", "on", "open", "pause", "pay", "print", "receive", "record", "recover", "refresh", "register", "reissue", "release", "remove",
+  "move", "name", "new", "on", "open", "pause", "pay", "print", "receive", "record", "recover", "redeem", "refresh", "register", "reissue", "release", "remove",
   "rename", "reopen", "reorder", "replace", "reply", "report", "request", "reschedule", "resend", "reset", "resize", "resolve", "resubscribe",
   "resume", "retain", "revoke", "save", "schedule", "select", "send", "set", "settle", "setup", "skip", "start", "step", "submit",
   "stop", "snooze", "suspend", "switch", "take", "test", "track", "transfer", "turn", "unassign", "unblock", "unschedule", "unsubscribe", "update",
@@ -94,8 +94,8 @@ test("every createArky and store method is a read or a write, by its get, find, 
       const expectedKeys =
         type === "read"
           ? name.startsWith("find") && !nonInfiniteFinds.has(path)
-            ? ["infiniteOptions", "key", "options", "useInfiniteLive", "useInfiniteQuery", "useLive", "useQuery"]
-            : ["key", "options", "useLive", "useQuery"]
+            ? ["infiniteKey", "infiniteOptions", "key", "options", "useInfiniteQuery", "useQuery"]
+            : ["key", "options", "useQuery"]
           : ["options", "useMutation"];
       assert.deepEqual(Object.keys(at(hooks, parts)).sort(), expectedKeys, `${label} ${path}`);
       if (declared === undefined && type === "write") {
@@ -107,7 +107,7 @@ test("every createArky and store method is a read or a write, by its get, find, 
       classified.add(path);
     }
   }
-  const storeExtraPaths = new Set(["getLocale", "getMarket", "getSetup", "identity.bookings.get", "identity.deleteMe", "identity.exportMe", "identity.getMe", "identity.getMyTenants", "identity.logout", "identity.push.stop", "identity.refresh", "space.load", "space.market.getCurrent"]);
+  const storeExtraPaths = new Set(["getLocale", "getMarket", "getSetup", "loadCatalogAccess", "space.load", "space.market.getCurrent"]);
   for (const [path, type] of Object.entries(ARKY_METHOD_TYPES)) {
     const name = path.split(".").at(-1);
     assert.ok(classified.has(path) || storeExtraPaths.has(path), `${path} names no Arky or store method`);
@@ -372,10 +372,10 @@ test("a person signed in at the Network space reads and deletes their own record
   assert.deepEqual(portal.me.getMe.key(), ["arky", "me", "getMe", undefined]);
   assert.deepEqual(await queryClient.fetchQuery(portal.me.getMe.options()), me);
   assert.deepEqual(Object.keys(portal.space.delegates.find).sort(), [
-    "infiniteOptions", "key", "options", "useInfiniteLive", "useInfiniteQuery", "useLive", "useQuery",
+    "infiniteKey", "infiniteOptions", "key", "options", "useInfiniteQuery", "useQuery",
   ]);
   assert.deepEqual(Object.keys(portal.space.delegates.createIdentity).sort(), ["options", "useMutation"]);
-  assert.deepEqual(await new MutationObserver(queryClient, portal.me.deleteMe.options()).mutate(), deleting);
+  assert.deepEqual(await new MutationObserver(queryClient, portal.me.delete.options()).mutate(), deleting);
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [
     ["GET", "/v1/identities/me"],
     ["DELETE", "/v1/identities/me"],
@@ -423,6 +423,7 @@ test("infiniteOptions pages cursor-paginated find methods without colliding with
   const inf = await queryClient.fetchInfiniteQuery(hooks.commerce.order.find.infiniteOptions(base));
   assert.deepEqual(single, { items: [{ id: "o1" }], cursor: "c2" });
   assert.deepEqual(inf.pages, [{ items: [{ id: "o1" }], cursor: "c2" }]);
+  assert.deepEqual(hooks.commerce.order.find.infiniteKey(base), hooks.commerce.order.find.infiniteOptions(base).queryKey);
   assert.equal(hooks.commerce.order.find.infiniteOptions(base).getNextPageParam(inf.pages[0]), "c2");
   const nextPage = await hooks.commerce.order.find.infiniteOptions(base).queryFn({ pageParam: "c2", signal: new AbortController().signal });
   assert.deepEqual(nextPage, { items: [{ id: "o2" }], cursor: null });

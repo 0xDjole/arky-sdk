@@ -112,7 +112,15 @@ function text(value: unknown, maximum: number): value is string {
 
 function contactEmail(value: unknown): CartCheckoutRequest["contact_email"] | undefined {
   if (value === null) return null;
-  if (!isRecord(value) || Object.keys(value).length !== 2 || !text(value.email, 320) || !text(value.language, 35)) return undefined;
+  if (
+    !isRecord(value) ||
+    Object.keys(value).length !== 2 ||
+    !text(value.email, 254) ||
+    new TextEncoder().encode(value.email).length > 254 ||
+    !text(value.language, 35)
+  ) {
+    return undefined;
+  }
   return { email: value.email, language: value.language };
 }
 
@@ -168,11 +176,18 @@ function checkoutPayment(value: unknown): CartCheckoutRequest["payment"] | null 
 
 function checkoutConfirmation(value: unknown): CartConfirmationProof | null | undefined | false {
   if (value === undefined || value === null) return value;
-  if (!isRecord(value) || Object.keys(value).length !== 3 || !isCanonicalId(value.confirmation_id)) return false;
+  if (!isRecord(value) || !isCanonicalId(value.confirmation_id)) return false;
+  const keys = Object.keys(value);
+  if (keys.some((key) => key !== "confirmation_id" && key !== "code" && key !== "continuation" && key !== "challenge_id")) {
+    return false;
+  }
+  if (!("code" in value) || !("continuation" in value)) return false;
   if (value.code !== null && !text(value.code, 64)) return false;
   if (value.continuation !== null && !text(value.continuation, 4096)) return false;
+  if (value.challenge_id !== undefined && value.challenge_id !== null && !isCanonicalId(value.challenge_id)) return false;
   return {
     confirmation_id: value.confirmation_id,
+    ...(value.challenge_id !== undefined ? { challenge_id: value.challenge_id as string | null } : {}),
     code: value.code as string | null,
     continuation: value.continuation as string | null,
   };
@@ -312,13 +327,10 @@ async function submit(
     result.order_id !== request.order_id ||
     typeof result.number !== "string" ||
     !isRecord(result.payment_action) ||
-    (result.payment_id !== null && !isCanonicalId(result.payment_id))
+    (result.payment_id !== null && !isCanonicalId(result.payment_id)) ||
+    (result.cart_id !== undefined && result.cart_id !== request.cart_id)
   ) {
     throw new DurableRequestError("answer_mismatch", "Cart checkout did not return the order it was asked to place");
-  }
-  const order = await transport.getOrder(result.order_id, { signal: options?.signal, order_token: request.order_token });
-  if (!isRecord(order) || order.id !== request.order_id || !("cart_id" in order.source) || order.source.cart_id !== request.cart_id) {
-    throw new DurableRequestError("answer_mismatch", "Cart checkout did not confirm the order placed from this cart");
   }
   return { result, success };
 }

@@ -69,7 +69,7 @@ export type UserDiscoveryContracts = [
   Assert<Equal<IdentitySearchSnapshot["latest_order_contact"], IdentityOrderContact | null>>,
   Assert<Equal<IdentityOrderContact, { email: EmailContact | null; first_name: string | null; last_name: string | null; phone: string | null }>>,
   Assert<Equal<Awaited<ReturnType<typeof arky.identities.export>>, IdentityExport>>,
-  Assert<Equal<Awaited<ReturnType<typeof arky.me.exportMe>>, IdentityExport>>,
+  Assert<Equal<Awaited<ReturnType<typeof arky.me.export>>, IdentityExport>>,
   Assert<Equal<ExportIdentityParams, { space_id: string; id: string }>>,
   Assert<Equal<keyof IdentityExport, "identity" | "company_identity_access" | "booking_lines" | "records" | "conversations" | "cut" | "exported_at">>,
   Assert<Equal<keyof IdentityExport["conversations"][number], "conversation" | "messages" | "attachments" | "recordings">>,

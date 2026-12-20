@@ -8,7 +8,7 @@ export interface TenantStatusCountSegments {
   collections_by_status: "active" | "draft" | "archived" | "deleting";
   records_by_status: "active" | "draft" | "scheduled" | "archived" | "deleting" | "final" | "withdrawn";
   broadcasts_by_status: "draft" | "scheduled" | "sending" | "sent";
-  conversations_by_status: "step" | "agent" | "waiting_for_tenant" | "waiting_for_identity" | "snoozed" | "resolved";
+  conversations_by_status: "flow" | "agent" | "waiting_for_tenant" | "waiting_for_identity" | "active" | "snoozed" | "resolved";
   carts_by_status: "active" | "abandoned" | "converted" | "superseded" | "merged" | "expired";
   identities_by_verification: "anonymous" | "verified";
   orders_by_status: "pending" | "confirmed" | "partially_cancelled" | "cancelled";

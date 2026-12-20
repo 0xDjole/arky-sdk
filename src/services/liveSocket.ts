@@ -5,6 +5,8 @@ import type {
   LiveEvent,
   LiveServerFrame,
   LiveStatus,
+  LiveSubscribeInput,
+  LiveSubscribeItem,
   LiveSubscribeOptions,
   LiveSubscribeParams,
   LiveTopic,
@@ -45,20 +47,28 @@ export interface LiveSocketMultiplexerConfig {
 }
 
 interface SubscriberEntry {
-  topics: Map<string, LiveTopic>;
+  topics: Map<string, LiveSubscribeItem>;
   onEvent: (event: LiveEvent) => void;
   onStatus?: (status: LiveStatus) => void;
   pendingEvents: Map<string, { topic: LiveTopic; updated_at: EpochMilliseconds }>;
   pendingResync: boolean;
 }
 
-export function liveTopicKey(topic: LiveTopic): string {
+function normalizeSubscribeItem(input: LiveSubscribeInput): LiveSubscribeItem {
+  if ("topic" in input) {
+    return typeof input.token === "string" && input.token.length > 0
+      ? { topic: input.topic, token: input.token }
+      : { topic: input.topic };
+  }
+  return { topic: input };
+}
+
+export function liveTopicKey(input: LiveSubscribeInput): string {
+  const topic = "topic" in input ? input.topic : input;
   switch (topic.type) {
     case "index":
       return `index:${topic.index}`;
     case "indexes":
-    case "broadcasts":
-    case "outgoing_deliveries":
       return topic.type;
     default:
       return `${topic.type}:${topic.id}`;
@@ -83,12 +93,6 @@ function cleanAuthPayload(credentials: LiveAuthCredentials): LiveClientFrame {
   }
   if (typeof credentials.act_as === "string" && credentials.act_as.length > 0) {
     frame.act_as = credentials.act_as;
-  }
-  if (typeof credentials.cart_token === "string" && credentials.cart_token.length > 0) {
-    frame.cart_token = credentials.cart_token;
-  }
-  if (typeof credentials.order_token === "string" && credentials.order_token.length > 0) {
-    frame.order_token = credentials.order_token;
   }
   return frame;
 }
@@ -119,9 +123,9 @@ class SpaceChannel {
 
   private readonly subscribers = new Set<SubscriberEntry>();
   private readonly topicRefs = new Map<string, { topic: LiveTopic; count: number }>();
-  private readonly serverTopics = new Set<string>();
+  private readonly serverTopicTokens = new Map<string, string | undefined>();
   private readonly refusedTopics = new Set<string>();
-  private readonly queuedSubscribe = new Map<string, LiveTopic>();
+  private readonly queuedSubscribe = new Map<string, LiveSubscribeItem>();
   private readonly queuedUnsubscribe = new Map<string, LiveTopic>();
 
   private socket: LiveWebSocket | null = null;
@@ -171,14 +175,26 @@ class SpaceChannel {
     this.random = config.random ?? Math.random;
   }
 
+  private effectiveSubscribeItem(key: string): LiveSubscribeItem | undefined {
+    const ref = this.topicRefs.get(key);
+    if (!ref) return undefined;
+    let token: string | undefined;
+    for (const subscriber of this.subscribers) {
+      const item = subscriber.topics.get(key);
+      if (item?.token !== undefined) token = item.token;
+    }
+    return token !== undefined ? { topic: ref.topic, token } : { topic: ref.topic };
+  }
+
   subscribe(
-    topics: readonly LiveTopic[],
+    topics: readonly LiveSubscribeInput[],
     onEvent: (event: LiveEvent) => void,
     options?: LiveSubscribeOptions,
   ): () => void {
-    const uniqueTopics = new Map<string, LiveTopic>();
-    for (const topic of topics) {
-      uniqueTopics.set(liveTopicKey(topic), topic);
+    const uniqueTopics = new Map<string, LiveSubscribeItem>();
+    for (const input of topics) {
+      const item = normalizeSubscribeItem(input);
+      uniqueTopics.set(liveTopicKey(item.topic), item);
     }
     if (uniqueTopics.size === 0) {
       return () => {};
@@ -202,17 +218,21 @@ class SpaceChannel {
     this.attachVisibilityListener();
     this.attachOnlineListener();
 
-    for (const [key, topic] of uniqueTopics) {
+    for (const [key, item] of uniqueTopics) {
       const existing = this.topicRefs.get(key);
       if (existing) {
         existing.count += 1;
       } else {
-        this.topicRefs.set(key, { topic, count: 1 });
+        this.topicRefs.set(key, { topic: item.topic, count: 1 });
+      }
+      this.queuedUnsubscribe.delete(key);
+      const effective = this.effectiveSubscribeItem(key)!;
+      const subscribedOnServer = this.serverTopicTokens.has(key);
+      const serverToken = this.serverTopicTokens.get(key);
+      const rotated = !subscribedOnServer || serverToken !== effective.token;
+      if (rotated) {
         this.refusedTopics.delete(key);
-        this.queuedUnsubscribe.delete(key);
-        if (!this.serverTopics.has(key)) {
-          this.queuedSubscribe.set(key, topic);
-        }
+        this.queuedSubscribe.set(key, effective);
       }
     }
 
@@ -232,7 +252,7 @@ class SpaceChannel {
       unsubscribed = true;
       if (!this.subscribers.delete(entry)) return;
 
-      for (const [key, topic] of entry.topics) {
+      for (const [key, item] of entry.topics) {
         const ref = this.topicRefs.get(key);
         if (!ref) continue;
         ref.count -= 1;
@@ -240,8 +260,18 @@ class SpaceChannel {
           this.topicRefs.delete(key);
           this.refusedTopics.delete(key);
           this.queuedSubscribe.delete(key);
-          if (this.serverTopics.has(key)) {
-            this.queuedUnsubscribe.set(key, topic);
+          if (this.serverTopicTokens.has(key)) {
+            this.queuedUnsubscribe.set(key, item.topic);
+          }
+        } else {
+          const effective = this.effectiveSubscribeItem(key);
+          if (effective) {
+            const subscribedOnServer = this.serverTopicTokens.has(key);
+            const serverToken = this.serverTopicTokens.get(key);
+            if (!subscribedOnServer || serverToken !== effective.token) {
+              this.refusedTopics.delete(key);
+              this.queuedSubscribe.set(key, effective);
+            }
           }
         }
       }
@@ -285,7 +315,7 @@ class SpaceChannel {
     this.detachOnlineListener();
     this.subscribers.clear();
     this.topicRefs.clear();
-    this.serverTopics.clear();
+    this.serverTopicTokens.clear();
     this.refusedTopics.clear();
     this.queuedSubscribe.clear();
     this.queuedUnsubscribe.clear();
@@ -304,7 +334,7 @@ class SpaceChannel {
   private openSocket(): void {
     if (this.disposed || this.subscribers.size === 0) return;
     this.ready = false;
-    this.serverTopics.clear();
+    this.serverTopicTokens.clear();
     this.refusedTopics.clear();
     this.queuedUnsubscribe.clear();
     this.lastAuthJson = "";
@@ -346,7 +376,7 @@ class SpaceChannel {
       if (this.hasConnectedOnce) {
         this.needsResync = true;
       }
-      this.serverTopics.clear();
+      this.serverTopicTokens.clear();
       this.lastAuthJson = "";
       this.lastSentToken = undefined;
       if (this.batchTimer !== null) {
@@ -407,9 +437,12 @@ class SpaceChannel {
         this.ready = true;
         this.setStatus("ready");
         this.queuedSubscribe.clear();
-        for (const [key, ref] of this.topicRefs) {
-          if (!this.serverTopics.has(key) && !this.refusedTopics.has(key)) {
-            this.queuedSubscribe.set(key, ref.topic);
+        for (const [key] of this.topicRefs) {
+          if (this.refusedTopics.has(key)) continue;
+          const effective = this.effectiveSubscribeItem(key);
+          if (!effective) continue;
+          if (!this.serverTopicTokens.has(key) || this.serverTopicTokens.get(key) !== effective.token) {
+            this.queuedSubscribe.set(key, effective);
           }
         }
         this.flushTopicBatch();
@@ -422,15 +455,16 @@ class SpaceChannel {
         for (const topic of frame.topics) {
           const key = liveTopicKey(topic);
           this.refusedTopics.delete(key);
-          if (this.topicRefs.has(key)) {
-            this.serverTopics.add(key);
+          if (this.topicRefs.has(key) && !this.serverTopicTokens.has(key)) {
+            const effective = this.effectiveSubscribeItem(key);
+            this.serverTopicTokens.set(key, effective?.token);
           }
         }
         return;
       }
       case "refused": {
         const key = liveTopicKey(frame.topic);
-        this.serverTopics.delete(key);
+        this.serverTopicTokens.delete(key);
         this.refusedTopics.add(key);
         this.queuedSubscribe.delete(key);
         for (const subscriber of this.subscribers) {
@@ -486,42 +520,54 @@ class SpaceChannel {
     if (this.queuedUnsubscribe.size > 0) {
       const toRemove: LiveTopic[] = [];
       for (const [key, topic] of this.queuedUnsubscribe) {
-        this.serverTopics.delete(key);
+        this.serverTopicTokens.delete(key);
         toRemove.push(topic);
       }
       this.queuedUnsubscribe.clear();
-      this.sendChunked("unsubscribe", toRemove);
+      this.sendUnsubscribeChunked(toRemove);
     }
 
     if (this.queuedSubscribe.size > 0) {
       const entries = [...this.queuedSubscribe.entries()];
       this.queuedSubscribe.clear();
-      const accepted: LiveTopic[] = [];
-      for (const [key, topic] of entries) {
-        if (!this.topicRefs.has(key) || this.serverTopics.has(key)) continue;
-        if (this.serverTopics.size >= this.maxTopics) {
+      const accepted: LiveSubscribeItem[] = [];
+      for (const [key, item] of entries) {
+        if (!this.topicRefs.has(key)) continue;
+        const alreadySubscribed = this.serverTopicTokens.has(key);
+        if (alreadySubscribed && this.serverTopicTokens.get(key) === item.token) continue;
+        if (!alreadySubscribed && this.serverTopicTokens.size >= this.maxTopics) {
           for (const subscriber of this.subscribers) {
             if (subscriber.topics.has(key)) {
-              subscriber.onEvent({ type: "refused", topic, code: "LIVE.TOPIC_LIMIT" });
+              subscriber.onEvent({ type: "refused", topic: item.topic, code: "LIVE.TOPIC_LIMIT" });
             }
           }
           continue;
         }
-        this.serverTopics.add(key);
-        accepted.push(topic);
+        this.serverTopicTokens.set(key, item.token);
+        accepted.push(item);
       }
       if (accepted.length > 0) {
-        this.sendChunked("subscribe", accepted);
+        this.sendSubscribeChunked(accepted);
       }
     }
   }
 
-  private sendChunked(type: "subscribe" | "unsubscribe", topics: LiveTopic[]): void {
+  private sendSubscribeChunked(topics: LiveSubscribeItem[]): void {
     if (!isSocketOpen(this.socket)) return;
     const chunkSize = Math.max(1, this.maxTopics);
     for (let i = 0; i < topics.length; i += chunkSize) {
       const chunk = topics.slice(i, i + chunkSize);
-      const frame: LiveClientFrame = { type, topics: chunk };
+      const frame: LiveClientFrame = { type: "subscribe", topics: chunk };
+      this.socket.send(JSON.stringify(frame));
+    }
+  }
+
+  private sendUnsubscribeChunked(topics: LiveTopic[]): void {
+    if (!isSocketOpen(this.socket)) return;
+    const chunkSize = Math.max(1, this.maxTopics);
+    for (let i = 0; i < topics.length; i += chunkSize) {
+      const chunk = topics.slice(i, i + chunkSize);
+      const frame: LiveClientFrame = { type: "unsubscribe", topics: chunk };
       this.socket.send(JSON.stringify(frame));
     }
   }
@@ -589,7 +635,7 @@ class SpaceChannel {
     const ws = this.socket;
     this.socket = null;
     this.ready = false;
-    this.serverTopics.clear();
+    this.serverTopicTokens.clear();
     this.lastAuthJson = "";
     if (!ws) return;
     ws.onopen = null;

@@ -56,7 +56,7 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
     path: string,
     body?: unknown,
     options?: TransportOptions<T>,
-    answer: "json" | "html" = "json",
+    answer: "json" | "html" | "stream" = "json",
   ): Promise<T> {
     cfg.assertTarget?.(path);
     if (!cfg.clientMode && (options?.locale !== undefined || options?.market !== undefined)) {
@@ -85,7 +85,7 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
     const canCarryCartToken = !path.endsWith("/query") && /^\/v1\/tenants\/[^/]+\/carts(\/|$)/.test(path);
     const multipart = typeof FormData !== "undefined" && body instanceof FormData;
     const headers: Record<string, string> = {
-      Accept: answer === "html" ? "text/html" : "application/json",
+      Accept: answer === "html" ? "text/html" : answer === "stream" ? "text/event-stream" : "application/json",
       ...(multipart ? {} : { "Content-Type": "application/json" }),
       ...callerHeaders(normalizedOptions?.headers, forcedHeaders, canCarryCartToken),
       ...forcedHeaders,
@@ -107,7 +107,7 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
     const fetchOptions: RequestInit = {
       method,
       headers,
-      signal: options?.signal ?? (read ? lifetime : undefined),
+      signal: options?.signal ?? (read || answer === "stream" ? lifetime : undefined),
       redirect: cfg.redirect ?? "follow",
     };
     if (method !== "GET" && body !== undefined) {
@@ -127,7 +127,7 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
       try {
         res = await fetch(fullUrl, fetchOptions);
       } catch (error) {
-        if (read) assertCurrent();
+        if (read || answer === "stream") assertCurrent();
         const aborted =
           options?.signal?.aborted ||
           (error instanceof Error && error.name === "AbortError");
@@ -144,7 +144,40 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
         throw err;
       }
 
-      if (read) assertCurrent();
+      if (read || answer === "stream") assertCurrent();
+      if (res.ok && answer === "stream") {
+        if (!res.body) {
+          const err = new ArkyNetworkError("unreadable_answer", "Arky answered without a readable event stream", {
+            method,
+            url: fullUrl,
+            statusCode: res.status,
+          });
+          if (options?.onError) {
+            Promise.resolve(
+              options.onError({
+                error: err,
+                method,
+                url: fullUrl,
+                status: res.status,
+              }),
+            ).catch(reportHookFailure);
+          }
+          throw err;
+        }
+        if (options?.onSuccess) {
+          Promise.resolve(
+            options.onSuccess({
+              data: res as T,
+              method,
+              url: fullUrl,
+              status: res.status,
+              duration_ms: performance.now() - startedAt,
+            }),
+          ).catch(reportHookFailure);
+        }
+        return res as T;
+      }
+
       const contentLength = res.headers.get("content-length");
       const contentType = res.headers.get("content-type");
       const page = res.ok && answer === "html";
@@ -288,6 +321,8 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
       request<string>("GET", path, undefined, opts, "html"),
     post: <T>(path: string, body: unknown, opts?: TransportOptions<T>) =>
       request<T>("POST", path, body, opts),
+    postStream: (path: string, body: unknown, opts?: TransportOptions<Response>) =>
+      request<Response>("POST", path, body, opts, "stream"),
     put: <T>(path: string, body: unknown, opts?: TransportOptions<T>) =>
       request<T>("PUT", path, body, opts),
     patch: <T>(path: string, body: unknown, opts?: TransportOptions<T>) =>

@@ -11,7 +11,7 @@ const page = await arky.commerce.catalog.find({
 });
 
 const productIds = page.items.flatMap((item) => (item.item.type === "product" ? [item.item.product_id] : []));
-const { items: products } = await arky.commerce.catalog.findProductsByIds({ ids: productIds });
+const { items: products } = await arky.commerce.product.findByIds({ ids: productIds });
 const productById = new Map<string, ClientProduct>(products.map((item) => [item.id, item]));
 
 const imageIds = [
@@ -43,8 +43,8 @@ function productRow(item: CatalogItem) {
 
 console.log(page.items.map(productRow), page.cursor);
 
-const product = await arky.commerce.catalog.getProduct({ slug: "classic" });
-const variant = await arky.commerce.catalog.getProductVariant({
+const product = await arky.commerce.product.get({ slug: "classic" });
+const variant = await arky.commerce.productVariant.get({
   product_id: product.id,
   id: "0195f7c2-6a4b-7d8e-9f01-23456789abcd",
   include_price: true,

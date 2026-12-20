@@ -18,7 +18,6 @@ const identityId = "a35bc883-e98c-4fa9-94a2-8cbb7c3ac755";
 const accessId = "5b7e2c94-1d38-4f60-a9e5-3c8d0f2b6a17";
 const locationA = "0d4f8b26-7a13-4c95-b2e8-6f1a3d9c5e70";
 const locationB = "9e3a6c10-4b27-4d8f-a5c1-2e7b9d0f3a64";
-const agentId = "7d1b3f59-6a24-4c8e-9b07-5e3a1c9d2f48";
 const accessEntry = (access_id, rules) => ({ access_id, space_id: tenantId, source: { type: "identity_access" }, rules });
 const accessOf = (...rules) => ({ owner: false, access_definitions: [accessEntry(accessId, rules)] });
 const atBranches = (ids) => [{ type: "at_locations", tenant_location_ids: ids }];
@@ -154,31 +153,9 @@ test("a Standard tenant reads the access_definitions its Network tenant shares w
   assert.equal("networkAccess" in admin.space, false);
 });
 
-test("an agent's identity access name the agent and its access_definitions, and are listed, read, updated and deleted with their version", async (context) => {
-  const membershipId = "4c8e0a26-9b13-4f57-a2d9-6e1b3c5d7f80";
-  const membership = { id: membershipId, space_id: tenantId, agent_id: agentId, access_ids: [accessId], created_at: 1, updated_at: 2 };
-  const calls = recordFetch(context, (call) => call.method === "DELETE"
-    ? { deleted: true }
-    : call.method === "GET" && call.path.endsWith("/agent-identity-access") ? { items: [membership], cursor: null } : membership);
+test("agentIdentityAccess is removed because agent access grants live on inbox steps", () => {
   const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  const memberships = admin.agentIdentityAccess;
-  assert.deepEqual(await memberships.create({ space_id: tenantId, id: membershipId, agent_id: agentId, access_ids: [accessId] }), membership);
-  assert.deepEqual(await memberships.find({ space_id: tenantId, agent_id: agentId, limit: 1 }), { items: [membership], cursor: null });
-  assert.deepEqual(await memberships.get({ space_id: tenantId, id: membershipId }), membership);
-  assert.deepEqual(await memberships.update({ space_id: tenantId, id: membershipId, expected_updated_at: 2, access_ids: [] }), membership);
-  assert.deepEqual(await memberships.delete({ space_id: tenantId, id: membershipId, expected_updated_at: 3 }), { deleted: true });
-  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `/v1/tenants/${tenantId}/agent-identity-access`, {}, { id: membershipId, agent_id: agentId, access_ids: [accessId] }],
-    ["GET", `/v1/tenants/${tenantId}/agent-identity-access`, { agent_id: agentId, limit: "1" }, null],
-    ["GET", `/v1/tenants/${tenantId}/agent-identity-access/${membershipId}`, {}, null],
-    ["PUT", `/v1/tenants/${tenantId}/agent-identity-access/${membershipId}`, {}, { expected_updated_at: 2, access_ids: [] }],
-    ["DELETE", `/v1/tenants/${tenantId}/agent-identity-access/${membershipId}`, { expected_updated_at: "3" }, null],
-  ]);
-  await assert.rejects(async () => memberships.create({ space_id: tenantId, id: "front-desk", agent_id: agentId, access_ids: [] }), {
-    name: "TypeError",
-    message: "The agent identity access id must be a canonical UUID v4 picked by the app",
-  });
-  assert.equal(calls.length, 5);
+  assert.equal("agentIdentityAccess" in admin, false);
 });
 
 test("a tenant has no owner transfer, and members are paused and resumed by status", async (context) => {

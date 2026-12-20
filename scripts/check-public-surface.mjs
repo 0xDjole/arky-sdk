@@ -668,6 +668,21 @@ const removedIdentifiers = [
   "WebSearchesByLoginMonth",
   "ArkyGenericQueryRead",
   "IsGenericQueryMethod",
+  "Agent",
+  "AgentIdentityAccess",
+  "createAgentIdentityAccessApi",
+  "FindAgentsParams",
+  "GetAgentParams",
+  "CreateAgentParams",
+  "UpdateAgentParams",
+  "DeleteAgentParams",
+  "ContextPin",
+  "ConversationSummary",
+  "UpdateContext",
+  "HandOver",
+  "ChatEmailReply",
+  "HandBackToAgentParams",
+  "agentIdentityAccess",
 ];
 
 const removedIdentifierPattern = new RegExp(`\\b(?:${removedIdentifiers.join("|")})\\b`, "g");
@@ -698,13 +713,17 @@ function report(file, source, offset, message) {
   failures++;
 }
 
+const defaultIdFile = resolve(sourceDir, "utils/ids.ts");
+
 for (const file of listTypeScriptFiles(sourceDir)) {
   const source = stripComments(readFileSync(file, "utf8"));
   for (const match of source.matchAll(removedIdentifierPattern)) {
     report(file, source, match.index ?? 0, `${match[0]} belongs to a record or call the plan deleted`);
   }
-  for (const match of source.matchAll(inventedIdPattern)) {
-    report(file, source, match.index ?? 0, "the SDK never invents ids; the app picks them");
+  if (file !== defaultIdFile) {
+    for (const match of source.matchAll(inventedIdPattern)) {
+      report(file, source, match.index ?? 0, "the SDK only generates default ids inside utils/ids.ts");
+    }
   }
 }
 
@@ -740,7 +759,9 @@ requirePattern("api/notification.ts", /export const createTenantMessageRuleApi\b
 requirePattern("api/tenantProvider.ts", /export const createTenantProviderApi\b/, "a tenant's Resend login exposes live domain discovery");
 requirePattern("api/notification.ts", /export const createEmailAddressApi\b/, "email addresses replace email senders and support channels");
 requirePattern("api/broadcast.ts", /export const createBroadcastApi\b/, "broadcasts replace campaigns");
-requirePattern("api/support.ts", /"inboxes"/, "inboxes, agents, and conversations replace support desks and assistants");
+requirePattern("api/support.ts", /"inboxes"/, "inboxes and conversations replace support desks and standalone agents");
+requirePattern("api/support.ts", /"conversations\/invites\/redeem"/, "conversations expose invite redemption");
+requirePattern("api/support.ts", /\/hand-back/, "conversations expose handBack");
 requirePattern("api/payment.ts", /"incoming-payments"/, "staff can find incoming payments that exhausted their retry budget");
 requirePattern("api/payment.ts", /"incoming-payments\/retry"/, "staff can retry an identified incoming payment");
 forbidPattern("api/payment.ts", /provider-events/, "payment recovery does not expose raw provider posts");
@@ -843,7 +864,7 @@ requirePattern("types/accessOffering.ts", /type: "per_period"/, "deliveries use 
 requirePattern("types/accessOffering.ts", /type: "per_delivery"/, "deliveries per delivery use per_delivery");
 requirePattern("types/accessOffering.ts", /\{ type: "variants"; variant_ids: string\[\] \}/, "a Variants minimum lists variants that count by their measure");
 requirePattern("types/price.ts", /export interface CatalogPriceSummary \{\s*basis:\s*CatalogPriceBasis;\s*min_amount:\s*number;\s*max_amount:\s*number;\s*price_count:\s*number;\s*matching_min_amount\?:\s*number;\s*\}/, "an item's price summary uses CatalogPriceSummary");
-requirePattern("types/subscription.ts", /type: "get_product";\s*entitlement_id:\s*string;\s*variant_id:\s*string;/, "frozen subscription get_product entitlement holds its chosen variant");
+requirePattern("types/subscription.ts", /type: "get_product";\s*grant_item_id:\s*string;\s*variant_id:\s*string;/, "frozen subscription get_product grant item holds its chosen variant");
 forbidPattern("types/order.ts", /export type LineTaxTreatment =(?:(?!\n\nexport )[\s\S])*\b(?:reverse_charge|buyer_exempt)\b/, "a buyer's treatment is a LineTax of its own, never inside an own tax");
 requirePattern("api/subscription.ts", /\/switch-delivery-options\/\$\{segment\(delivery_id\)\}`/, "a client lists the rates a switch's new delivery can take");
 requirePattern("types/cart.ts", /\{ type: "subscription_change_refused"; line_item_id: string; code: string \}/, "a subscription change line's quote names its own refusal");
@@ -868,7 +889,8 @@ requirePattern("api/content.ts", /records\/by-key\//, "content records are read 
 requirePattern("api/content.ts", /tenantPath\(space_id, "records"\)/, "records post to /v1/tenants/{space_id}/records");
 requirePattern("types/content.ts", /export interface ContentRecord\b/, "records use ContentRecord cleanly without shadowing built-in Record<K, V>");
 requirePattern("types/field.ts", /export interface Field\b/, "universal Field and FieldSchema types exist in types/field.ts");
-requirePattern("types/support.ts", /export type InboxChannel\b/, "omnichannel InboxChannel union exists in types/support.ts");
+requirePattern("types/support.ts", /export interface InboxChannel\b/, "omnichannel InboxChannel interface exists in types/support.ts");
+requirePattern("types/support.ts", /export type InboxChannelType\b/, "omnichannel InboxChannelType union exists in types/support.ts");
 requirePattern("types/support.ts", /export type AgentModel\b/, "modality-agnostic AgentModel union exists in types/support.ts");
 requirePattern("types/tenant.ts", /ai_spend_nanodollars_month/, "nanodollar metering uses ai_spend_nanodollars_month");
 forbidPattern("types/webhook.ts", /order: Omit<Order\b/, "an Order webhook carries the stored Order, whose lines name no product_id or package");
@@ -890,13 +912,30 @@ for (const path of ["react/index.ts", "react/methodTypes.ts"]) {
 }
 requirePattern("react/index.ts", /export function useLive\(/, "arky-sdk/react exports top-level useLive(spaceId, topics, queryKeys, enabled?)");
 requirePattern("react/index.ts", /useQuery:/, "React read hooks expose tRPC-style .useQuery()");
-requirePattern("react/index.ts", /useLive:/, "React read hooks expose tRPC-style .useLive()");
 requirePattern("react/index.ts", /useInfiniteQuery:/, "React cursor-paginated find hooks expose .useInfiniteQuery()");
-requirePattern("react/index.ts", /useInfiniteLive:/, "React cursor-paginated find hooks expose .useInfiniteLive()");
 requirePattern("react/index.ts", /useMutation:/, "React write hooks expose tRPC-style .useMutation()");
+requirePattern("react/index.ts", /infiniteKey,/, "React cursor-paginated find hooks expose .infiniteKey()");
 requirePattern("react/index.ts", /infiniteOptions:/, "React cursor-paginated find hooks expose .infiniteOptions()");
+forbidPattern("react/index.ts", /useLive:|useInfiniteLive:|resolveLiveTarget/, "implicit .useLive() / .useInfiniteLive() / resolveLiveTarget are removed in favor of explicit useLive()");
+forbidPattern("types/live.ts", /type:\s*"(?:broadcasts|outgoing_deliveries)"/, "broadcasts and outgoing_deliveries live topics are removed");
 requirePattern("react/index.ts", /Object\.getOwnPropertyDescriptors\(group\)/, "the hooks walk reads property descriptors, so it never runs a getter such as session");
 requirePattern("react/index.ts", /queryClient\.invalidateQueries\(\{ queryKey \}\)/, "a write invalidates its group's prefix and the keys its caller names");
+requirePattern("index.ts", /export \{ PIN_MIN_DIGITS, PIN_MAX_DIGITS, isValidPin \} from "\.\/utils\/pin";/, "PIN helpers are exported from the SDK root");
+requirePattern("index.ts", /mountChallenge,\s*sendWithChallenge,\s*\} from "\.\/challenge";/, "Turnstile/simulator challenge helpers are exported from the SDK root");
+requirePattern("services/createHttpClient.ts", /postStream\s*[:(]/, "httpClient exposes unified postStream sharing the attempt pipeline");
+requirePattern("clientStore/initialize.ts", /loadCatalogAccess/, "storefront store exposes reactive catalog_access and loadCatalogAccess");
+requirePattern("clientStore/initialize.ts", /resolveFields:/, "storefront store exposes content.resolveFields");
+forbidPattern("clientStore/initialize.ts", /\bReflect\.get\b/, "initialize.ts avoids Reflect.get");
+forbidPattern("types/tenant.ts", /web_searches_month/, "dead web_searches_month quota feature is removed");
+forbidPattern("types/tenantProvider.ts", /type:\s*"parent_resend"/, "parent_resend is replaced by resend_address");
+requirePattern("types/tenantProvider.ts", /type:\s*"resend_address"/, "ResendAddress models owned and delegated Resend addresses");
+requirePattern("api/identityMe.ts", /cartConfirmations:/, "me.cartConfirmations exposes identity cart confirmation endpoints");
+requirePattern("api/subscription.ts", /transfer-minimum/, "subscription API exposes transferMinimum");
+requirePattern("api/subscription.ts", /\/calendar`/, "subscription API exposes getCalendar");
+requirePattern("api/subscription.ts", /\/changes`/, "subscription API exposes findChanges");
+requirePattern("api/subscription.ts", /\/delivery-options\/\$\{segment\(delivery_id\)\}`/, "subscription API exposes getDeliveryOptions");
+requirePattern("types/live.ts", /export interface LiveSubscribeItem\b/, "live subscriptions support per-topic token items");
+forbidPattern("types/live.ts", /\b(?:cart_token|order_token)\b/, "LiveAuthCredentials never carries cart_token or order_token");
 
 if (failures > 0) {
   console.error(`Found ${failures} public SDK surface issue(s).`);

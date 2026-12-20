@@ -312,7 +312,7 @@ test("account deletion returns the accepted deleting identity", async (context) 
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? [202, identity] : [200, signedIn(issuedCredentials())]);
   const admin = createArky({ apiUrl: logoutBaseUrl });
   await admin.auth.verify({ space_id: loginNetworkTenantId, session_id: loginSessionId, code: "123456" });
-  assert.deepEqual(await admin.me.deleteMe(), identity);
+  assert.deepEqual(await admin.me.delete(), identity);
   assert.deepEqual(calls.at(-1), { url: `${logoutBaseUrl}/v1/identities/me`, method: "DELETE", authorization: "Bearer access-current", body: undefined });
 });
 

@@ -54,6 +54,7 @@ export interface HttpClient {
   get<T>(path: string, opts?: TransportOptions<T>): Promise<T>;
   getHtml(path: string, opts?: TransportOptions<string>): Promise<string>;
   post<T>(path: string, body: unknown, opts?: TransportOptions<T>): Promise<T>;
+  postStream(path: string, body: unknown, opts?: TransportOptions<Response>): Promise<Response>;
   put<T>(path: string, body: unknown, opts?: TransportOptions<T>): Promise<T>;
   patch<T>(path: string, body: unknown, opts?: TransportOptions<T>): Promise<T>;
   delete<T>(path: string, opts?: TransportOptions<T>, body?: unknown): Promise<T>;

@@ -335,11 +335,11 @@ test("staff bind catalog_item_search definition with sales_channel_id, market_id
     return seen;
   };
   const adminHooks = inspectHooks(admin());
-  assert.deepEqual(Object.keys(adminHooks.index.available).sort(), ["key", "options", "useLive", "useQuery"]);
+  assert.deepEqual(Object.keys(adminHooks.index.available).sort(), ["key", "options", "useQuery"]);
   assert.deepEqual(Object.keys(adminHooks.index.find).sort(), [
-    "infiniteOptions", "key", "options", "useInfiniteLive", "useInfiniteQuery", "useLive", "useQuery",
+    "infiniteKey", "infiniteOptions", "key", "options", "useInfiniteQuery", "useQuery",
   ]);
-  assert.deepEqual(Object.keys(adminHooks.index.get).sort(), ["key", "options", "useLive", "useQuery"]);
+  assert.deepEqual(Object.keys(adminHooks.index.get).sort(), ["key", "options", "useQuery"]);
   assert.deepEqual(Object.keys(adminHooks.index.create).sort(), ["options", "useMutation"]);
   assert.deepEqual(Object.keys(adminHooks.index.delete).sort(), ["options", "useMutation"]);
 

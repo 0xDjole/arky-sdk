@@ -20,6 +20,10 @@ export type RentalReturnReason =
 
 export type ReturnDisposition =
   | { type: "restocked" }
+  | { type: "not_restocked"; reason?: string };
+
+export type DisposeReturnDisposition =
+  | { type: "restocked" }
   | { type: "not_restocked"; reason: string };
 
 export interface ReturnItemDecision {
@@ -77,17 +81,6 @@ export type ReturnStatus =
   | { type: "closed"; closed_at: EpochMilliseconds; tenant_location_id: string }
   | { type: "cancelled"; cancellation: ReturnCancellation };
 
-export type ClientReturnCancellation =
-  | { type: "identity"; cancelled_at: EpochMilliseconds }
-  | { type: "tenant"; cancelled_at: EpochMilliseconds };
-
-export type ClientReturnStatus =
-  | { type: "requested"; destination: ReturnDestination }
-  | { type: "declined"; declined_at: EpochMilliseconds; reason: string }
-  | { type: "open"; tenant_location_id: string }
-  | { type: "closed"; closed_at: EpochMilliseconds; tenant_location_id: string }
-  | { type: "cancelled"; cancellation: ClientReturnCancellation };
-
 export interface Return {
   id: string;
   space_id: string;
@@ -110,63 +103,6 @@ export interface ReturnDetail extends Return {
 
 export interface ReturnListItem extends Return {
   order_number: string | null;
-}
-
-export type ClientReturnDisposition = { type: "restocked" } | { type: "not_restocked" };
-
-export interface ClientReturnItemDecision {
-  quantity: number;
-  disposition: ClientReturnDisposition;
-  decided_at: EpochMilliseconds;
-}
-
-export interface ClientReturnItem {
-  inventory_item_id: string;
-  quantity: number;
-  received: number;
-  missing: number;
-  decisions: ClientReturnItemDecision[];
-}
-
-export interface ClientOrderReturnLine {
-  id: string;
-  order_product_line_item_id: string;
-  unit_spans: UnitSpan[];
-  reason: ReturnReason;
-  note: string | null;
-  items: ClientReturnItem[];
-}
-
-export interface ClientRentalReturnLine {
-  id: string;
-  inventory_unit_id: string;
-  reason: RentalReturnReason;
-  note: string | null;
-  items: ClientReturnItem[];
-}
-
-export type ClientReturnType =
-  | { type: "order"; order_id: string; lines: ClientOrderReturnLine[] }
-  | { type: "rental"; rental_id: string; lines: ClientRentalReturnLine[] };
-
-export type ClientReturnRequester =
-  | { type: "arky" }
-  | { type: "identity"; identity_id: string }
-  | { type: "tenant" };
-
-export interface ClientReturn {
-  id: string;
-  space_id: string;
-  type: ClientReturnType;
-  requester: ClientReturnRequester;
-  trackings: Tracking[];
-  status: ClientReturnStatus;
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
-}
-
-export interface ClientReturnDetail extends ClientReturn {
-  products: ReturnLineProduct[];
 }
 
 export interface ReturnItemRequest {
@@ -242,7 +178,7 @@ export interface ReceiveReturnItem extends MissingReturnItem {
 }
 
 export interface DisposeReturnItem extends ReceiveReturnItem {
-  disposition: ReturnDisposition;
+  disposition: DisposeReturnDisposition;
 }
 
 export type ReturnCommand =
@@ -309,40 +245,15 @@ export interface FindRentalReturnOptionsParams {
   cursor?: string | null;
 }
 
-export interface ClientCreateReturnParams {
-  space_id: string;
-  id: string;
-  type: ReturnTypeRequest;
-  destination: ReturnDestination;
-}
-
-export interface ClientGetReturnParams {
-  space_id: string;
-  id: string;
-}
-
-export interface ClientCancelReturnParams {
+export interface CancelReturnParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface ClientUpdateReturnTrackingsParams {
+export interface UpdateReturnTrackingsParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   trackings: Tracking[];
-}
-
-export interface ClientGetOrderReturnOptionsParams {
-  space_id: string;
-  order_id: string;
-}
-
-export interface ClientFindReturnsParams {
-  space_id: string;
-  order_id?: string;
-  rental_id?: string;
-  limit?: number;
-  cursor?: string | null;
 }

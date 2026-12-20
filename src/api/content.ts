@@ -1,5 +1,4 @@
-import type { ApiConfig } from "../services/clientTypes";
-import type { ClientFlowContext } from "../services/clientTypes";
+import type { ApiConfig, ClientWriteContext } from "../services/clientTypes";
 import { runDurableCreate } from "../services/durableCreate";
 import type { RequestOptions } from "../types/api";
 import type { DeletedResponse, PaginatedResponse } from "../types/common";
@@ -89,12 +88,7 @@ export const createCollectionApi = (apiConfig: ApiConfig) => ({
   },
 });
 
-export interface RecordCreateFlowDeps {
-  prepareSession?: (spaceId: string) => Promise<void>;
-  flows?: Pick<ClientFlowContext, "pendingKey" | "appId">;
-}
-
-export const createRecordApi = (apiConfig: ApiConfig, flowDeps?: RecordCreateFlowDeps) => ({
+export const createRecordApi = (apiConfig: ApiConfig, writeContext?: ClientWriteContext) => ({
   find(params: RecordFindParams, options?: RequestOptions): Promise<PaginatedResponse<ContentRecord>> {
     checkFlatQuery(params);
     const { space_id, collection_id, ...body } = params;
@@ -118,7 +112,7 @@ export const createRecordApi = (apiConfig: ApiConfig, flowDeps?: RecordCreateFlo
   },
 
   async create(params: CreateRecordParams, options?: RequestOptions): Promise<ContentRecord> {
-    if (flowDeps?.prepareSession) await flowDeps.prepareSession(params.space_id);
+    await writeContext?.prepareSession?.(params.space_id);
     const { space_id, ...rest } = params;
     const post = (id: string) =>
       apiConfig.httpClient.post<ContentRecord>(tenantPath(space_id, "records"), { ...rest, id }, options);
@@ -126,11 +120,12 @@ export const createRecordApi = (apiConfig: ApiConfig, flowDeps?: RecordCreateFlo
       requireId(params.id, "record");
       return post(params.id);
     }
-    if (!flowDeps?.flows) {
+    const flows = writeContext?.flows;
+    if (!flows) {
       throw new TypeError("Creating a record requires an explicit id");
     }
     return runDurableCreate({
-      key: flowDeps.flows.pendingKey("record", `${space_id}:${params.collection_id}:${params.key}`),
+      key: flows.pendingKey("record", `${space_id}:${params.collection_id}:${params.key}`),
       label: "content record",
       input: {
         space_id,
@@ -140,7 +135,7 @@ export const createRecordApi = (apiConfig: ApiConfig, flowDeps?: RecordCreateFlo
         status: params.status ?? null,
         language: params.language ?? null,
       },
-      appId: () => flowDeps.flows!.appId("record"),
+      appId: () => flows.appId("record"),
       send: (id) => post(id),
       confirms: (created, id) => created.id === id,
     });
@@ -180,7 +175,7 @@ export const createRecordApi = (apiConfig: ApiConfig, flowDeps?: RecordCreateFlo
       `${tenantRecordPath(params.space_id, "records", requireId(params.record_id, "record"))}/share`,
       {
         target_tenant_id: requireId(params.target_tenant_id, "target tenant"),
-        target_doctor_id: requireId(params.target_doctor_id, "target doctor"),
+        target_identity_id: requireId(params.target_identity_id, "target identity"),
       },
       options,
     );

@@ -188,10 +188,10 @@ test("a_market_change_while_the_anonymous_session_opens_reuses_it", async (conte
     return visitorSession(ids.user, ids.session);
   });
   const api = storefront(new SessionStorage());
-  const first = api.identity.openAnonymous({ type: "checkout" });
+  const first = api.auth.openAnonymous({ type: "checkout" });
   await started;
   api.setContext({ market: "at" });
-  const second = api.identity.openAnonymous({ type: "checkout" });
+  const second = api.auth.openAnonymous({ type: "checkout" });
   release();
   const [answered, reused] = await Promise.all([first, second]);
   assert.equal(reused.id, answered.id);
