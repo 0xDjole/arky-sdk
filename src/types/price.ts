@@ -234,7 +234,6 @@ export interface GetCatalogAccessParams {
   space_id: string;
   sales_channel_id: string;
   market_id?: string;
-  language?: string;
   company_id?: string;
   company_location_id?: string;
 }

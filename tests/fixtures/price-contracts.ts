@@ -53,6 +53,7 @@ type CatalogApi = Eshop["catalog"];
 
 export type PriceContracts = [
   True<Same<PublicPrice, Price>>,
+  False<"language" extends keyof GetCatalogAccessParams ? true : false>,
   True<RequiredField<Price, "tier">>,
   True<RequiredField<Price, "market_id">>,
   True<RequiredField<Price, "target">>,

@@ -6,7 +6,7 @@ import type { MediaContent, RecordAssignment, DirectRecordQuery } from "./conten
 import type { RecordCondition } from "./permission";
 import type { CatalogContext, CatalogReadOptions, ClientPrice, PriceChange, PriceComparison, PriceStatus } from "./price";
 import type { BookingResourceQueryParams, BookingServiceQueryParams, ProductQueryParams } from "./lookup";
-import type { DocumentItem } from "./invoice";
+import type { DocumentItem, OptionalText } from "./invoice";
 import type { PermissionAction } from "./permission";
 import type { ApiErrorResponse } from "./apiError";
 
@@ -68,13 +68,13 @@ export interface ProductVariant {
   id: string;
   space_id: string;
   product_id: string;
-  sku: string | null;
+  sku: OptionalText;
   fields: Field[];
   fulfillment: ProductFulfillment;
   tax_category_id: string;
   document_item: DocumentItem;
   position: number;
-  barcode: string | null;
+  barcode: OptionalText;
   status: ProductVariantStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -294,8 +294,8 @@ export type ClientVariantFulfillment =
 export interface ClientProductVariant {
   id: string;
   product_id: string;
-  sku: string | null;
-  barcode: string | null;
+  sku: OptionalText;
+  barcode: OptionalText;
   position: number;
   fields: Field[];
   fulfillment: ClientVariantFulfillment;
@@ -461,13 +461,13 @@ export interface CreateProductParams {
 
 export interface ImportProductVariant {
   id: string;
-  sku: string | null;
+  sku: OptionalText;
   fields: Field[];
   fulfillment: ProductFulfillment;
   tax_category_id: string;
   document_item: DocumentItem;
   position: number;
-  barcode: string | null;
+  barcode: OptionalText;
   status?: ProductVariantEditableStatus;
 }
 
@@ -549,13 +549,13 @@ export interface CreateProductVariantParams {
   space_id: string;
   id: string;
   product_id: string;
-  sku: string | null;
+  sku: OptionalText;
   fields: Field[];
   fulfillment: ProductFulfillment;
   tax_category_id: string;
   document_item: DocumentItem;
   position: number;
-  barcode: string | null;
+  barcode: OptionalText;
   status?: ProductVariantEditableStatus;
 }
 
@@ -563,13 +563,13 @@ export interface UpdateProductVariantParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  sku: string | null;
+  sku: OptionalText;
   fields: Field[];
   fulfillment: ProductFulfillment;
   tax_category_id: string;
   document_item: DocumentItem;
   position: number;
-  barcode: string | null;
+  barcode: OptionalText;
   status: ProductVariantEditableStatus;
 }
 

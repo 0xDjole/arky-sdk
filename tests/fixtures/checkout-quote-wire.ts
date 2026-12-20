@@ -117,7 +117,7 @@ export type CheckoutQuoteWireContracts = [
   Assert<Equal<QuoteSubscriptionLine["start"], StoredSubscriptionStart>>,
   Assert<Equal<QuoteSubscriptionLine["occurrence"], SubscriptionOccurrence>>,
   Assert<Equal<Extract<StoredSubscriptionStart, { type: "switch" }>["policy"], AccessPlanSwitch | null>>,
-  Assert<Equal<SubscriptionStart, { type: "on_acceptance" } | { type: "scheduled"; starts_at: EpochMilliseconds } | { type: "switch"; grant_id: string; policy?: AccessPlanSwitch | null } | { type: "amend"; grant_id: string; expected_updated_at: EpochMilliseconds; reason: string }>>,
+  Assert<Equal<SubscriptionStart, { type: "on_acceptance" } | { type: "scheduled"; starts_at: EpochMilliseconds } | { type: "switch"; grant_id: string; policy: AccessPlanSwitch | null } | { type: "amend"; grant_id: string; expected_updated_at: EpochMilliseconds; reason: string }>>,
   Assert<Equal<SubscriptionOccurrence, { type: "start"; starts_at: EpochMilliseconds } | { type: "period"; occurrence_index: number; period: TimeRange }>>,
   Assert<Equal<QuoteSubscriptionLine["deliveries"], SubscriptionDeliveryTerms[]>>,
   Assert<Equal<SubscriptionSnapshot["entitlements"], RuleChoice[]>>,

@@ -347,7 +347,11 @@ test("initialize exposes reactive catalog_access, preferredCatalogTier, content.
   assert.deepEqual(first, accessA);
   assert.deepEqual(second, accessA);
   assert.deepEqual(store.catalog_access.get(), accessA);
-  assert.equal(calls.filter((call) => call.path.endsWith("/catalog-access")).length, 1);
+  const accessCalls = calls.filter((call) => call.path.endsWith("/catalog-access"));
+  assert.equal(accessCalls.length, 1);
+  assert.equal(accessCalls[0].url.searchParams.has("language"), false);
+  await store.commerce.catalog.getAccess();
+  assert.equal(calls.at(-1).url.searchParams.has("language"), false);
   assert.equal(preferredCatalogTier(first, "product")?.tier, "member-tier");
   assert.equal(preferredCatalogTier(first, "booking_service")?.tier, "see-tier");
   assert.equal(preferredCatalogTier(null, "product"), null);

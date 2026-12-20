@@ -2,7 +2,7 @@ import { atom, computed } from "nanostores";
 import { bindRequestLifetime, requestLifetime } from "../services/requestAuthority";
 import { CartError } from "../types/cartSelection";
 import { isIndexCursorConflict } from "../types/apiError";
-import type { SpaceListing, SpaceSetup } from "../types/client";
+import type { PublicMarket, SpaceListing, SpaceSetup } from "../types/client";
 import type { GetCountryParams, Market, Location, LocationFindParams, MarketFindParams } from "../types/market";
 import type { PaginatedResponse } from "../types/common";
 import type { RequestOptions } from "../types/api";
@@ -260,14 +260,14 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
   const catalog_access = atom<CatalogAccess | null>(null);
   const locale = atom(config.locale?.trim() ?? "");
   const market_key = atom(cleanContextKey(config.market, "market"));
-  const resolvedMarket = atom<Market | null>(null);
+  const resolvedMarket = atom<Market | PublicMarket | null>(null);
   const market = computed([market_key, resolvedMarket], (key, value) => (key && value?.key === key ? value : null));
   const currency = computed(market, (value) => value?.currency ?? null);
 
   let contextRevision = 0;
   let sessionRequest: Promise<ClientSession | null> | null = null;
   let setupRequest: { key: string; read: Promise<SpaceSetup> } | null = null;
-  let marketRequest: { key: string; read: Promise<Market> } | null = null;
+  let marketRequest: { key: string; read: Promise<Market | PublicMarket> } | null = null;
   let catalogAccessRequest: { key: string; read: Promise<CatalogAccess> } | null = null;
 
   const cartStores = new Map<string, CachedScope<CartStore>>();
@@ -357,7 +357,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
     return createOrderToken();
   }
 
-  async function resolveMarket(key: string, options?: RequestOptions): Promise<Market> {
+  async function resolveMarket(key: string, options?: RequestOptions): Promise<Market | PublicMarket> {
     lifetime();
     const existing = resolvedMarket.get();
     if (existing && existing.key === key) return existing;
@@ -545,7 +545,6 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
       params.market_id ?? "",
       params.company_id ?? "",
       params.company_location_id ?? "",
-      params.language ?? locale.get(),
     ]);
     const currentRead = catalogAccessRequest;
     const read =
@@ -725,9 +724,9 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
         market: {
           find: (params: Omit<MarketFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<Market>> =>
             withCursorReset(params, (next) => client.space.market.find({ space_id: spaceId, ...next }, options)),
-          get: (params: WithoutSpace<TenantRecordParams>, options?: RequestOptions) =>
+          get: (params: WithoutSpace<TenantRecordParams>, options?: RequestOptions): Promise<Market | PublicMarket> =>
             client.space.market.get({ space_id: spaceId, ...params }, options),
-          getByKey: (params: WithoutSpace<TenantRecordByKeyParams>, options?: RequestOptions) =>
+          getByKey: (params: WithoutSpace<TenantRecordByKeyParams>, options?: RequestOptions): Promise<Market | PublicMarket> =>
             client.space.market.getByKey({ space_id: spaceId, ...params }, options),
           getCurrent: () => {
             const key = market_key.get();
@@ -817,11 +816,15 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
         catalog: {
           find: (
             params: Omit<CatalogFindParams, "space_id">,
-            options?: RequestOptions,
-          ): Promise<PaginatedResponse<CatalogItem>> =>
-            withCursorReset(params, (next) =>
-              client.commerce.catalog.find({ ...next, space_id: spaceId } as CatalogFindParams, options),
-            ),
+            options?: RequestOptions & {
+              resetStaleCursor?: boolean;
+            },
+          ): Promise<PaginatedResponse<CatalogItem>> => {
+            const { resetStaleCursor = true, ...requestOptions } = options ?? {};
+            const run = (next: typeof params) =>
+              client.commerce.catalog.find({ ...next, space_id: spaceId } as CatalogFindParams, requestOptions);
+            return resetStaleCursor ? withCursorReset(params, run) : run(params);
+          },
           getAccess: (params: WithoutCommerceScope<GetCatalogAccessParams> = {}, options?: RequestOptions) =>
             client.commerce.catalog.getAccess(
               commerceContext<WithoutCommerceScope<GetCatalogAccessParams>, GetCatalogAccessParams>(params),

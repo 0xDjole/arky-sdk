@@ -150,7 +150,6 @@ export function createCatalogApi(httpClient: HttpClient) {
         params: {
           sales_channel_id: requireId(params.sales_channel_id, "sales channel"),
           ...(params.market_id !== undefined ? { market_id: params.market_id } : {}),
-          ...(params.language !== undefined ? { language: params.language } : {}),
           ...(params.company_id !== undefined ? { company_id: params.company_id } : {}),
           ...(params.company_location_id !== undefined ? { company_location_id: params.company_location_id } : {}),
         },

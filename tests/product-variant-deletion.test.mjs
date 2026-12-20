@@ -27,8 +27,8 @@ test("variant deletion preserves the version and distinguishes accepted deletion
   const tenantId = "9d5fab61-155c-45a9-b350-ed604548b0bc";
   const id = "5b572371-c4fe-4a59-88c5-a8e704724b13";
   const expected = 1789822000000;
-  const value = { id, space_id: tenantId, product_id: "467f22db-ff1f-4559-8558-2f27aa1a5aed", sku: null,
-    blocks: [], fulfillment: { type: "none" }, tax_category_id: "standard",
+  const value = { id, space_id: tenantId, product_id: "467f22db-ff1f-4559-8558-2f27aa1a5aed", sku: { type: "none" },
+    barcode: { type: "none" }, fields: [], document_item: { type: "none" }, position: 0, fulfillment: { type: "none" }, tax_category_id: "standard",
     status: { type: "deleting" }, created_at: expected - 1000, updated_at: expected + 1 };
   const calls = [];
   let status = 202;

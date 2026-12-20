@@ -193,7 +193,7 @@ test("a subscription change's quote line states which rental continues with the 
   const quote = {
     cart_id: ids.cart,
     lines: [
-      subscriptionLine(ids.line, { type: "switch", grant_id: ids.subscription }, rentalChange),
+      subscriptionLine(ids.line, { type: "switch", grant_id: ids.subscription, policy: null }, rentalChange),
       subscriptionLine(ids.otherLine, { type: "on_acceptance" }, null),
     ],
   };

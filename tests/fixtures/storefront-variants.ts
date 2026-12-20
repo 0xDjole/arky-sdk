@@ -11,6 +11,8 @@ import type {
   ClientProductVariant,
   Product,
   ProductVariant,
+  ImportProductVariant,
+  OptionalText,
   CreateProductParams,
   CreateProductVariantParams,
   UpdateProductParams,
@@ -38,6 +40,11 @@ type Arky = ReturnType<typeof createArky>;
 type Catalog = Arky["commerce"]["catalog"];
 
 export type ClientVariantContracts = [
+  Assert<Equal<Pick<ProductVariant, "sku" | "barcode">, { sku: OptionalText; barcode: OptionalText }>>,
+  Assert<Equal<Pick<CreateProductVariantParams, "sku" | "barcode">, { sku: OptionalText; barcode: OptionalText }>>,
+  Assert<Equal<Pick<UpdateProductVariantParams, "sku" | "barcode">, { sku: OptionalText; barcode: OptionalText }>>,
+  Assert<Equal<Pick<ImportProductVariant, "sku" | "barcode">, { sku: OptionalText; barcode: OptionalText }>>,
+  Assert<Equal<Pick<ClientProductVariant, "sku" | "barcode">, { sku: OptionalText; barcode: OptionalText }>>,
   Assert<Missing<Product, "options">>,
   Assert<Missing<CreateProductParams, "options">>,
   Assert<Missing<UpdateProductParams, "options">>,

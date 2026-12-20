@@ -48,7 +48,7 @@ test("digital goods are products: catalog.find queries the catalog index and rea
 
 test("Admin digital variants carry their private media ids, and a digital file is uploaded as private media under the app's id as multipart", async (context) => {
   const variant = {
-    id: ids.variant, space_id: tenantId, product_id: ids.product, sku: null, position: 0, barcode: null, blocks: [],
+    id: ids.variant, space_id: tenantId, product_id: ids.product, sku: { type: "none" }, position: 0, barcode: { type: "none" }, fields: [], document_item: { type: "none" },
     fulfillment: { type: "digital", media_ids: [mediaId] }, tax_category_id: ids.paymentOption,
     status: { type: "active" }, created_at: 1, updated_at: 1,
   };

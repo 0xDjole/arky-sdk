@@ -253,6 +253,20 @@ test("owners list indexes and query available indexes by target via /indexes and
   );
 });
 
+test("catalog callers can handle stale pages without a silent first-page retry", async (context) => {
+  const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "ita", locale: "it" });
+  const calls = recordFetch(context, () => errorResponse(409, "INDEX.STALE_CURSOR", "Stale cursor"));
+  const params = { index: "catalog-main", query: "silk", cursor: "stale-cursor" };
+  await assert.rejects(
+    store.commerce.catalog.find(params, { resetStaleCursor: false, headers: { "X-Trace-Id": "restart" } }),
+    (error) => error.statusCode === 409 && error.code === "INDEX.STALE_CURSOR",
+  );
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].body, params);
+  assert.deepEqual(calls[0].query, {});
+  assert.equal(calls[0].headers.get("X-Trace-Id"), "restart");
+});
+
 test("store.commerce.catalog.find forwards params verbatim without sales_channel_id, market_id or language injection and restarts once on 409", async (context) => {
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "ita", locale: "it" });
   assert.equal("query" in store, false);

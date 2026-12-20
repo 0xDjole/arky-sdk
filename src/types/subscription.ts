@@ -315,12 +315,10 @@ export type SubscriptionStatusName =
 export type SubscriptionStart =
   | { type: "on_acceptance" }
   | { type: "scheduled"; starts_at: EpochMilliseconds }
-  | { type: "switch"; grant_id: string; policy?: AccessPlanSwitch | null }
+  | { type: "switch"; grant_id: string; policy: AccessPlanSwitch | null }
   | { type: "amend"; grant_id: string; expected_updated_at: EpochMilliseconds; reason: string };
 
-export type StoredSubscriptionStart =
-  | Exclude<SubscriptionStart, { type: "switch" }>
-  | { type: "switch"; grant_id: string; policy: AccessPlanSwitch | null };
+export type StoredSubscriptionStart = SubscriptionStart;
 
 export type ClientSubscriptionStart =
   | { type: "on_acceptance" }
