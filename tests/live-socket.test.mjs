@@ -490,7 +490,6 @@ test("arky.live.subscribe and store.live.subscribe wire client auth and explicit
 
     const root = createRoot(makeNode("div"));
     root.render(createElement(ArkyProvider, { client, queryClient }, createElement(Probe)));
-    // React may commit more than one render as the independent queries settle.
     const deadline = Date.now() + 5000;
     while (Date.now() < deadline && ![results.record, results.memberships, results.catalog, results.product].every((query) => query?.isFetched)) {
       await delay(10);
