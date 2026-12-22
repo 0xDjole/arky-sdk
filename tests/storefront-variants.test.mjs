@@ -10,8 +10,9 @@ function clientApi() {
   return createArky({ ...fixedIdFactories, apiUrl });
 }
 
-test("a product variant read keeps the buyer context, encoded ids, and StorefrontPriceDto", async (context) => {
+test("a product variant read keeps the buyer context, encoded ids, and the price it answers", async (context) => {
   const choice = {
+    level: { type: "buy", mode: { type: "instant" } },
     tier: "default",
     price_id: ids.price,
     tax_mode: "inclusive",
@@ -36,7 +37,7 @@ test("a product variant read keeps the buyer context, encoded ids, and Storefron
   assert.equal(calls[0].headers.get("x-arky-sales-channel-id"), null);
 });
 
-test("every client browse read sends the named tier, and only priced reads name include_price", async (context) => {
+test("every client browse read sends the named tier, only priced reads name include_price, and none names a language", async (context) => {
   let sink = [];
   const calls = sink;
   recordFetch(context, (call) => {
@@ -50,10 +51,10 @@ test("every client browse read sends the named tier, and only priced reads name 
   await client.commerce.catalog.getProduct({ id: "product", ...scope });
   await client.commerce.catalog.getProductVariant({ product_id: "product", id: "variant", ...scope });
   await client.commerce.catalog.getBookingService({ id: "service", ...scope });
-  await client.commerce.catalog.getBookingServiceAvailability({ booking_service_id: "service", from: 1, to: 2, limit: 5, ...scope });
+  await client.commerce.catalog.getBookingServiceAvailability({ booking_service_id: "service", location_id: ids.companyLocation, from: 1, to: 2, limit: 5, ...scope });
   await client.commerce.catalog.getBookingOffering({ id: "offering", ...scope, include_price: true });
   await client.commerce.catalog.getBookingResource({ id: "resource", offering_id: "offering", ...scope });
-  await client.commerce.accessOffering.catalog.get({ id: "monthly", ...scope });
+  await client.commerce.accessOffering.catalog.get({ id: "monthly", ...channelScope });
   assert.deepEqual(calls.map((call) => call.pathname), [
     `${clientBase}/catalog-items/query`,
     `${clientBase}/catalog-items/products/product`,
@@ -72,16 +73,20 @@ test("every client browse read sends the named tier, and only priced reads name 
       assert.equal(call.searchParams.get("company_id"), "company", call.pathname);
     }
     assert.equal(call.searchParams.has("company_location_id"), false, call.pathname);
+    assert.equal(call.searchParams.has("language"), false, call.pathname);
   }
   assert.deepEqual(calls.map((call) => call.searchParams.get("include_price")), [null, null, null, null, null, "true", null, null]);
   const unscoped = [];
   sink = unscoped;
   await client.commerce.catalog.getProduct({ ...channelScope, id: "product", tier: "wholesale" });
-  await client.commerce.catalog.getBookingService({ ...channelScope, slug: "service", tier: "wholesale" });
-  assert.equal(unscoped.length, 2);
+  await client.commerce.catalog.getProductByKey({ ...channelScope, key: "winter hat", tier: "wholesale" });
+  await client.commerce.catalog.getBookingServiceByKey({ ...channelScope, key: "service", tier: "wholesale" });
+  assert.deepEqual(unscoped.map((call) => call.pathname), [
+    `${clientBase}/catalog-items/products/product`,
+    `${clientBase}/catalog-items/products/by-key/winter%20hat`,
+    `${clientBase}/catalog-items/booking-services/by-key/service`,
+  ]);
   assert.ok(unscoped.every((call) => call.searchParams.get("tier") === "wholesale"));
-  assert.throws(() => client.commerce.catalog.getProduct(channelScope), /needs its id or its slug/);
-  assert.throws(() => client.commerce.catalog.getBookingService({ ...channelScope, key: "service" }), /needs its id or its slug/);
 });
 
 test("a client reads the products of several ids in one request, and a page names no cursor", async (context) => {
@@ -106,7 +111,7 @@ test("symmetric storefront productVariant, bookingService, and bookingOffering d
     return { items: [], cursor: "next-cursor" };
   });
   const client = clientApi();
-  const scope = { ...channelScope, tier: "default", language: "en", company_location_id: ids.companyLocation, include_price: true };
+  const scope = { ...channelScope, tier: "default", company_location_id: ids.companyLocation, include_price: true };
 
   await client.commerce.catalog.findProductVariants({ ...scope, product_id: "product/one", limit: 15, cursor: "c1" });
   await client.commerce.catalog.findProductVariantsByIds({ ...scope, ids: [ids.variant] });
@@ -124,7 +129,6 @@ test("symmetric storefront productVariant, bookingService, and bookingOffering d
           sales_channel_id: ids.channel,
           market_id: ids.market,
           tier: "default",
-          language: "en",
           company_location_id: ids.companyLocation,
           include_price: "true",
           limit: "15",
@@ -139,7 +143,6 @@ test("symmetric storefront productVariant, bookingService, and bookingOffering d
           sales_channel_id: ids.channel,
           market_id: ids.market,
           tier: "default",
-          language: "en",
           company_location_id: ids.companyLocation,
           include_price: "true",
         },
@@ -151,7 +154,6 @@ test("symmetric storefront productVariant, bookingService, and bookingOffering d
           sales_channel_id: ids.channel,
           market_id: ids.market,
           tier: "default",
-          language: "en",
           company_location_id: ids.companyLocation,
           include_price: "true",
         },
@@ -164,7 +166,6 @@ test("symmetric storefront productVariant, bookingService, and bookingOffering d
           sales_channel_id: ids.channel,
           market_id: ids.market,
           tier: "default",
-          language: "en",
           company_location_id: ids.companyLocation,
           include_price: "true",
         },
@@ -176,7 +177,6 @@ test("symmetric storefront productVariant, bookingService, and bookingOffering d
           sales_channel_id: ids.channel,
           market_id: ids.market,
           tier: "default",
-          language: "en",
           company_location_id: ids.companyLocation,
           include_price: "true",
           limit: "10",
@@ -192,7 +192,9 @@ test("symmetric storefront productVariant, bookingService, and bookingOffering d
   await store.commerce.productVariant.getById({ id: ids.variant });
   await store.commerce.bookingService.findByIds({ ids: [ids.product] });
   await store.commerce.bookingOffering.find({ booking_service_id: ids.product, limit: 5 });
+  await store.commerce.product.getByKey({ key: "classic" });
 
   assert.equal(calls.some((call) => call.path === `${clientBase}/catalog-items/products/${ids.product}/variants`), true);
   assert.equal(calls.some((call) => call.path === `${clientBase}/catalog-items/booking-services/${ids.product}/offerings`), true);
+  assert.equal(calls.at(-1).path, `${clientBase}/catalog-items/products/by-key/classic`);
 });

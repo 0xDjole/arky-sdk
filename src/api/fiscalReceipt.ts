@@ -49,7 +49,13 @@ export const createFiscalReceiptApi = (apiConfig: ApiConfig) => {
       requireId(params.id, "fiscal receipt");
       return apiConfig.httpClient.post<FiscalReceiptDetail[]>(
         `${receiptPath(params.space_id, params.fiscal_receipt_id)}/correction`,
-        { id: params.id, reason: params.reason, then: params.then, cashier_name: params.cashier_name },
+        {
+          id: params.id,
+          reason: params.reason,
+          then: params.then,
+          cashier_name: params.cashier_name,
+          ...(params.cashier_tax_id !== undefined ? { cashier_tax_id: params.cashier_tax_id } : {}),
+        },
         options,
       );
     },
@@ -73,7 +79,11 @@ export const createFiscalReceiptApi = (apiConfig: ApiConfig) => {
     issue(params: IssueFiscalReceiptsParams, options?: RequestOptions): Promise<FiscalReceiptDetail[]> {
       return apiConfig.httpClient.post<FiscalReceiptDetail[]>(
         `${spaceRecordPath(params.space_id, "orders", params.order_id)}/${collection}/issue`,
-        { fiscal_device_id: params.fiscal_device_id, cashier_name: params.cashier_name },
+        {
+          fiscal_device_id: params.fiscal_device_id,
+          cashier_name: params.cashier_name,
+          ...(params.cashier_tax_id !== undefined ? { cashier_tax_id: params.cashier_tax_id } : {}),
+        },
         options,
       );
     },

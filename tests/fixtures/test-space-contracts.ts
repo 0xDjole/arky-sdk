@@ -147,7 +147,7 @@ export type TestSpaceContracts = [
   Assert<Equal<Awaited<ReturnType<Providers["connectSimulatedMonri"]>>, Provider>>,
   Assert<Equal<Parameters<PaymentOptions["createSimulatedStripe"]>[0], CreateCardPaymentOptionParams>>,
   Assert<Equal<Parameters<PaymentOptions["createSimulatedMonri"]>[0], CreateCardPaymentOptionParams>>,
-  Assert<Equal<keyof CreateCardPaymentOptionParams, "space_id" | "provider_id" | "id" | "key" | "fields" | "status" | "saved_card_terms">>,
+  Assert<Equal<keyof CreateCardPaymentOptionParams, "space_id" | "provider_id" | "id" | "key" | "status" | "saved_card_terms">>,
   Assert<Equal<CreateCardPaymentOptionParams["saved_card_terms"], LocalizedMarkdown>>,
   Assert<Equal<Awaited<ReturnType<PaymentOptions["createSimulatedStripe"]>>, PaymentOption>>,
   Assert<Equal<Awaited<ReturnType<PaymentOptions["createSimulatedMonri"]>>, PaymentOption>>,

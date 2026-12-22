@@ -1,7 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { CollectionRecordField } from "./field";
 import type { Coordinates } from "./common";
-import type { RecordAssignment } from "./content";
 
 export interface LayoutPoint {
   x_cm: number;
@@ -28,14 +26,12 @@ export type LayoutBackground =
   | { type: "image"; media_id: string; center: LayoutPoint; width_cm: number; rotation_deg: number }
   | { type: "map"; origin: Coordinates; rotation_deg: number };
 
-
 export interface Layout {
   id: string;
   space_id: string;
   key: string;
   type: LayoutType;
   backgrounds: LayoutBackground[];
-  fields: CollectionRecordField[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -347,8 +343,6 @@ export interface LayoutElement {
   space_id: string;
   layout_id: string;
   key: string;
-  fields: CollectionRecordField[];
-  records: RecordAssignment[];
   type: LayoutElementType;
   links: LayoutElementLink[];
   created_at: EpochMilliseconds;
@@ -383,7 +377,6 @@ export interface CreateLayoutParams {
   key: string;
   type: LayoutType;
   backgrounds: LayoutBackground[];
-  fields: CollectionRecordField[];
 }
 
 export interface UpdateLayoutParams {
@@ -393,7 +386,6 @@ export interface UpdateLayoutParams {
   key: string;
   type: LayoutType;
   backgrounds: LayoutBackground[];
-  fields: CollectionRecordField[];
 }
 
 export interface DeleteLayoutParams {
@@ -415,8 +407,6 @@ export type LayoutElementChange =
       action: "create";
       id: string;
       key: string;
-      fields: CollectionRecordField[];
-      records: RecordAssignment[];
       type: LayoutElementType;
       links: LayoutElementLink[];
     }
@@ -425,8 +415,6 @@ export type LayoutElementChange =
       id: string;
       expected_updated_at: EpochMilliseconds;
       key: string;
-      fields: CollectionRecordField[];
-      records: RecordAssignment[];
       type: LayoutElementType;
       links: LayoutElementLink[];
     }

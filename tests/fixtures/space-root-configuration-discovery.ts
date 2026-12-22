@@ -7,7 +7,6 @@ import type {
   UpdateLocationParams,
   UpdateMarketParams,
   PostalAddressInput,
-  Market,
   PublicMarket,
   PaginatedResponse,
   Location,

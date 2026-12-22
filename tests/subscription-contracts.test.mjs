@@ -15,17 +15,23 @@ const priceId = "4d5e6f7a-8b9c-4d0e-1f2a-3b4c5d6e7f80";
 const deliveryId = "5e6f7a8b-9c0d-4e1f-2a3b-4c5d6e7f8091";
 const identityId = ids.user;
 const paymentMethodId = "7a8b9c0d-1e2f-4a3b-4c5d-6e7f8091a2b3";
-const termsId = "8b9c0d1e-2f3a-4b4c-8d6e-7f8091a2b3c4";
+const grantVersionId = "8b9c0d1e-2f3a-4b4c-8d6e-7f8091a2b3c4";
 
 const buyerPolicy = {
   to_plan_id: "0297a4ae-a7b9-4883-988e-d4c523f5f942",
   actor: "buyer",
-  timing: "next_renewal",
-  billing: { type: "at_renewal" },
+  mode: { type: "at_next_renewal" },
   commitment: "keep",
   usage: "continue_compatible",
 };
 const operatorPolicy = { ...buyerPolicy, actor: "operator", usage: "fresh" };
+const version = {
+  grant_version_id: grantVersionId,
+  access_id: accessId,
+  origin: { type: "assigned", assigned: { negotiated_minimum: false, plan_id: planId, assigned_at: 1, by_identity_id: identityId } },
+  schedule: { type: "one_time", stay: { type: "any_time" }, effective_at: 1, timezone: "UTC" },
+  fee_tax: { type: "none" },
+};
 const sampleSubscription = {
   id: subscriptionId,
   space_id: spaceId,
@@ -33,33 +39,24 @@ const sampleSubscription = {
   access_id: accessId,
   subject: { type: "identity", identity_id: identityId },
   target: { type: "self_subject" },
-  renewal: {
-    type: "every",
-    next_occurrence_index: 1,
-    payment_method: { type: "none" },
-    status: { type: "active", renewal_end: { type: "at", at: 2_000_000 } },
-  },
-  terms: {
-    type: "current",
-    current: {
-      access_id: accessId,
-      origin: { type: "assigned", assigned: { plan_id: planId, assigned_at: 1, by_identity_id: identityId } },
-      billing: { type: "never" },
-      stay: { type: "any_time" },
-      fee_tax: { type: "none" },
-      schedule: { type: "never", effective_at: 1, timezone: "UTC" },
-      entitlements: [],
-    },
-  },
+  occurrence: null,
+  effective_at: 1,
+  valid_until: { type: "never" },
+  remaining_renewals: null,
+  renewal: { type: "never", access_end: { type: "at", at: 2_000_000 } },
+  status: { type: "active" },
+  version,
+  benefits: [],
+  pending: { type: "none" },
   created_at: 1,
   updated_at: 10,
 };
 
 const sampleChange = {
   subscription: sampleSubscription,
-  current_terms_id: termsId,
-  next_terms_id: null,
-  withdrawn_terms_id: null,
+  current_grant_version_id: grantVersionId,
+  next_grant_version_id: null,
+  withdrawn_grant_version_id: null,
   immediate: false,
   prorated_charge: null,
 };
@@ -82,7 +79,7 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
   const calls = recordFetch(context, (call) => {
     if (termsChange.test(call.path)) return sampleChange;
     if (call.path.endsWith("/switch/review")) {
-      return { current_terms: sampleSubscription.terms.current, next_terms: sampleSubscription.terms.current, immediate_charge: null };
+      return { policy: null, current_terms: { version, benefits: [] }, next_terms: { version, benefits: [] }, immediate_charge: null };
     }
     if (call.path.endsWith("/history") || call.path.endsWith("/orders") || call.path.endsWith("/query")) {
       return { items: [], cursor: null };
@@ -102,7 +99,6 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
     subject: { type: "identity", identity_id: identityId },
     target: { type: "self_subject" },
     access_end: { type: "never" },
-    timezone: "UTC",
   });
   await admin.commerce.subscription.cancel({
     space_id: spaceId,
@@ -156,6 +152,7 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
       expected_updated_at: 10,
       reason: "Stays monthly.",
       cashier_name: "Ana",
+      cashier_tax_id: "01234567890",
     }),
     sampleChange,
   );
@@ -199,6 +196,7 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
     expected_updated_at: 10,
     reason: "Stays monthly.",
     cashier_name: "Ana",
+    cashier_tax_id: "01234567890",
   });
 });
 
@@ -223,10 +221,10 @@ test("client subscription lifecycle ensures session and calls client routes clea
   const calls = recordFetch(context, (call) => {
     if (termsChange.test(call.path)) return sampleChange;
     if (call.path.endsWith("/switch-delivery-options/" + deliveryId)) {
-      return { subscription: sampleSubscription, terms_id: subscriptionId, delivery_id: deliveryId, language: "en", currency: "eur", destination: { type: "none" }, offers: [] };
+      return { subscription: sampleSubscription, grant_version_id: grantVersionId, delivery_id: deliveryId, language: "en", currency: "eur", destination: { type: "delivery", address: { country: "US", street1: "1 Bryant Park" } }, offers: [] };
     }
     if (call.path.endsWith("/switch/review")) {
-      return { current_terms: sampleSubscription.terms.current, next_terms: sampleSubscription.terms.current, immediate_charge: null };
+      return { policy: null, current_terms: { version, benefits: [] }, next_terms: { version, benefits: [] }, immediate_charge: null };
     }
     if (call.path.endsWith("/history") || call.path.endsWith("/orders") || call.path.endsWith("/query")) {
       return { items: [], cursor: null };
@@ -303,7 +301,7 @@ test("client subscription lifecycle ensures session and calls client routes clea
     id: subscriptionId,
     delivery_id: deliveryId,
     expected_updated_at: 10,
-    terms_id: subscriptionId,
+    grant_version_id: grantVersionId,
     language: "en",
     to_access_id: accessId,
     price: { price_id: priceId },
@@ -342,6 +340,7 @@ test("client subscription lifecycle ensures session and calls client routes clea
   assert.deepEqual(calls[7].body.policy, buyerPolicy);
   assert.deepEqual(calls[8].body.policy, buyerPolicy);
   assert.deepEqual(calls[14].body.policy, buyerPolicy);
+  assert.equal(calls[14].body.grant_version_id, grantVersionId);
   assert.equal(typeof client.commerce.subscription.scheduleEnd, "function");
   assert.equal(typeof client.commerce.cart.joinFreeSubscription, "function");
   assert.ok(salesChannelId && marketId);
@@ -369,13 +368,13 @@ test("the store's own terms actions call the client routes of the store's space"
   assert.deepEqual(calls[2].body, { expected_updated_at: 10, reason: "Stays monthly." });
 });
 
-test("the client and the store read one terms revision by id with the current names of its access and access offering", async (context) => {
+test("the client and the store read one grant version by id with the current keys of its access and access offering", async (context) => {
   const termsDetail = {
-    terms_id: termsId,
+    version,
+    benefits: [],
     offering_id: offeringId,
-    terms: sampleSubscription.terms.current,
-    access_offering: { id: offeringId, key: "coffee-plans", fields: [] },
-    access: { id: accessId, key: "monthly-milk", fields: [] },
+    access_offering: { id: offeringId, key: "coffee-plans" },
+    access: { id: accessId, key: "monthly-milk" },
   };
   const calls = recordFetch(context, () => termsDetail);
   const client = createArky({
@@ -388,16 +387,16 @@ test("the client and the store read one terms revision by id with the current na
   assert.equal("reviewCancellation" in store.commerce.subscription, false);
 
   assert.deepEqual(
-    await client.commerce.subscription.getTerms({ space_id: spaceId, id: subscriptionId, terms_id: termsId }),
+    await client.commerce.subscription.getTerms({ space_id: spaceId, id: subscriptionId, grant_version_id: grantVersionId }),
     termsDetail,
   );
-  assert.deepEqual(await store.commerce.subscription.getTerms({ id: subscriptionId, terms_id: termsId }), termsDetail);
+  assert.deepEqual(await store.commerce.subscription.getTerms({ id: subscriptionId, grant_version_id: grantVersionId }), termsDetail);
 
   assert.deepEqual(
     calls.map((c) => `${c.method} ${c.url.pathname}`),
     [
-      `GET /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/terms/${termsId}`,
-      `GET /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/terms/${termsId}`,
+      `GET /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/terms/${grantVersionId}`,
+      `GET /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/terms/${grantVersionId}`,
     ],
   );
 });

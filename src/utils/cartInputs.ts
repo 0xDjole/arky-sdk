@@ -1,65 +1,57 @@
 import type { RequestOptions, TransportOptions } from "../types/httpClient";
 import type {
-  CartBookingLineSupplementInput,
-  CartBookingLineSupplementResource,
-  CartBookingLineInput,
-  CartBookingLineResource,
+  CartBookingSession,
   CartLineInput,
-  CartProductLineInput,
-  CartSubscriptionLineInput,
+  CartLineTypeInput,
   ClientUpdateCartParams,
 } from "../types/cart";
-import type { BookingLineSession } from "../types/order";
-import type { PriceRef } from "../types/price";
+import type { BookingPick, BookingResourcePick } from "../types/product";
 import { requireId } from "./ids";
 
-export function copyPriceRef(price: PriceRef): PriceRef {
-  if (typeof price !== "object" || price === null) {
-    throw new TypeError("A cart line names its exact price: { price_id }");
+function requireOnePickPerRule(picks: readonly { rule_id: string }[]): void {
+  if (!Array.isArray(picks)) {
+    throw new TypeError("A booking names its picks as a list, empty when it has none");
   }
-  return { price_id: price.price_id };
+  if (new Set(picks.map((pick) => pick.rule_id)).size !== picks.length) {
+    throw new TypeError("Each rule of a booking offering takes one pick");
+  }
 }
 
-export function copyBookingLineResource(resource: CartBookingLineResource): CartBookingLineResource {
-  if (typeof resource === "object" && resource !== null) {
-    if (resource.type === "any") return { type: "any" };
-    if (resource.type === "resource") {
-      return { type: "resource", booking_resource_id: requireId(resource.booking_resource_id, "booking resource") };
-    }
-  }
-  throw new TypeError('A booking line takes { type: "any" } or { type: "resource", booking_resource_id }');
+function copyResourcePicks(picks: readonly BookingResourcePick[]): BookingResourcePick[] {
+  requireOnePickPerRule(picks);
+  return picks.map((pick) => ({
+    rule_id: requireId(pick.rule_id, "booking offering rule"),
+    booking_resource_id: requireId(pick.booking_resource_id, "booking resource"),
+  }));
 }
 
-function copySupplementResource(resource: CartBookingLineSupplementResource): CartBookingLineSupplementResource {
-  if (typeof resource === "object" && resource !== null) {
-    if (resource.type === "any") return { type: "any" };
-    if (resource.type === "resource") {
-      return { type: "resource", booking_resource_id: requireId(resource.booking_resource_id, "booking resource") };
+export function copyBookingPicks(picks: readonly BookingPick[]): BookingPick[] {
+  requireOnePickPerRule(picks);
+  return picks.map((pick): BookingPick => {
+    const rule_id = requireId(pick.rule_id, "booking offering rule");
+    switch (pick.type) {
+      case "resource":
+        return {
+          type: "resource",
+          rule_id,
+          booking_resource_id: requireId(pick.booking_resource_id, "booking resource"),
+        };
+      case "offering":
+        return {
+          type: "offering",
+          rule_id,
+          booking_offering_id: requireId(pick.booking_offering_id, "booking offering"),
+          resources: copyResourcePicks(pick.resources),
+        };
+      default:
+        throw new TypeError("A booking pick names a resource or an offering");
     }
-  }
-  throw new TypeError('A booking supplement takes { type: "any" } or { type: "resource", booking_resource_id }');
-}
-
-export function copyBookingSupplements(supplements: readonly CartBookingLineSupplementInput[]): CartBookingLineSupplementInput[] {
-  if (!Array.isArray(supplements)) throw new TypeError("A booking line names its supplements as a list, empty when it has none");
-  const seen = new Set<string>();
-  return supplements.map((supplement) => {
-    const booking_service_id = requireId(supplement.booking_service_id, "booking service");
-    if (!Number.isSafeInteger(supplement.from) || supplement.from < 0 || supplement.from % 60_000 !== 0) {
-      throw new TypeError("A booking service starts a whole number of minutes from its parent");
-    }
-    const occurrence = [booking_service_id, supplement.from].join("/");
-    if (seen.has(occurrence)) throw new TypeError("Select a booked service only once at a given start");
-    seen.add(occurrence);
-    return {
-      booking_service_id,
-      from: supplement.from,
-      ...(supplement.booking_offering_id != null ? { booking_offering_id: requireId(supplement.booking_offering_id, "booking offering") } : {}),
-      resource: copySupplementResource(supplement.resource),
-      ...(supplement.record_id !== undefined ? { record_id: supplement.record_id } : {}),
-      supplements: copyBookingSupplements(supplement.supplements),
-    };
   });
+}
+
+export function copyBookingSession(session: CartBookingSession): CartBookingSession {
+  if (session.type === "none") return { type: "none" };
+  return { type: "from_grant", grant_id: session.grant_id, grant_item_id: session.grant_item_id };
 }
 
 export function refusePerCallMarket(options?: RequestOptions): void {
@@ -80,75 +72,48 @@ export function cartTokenOptions(options?: RequestOptions, token?: string | null
   };
 }
 
-export function clientCartProduct(item: CartProductLineInput): CartProductLineInput {
-  requireId(item.id, "cart line");
-  return {
-    id: item.id,
-    variant_id: item.variant_id,
-    quantity: item.quantity,
-    price: copyPriceRef(item.price),
-    ...(item.record_id !== undefined ? { record_id: item.record_id } : {}),
-  };
+function clientCartLineType(type: CartLineTypeInput): CartLineTypeInput {
+  switch (type.type) {
+    case "product":
+      return { type: "product", variant_id: type.variant_id, quantity: type.quantity };
+    case "booking":
+      return {
+        type: "booking",
+        booking_offering_id: type.booking_offering_id,
+        location_id: requireId(type.location_id, "space location"),
+        requested_interval: { from: type.requested_interval.from, to: type.requested_interval.to },
+        guests: type.guests,
+        ...(type.picks !== undefined ? { picks: copyBookingPicks(type.picks) } : {}),
+        ...(type.session !== undefined ? { session: copyBookingSession(type.session) } : {}),
+      };
+    case "subscription":
+      return {
+        type: "subscription",
+        offering_id: type.offering_id,
+        plan_id: requireId(type.plan_id, "access plan"),
+        access_id: type.access_id,
+        target:
+          type.target.type === "space"
+            ? { type: "space", target_space_id: requireId(type.target.target_space_id, "target space") }
+            : { type: "self_subject" },
+        quantity: type.quantity,
+        ...(type.minimum !== undefined ? { minimum: type.minimum } : {}),
+        choices: type.choices.map(({ access_rule_id, variant_id }) => ({ access_rule_id, variant_id })),
+        start: type.start,
+        ...(type.deliveries !== undefined ? { deliveries: type.deliveries } : {}),
+      };
+    default:
+      throw new TypeError("A cart line must be a product, a booking or a subscription");
+  }
 }
 
-export function copyBookingLineSession(session: BookingLineSession): BookingLineSession {
-  if (session.type === "none") return { type: "none" };
+export function clientCartLine(line: CartLineInput): CartLineInput {
   return {
-    type: "subscription_session",
-    grant_id: session.grant_id,
-    grant_item_id: session.grant_item_id,
+    id: requireId(line.id, "cart line"),
+    price_id: requireId(line.price_id, "price"),
+    ...(line.record_ids !== undefined ? { record_ids: [...line.record_ids] } : {}),
+    type: clientCartLineType(line.type),
   };
-}
-
-export function clientCartBooking(item: CartBookingLineInput): CartBookingLineInput {
-  requireId(item.id, "cart line");
-  return {
-    id: item.id,
-    booking_offering_id: item.booking_offering_id,
-    location_id: requireId(item.location_id, "space location"),
-    resource: copyBookingLineResource(item.resource),
-    requested_interval: { from: item.requested_interval.from, to: item.requested_interval.to },
-    supplements: copyBookingSupplements(item.supplements),
-    capacity_units: item.capacity_units,
-    price: copyPriceRef(item.price),
-    ...(item.record_id !== undefined ? { record_id: item.record_id } : {}),
-    ...(item.session !== undefined ? { session: copyBookingLineSession(item.session) } : {}),
-  };
-}
-
-export function clientCartSubscription(item: CartSubscriptionLineInput): CartSubscriptionLineInput {
-  requireId(item.id, "cart line");
-  return {
-    id: item.id,
-    offering_id: item.offering_id,
-    plan_id: requireId(item.plan_id, "access plan"),
-    access_id: item.access_id,
-    target:
-      item.target.type === "space"
-        ? { type: "space", target_space_id: requireId(item.target.target_space_id, "target space") }
-        : { type: "self_subject" },
-    quantity: item.quantity,
-    ...(item.minimum_amount != null ? { minimum_amount: item.minimum_amount } : {}),
-    choices: item.choices.map(({ access_rule_id, variant_id }) => ({ access_rule_id, variant_id })),
-    start: item.start,
-    price: copyPriceRef(item.price),
-    ...(item.deliveries !== undefined ? { deliveries: item.deliveries } : {}),
-  };
-}
-
-export function clientCartLines(items: readonly CartLineInput[]): CartLineInput[] {
-  return items.map((item) => {
-    switch (item.type) {
-      case "product":
-        return { type: "product", ...clientCartProduct(item) };
-      case "booking":
-        return { type: "booking", ...clientCartBooking(item) };
-      case "subscription":
-        return { type: "subscription", ...clientCartSubscription(item) };
-      default:
-        throw new TypeError("A cart line must be a product, a booking or a subscription");
-    }
-  });
 }
 
 export function clientCartUpdateBody(
@@ -159,8 +124,7 @@ export function clientCartUpdateBody(
     ...(input.buyer !== undefined ? { buyer: input.buyer } : {}),
     ...(input.market_id !== undefined ? { market_id: input.market_id } : {}),
     ...(input.place_of_sale !== undefined ? { place_of_sale: input.place_of_sale } : {}),
-    ...(input.fields !== undefined ? { fields: input.fields } : {}),
-    ...(input.lines !== undefined ? { lines: clientCartLines(input.lines) } : {}),
+    ...(input.lines !== undefined ? { lines: input.lines.map(clientCartLine) } : {}),
     ...(input.deliveries !== undefined ? { deliveries: input.deliveries } : {}),
     ...(input.billing_address !== undefined ? { billing_address: input.billing_address } : {}),
     ...(input.promotion_codes !== undefined ? { promotion_codes: input.promotion_codes } : {}),

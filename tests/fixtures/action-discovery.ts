@@ -6,7 +6,6 @@ import type {
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
-type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type Arky = ReturnType<typeof createArky>;
 
 export type ActionDiscoveryContracts = [

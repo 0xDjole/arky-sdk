@@ -4,14 +4,15 @@ import type {
   EpochMilliseconds,
   MonriCardPaymentStatus,
   MonriCheckoutStatus,
-  MonriRefund,
   MonriRefundStatus,
   MonriTransaction,
+  OptionalText,
   Payment,
+  PaymentRefund,
+  PaymentRefundType,
   PaymentType,
   PaymentTypeName,
-  Actor,
-  RecordedRefund,
+  RecordedCashier,
   RecordedRefundMethod,
   RecordedRefundReturned,
   RecordedRefundSent,
@@ -23,9 +24,7 @@ import type {
   StripeCheckoutStatus,
   StripeCardPaymentStatus,
   StripeDispute,
-  StripeRefund,
-  StripeDashboardRefund,
-  StripeDashboardRefundSource,
+  DashboardRefundAllocation,
   StripeDashboardRefundStatus,
   StripeRefundStatus,
   PaymentStatusName,
@@ -40,39 +39,41 @@ type Equal<A, B> =
     : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type Of<T extends PaymentTypeName> = Extract<PaymentType, { type: T }>;
+type RefundOf<T extends PaymentRefundType["type"]> = Extract<PaymentRefundType, { type: T }>;
 
 const at = epochMilliseconds(1_700_000_000_000);
-const actor = {
-  type: "session" as const,
-  identity_id: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f",
-  session_id: "5d2a8f63-9c14-4e70-b3a6-1f7d0c9e4b28",
-};
 const transaction: MonriTransaction = {
   transaction_id: "18446744073709551615",
   amount: 4000,
   response_code: "0000",
   created_at: at,
 };
-const refund: MonriRefund = {
-  type: "monri",
+const refund: PaymentRefund = {
   id: "550e8400-e29b-41d4-a716-446655440000",
+  space_id: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19",
+  order_id: "4a2c7c0d-4389-4aae-b3d7-02ff834a024d",
+  payment_id: "f17c0b95-2e4d-4a83-9b6c-31d5e8a70f24",
   money: { amount: 4000, currency: "bam" },
-  request: {
-    cashier: { type: "none" },
-    reason: "buyer_request",
-    application: {
-      type: "commercial_credit",
-      allocations: [
-        {
-          order_credit_line_id: "allocation",
-          amount: 4000,
-        },
-      ],
+  type: {
+    type: "monri",
+    request: {
+      cashier: { type: "none" },
+      reason: "buyer_request",
+      application: {
+        type: "commercial_credit",
+        allocations: [
+          {
+            order_credit_line_id: "allocation",
+            amount: 4000,
+          },
+        ],
+      },
+      notify_buyer: false,
     },
-    notify_buyer: false,
+    status: { type: "succeeded", transaction },
   },
-  status: { type: "succeeded", transaction },
   created_at: at,
+  updated_at: at,
 };
 
 export const monriPayment: Payment = {
@@ -85,10 +86,10 @@ export const monriPayment: Payment = {
   type: {
     type: "monri_checkout",
     status: { type: "paid", transaction },
-    refunds: [refund],
     receipt_device: { type: "device", fiscal_device_id: "2d7f9b14-6c38-4a05-9e21-8b4c0f6a3d57" },
   },
   holds: [],
+  refunds: [refund],
   status: "paid",
   void: { type: "not_recorded" },
   access: "read",
@@ -104,20 +105,25 @@ export const recordedPayment: Payment = {
   type: {
     type: "recorded",
     method: { type: "cash" },
-    reference: "Wrong cash entry",
-    cashier_identity_id: actor.identity_id,
+    reference: { type: "text", text: "Wrong cash entry" },
+    cashier: { type: "identity", identity_id: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f" },
     status: {
       type: "voided",
       reason: "No cash changed hands",
       at,
     },
-    refunds: [
-      {
+  },
+  refunds: [
+    {
+      id: "6e2a9d47-1b85-4c30-9f7e-2d4c8a1b5e93",
+      space_id: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19",
+      order_id: "4a2c7c0d-4389-4aae-b3d7-02ff834a024d",
+      payment_id: "a7c3e1f5-6b28-4d90-9e4a-2f8d0b6c1e73",
+      money: { amount: 4000, currency: "bam" },
+      type: {
         type: "recorded",
-        id: "6e2a9d47-1b85-4c30-9f7e-2d4c8a1b5e93",
-        money: { amount: 4000, currency: "bam" },
         request: {
-          cashier: { type: "named", name: "Ana Kovač" },
+          cashier: { type: "named", name: "Ana Kovač", tax_id: { type: "none" } },
           reason: "buyer_request",
           application: { type: "excess_collection", reason: "Extra cash" },
           notify_buyer: true,
@@ -130,10 +136,11 @@ export const recordedPayment: Payment = {
             recorded_at: at,
           },
         },
-        created_at: at,
       },
-    ],
-  },
+      created_at: at,
+      updated_at: at,
+    },
+  ],
   holds: [
     {
       id: "531b79f6-86d4-48cd-a241-73b7f16256b6",
@@ -172,11 +179,13 @@ export type PaymentRecordContracts = [
   Assert<Equal<PaymentVoid["type"], "available" | "not_recorded" | "voided" | "refunded" | "receipted">>,
   Assert<Equal<Extract<PaymentVoid, { type: "receipted" }>, { type: "receipted" }>>,
   Assert<Equal<"invoice_id" extends keyof Payment ? true : false, false>>,
-  Assert<Equal<Of<"monri_checkout">["refunds"], MonriRefund[]>>,
-  Assert<Equal<Of<"monri_card">["refunds"], MonriRefund[]>>,
-  Assert<Equal<Of<"stripe_checkout">["refunds"], (StripeRefund | StripeDashboardRefund)[]>>,
+  Assert<Equal<Payment["refunds"], PaymentRefund[]>>,
+  Assert<Missing<PaymentType, "refunds">>,
+  Assert<Equal<keyof PaymentRefund, "id" | "space_id" | "order_id" | "payment_id" | "money" | "type" | "created_at" | "updated_at">>,
+  Assert<Equal<RefundOf<"monri">["status"], MonriRefundStatus>>,
   Assert<Equal<Of<"stripe_checkout">["disputes"], StripeDispute[]>>,
-  Assert<Equal<Of<"recorded">["refunds"], RecordedRefund[]>>,
+  Assert<Equal<Of<"recorded">["reference"], OptionalText | undefined>>,
+  Assert<Equal<Of<"recorded">["cashier"], RecordedCashier | undefined>>,
   Assert<Equal<Of<"recorded">["method"], RecordedMethod>>,
   Assert<Equal<Of<"recorded">["status"], RecordedPaymentStatus>>,
   Assert<Missing<Of<"recorded">, "collections" | "requested" | "receipt_device">>,
@@ -223,12 +232,13 @@ export type PaymentRecordContracts = [
   Assert<
     Equal<PaymentRefundApplication["type"], "commercial_credit" | "excess_collection">
   >,
-  Assert<Equal<StripeDashboardRefundSource["type"], "unallocated" | "allocated">>,
+  Assert<Equal<DashboardRefundAllocation["type"], "unallocated" | "commercial_credit" | "excess_collection">>,
+  Assert<Equal<RefundOf<"stripe_dashboard">["status"], StripeDashboardRefundStatus>>,
   Assert<Equal<StripeDashboardRefundStatus["type"], "unknown" | "pending" | "succeeded" | "returned" | "failed" | "cancelled" | "confirmed_made" | "confirmed_not_made">>,
   Assert<Equal<Extract<StripeCardPaymentStatus, { type: "confirmed_made" }>, { type: "confirmed_made"; stripe_payment_intent_id: string; stripe_charge_id: string }>>,
   Assert<Equal<Extract<MonriCheckoutStatus, { type: "confirmed_made" }>, { type: "confirmed_made"; transaction_id: string }>>,
   Assert<Equal<RecordedPaymentStatus["type"], "active" | "voided">>,
-  Assert<Equal<RecordedRefund["status"], RecordedRefundStatus>>,
+  Assert<Equal<RefundOf<"recorded">["status"], RecordedRefundStatus>>,
   Assert<Equal<RecordedMethod["type"], "cash" | "card" | "bank_transfer" | "other">>,
   Assert<
     Equal<
@@ -259,7 +269,7 @@ export type PaymentRecordContracts = [
       { reference?: string; recorded_at: EpochMilliseconds }
     >
   >,
-  Assert<Missing<RecordedRefund, "receipts">>,
+  Assert<Missing<RefundOf<"recorded">, "receipts">>,
   Assert<
     Equal<
       Extract<RecordedRefundStatus, { type: "sent" }>,
@@ -280,7 +290,7 @@ export type PaymentRecordContracts = [
   >,
   Assert<Missing<RecordedRefundReturned, "method">>,
   Assert<Equal<PaymentRefundRequest["notify_buyer"], boolean>>,
-  Assert<Equal<PaymentRefundRequest["cashier"], { type: "none" } | { type: "named"; name: string; tax_id?: string | null }>>,
+  Assert<Equal<PaymentRefundRequest["cashier"], { type: "none" } | { type: "named"; name: string; tax_id: OptionalText }>>,
   Assert<
     Equal<
       StripeCardPaymentStatus["type"],
@@ -312,6 +322,7 @@ export type PaymentRecordContracts = [
   Assert<
     Equal<Extract<StripeRefundStatus, { type: "requires_action" }>, never>
   >,
+  Assert<Equal<Extract<StripeRefundStatus, { type: "unknown_before_id_exhausted" }>["type"], "unknown_before_id_exhausted">>,
   Assert<
     Equal<
       PaymentStatusName,

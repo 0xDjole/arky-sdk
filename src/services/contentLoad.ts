@@ -2,33 +2,33 @@ import type { RequestOptions } from "../types/httpClient";
 import type { CollectionRecordField } from "../types/field";
 import type { PaginatedResponse } from "../types/common";
 import type {
-  Collection,
-  ContentRecord,
+  CollectionRecord,
   FindCollectionRecordPageParams,
-  GetRecordByKeyParams,
+  GetCollectionRecordByKeyParams,
+  LinkedCollectionRecords,
   Media,
 } from "../types/content";
 import type {
   ContentFields,
-  LoadContentCollectionParams,
+  LinkedContent,
   LoadContentParams,
-  LoadContentRecordParams,
+  LoadLinkedContentParams,
   LoadedContent,
   ResolvedContentFields,
 } from "../types/contentView";
-import type { ClientRecordFindParams } from "../types/lookup";
+import type { ClientCollectionRecordFindParams } from "../types/lookup";
 import { ArkyError } from "../types/apiError";
 import { collectFieldReferences, selectLocalizedText } from "../utils/fields";
 
 type CollectionPage = Omit<FindCollectionRecordPageParams, "space_id" | "id"> & { collection_id: string };
-type IndexPage = ClientRecordFindParams;
+type IndexPage = ClientCollectionRecordFindParams;
 
 export interface ContentReads {
-  getCollection(params: LoadContentCollectionParams, options?: RequestOptions): Promise<Collection>;
-  getRecord(params: { id: string }, options?: RequestOptions): Promise<ContentRecord>;
-  getRecordByKey(params: Omit<GetRecordByKeyParams, "space_id">, options?: RequestOptions): Promise<ContentRecord>;
-  findCollectionRecords(params: CollectionPage, options?: RequestOptions): Promise<PaginatedResponse<ContentRecord>>;
-  queryRecords(params: IndexPage, options?: RequestOptions): Promise<PaginatedResponse<ContentRecord>>;
+  getRecord(params: { id: string }, options?: RequestOptions): Promise<CollectionRecord>;
+  getRecordByKey(params: Omit<GetCollectionRecordByKeyParams, "space_id">, options?: RequestOptions): Promise<CollectionRecord>;
+  findCollectionRecords(params: CollectionPage, options?: RequestOptions): Promise<PaginatedResponse<CollectionRecord>>;
+  queryRecords(params: IndexPage, options?: RequestOptions): Promise<PaginatedResponse<CollectionRecord>>;
+  findLinkedRecords(params: LoadLinkedContentParams, options?: RequestOptions): Promise<LinkedCollectionRecords[]>;
   getMedia(params: { id: string }, options?: RequestOptions): Promise<Media>;
 }
 
@@ -87,15 +87,11 @@ async function readMedia(
   return media;
 }
 
-function loaded<T extends Collection | ContentRecord>(
-  record: T,
-  locale: string,
-  mediaById: Readonly<Record<string, Media>>,
-): LoadedContent<T> {
+function loaded(record: CollectionRecord, locale: string, mediaById: Readonly<Record<string, Media>>): LoadedContent {
   return { ...contentFields(record.fields, locale, mediaById), record, media_by_id: mediaById };
 }
 
-async function readRecord(reads: ContentReads, params: LoadContentRecordParams, options?: RequestOptions): Promise<ContentRecord> {
+async function readRecord(reads: ContentReads, params: LoadContentParams, options?: RequestOptions): Promise<CollectionRecord> {
   if ("id" in params) return reads.getRecord({ id: params.id }, options);
   return reads.getRecordByKey({ collection_id: params.collection_id, key: params.key }, options);
 }
@@ -115,13 +111,22 @@ export async function loadContent(
   params: LoadContentParams,
   locale: string,
   options?: RequestOptions,
-): Promise<LoadedContent<Collection> | LoadedContent<ContentRecord>> {
-  if ("collection" in params) {
-    const collection = await reads.getCollection(params.collection, options);
-    return loaded(collection, locale, await readMedia(reads, [collection], options));
-  }
-  const record = await readRecord(reads, params.record, options);
+): Promise<LoadedContent> {
+  const record = await readRecord(reads, params, options);
   return loaded(record, locale, await readMedia(reads, [record], options));
+}
+
+export async function loadLinkedRecords(
+  reads: ContentReads,
+  params: LoadLinkedContentParams,
+  locale: string,
+  options?: RequestOptions,
+): Promise<LinkedContent> {
+  const linked = await reads.findLinkedRecords(params, options);
+  const mediaById = await readMedia(reads, linked.flatMap((target) => target.records), options);
+  return Object.fromEntries(
+    linked.map((target) => [target.target_id, target.records.map((record) => loaded(record, locale, mediaById))]),
+  );
 }
 
 export async function loadRecords(
@@ -129,7 +134,7 @@ export async function loadRecords(
   params: CollectionPage | IndexPage,
   locale: string,
   options?: RequestOptions,
-): Promise<PaginatedResponse<LoadedContent<ContentRecord>>> {
+): Promise<PaginatedResponse<LoadedContent>> {
   const named = "index" in params;
   const page = named ? await reads.queryRecords(params, options) : await reads.findCollectionRecords(params, options);
   const cursor = params.cursor;

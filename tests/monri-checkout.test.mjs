@@ -64,7 +64,7 @@ test('Monri Components uses hosted card entry for the named payment and one deli
     native = {
       calls: [], respond, changed: null, tokenizePan: false,
       card: {
-        mount(id) { assert.equal(id, target.children.at(-1).id); assert.match(id, /^simulated-monri-\d+$/); },
+        mount(id) { assert.equal(id, target.children.at(-1).id); assert.match(id, /^arky-monri-\d+$/); },
         onChange(listener) { native.changed = listener; },
       },
     };

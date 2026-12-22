@@ -3,9 +3,7 @@ import type { ApiConfig } from "../services/clientTypes";
 import type { RequestOptions } from "../types/api";
 import type { TransportOptions } from "../types/httpClient";
 import type {
-  AddCartBookingParams,
-  AddCartProductParams,
-  AddCartSubscriptionParams,
+  AddCartLineParams,
   Cart,
   CartFindParams,
   CartQuote,
@@ -22,7 +20,7 @@ import type {
   QuoteCartOfferParams,
   QuoteCartParams,
   QuotePurchaseParams,
-  RemoveCartItemParams,
+  RemoveCartLineParams,
   SelectCartShippingMethodParams,
   SendCartOfferParams,
   SetCartFutureDeliveriesParams,
@@ -84,45 +82,23 @@ export const createCartApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.put<Cart>(cartPath(space_id, id), body, options);
     },
 
-    addProduct(params: AddCartProductParams, options?: TransportOptions<Cart>): Promise<Cart> {
-      requireId(params.product.id, "cart line");
+    addLine(params: AddCartLineParams, options?: TransportOptions<Cart>): Promise<Cart> {
+      requireId(params.line.id, "cart line");
       return action<Cart>(
         params.space_id,
         params.id,
-        "product-items",
-        { expected_updated_at: params.expected_updated_at, product: params.product },
+        "lines",
+        { expected_updated_at: params.expected_updated_at, line: params.line },
         options,
       );
     },
 
-    addBooking(params: AddCartBookingParams, options?: TransportOptions<Cart>): Promise<Cart> {
-      requireId(params.booking.id, "cart line");
+    removeLine(params: RemoveCartLineParams, options?: TransportOptions<Cart>): Promise<Cart> {
       return action<Cart>(
         params.space_id,
         params.id,
-        "booking-items",
-        { expected_updated_at: params.expected_updated_at, booking: params.booking },
-        options,
-      );
-    },
-
-    addSubscription(params: AddCartSubscriptionParams, options?: TransportOptions<Cart>): Promise<Cart> {
-      requireId(params.subscription.id, "cart line");
-      return action<Cart>(
-        params.space_id,
-        params.id,
-        "subscription-items",
-        { expected_updated_at: params.expected_updated_at, subscription: params.subscription },
-        options,
-      );
-    },
-
-    removeItem(params: RemoveCartItemParams, options?: TransportOptions<Cart>): Promise<Cart> {
-      return action<Cart>(
-        params.space_id,
-        params.id,
-        "items/remove",
-        { expected_updated_at: params.expected_updated_at, line_id: params.line_id },
+        "lines/remove",
+        { expected_updated_at: params.expected_updated_at, cart_line_id: params.cart_line_id },
         options,
       );
     },

@@ -3,7 +3,7 @@ import type { Currency } from "./common";
 
 export interface SpaceStatusCountSegments {
   products_by_status: "active" | "draft" | "archived";
-  booking_services_by_status: "active" | "draft" | "archived" | "deleting";
+  booking_services_by_status: "active" | "draft" | "archived";
   booking_resources_by_status: "active" | "draft" | "archived" | "deleting";
   collections_by_status: "active" | "draft" | "archived" | "deleting";
   records_by_status: "active" | "draft" | "scheduled" | "archived" | "deleting" | "final" | "withdrawn";
@@ -15,8 +15,8 @@ export interface SpaceStatusCountSegments {
   order_product_items_by_status: "pending" | "confirmed" | "cancelled";
   open_recurring_subscriptions_by_status: "awaiting_activation" | "active" | "blocked" | "paused";
   open_rentals_by_status: "waiting" | "active" | "ending";
+  open_shipments_by_type: "fulfillment";
   open_payments_by_type: "stripe_checkout" | "stripe_card" | "monri_checkout" | "monri_card" | "recorded";
-  open_shipments_by_type: "fulfillment_job" | "fulfillment";
 }
 
 export type SpaceStatusCountType = keyof SpaceStatusCountSegments;

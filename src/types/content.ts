@@ -1,7 +1,7 @@
 import type { EpochMilliseconds } from "./time";
-import type { CollectionRecordField, FieldSchema } from "./field";
-import type { Coordinates, LocalizedText, SortDirection } from "./common";
-import type { PermissionAction } from "./permission";
+import type { CollectionRecordField, CollectionRecordFieldInput, FieldSchema } from "./field";
+import type { LocalizedText, SortDirection } from "./common";
+import type { CollectionAction } from "./permission";
 import type { ApiErrorResponse } from "./apiError";
 
 export type CollectionStatus =
@@ -14,20 +14,18 @@ export type CollectionEditableStatus = Exclude<CollectionStatus, { type: "deleti
 
 export type CollectionAudit = { type: "none" } | { type: "reads" } | { type: "writes" } | { type: "reads_and_writes" };
 
-
-
 export interface Collection {
   id: string;
   space_id: string;
   key: string;
   schema: FieldSchema[];
-  fields: CollectionRecordField[];
   status: CollectionStatus;
   audit: CollectionAudit;
   challenge?: ChallengeWidget;
+  access: CollectionAction;
+  administered: boolean;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
-  access: PermissionAction;
 }
 
 export type ChallengeWidget = { type: "turnstile"; site_key: string };
@@ -56,7 +54,7 @@ export type CollectionRecordStatus =
       withdrawn_at: EpochMilliseconds;
     };
 
-export type RecordEditableStatus =
+export type CollectionRecordEditableStatus =
   | { type: "active" }
   | { type: "draft" }
   | { type: "scheduled"; publish_at: EpochMilliseconds }
@@ -64,63 +62,27 @@ export type RecordEditableStatus =
   | { type: "final" }
   | { type: "withdrawn" };
 
-export type RecordCreateStatus = Exclude<RecordEditableStatus, { type: "withdrawn" }>;
+export type CollectionRecordCreateStatus = Exclude<CollectionRecordEditableStatus, { type: "withdrawn" }>;
 
-export interface ContentRecord {
+export interface CollectionRecord {
   id: string;
   space_id: string;
   collection_id: string;
   key: string;
   fields: CollectionRecordField[];
-  schema: FieldSchema[];
   status: CollectionRecordStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
   validation_errors?: { field: string; error: string }[];
-  access?: PermissionAction;
+  access?: CollectionAction;
 }
-
-export type CollectionRecord = ContentRecord;
 
 export interface PrivateFileLink {
   url: string;
   expires_at: EpochMilliseconds;
 }
 
-export interface RecordAssignment {
-  record_id: string;
-  fields: CollectionRecordField[];
-}
-
-export type RecordNumberOperation =
-  | "less_than"
-  | "less_than_or_equal"
-  | "equals"
-  | "greater_than_or_equal"
-  | "greater_than";
-
-export type RecordFieldQuery =
-  | {
-      type: "select";
-      key: string;
-      option_keys: string[];
-      match?: "any" | "all";
-    }
-  | { type: "number"; key: string; operation: RecordNumberOperation; value: number }
-  | { type: "boolean"; key: string; value: boolean }
-  | { type: "geo_location"; key: string; center: Coordinates; radius_meters: number };
-
 export type QueryMode = "keyword" | "semantic" | "hybrid";
-
-export interface DirectRecordQuery {
-  record_id: string;
-  filters?: RecordFieldQuery[];
-  include_descendants?: false;
-}
-
-export type RecordQuery =
-  | DirectRecordQuery
-  | { record_id: string; include_descendants: true; filters?: [] };
 
 export type ImageFormat = "jpeg" | "png" | "webp" | "gif";
 
@@ -131,7 +93,7 @@ export type AudioFormat = "mp3" | "wav";
 export interface MediaFile {
   size_bytes: number;
   sha256: string;
-  url: string | null;
+  url?: string;
 }
 
 export interface MediaImage {
@@ -139,12 +101,16 @@ export interface MediaImage {
   sha256: string;
   width_px: number;
   height_px: number;
-  url: string | null;
+  url?: string;
 }
 
-export type MediaContent =
+export type MediaImageSize = "original" | "thumbnail" | "small" | "medium" | "large";
+
+export type MediaType =
   | {
-      type: "image";
+      type: "public_image";
+      generation_id: string;
+      alt: LocalizedText;
       format: ImageFormat;
       original: MediaImage;
       thumbnail: MediaImage;
@@ -152,21 +118,64 @@ export type MediaContent =
       medium: MediaImage;
       large: MediaImage;
     }
-  | { type: "video"; format: VideoFormat; original: MediaFile }
-  | { type: "audio"; format: AudioFormat; original: MediaFile }
-  | { type: "pdf"; original: MediaFile }
-  | { type: "binary"; mime_type: string; original: MediaFile };
-
-export type MediaContentType = MediaContent["type"];
-
-export type MediaImageSize = "original" | "thumbnail" | "small" | "medium" | "large";
-
-
-export type MediaType =
-  | { type: "public"; generation_id: string; alt: LocalizedText; content: MediaContent }
-  | { type: "private"; identity_id: string | null; content: MediaContent };
+  | {
+      type: "public_video";
+      generation_id: string;
+      alt: LocalizedText;
+      format: VideoFormat;
+      original: MediaFile;
+    }
+  | {
+      type: "public_audio";
+      generation_id: string;
+      alt: LocalizedText;
+      format: AudioFormat;
+      original: MediaFile;
+    }
+  | {
+      type: "public_pdf";
+      generation_id: string;
+      alt: LocalizedText;
+      original: MediaFile;
+    }
+  | {
+      type: "private_space_image";
+      format: ImageFormat;
+      original: MediaImage;
+      thumbnail: MediaImage;
+      small: MediaImage;
+      medium: MediaImage;
+      large: MediaImage;
+    }
+  | { type: "private_space_video"; format: VideoFormat; original: MediaFile }
+  | { type: "private_space_audio"; format: AudioFormat; original: MediaFile }
+  | { type: "private_space_pdf"; original: MediaFile }
+  | { type: "private_space_binary"; mime_type: string; original: MediaFile }
+  | {
+      type: "private_identity_image";
+      identity_id: string;
+      format: ImageFormat;
+      original: MediaImage;
+      thumbnail: MediaImage;
+      small: MediaImage;
+      medium: MediaImage;
+      large: MediaImage;
+    }
+  | { type: "private_identity_video"; identity_id: string; format: VideoFormat; original: MediaFile }
+  | { type: "private_identity_audio"; identity_id: string; format: AudioFormat; original: MediaFile }
+  | { type: "private_identity_pdf"; identity_id: string; original: MediaFile }
+  | {
+      type: "private_identity_binary";
+      identity_id: string;
+      mime_type: string;
+      original: MediaFile;
+    };
 
 export type MediaTypeName = MediaType["type"];
+
+export type MediaVisibility = "public" | "private";
+
+export type MediaContentType = "image" | "video" | "audio" | "pdf" | "binary";
 
 export interface Media {
   id: string;
@@ -201,9 +210,8 @@ export interface CreateCollectionParams {
   id: string;
   key: string;
   schema: FieldSchema[];
-  fields: CollectionRecordField[];
-  status?: CollectionEditableStatus;
   audit?: CollectionAudit;
+  status?: CollectionEditableStatus;
 }
 
 export interface UpdateCollectionParams {
@@ -212,9 +220,8 @@ export interface UpdateCollectionParams {
   expected_updated_at: EpochMilliseconds;
   key?: string;
   schema?: FieldSchema[];
-  fields?: CollectionRecordField[];
-  status?: CollectionEditableStatus;
   audit?: CollectionAudit;
+  status?: CollectionEditableStatus;
 }
 
 export interface DeleteCollectionParams {
@@ -227,85 +234,94 @@ export type FindCollectionRecordsParams =
   | { space_id: string; collection_id: string; identity_id: string; status?: undefined; limit?: number; cursor?: string | null }
   | { space_id: string; collection_id: string; identity_id?: undefined; status?: CollectionRecordStatus["type"]; limit?: number; cursor?: string | null };
 
+export interface FindLinkedCollectionRecordsParams {
+  space_id: string;
+  collection_id: string;
+  link_field_id: string;
+  target_ids: string[];
+}
 
-export interface GetRecordParams {
+export interface LinkedCollectionRecords {
+  target_id: string;
+  records: CollectionRecord[];
+}
+
+export interface GetCollectionRecordParams {
   space_id: string;
   id: string;
 }
 
-export interface GetRecordByKeyParams {
+export interface GetCollectionRecordByKeyParams {
   space_id: string;
   collection_id: string;
   key: string;
 }
 
-export interface CreateRecordParams {
+export interface CreateCollectionRecordParams {
   space_id: string;
   id?: string;
   collection_id: string;
   key: string;
-  fields: CollectionRecordField[];
-  schema?: FieldSchema[];
-  status?: RecordCreateStatus;
+  fields: CollectionRecordFieldInput[];
+  status?: CollectionRecordCreateStatus;
   language?: string;
   challenge_token?: string;
 }
 
-export interface ImportRecordRow {
+export interface ImportCollectionRecordRow {
   id: string;
   key: string;
-  fields: CollectionRecordField[];
-  schema: FieldSchema[];
-  status?: RecordCreateStatus;
+  fields: CollectionRecordFieldInput[];
+  status?: CollectionRecordCreateStatus;
 }
 
-export interface ImportRecordsParams {
+export interface ImportCollectionRecordsParams {
   space_id: string;
   collection_id: string;
-  rows: ImportRecordRow[];
+  rows: ImportCollectionRecordRow[];
 }
 
-export type ImportRecordRowOutcome =
+export type ImportCollectionRecordRowOutcome =
   | { type: "created" }
   | { type: "existing" }
   | { type: "failed"; error: ApiErrorResponse };
 
-export interface ImportRecordRowResult {
+export interface ImportCollectionRecordRowResult {
   row: number;
   record_id: string;
-  outcome: ImportRecordRowOutcome;
+  outcome: ImportCollectionRecordRowOutcome;
 }
 
-export interface ImportRecordsResult {
+export interface ImportCollectionRecordsResult {
   rows_total: number;
   records_created: number;
   rows_existing: number;
   rows_failed: number;
-  rows: ImportRecordRowResult[];
+  rows: ImportCollectionRecordRowResult[];
 }
 
-export interface UpdateRecordParams {
+export interface UpdateCollectionRecordParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
-  fields?: CollectionRecordField[];
-  schema?: FieldSchema[];
-  status?: RecordEditableStatus;
+  fields?: CollectionRecordFieldInput[];
+  clear_field_ids?: string[];
+  status?: CollectionRecordEditableStatus;
 }
 
-export interface DeleteRecordParams {
+export interface DeleteCollectionRecordParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface PrintRecordParams {
+export interface PrintCollectionRecordParams {
   space_id: string;
   id: string;
 }
 
-export interface RecordFileLinkParams {
+export interface CollectionRecordFileLinkParams {
   space_id: string;
   id: string;
   media_id: string;
@@ -317,7 +333,7 @@ export type CreateMediaParams =
       space_id: string;
       id: string;
       file: File;
-      type: MediaTypeName;
+      type: MediaVisibility;
       alt?: LocalizedText;
       source_url?: never;
     }
@@ -325,7 +341,7 @@ export type CreateMediaParams =
       space_id: string;
       id: string;
       source_url: string;
-      type: MediaTypeName;
+      type: MediaVisibility;
       alt?: LocalizedText;
       file?: never;
     };

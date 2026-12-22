@@ -15,17 +15,24 @@ test("space webhook rules subscribe to price events by their Server names", asyn
   }
   const calls = recordFetch(context, () => ({ id: webhookId }));
   const events = [{ type: "price.created" }, { type: "price.deleted" }];
-  const type = { type: "webhook", space_id: spaceId, events, url: "https://hooks.example.test/arky", headers: {}, secret: "whsec_contract" };
+  const type = { type: "webhook", events, url: "https://hooks.example.test/arky", headers: {}, secret: "whsec_contract" };
   await createArky({ apiUrl: "https://webhooks.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).notification.messageRule.create({
     space_id: spaceId,
     id: webhookId,
-    name: "Prices",
+    key: "prices",
     type,
     status: "active",
   });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/spaces/${spaceId}/message-rules`, { id: webhookId, name: "Prices", type, status: "active" }],
+    ["POST", `/v1/spaces/${spaceId}/message-rules`, { id: webhookId, key: "prices", type, status: "active" }],
   ]);
+});
+
+test("space webhook rules subscribe to fulfillment events under the one name of a fulfillment", () => {
+  for (const event of ["fulfillment.created", "fulfillment.held", "fulfillment.released", "fulfillment.moved", "fulfillment.ready", "fulfillment.dispatched", "fulfillment.delivered", "fulfillment.collected", "fulfillment.cancelled"]) {
+    assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(event), event);
+  }
+  assert.deepEqual(WEBHOOK_UNIT_EVENT_TYPES.filter((event) => event.startsWith("fulfillment_job.") || event.startsWith("shipment.")), []);
 });
 
 test("space webhook rules subscribe to fiscal receipt, invoice and credit note events by their Server names", async (context) => {
@@ -44,8 +51,8 @@ test("space webhook rules subscribe to fiscal receipt, invoice and credit note e
   await createArky({ apiUrl: "https://webhooks.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).notification.messageRule.create({
     space_id: spaceId,
     id: webhookId,
-    name: "Accounting",
-    type: { type: "webhook", space_id: spaceId, events, url: "https://hooks.example.test/accounting", headers: {}, secret: "whsec_contract" },
+    key: "accounting",
+    type: { type: "webhook", events, url: "https://hooks.example.test/accounting", headers: {}, secret: "whsec_contract" },
     status: "active",
   });
   assert.deepEqual(calls[0].body.type.events, events);

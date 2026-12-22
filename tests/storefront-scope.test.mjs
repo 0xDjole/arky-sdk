@@ -7,7 +7,6 @@ import {
   errorResponse,
   idFactories,
   ids,
-  otherStorefrontIdentity,
   recordFetch,
   SessionStorage,
   storefrontIdentity,
@@ -42,7 +41,7 @@ test("storefront initialization requires canonical space and sales-channel ids w
 test("requests send no x-arky routing headers, and a caller can't send its own Authorization", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
   const client = createArky({ ...idFactories, apiUrl, sessionStorage: new SessionStorage(storedAnonymous()) });
-  await client.content.record.get({ space_id: ids.space, id: ids.picked }, { headers: { Authorization: "Bearer forged" } });
+  await client.content.collectionRecord.get({ space_id: ids.space, id: ids.picked }, { headers: { Authorization: "Bearer forged" } });
   const sent = calls[0].headers;
   assert.equal(calls[0].path, `/v1/spaces/${ids.space}/collection-records/${ids.picked}`);
   assert.equal(sent.get("authorization"), `Bearer ${tokenA}`);
@@ -66,7 +65,7 @@ test("public reads open no session, and concurrent first stateful calls share on
   });
   const storage = new SessionStorage();
   const client = createArky({ ...idFactories, apiUrl, sessionStorage: storage });
-  await client.content.record.get({ space_id: ids.space, id: ids.picked });
+  await client.content.collectionRecord.get({ space_id: ids.space, id: ids.picked });
   assert.equal(client.hasSession, false);
   const first = client.auth.ensureSession(ids.space, { type: "checkout" });
   const second = client.auth.ensureSession(ids.space, { type: "checkout" });
@@ -93,7 +92,7 @@ test("chat sends the visitor challenge only when opening its session", async (co
 test("server-side rendering allows public reads but needs request-local storage for a session", async (context) => {
   recordFetch(context, () => ({ items: [], cursor: null }));
   const serverClient = createArky({ ...idFactories, apiUrl });
-  await serverClient.content.record.get({ space_id: ids.space, id: ids.picked });
+  await serverClient.content.collectionRecord.get({ space_id: ids.space, id: ids.picked });
   await assert.rejects(async () => serverClient.auth.ensureSession(ids.space, { type: "checkout" }), /request-local sessionStorage adapter/);
   await assert.rejects(async () => serverClient.auth.requestCode({ space_id: ids.space, channel: { type: "email", email: "a@example.test", language: "bs" } }), /request-local sessionStorage adapter/);
 });

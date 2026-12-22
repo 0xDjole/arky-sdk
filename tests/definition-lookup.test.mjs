@@ -37,13 +37,14 @@ test("known commerce definitions use exact key/binding reads without discovery o
   try {
     const admin = createArky({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
     const api = admin.commerce;
-    for (const owner of [api.product, api.bookingService, api.bookingResource, api.accessOffering]) {
+    for (const owner of [api.product, api.bookingService, api.bookingOffering, api.bookingResource, api.accessOffering]) {
       assert.equal((await owner.getByKey({ space_id: SPACE_ID, key: "demo-key" })).id, "retained");
     }
     assert.equal("getByServiceAndResource" in api.bookingOffering, false, "an offering names many resources, so no service and resource pair finds one");
     assert.deepEqual(calls.map(({ url }) => url.pathname), [
       `/v1/spaces/${SPACE_ID}/products/by-key/demo-key`,
       `/v1/spaces/${SPACE_ID}/booking-services/by-key/demo-key`,
+      `/v1/spaces/${SPACE_ID}/booking-offerings/by-key/demo-key`,
       `/v1/spaces/${SPACE_ID}/booking-resources/by-key/demo-key`,
       `/v1/spaces/${SPACE_ID}/access-offerings/by-key/demo-key`,
     ]);
@@ -54,10 +55,10 @@ test("known commerce definitions use exact key/binding reads without discovery o
         count += 1;
         return new Response(JSON.stringify({ message: "lookup failed" }), { status, headers: { "content-type": "application/json" } });
       };
-      for (const owner of [api.product, api.bookingService, api.bookingResource, api.accessOffering]) {
+      for (const owner of [api.product, api.bookingService, api.bookingOffering, api.bookingResource, api.accessOffering]) {
         await assert.rejects(owner.getByKey({ space_id: SPACE_ID, key: "demo-key" }), (error) => error.statusCode === status);
       }
-      assert.equal(count, 4);
+      assert.equal(count, 5);
     }
   } finally {
     globalThis.fetch = original;
@@ -67,7 +68,7 @@ test("known commerce definitions use exact key/binding reads without discovery o
 test("a known booking offering is read by its exact id for price labels", async () => {
   const original = globalThis.fetch;
   const calls = [];
-  const offering = { id: "offering/one", booking_service_id: "service", resources: { type: "ids", booking_resource_ids: ["resource"] }, status: { type: "active" } };
+  const offering = { id: "offering/one", key: "cleaning-with-ana", booking_service_id: "service", locations: { type: "all" }, hours: { type: "all" }, rules: [], status: { type: "active" } };
   globalThis.fetch = async (url, init) => {
     calls.push({ url: new URL(url), method: init.method });
     return new Response(JSON.stringify(offering), { headers: { "content-type": "application/json" } });

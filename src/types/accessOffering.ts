@@ -1,9 +1,9 @@
-import type { AccessDetail, AccessProductChoice } from "./access";
+import type { AccessDetail, AccessProductChoice, AccessRuleInput } from "./access";
 import type { Days, Duration, EpochMilliseconds } from "./time";
 import type { Currency } from "./common";
-import type { CollectionRecordField } from "./field";
-import type { CheckoutMode, RecordCondition, AccessRuleType } from "./permission";
-import type { PriceComparison, AccessBilling, SubscriptionFeeTax } from "./price";
+import type { AccessForm, CheckoutMode, RecordCondition } from "./permission";
+import type { PlanFeatures } from "./space";
+import type { AccessBilling, CatalogAccessLevel, PriceComparison, SubscriptionFeeTax } from "./price";
 
 export type BillingInterval = "day" | "week" | "month" | "year";
 
@@ -40,10 +40,9 @@ export interface AccessOffering {
   id: string;
   space_id: string;
   key: string;
-  fields: CollectionRecordField[];
-  status: AccessOfferingStatus;
   ownership: AccessOfferingOwnership;
   conditions: RecordCondition[];
+  status: AccessOfferingStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -61,7 +60,13 @@ export type MinimumAmount =
 
 export type MinimumCounts =
   | { type: "variants"; variant_ids: string[] }
-  | { type: "records"; record_ids: string[] };
+  | {
+      type: "records";
+      collection_id: string;
+      link_field_id: string;
+      field_id: string;
+      record_ids: string[];
+    };
 
 export type MinimumScope = { type: "per_location" } | { type: "company_wide" };
 
@@ -95,16 +100,23 @@ export interface MeasuredVariant {
 export type CatalogLevel =
   | { type: "browse" }
   | { type: "see_prices" }
-  | { type: "buy"; mode: CheckoutMode };
+  | { type: "buy"; mode: CheckoutMode; forms: AccessForm[] };
 
 export type CatalogTargetFilter =
   | { type: "products"; product_ids: string[] }
-  | { type: "records"; record_ids: string[] }
   | { type: "booking_services"; booking_service_ids: string[] }
-  | { type: "access_offerings"; access_offering_ids: string[] };
+  | { type: "access_offerings"; access_offering_ids: string[] }
+  | {
+      type: "records";
+      collection_id: string;
+      link_field_id: string;
+      field_id: string;
+      record_ids: string[];
+    };
 
 export type CatalogTargets =
   | { type: "all" }
+  | { type: "all_except"; filters: CatalogTargetFilter[] }
   | { type: "filters"; filters: CatalogTargetFilter[] };
 
 export type CatalogChannels =
@@ -114,7 +126,7 @@ export type CatalogChannels =
 export type AccessOfferingErrorCode =
   | "ACCESS.PERMISSION_NOT_SUBSCRIBABLE"
   | "ACCESS.SPACE_FEATURES_NETWORK_ONLY"
-  | "ACCESS_GRANT.DIRECT_CATALOG_ONLY";
+  | "ACCESS_GRANT.DIRECT_NON_STAFF_ONLY";
 
 export interface FindAccessOfferingsParams {
   space_id: string;
@@ -136,10 +148,9 @@ export interface CreateAccessOfferingParams {
   space_id: string;
   id: string;
   key: string;
-  fields: CollectionRecordField[];
-  status: AccessOfferingStatus;
   ownership: AccessOfferingOwnership;
   conditions: RecordCondition[];
+  status: AccessOfferingStatus;
 }
 
 export interface UpdateAccessOfferingParams {
@@ -147,10 +158,9 @@ export interface UpdateAccessOfferingParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
-  fields: CollectionRecordField[];
-  status: AccessOfferingStatus;
   ownership: AccessOfferingOwnership;
   conditions: RecordCondition[];
+  status: AccessOfferingStatus;
 }
 
 export interface DeleteAccessOfferingParams {
@@ -204,10 +214,55 @@ export interface ReviewedDestination {
 
 export type CancellationSettlement = "no_refund" | "refund_unused" | "refund_full";
 
-export type MigrationBenefit = Extract<
-  AccessRuleType,
-  { type: "get_product" | "rent_product" | "booking_sessions" | "product_allowance" | "purchase_limit" | "purchase_minimum" | "space_features" }
->;
+export type MigrationBenefit =
+  | {
+      type: "get_product";
+      access_rule_id: string;
+      variant_ids: string[];
+      quantity: number;
+      delivery: EntitlementDelivery;
+      allocation_weight: number;
+    }
+  | {
+      type: "rent_product";
+      access_rule_id: string;
+      variant_id: string;
+      quantity: number;
+      tax_category_id: string;
+      allocation_weight: number;
+    }
+  | {
+      type: "booking_sessions";
+      access_rule_id: string;
+      booking_service_ids: string[];
+      sessions: number;
+      reset: ItemReset;
+    }
+  | {
+      type: "product_allowance";
+      access_rule_id: string;
+      variant_ids: string[];
+      amount: number;
+      unit: GrantUnit;
+      reset: ItemReset;
+    }
+  | {
+      type: "purchase_limit";
+      access_rule_id: string;
+      variant_ids: string[];
+      amount: number;
+      unit: GrantUnit;
+      reset: ItemReset;
+    }
+  | {
+      type: "purchase_minimum";
+      access_rule_id: string;
+      amount: MinimumAmount;
+      unit: GrantUnit;
+      counts: MinimumCounts;
+      scope: MinimumScope;
+    }
+  | { type: "space_features"; access_rule_id: string; features: PlanFeatures };
 
 export type MigrationChange =
   | { type: "switch"; policy: AccessPlanSwitch; destination: ReviewedDestination }
@@ -272,10 +327,10 @@ export type AccessPlanType =
   | { type: "one_time"; stay: OneTimeStay; timezone: string }
   | {
       type: "recurring";
-      timezone: string;
       cadence: RecurringCadence;
       commitment: SubscriptionStay;
       renewal: RenewalRules;
+      timezone: string;
     };
 
 export interface AccessPlan {
@@ -284,11 +339,10 @@ export interface AccessPlan {
   offering_id: string;
   access_id: string;
   position: number;
-  fields: CollectionRecordField[];
-  status: AccessPlanStatus;
   type: AccessPlanType;
   switches: AccessPlanSwitch[];
   migration: PlanMigration;
+  status: AccessPlanStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -297,6 +351,13 @@ export interface GetAccessPlanParams {
   space_id: string;
   offering_id: string;
   id: string;
+}
+
+export interface DeleteAccessPlanParams {
+  space_id: string;
+  offering_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
 }
 
 export interface FindAccessPlansParams {
@@ -325,11 +386,11 @@ export interface PreviewMigrationParams extends StartMigrationParams {
 
 export type UpdateAccessPlanParams = Pick<
   AccessPlan,
-  "space_id" | "offering_id" | "id" | "position" | "fields" | "status" | "switches"
+  "space_id" | "offering_id" | "id" | "position" | "switches" | "status"
 > & { expected_updated_at: EpochMilliseconds };
 
 export interface ClientAccessOfferingPrice {
-  level: CatalogLevel;
+  level: CatalogAccessLevel;
   id: string;
   tier: string;
   market_id: string;
@@ -354,8 +415,7 @@ export interface ClientAccessOfferingPlan {
   id: string;
   position: number;
   key: string;
-  fields: CollectionRecordField[];
-  rules: AccessRuleType[];
+  rules: AccessRuleInput[];
   product_choices: AccessProductChoice[];
   prices: ClientAccessOfferingPrice[];
 }
@@ -365,7 +425,6 @@ export interface ClientAccessOffering {
   id: string;
   space_id: string;
   key: string;
-  fields: CollectionRecordField[];
   status: AccessOfferingStatus;
   plans: ClientAccessOfferingPlan[];
   updated_at: EpochMilliseconds;
@@ -375,7 +434,6 @@ export interface FindClientAccessOfferingsParams {
   space_id: string;
   sales_channel_id: string;
   market_id?: string;
-  language?: string;
   company_id?: string;
   company_location_id?: string;
   limit?: number;
@@ -386,7 +444,6 @@ export interface GetClientAccessOfferingParams {
   space_id: string;
   sales_channel_id: string;
   market_id?: string;
-  language?: string;
   company_id?: string;
   company_location_id?: string;
   id: string;
@@ -396,7 +453,6 @@ export interface GetClientAccessOfferingByKeyParams {
   space_id: string;
   sales_channel_id: string;
   market_id?: string;
-  language?: string;
   company_id?: string;
   company_location_id?: string;
   key: string;

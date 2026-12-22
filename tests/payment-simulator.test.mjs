@@ -10,7 +10,7 @@ const provider = { type: "provider" };
 const stripe = { type: "stripe_embedded_checkout", publishable_key: "pk_test_arky_space", client_secret: "cs_arky_7_secret_random7", expires_at: 1_900_000_000_000, runs_on: simulated };
 const monri = { type: "monri_components", environment: "test", authenticity_token: "arky-authenticity", client_secret: "monri_session_secret_randommonri", save_card: false, runs_on: simulated };
 const setup = {
-  method: { type: { type: "stripe", setup: { type: "dedicated" }, status: { type: "requested" } } },
+  method: { type: { type: "stripe_dedicated", status: { type: "requested" } } },
   client_secret: "seti_arky_3_secret_randomseti",
   publishable_key: "pk_test_arky_space",
   runs_on: simulated,
@@ -368,6 +368,15 @@ test("a simulated card setup keeps its mount with no Stripe.js: confirm sends th
   assert.equal(target.children.length, 0);
   await assert.rejects(mounted.confirm({ return_url: "http://127.0.0.1:4173/account" }), (error) => error instanceof ArkyError && error.code === "unavailable");
   assert.equal(calls.length, 3);
+});
+
+test("a card setup that Stripe already waits on is confirmed as the setup intent its own status names", async (context) => {
+  const target = fakePage(context);
+  recordFetch(context, accepted);
+  const status = { type: "requires_action", stripe_customer_id: "cus_arky_3", stripe_setup_intent_id: "seti_named", action_reference: "action" };
+  const mounted = await mountPaymentMethodSetup({ setup: { ...setup, method: { type: { type: "stripe_dedicated", status } } }, element: target, simulator_texts });
+  assert.deepEqual(await mounted.confirm({ return_url: "https://shop.example.test/member" }), { type: "completed", setup_intent_id: "seti_named" });
+  mounted.destroy();
 });
 
 test("a simulated card setup answers not_confirmed when the post isn't confirmed, and can be confirmed again", async (context) => {

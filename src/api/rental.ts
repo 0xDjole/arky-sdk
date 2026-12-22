@@ -19,8 +19,8 @@ export const createRentalApi = (apiConfig: ApiConfig) => ({
 
   execute(params: ActOnRentalParams, options?: RequestOptions): Promise<Rental> {
     if (params.command.type === "request_replacement") {
-      requireId(params.command.fulfillment_job_id, "fulfillment job");
-      requireId(params.command.fulfillment_job_line_id, "fulfillment job line");
+      requireId(params.command.fulfillment_id, "fulfillment");
+      requireId(params.command.fulfillment_line_id, "fulfillment line");
     }
     return apiConfig.httpClient.post<Rental>(
       `${spaceRecordPath(params.space_id, "rentals", params.id)}/execute`,

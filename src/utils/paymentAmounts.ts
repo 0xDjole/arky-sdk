@@ -1,10 +1,4 @@
-import type {
-  MonriRefund,
-  Payment,
-  RecordedRefund,
-  StripeDispute,
-  StripePaymentRefund,
-} from "../types/payment";
+import type { Payment, PaymentRefund, StripeDispute } from "../types/payment";
 
 export interface PaymentAmounts {
   paid: number;
@@ -33,67 +27,59 @@ function paid(payment: Payment): number {
   }
 }
 
-export type PaymentRefundView =
-  | { type: "stripe"; refund: StripePaymentRefund }
-  | { type: "monri"; refund: MonriRefund }
-  | { type: "recorded"; refund: RecordedRefund };
+const PENDING_STRIPE_REFUND_STATUSES: readonly string[] = [
+  "requested",
+  "creating",
+  "unknown_before_id",
+  "unknown_before_id_exhausted",
+  "unknown",
+  "pending",
+];
 
-export function refundAmounts(view: PaymentRefundView): { refunded: number; pending: number } {
-  switch (view.type) {
-    case "stripe": {
-      const status = view.refund.status.type;
+const PENDING_MONRI_REFUND_STATUSES: readonly string[] = ["requested", "sending", "unknown"];
+
+export function refundAmounts(refund: PaymentRefund): { refunded: number; pending: number } {
+  const amount = refund.money.amount;
+  const type = refund.type;
+  switch (type.type) {
+    case "stripe":
+    case "stripe_dashboard": {
+      const status = type.status.type;
       return {
-        refunded: status === "succeeded" ? view.refund.money.amount : 0,
-        pending: ["requested", "creating", "unknown", "pending"].includes(status) ? view.refund.money.amount : 0,
+        refunded: status === "succeeded" || status === "confirmed_made" ? amount : 0,
+        pending: PENDING_STRIPE_REFUND_STATUSES.includes(status) ? amount : 0,
       };
     }
     case "monri": {
-      const status = view.refund.status;
-      const refunded =
-        status.type === "succeeded"
-          ? status.transaction.amount
-          : status.type === "confirmed_made"
-            ? view.refund.money.amount
-            : 0;
+      const status = type.status;
       return {
-        refunded,
-        pending: ["requested", "sending", "unknown"].includes(status.type) ? view.refund.money.amount : 0,
+        refunded:
+          status.type === "succeeded"
+            ? status.transaction.amount
+            : status.type === "confirmed_made"
+              ? amount
+              : 0,
+        pending: PENDING_MONRI_REFUND_STATUSES.includes(status.type) ? amount : 0,
       };
     }
     case "recorded": {
-      const status = view.refund.status.type;
+      const status = type.status.type;
       return {
-        refunded: status === "sent" ? view.refund.money.amount : 0,
-        pending: status === "requested" ? view.refund.money.amount : 0,
+        refunded: status === "sent" ? amount : 0,
+        pending: status === "requested" ? amount : 0,
       };
     }
-  }
-}
-
-function refundViews(payment: Payment): PaymentRefundView[] {
-  const type = payment.type;
-  switch (type.type) {
-    case "stripe_checkout":
-    case "stripe_card":
-      return type.refunds.map((refund) => ({ type: "stripe", refund }));
-    case "monri_checkout":
-    case "monri_card":
-      return type.refunds.map((refund) => ({ type: "monri", refund }));
-    case "recorded":
-      return type.refunds.map((refund) => ({ type: "recorded", refund }));
   }
 }
 
 function refunds(payment: Payment): { refunded: number; pending: number } {
-  return refundViews(payment)
-    .map(refundAmounts)
-    .reduce(
-      (total, amounts) => ({
-        refunded: total.refunded + amounts.refunded,
-        pending: total.pending + amounts.pending,
-      }),
-      { refunded: 0, pending: 0 },
-    );
+  return payment.refunds.map(refundAmounts).reduce(
+    (total, amounts) => ({
+      refunded: total.refunded + amounts.refunded,
+      pending: total.pending + amounts.pending,
+    }),
+    { refunded: 0, pending: 0 },
+  );
 }
 
 export function disputeWithdrawnAmount(dispute: StripeDispute): number {

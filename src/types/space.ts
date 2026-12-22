@@ -1,6 +1,7 @@
 import type { CalendarDate, CalendarMonth, EpochMilliseconds } from "./time";
 import type { Currency, SortDirection, TaxMode, When } from "./common";
-import type { QueryMode, RecordQuery } from "./content";
+import type { QueryMode } from "./content";
+import type { IndexRecordQuery } from "./lookup";
 
 export type SpaceDomainStatus =
   | { type: "pending"; txt_token: string }
@@ -29,6 +30,7 @@ export type NetworkSpaceStatus =
 export type StandardSpaceStatus =
   | { type: "active" }
   | { type: "suspended"; reason: string; at: EpochMilliseconds }
+  | { type: "archiving"; started_at: EpochMilliseconds }
   | { type: "archived"; at: EpochMilliseconds }
   | { type: "deleting" };
 
@@ -219,7 +221,6 @@ export interface UpdateSpaceParams {
   key?: string;
 }
 
-
 export interface ArchiveSpaceParams {
   space_id: string;
   expected_updated_at: EpochMilliseconds;
@@ -231,7 +232,7 @@ export interface GetSpaceParams {
 
 export type SpaceSearchType = SpaceTypeName;
 
-export type SpaceSearchStatus = "active" | "suspended" | "archived" | "deleting";
+export type SpaceSearchStatus = "active" | "suspended" | "archiving" | "archived" | "deleting";
 
 export interface FindSpacesParams {
   query?: string;
@@ -368,7 +369,7 @@ export interface SpaceChildrenFindParams {
   index: string;
   query?: string;
   mode?: QueryMode;
-  records?: RecordQuery[];
+  records?: IndexRecordQuery[];
   limit?: number;
   cursor?: string | null;
 }

@@ -12,7 +12,7 @@ for (const definition of [
   { path: ["space", "salesChannel"], route: "sales-channels", index: "sales-channels", filters: { key: "web" } },
   { path: ["space", "zone"], route: "zones", index: "zones", filters: { market_id: marketId } },
   { path: ["space", "taxCategory"], route: "tax-categories", index: "tax-categories", filters: { key: "reduced" } },
-  { path: ["commerce", "accessOffering"], route: "access-offerings", index: "access-offerings", filters: { type: "subscription" } },
+  { path: ["commerce", "accessOffering"], route: "access-offerings", index: "access-offerings", filters: {} },
 ]) {
   test(`${definition.index} keep the empty-page continuation and the exact space and filters via entity .find`, async (context) => {
     const calls = recordFetch(context, (_call, count) => count === 1 ? { items: [], cursor } : { items: [{ id, space_id: selectedSpaceId }], cursor: null });

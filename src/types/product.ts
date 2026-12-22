@@ -1,12 +1,25 @@
-import type { GrantUnit } from "./accessOffering";
 import type { CalendarDate, Duration, EpochMilliseconds } from "./time";
-import type { CollectionRecordField, FieldQuery } from "./field";
-import type { CompanyPartyQuery, Money, PaginatedResponse, Schedule, SortDirection } from "./common";
-import type { MediaContent, RecordAssignment, DirectRecordQuery } from "./content";
-import type { RecordCondition } from "./permission";
-import type { CatalogContext, CatalogReadOptions, ClientPrice, PriceChange, PriceComparison, PriceStatus } from "./price";
+import type {
+  CompanyPartyQuery,
+  Money,
+  OptionalText,
+  PaginatedResponse,
+  Schedule,
+  SortDirection,
+  TimeRange,
+} from "./common";
+import type { MediaType } from "./content";
+import type {
+  BookingPriceUnit,
+  CatalogContext,
+  CatalogReadOptions,
+  ClientPrice,
+  PriceChange,
+  PriceComparison,
+  PriceStatus,
+} from "./price";
 import type { BookingResourceQueryParams, BookingServiceQueryParams, ProductQueryParams } from "./lookup";
-import type { DocumentItem, OptionalText } from "./invoice";
+import type { DocumentItem } from "./invoice";
 import type { PermissionAction } from "./permission";
 import type { ApiErrorResponse } from "./apiError";
 
@@ -21,10 +34,6 @@ export interface Product {
   id: string;
   space_id: string;
   key: string;
-  slugs: Record<string, string>;
-  fields: CollectionRecordField[];
-  records: RecordAssignment[];
-  collection_id: string | null;
   status: ProductStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -33,7 +42,6 @@ export interface Product {
 export interface ProductReference {
   id: string;
   key: string;
-  fields: CollectionRecordField[];
 }
 
 export interface InventoryRequirement {
@@ -41,18 +49,29 @@ export interface InventoryRequirement {
   quantity: number;
 }
 
-export type BackorderPolicy = { type: "disallow" } | { type: "allow" };
-
 export type ProductFulfillment =
   | { type: "none" }
+  | { type: "digital"; media_ids: string[] }
   | {
       type: "physical";
       shipping_profile_id: string;
       inventory_requirements: InventoryRequirement[];
-      backorder: BackorderPolicy;
-      measure: ProductVariantMeasure;
+      allow_backorder: boolean;
     }
-  | { type: "digital"; media_ids: string[] };
+  | {
+      type: "physical_grams";
+      shipping_profile_id: string;
+      inventory_requirements: InventoryRequirement[];
+      allow_backorder: boolean;
+      grams_per_unit: number;
+    }
+  | {
+      type: "physical_millilitres";
+      shipping_profile_id: string;
+      inventory_requirements: InventoryRequirement[];
+      allow_backorder: boolean;
+      millilitres_per_unit: number;
+    };
 
 export type ProductVariantStatus =
   | { type: "active" }
@@ -61,20 +80,17 @@ export type ProductVariantStatus =
 
 export type ProductVariantEditableStatus = ProductVariantStatus;
 
-export type ProductVariantMeasure =
-  { type: "not_counted" } | { type: "counts"; amount: number; unit: GrantUnit };
-
 export interface ProductVariant {
   id: string;
   space_id: string;
   product_id: string;
+  key: string;
   sku: OptionalText;
-  fields: CollectionRecordField[];
+  barcode: OptionalText;
   fulfillment: ProductFulfillment;
   tax_category_id: string;
   document_item: DocumentItem;
   position: number;
-  barcode: OptionalText;
   status: ProductVariantStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -91,20 +107,14 @@ export interface BookingService {
   id: string;
   space_id: string;
   key: string;
-  slugs: Record<string, string>;
-  fields: CollectionRecordField[];
-  records: RecordAssignment[];
   status: BookingServiceStatus;
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
   length: Duration;
   slot_interval: Duration;
   booking_window: BookingWindow;
-  self_changes: BookingSelfChanges;
-  conditions: RecordCondition[];
-  collection_id: string | null;
   tax_category_id: string;
   document_item: DocumentItem;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
   access: PermissionAction;
 }
 
@@ -133,14 +143,9 @@ export interface BookingResourceWindow {
   to: Duration;
 }
 
-export interface BookingResourceDateEntry {
+export interface BookingResourceDateOverride {
   location_id: string;
   windows: WorkingWindow[];
-}
-
-export interface BookingResourceHours {
-  weekly_availability: Partial<Record<Weekday, BookingResourceWindow[]>>;
-  date_overrides: Record<CalendarDate, BookingResourceDateEntry[]>;
 }
 
 export type BookingResourceType = { type: "general" } | { type: "identity"; identity_id: string };
@@ -170,41 +175,68 @@ export interface BookingResourceTimeOff {
   to: EpochMilliseconds;
 }
 
-export type BookingWindowOpening = { type: "any_time" } | { type: "before_start"; period: Duration };
-
-export interface BookingWindow {
-  opens: BookingWindowOpening;
-  closes_before_start: Duration;
+export interface BookingResourceSchedule {
+  timezone: string;
+  weekly_availability: Partial<Record<Weekday, BookingResourceWindow[]>>;
+  date_overrides: Record<CalendarDate, BookingResourceDateOverride[]>;
+  time_off: BookingResourceTimeOff[];
+  daily_limits: BookingResourceDailyLimit[];
 }
 
-export type BookingSelfChanges = { type: "not_allowed" } | { type: "until_before_start"; period: Duration };
+export type BookingResourceCapacity =
+  | { type: "hard"; units: number }
+  | { type: "overbookable"; units: number };
+
+export type BookingWindow =
+  | { type: "no_advance_limit"; closes_before_start: Duration }
+  | { type: "advance_limit"; opens_before_start: Duration; closes_before_start: Duration };
 
 export type BookingOfferingHours = { type: "all" } | { type: "only"; hours: BookingHours };
-
-export type BookingOfferingResources =
-  | { type: "record"; record_id: string; parent_key: string }
-  | { type: "ids"; booking_resource_ids: string[] };
-
-export interface BookingOfferingTime {
-  from: Duration;
-  to: Duration;
-}
 
 export type BookingOfferingLocations =
   | { type: "all" }
   | { type: "ids"; location_ids: string[] }
   | { type: "elsewhere"; location_id: string };
 
-export type BookingOfferingSupplementResources =
-  | { type: "all" }
-  | { type: "record"; record_id: string; parent_key: string }
-  | { type: "ids"; booking_resource_ids: string[] };
+export type BookingOfferingCandidates =
+  | { type: "ids"; booking_resource_ids: string[] }
+  | {
+      type: "by_record";
+      collection_id: string;
+      resource_field_id: string;
+      classification_field_id: string;
+      record_id: string;
+      parent_field_id: string | null;
+    };
 
-export interface BookingOfferingSupplement {
+export type BookingResourceDemand = { type: "party" } | { type: "fixed"; units: number };
+
+export type BookingOfferingTime =
+  | { type: "fixed"; from: Duration; to: Duration }
+  | { type: "until_service_end"; from: Duration; offset: Duration }
+  | { type: "until_visit_end"; from: Duration; offset: Duration };
+
+export type BookingOfferingRuleType =
+  | {
+      type: "resource";
+      candidates: BookingOfferingCandidates;
+      demand: BookingResourceDemand;
+      times: BookingOfferingTime[];
+    }
+  | { type: "during"; booking_offering_ids: string[]; from: Duration }
+  | { type: "next"; booking_offering_ids: string[] };
+
+export interface BookingOfferingRule {
+  id: string;
   required: boolean;
-  booking_service_id: string;
-  resources: BookingOfferingSupplementResources;
-  from: Duration;
+  type: BookingOfferingRuleType;
+}
+
+export interface BookingOfferingHolds {
+  buyer_confirms_within: Duration;
+  prepared_cart_confirms_within: Duration;
+  pays_within: Duration;
+  max_per_buyer: number;
 }
 
 export type BookingOfferingStatus =
@@ -214,22 +246,28 @@ export type BookingOfferingStatus =
 
 export type BookingOfferingEditableStatus = BookingOfferingStatus;
 
-export type BookingResourceDemand = { type: "party" } | { type: "fixed"; units: number };
-
 export interface BookingOffering {
-  resource_demand: BookingResourceDemand;
   id: string;
   space_id: string;
+  key: string;
   booking_service_id: string;
-  resources: BookingOfferingResources;
-  times: BookingOfferingTime[];
   locations: BookingOfferingLocations;
   hours: BookingOfferingHours;
-  supplements: BookingOfferingSupplement[];
+  rules: BookingOfferingRule[];
+  holds: BookingOfferingHolds;
   status: BookingOfferingStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
+
+export interface BookingResourcePick {
+  rule_id: string;
+  booking_resource_id: string;
+}
+
+export type BookingPick =
+  | { type: "resource"; rule_id: string; booking_resource_id: string }
+  | { type: "offering"; rule_id: string; booking_offering_id: string; resources: BookingResourcePick[] };
 
 export type BookingResourceStatus =
   | { type: "draft" }
@@ -242,18 +280,11 @@ export type BookingResourceEditableStatus = Exclude<BookingResourceStatus, { typ
 export interface BookingResource {
   id: string;
   space_id: string;
-  type: BookingResourceType;
   key: string;
-  slugs: Record<string, string>;
+  type: BookingResourceType;
   status: BookingResourceStatus;
-  fields: CollectionRecordField[];
-  records: RecordAssignment[];
-  timezone: string;
-  capacity: number;
-  hard_capacity: boolean;
-  hours: BookingResourceHours;
-  daily_limits: BookingResourceDailyLimit[];
-  time_off: BookingResourceTimeOff[];
+  capacity: BookingResourceCapacity;
+  schedule: BookingResourceSchedule;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
   access: PermissionAction;
@@ -262,7 +293,7 @@ export interface BookingResource {
 export interface ProductVariantFile {
   id: string;
   file_name: string;
-  content: MediaContent;
+  type: MediaType;
   created_at: EpochMilliseconds;
 }
 
@@ -280,98 +311,106 @@ export interface GetProductVariantFileParams {
 export interface ClientProduct {
   id: string;
   key: string;
-  slugs: Record<string, string>;
-  fields: CollectionRecordField[];
-  records: RecordAssignment[];
-  collection_id: string | null;
 }
 
 export type ClientVariantFulfillment =
   | { type: "none" }
-  | { type: "physical"; backorder: BackorderPolicy }
-  | { type: "digital" };
+  | { type: "digital" }
+  | { type: "physical"; allow_backorder: boolean };
 
 export interface ClientProductVariant {
   id: string;
   product_id: string;
+  key: string;
   sku: OptionalText;
   barcode: OptionalText;
   position: number;
-  fields: CollectionRecordField[];
   fulfillment: ClientVariantFulfillment;
   in_stock: boolean;
   status: ProductVariantStatus;
   price: ClientPrice | null;
 }
 
-export interface ClientBookingService {
-  id: string;
-  space_id: string;
-  key: string;
-  slugs: Record<string, string>;
-  fields: CollectionRecordField[];
-  records: RecordAssignment[];
-  status: BookingServiceStatus;
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
-  length: Duration;
-  slot_interval: Duration;
-  booking_window: BookingWindow;
-  self_changes: BookingSelfChanges;
-  conditions: RecordCondition[];
-  collection_id: string | null;
-  tax_category_id: string;
-  document_item: DocumentItem;
-}
+export type ClientBookingService = Omit<BookingService, "access">;
 
-export type ClientBookingOffering = BookingOffering & { price: ClientPrice | null };
+export type ClientBookingOffering = Omit<BookingOffering, "holds"> & {
+  price: ClientPrice | null;
+  price_unit: BookingPriceUnit | null;
+};
 
 export interface ClientBookingResource {
   id: string;
   key: string;
-  slugs: Record<string, string>;
+  type: BookingResourceType["type"];
   status: BookingResourceStatus;
-  fields: CollectionRecordField[];
-  records: RecordAssignment[];
-  timezone: string;
-  capacity: number;
-  hours: BookingResourceHours;
+  capacity: BookingResourceCapacity;
+  schedule: Omit<BookingResourceSchedule, "time_off" | "daily_limits">;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface BookingSlotPick {
-  booking_service_id: string;
-  from: Duration;
-  booking_offering_id?: string | null;
-  resource: { type: "any" } | { type: "resource"; booking_resource_id: string };
-  supplements: BookingSlotPick[];
-}
-
 export interface BookingSlotSelection {
+  guests?: number;
   booking_offering_id?: string | null;
-  supplements?: BookingSlotPick[];
-  capacity_units?: number;
+  picks?: BookingPick[];
 }
 
-export interface AvailabilityService {
-  booking_service_id: string;
-  booking_offering_id: string;
+export interface BookingPlanResource {
+  rule_id: string;
   booking_resource_id: string;
-  service_key: string;
+  units: number;
+  intervals: TimeRange[];
+}
+
+export interface BookingPlanSupplement {
+  rule_id: string;
+  booking_offering_id: string;
+  booking_service_id: string;
+  tax_category_id: string;
+  document_item: DocumentItem;
+  interval: TimeRange;
+  resources: BookingPlanResource[];
+}
+
+export interface BookingPlan {
+  booking_offering_id: string;
+  booking_service_id: string;
+  location_id: string;
+  timezone: string;
+  interval: TimeRange;
+  visit_end: EpochMilliseconds;
+  resources: BookingPlanResource[];
+  supplements: BookingPlanSupplement[];
+  spots: number;
+}
+
+export interface AvailabilityResource {
+  rule_id: string;
+  booking_resource_id: string;
   resource_key: string;
-  from: Duration;
-  interval: { from: EpochMilliseconds; to: EpochMilliseconds };
-  unit_amount: number;
-  supplements: AvailabilityService[];
+  units: number;
+  intervals: TimeRange[];
+}
+
+export interface AvailabilitySupplement {
+  rule_id: string;
+  booking_offering_id: string;
+  booking_service_id: string;
+  service_key: string;
+  interval: TimeRange;
+  resources: AvailabilityResource[];
+  amount: number | null;
 }
 
 export interface AvailabilitySlot {
-  services?: AvailabilityService[];
-  service_subtotal?: Money;
   from: EpochMilliseconds;
   to: EpochMilliseconds;
   spots: number;
+  interval: TimeRange;
+  resources: AvailabilityResource[];
+  supplements: AvailabilitySupplement[];
+  picks: BookingPick[];
+  service_subtotal?: Money;
 }
 
 export interface DaySlots {
@@ -384,7 +423,6 @@ export interface BookingResourceAvailability {
   location_id: string;
   booking_resource_id: string;
   resource_key: string;
-  resource_fields: CollectionRecordField[];
   timezone: string;
   days: DaySlots[];
 }
@@ -422,22 +460,6 @@ export interface DigitalDownload {
   mime_type: string;
 }
 
-export interface FindProductsParams {
-  space_id: string;
-  ids?: string[];
-  query?: string;
-  record_query?: DirectRecordQuery[];
-  filters?: FieldQuery[];
-  variant_filters?: FieldQuery[];
-  status?: ProductStatus["type"];
-  sort_field?: "key" | "created_at" | "updated_at" | "status";
-  sort_direction?: SortDirection;
-  created_at_from?: EpochMilliseconds;
-  created_at_to?: EpochMilliseconds;
-  limit?: number;
-  cursor?: string | null;
-}
-
 export interface GetProductParams {
   space_id: string;
   id: string;
@@ -452,22 +474,18 @@ export interface CreateProductParams {
   space_id: string;
   id: string;
   key: string;
-  slugs: Record<string, string>;
-  fields: CollectionRecordField[];
-  records: RecordAssignment[];
-  collection_id?: string | null;
   status?: ProductEditableStatus;
 }
 
 export interface ImportProductVariant {
   id: string;
+  key: string;
   sku: OptionalText;
-  fields: CollectionRecordField[];
+  barcode: OptionalText;
   fulfillment: ProductFulfillment;
   tax_category_id: string;
   document_item: DocumentItem;
   position: number;
-  barcode: OptionalText;
   status?: ProductVariantEditableStatus;
 }
 
@@ -493,11 +511,7 @@ export interface ImportProductItem {
 
 export interface ImportProductRow {
   id: string;
-  key?: string;
-  slugs?: Record<string, string>;
-  fields?: CollectionRecordField[];
-  records?: RecordAssignment[];
-  collection_id?: string | null;
+  key: string;
   status?: ProductEditableStatus;
   variants?: ImportProductVariant[];
   prices?: ImportProductItem[];
@@ -532,10 +546,6 @@ export interface UpdateProductParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
-  slugs?: Record<string, string>;
-  fields?: CollectionRecordField[];
-  records?: RecordAssignment[];
-  collection_id?: string | null;
   status?: ProductEditableStatus;
 }
 
@@ -549,13 +559,13 @@ export interface CreateProductVariantParams {
   space_id: string;
   id: string;
   product_id: string;
+  key: string;
   sku: OptionalText;
-  fields: CollectionRecordField[];
+  barcode: OptionalText;
   fulfillment: ProductFulfillment;
   tax_category_id: string;
   document_item: DocumentItem;
   position: number;
-  barcode: OptionalText;
   status?: ProductVariantEditableStatus;
 }
 
@@ -563,13 +573,13 @@ export interface UpdateProductVariantParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
+  key: string;
   sku: OptionalText;
-  fields: CollectionRecordField[];
+  barcode: OptionalText;
   fulfillment: ProductFulfillment;
   tax_category_id: string;
   document_item: DocumentItem;
   position: number;
-  barcode: OptionalText;
   status: ProductVariantEditableStatus;
 }
 
@@ -615,20 +625,6 @@ export interface DeleteProductVariantParams {
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface FindBookingServicesParams {
-  space_id: string;
-  ids?: string[];
-  query?: string;
-  status?: BookingServiceStatus["type"];
-  record_query?: DirectRecordQuery[];
-  sort_field?: "key" | "status" | "created_at" | "updated_at";
-  sort_direction?: SortDirection;
-  created_at_from?: EpochMilliseconds;
-  created_at_to?: EpochMilliseconds;
-  limit?: number;
-  cursor?: string | null;
-}
-
 export interface GetBookingServiceParams {
   space_id: string;
   id: string;
@@ -643,16 +639,10 @@ export interface CreateBookingServiceParams {
   space_id: string;
   id: string;
   key: string;
-  slugs: Record<string, string>;
-  fields: CollectionRecordField[];
-  records: RecordAssignment[];
   status?: BookingServiceEditableStatus;
   length: Duration;
   slot_interval: Duration;
   booking_window: BookingWindow;
-  self_changes: BookingSelfChanges;
-  conditions?: RecordCondition[];
-  collection_id?: string | null;
   tax_category_id: string;
   document_item: DocumentItem;
 }
@@ -662,16 +652,10 @@ export interface UpdateBookingServiceParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
-  slugs?: Record<string, string>;
-  fields?: CollectionRecordField[];
-  records?: RecordAssignment[];
   status?: BookingServiceEditableStatus;
   length?: Duration;
   slot_interval?: Duration;
   booking_window?: BookingWindow;
-  self_changes?: BookingSelfChanges;
-  conditions?: RecordCondition[];
-  collection_id?: string | null;
   tax_category_id?: string;
   document_item?: DocumentItem;
 }
@@ -680,20 +664,6 @@ export interface DeleteBookingServiceParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-}
-
-export interface FindBookingResourcesParams {
-  space_id: string;
-  ids?: string[];
-  query?: string;
-  status?: BookingResourceStatus["type"];
-  record_query?: DirectRecordQuery[];
-  sort_field?: "key" | "status" | "created_at" | "updated_at";
-  sort_direction?: SortDirection;
-  created_at_from?: EpochMilliseconds;
-  created_at_to?: EpochMilliseconds;
-  limit?: number;
-  cursor?: string | null;
 }
 
 export interface GetBookingResourceParams {
@@ -706,20 +676,22 @@ export interface GetBookingResourceByKeyParams {
   key: string;
 }
 
+export interface BookingResourceScheduleInput {
+  timezone: string;
+  weekly_availability: Partial<Record<Weekday, BookingResourceWindow[]>>;
+  date_overrides: Record<CalendarDate, BookingResourceDateOverride[]>;
+  time_off: BookingResourceTimeOff[];
+  daily_limits: BookingResourceDailyLimitInput[];
+}
+
 export interface CreateBookingResourceParams {
   space_id: string;
   id: string;
-  type: BookingResourceType;
-  hours?: BookingResourceHours;
   key: string;
-  slugs: Record<string, string>;
-  fields: CollectionRecordField[];
-  records: RecordAssignment[];
-  timezone: string;
-  capacity: number;
-  hard_capacity?: boolean;
+  type: BookingResourceType;
   status?: BookingResourceEditableStatus;
-  daily_limits?: BookingResourceDailyLimitInput[];
+  capacity: BookingResourceCapacity;
+  schedule: BookingResourceScheduleInput;
 }
 
 export interface UpdateBookingResourceParams {
@@ -727,16 +699,9 @@ export interface UpdateBookingResourceParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
-  slugs?: Record<string, string>;
-  fields?: CollectionRecordField[];
-  records?: RecordAssignment[];
-  timezone?: string;
-  capacity?: number;
-  hard_capacity?: boolean;
   status?: BookingResourceEditableStatus;
-  hours?: BookingResourceHours;
-  daily_limits?: BookingResourceDailyLimitInput[];
-  time_off?: BookingResourceTimeOff[];
+  capacity?: BookingResourceCapacity;
+  schedule?: BookingResourceScheduleInput;
 }
 
 export interface DeleteBookingResourceParams {
@@ -749,7 +714,8 @@ export interface UpdateBookingResourceLocationHoursParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  hours: BookingResourceHours;
+  weekly_availability: Partial<Record<Weekday, BookingResourceWindow[]>>;
+  date_overrides: Record<CalendarDate, BookingResourceDateOverride[]>;
   daily_limits?: BookingResourceDailyLimitInput[];
 }
 
@@ -759,55 +725,50 @@ export interface FindParentBookingResourcesParams {
   cursor?: string | null;
 }
 
+export type OwnBookingResourceScheduleInput = Omit<BookingResourceScheduleInput, "daily_limits">;
+
 export interface CreateOwnBookingResourceParams {
   id: string;
-  slugs?: Record<string, string>;
-  fields?: CollectionRecordField[];
-  records?: RecordAssignment[];
-  timezone: string;
-  hours?: BookingResourceHours;
-  time_off?: BookingResourceTimeOff[];
+  schedule: OwnBookingResourceScheduleInput;
 }
 
 export interface UpdateOwnBookingResourceParams {
   expected_updated_at: EpochMilliseconds;
-  slugs?: Record<string, string>;
-  fields?: CollectionRecordField[];
-  records?: RecordAssignment[];
-  timezone?: string;
-  hours?: BookingResourceHours;
-  time_off?: BookingResourceTimeOff[];
+  schedule: OwnBookingResourceScheduleInput;
 }
 
 export interface CreateBookingOfferingParams {
   space_id: string;
   id: string;
+  key: string;
   booking_service_id: string;
-  resources: BookingOfferingResources;
-  times: BookingOfferingTime[];
-  locations: BookingOfferingLocations;
-  hours: BookingOfferingHours;
-  resource_demand?: BookingResourceDemand;
-  supplements?: BookingOfferingSupplement[];
-  status: BookingOfferingEditableStatus;
+  locations?: BookingOfferingLocations;
+  hours?: BookingOfferingHours;
+  rules: BookingOfferingRule[];
+  holds?: BookingOfferingHolds;
+  status?: BookingOfferingEditableStatus;
 }
 
 export interface UpdateBookingOfferingParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  resources?: BookingOfferingResources;
-  times?: BookingOfferingTime[];
+  key?: string;
   locations?: BookingOfferingLocations;
   hours?: BookingOfferingHours;
-  resource_demand?: BookingResourceDemand;
-  supplements?: BookingOfferingSupplement[];
+  rules?: BookingOfferingRule[];
+  holds?: BookingOfferingHolds;
   status?: BookingOfferingEditableStatus;
 }
 
 export interface GetBookingOfferingParams {
   space_id: string;
   id: string;
+}
+
+export interface GetBookingOfferingByKeyParams {
+  space_id: string;
+  key: string;
 }
 
 export interface DeleteBookingOfferingParams {
@@ -868,23 +829,8 @@ export interface FindAllBookingServicesParams {
   cursor?: string | null;
 }
 
-export interface FindFieldTargetBookingServicesParams {
-  space_id: string;
-  field_target_id: string;
-  limit?: number;
-  cursor?: string | null;
-}
-
 export interface FindAllBookingResourcesParams {
   space_id: string;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface FindRecordBookingResourcesParams {
-  space_id: string;
-  record_id: string;
-  parent_key: string;
   limit?: number;
   cursor?: string | null;
 }
@@ -904,7 +850,9 @@ export type GetAvailabilityParams = {
   | { moving_order_id?: never; moving_order_line_id?: never }
 );
 
-export type GetClientProductParams = CatalogContext & ({ id: string } | { slug: string });
+export type GetClientProductParams = CatalogContext & {
+  id: string;
+};
 
 export type GetClientProductByKeyParams = CatalogContext & {
   key: string;
@@ -937,7 +885,9 @@ export type FindClientBookingServicesByIdsParams = CatalogReadOptions & {
   ids: string[];
 };
 
-export type GetClientBookingServiceParams = CatalogContext & ({ id: string } | { slug: string });
+export type GetClientBookingServiceParams = CatalogContext & {
+  id: string;
+};
 
 export type GetClientBookingServiceByKeyParams = CatalogContext & {
   key: string;

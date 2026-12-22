@@ -62,7 +62,12 @@ async function signedInNetwork(context, respond) {
 }
 
 test("a parent signed in at the Network space makes a child, invites a caregiver and manages delegates at the Network space's delegate routes", async (context) => {
-  const records = [];
+  const records = [{
+    id: ids.submission,
+    collection_id: ids.form,
+    key: "child-file",
+    fields: [{ id: ids.line, key: "person", type: { type: "identity", identity_id: childId } }],
+  }];
   const { client, calls } = await signedInNetwork(context, (call) => {
     if (call.path === `${networkBase}/identities`) return { identity: userRecord(childId), delegate: delegateRow() };
     if (call.method === "GET") return { items: [{ identity: null, delegate: delegateRow() }], cursor: null };
@@ -178,7 +183,7 @@ test("a client acting for a child gets the child back from a contact choice and 
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
   const client = createArky({ apiUrl, sessionStorage: signedInStorage(), ...idFactories });
-  await client.space.delegates.createIdentity({ space_id: ids.space, id: childId, addresses: [] });
+  await client.space.delegates.createIdentity({ space_id: ids.space, id: childId });
   client.setActAs(childId);
   const read = await client.me.unsubscribe({ space_id: ids.space, channel });
   assert.equal(read.id, childId);

@@ -122,9 +122,9 @@ test("client setup exposes each option's own saved-card wording and preserves a 
     key: "space",
     sign_in: [],
     payment_options: [
-      { id: ids.paymentOption, key: "cards", fields: [], type: "stripe", saved_card_terms: { bs: terms } },
-      { id: ids.otherPaymentOption, key: "local-cards", fields: [], type: "monri", saved_card_terms: { en: "The space's separate Monri wording." } },
-      { id: "4c7a2e95-1d38-4b60-8f9e-0a5d3c7b2e14", key: "cash", fields: [], type: "cash_on_delivery", saved_card_terms: null },
+      { id: ids.paymentOption, key: "cards", type: "stripe", saved_card_terms: { bs: terms } },
+      { id: ids.otherPaymentOption, key: "local-cards", type: "monri", saved_card_terms: { en: "The space's separate Monri wording." } },
+      { id: "4c7a2e95-1d38-4b60-8f9e-0a5d3c7b2e14", key: "cash", type: "cash_on_delivery", saved_card_terms: null },
     ],
   };
   const calls = recordFetch(context, () => setup);

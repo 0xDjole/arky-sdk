@@ -53,7 +53,7 @@ test("stateless client sends zero routing headers and does not expose getLocale 
     assert.equal(removed in api, false, removed);
   }
   await api.commerce.catalog.find({ space_id: ids.space, index: "storefront", limit: 1 });
-  await api.content.record.find({ space_id: ids.space, collection_id: ids.form, index: "records", limit: 1 });
+  await api.content.collectionRecord.find({ space_id: ids.space, collection_id: ids.form, index: "records", limit: 1 });
   for (const call of calls) {
     assert.equal(call.headers.get("x-arky-locale"), null);
     assert.equal(call.headers.get("x-arky-market"), null);
@@ -83,8 +83,7 @@ test("the initialized client preserves getLocale and getMarket and uses per-call
     space_id: ids.space,
     collection_id: ids.form,
     key: "home",
-    fields: [{ id: ids.line, key: "title", type: { type: "localized_text", value: { en: "Home", it: "Casa" } } }],
-    schema: [],
+    fields: [{ id: ids.line, schema_field_id: ids.otherLine, key: "title", type: { type: "localized_text", value: { en: "Home", it: "Casa" } }, unique_reference: false }],
     status: { type: "active" },
     created_at: 1,
     updated_at: 1,
@@ -95,7 +94,7 @@ test("the initialized client preserves getLocale and getMarket and uses per-call
   assert.equal("withContext" in store.arky, false);
   assert.equal(store.getLocale(), "it");
   assert.equal(store.getMarket(), "bih");
-  const loaded = await store.content.load({ record: { id: ids.form } }, { locale: "en" });
+  const loaded = await store.content.load({ id: ids.form }, { locale: "en" });
   assert.equal(loaded.text("title"), "Home");
   assert.equal(calls[0].headers.get("x-arky-locale"), null);
   assert.equal(store.getLocale(), "it");

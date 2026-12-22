@@ -34,8 +34,8 @@ test("a space's Twilio login carries no sender, and its SMS number and SMS name 
   assert.equal(calls.length, 5);
 });
 
-test("a test space connects its Twilio and ElevenLabs twins keylessly, a space its own ElevenLabs with key and region, and sets ElevenLabs up again with its version", async (context) => {
-  const login = { id: loginId, space_id: spaceId, type: { type: "simulated_eleven_labs", region: "global", setup: { type: "waiting" } }, status: "active", created_at: 1, updated_at: 2 };
+test("a test space connects its simulated Twilio and ElevenLabs keylessly, a space its own ElevenLabs with key and region, and sets ElevenLabs up again with its version", async (context) => {
+  const login = { id: loginId, space_id: spaceId, type: { type: "simulated_eleven_labs", setup: { type: "waiting" } }, status: "active", created_at: 1, updated_at: 2 };
   const calls = recordFetch(context, () => login);
   const api = admin().space.provider;
   await api.connectSimulatedTwilio({ space_id: spaceId, id: loginId });
@@ -49,13 +49,13 @@ test("a test space connects its Twilio and ElevenLabs twins keylessly, a space i
     ["POST", `${base}/simulated-elevenlabs`, { id: loginId }],
     ["POST", `${base}/${loginId}/elevenlabs-setup`, { expected_updated_at: 2 }],
   ]);
-  await assert.rejects(async () => api.connectSimulatedTwilio({ space_id: spaceId, id: "twin" }), TypeError);
+  await assert.rejects(async () => api.connectSimulatedTwilio({ space_id: spaceId, id: "simulated" }), TypeError);
   await assert.rejects(async () => api.connectElevenLabs({ space_id: spaceId, id: "own", api_key: "k", region: "eu" }), TypeError);
-  await assert.rejects(async () => api.connectSimulatedElevenLabs({ space_id: spaceId, id: "twin" }), TypeError);
+  await assert.rejects(async () => api.connectSimulatedElevenLabs({ space_id: spaceId, id: "simulated" }), TypeError);
   assert.equal(calls.length, 4);
 });
 
-test("members who save support flows list the space's own logins and its parent's by id, type and status", async (context) => {
+test("members who save inbox flows list the space's own logins and its parent's by id, type and status", async (context) => {
   const own = { id: loginId, type: "eleven_labs", status: "active" };
   const parent = [
     { id: ids.picked, type: "eleven_labs", status: "disabled" },
@@ -98,27 +98,27 @@ test("a phone line is made on a provider, set up again and deleted with its vers
   assert.equal(calls.length, 6);
 });
 
-test("a phone line a desk or a access still names is refused with the holder the Server names", async (context) => {
-  const refusal = errorResponse(409, "REFERENCE.STILL_REFERENCED", "Phone line is used by desk", {
-    validation_errors: [{ field: "holder_type", error: "desk" }, { field: "holder_id", error: ids.form }],
+test("a phone line an inbox or an access still names is refused with the holder the Server names", async (context) => {
+  const refusal = errorResponse(409, "REFERENCE.STILL_REFERENCED", "Phone line is used by inbox", {
+    validation_errors: [{ field: "holder_type", error: "inbox" }, { field: "holder_id", error: ids.form }],
   });
   const calls = recordFetch(context, () => refusal);
   await assert.rejects(admin().space.phoneNumber.delete({ space_id: spaceId, id: lineId, expected_updated_at: 3 }), (error) => {
     assert.equal(error.statusCode, 409);
     assert.equal(error.code, "REFERENCE.STILL_REFERENCED");
-    assert.deepEqual(error.validationErrors, [{ field: "holder_type", error: "desk" }, { field: "holder_id", error: ids.form }]);
+    assert.deepEqual(error.validationErrors, [{ field: "holder_type", error: "inbox" }, { field: "holder_id", error: ids.form }]);
     return true;
   });
   assert.equal(calls.length, 1);
 });
 
-test("a space connects its own Anthropic key, and a test space the Anthropic twin with no key", async (context) => {
+test("a space connects its own Anthropic key, and a test space the simulated Anthropic with no key", async (context) => {
   const own = { id: loginId, space_id: spaceId, type: { type: "anthropic" }, status: "active", created_at: 1, updated_at: 2 };
-  const twin = { ...own, type: { type: "simulated_anthropic" } };
-  const calls = recordFetch(context, (call) => call.path.endsWith("/simulated-anthropic") ? twin : own);
+  const simulated = { ...own, type: { type: "simulated_anthropic" } };
+  const calls = recordFetch(context, (call) => call.path.endsWith("/simulated-anthropic") ? simulated : own);
   const api = admin().space.provider;
   assert.deepEqual(await api.connectAnthropic({ space_id: spaceId, id: loginId, api_key: "sk-ant-own" }), own);
-  assert.deepEqual(await api.connectSimulatedAnthropic({ space_id: spaceId, id: loginId }), twin);
+  assert.deepEqual(await api.connectSimulatedAnthropic({ space_id: spaceId, id: loginId }), simulated);
   assert.deepEqual(await api.replaceAnthropicKey({ space_id: spaceId, id: loginId, expected_updated_at: 2, api_key: "sk-ant-next" }), own);
   const base = `/v1/spaces/${spaceId}/space-providers`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
@@ -127,17 +127,17 @@ test("a space connects its own Anthropic key, and a test space the Anthropic twi
     ["POST", `${base}/anthropic/${loginId}/replace-api-key`, { expected_updated_at: 2, api_key: "sk-ant-next" }],
   ]);
   await assert.rejects(async () => api.connectAnthropic({ space_id: spaceId, id: "own", api_key: "k" }), TypeError);
-  await assert.rejects(async () => api.connectSimulatedAnthropic({ space_id: spaceId, id: "twin" }), TypeError);
+  await assert.rejects(async () => api.connectSimulatedAnthropic({ space_id: spaceId, id: "simulated" }), TypeError);
   assert.equal(calls.length, 3);
 });
 
-test("a space connects its own DeepSeek key, and a test space the DeepSeek twin with no key", async (context) => {
+test("a space connects its own DeepSeek key, and a test space the simulated DeepSeek with no key", async (context) => {
   const own = { id: loginId, space_id: spaceId, type: { type: "deepseek" }, status: "active", created_at: 1, updated_at: 2 };
-  const twin = { ...own, type: { type: "simulated_deepseek" } };
-  const calls = recordFetch(context, (call) => call.path.endsWith("/simulated-deepseek") ? twin : own);
+  const simulated = { ...own, type: { type: "simulated_deepseek" } };
+  const calls = recordFetch(context, (call) => call.path.endsWith("/simulated-deepseek") ? simulated : own);
   const api = admin().space.provider;
   assert.deepEqual(await api.connectDeepSeek({ space_id: spaceId, id: loginId, api_key: "sk-example-own" }), own);
-  assert.deepEqual(await api.connectSimulatedDeepSeek({ space_id: spaceId, id: loginId }), twin);
+  assert.deepEqual(await api.connectSimulatedDeepSeek({ space_id: spaceId, id: loginId }), simulated);
   assert.deepEqual(await api.replaceDeepSeekKey({ space_id: spaceId, id: loginId, expected_updated_at: 2, api_key: "sk-example-next" }), own);
   const base = `/v1/spaces/${spaceId}/space-providers`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
@@ -146,28 +146,28 @@ test("a space connects its own DeepSeek key, and a test space the DeepSeek twin 
     ["POST", `${base}/deepseek/${loginId}/replace-api-key`, { expected_updated_at: 2, api_key: "sk-example-next" }],
   ]);
   await assert.rejects(async () => api.connectDeepSeek({ space_id: spaceId, id: "own", api_key: "k" }), TypeError);
-  await assert.rejects(async () => api.connectSimulatedDeepSeek({ space_id: spaceId, id: "twin" }), TypeError);
+  await assert.rejects(async () => api.connectSimulatedDeepSeek({ space_id: spaceId, id: "simulated" }), TypeError);
   assert.equal(calls.length, 3);
 });
 
-test("a space connects its own Viber sender with its keys, and a test space the Viber twin with no key", async (context) => {
+test("a space connects its own Viber sender with its keys, and a test space the simulated Viber with no key", async (context) => {
   const own = { id: loginId, space_id: spaceId, type: { type: "viber", sender: "Klinika" }, status: "active", created_at: 1, updated_at: 2 };
-  const twin = { ...own, type: { type: "simulated_viber" } };
-  const calls = recordFetch(context, (call) => call.path.endsWith("/simulated-viber") ? twin : own);
+  const simulated = { ...own, type: { type: "simulated_viber" } };
+  const calls = recordFetch(context, (call) => call.path.endsWith("/simulated-viber") ? simulated : own);
   const api = admin().space.provider;
   assert.deepEqual(await api.connectViber({ space_id: spaceId, id: loginId, sender: "Klinika", api_key: "viber-key", webhook_secret: "viber-secret" }), own);
-  assert.deepEqual(await api.connectSimulatedViber({ space_id: spaceId, id: loginId }), twin);
+  assert.deepEqual(await api.connectSimulatedViber({ space_id: spaceId, id: loginId }), simulated);
   const base = `/v1/spaces/${spaceId}/space-providers`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `${base}/viber`, { id: loginId, sender: "Klinika", api_key: "viber-key", webhook_secret: "viber-secret" }],
     ["POST", `${base}/simulated-viber`, { id: loginId }],
   ]);
   await assert.rejects(async () => api.connectViber({ space_id: spaceId, id: "own", sender: "Klinika", api_key: "k", webhook_secret: "s" }), TypeError);
-  await assert.rejects(async () => api.connectSimulatedViber({ space_id: spaceId, id: "twin" }), TypeError);
+  await assert.rejects(async () => api.connectSimulatedViber({ space_id: spaceId, id: "simulated" }), TypeError);
   assert.equal(calls.length, 2);
 });
 
-test("a test space's own Viber, a second active Viber login and a live space's Viber twin are refused with the Server's codes", async (context) => {
+test("a test space's own Viber, a second active Viber login and a live space's simulated Viber are refused with the Server's codes", async (context) => {
   const refusals = [
     errorResponse(409, "SPACE_PROVIDER.TEST_SPACE_NEEDS_SIMULATED_VIBER", "A test space's Viber messages go only through SimulatedViber"),
     errorResponse(409, "SPACE_PROVIDER.PHONE_CHANNEL_TAKEN", "The space already holds an active login for this phone channel; disable it first"),

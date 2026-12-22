@@ -6,6 +6,14 @@ export type ExperimentStatus =
   | { type: "paused"; started_at: EpochMilliseconds; paused_at: EpochMilliseconds }
   | { type: "completed"; started_at: EpochMilliseconds; completed_at: EpochMilliseconds };
 
+export interface ExperimentVariant {
+  id: string;
+  space_id: string;
+  experiment_id: string;
+  key: string;
+  allocation_bps: number;
+}
+
 export interface Experiment {
   id: string;
   space_id: string;
@@ -14,7 +22,7 @@ export interface Experiment {
   goal_action_key: string;
   goal_previously_tracked: boolean;
   attribution_window: Duration;
-  variants: Record<string, number>;
+  variants: ExperimentVariant[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -114,13 +122,20 @@ export interface RecordExperimentExposureParams {
   variant_key: string;
 }
 
+export type ExperimentEligibility =
+  | { type: "eligible" }
+  | { type: "excluded_by_merge"; excluded_at: EpochMilliseconds }
+  | { type: "displaced_by_merge"; excluded_at: EpochMilliseconds };
+
+export type ExperimentActionState = { type: "seen" } | { type: "converted"; action_id: string };
+
 export interface ExperimentAction {
   id: string;
   space_id: string;
   experiment_id: string;
   experiment_variant_id: string;
   identity_id: string;
-  exposed_at: EpochMilliseconds;
-  state: { type: "seen" } | { type: "converted"; action_id: string };
-  eligibility: { type: "eligible" } | { type: "excluded_by_merge" | "displaced_by_merge"; excluded_at: EpochMilliseconds };
+  eligibility: ExperimentEligibility;
+  state: ExperimentActionState;
+  created_at: EpochMilliseconds;
 }

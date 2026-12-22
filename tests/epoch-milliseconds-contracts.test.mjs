@@ -72,7 +72,6 @@ function userSession(instant) {
         channels: [],
         pin: { type: "none" },
         addresses: [],
-        records: [],
         created_at: instant,
         updated_at: instant,
       },
@@ -194,6 +193,6 @@ test("request duration uses monotonic milliseconds independently of wall-clock m
   });
   const client = createArky({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   let duration;
-  await client.space.update({ id: spaceId, expected_updated_at: knownInstant, name: "Time contract" }, { onSuccess(result) { duration = result.duration_ms; } });
+  await client.space.update({ id: spaceId, expected_updated_at: knownInstant, key: "time-contract" }, { onSuccess(result) { duration = result.duration_ms; } });
   assert.equal(duration, 7.25);
 });

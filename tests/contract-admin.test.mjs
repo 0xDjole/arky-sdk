@@ -27,19 +27,17 @@ const arkySurface = {
   auth: ["changePin", "ensureSession", "enterPin", "enterSessionPin", "getSession", "logout", "openAnonymous", "refresh", "requestCode", "verify"],
   "auth.channel": ["remove", "requestCode", "verify"],
   "auth.push": ["register", "stop"],
-  broadcast: ["create", "delete", "fields", "find", "get", "preview", "schedule", "send", "test", "unschedule", "unsubscribe", "update"],
   carrier: ["onSignedInChanged"],
   "carrier.credentials": ["getTokens", "refresh"],
-  "commerce.accessOffering": ["create", "createPlan", "delete", "find", "findPlans", "get", "getByKey", "getPlan", "pauseMigration", "previewMigration", "resumeMigration", "startMigration", "stopMigration", "update", "updatePlan"],
+  "commerce.accessOffering": ["create", "createPlan", "delete", "deletePlan", "find", "findPlans", "get", "getByKey", "getPlan", "pauseMigration", "previewMigration", "resumeMigration", "startMigration", "stopMigration", "update", "updatePlan"],
   "commerce.accessOffering.catalog": ["find", "get", "getByKey"],
-  "commerce.bookingOffering": ["create", "delete", "find", "findByResource", "findByService", "get", "update"],
-  "commerce.bookingResource": ["create", "delete", "find", "findByRecord", "findParent", "get", "getByKey", "update", "updateLocationHours"],
-  "commerce.bookingService": ["create", "delete", "find", "findByFieldTarget", "get", "getAvailability", "getByKey", "update"],
-  "commerce.cart": ["acceptLink", "addBooking", "addProduct", "addSubscription", "checkout", "checkoutOnAccount", "clear", "create", "find", "findOffers", "forget", "get", "getCurrent", "getOrder", "issueChallenge", "joinFreeSubscription", "pendingCheckout", "precheck", "previewLink", "proveCode", "quote", "quoteFutureDeliveries", "quotePurchase", "recordSignInMerge", "recoverCheckout", "removeItem", "reorder", "retainCheckout", "review", "selectShippingMethod", "setFutureDeliveries", "update"],
+  "commerce.bookingOffering": ["create", "delete", "find", "findByResource", "findByService", "get", "getByKey", "update"],
+  "commerce.bookingResource": ["create", "delete", "find", "findParent", "get", "getByKey", "update", "updateLocationHours"],
+  "commerce.bookingService": ["create", "delete", "find", "get", "getAvailability", "getByKey", "update"],
+  "commerce.cart": ["acceptLink", "addLine", "checkout", "checkoutOnAccount", "clear", "create", "find", "findOffers", "forget", "get", "getCurrent", "getOrder", "issueChallenge", "joinFreeSubscription", "pendingCheckout", "precheck", "previewLink", "proveCode", "quote", "quoteFutureDeliveries", "quotePurchase", "recordSignInMerge", "recoverCheckout", "removeLine", "reorder", "retainCheckout", "review", "selectShippingMethod", "setFutureDeliveries", "update"],
   "commerce.cart.offer": ["create", "quote", "send", "withdraw"],
   "commerce.catalog": ["find", "findBookingOfferingsByIds", "findBookingResourcesByIds", "findBookingServiceOfferings", "findBookingServicesByIds", "findProductVariants", "findProductVariantsByIds", "findProductsByIds", "getAccess", "getBookingOffering", "getBookingResource", "getBookingService", "getBookingServiceAvailability", "getBookingServiceByKey", "getProduct", "getProductByKey", "getProductVariant", "getProductVariantById"],
-  "commerce.fulfillment": ["create", "execute", "find", "get", "markDelivered", "updateTracking"],
-  "commerce.fulfillmentJob": ["execute", "find", "findItems", "get", "getPickupCash", "getUnitSlots", "recordPickupCash"],
+  "commerce.fulfillment": ["execute", "find", "findItems", "get", "getPickupCash", "getUnitSlots", "markDelivered", "recordPickupCash", "updateTracking"],
   "commerce.inventoryItem": ["create", "delete", "find", "get", "getByKey", "update"],
   "commerce.inventoryLevel": ["create", "find", "findStock", "get", "makeAvailable", "move", "receiveMove", "remove", "setAside"],
   "commerce.inventoryMovement": ["find", "get", "record"],
@@ -48,10 +46,11 @@ const arkySurface = {
   "commerce.minimumProgress": ["get"],
   "commerce.order": ["answerBookingByLink", "answerBookingItem", "cancel", "cancelBookingItem", "cancelBookingSeries", "cancelProductItem", "correctDeliveryAddress", "disputeIdentity", "downloadAsset", "find", "findBookingItems", "findBookingReminders", "findFinancialSummaries", "findFulfillments", "findOrdersPayments", "findPayments", "findProducts", "fromLink", "get", "getFinancialSummary", "getPayment", "rescheduleBookingItem", "rescheduleBookingSeries", "resendReceipt", "resizeBookingItem", "resumePayment", "retainedToken", "revokeAccess", "stepBookingItem", "takeOffBookingSupplement", "update", "updateBookingItem"],
   "commerce.order.fiscalReceipt": ["copy", "correct", "deliver", "find", "get", "issue", "settle"],
-  "commerce.order.invoice": ["attachOutside", "createOutsideCreditNote", "deleteOutsideCreditNote", "detachOutside", "find", "findUnissued", "get", "issue", "reissue"],
   "commerce.order.credit": ["create", "find", "get", "void"],
-  "commerce.payment": ["allocateRefund", "cancel", "cancelRefund", "createRefund", "dismissIncoming", "find", "findIncoming", "get", "record", "recordMadeRefund", "recordRefundReceipt", "resolveCharge", "resolveHold", "resolveRefund", "retryIncoming", "void"],
+  "commerce.orderInvoice": ["attachOutside", "createOutsideCreditNote", "deleteOutsideCreditNote", "detachOutside", "find", "findUnissued", "get", "issue", "reissue"],
+  "commerce.payment": ["cancel", "dismissIncoming", "find", "findIncoming", "get", "record", "resolveCharge", "resolveHold", "retryIncoming", "void"],
   "commerce.paymentMethod": ["cancelSetup", "completeSetup", "find", "get", "requestSetup", "revoke", "startSetup"],
+  "commerce.paymentRefund": ["allocate", "cancel", "create", "recordMade", "recordReceipt", "resolve"],
   "commerce.price": ["batch", "copy", "create", "delete", "find", "get", "update"],
   "commerce.product": ["create", "delete", "find", "get", "getByKey", "import", "update"],
   "commerce.productVariant": ["create", "delete", "find", "findFiles", "get", "getByBarcode", "getFile", "update"],
@@ -63,33 +62,34 @@ const arkySurface = {
   companies: ["create", "delete", "find", "findAssignableAccess", "findLocations", "findMemberships", "get", "getAccess", "reviewTaxRegistration", "setPurchasing", "setTax", "submitTaxRegistration", "update", "updateForMember"],
   "companies.identityAccess": ["create", "delete", "find", "get", "resendInvite", "update"],
   "companies.location": ["create", "createForMember", "delete", "find", "get", "reviewTaxRegistration", "setPurchasing", "setTax", "submitTaxRegistration", "update", "updateForMember"],
-  "content": ["load", "loadRecords", "resolveFields"],
+  content: ["load", "loadLinked", "loadRecords", "resolveFields"],
   "content.collection": ["create", "delete", "find", "findRecords", "get", "getByKey", "getCleanup", "update"],
-  "content.record": ["create", "delete", "fileLink", "find", "get", "getByKey", "import", "print", "update"],
+  "content.collectionRecord": ["create", "delete", "fileLink", "find", "findLinked", "get", "getByKey", "import", "print", "update"],
   defaultAccessGrant: ["create", "delete", "find", "get", "update"],
   experiments: ["complete", "create", "delete", "find", "get", "getResults", "pause", "recordExposure", "resume", "start", "update", "use", "useMany"],
   identities: ["addChannel", "block", "create", "erase", "export", "find", "findRecords", "findSessions", "get", "getFile", "import", "merge", "previewImport", "removeChannel", "revokeAllSessions", "revokeSession", "startRecovery", "unblock", "update", "verifyRecovery"],
-  "identities.suppression": ["blockEmail", "blockPhone", "find", "get", "recordResubscribe", "recordUnsubscribe", "releasePhone", "unblockEmail"],
+  "identities.messageSuppression": ["blockEmail", "blockPhone", "find", "get", "recordResubscribe", "recordUnsubscribe", "releasePhone", "unblockEmail"],
   index: ["available", "create", "delete", "find", "get"],
   layout: ["create", "delete", "find", "get", "getByKey", "update"],
   "layout.element": ["find", "save"],
   live: ["subscribe"],
-  me: ["delete", "export", "findBookings", "findMemberships", "findRecords", "findSpaces", "getFile", "getMe", "getSpaces", "resubscribe", "setAlertPhone", "unsubscribe", "updateProfile"],
+  me: ["delete", "export", "findBookings", "findMemberships", "findSpaces", "getFile", "getMe", "getSpaces", "resubscribe", "setAlertPhone", "unsubscribe", "updateProfile"],
   "me.bookingResource": ["create", "findBookings", "get", "update"],
   "me.cartConfirmations": ["accept", "decline", "find"],
   "me.session": ["find", "revoke"],
   "me.token": ["create", "delete", "find", "revoke"],
   media: ["create", "delete", "find", "findVoices", "get", "replaceContent", "speak", "update"],
+  messageBroadcast: ["create", "delete", "fields", "find", "get", "preview", "schedule", "send", "test", "unschedule", "unsubscribe", "update"],
   newsletter: ["join", "requestCode"],
   "notification.emailAddress": ["create", "delete", "find", "findParentDomains", "get", "getReadiness"],
   "notification.incomingMail": ["find", "retry"],
   "notification.messageRule": ["create", "delete", "find", "findStarters", "get", "preview", "sendBookingReminder", "test", "update"],
-  "notification.outgoingMessage": ["find", "get"],
+  "notification.message": ["find", "get"],
   pageViews: ["send"],
   parentAccess: ["find"],
   platform: ["findCurrencies", "findIdentities", "findSpaces", "findWebhookEvents"],
   "platform.identity": ["block", "getStatus", "unblock"],
-  "space": ["archive", "children", "create", "findChildren", "findChildrenByIds", "get", "getChildByKey", "getVerificationActivity", "listing", "requestDeletion", "resolve", "resume", "setup", "suspend", "update"],
+  space: ["archive", "children", "create", "findChildren", "findChildrenByIds", "get", "getChildByKey", "getVerificationActivity", "listing", "requestDeletion", "resolve", "resume", "setup", "suspend", "update"],
   "space.auditLog": ["find"],
   "space.counts": ["getReport", "getStatuses"],
   "space.country": ["find", "get"],
@@ -122,7 +122,7 @@ const arkySurface = {
   "space.writtenText": ["create"],
   "space.zone": ["create", "delete", "find", "get", "getByKey", "update"],
   "support.call": ["blockedCleanup", "find", "get", "getRecordingLink", "retryCleanup", "startWebrtc"],
-  "support.conversation": ["addParticipant", "assign", "changeChatVisibility", "confirmProposal", "createInvite", "declineProposal", "find", "findClient", "findClientMessages", "findInvites", "findMessages", "get", "getMessage", "getMessageMediaLink", "handBack", "markRead", "markUnread", "redeemInvite", "removeParticipant", "reopen", "reply", "resolve", "revokeInvite", "selectReplyEmail", "sendIdentityPhoneMessage", "sendMessage", "sendSms", "snooze", "start", "startChat", "startEmail", "streamMessage", "updateDetails"],
+  "support.inboxConversation": ["addParticipant", "assign", "changeChatVisibility", "confirmProposal", "createInvite", "declineProposal", "find", "findClient", "findClientMessages", "findInvites", "findMessages", "get", "getMessage", "getMessageMediaLink", "handBack", "markRead", "markUnread", "redeemInvite", "removeParticipant", "reopen", "reply", "resolve", "revokeInvite", "selectReplyEmail", "sendIdentityPhoneMessage", "sendMessage", "sendSms", "snooze", "start", "startChat", "startEmail", "streamMessage", "updateDetails"],
   "support.inbox": ["create", "delete", "find", "get", "update"],
   "support.incomingPhone": ["find", "retry"],
 };
@@ -174,7 +174,7 @@ test("the unified createArky client exposes the exact unified surface", () => {
 
 test("deleted features, split index managers, and discovery list methods are absent from createArky", () => {
   const client = arky();
-  for (const removed of ["setSpaceId", "getSpaceId", "social", "automations", "mailbox", "mailboxes", "campaign", "campaigns", "leadResearch", "cms", "crm", "user", "eshop", "network", "space", "storefront", "delegates", "auditLog"]) {
+  for (const removed of ["setSpaceId", "getSpaceId", "social", "automations", "mailbox", "mailboxes", "campaign", "campaigns", "leadResearch", "cms", "crm", "user", "eshop", "network", "tenant", "storefront", "delegates", "auditLog", "broadcast"]) {
     assert.equal(removed in client, false, removed);
   }
   for (const removed of [
@@ -182,29 +182,33 @@ test("deleted features, split index managers, and discovery list methods are abs
     "package", "packageItem", "packageItemPrice", "packageAccess", "packageOffering", "packageMember",
     "subscriptionPlan", "subscriptionOffering",
     "productIndex", "catalogIndex", "orderIndex", "paymentIndex", "cartIndex",
+    "fulfillmentJob", "shipment",
   ]) {
     assert.equal(removed in client.commerce, false, removed);
   }
   for (const removed of ["buildHook", "paymentTerms", "taxRule", "shippingRate", "marketZone", "storefrontClient", "index", "listIndex", "lists"]) {
     assert.equal(removed in client.space, false, removed);
   }
-  for (const removed of ["stop", "emailSender", "emailProvider", "outgoingEmail"]) assert.equal(removed in client.notification, false, removed);
+  for (const removed of ["stop", "emailSender", "emailProvider", "outgoingEmail", "outgoingMessage"]) assert.equal(removed in client.notification, false, removed);
   assert.equal("emails" in client.space, false);
   assert.equal("entryAccess" in client.content, false);
   assert.equal("query" in client, false);
   assert.equal("query" in client.me, false);
   assert.equal("query" in client.content.collection, false);
-  assert.equal("query" in client.content.record, false);
+  assert.equal("query" in client.content.collectionRecord, false);
+  assert.equal("record" in client.content, false);
   assert.equal("query" in client.commerce.product, false);
   assert.equal("query" in client.commerce.order, false);
   assert.equal("query" in client.access, false);
   assert.equal("query" in client.commerce.catalog, false);
-  assert.equal("submitFeedback" in client.support.conversation, false);
-  for (const removed of ["channel", "ai", "desk", "assistant", "agent"]) assert.equal(removed in client.support, false, removed);
+  assert.equal("submitFeedback" in client.support.inboxConversation, false);
+  for (const removed of ["channel", "ai", "desk", "assistant", "agent", "conversation"]) assert.equal(removed in client.support, false, removed);
   assert.equal("agentIdentityAccess" in client, false);
   assert.equal("category" in client.content, false);
   for (const removed of ["subscription", "open", "networkCategory", "networkAccess"]) assert.equal(removed in client.space, false, removed);
   assert.equal("digitalAsset" in client.commerce, false);
+  assert.equal("invoice" in client.commerce.order, false);
+  assert.equal("suppression" in client.identities, false);
   assert.equal("requestEmailProof" in client.auth, false);
   for (const removed of ["networkProviderEvent", "resendEvent", "stripeBillingEvent", "spacePlanCharge", "admin", "identityIndex", "spaceIndex"]) {
     assert.equal(removed in client.platform, false, removed);
@@ -217,9 +221,9 @@ test("broadcasts are created under the app-picked id, scheduled, sent and tested
   const broadcastId = "6e2b9d41-3c58-4a07-9f1e-2d7c5b0a8e63";
   const testId = "1a5c8e27-4b39-4d60-a2f7-9e3d0c6b5a18";
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? { deleted: true } : { id: broadcastId });
-  const api = arky().broadcast;
+  const api = arky().messageBroadcast;
   const audience = { type: "subscribers", include: [{ type: "access_offering", offering_id: "accessOffering" }], exclude: [], conditions: [] };
-  const offeringAudience = { type: "subscribers", include: [{ type: "access", access_id: "access" }], exclude: [{ type: "access_offering", offering_id: "accessOffering" }], conditions: [{ type: "ordered_within", days: 30 }] };
+  const offeringAudience = { type: "subscribers", include: [{ type: "access", access_id: "access" }], exclude: [{ type: "access_offering", offering_id: "accessOffering" }], conditions: [{ type: "ordered_within", within: 30, timezone: "Europe/Sarajevo" }] };
   const content = { en: { subject: "Spring", preheader: null, html: "<p>Spring</p>", text: "Spring" } };
   const emailType = { type: "email", email: { sender_provider_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", from_name: "Shop", reply_to_provider_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", default_language: "en", content }, audience };
   const otherType = { ...emailType, email: { ...emailType.email, from_name: "Shop team" }, audience: offeringAudience };
@@ -367,7 +371,7 @@ test("platform currencies, events, identity blocks, access byKey, and caller spa
     if (call.path === "/v1/platform/currencies") return ["eur"];
     if (call.path === "/v1/platform/events") return [];
     if (call.path === "/v1/identities/me/spaces") return [ids.space];
-    if (call.path.includes("/access/by-key/")) return { id: ids.access, key: "owner-indexes", fields: [], conditions: [], rules: [] };
+    if (call.path.includes("/access/by-key/")) return { id: ids.access, space_id: ids.space, key: "owner-indexes", conditions: [], rules: [], created_at: 1, updated_at: 1 };
     if (call.path.endsWith("/identity-access/me")) return null;
     return { identity_id: identityId, status: { type: "active" }, updated_at: 1 };
   });

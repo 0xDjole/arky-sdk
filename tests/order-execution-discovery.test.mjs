@@ -1,252 +1,235 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createArky } from "../dist/index.js";
-import { FulfillmentSelectionError, selectFulfillmentMoveUnits, selectFulfillmentUnits } from "../dist/utils.js";
-import { recordFetch } from "./helpers/arky-fixtures.mjs";
+import {
+  FulfillmentSelectionError,
+  fulfillmentExecution,
+  fulfillmentLineQuantity,
+  fulfillmentLineUnits,
+  fulfillmentTrackings,
+  isFulfillmentOnHold,
+  isFulfillmentScheduled,
+  isFulfillmentUnfinished,
+  selectFulfillmentSplitUnits,
+} from "../dist/utils.js";
+import { apiUrl, factoryId, ids, recordFetch } from "./helpers/arky-fixtures.mjs";
 
-const SPACE_ID = "4e6a0c8d-2f19-4b37-a5e8-1d7c9b3f0a62";
-const actor = { type: "session", identity_id: "0e7d3b59-8a14-4c62-b9f0-3d6a2c8e1f47", session_id: "3f8a2c61-7d94-4b05-9e1a-6c2d8b4f0e73" };
+const space_id = ids.space;
+const now = 1_700_000_000_000;
 const address = { name: null, company: null, street1: "1 Main Street", street2: null, city: "Sarajevo", state: null, postal_code: "71000", country: "BA", phone: null, email: null };
-const replacement = { predecessor_inventory_unit_id: "old-unit", predecessor_fulfillment_job_line_id: "delivered-line", predecessor_fulfillment_unit_index: 0, overlap_authorized: false };
+const execution = { executed_at: now, timing: { type: "on_time" } };
+const tracking = { carrier: "X Express", number: "XE1042", url: { type: "text", text: "https://example.test/XE1042" } };
+
+const orderProduct = (overrides = {}) => ({
+  id: factoryId(1),
+  space_id,
+  fulfillment_id: factoryId(10),
+  position: 0,
+  type: {
+    type: "order_product",
+    order_line_id: ids.line,
+    order_unit_spans: [{ first_unit: 10, quantity: 10 }],
+    cancelled_units: [{ first_unit: 6, quantity: 1 }],
+    moved_units: [{ first_unit: 2, quantity: 2 }],
+    ...overrides,
+  },
+  selected_units: [],
+  lot_reference: { type: "none" },
+  created_at: now,
+  updated_at: now,
+});
+
+const rentalIssue = (overrides = {}) => ({
+  id: factoryId(2),
+  space_id,
+  fulfillment_id: factoryId(10),
+  position: 1,
+  type: {
+    type: "rental_issue",
+    rental_id: factoryId(20),
+    grant_version_id: factoryId(21),
+    quantity: 2,
+    cancelled_units: [],
+    moved_units: [],
+    ...overrides,
+  },
+  selected_units: [],
+  lot_reference: { type: "none" },
+  created_at: now,
+  updated_at: now,
+});
+
+const rentalReplacement = () => ({
+  id: factoryId(3),
+  space_id,
+  fulfillment_id: factoryId(10),
+  position: 0,
+  type: { type: "rental_replacement", rental_id: factoryId(20), grant_version_id: factoryId(21) },
+  selected_units: [],
+  lot_reference: { type: "none" },
+  created_at: now,
+  updated_at: now,
+});
+
+const fulfillment = (overrides = {}) => ({
+  id: factoryId(10),
+  space_id,
+  type: { type: "order_delivery", order_id: ids.order, order_delivery_id: factoryId(30), timing: { type: "asap" } },
+  method: { type: "manual_delivery", destination: address, location_id: factoryId(40), trackings: [] },
+  holds: [],
+  status: { type: "open" },
+  lines: [orderProduct()],
+  order_number: "1042",
+  contact: { email: null, first_name: "Amra", last_name: null, phone: null, buyer: { type: "identity", identity_id: ids.user } },
+  place_of_sale: { type: "none" },
+  created_at: now,
+  updated_at: now,
+  ...overrides,
+});
 
 test("order execution queries keep empty continuations, the order filter and exact read routes", async (context) => {
   const cursor = "next:/+==";
-  const replies = [
-    { items: [], cursor },
-    { items: [], cursor: null },
-    { id: "fulfillment/id", type: { type: "delivery", trackings: [], status: { type: "preparing" } } },
-    { items: [], cursor },
-    { id: "work/id", type: { type: "order_delivery", order_id: "accepted", order_delivery_id: "group" } },
-    [{ fulfillment_job_line_id: "line", order_number: "1042", product_key: "stock-item", product_blocks: [], variant_sku: null, image: null, quantity: 2, source: { type: "order_product", order_line_id: "product", order_unit_spans: [] } }],
-  ];
+  const work = fulfillment();
+  const items = [{
+    fulfillment_line_id: factoryId(1), order_number: "1042", product_id: ids.product, product_key: "stock-item",
+    variant_id: ids.variant, variant_key: "default", variant_sku: null, document_item: { type: "none" }, quantity: 7,
+  }];
+  const replies = [{ items: [], cursor }, { items: [], cursor: null }, work, items];
   const calls = recordFetch(context, () => replies.shift());
-  const arky = createArky({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  const api = arky.commerce;
-  const scope = { order_ids: ["accepted", "settled"], limit: 20 };
-  assert.deepEqual(await api.fulfillment.find({ space_id: SPACE_ID, index: "fulfillments", ...scope }), { items: [], cursor });
+  const arky = createArky({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const api = arky.commerce.fulfillment;
+  const scope = { order_ids: [ids.order, ids.otherOrder], limit: 20 };
+  assert.deepEqual(await api.find({ space_id, index: "fulfillments", ...scope }), { items: [], cursor });
   assert.equal(calls.length, 1);
-  assert.deepEqual(await api.fulfillment.find({ space_id: SPACE_ID, index: "fulfillments", ...scope, cursor }), { items: [], cursor: null });
-  assert.deepEqual((await api.fulfillment.get({ space_id: SPACE_ID, fulfillment_id: "fulfillment/id" })).type.trackings, []);
-  assert.deepEqual(await api.fulfillmentJob.find({ space_id: SPACE_ID, index: "fulfillment-jobs", ...scope }), { items: [], cursor });
-  assert.equal((await api.fulfillmentJob.get({ space_id: SPACE_ID, fulfillment_job_id: "work/id" })).type.order_id, "accepted");
-  const items = await api.fulfillmentJob.findItems({ space_id: SPACE_ID, fulfillment_job_id: "work/id" });
-  assert.equal(Array.isArray(items), true);
-  assert.equal(items[0].product_key, "stock-item");
-  assert.equal(items[0].order_number, "1042");
+  assert.deepEqual(await api.find({ space_id, index: "fulfillments", ...scope, cursor }), { items: [], cursor: null });
+  assert.deepEqual(await api.get({ space_id, fulfillment_id: "fulfillment/id" }), work);
+  assert.deepEqual(await api.findItems({ space_id, fulfillment_id: "fulfillment/id" }), items);
   assert.deepEqual(calls[0].body, { index: "fulfillments", ...scope });
   assert.deepEqual(calls[1].body, { index: "fulfillments", ...scope, cursor });
-  assert.deepEqual(calls[3].body, { index: "fulfillment-jobs", ...scope });
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [
-    ["POST", `/v1/spaces/${SPACE_ID}/fulfillments/query`],
-    ["POST", `/v1/spaces/${SPACE_ID}/fulfillments/query`],
-    ["GET", `/v1/spaces/${SPACE_ID}/fulfillments/fulfillment%2Fid`],
-    ["POST", `/v1/spaces/${SPACE_ID}/fulfillment-jobs/query`],
-    ["GET", `/v1/spaces/${SPACE_ID}/fulfillment-jobs/work%2Fid`],
-    ["GET", `/v1/spaces/${SPACE_ID}/fulfillment-jobs/work%2Fid/items`],
+    ["POST", `/v1/spaces/${space_id}/fulfillments/query`],
+    ["POST", `/v1/spaces/${space_id}/fulfillments/query`],
+    ["GET", `/v1/spaces/${space_id}/fulfillments/fulfillment%2Fid`],
+    ["GET", `/v1/spaces/${space_id}/fulfillments/fulfillment%2Fid/items`],
   ]);
-  assert.ok([2, 4, 5].every((index) => calls[index].url.search === ""));
-  await assert.rejects(async () => api.fulfillment.find({ space_id: "selected/space", index: "fulfillments", ...scope }), TypeError);
-  await assert.rejects(async () => api.fulfillmentJob.get({ fulfillment_job_id: "work/id" }), TypeError);
-  assert.equal(calls.length, 6);
+  assert.ok([2, 3].every((index) => calls[index].url.search === ""));
+  await assert.rejects(async () => api.find({ space_id: "selected/space", index: "fulfillments", ...scope }), TypeError);
+  await assert.rejects(async () => api.get({ fulfillment_id: "fulfillment/id" }), TypeError);
+  assert.equal(calls.length, 4);
+  assert.equal("fulfillmentJob" in arky.commerce, false);
 });
 
-function productLine() {
-  return {
-    id: "line",
-    fulfilled_quantity: 2,
-    inventory_requirements: [],
-    source: { type: "order_product", order_line_id: "product", order_unit_spans: [{ first_unit: 10, quantity: 10 }] },
-    moved_units: [{ first_unit: 2, quantity: 2 }],
-    cancelled_units: [{ first_unit: 6, quantity: 1 }],
-  };
-}
+test("a line holds the units that were neither moved to another fulfillment nor cancelled", () => {
+  const line = orderProduct();
+  const before = structuredClone(line);
+  assert.deepEqual(fulfillmentLineUnits(line), [{ first_unit: 0, quantity: 2 }, { first_unit: 4, quantity: 2 }, { first_unit: 7, quantity: 3 }]);
+  assert.equal(fulfillmentLineQuantity(line), 7);
+  assert.deepEqual(line, before);
+  assert.deepEqual(fulfillmentLineUnits(rentalIssue()), [{ first_unit: 0, quantity: 2 }]);
+  assert.deepEqual(fulfillmentLineUnits(rentalIssue({ moved_units: [{ first_unit: 0, quantity: 1 }] })), [{ first_unit: 1, quantity: 1 }]);
+  assert.deepEqual(fulfillmentLineUnits(rentalReplacement()), [{ first_unit: 0, quantity: 1 }]);
+  assert.equal(fulfillmentLineQuantity(orderProduct({ cancelled_units: [{ first_unit: 0, quantity: 10 }], moved_units: [] })), 0);
+});
 
-function rentalLine(overrides = {}) {
-  return {
-    id: "rental-line",
-    fulfilled_quantity: 0,
-    inventory_requirements: [],
-    source: { type: "rental_issue", rental_id: "rental", terms_id: "terms", quantity: 2 },
-    moved_units: [],
-    cancelled_units: [],
-    ...overrides,
-  };
-}
-
-function job(method = "delivery") {
-  return {
-    id: "work",
-    space_id: "space",
-    type: { type: "order_delivery", order_id: "order", order_delivery_id: "group", timing: { type: "asap" }, lines: [productLine()] },
-    method: method === "pickup"
-      ? { type: "pickup", location_id: "location" }
-      : { type: "delivery", destination: address, location_id: "location", source: { type: "otherwise" } },
-    holds: [],
-    contact: { email: null, name: null, phone: null, buyer: { type: "identity", identity_id: "user" } },
-    status: "open",
-    created_at: 1,
-    updated_at: 1,
-  };
-}
-
-function rentalJob(line = rentalLine()) {
-  return { ...job(), type: { type: "rental_replacement", replacement, line } };
-}
-
-function selection(first_unit, quantity, line = "line") {
-  return { fulfillment_job_line_id: line, unit_spans: [{ first_unit, quantity }], selected_units: [], lot_reference: null };
-}
-
-function handedOver(method = "delivery", lines = [selection(0, 2)]) {
-  const execution = { executed_at: 1, actor, timing: { type: "on_time" } };
-  return {
-    id: "fulfillment",
-    space_id: "space",
-    fulfillment_job_id: "work",
-    actor,
-    lines,
-    type: method === "pickup" ? { type: "pickup", status: { type: "collected", execution } } : { type: "delivery", trackings: [], status: { type: "dispatched", execution } },
-    created_at: 1,
-    updated_at: 1,
-  };
-}
-
-function preparing(method, lines) {
-  return { ...handedOver(method, lines), id: "prepared", type: method === "pickup" ? { type: "pickup", status: { type: "preparing" } } : { type: "delivery", trackings: [], status: { type: "preparing" } } };
-}
-
-for (const method of ["delivery", "pickup"]) {
-  test(`${method} selection leaves out handed-over and prepared units until a preparation is cancelled`, () => {
-    const work = job(method);
-    const completed = handedOver(method);
-    const prepared = preparing(method, [selection(4, 1)]);
-    const before = structuredClone({ work, completed, prepared });
-    assert.deepEqual(selectFulfillmentUnits(work, "line", 3, [completed, prepared]), {
-      fulfillment_job_line_id: "line",
-      unit_spans: [{ first_unit: 5, quantity: 1 }, { first_unit: 7, quantity: 2 }],
-      selected_units: [],
-      lot_reference: null,
-    });
-    assert.deepEqual({ work, completed, prepared }, before);
-    assert.throws(() => selectFulfillmentUnits(work, "line", 1, [completed, prepared, prepared]), /overlapping/);
-    assert.throws(() => selectFulfillmentUnits(work, "line", 5, [completed, prepared]), /exceeds/);
-    if (method === "pickup") prepared.type.status = { type: "ready", ready_at: 1_700_000_000_000 };
-    assert.equal(selectFulfillmentUnits(work, "line", 1, [completed, prepared]).unit_spans[0].first_unit, 5);
-    prepared.lines = [selection(0, 1)];
-    assert.throws(() => selectFulfillmentUnits(work, "line", 1, [completed, prepared]), /overlapping/);
-    prepared.lines = [selection(2, 1)];
-    assert.throws(() => selectFulfillmentUnits(work, "line", 1, [completed, prepared]), /remaining assignment/);
-    prepared.type.status = { type: "cancelled", cancelled_at: 1_700_000_000_001 };
-    assert.equal(selectFulfillmentUnits(work, "line", 1, [completed, prepared]).unit_spans[0].first_unit, 4);
-    prepared.type.status = { type: "invalid" };
-    assert.throws(() => selectFulfillmentUnits(work, "line", 1, [completed, prepared]), /unexpected status/);
+test("line units handle sparse and large assignments without expanding them", () => {
+  const sparse = orderProduct({
+    order_unit_spans: [{ first_unit: 5, quantity: 2 }, { first_unit: 11, quantity: 1 }],
+    moved_units: [{ first_unit: 0, quantity: 1 }],
+    cancelled_units: [{ first_unit: 2, quantity: 1 }],
   });
-
-  test(`${method} selection handles sparse and large assignments without expanding units`, () => {
-    const work = job(method);
-    const history = [handedOver(method)];
-    const before = structuredClone({ work, history });
-    assert.deepEqual(selectFulfillmentUnits(work, "line", 4, history), {
-      fulfillment_job_line_id: "line",
-      unit_spans: [{ first_unit: 4, quantity: 2 }, { first_unit: 7, quantity: 2 }],
-      selected_units: [],
-      lot_reference: null,
-    });
-    assert.deepEqual({ work, history }, before);
-    const [line] = work.type.lines;
-    Object.assign(line, {
-      fulfilled_quantity: 0,
-      source: { ...line.source, order_unit_spans: [{ first_unit: 5, quantity: 2 }, { first_unit: 11, quantity: 1 }] },
-      moved_units: [{ first_unit: 0, quantity: 1 }],
-      cancelled_units: [{ first_unit: 2, quantity: 1 }],
-    });
-    assert.deepEqual(selectFulfillmentUnits(work, "line", 1, []), selection(1, 1));
-    line.cancelled_units = [{ first_unit: 11, quantity: 1 }];
-    assert.throws(() => selectFulfillmentUnits(work, "line", 1, []), /Work positions exceed/);
-    line.cancelled_units = [{ first_unit: 0, quantity: 1 }];
-    assert.throws(() => selectFulfillmentUnits(work, "line", 1, []), /disagree/);
-    Object.assign(line, {
-      fulfilled_quantity: 0,
-      moved_units: [],
-      cancelled_units: [],
-      source: { ...line.source, order_unit_spans: [{ first_unit: 0, quantity: 2_000_000_000 }] },
-    });
-    assert.deepEqual(selectFulfillmentUnits(work, "line", 1_000_000_000, []), selection(0, 1_000_000_000));
+  assert.deepEqual(fulfillmentLineUnits(sparse), [{ first_unit: 1, quantity: 1 }]);
+  const large = fulfillment({
+    lines: [orderProduct({ order_unit_spans: [{ first_unit: 0, quantity: 2_000_000_000 }], moved_units: [], cancelled_units: [] })],
   });
-
-  test(`${method} selection covers product and rental lines, and a product line belongs to an order delivery`, () => {
-    const work = job(method);
-    work.type.lines.push(rentalLine());
-    const before = structuredClone(work);
-    assert.deepEqual(selectFulfillmentUnits(work, "line", 1, [handedOver(method)]), selection(4, 1));
-    assert.deepEqual(selectFulfillmentUnits(work, "rental-line", 2, [handedOver(method)]), selection(0, 2, "rental-line"));
-    assert.deepEqual(work, before);
-    assert.throws(() => selectFulfillmentUnits(rentalJob(productLine()), "line", 1, [handedOver(method)]), /belongs to an order delivery/);
-    const rentalOnly = rentalJob();
-    assert.deepEqual(selectFulfillmentUnits(rentalOnly, "rental-line", 1, []), selection(0, 1, "rental-line"));
-    assert.throws(() => selectFulfillmentUnits(rentalOnly, "rental-line", 3, []), /exceeds/);
-    rentalOnly.type.line.fulfilled_quantity = 1;
-    const issued = handedOver(method, [selection(0, 1, "rental-line")]);
-    assert.deepEqual(selectFulfillmentUnits(rentalOnly, "rental-line", 1, [issued]), selection(1, 1, "rental-line"));
-    assert.throws(() => selectFulfillmentUnits(rentalOnly, "rental-line", 1, []), /Load or refresh fulfillment history/);
-    assert.deepEqual(selectFulfillmentUnits(rentalJob(rentalLine({ moved_units: [{ first_unit: 0, quantity: 1 }] })), "rental-line", 1, []), selection(1, 1, "rental-line"));
-    assert.throws(() => selectFulfillmentUnits(rentalJob(rentalLine({ cancelled_units: [{ first_unit: 2, quantity: 1 }] })), "rental-line", 1, []), /Work positions exceed/);
+  assert.deepEqual(selectFulfillmentSplitUnits(large, factoryId(1), 1_000_000_000), {
+    fulfillment_line_id: factoryId(1),
+    unit_spans: [{ first_unit: 0, quantity: 1_000_000_000 }],
   });
-}
+});
 
-test("selection refuses incomplete or foreign history, invalid quantities and jobs that aren't open", () => {
-  const work = job();
-  assert.throws(() => selectFulfillmentUnits(work, "line", 1, []), /Load or refresh fulfillment history/);
-  assert.throws(() => selectFulfillmentUnits(work, "line", 6, [handedOver()]), /exceeds/);
-  assert.throws(() => selectFulfillmentUnits(work, "line", 1, [handedOver(), handedOver()]), /overlapping/);
-  assert.throws(() => selectFulfillmentUnits(work, "line", 1, [{ ...handedOver(), space_id: "foreign" }]), /another space/);
-  assert.throws(() => selectFulfillmentUnits(work, "line", 1, [{ ...handedOver(), fulfillment_job_id: "foreign" }]), /Load or refresh fulfillment history/);
-  assert.throws(() => selectFulfillmentUnits(work, "unknown-line", 1, [handedOver()]), FulfillmentSelectionError);
-  assert.throws(() => selectFulfillmentUnits(work, "line", 1, [handedOver("delivery", [{ ...selection(0, 2), unit_spans: [] }])]), /nonempty/);
-  for (const quantity of [0, -1, 1.5, Infinity, NaN, 4_294_967_296]) {
-    assert.throws(() => selectFulfillmentUnits(work, "line", quantity, [handedOver()]), FulfillmentSelectionError);
+test("line units refuse invalid, uncoalesced, overlapping and over-fragmented ranges", () => {
+  const line = (overrides) => orderProduct({ moved_units: [], cancelled_units: [], ...overrides });
+  for (const order_unit_spans of [
+    [{ first_unit: 4_294_967_295, quantity: 1 }],
+    [{ first_unit: 10, quantity: 2 }, { first_unit: 12, quantity: 8 }],
+    [{ first_unit: 12, quantity: 8 }, { first_unit: 10, quantity: 1 }],
+    [{ first_unit: -1, quantity: 1 }],
+    [{ first_unit: 0, quantity: 0 }],
+    [{ first_unit: 0.5, quantity: 1 }],
+  ]) {
+    assert.throws(() => fulfillmentLineUnits(line({ order_unit_spans })), /coalesced/);
   }
-  for (const status of ["completed", "cancelled"]) {
-    assert.throws(() => selectFulfillmentUnits({ ...work, status }, "line", 1, [handedOver()]), /finished job/);
-  }
-  assert.deepEqual(selectFulfillmentUnits({ ...work, status: "in_progress" }, "line", 1, [handedOver()]), selection(4, 1));
-  for (const status of ["scheduled", "on_hold"]) {
-    const waiting = { ...work, status, holds: [{ id: "hold", reason: { type: "awaiting_payment" }, created_at: 1 }] };
-    assert.deepEqual(selectFulfillmentUnits(waiting, "line", 1, [handedOver()]), selection(4, 1));
+  const many = Array.from({ length: 1001 }, (_, index) => ({ first_unit: index * 2, quantity: 1 }));
+  assert.throws(() => fulfillmentLineUnits(line({ order_unit_spans: many })), /supported bound/);
+  assert.throws(() => fulfillmentLineUnits(line({ moved_units: [{ first_unit: 0, quantity: 1 }], cancelled_units: [{ first_unit: 0, quantity: 1 }] })), /disagree/);
+  assert.throws(() => fulfillmentLineUnits(line({ cancelled_units: [{ first_unit: 10, quantity: 1 }] })), /disagree/);
+  assert.throws(() => fulfillmentLineUnits(rentalIssue({ cancelled_units: [{ first_unit: 2, quantity: 1 }] })), /disagree/);
+});
+
+test("splitting picks the first remaining units of a line and leaves the fulfillment as it was", () => {
+  const work = fulfillment({ lines: [orderProduct(), rentalIssue()] });
+  const before = structuredClone(work);
+  assert.deepEqual(selectFulfillmentSplitUnits(work, factoryId(1), 5), {
+    fulfillment_line_id: factoryId(1),
+    unit_spans: [{ first_unit: 0, quantity: 2 }, { first_unit: 4, quantity: 2 }, { first_unit: 7, quantity: 1 }],
+  });
+  assert.deepEqual(selectFulfillmentSplitUnits(work, factoryId(2), 2), {
+    fulfillment_line_id: factoryId(2),
+    unit_spans: [{ first_unit: 0, quantity: 2 }],
+  });
+  assert.deepEqual(work, before);
+  assert.throws(() => selectFulfillmentSplitUnits(work, factoryId(1), 8), /exceeds/);
+  assert.throws(() => selectFulfillmentSplitUnits(work, factoryId(2), 3), /exceeds/);
+  assert.throws(() => selectFulfillmentSplitUnits(work, factoryId(9), 1), FulfillmentSelectionError);
+  for (const quantity of [0, -1, 1.5, Infinity, NaN]) {
+    assert.throws(() => selectFulfillmentSplitUnits(work, factoryId(1), quantity), FulfillmentSelectionError);
   }
 });
 
-test("job mapping refuses invalid, non-canonical and over-fragmented ranges", () => {
-  const work = job();
-  const [line] = work.type.lines;
-  line.source.order_unit_spans = [{ first_unit: 4_294_967_295, quantity: 1 }];
-  assert.throws(() => selectFulfillmentUnits(work, "line", 1, []), /invalid/);
-  line.source.order_unit_spans = [{ first_unit: 10, quantity: 2 }, { first_unit: 12, quantity: 8 }];
-  assert.throws(() => selectFulfillmentUnits(work, "line", 1, []), /coalesced/);
-  line.source.order_unit_spans.reverse();
-  assert.throws(() => selectFulfillmentUnits(work, "line", 1, []), /coalesced/);
-  Object.assign(line, {
-    fulfilled_quantity: 0,
-    source: { ...line.source, order_unit_spans: Array.from({ length: 1000 }, (_, index) => ({ first_unit: index * 4, quantity: 3 })) },
-    moved_units: Array.from({ length: 999 }, (_, index) => ({ first_unit: index * 3 + 2, quantity: 2 })),
-    cancelled_units: [],
+test("only a fulfillment that is still in the building can be split, and a replacement never", () => {
+  for (const status of [{ type: "open" }, { type: "preparing" }, { type: "ready", ready_at: now }]) {
+    const work = fulfillment({ status });
+    assert.equal(isFulfillmentUnfinished(work), true);
+    assert.deepEqual(selectFulfillmentSplitUnits(work, factoryId(1), 1).unit_spans, [{ first_unit: 0, quantity: 1 }]);
+  }
+  for (const status of [
+    { type: "dispatched", execution },
+    { type: "delivered", execution, delivered_at: now },
+    { type: "collected", execution },
+    { type: "cancelled", cancelled_at: now },
+  ]) {
+    const work = fulfillment({ status });
+    assert.equal(isFulfillmentUnfinished(work), false);
+    assert.throws(() => selectFulfillmentSplitUnits(work, factoryId(1), 1), /no units to split/);
+  }
+  const replacement = fulfillment({
+    type: { type: "rental_replacement", predecessor_inventory_unit_id: factoryId(50), predecessor_fulfillment_line_id: factoryId(51), predecessor_unit_index: 0, overlap_authorized: false },
+    lines: [rentalReplacement()],
   });
-  assert.throws(() => selectFulfillmentUnits(work, "line", 1, []), /Mapped unit ranges exceed/);
+  assert.throws(() => selectFulfillmentSplitUnits(replacement, factoryId(3), 1), /can't be split/);
 });
 
-test("moving a job selects only units that weren't handed over and refuses finished jobs", () => {
-  const work = job();
-  const prepared = preparing("delivery", [selection(4, 1)]);
-  const before = structuredClone({ work, prepared });
-  assert.deepEqual(selectFulfillmentMoveUnits(work, "line", 3, [handedOver(), prepared]), {
-    fulfillment_job_line_id: "line",
-    unit_spans: [{ first_unit: 5, quantity: 1 }, { first_unit: 7, quantity: 2 }],
+test("execution, trackings, waiting time and holds are read from the fulfillment itself", () => {
+  assert.equal(fulfillmentExecution(fulfillment()), null);
+  assert.equal(fulfillmentExecution(fulfillment({ status: { type: "cancelled", cancelled_at: now } })), null);
+  for (const status of [{ type: "dispatched", execution }, { type: "delivered", execution, delivered_at: now }, { type: "collected", execution }]) {
+    assert.deepEqual(fulfillmentExecution(fulfillment({ status })), execution);
+  }
+  const location_id = factoryId(40);
+  assert.deepEqual(fulfillmentTrackings(fulfillment({ method: { type: "manual_delivery", destination: address, location_id, trackings: [tracking] } })), [tracking]);
+  assert.deepEqual(fulfillmentTrackings(fulfillment({ method: { type: "automatic_delivery", destination: address, location_id, trackings: [tracking] } })), [tracking]);
+  assert.deepEqual(fulfillmentTrackings(fulfillment({ method: { type: "pickup", location_id } })), []);
+
+  const later = fulfillment({
+    type: { type: "order_delivery", order_id: ids.order, order_delivery_id: factoryId(30), timing: { type: "window", from: now + 1, to: now + 10 } },
   });
-  assert.deepEqual({ work, prepared }, before);
-  for (const status of ["scheduled", "on_hold"]) {
-    assert.deepEqual(selectFulfillmentMoveUnits({ ...work, status }, "line", 1, [handedOver()]).unit_spans, [{ first_unit: 4, quantity: 1 }]);
-  }
-  for (const status of ["completed", "cancelled"]) {
-    assert.throws(() => selectFulfillmentMoveUnits({ ...work, status }, "line", 1, [handedOver()]), /finished job/);
-  }
+  assert.equal(isFulfillmentScheduled(later, now), true);
+  assert.equal(isFulfillmentScheduled(later, now + 1), false);
+  assert.equal(isFulfillmentScheduled(fulfillment(), now), false);
+  assert.equal(isFulfillmentScheduled({ ...later, status: { type: "cancelled", cancelled_at: now } }, now), false);
+
+  const holds = [{ id: factoryId(60), reason: { type: "awaiting_payment" }, created_at: now }];
+  assert.equal(isFulfillmentOnHold(fulfillment()), false);
+  assert.equal(isFulfillmentOnHold(fulfillment({ holds })), true);
+  assert.equal(isFulfillmentOnHold(fulfillment({ holds, status: { type: "cancelled", cancelled_at: now } })), false);
 });

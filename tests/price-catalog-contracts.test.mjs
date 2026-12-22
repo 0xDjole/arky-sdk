@@ -11,7 +11,10 @@ const targetMarketId = "0f4e8b26-7a13-4c95-b2e8-6f1a3d9c5e71";
 const priceId = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 const productId = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
 const variantId = "3c4d5e6f-7a8b-4c9d-0e1f-2a3b4c5d6e7f";
-const offeringId = "4d5e6f7a-8b9c-4d0e-1f2a-3b4c5d6e7f80";
+const collectionId = "4d5e6f7a-8b9c-4d0e-9f2a-3b4c5d6e7f80";
+const linkFieldId = "5e6f7a8b-9c0d-4e1f-8a3b-4c5d6e7f8091";
+const fieldId = "6f7a8b9c-0d1e-4f2a-9b4c-5d6e7f8091a2";
+const recordId = "66cdf635-85b5-44a3-ae67-e3f5678e7f15";
 
 test("admin commerce price CRUD, batch, and copy hit exact routes", async (context) => {
   const price = {
@@ -120,9 +123,10 @@ test("client commerce catalog endpoints forward query scope cleanly without head
     tier: "retail",
     type: "product",
     item: { type: "product", product_id: productId },
+    level: { type: "buy", mode: { type: "instant" } },
     currency: "usd",
     sort_position: 0,
-    price_summary: { basis: { type: "product_unit" }, min_amount: 1200, max_amount: 1500, price_count: 2 },
+    price_summaries: [{ basis: { type: "product_unit" }, min_amount: 1200, max_amount: 1500, price_count: 2 }],
   };
   const calls = recordFetch(context, (call) => {
     if (call.path.endsWith("/catalog-access")) return access;
@@ -130,10 +134,10 @@ test("client commerce catalog endpoints forward query scope cleanly without head
     return { items: [], cursor: null };
   });
 
-  const records = [{
-    record_id: "66cdf635-85b5-44a3-ae67-e3f5678e7f15",
-    filters: [{ type: "select", key: "features", option_keys: ["wifi", "parking"], match: "all" }],
-  }];
+  const records = [
+    { type: "linked_to", record_ids: [recordId], include_descendants: false },
+    { type: "select_all", collection_id: collectionId, link_field_id: linkFieldId, field_id: fieldId, option_keys: ["wifi", "parking"] },
+  ];
   const client = createArky({ apiUrl: baseUrl, ...fixedIdFactories });
   await client.commerce.catalog.getAccess({
     space_id: spaceId,
@@ -173,10 +177,9 @@ test("client commerce catalog endpoints forward query scope cleanly without head
 });
 
 test("client and store catalog.find forward params straight to POST /v1/spaces/{space_id}/catalog-items/query with zero scope injection", async (context) => {
-  const recordId = "66cdf635-85b5-44a3-ae67-e3f5678e7f15";
   const bookingServiceId = "77cdf635-85b5-44a3-ae67-e3f5678e7f16";
-  const bookingResourceId = "88cdf635-85b5-44a3-ae67-e3f5678e7f17";
   const identityId = "99cdf635-85b5-44a3-ae67-e3f5678e7f18";
+  const linkedField = { collection_id: collectionId, link_field_id: linkFieldId, field_id: fieldId };
   const item = {
     level: { type: "buy", mode: { type: "instant" } },
     id: productId,
@@ -187,13 +190,9 @@ test("client and store catalog.find forward params straight to POST /v1/spaces/{
     item: { type: "product", product_id: productId },
     currency: "usd",
     sort_position: 0,
-    price_summary: {
-      basis: { type: "product_unit" },
-      min_amount: 1200,
-      max_amount: 2500,
-      price_count: 3,
-      matching_min_amount: 1400,
-    },
+    price_summaries: [
+      { basis: { type: "product_unit" }, min_amount: 1200, max_amount: 2500, price_count: 3, matching_min_amount: 1400 },
+    ],
   };
   const calls = recordFetch(context, (call) => {
     if (call.method === "GET" && call.path === `/v1/spaces/${ids.space}/setup`) {
@@ -209,17 +208,16 @@ test("client and store catalog.find forward params straight to POST /v1/spaces/{
     include_price: true,
     buy_only: true,
     types: ["product", "booking_service"],
-    records: [{ record_id: recordId, include_descendants: true }],
-    filters: [
-      { type: "identity", key: "owner", identity_ids: [identityId] },
-      { type: "booking_service", key: "service", booking_service_ids: [bookingServiceId] },
+    records: [
+      { type: "linked_to", record_ids: [recordId], include_descendants: true },
+      { type: "reference", ...linkedField, ids: [identityId, bookingServiceId] },
     ],
-    choice_filters: [
-      { type: "select_one", key: "size", values: ["m"] },
-      { type: "booking_resource", key: "room", booking_resource_ids: [bookingResourceId] },
+    choices: [
+      { type: "select_any", ...linkedField, option_keys: ["m"] },
+      { type: "number", ...linkedField, operation: "less_than_or_equal", value: 40 },
     ],
     price: { min_amount: 1000, max_amount: 3000 },
-    price_basis: { type: "access_every", cadence: { interval: "month", interval_count: 1 } },
+    price_basis: { type: "booking_per_guest" },
     sort: "starting_price",
     direction: "asc",
     limit: 20,
@@ -229,7 +227,7 @@ test("client and store catalog.find forward params straight to POST /v1/spaces/{
     { space_id: spaceId, index: "catalog-main", ...fullBody },
     { headers: { "X-Trace-Id": "catalog-query" } },
   );
-  assert.equal(clientPage.items[0].price_summary.matching_min_amount, 1400);
+  assert.equal(clientPage.items[0].price_summaries[0].matching_min_amount, 1400);
   assert.equal(calls[0].method, "POST");
   assert.equal(calls[0].path, `/v1/spaces/${spaceId}/catalog-items/query`);
   assert.equal(calls[0].headers.get("X-Trace-Id"), "catalog-query");

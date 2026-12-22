@@ -2,10 +2,10 @@ import type { ApiConfig } from "../services/clientTypes";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
-  ActivateEmailSuppressionParams,
-  ActivatePhoneSuppressionParams,
-  GetSuppressionParams,
-  ReleaseSuppressionParams,
+  ActivateEmailMessageSuppressionParams,
+  ActivatePhoneMessageSuppressionParams,
+  GetMessageSuppressionParams,
+  ReleaseMessageSuppressionParams,
   MessageSuppression,
   MessageSuppressionFindParams,
 } from "../types/user";
@@ -13,20 +13,20 @@ import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
 import { spacePath, spaceRecordPath } from "./paths";
 
-const collection = "suppressions";
+const collection = "message-suppressions";
 
-export const createSuppressionApi = (apiConfig: ApiConfig) => {
+export const createMessageSuppressionApi = (apiConfig: ApiConfig) => {
   const activate = (
     verb: string,
-    params: ActivateEmailSuppressionParams | ActivatePhoneSuppressionParams,
+    params: ActivateEmailMessageSuppressionParams | ActivatePhoneMessageSuppressionParams,
     options?: RequestOptions,
   ) => {
-    requireId(params.id, "suppression");
+    requireId(params.id, "message suppression");
     const { space_id, ...body } = params;
     return apiConfig.httpClient.post<MessageSuppression>(spacePath(space_id, `${collection}/${verb}`), body, options);
   };
 
-  const release = (verb: string, params: ReleaseSuppressionParams, options?: RequestOptions) =>
+  const release = (verb: string, params: ReleaseMessageSuppressionParams, options?: RequestOptions) =>
     apiConfig.httpClient.post<MessageSuppression>(
       `${spaceRecordPath(params.space_id, collection, params.id)}/${verb}`,
       { note: params.note, expected_updated_at: params.expected_updated_at },
@@ -44,31 +44,31 @@ export const createSuppressionApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    get(params: GetSuppressionParams, options?: RequestOptions): Promise<MessageSuppression> {
+    get(params: GetMessageSuppressionParams, options?: RequestOptions): Promise<MessageSuppression> {
       return apiConfig.httpClient.get<MessageSuppression>(spaceRecordPath(params.space_id, collection, params.id), options);
     },
 
-    blockEmail(params: ActivateEmailSuppressionParams, options?: RequestOptions): Promise<MessageSuppression> {
+    blockEmail(params: ActivateEmailMessageSuppressionParams, options?: RequestOptions): Promise<MessageSuppression> {
       return activate("block-email", params, options);
     },
 
-    recordUnsubscribe(params: ActivateEmailSuppressionParams, options?: RequestOptions): Promise<MessageSuppression> {
+    recordUnsubscribe(params: ActivateEmailMessageSuppressionParams, options?: RequestOptions): Promise<MessageSuppression> {
       return activate("record-unsubscribe", params, options);
     },
 
-    blockPhone(params: ActivatePhoneSuppressionParams, options?: RequestOptions): Promise<MessageSuppression> {
+    blockPhone(params: ActivatePhoneMessageSuppressionParams, options?: RequestOptions): Promise<MessageSuppression> {
       return activate("block-phone", params, options);
     },
 
-    unblockEmail(params: ReleaseSuppressionParams, options?: RequestOptions): Promise<MessageSuppression> {
+    unblockEmail(params: ReleaseMessageSuppressionParams, options?: RequestOptions): Promise<MessageSuppression> {
       return release("unblock-email", params, options);
     },
 
-    recordResubscribe(params: ReleaseSuppressionParams, options?: RequestOptions): Promise<MessageSuppression> {
+    recordResubscribe(params: ReleaseMessageSuppressionParams, options?: RequestOptions): Promise<MessageSuppression> {
       return release("record-resubscribe", params, options);
     },
 
-    releasePhone(params: ReleaseSuppressionParams, options?: RequestOptions): Promise<MessageSuppression> {
+    releasePhone(params: ReleaseMessageSuppressionParams, options?: RequestOptions): Promise<MessageSuppression> {
       return release("release-phone", params, options);
     },
   };

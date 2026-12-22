@@ -6,13 +6,15 @@ import { ids, recordFetch } from "./helpers/arky-fixtures.mjs";
 
 const spaceId = "7b2d9e40-1c63-4f85-a9e7-3d0c5b8f2a16";
 const ownerId = "0f4c7a29-5e13-4d86-b2a7-6c9e1f3d5b80";
+const otherPlanId = "3b7d9f1a-5c2e-4f80-a4d6-8e0b2c4f6a81";
+const otherAccessId = "c5e7091b-3d4f-4a62-b8c0-1f3e5d7a9b2c";
 
 function admin() {
   return createArky({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
 test("a Network space's staff assign a store its plan as a subscription and query the store's subscriptions by target_space_id", async (context) => {
-  const member = { id: ids.subscription, space_id: ids.network, offering_id: ids.accessOffering, access_id: ids.plan, target: { type: "space", target_space_id: spaceId } };
+  const member = { id: ids.subscription, space_id: ids.network, offering_id: ids.accessOffering, access_id: ids.access, target: { type: "space", target_space_id: spaceId } };
   const calls = recordFetch(context, (call) => call.path.endsWith("/query") ? { items: [member], cursor: null } : member);
   const client = admin();
   const api = client.commerce.subscription;
@@ -20,18 +22,18 @@ test("a Network space's staff assign a store its plan as a subscription and quer
     space_id: ids.network,
     id: ids.subscription,
     offering_id: ids.accessOffering,
-    access_id: ids.plan,
+    plan_id: ids.plan,
+    access_id: ids.access,
     subject: { type: "identity", identity_id: ownerId },
     target: { type: "space", target_space_id: spaceId },
     access_end: { type: "never" },
-    timezone: "UTC",
   };
   assert.deepEqual(await api.assign(plan), member);
-  await api.assign({ ...plan, id: ids.member, access_id: ids.access, access_end: { type: "until", at: 1_900_000_000_000 } });
+  await api.assign({ ...plan, id: ids.member, plan_id: otherPlanId, access_id: otherAccessId, access_end: { type: "at", at: 1_900_000_000_000 } });
   assert.deepEqual(await api.find({ space_id: ids.network, index: "subscriptions", target_space_id: spaceId, status: "active" }), { items: [member], cursor: null });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `/v1/spaces/${ids.network}/subscriptions/assign`, {}, { id: ids.subscription, offering_id: ids.accessOffering, access_id: ids.plan, subject: plan.subject, target: plan.target, access_end: { type: "never" }, timezone: "UTC" }],
-    ["POST", `/v1/spaces/${ids.network}/subscriptions/assign`, {}, { id: ids.member, offering_id: ids.accessOffering, access_id: ids.access, subject: plan.subject, target: plan.target, access_end: { type: "until", at: 1_900_000_000_000 }, timezone: "UTC" }],
+    ["POST", `/v1/spaces/${ids.network}/subscriptions/assign`, {}, { id: ids.subscription, offering_id: ids.accessOffering, plan_id: ids.plan, access_id: ids.access, subject: plan.subject, target: plan.target, access_end: { type: "never" } }],
+    ["POST", `/v1/spaces/${ids.network}/subscriptions/assign`, {}, { id: ids.member, offering_id: ids.accessOffering, plan_id: otherPlanId, access_id: otherAccessId, subject: plan.subject, target: plan.target, access_end: { type: "at", at: 1_900_000_000_000 } }],
     ["POST", `/v1/spaces/${ids.network}/subscriptions/query`, {}, { index: "subscriptions", target_space_id: spaceId, status: "active" }],
   ]);
   await assert.rejects(async () => api.assign({ ...plan, id: "store-plan" }), TypeError);
@@ -79,7 +81,7 @@ test("a store without an active plan still reads its usage, every allowance none
 test("the plan read names its space and answers the store's active plan, or null without one", async (context) => {
   const plan = {
     grant_id: ids.accessGrant,
-    access_id: ids.plan,
+    access_id: ids.access,
     end: { type: "at", at: 1_900_000_000_000 },
     features: { team_seats: { type: "max", count: 10 }, space_locations: { type: "max", count: 3 }, booking_resources: { type: "unlimited" } },
   };

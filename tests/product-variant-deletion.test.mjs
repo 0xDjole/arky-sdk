@@ -22,16 +22,16 @@ test("variant query forwards combined parent, exact SKU, lifecycle and ordering 
   } finally { globalThis.fetch = original; }
 });
 
-test("variant deletion preserves the version and distinguishes accepted deletion from absence", async () => {
+test("variant deletion names the version, answers the removed variant and tells it from absence", async () => {
   const original = globalThis.fetch;
   const spaceId = "9d5fab61-155c-45a9-b350-ed604548b0bc";
   const id = "5b572371-c4fe-4a59-88c5-a8e704724b13";
   const expected = 1789822000000;
-  const value = { id, space_id: spaceId, product_id: "467f22db-ff1f-4559-8558-2f27aa1a5aed", sku: { type: "none" },
-    barcode: { type: "none" }, fields: [], document_item: { type: "none" }, position: 0, fulfillment: { type: "none" }, tax_category_id: "standard",
-    status: { type: "deleting" }, created_at: expected - 1000, updated_at: expected + 1 };
+  const value = { id, space_id: spaceId, product_id: "467f22db-ff1f-4559-8558-2f27aa1a5aed", key: "one-size", sku: { type: "none" },
+    barcode: { type: "none" }, document_item: { type: "none" }, position: 0, fulfillment: { type: "none" }, tax_category_id: "standard",
+    status: { type: "archived" }, created_at: expected - 1000, updated_at: expected };
   const calls = [];
-  let status = 202;
+  let status = 200;
   globalThis.fetch = async (input, init) => {
     calls.push({ url: new URL(input), init });
     return new Response(JSON.stringify(status === 404 ? { message: "Not found", error: "GENERAL.NOT_FOUND", status_code: 404, validation_errors: [] } : value), { status, headers: { "content-type": "application/json" } });

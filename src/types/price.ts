@@ -1,9 +1,9 @@
 import type { EpochMilliseconds } from "./time";
 import type { Currency, Money, Schedule, SortDirection, TaxMode } from "./common";
-import type { DirectRecordQuery, RecordQuery } from "./content";
-import type { FieldQuery } from "./field";
 import type { DocumentItem } from "./invoice";
-import type { CatalogLevel, RecurringCadence } from "./accessOffering";
+import type { IndexRecordQuery } from "./lookup";
+import type { RecurringCadence } from "./accessOffering";
+import type { CheckoutMode } from "./permission";
 
 export type { BillingInterval, RecurringCadence, SubscriptionStay, StayEnd } from "./accessOffering";
 
@@ -19,22 +19,29 @@ export type SubscriptionFeeTax =
 
 export type PriceTarget =
   | { type: "product_variant"; product_id: string; variant_id: string }
-  | { type: "booking_offering"; booking_service_id: string; offering_id: string }
+  | { type: "booking_offering_per_guest"; offering_id: string }
+  | { type: "booking_offering_per_visit"; offering_id: string }
+  | { type: "booking_supplement_per_guest"; offering_id: string; additional_offering_id: string }
+  | { type: "booking_supplement_per_visit"; offering_id: string; additional_offering_id: string }
+  | { type: "access_plan"; offering_id: string; plan_id: string }
   | {
-      type: "access_plan";
+      type: "taxed_access_plan";
       offering_id: string;
       plan_id: string;
-      fee_tax: SubscriptionFeeTax;
+      tax_category_id: string;
+      document_item: DocumentItem;
     };
 
 export type PriceTargetType = PriceTarget["type"];
+
+export type BookingPriceUnit = { type: "per_guest" } | { type: "per_visit" };
 
 export type PriceComparison = { type: "none" } | { type: "compare_at"; amount: number };
 
 export interface PriceChange {
   effective_at: EpochMilliseconds;
   price: Money;
-  comparison: PriceComparison;
+  compare_at: PriceComparison;
 }
 
 export interface Price {
@@ -61,8 +68,13 @@ export type AcceptedPrice =
   | { type: "listed"; price: PriceRef }
   | { type: "offer"; price: PriceRef };
 
+export type CatalogAccessLevel =
+  | { type: "browse" }
+  | { type: "see_prices" }
+  | { type: "buy"; mode: CheckoutMode };
+
 export interface ClientPrice {
-  level: CatalogLevel;
+  level: CatalogAccessLevel;
   tier: string;
   price_id: string;
   tax_mode: TaxMode;
@@ -160,9 +172,8 @@ export type CatalogItemType = CatalogItemRef["type"];
 
 export type CatalogPriceBasis =
   | { type: "product_unit" }
-  | { type: "booking_offering" }
-  | { type: "access_one_time" }
-  | { type: "access_every"; cadence: RecurringCadence };
+  | { type: "booking_per_guest" }
+  | { type: "booking_per_visit" };
 
 export interface CatalogPriceSummary {
   basis: CatalogPriceBasis;
@@ -179,19 +190,8 @@ export interface CatalogPriceFilter {
   max_amount?: number | null;
 }
 
-export interface CatalogItemsSelection {
-  types: CatalogItemRecordType[];
-  records: DirectRecordQuery[];
-  fields: FieldQuery[];
-  price?: CatalogPriceFilter | null;
-  price_basis?: CatalogPriceBasis | null;
-  text?: string | null;
-  sort?: CatalogSort;
-  direction?: SortDirection;
-}
-
 export interface CatalogItem {
-  level: CatalogLevel;
+  level: CatalogAccessLevel;
   id: string;
   space_id: string;
   market_id: string;
@@ -200,13 +200,13 @@ export interface CatalogItem {
   item: CatalogItemRef;
   currency: Currency;
   sort_position: number;
-  price_summary: CatalogPriceSummary | null;
+  price_summaries: CatalogPriceSummary[];
 }
 
 export interface CatalogAccessTier {
   tier: string;
   item_type: CatalogItemType;
-  level: CatalogLevel;
+  level: CatalogAccessLevel;
 }
 
 export interface CatalogAccess {
@@ -221,7 +221,6 @@ export interface CatalogContext {
   sales_channel_id: string;
   market_id?: string;
   tier?: string;
-  language?: string;
   company_id?: string;
   company_location_id?: string;
 }
@@ -249,9 +248,8 @@ type CatalogQueryParamsBase = {
   include_price?: boolean;
   buy_only?: boolean;
   types?: CatalogItemRecordType[];
-  records?: RecordQuery[];
-  filters?: FieldQuery[];
-  choice_filters?: FieldQuery[];
+  records?: IndexRecordQuery[];
+  choices?: IndexRecordQuery[];
   price?: CatalogPriceFilter;
   price_basis?: CatalogPriceBasis;
   query?: string;

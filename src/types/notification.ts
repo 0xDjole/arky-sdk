@@ -744,7 +744,7 @@ export interface EmailAddressReadiness {
   receiving: EmailCapabilityReadiness;
 }
 
-interface FindOutgoingMessagesFilters {
+interface FindMessagesFilters {
   space_id: string;
   to?: string;
   message_rule_id?: string;
@@ -753,15 +753,15 @@ interface FindOutgoingMessagesFilters {
   cursor?: string | null;
 }
 
-export type FindOutgoingMessagesParams =
-  | (FindOutgoingMessagesFilters & { type?: MessageTypeName; order_id?: never })
-  | (FindOutgoingMessagesFilters & { type: "order_created_resend_email"; order_id: string });
+export type FindMessagesParams =
+  | (FindMessagesFilters & { type?: MessageTypeName; order_id?: never })
+  | (FindMessagesFilters & { type: "order_created_resend_email"; order_id: string });
 
 export type MessageFindParams =
-  | (FindOutgoingMessagesFilters & { index: string; type?: MessageTypeName; order_id?: never })
-  | (FindOutgoingMessagesFilters & { index: string; type: "order_created_resend_email"; order_id: string });
+  | (FindMessagesFilters & { index: string; type?: MessageTypeName; order_id?: never })
+  | (FindMessagesFilters & { index: string; type: "order_created_resend_email"; order_id: string });
 
-export interface GetOutgoingMessageParams {
+export interface GetMessageParams {
   space_id: string;
   id: string;
 }

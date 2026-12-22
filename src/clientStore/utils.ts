@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "../types/time";
-import type { AvailabilityResponse } from "../types/product";
+import type { AvailabilityResponse, AvailabilitySlot } from "../types/product";
 import { epochMilliseconds, epochMillisecondsToDate } from "../utils/time";
 
 export function formatServiceTime(ts: EpochMilliseconds, tz: string, locale: string): string {
@@ -33,8 +33,7 @@ export function formatServiceSlotRange(from: EpochMilliseconds, to: EpochMillise
 }
 
 export interface AvailableSlot {
-  from: EpochMilliseconds;
-  to: EpochMilliseconds;
+  slot: AvailabilitySlot;
   locationId: string;
   bookingResourceId: string;
   bookingOfferingId: string;
@@ -57,8 +56,7 @@ export function fileSlots(
         const date = zone === resource.timezone ? day.date : calendarDateIn(slot.from, zone);
         const slots = filed.get(date) ?? [];
         slots.push({
-          from: slot.from,
-          to: slot.to,
+          slot,
           locationId: resource.location_id,
           bookingResourceId: resource.booking_resource_id,
           bookingOfferingId: resource.booking_offering_id,
@@ -68,6 +66,6 @@ export function fileSlots(
       }
     }
   }
-  for (const slots of filed.values()) slots.sort((a, b) => a.from - b.from);
+  for (const slots of filed.values()) slots.sort((a, b) => a.slot.from - b.slot.from);
   return filed;
 }

@@ -1,5 +1,5 @@
 import type { createArky, initialize } from "arky-sdk";
-import type { CatalogQueryParams, CommercePartyQuery, CompanyPartyQuery, EpochMilliseconds } from "arky-sdk";
+import type { CatalogQueryParams, CommercePartyQuery, CompanyPartyQuery, EpochMilliseconds, IndexRecordQuery } from "arky-sdk";
 import type { CommercePartyQuery as PublicCommercePartyQuery, CompanyPartyQuery as PublicCompanyPartyQuery } from "arky-sdk/types";
 
 type Assert<T extends true> = T;
@@ -35,6 +35,7 @@ export type PartyQueryContracts = [
   Assert<Refuses<CatalogQueryParams, { market_id: string }>>,
   Assert<Refuses<CatalogQueryParams, { tier: string }>>,
   Assert<Refuses<CatalogQueryParams, { language: string }>>,
+  Assert<Takes<CatalogQueryParams, { types: "product"[]; records: IndexRecordQuery[]; choices: IndexRecordQuery[] }>>,
   Assert<Takes<Parameters<Commerce["catalog"]["getAccess"]>[0], { space_id: string; sales_channel_id: string; company_location_id: string }>>,
   Assert<Takes<Parameters<Commerce["catalog"]["findProductVariants"]>[0], { space_id: string; sales_channel_id: string; product_id: string; company_location_id: string; include_price: true }>>,
   Assert<Takes<Parameters<Commerce["catalog"]["findProductVariantsByIds"]>[0], { space_id: string; sales_channel_id: string; ids: string[]; company_location_id: string; include_price: true }>>,

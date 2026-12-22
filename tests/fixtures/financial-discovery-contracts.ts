@@ -12,19 +12,18 @@ import type {
   PaymentHoldStatus,
   PaymentStatusName,
   PaymentType,
-  RecordRefundReceiptParams,
+  RecordPaymentRefundReceiptParams,
   PaymentRefundReceiptInput,
   ResolvePaymentHoldParams,
   StripeDispute,
-  StripeRefund,
-  MonriRefund,
-  RecordedRefund,
-  Actor,
   AllocatePaymentRefundParams,
   CalendarDate,
   CardReceiptDevice,
+  DashboardRefundAllocation,
   EpochMilliseconds,
   Money,
+  OptionalText,
+  RecordedCashier,
   RecordedMethod,
   RecordedPaymentStatus,
   RecordPaymentPart,
@@ -32,12 +31,14 @@ import type {
   RecordedPayments,
   RecordedRefundMethod,
   FiscalReceipt,
+  PaymentRefund,
   PaymentRefundAllocation,
   PaymentRefundApplication,
-  StripeDashboardRefundSource,
-  StripeDashboardRefund,
-  StripePaymentRefund,
   PaymentRefundRequest,
+  PaymentRefundType,
+  RecordedRefundStatus,
+  StripeDashboardRefundStatus,
+  StripeRefundStatus,
   VoidPaymentParams,
 } from "arky-sdk";
 
@@ -75,13 +76,14 @@ void client.commerce.order.getPayment({
 const concerns: OrderFinancialConcern[] = [
   { type: "payment_hold", payment_id: "payment" },
   { type: "refund_unknown", payment_id: "payment", refund_id: "refund" },
-  { type: "open_dispute", payment_id: "payment", dispute_id: "dispute" },
+  { type: "open_dispute", payment_id: "payment" },
   { type: "excess_collection" },
 ];
 void concerns;
 
 export type FinancialContracts = [
   Assert<Missing<Arky["commerce"], "refund">>,
+  Assert<Equal<keyof Arky["commerce"]["paymentRefund"], "create" | "recordMade" | "recordReceipt" | "cancel" | "resolve" | "allocate">>,
   Assert<Missing<Arky["commerce"], "dispute">>,
   Assert<Missing<Arky["commerce"]["payment"], "query">>,
   Assert<Missing<Arky["commerce"]["order"], "query">>,
@@ -107,20 +109,30 @@ export type FinancialContracts = [
   Assert<Equal<Payment["status"], PaymentStatusName>>,
   Assert<Equal<Payment["order_id"], string>>,
   Assert<Equal<Extract<PaymentStatusName, "voided">, "voided">>,
+  Assert<Equal<Payment["refunds"], PaymentRefund[]>>,
+  Assert<Equal<keyof PaymentRefund, "id" | "space_id" | "order_id" | "payment_id" | "money" | "type" | "created_at" | "updated_at">>,
+  Assert<Equal<PaymentRefund["type"], PaymentRefundType>>,
+  Assert<Equal<PaymentRefundType["type"], "stripe" | "stripe_dashboard" | "monri" | "recorded">>,
+  Assert<Missing<PaymentType, "refunds">>,
   Assert<Equal<PaymentType["type"], "stripe_checkout" | "stripe_card" | "monri_checkout" | "monri_card" | "recorded">>,
   Assert<Equal<Extract<PaymentType, { type: "stripe_checkout" | "stripe_card" | "monri_checkout" | "monri_card" }>["receipt_device"], CardReceiptDevice | undefined>>,
   Assert<Equal<CardReceiptDevice, { type: "no_receipt" } | { type: "device"; fiscal_device_id: string }>>,
-  Assert<Equal<keyof Extract<PaymentType, { type: "recorded" }>, "type" | "method" | "reference" | "cashier_identity_id" | "status" | "refunds">>,
+  Assert<Equal<keyof Extract<PaymentType, { type: "recorded" }>, "type" | "method" | "reference" | "cashier" | "status">>,
+  Assert<Equal<Extract<PaymentType, { type: "recorded" }>["reference"], OptionalText | undefined>>,
+  Assert<Equal<RecordedCashier, { type: "none" } | { type: "identity"; identity_id: string }>>,
+  Assert<Equal<Extract<PaymentType, { type: "stripe_card" }>["payment_method_id"], string>>,
   Assert<Missing<Extract<PaymentType, { type: "recorded" }>, "collections" | "requested">>,
   Assert<Equal<RecordedMethod, { type: "cash" } | { type: "card" } | { type: "bank_transfer"; received_on: CalendarDate } | { type: "other" }>>,
   Assert<Equal<RecordedPaymentStatus, { type: "active" } | { type: "voided"; reason?: string; at: EpochMilliseconds }>>,
-  Assert<Equal<Extract<StripeDashboardRefundSource, { type: "unallocated" }>, { type: "unallocated"; reason: string | null }>>,
-  Assert<Equal<Extract<StripeDashboardRefundSource, { type: "allocated" }>, { type: "allocated"; reason: string | null; application: PaymentRefundApplication }>>,
-  Assert<Equal<StripePaymentRefund, StripeRefund | StripeDashboardRefund>>,
-  Assert<Equal<StripeRefund["request"], PaymentRefundRequest | undefined>>,
-  Assert<Equal<StripeRefund["type"], "stripe">>,
-  Assert<Equal<StripeDashboardRefund["type"], "stripe_dashboard">>,
-  Assert<Equal<Extract<PaymentType, { type: "stripe_checkout" }>["refunds"], StripePaymentRefund[]>>,
+  Assert<Equal<DashboardRefundAllocation, { type: "unallocated" } | { type: "commercial_credit"; allocations: PaymentRefundAllocation[] } | { type: "excess_collection"; reason: string }>>,
+  Assert<Equal<Extract<PaymentRefundType, { type: "stripe" }>["request"], PaymentRefundRequest | undefined>>,
+  Assert<Equal<Extract<PaymentRefundType, { type: "stripe" }>["status"], StripeRefundStatus>>,
+  Assert<Equal<StripeRefundStatus["type"], "requested" | "creating" | "unknown_before_id" | "unknown_before_id_exhausted" | "unknown" | "pending" | "succeeded" | "returned" | "failed" | "cancelled" | "refused" | "not_sent" | "confirmed_made" | "confirmed_not_made">>,
+  Assert<Missing<Extract<PaymentRefundType, { type: "stripe_dashboard" }>, "request">>,
+  Assert<Equal<Extract<PaymentRefundType, { type: "stripe_dashboard" }>["reason"], OptionalText | undefined>>,
+  Assert<Equal<Extract<PaymentRefundType, { type: "stripe_dashboard" }>["allocation"], DashboardRefundAllocation | undefined>>,
+  Assert<Equal<Extract<PaymentRefundType, { type: "stripe_dashboard" }>["status"], StripeDashboardRefundStatus>>,
+  Assert<Equal<Extract<PaymentRefundType, { type: "recorded" }>["status"], RecordedRefundStatus>>,
   Assert<Equal<PaymentRefundApplication, { type: "commercial_credit"; allocations: PaymentRefundAllocation[] } | { type: "excess_collection"; reason: string }>>,
   Assert<
     Equal<
@@ -130,26 +142,8 @@ export type FinancialContracts = [
   >,
   Assert<
     Equal<
-      Extract<PaymentType, { type: "stripe_card" }>["refunds"],
-      StripePaymentRefund[]
-    >
-  >,
-  Assert<
-    Equal<
       Extract<PaymentType, { type: "stripe_checkout" }>["disputes"],
       StripeDispute[]
-    >
-  >,
-  Assert<
-    Equal<
-      Extract<PaymentType, { type: "monri_card" }>["refunds"],
-      MonriRefund[]
-    >
-  >,
-  Assert<
-    Equal<
-      Extract<PaymentType, { type: "recorded" }>["refunds"],
-      RecordedRefund[]
     >
   >,
   Assert<Equal<Payment["holds"][number]["reason"], PaymentHoldReason | undefined>>,
@@ -170,27 +164,28 @@ export type FinancialContracts = [
   Assert<Equal<Parameters<Arky["commerce"]["payment"]["record"]>[0], RecordPaymentsParams>>,
   Assert<Equal<Awaited<ReturnType<Arky["commerce"]["payment"]["record"]>>, RecordedPayments>>,
   Assert<Equal<RecordedPayments, { payments: Payment[]; fiscal_receipts: FiscalReceipt[] }>>,
-  Assert<Equal<keyof RecordPaymentsParams, "space_id" | "order_id" | "fiscal_device_id" | "payments" | "cashier_name">>,
+  Assert<Equal<keyof RecordPaymentsParams, "space_id" | "order_id" | "fiscal_device_id" | "payments" | "cashier_name" | "cashier_tax_id">>,
   Assert<Equal<RecordPaymentsParams["cashier_name"], string | null | undefined>>,
+  Assert<Equal<RecordPaymentsParams["cashier_tax_id"], string | null | undefined>>,
   Assert<Equal<RecordPaymentsParams["fiscal_device_id"], string | null>>,
   Assert<RequiredField<RecordPaymentsParams, "fiscal_device_id">>,
   Assert<Equal<RecordPaymentPart, { id: string; payment_option_id: string; money: Money; method: RecordedMethod; reference: string | null }>>,
-  Assert<Equal<Parameters<Arky["commerce"]["payment"]["allocateRefund"]>[0], AllocatePaymentRefundParams>>,
-  Assert<Equal<keyof AllocatePaymentRefundParams, "space_id" | "payment_id" | "refund_id" | "expected_updated_at" | "application" | "cashier_name">>,
+  Assert<Equal<Parameters<Arky["commerce"]["paymentRefund"]["allocate"]>[0], AllocatePaymentRefundParams>>,
+  Assert<Equal<keyof AllocatePaymentRefundParams, "space_id" | "payment_id" | "refund_id" | "expected_updated_at" | "application" | "cashier_name" | "cashier_tax_id">>,
   Assert<Equal<AllocatePaymentRefundParams["application"], PaymentRefundApplication>>,
   Assert<Missing<AllocatePaymentRefundParams, "allocations">>,
-  Assert<Missing<Arky["commerce"]["payment"], "createManual" | "recordCollection" | "voidCollection">>,
+  Assert<Missing<Arky["commerce"]["payment"], "createManual" | "recordCollection" | "voidCollection" | "createRefund" | "recordMadeRefund" | "recordRefundReceipt" | "cancelRefund" | "resolveRefund" | "allocateRefund">>,
   Assert<RequiredField<CreatePaymentRefundParams, "notify_buyer">>,
   Assert<Equal<CreatePaymentRefundParams["notify_buyer"], boolean>>,
   Assert<
     Equal<
-      Parameters<Arky["commerce"]["payment"]["recordRefundReceipt"]>[0],
-      RecordRefundReceiptParams
+      Parameters<Arky["commerce"]["paymentRefund"]["recordReceipt"]>[0],
+      RecordPaymentRefundReceiptParams
     >
   >,
   Assert<
     Equal<
-      keyof RecordRefundReceiptParams,
+      keyof RecordPaymentRefundReceiptParams,
       | "space_id"
       | "payment_id"
       | "refund_id"

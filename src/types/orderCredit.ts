@@ -4,17 +4,19 @@ import type { Currency, SortDirection, UnitSpan } from "./common";
 
 export type OrderCreditSource =
   | { type: "cancellation" }
-  | { type: "return"; return_id: string }
-  | { type: "merchant"; reason: string }
-  | { type: "booking_supplement_removed"; line_id: string }
+  | { type: "return"; return_id: string; received_version?: EpochMilliseconds }
+  | { type: "space"; reason?: string }
+  | { type: "booking_part_removed"; order_line_id: string }
   | { type: "platform" };
 
 export type CreditTarget =
-  | { type: "product"; line_id: string; span: UnitSpan }
-  | { type: "booking"; line_id: string }
-  | { type: "rental"; line_id: string }
-  | { type: "subscription"; line_id: string }
-  | { type: "delivery"; delivery_id: string };
+  | { type: "product"; order_line_id: string; units: UnitSpan }
+  | { type: "booking"; order_line_id: string }
+  | { type: "rental"; order_line_id: string }
+  | { type: "subscription"; order_line_id: string }
+  | { type: "delivery"; order_delivery_id: string };
+
+export type CreditBasis = { type: "automatic" } | { type: "remaining" } | { type: "part" };
 
 export type OrderCreditAmount =
   | { type: "remaining" }
@@ -58,28 +60,34 @@ export interface TaxReversal {
 }
 
 export interface CreditMoney {
-  subtotal_reduction: number;
+  subtotal: number;
   discount_reversals: DiscountReversal[];
   tax_reversals: TaxReversal[];
 }
 
 export interface OrderCreditLine {
   id: string;
+  space_id: string;
+  order_id: string;
+  order_credit_id: string;
+  position: number;
   target: CreditTarget;
   money: CreditMoney;
+  basis: CreditBasis;
+  created_at: EpochMilliseconds;
 }
 
 export type OrderCreditStatus =
   | { type: "active" }
-  | { type: "voided"; voided_at: EpochMilliseconds; reason: string };
+  | { type: "voided"; reason?: string; voided_at: EpochMilliseconds };
 
 export interface OrderCredit {
   id: string;
   space_id: string;
   order_id: string;
   source: OrderCreditSource;
-  allocations?: OrderCreditLine[];
   status: OrderCreditStatus;
+  lines?: OrderCreditLine[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
   currency: Currency;
@@ -94,6 +102,7 @@ export interface CreateOrderCreditParams {
   reason: string;
   fiscal_device_id: string | null;
   cashier_name?: string | null;
+  cashier_tax_id?: string | null;
 }
 
 export interface GetOrderCreditParams {

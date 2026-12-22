@@ -71,7 +71,7 @@ test("inventory history queries keep combined filters, empty continuations and e
 });
 
 test("stock reads keep unavailable and negative available quantities with the item's identity", async (context) => {
-  const record = { id: "level", inventory_item_id: "item", location_id: "location", on_hand: 2, reserved: 5, unavailable: 1, in_inspection: 0, available: -4, item: { key: "stock-item", sku: null, tracking: { type: "tracked" } } };
+  const record = { id: "level", inventory_item_id: "item", location_id: "location", on_hand: 2, reserved: 5, unavailable: 1, in_inspection: 0, available: -4, item: { key: "stock-item", sku: { type: "none" }, tracking: { type: "tracked" } } };
   const calls = recordFetch(context, () => ({ items: [record], cursor: null }));
   const query = { space_id: OTHER_SPACE_ID, inventory_item_ids: ["item"], location_id: "location", limit: 5, cursor: "" };
   assert.deepEqual(await commerce().inventoryLevel.findStock(query), { items: [record], cursor: null });
@@ -130,7 +130,7 @@ test("a manual stock correction names the level and, for an adjustment, the coun
     expected_level_id: levelId,
     delta: -2,
     from_set_aside: true,
-    reason: { type: "damage", reference: "inspection-42" },
+    reason: { type: "damage", reference: { type: "text", text: "inspection-42" } },
   };
   const adjustment = {
     inventory_item_id: "stock-item",
@@ -160,7 +160,7 @@ test("a manual stock correction names the level and, for an adjustment, the coun
 });
 
 test("inventory item query sends its text and filters, and a key read is one exact record", async (context) => {
-  const record = { id: "item", key: "component", sku: "COBALT" };
+  const record = { id: "item", key: "component", sku: { type: "text", text: "COBALT" } };
   const responses = [{ items: [], cursor: "next" }, { items: [record], cursor: null }, { id: "item", key: "steel/string" }];
   const calls = recordFetch(context, () => responses.shift());
   const client = arkyClient();
@@ -180,27 +180,26 @@ test("inventory item query sends its text and filters, and a key read is one exa
   assert.equal(calls[2].url.search, "");
 });
 
-test("an inventory item delete answers nothing after removal and when it is already gone", async (context) => {
+test("an inventory item delete names its version, and an item that is already gone answers not found", async (context) => {
   const itemId = "6b2d9f41-3a85-4c07-9e1d-5f8a2c0b7e36";
-  const calls = recordFetch(context, () => new Response(null, { status: 204 }));
+  const calls = recordFetch(context, (_call, count) => count === 1 ? { deleted: true } : errorResponse(404, "GENERAL.NOT_FOUND", "Not found"));
   const api = commerce().inventoryItem;
-  assert.equal(await api.delete({ space_id: SPACE_ID, id: itemId, expected_updated_at: 7 }), undefined);
-  assert.equal(await api.delete({ space_id: SPACE_ID, id: itemId, expected_updated_at: 7 }), undefined);
+  assert.deepEqual(await api.delete({ space_id: SPACE_ID, id: itemId, expected_updated_at: 7 }), { deleted: true });
+  await assert.rejects(api.delete({ space_id: SPACE_ID, id: itemId, expected_updated_at: 7 }), (error) => error.statusCode === 404);
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["DELETE", `/v1/spaces/${SPACE_ID}/inventory-items/${itemId}`, { expected_updated_at: "7" }],
     ["DELETE", `/v1/spaces/${SPACE_ID}/inventory-items/${itemId}`, { expected_updated_at: "7" }],
   ]);
 });
 
-test("stock items and stock units are queried by ids through flat entity .find", async (context) => {
+test("stock items and stock units are listed by their own filters through flat entity .find", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
-  const itemIds = ["8c1e3a5f-7b9d-4f2a-8c4e-6a8b0d2f4a6c", "1d3f5b7a-9c2e-4a6b-9d1f-3b5d7f9a1c3e"];
-  const unitIds = ["2e4a6c8b-0d1f-4b3c-8e5a-7c9e1b3d5f7a"];
+  const itemId = "8c1e3a5f-7b9d-4f2a-8c4e-6a8b0d2f4a6c";
   const client = arkyClient();
-  assert.deepEqual(await client.commerce.inventoryItem.find({ space_id: SPACE_ID, index: "inventory_items", ids: itemIds }), { items: [], cursor: null });
-  assert.deepEqual(await client.commerce.inventoryUnit.find({ space_id: SPACE_ID, index: "inventory_units", ids: unitIds }), { items: [], cursor: null });
+  assert.deepEqual(await client.commerce.inventoryItem.find({ space_id: SPACE_ID, index: "inventory_items", status: "active", tracking: "tracked" }), { items: [], cursor: null });
+  assert.deepEqual(await client.commerce.inventoryUnit.find({ space_id: SPACE_ID, index: "inventory_units", inventory_item_id: itemId, location_id: "warehouse", status: "available" }), { items: [], cursor: null });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/spaces/${SPACE_ID}/inventory-items/query`, { index: "inventory_items", ids: itemIds }],
-    ["POST", `/v1/spaces/${SPACE_ID}/inventory-units/query`, { index: "inventory_units", ids: unitIds }],
+    ["POST", `/v1/spaces/${SPACE_ID}/inventory-items/query`, { index: "inventory_items", status: "active", tracking: "tracked" }],
+    ["POST", `/v1/spaces/${SPACE_ID}/inventory-units/query`, { index: "inventory_units", inventory_item_id: itemId, location_id: "warehouse", status: "available" }],
   ]);
 });

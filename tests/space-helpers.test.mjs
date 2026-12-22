@@ -70,22 +70,27 @@ function payment(type, status, overrides = {}) {
     id: ids.payment,
     space_id: ids.space,
     order_id: ids.order,
-    invoice_id: ids.cart,
     payment_option_id: ids.paymentOption,
     payment_option_key: "desk",
     money: { amount: 1000, currency: "eur" },
     holds: [],
+    refunds: [],
     status,
     created_at: 1,
     updated_at: 1,
   };
   const types = {
-    stripe_checkout: { type: "stripe_checkout", return_url: "https://shop.example.test", expires_at: 1, status: { type: status }, refunds: [], disputes: [] },
+    stripe_checkout: {
+      type: "stripe_checkout",
+      return_url: "https://shop.example.test",
+      expires_at: 1,
+      status: status === "paid" ? { type: "paid", stripe_payment_intent_id: "pi_1", stripe_charge_id: "ch_1", amount: 1000 } : { type: "pending" },
+      disputes: [],
+    },
     recorded: {
       type: "recorded",
       method: { type: "cash" },
       status: status === "voided" ? { type: "voided", at: 3 } : { type: "active" },
-      refunds: [],
     },
   };
   return { ...base, type: types[type], ...overrides };
@@ -143,13 +148,12 @@ test("order.fromLink reads the order with the link's token, keeps the token and 
 });
 
 function media(id) {
-  const file = { url: `https://cdn.example.test/${id}.jpg` };
+  const image = { size_bytes: 10, sha256: "a".repeat(64), width_px: 4, height_px: 3, url: `https://cdn.example.test/${id}.jpg` };
   return {
     id,
     space_id: ids.space,
     file_name: `${id}.jpg`,
-    type: { type: "public", generation_id: id, alt: {}, content: { type: "image", original: file, thumbnail: file, small: file, medium: file, large: file } },
-    status: { type: "active" },
+    type: { type: "public_image", generation_id: id, alt: {}, format: "jpeg", original: image, thumbnail: image, small: image, medium: image, large: image },
     created_at: 1,
     updated_at: 1,
   };
@@ -159,40 +163,40 @@ function mediaId(index) {
   return `00000000-0000-4000-9000-${String(index).padStart(12, "0")}`;
 }
 
+function field(index, key, type) {
+  return { id: mediaId(index), schema_field_id: mediaId(index + 5000), key, type, unique_reference: false };
+}
+
+function contentRecord(overrides) {
+  return { id: ids.line, space_id: ids.space, collection_id: ids.form, key: "record", fields: [], status: { type: "active" }, created_at: 1, updated_at: 1, ...overrides };
+}
+
 test("content.load resolves field media and reads fields in the call's locale", async (context) => {
-  const gallery = Array.from({ length: 150 }, (_, index) => ({ id: mediaId(index + 1000), key: "photo", type: { type: "media", media_id: mediaId(index) } }));
-  const collection = {
-    id: ids.form,
-    space_id: ids.space,
+  const gallery = Array.from({ length: 150 }, (_, index) => field(index + 1000, "photo", { type: "media", media_id: mediaId(index) }));
+  const website = contentRecord({
     key: "website",
-    schema: [],
-    created_at: 1,
-    updated_at: 1,
     fields: [
-      { id: mediaId(2000), key: "hero", type: { type: "media", media_id: mediaId(0) } },
-      {
-        id: mediaId(2001),
-        key: "info",
-        type: {
-          type: "object",
-          fields: [
-            { id: mediaId(2002), key: "contact_title", type: { type: "localized_text", value: { en: "Contact", it: "Contatti" } } },
-            { id: mediaId(2003), key: "phone", type: { type: "text", value: "+385 1" } },
-            { id: mediaId(2004), key: "hours", type: { type: "number", value: 9 } },
-          ],
-        },
-      },
-      { id: mediaId(2005), key: "gallery", type: { type: "array", items: gallery } },
+      field(2000, "hero", { type: "media", media_id: mediaId(0) }),
+      field(2001, "info", {
+        type: "object",
+        fields: [
+          field(2002, "contact_title", { type: "localized_text", value: { en: "Contact", it: "Contatti" } }),
+          field(2003, "phone", { type: "text", value: "+385 1" }),
+          field(2004, "hours", { type: "number", value: 9 }),
+        ],
+      }),
+      field(2005, "gallery", { type: "array", items: gallery }),
     ],
-  };
+  });
   const calls = recordFetch(context, (call) => {
-    if (call.path === `/v1/spaces/${ids.space}/collections/by-key/website`) return collection;
+    if (call.path === `/v1/spaces/${ids.space}/collection-records/by-key/website`) return website;
     if (call.path.startsWith(`/v1/spaces/${ids.space}/media/`)) return media(call.path.split("/").pop());
     throw new Error(`Unexpected request ${call.path}`);
   });
   const store = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "it", sessionStorage: visitorStorage() });
-  const site = await store.content.load({ collection: { key: "website" } }, { locale: "en" });
+  const site = await store.content.load({ collection_id: ids.form, key: "website" }, { locale: "en" });
   const mediaReads = calls.filter((call) => call.path.startsWith(`/v1/spaces/${ids.space}/media/`));
+  assert.deepEqual(calls[0].query, { collection_id: ids.form });
   assert.equal(mediaReads.length, 150);
   assert.ok(calls.every((call) => !call.headers.has("x-arky-locale")));
   assert.equal(site.record.key, "website");
@@ -216,8 +220,7 @@ test("loadRecords hydrates one named index page and rejects an ambiguous or repe
     if (call.path === recordsQueryPath) {
       assert.equal(call.method, "POST");
       assert.deepEqual(call.query, {});
-      const cover = { id: ids.otherLine, key: "cover", type: { type: "media", media_id: mediaId(1) } };
-      return page([{ id: ids.line, collection_id: ids.form, space_id: ids.space, fields: [cover] }], "next");
+      return page([contentRecord({ fields: [field(3000, "cover", { type: "media", media_id: mediaId(1) })] })], "next");
     }
     if (call.path.startsWith(path + "/media/")) return media(call.path.split("/").pop());
     throw new Error("Unexpected request " + call.path);
@@ -241,16 +244,16 @@ test("content.load and loadRecords never swallow a failed read", async (context)
   recordFetch(context, (call) => {
     if (call.path === `/v1/spaces/${ids.space}/collections/${ids.form}/records`) {
       return call.query.cursor
-        ? { items: [{ id: ids.otherLine, key: "two", fields: [], schema: [], collection_id: ids.form, space_id: ids.space, status: { type: "active" }, created_at: 1, updated_at: 1 }], cursor: null }
-        : { items: [{ id: ids.line, key: "one", fields: [{ id: mediaId(1), key: "cover", type: { type: "media", media_id: mediaId(1) } }], schema: [], collection_id: ids.form, space_id: ids.space, status: { type: "active" }, created_at: 1, updated_at: 1 }], cursor: "next" };
+        ? page([contentRecord({ id: ids.otherLine, key: "two" })], null)
+        : page([contentRecord({ key: "one", fields: [field(3000, "cover", { type: "media", media_id: mediaId(1) })] })], "next");
     }
     if (call.path.startsWith(`/v1/spaces/${ids.space}/media/`)) return failMedia ? errorResponse(503, "GENERAL.UNAVAILABLE", "Media is down") : media(call.path.split("/").pop());
-    if (call.path === `/v1/spaces/${ids.space}/collections/by-key/broken`) return errorResponse(500, "GENERAL.INTERNAL", "Boom");
+    if (call.path === `/v1/spaces/${ids.space}/collection-records/by-key/broken`) return errorResponse(500, "GENERAL.INTERNAL", "Boom");
     if (call.path === `/v1/spaces/${ids.space}/collection-records/by-key/absent`) return errorResponse(404, "RECORD.NOT_FOUND", "Record not found");
     throw new Error(`Unexpected request ${call.path}`);
   });
   const api = client();
-  await assert.rejects(api.content.load({ space_id: ids.space, collection: { key: "broken" } }, { locale: "en" }), /Boom/);
+  await assert.rejects(api.content.load({ space_id: ids.space, collection_id: ids.form, key: "broken" }, { locale: "en" }), /Boom/);
   await assert.rejects(api.content.loadRecords({ space_id: ids.space, collection_id: ids.form }, { locale: "en" }), /Media is down/);
   failMedia = false;
   const first = await api.content.loadRecords({ space_id: ids.space, collection_id: ids.form, limit: 1 }, { locale: "en" });
@@ -260,13 +263,13 @@ test("content.load and loadRecords never swallow a failed read", async (context)
   const second = await api.content.loadRecords({ space_id: ids.space, collection_id: ids.form, limit: 1, cursor: first.cursor }, { locale: "en" });
   assert.deepEqual(second.items.map((item) => item.record.key), ["two"]);
   assert.equal(second.cursor, null);
-  await assert.rejects(api.content.load({ space_id: ids.space, record: { collection_id: ids.form, key: "absent" } }, { locale: "en" }), { code: "RECORD.NOT_FOUND", statusCode: 404 });
+  await assert.rejects(api.content.load({ space_id: ids.space, collection_id: ids.form, key: "absent" }, { locale: "en" }), { code: "RECORD.NOT_FOUND", statusCode: 404 });
 });
 
 test("content.loadRecords reads one page of records and their media, never the whole collection", async (context) => {
   const calls = recordFetch(context, (call) => {
     if (call.path === `/v1/spaces/${ids.space}/collections/${ids.form}/records`) {
-      const item = (index) => ({ id: `00000000-0000-4000-a000-${String(index).padStart(12, "0")}`, key: `record-${index}`, fields: [{ id: mediaId(index), key: "cover", type: { type: "media", media_id: mediaId(index) } }], schema: [], collection_id: ids.form, space_id: ids.space, status: { type: "active" }, created_at: 1, updated_at: 1 });
+      const item = (index) => contentRecord({ id: `00000000-0000-4000-a000-${String(index).padStart(12, "0")}`, key: `record-${index}`, fields: [field(index + 3000, "cover", { type: "media", media_id: mediaId(index) })] });
       return { items: [item(1), item(2)], cursor: "page-2" };
     }
     if (call.path.startsWith(`/v1/spaces/${ids.space}/media/`)) return media(call.path.split("/").pop());
@@ -281,4 +284,37 @@ test("content.loadRecords reads one page of records and their media, never the w
     [`/v1/spaces/${ids.space}/media/${mediaId(2)}`, null, null],
   ]);
   await assert.rejects(client().content.loadRecords({ space_id: ids.space, collection_id: ids.form, cursor: "page-2" }, { locale: "en" }), (error) => error.code === "answer_mismatch");
+});
+
+test("content.loadLinked reads the records of a whole page of items in one request and their media once", async (context) => {
+  const linkFieldId = mediaId(6000);
+  const nameField = (index, value) => field(index, "name", { type: "localized_text", value: { en: value, it: `${value} (it)` } });
+  const cover = field(4000, "cover", { type: "media", media_id: mediaId(1) });
+  const calls = recordFetch(context, (call) => {
+    if (call.path === `/v1/spaces/${ids.space}/collection-records/linked`) {
+      return [
+        { target_id: ids.product, records: [contentRecord({ key: "green-tea", fields: [nameField(4001, "Green tea"), cover] })] },
+        { target_id: ids.otherProduct, records: [contentRecord({ id: ids.otherLine, key: "black-tea", fields: [nameField(4002, "Black tea"), cover] })] },
+        { target_id: ids.variant, records: [] },
+      ];
+    }
+    if (call.path.startsWith(`/v1/spaces/${ids.space}/media/`)) return media(call.path.split("/").pop());
+    throw new Error(`Unexpected request ${call.path}`);
+  });
+  const store = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "it", sessionStorage: visitorStorage() });
+  const target_ids = [ids.product, ids.otherProduct, ids.variant];
+  const linked = await store.content.loadLinked({ collection_id: ids.form, link_field_id: linkFieldId, target_ids });
+  assert.deepEqual(Object.keys(linked), target_ids);
+  assert.equal(linked[ids.product][0].text("name"), "Green tea (it)");
+  assert.equal(linked[ids.otherProduct][0].text("name"), "Black tea (it)");
+  assert.equal(linked[ids.product][0].media("cover").id, mediaId(1));
+  assert.deepEqual(linked[ids.variant], []);
+  assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
+    ["POST", `/v1/spaces/${ids.space}/collection-records/linked`, { collection_id: ids.form, link_field_id: linkFieldId, target_ids }],
+    ["GET", `/v1/spaces/${ids.space}/media/${mediaId(1)}`, null],
+  ]);
+  const plain = await client().content.loadLinked({ space_id: ids.space, collection_id: ids.form, link_field_id: linkFieldId, target_ids, locale: "en" });
+  assert.equal(plain[ids.product][0].text("name"), "Green tea");
+  await assert.rejects(client().content.loadLinked({ space_id: ids.space, collection_id: ids.form, link_field_id: linkFieldId, target_ids }), TypeError);
+  assert.equal(calls.length, 4);
 });

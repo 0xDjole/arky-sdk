@@ -1,6 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { PostalAddress, SortDirection, When } from "./common";
-import type { RentalIssueReplacement } from "./fulfillment";
+import type { OptionalText, PostalAddress, SortDirection, When } from "./common";
 import type { ProductReference } from "./product";
 import type { ReturnStatus } from "./return";
 
@@ -11,34 +10,42 @@ export type RentalEndCause =
 
 export type RentalStatus =
   | { type: "waiting" }
-  | { type: "active" }
+  | { type: "withdrawn"; withdrawn_at: EpochMilliseconds }
+  | { type: "active"; grant_item_id: string }
   | {
       type: "ending_manual";
+      grant_item_id: string;
       requested_at: EpochMilliseconds;
       reason: string;
       return_due: When;
     }
   | {
       type: "ending_platform";
+      grant_item_id: string;
       requested_at: EpochMilliseconds;
       cause: RentalEndCause;
     }
   | {
       type: "closed_manual";
+      grant_item_id: string;
       requested_at: EpochMilliseconds;
       reason: string;
       return_due: When;
       closed_at: EpochMilliseconds;
     }
-  | { type: "closed_platform"; requested_at: EpochMilliseconds; cause: RentalEndCause; closed_at: EpochMilliseconds }
-  | { type: "withdrawn"; withdrawn_at: EpochMilliseconds };
+  | {
+      type: "closed_platform";
+      grant_item_id: string;
+      requested_at: EpochMilliseconds;
+      cause: RentalEndCause;
+      closed_at: EpochMilliseconds;
+    };
 
 export interface Rental {
   id: string;
   space_id: string;
   grant_id: string;
-  grant_item_id: string | null;
-  terms_id: string;
+  grant_version_id: string;
   variant_id: string;
   status: RentalStatus;
   created_at: EpochMilliseconds;
@@ -67,19 +74,26 @@ export type RentalReplacementMethod =
   | { type: "delivery"; destination: PostalAddress }
   | { type: "pickup" };
 
+export interface RentalReplacement {
+  predecessor_inventory_unit_id: string;
+  predecessor_fulfillment_line_id: string;
+  predecessor_unit_index: number;
+  overlap_authorized: boolean;
+}
+
 export type RentalCommand =
   | {
       type: "request_replacement";
-      fulfillment_job_id: string;
-      fulfillment_job_line_id: string;
-      replacement: RentalIssueReplacement;
+      fulfillment_id: string;
+      fulfillment_line_id: string;
+      replacement: RentalReplacement;
       location_id: string;
       method: RentalReplacementMethod;
     }
   | { type: "end"; reason: string; return_due: When }
   | { type: "close" }
   | { type: "resume" }
-  | { type: "cancel_issue"; fulfillment_job_id: string; fulfillment_job_line_id: string };
+  | { type: "cancel_issue"; fulfillment_id: string; fulfillment_line_id: string };
 
 export interface GetRentalParams {
   space_id: string;
@@ -92,7 +106,7 @@ export interface FindRentalsBySearchParams {
   grant_ids?: string[];
   company_id?: string;
   company_location_id?: string;
-  status?: "waiting" | "active" | "ending" | "closed" | "withdrawn";
+  status?: RentalStatus["type"];
   sort_field?: "created_at" | "updated_at";
   sort_direction?: SortDirection;
   limit?: number;
@@ -125,32 +139,35 @@ export interface ActOnRentalParams extends GetRentalParams {
 
 export type UserRentalStatus =
   | { type: "waiting" }
-  | { type: "active" }
-  | { type: "ending"; requested_at: EpochMilliseconds; return_due: When }
-  | { type: "closed"; closed_at: EpochMilliseconds }
-  | { type: "withdrawn"; withdrawn_at: EpochMilliseconds };
+  | { type: "withdrawn"; withdrawn_at: EpochMilliseconds }
+  | { type: "active"; grant_item_id: string }
+  | {
+      type: "ending";
+      grant_item_id: string;
+      requested_at: EpochMilliseconds;
+      return_due: When;
+    }
+  | { type: "closed"; grant_item_id: string; closed_at: EpochMilliseconds };
 
 export type UserRentalUnitDelivery =
   | {
       type: "allocated";
-      fulfillment_job_id: string;
-      fulfillment_job_line_id: string;
-      fulfillment_unit_index: number;
+      fulfillment_id: string;
+      fulfillment_line_id: string;
+      unit_index: number;
     }
   | {
       type: "sent";
-      fulfillment_job_id: string;
-      fulfillment_job_line_id: string;
-      fulfillment_unit_index: number;
       fulfillment_id: string;
+      fulfillment_line_id: string;
+      unit_index: number;
       sent_at: EpochMilliseconds;
     }
   | {
       type: "delivered";
-      fulfillment_job_id: string;
-      fulfillment_job_line_id: string;
-      fulfillment_unit_index: number;
       fulfillment_id: string;
+      fulfillment_line_id: string;
+      unit_index: number;
       sent_at: EpochMilliseconds;
       delivered_at: EpochMilliseconds;
     };
@@ -174,7 +191,7 @@ export interface UserRentalUnitReturn {
 export interface UserRentalUnit {
   inventory_unit_id: string;
   asset_tag: string;
-  manufacturer_serial: string | null;
+  manufacturer_serial: OptionalText;
   deliveries: UserRentalUnitDelivery[];
   returns: UserRentalUnitReturn[];
 }
@@ -182,7 +199,6 @@ export interface UserRentalUnit {
 export interface UserRental {
   id: string;
   grant_id: string;
-  grant_item_id: string | null;
   product_key: string;
   product: ProductReference | null;
   variant_sku: string | null;

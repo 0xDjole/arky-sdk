@@ -9,7 +9,6 @@ import {
   apiUrl,
   checkoutRequest,
   fixedIdFactories,
-  ids,
   storefrontIdentity,
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
@@ -345,38 +344,40 @@ test("Web Locks contention rejects concurrently, while missing Web Locks fall ba
   );
 });
 
-test("the exact saved Fulfillment request survives a changed selection and can be resumed", async () => {
+test("the exact saved request of a fulfillment split survives a changed selection and can be resumed", async () => {
   const { storage } = installBrowserState();
   const operations = await importDurableRequests();
   const storageKey = "arky:fulfillment:space-1:order-1";
   const originalRequest = {
-    fulfillment_id: "6ba7b810-9dad-41d1-80b4-00c04fd430c8",
-    fulfillment_job_id: "6ba7b813-9dad-41d1-80b4-00c04fd430c8",
-    lines: [
-      {
-        fulfillment_job_line_id: "6ba7b814-9dad-41d1-80b4-00c04fd430c8",
-        unit_spans: [{ first_unit: 0, quantity: 2 }],
-        selected_units: [],
-        lot_reference: "batch-42",
-      },
-    ],
+    fulfillment_id: "6ba7b813-9dad-41d1-80b4-00c04fd430c8",
+    command: {
+      type: "split",
+      fulfillment_id: "6ba7b810-9dad-41d1-80b4-00c04fd430c8",
+      to_location_id: "6ba7b811-9dad-41d1-80b4-00c04fd430c8",
+      lines: [
+        {
+          fulfillment_line_id: "6ba7b814-9dad-41d1-80b4-00c04fd430c8",
+          unit_spans: [{ first_unit: 0, quantity: 2 }],
+        },
+      ],
+    },
   };
   const saved = operations.getOrCreateDurableRequest(
     storageKey,
     originalRequest,
-    "fulfillment creation",
+    "fulfillment split",
   );
 
   let changedRequestCalls = 0;
   await assert.rejects(
     operations.withDurableRequestLock(
       storageKey,
-      "fulfillment creation",
+      "fulfillment split",
       async () => {
         operations.getOrCreateDurableRequest(
           storageKey,
-          { ...originalRequest, lines: [{ ...originalRequest.lines[0], unit_spans: [{ first_unit: 2, quantity: 2 }] }] },
-          "fulfillment creation",
+          { ...originalRequest, command: { ...originalRequest.command, lines: [{ ...originalRequest.command.lines[0], unit_spans: [{ first_unit: 2, quantity: 2 }] }] } },
+          "fulfillment split",
         );
         changedRequestCalls += 1;
       },
@@ -386,7 +387,7 @@ test("the exact saved Fulfillment request survives a changed selection and can b
   assert.equal(changedRequestCalls, 0);
   const remounted = operations.readDurableRequest(
     storageKey,
-    "fulfillment creation",
+    "fulfillment split",
   );
   assert.equal(remounted.requestJson, saved.requestJson);
   assert.deepEqual(

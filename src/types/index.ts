@@ -48,18 +48,15 @@ export type * from "./broadcast";
 export type * from "./support";
 export type * from "./transcription";
 export type * from "./cart";
-export {
-  cartProductItems,
-  cartBookingItems,
-  cartSubscriptionItems,
-} from "./cart";
+export { cartBookingLines, cartLinesOfType, cartProductLines, cartSubscriptionLines } from "./cart";
 export type * from "./order";
 export {
+  orderBookingLines,
+  orderBookingSupplementLines,
   orderLinesOfType,
-  orderProductItems,
-  orderBookingItems,
-  orderSubscriptionItems,
-  orderRentalItems,
+  orderProductLines,
+  orderRentalLines,
+  orderSubscriptionLines,
 } from "./order";
 export type * from "./orderCredit";
 export type * from "./invoice";
@@ -88,8 +85,6 @@ export { CartPresentationChangedError } from "./cartCheckout";
 export type { CartErrorCode } from "./cartSelection";
 export { CartError } from "./cartSelection";
 export { FulfillmentSelectionError } from "./fulfillmentSelection";
-
-
 export type * from "./fiscalDevice";
 export type * from "./fiscalReceipt";
 export type * from "./delegate";

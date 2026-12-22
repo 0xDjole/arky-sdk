@@ -20,7 +20,7 @@ test("market changes use the named space, an app-picked id and the version, with
   let failure = null;
   const calls = recordFetch(context, () => failure ? errorResponse(failure, "MARKET.REFUSED", "failed") : { id: marketId });
   const api = space().market;
-  const create = { id: marketId, key: "europe", currency: "eur", tax_mode: "inclusive", seller: marketSeller(), fields: [], countries: ["BA"] };
+  const create = { id: marketId, key: "europe", currency: "eur", tax_mode: "inclusive", seller: marketSeller(), countries: ["BA"] };
   const update = { expected_updated_at: 123, payment_option_ids: ["5b8c1e47-3d29-4a6f-9c15-7e0d2f4a8b31"] };
   for (const space_id of [SPACE_ID, OTHER_SPACE_ID]) {
     await api.create({ space_id, ...create });

@@ -49,7 +49,6 @@ import type {
   SuspendSpaceParams,
   SpaceDomain,
   SpacePlan,
-  SpaceSearchStatus,
   SpaceUsageAllowance,
   SpaceUsageSummary,
   TestSpaceStatus,
@@ -112,6 +111,7 @@ export type NetworkSpaceContracts = [
       StandardSpaceStatus,
       | { type: "active" }
       | { type: "suspended"; reason: string; at: EpochMilliseconds }
+      | { type: "archiving"; started_at: EpochMilliseconds }
       | { type: "archived"; at: EpochMilliseconds }
       | { type: "deleting" }
     >
@@ -226,7 +226,7 @@ export type NetworkSpaceContracts = [
   Assert<Equal<Identity["space_id"], string>>,
   Assert<Equal<ApiToken["space_id"], string>>,
   Assert<Equal<ApiToken["standard_spaces"], ApiTokenStandardSpaces>>,
-  Assert<Equal<ApiTokenStandardSpaces, { type: "none" } | { type: "all" } | { type: "ids"; space_ids: string[] }>>,
+  Assert<Equal<ApiTokenStandardSpaces, { type: "none" } | { type: "all" } | { type: "selected"; space_ids: string[] }>>,
   Assert<Equal<ApiToken["expiry"], ApiTokenExpiry>>,
   Assert<Missing<ApiToken, "permissions">>,
   Assert<Missing<CreateApiTokenParams, "permissions">>,

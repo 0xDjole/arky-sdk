@@ -1,16 +1,15 @@
 import type {
   createArky,
-  Actor,
   CroatiaBuyer,
   CroatiaItemsDocument,
   CroatiaPaymentMethod,
   CroatiaSeller,
   CroatiaSellerVat,
+  DocumentLineTarget,
   EpochMilliseconds,
   FbihPrinterItemsDocument,
   FbihPrinterReceiptState,
   FbihPrinterReference,
-  FiscalAdvanceChain,
   FiscalAgentClaim,
   FiscalDevice,
   FiscalDeviceHeartbeat,
@@ -24,7 +23,6 @@ import type {
   FiscalReceiptPrint,
   FiscalReceiptSettlement,
   FiscalReceiptType,
-  FiscalTarget,
   FindFiscalDevicesParams,
   FindFiscalReceiptsByOrdersParams,
   FindFiscalReceiptsParams,
@@ -54,8 +52,8 @@ type RequestFields = { invoiceType: "Normal"; transactionType: "Sale"; payment: 
 const heldDevice: FiscalDeviceReadiness = { type: "not_ready", reason: "counter_held" };
 const heldAfterRestore: FiscalDeviceReadiness = { type: "not_ready", reason: "held_after_restore" };
 const businessBuyer: CroatiaBuyer = { type: "business", oib: "12345678903" };
-const goodsChain: FiscalAdvanceChain = { type: "goods" };
-const visitChain: FiscalAdvanceChain = { type: "target", target: { type: "booking", line_id: "7c2e9a41-5b38-4d06-8f1a-3e6b0d9c2a57" } };
+const goodsAdvance: FiscalReceiptType = { type: "advance_goods", payments: [] };
+const visitAdvance: FiscalReceiptType = { type: "advance_target", target: { type: "booking", order_line_id: "7c2e9a41-5b38-4d06-8f1a-3e6b0d9c2a57" }, payments: [] };
 const writtenByHand: FiscalReceiptSettlement = { type: "written_by_hand", hand_number: "17", written_at: 5 as EpochMilliseconds };
 const plainSale: TaxCoreInvoiceRequest = { invoiceType: "Normal", transactionType: "Sale", payment: [], items: [], cashier: "Ana Kovač" };
 const refund: TaxCoreInvoiceRequest = {
@@ -87,7 +85,7 @@ const answered: FiscalAgentOutcome = {
   type: "tax_core_issued",
   answer: { invoice_number: "AB12CD34-AB12CD34-17", verification_url: "https://suf.purs.gov.rs/v/?vl=1", sdc_date_time: "2027-01-15T09:00:00.000+01:00", signed_by: "AB12CD34", tin: "4400000000000", total_amount: 50 },
 };
-void [heldDevice, heldAfterRestore, businessBuyer, goodsChain, visitChain, writtenByHand, plainSale, refund, saleBody, settleBody, finalBody, seller, answered];
+void [heldDevice, heldAfterRestore, businessBuyer, goodsAdvance, visitAdvance, writtenByHand, plainSale, refund, saleBody, settleBody, finalBody, seller, answered];
 
 export type FiscalContracts = [
   Assert<Equal<FiscalDeviceNotReadyReason, "archived" | "held_after_restore" | "not_online_capable" | "provider_missing" | "provider_disabled" | "certificate_expired" | "certificate_unreadable" | "counter_held" | "no_ready_desk_agent">>,
@@ -113,8 +111,10 @@ export type FiscalReceiptWireContracts = [
   Assert<Equal<keyof FiscalReceipt, "id" | "space_id" | "order_id" | "fiscal_device_id" | "type" | "document" | "print" | "created_at" | "updated_at">>,
   Assert<Equal<FiscalReceipt["print"], FiscalReceiptPrint>>,
   Assert<Equal<FiscalReceiptPrint, "at_desk" | "not_printed">>,
-  Assert<Equal<FiscalAdvanceChain, { type: "goods" } | { type: "target"; target: FiscalTarget }>>,
-  Assert<Equal<Extract<FiscalReceiptType, { type: "advance" }>, { type: "advance"; chain: FiscalAdvanceChain; payments: FiscalPaymentPart[] }>>,
+  Assert<Equal<Extract<FiscalReceiptType, { type: "advance_goods" }>, { type: "advance_goods"; payments: FiscalPaymentPart[] }>>,
+  Assert<Equal<Extract<FiscalReceiptType, { type: "advance_target" }>, { type: "advance_target"; target: DocumentLineTarget; payments: FiscalPaymentPart[] }>>,
+  Assert<Equal<Extract<FiscalReceiptType, { type: "advance" }>, never>>,
+  Assert<Equal<Extract<DocumentLineTarget, { type: "booking" }>, { type: "booking"; order_line_id: string }>>,
   Assert<Equal<Extract<FiscalReceiptType, { type: "next_advance" }>, { type: "next_advance"; previous_advance_receipt_id: string; payments: FiscalPaymentPart[] }>>,
   Assert<Equal<FiscalDocument["type"], "tax_core_items" | "tax_core_advances" | "fbih_printer_items" | "croatia_items">>,
   Assert<Equal<keyof FbihPrinterItemsDocument, "lines" | "state">>,

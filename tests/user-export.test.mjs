@@ -10,12 +10,12 @@ test('A patient export is one GET on the identity that answers every part and na
   const response = {
     identity: {
       id: IDENTITY_ID,
+      space_id: SPACE_ID,
       key: IDENTITY_ID,
-      type: { type: 'space', space_id: SPACE_ID, addresses: [], records: [] },
       status: { type: 'active' },
       channels: [{ type: 'email', email: 'patient@example.test', language: 'en', since: 1_700_000_000_000, last_used_at: 1_700_000_000_001 }],
       pin: { type: 'none' },
-      blocks: [],
+      addresses: [],
       created_at: 1_700_000_000_000,
       updated_at: 1_700_000_000_001,
     },

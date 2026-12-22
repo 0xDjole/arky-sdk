@@ -28,10 +28,10 @@ const rules: Promise<PaginatedResponse<MessageRule>> = client.notification.messa
 const networkRules: Promise<PaginatedResponse<MessageRule>> = client.notification.messageRule.find({ space_id: network_space_id, index: 'message-rules' });
 const connection: ConnectResendProviderParams = { space_id, id: '6d8f0a2c-4e5b-4d9f-b1e3-5a7c9e1b3d4f', api_key: 're_key', webhook_secret: 'whsec_secret' };
 const setup: Promise<ResendSetup> = client.space.provider.checkResendSetup({ space_id, id: connection.id });
-const receiptResends: Promise<PaginatedResponse<MessageSummary>> = client.notification.outgoingMessage.find({ space_id, index: 'outgoing-messages', type: 'order_created_resend_email', order_id: '4a2c7c0d-4389-4aae-b3d7-02ff834a024d' });
+const receiptResends: Promise<PaginatedResponse<MessageSummary>> = client.notification.message.find({ space_id, index: 'messages', type: 'order_created_resend_email', order_id: '4a2c7c0d-4389-4aae-b3d7-02ff834a024d' });
 const address: CreateEmailAddressParams = { space_id, id: address_id, email: 'orders@example.test', provider_id: connection.id };
 const networkAddress: CreateEmailAddressParams = { space_id, id: '0b2d4f6a-8c1e-4a3b-9d5f-7a9c1e3b5d7f', email: 'orders@shops.example.test', provider_id: '8d0f2b4c-6e7a-4c1d-9b3e-5f7a9c1d3e50' };
-const sent: Promise<PaginatedResponse<MessageSummary>> = client.notification.outgoingMessage.find({ space_id, index: 'outgoing-messages', type: 'identity_code_email' });
+const sent: Promise<PaginatedResponse<MessageSummary>> = client.notification.message.find({ space_id, index: 'messages', type: 'identity_code_email' });
 const ready: Promise<EmailAddressReadiness> = client.notification.emailAddress.getReadiness({ space_id, id: address.id });
 const inbox: Promise<PaginatedResponse<ExhaustedMail>> = client.notification.incomingMail.find({ space_id });
 void [signIn, reminder, recipients, alert, networkCode, tested, previewed, starters, rules, networkRules, connection, setup, receiptResends, address, networkAddress, sent, ready, inbox];
@@ -76,11 +76,11 @@ export type MessageRuleContracts = [
   Assert<Equal<MessageRuleStarter['type'], MessageRuleTypeName>>,
   Assert<Equal<MessageRulePreview['type'], 'email' | 'phone'>>,
   Assert<Equal<Extract<MessageRulePreview, { type: 'phone' }>['channels'][number], { type: 'viber'; text: string } | { type: 'whats_app'; text: string } | { type: 'sms'; text: string }>>,
-  Assert<Equal<keyof typeof client.notification, 'messageRule' | 'outgoingMessage' | 'emailAddress' | 'incomingMail'>>,
-  Assert<Missing<typeof client.notification, 'template' | 'notification' | 'outgoingWebhook' | 'emailProvider' | 'outgoingEmail'>>,
+  Assert<Equal<keyof typeof client.notification, 'messageRule' | 'message' | 'emailAddress' | 'incomingMail'>>,
+  Assert<Missing<typeof client.notification, 'template' | 'notification' | 'outgoingWebhook' | 'emailProvider' | 'outgoingEmail' | 'outgoingMessage'>>,
   Assert<Equal<keyof typeof client.notification.messageRule, 'find' | 'findStarters' | 'get' | 'create' | 'update' | 'delete' | 'preview' | 'test' | 'sendBookingReminder'>>,
   Assert<Missing<typeof client.notification.messageRule, 'query'>>,
-  Assert<Missing<typeof client.notification.outgoingMessage, 'query'>>,
+  Assert<Missing<typeof client.notification.message, 'query'>>,
   Assert<Missing<typeof client, 'network'>>,
   Assert<Missing<typeof client.space, 'webhook'>>,
   Assert<Equal<Extract<MessageType, { type: 'identity_code_phone' }>, { type: 'identity_code_phone'; message_rule_id: string; identity_id: string; language: string; tried: OutgoingPhoneTried[]; next: OutgoingPhoneLogin[] }>>,
@@ -105,7 +105,7 @@ export type MessageRuleContracts = [
   Assert<Equal<EmailAddress['provider_id'], string>>,
   Assert<Equal<CreateEmailAddressParams['provider_id'], string>>,
   Assert<Equal<EmailCapabilityReadiness, { type: 'ready' } | { type: 'unavailable'; reason: EmailReadinessReason } | { type: 'check_failed'; reason: EmailReadinessReason }>>,
-  Assert<Equal<Awaited<ReturnType<typeof client.notification.outgoingMessage.get>>, Message>>,
+  Assert<Equal<Awaited<ReturnType<typeof client.notification.message.get>>, Message>>,
   Assert<Equal<Message['preview'], EmailPreview | null>>,
   Assert<Equal<MessageSummary['preview'], EmailPreviewSummary | null>>,
   Assert<Missing<EmailPreviewSummary, 'html' | 'text'>>,

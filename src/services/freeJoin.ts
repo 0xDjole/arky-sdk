@@ -6,7 +6,8 @@ import type {
   ClientCheckoutAcceptance,
   ClientCreateCartParams,
   ClientCreatedCart,
-  ClientAddCartSubscriptionParams,
+  ClientAddCartLineParams,
+  SubscriptionMinimum,
 } from "../types/cart";
 import type { CartCheckoutRequest } from "../types/cartCheckout";
 import type { ClientAccessOffering, GetClientAccessOfferingParams } from "../types/accessOffering";
@@ -48,10 +49,7 @@ export interface FreeJoinDeps {
     params: FreeJoinParamsWithoutScope<ClientCreateCartParams> & { market_id: string },
     options?: RequestOptions,
   ): Promise<ClientCreatedCart>;
-  addSubscriptionLine(
-    params: Omit<ClientAddCartSubscriptionParams, "space_id">,
-    options?: RequestOptions,
-  ): Promise<ClientCart>;
+  addLine(params: Omit<ClientAddCartLineParams, "space_id">, options?: RequestOptions): Promise<ClientCart>;
   quote(params: { id: string; language?: string }, options?: RequestOptions): Promise<ClientCartQuote>;
   accept(request: CartCheckoutRequest, options?: RequestOptions): Promise<ClientCheckoutAcceptance>;
   getOrder(id: string, orderToken: string, options?: RequestOptions): Promise<Order>;
@@ -71,6 +69,14 @@ interface FreeJoinRequest {
 }
 
 const label = "free subscription sign-up";
+
+function chosenMinimum(amount: number | undefined): SubscriptionMinimum {
+  return amount === undefined ? { type: "from_plan" } : { type: "negotiated", amount };
+}
+
+function sameMinimum(a: SubscriptionMinimum, b: SubscriptionMinimum): boolean {
+  return a.type === "negotiated" ? b.type === "negotiated" && a.amount === b.amount : a.type === b.type;
+}
 
 function savedJoin(request: DurableRequest): FreeJoinRequest {
   const value = durableRequestPayload(request);
@@ -160,21 +166,24 @@ async function place(
   }
   if (recheck) await recheck();
   if (!cart.lines.some((line) => line.id === request.line_id)) {
-    cart = await deps.addSubscriptionLine(
+    cart = await deps.addLine(
       {
         id: cart.id,
         expected_updated_at: cart.updated_at,
-        subscription: {
+        line: {
           id: request.line_id,
-          offering_id: request.offering_id,
-          access_id: request.access_id,
-          plan_id: request.plan_id,
-          target: { type: "self_subject" },
-          quantity: 1,
-          choices: [],
-          ...(request.minimum_amount !== undefined ? { minimum_amount: request.minimum_amount } : {}),
-          start: { type: "on_acceptance" },
-          price: { price_id: request.price_id },
+          price_id: request.price_id,
+          type: {
+            type: "subscription",
+            offering_id: request.offering_id,
+            plan_id: request.plan_id,
+            access_id: request.access_id,
+            target: { type: "self_subject" },
+            quantity: 1,
+            minimum: chosenMinimum(request.minimum_amount),
+            choices: [],
+            start: { type: "on_acceptance" },
+          },
         },
       },
       options,
@@ -183,11 +192,11 @@ async function place(
   const line = cart.lines[0];
   if (
     cart.id !== request.cart_id || cart.lines.length !== 1 ||
-    line?.type !== "subscription" || line.id !== request.line_id ||
-    line.offering_id !== request.offering_id || line.access_id !== request.access_id ||
-    (line.minimum_amount ?? undefined) !== request.minimum_amount ||
-    line.plan_id !== request.plan_id || line.price.price_id !== request.price_id ||
-    line.target.type !== "self_subject" || line.start.type !== "on_acceptance" || line.quantity !== 1
+    line?.id !== request.line_id || line.price_id !== request.price_id || line.type.type !== "subscription" ||
+    line.type.offering_id !== request.offering_id || line.type.access_id !== request.access_id ||
+    line.type.plan_id !== request.plan_id ||
+    !sameMinimum(line.type.minimum, chosenMinimum(request.minimum_amount)) ||
+    line.type.target.type !== "self_subject" || line.type.start.type !== "on_acceptance" || line.type.quantity !== 1
   ) {
     throw new DurableRequestError("answer_mismatch", "The sign-up cart does not hold the selected plan and price");
   }
@@ -245,12 +254,14 @@ export async function joinFreeSubscription(
       throw new SubscriptionJoinError("not_free", "This offering isn't a free sign-up in this shop");
     }
     const choice = freeChoice(group, accessId, wanted, marketId, params.tier);
-    const minimum = group.plans.find((plan) => plan.plan_id === choice.plan_id)?.rules.find(
-      (rule) => rule.type === "purchase_minimum" && rule.amount.type === "negotiated",
-    );
-    if (minimum?.type === "purchase_minimum" && minimum.amount.type === "negotiated") {
+    const range = group.plans
+      .find((plan) => plan.plan_id === choice.plan_id)
+      ?.rules.flatMap(({ type }) =>
+        type.type === "purchase_minimum" && type.amount.type === "negotiated" ? [type.amount] : [],
+      )[0];
+    if (range !== undefined) {
       const amount = params.minimum_amount;
-      if (amount === undefined || !Number.isSafeInteger(amount) || amount < minimum.amount.min || amount > minimum.amount.max)
+      if (amount === undefined || !Number.isSafeInteger(amount) || amount < range.min || amount > range.max)
         throw new TypeError("Choose an agreed purchase minimum within the plan's range");
     } else if (params.minimum_amount !== undefined) {
       throw new TypeError("This plan does not accept a negotiated purchase minimum");

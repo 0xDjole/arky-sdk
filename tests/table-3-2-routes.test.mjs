@@ -47,12 +47,11 @@ test("every Table 3.2 entity-owned .find and me.find* route posts flat JSON to i
     ["inventory-movements/query", () => admin.commerce.inventoryMovement.find({ space_id: ids.space, index: "inventory_movements", limit: 5 }), { index: "inventory_movements", limit: 5 }],
     ["inventory-units/query", () => admin.commerce.inventoryUnit.find({ space_id: ids.space, index: "inventory_units", limit: 5 }), { index: "inventory_units", limit: 5 }],
     ["fulfillments/query", () => admin.commerce.fulfillment.find({ space_id: ids.space, index: "fulfillments", limit: 5 }), { index: "fulfillments", limit: 5 }],
-    ["fulfillment-jobs/query", () => admin.commerce.fulfillmentJob.find({ space_id: ids.space, index: "fulfillment_jobs", limit: 5 }), { index: "fulfillment_jobs", limit: 5 }],
     ["digital-library-grants/query", () => admin.commerce.library.findGrants({ space_id: ids.space, index: "digital_library_grants", limit: 5 }), { index: "digital_library_grants", limit: 5 }],
     ["digital-library-assets/query", () => admin.commerce.library.findAssets({ space_id: ids.space, index: "digital_library_assets", limit: 5 }), { index: "digital_library_assets", limit: 5 }],
     ["fiscal-receipts/query", () => admin.commerce.order.fiscalReceipt.find({ space_id: ids.space, index: "fiscal_receipts", limit: 5 }), { index: "fiscal_receipts", limit: 5 }],
     ["collections/query", () => admin.content.collection.find({ space_id: ids.space, index: "collections", limit: 5 }), { index: "collections", limit: 5 }],
-    [`collections/${COLLECTION_ID}/records/query`, () => admin.content.record.find({ space_id: ids.space, collection_id: COLLECTION_ID, index: "records", limit: 5 }), { index: "records", limit: 5 }],
+    [`collections/${COLLECTION_ID}/records/query`, () => admin.content.collectionRecord.find({ space_id: ids.space, collection_id: COLLECTION_ID, index: "records", limit: 5 }), { index: "records", limit: 5 }],
     ["layouts/query", () => admin.layout.find({ space_id: ids.space, index: "layouts", limit: 5 }), { index: "layouts", limit: 5 }],
     ["media/query", () => admin.media.find({ space_id: ids.space, index: "media", limit: 5 }), { index: "media", limit: 5 }],
     ["experiments/query", () => admin.experiments.find({ space_id: ids.space, index: "experiments", limit: 5 }), { index: "experiments", limit: 5 }],
@@ -62,12 +61,12 @@ test("every Table 3.2 entity-owned .find and me.find* route posts flat JSON to i
     ["company-identity-access/query", () => admin.companies.identityAccess.find({ space_id: ids.space, index: "company-identity-access", limit: 5 }), { index: "company-identity-access", limit: 5 }],
     ["identities/query", () => admin.identities.find({ space_id: ids.space, index: "identities", limit: 5 }), { index: "identities", limit: 5 }],
     ["identity-records/query", () => admin.identities.findRecords({ space_id: ids.space, index: "identity-records", limit: 5 }), { index: "identity-records", limit: 5 }],
-    ["suppressions/query", () => admin.identities.suppression.find({ space_id: ids.space, index: "suppressions", limit: 5 }), { index: "suppressions", limit: 5 }],
+    ["message-suppressions/query", () => admin.identities.messageSuppression.find({ space_id: ids.space, index: "message_suppressions", limit: 5 }), { index: "message_suppressions", limit: 5 }],
     ["inboxes/query", () => admin.support.inbox.find({ space_id: ids.space, index: "inboxes", limit: 5 }), { index: "inboxes", limit: 5 }],
-    ["conversations/query", () => admin.support.conversation.find({ space_id: ids.space, index: "conversations", limit: 5 }), { index: "conversations", limit: 5 }],
+    ["inbox-conversations/query", () => admin.support.inboxConversation.find({ space_id: ids.space, index: "inbox_conversations", limit: 5 }), { index: "inbox_conversations", limit: 5 }],
     ["calls/query", () => admin.support.call.find({ space_id: ids.space, index: "calls", limit: 5 }), { index: "calls", limit: 5 }],
-    ["broadcasts/query", () => admin.broadcast.find({ space_id: ids.space, index: "broadcasts", limit: 5 }), { index: "broadcasts", limit: 5 }],
-    ["outgoing-deliveries/query", () => admin.notification.outgoingMessage.find({ space_id: ids.space, index: "outgoing-deliveries", limit: 5 }), { index: "outgoing-deliveries", limit: 5 }],
+    ["message-broadcasts/query", () => admin.messageBroadcast.find({ space_id: ids.space, index: "message_broadcasts", limit: 5 }), { index: "message_broadcasts", limit: 5 }],
+    ["messages/query", () => admin.notification.message.find({ space_id: ids.space, index: "messages", limit: 5 }), { index: "messages", limit: 5 }],
     ["message-rules/query", () => admin.notification.messageRule.find({ space_id: ids.space, index: "message_rules", limit: 5 }), { index: "message_rules", limit: 5 }],
     ["children/query", () => admin.space.findChildren({ space_id: ids.space, index: "children", limit: 5 }), { index: "children", limit: 5 }],
     ["locations/query", () => admin.space.location.find({ space_id: ids.space, index: "locations", limit: 5 }), { index: "locations", limit: 5 }],
@@ -102,7 +101,6 @@ test("every Table 3.2 entity-owned .find and me.find* route posts flat JSON to i
 
   const meRoutes = [
     ["/v1/identities/me/bookings/query", () => member.me.findBookings({ space_id: ids.space, index: "my-bookings", limit: 5 }), { space_id: ids.space, index: "my-bookings", limit: 5 }],
-    ["/v1/identities/me/records/query", () => member.me.findRecords({ space_id: ids.space, index: "my-records", collection_id: COLLECTION_ID, limit: 5 }), { space_id: ids.space, index: "my-records", collection_id: COLLECTION_ID, limit: 5 }],
     ["/v1/identities/me/memberships/query", () => member.me.findMemberships({ index: "my-memberships", limit: 5 }), { index: "my-memberships", limit: 5 }],
     ["/v1/identities/me/spaces/query", () => member.me.findSpaces({ index: "my-spaces", limit: 5 }), { index: "my-spaces", limit: 5 }],
   ];
@@ -129,11 +127,11 @@ test("every Table 3.2 entity-owned .find and me.find* route posts flat JSON to i
     ["returns/query", () => store.commerce.return.find({ index: "returns", limit: 3 }), { index: "returns", limit: 3 }],
     ["rentals/query", () => store.commerce.rental.find({ index: "rentals", limit: 3 }), { index: "rentals", limit: 3 }],
     ["digital-library-grants/query", () => store.commerce.library.findGrants({ index: "digital_library_grants", limit: 3 }), { index: "digital_library_grants", limit: 3 }],
-    [`collections/${COLLECTION_ID}/records/query`, () => store.content.record.find({ collection_id: COLLECTION_ID, index: "records", limit: 3 }), { index: "records", limit: 3 }],
+    [`collections/${COLLECTION_ID}/records/query`, () => store.content.collectionRecord.find({ collection_id: COLLECTION_ID, index: "records", limit: 3 }), { index: "records", limit: 3 }],
     ["companies/query", () => store.companies.find({ index: "companies", limit: 3 }), { index: "companies", limit: 3 }],
     ["company-locations/query", () => store.companies.location.find({ index: "company-locations", limit: 3 }), { index: "company-locations", limit: 3 }],
     ["company-identity-access/query", () => store.companies.identityAccess.find({ index: "company-identity-access", limit: 3 }), { index: "company-identity-access", limit: 3 }],
-    ["conversations/query", () => store.support.conversation.find({ index: "conversations", limit: 3 }), { index: "conversations", limit: 3 }],
+    ["inbox-conversations/query", () => store.support.inboxConversation.find({ index: "inbox_conversations", limit: 3 }), { index: "inbox_conversations", limit: 3 }],
     ["children/query", () => store.space.findChildren({ index: "children", limit: 3 }), { index: "children", limit: 3 }],
     ["locations/query", () => store.space.location.find({ index: "locations", limit: 3 }), { index: "locations", limit: 3 }],
     ["markets/query", () => store.space.market.find({ index: "markets", limit: 3 }), { index: "markets", limit: 3 }],
@@ -150,8 +148,9 @@ test("every Table 3.2 entity-owned .find and me.find* route posts flat JSON to i
   assert.equal("query" in admin, false);
   assert.equal("query" in admin.me, false);
   assert.equal("query" in store, false);
-  assert.equal("submitFeedback" in admin.support.conversation, false);
-  assert.equal("submitFeedback" in store.support.conversation, false);
+  assert.equal("findRecords" in admin.me, false);
+  assert.equal("submitFeedback" in admin.support.inboxConversation, false);
+  assert.equal("submitFeedback" in store.support.inboxConversation, false);
 });
 
 test("Cerebras providers, step-embedded Agent config and WebRTC call routes send exact server payloads", async (context) => {
@@ -169,7 +168,7 @@ test("Cerebras providers, step-embedded Agent config and WebRTC call routes send
   const calls = recordFetch(context, (call) => {
     if (call.path.endsWith("/calls/webrtc")) return webrtcCall;
     if (call.path.endsWith("/inboxes")) return { id: inboxId, space_id: ids.space, key: "intake-inbox", channels: [], created_at: 1, updated_at: 1 };
-    return { id: providerId, space_id: ids.space, type: { type: "cerebras" } };
+    return { id: providerId, space_id: ids.space, type: { type: "cerebras" }, status: "active", created_at: 1, updated_at: 1 };
   });
 
   const admin = createArky({
@@ -198,6 +197,7 @@ test("Cerebras providers, step-embedded Agent config and WebRTC call routes send
       {
         key: "chat",
         step_key: "assistant",
+        default_language: "en",
         type: { type: "chat" },
         steps: [
           {
@@ -205,6 +205,7 @@ test("Cerebras providers, step-embedded Agent config and WebRTC call routes send
             type: {
               type: "agent",
               config: {
+                timezone: "Europe/Sarajevo",
                 status: { type: "active" },
                 model: { type: "cerebras", model_id: "gpt-oss-120b", effort: "low", provider_id: providerId },
                 instructions: "Help visitors concisely.",
@@ -238,7 +239,7 @@ test("Cerebras providers, step-embedded Agent config and WebRTC call routes send
               hand_over_step_key: "team",
             },
           },
-          { key: "team", type: { type: "space" } },
+          { key: "team", type: { type: "hand_off_to_team" } },
         ],
       },
     ],

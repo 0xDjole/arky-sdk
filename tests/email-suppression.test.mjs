@@ -14,7 +14,7 @@ const record = {
 };
 
 function client() {
-  return createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).identities.suppression;
+  return createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).identities.messageSuppression;
 }
 
 function response(value) {
@@ -75,8 +75,8 @@ test("suppressions are blocked and released by explicit commands with the app's 
     assert.equal(method in restrictions, false, method);
   }
   const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  assert.equal("emailSuppression" in admin.identities, false);
-  assert.equal("suppression" in admin, false);
+  for (const removed of ["emailSuppression", "suppression"]) assert.equal(removed in admin.identities, false, removed);
+  assert.equal("messageSuppression" in admin, false);
   assert.equal("query" in admin, false);
 });
 
@@ -95,7 +95,7 @@ test("suppression queries keep their flat types, empty filtered-page cursors and
     return response(record);
   });
   const arky = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  const restrictions = arky.identities.suppression;
+  const restrictions = arky.identities.messageSuppression;
   const first = await restrictions.find({ space_id: spaceId, index: "suppressions", type: "email_block", status: "active", limit: 50 });
   assert.deepEqual(first, { items: [], cursor: "filtered:+/=" });
   const second = await restrictions.find({ space_id: spaceId, index: "suppressions", limit: 100, cursor: first.cursor });
@@ -120,7 +120,7 @@ test("the SDK sends the exact email query parameter without inventing pagination
     calls.push({ url: new URL(url), body: JSON.parse(String(init.body)) });
     return response({ items: [record], cursor: null });
   });
-  await createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).identities.suppression.find({ space_id: spaceId, index: "suppressions", query: "person@example.com" });
+  await createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).identities.messageSuppression.find({ space_id: spaceId, index: "suppressions", query: "person@example.com" });
   assert.deepEqual(calls[0].body, { index: "suppressions", query: "person@example.com" });
 });
 

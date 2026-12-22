@@ -37,6 +37,7 @@ import type {
   ArkySelectShippingParams,
   ArkySetBillingAddressParams,
   ArkySetContactParams,
+  ArkySetLineRecordsParams,
   ArkySetPlaceOfSaleParams,
   ArkySetPromotionCodesParams,
 } from "./types";
@@ -114,7 +115,7 @@ const blockerSteps: Record<QuoteBlocker["type"], BlockerStep> = {
   subscription_change_scheduled: "cart",
   subscription_change_refused: "cart",
   record_condition_refused: "cart",
-  record_required: "cart",
+  record_required: "details",
   record_invalid: "cart",
   payment_unavailable: "cart",
   purchase_order_number_required: "details",
@@ -130,6 +131,7 @@ const blockerSteps: Record<QuoteBlocker["type"], BlockerStep> = {
   documents_unavailable: "cart",
   fiscal_buyer_tax_id_required: "details",
   insufficient_stock: "cart",
+  order_too_large: "cart",
 };
 
 function blockerStep(blocker: QuoteBlocker): BlockerStep {
@@ -459,6 +461,14 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
       });
     },
 
+    setLineRecords(params: ArkySetLineRecordsParams): Promise<ArkyCheckoutState> {
+      return step(async (operation) => {
+        await cart.setLineRecords(params);
+        await quote(operation);
+        return state.get();
+      });
+    },
+
     shipTo(params: ArkyCheckoutShipToParams): Promise<ArkyCheckoutState> {
       return step(async (operation) => {
         await cart.shipTo({ destination: params.destination, ...contact() });
@@ -494,15 +504,15 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
           !reviewed ||
           reviewed.cart_id !== current.id ||
           !delivery?.offers.some((offer) => offer.shipping_rate_id === params.shipping_rate_id) ||
-          !current.deliveries.some((group) => group.id === params.delivery_id)
+          !current.deliveries.some((item) => item.id === params.delivery_id)
         ) {
           throw new CheckoutFlowError("not_ready", "Choose one of the quoted offers for that delivery");
         }
         await cart.setDeliveries({
-          deliveries: current.deliveries.map((group) =>
-            group.id === params.delivery_id
-              ? { ...group, shipping: { type: "selected", shipping_rate_id: params.shipping_rate_id } }
-              : group,
+          deliveries: current.deliveries.map((item) =>
+            item.id === params.delivery_id
+              ? { ...item, shipping: { type: "selected", shipping_rate_id: params.shipping_rate_id } }
+              : item,
           ),
         });
         await quote(operation);

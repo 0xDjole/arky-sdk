@@ -34,7 +34,7 @@ type Location = Admin["companies"]["location"];
 export type OnAccountContracts = [
   Assert<Equal<CheckoutCartOnAccountParams, Public.CheckoutCartOnAccountParams>>,
   Assert<Equal<SetCompanyPurchasingParams, Public.SetCompanyPurchasingParams>>,
-  Assert<Equal<keyof CheckoutCartOnAccountParams, "space_id" | "order_id" | "order_token" | "cart_id" | "expected_updated_at" | "presentation_digest" | "language" | "contact_email" | "contact_phone" | "contact_name" | "payment_option_id" | "terms" | "reason" | "cashier_name" | "confirmation">>,
+  Assert<Equal<keyof CheckoutCartOnAccountParams, "space_id" | "order_id" | "order_token" | "cart_id" | "expected_updated_at" | "presentation_digest" | "language" | "contact_email" | "contact_phone" | "contact_name" | "payment_option_id" | "terms" | "reason" | "cashier_name" | "cashier_tax_id" | "confirmation">>,
   Assert<Equal<Required<CheckoutCartOnAccountParams, "confirmation">, false>>,
   Assert<Equal<CheckoutCartOnAccountParams["confirmation"], CartConfirmationProof | null | undefined>>,
   Assert<Equal<Required<CheckoutCartParams, "confirmation">, false>>,

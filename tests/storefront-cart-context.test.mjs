@@ -7,7 +7,6 @@ import {
   cartRecord,
   checkoutRequest,
   factoryOrderToken,
-  userRecord,
   fixedIdFactories,
   ids,
   installGlobal,
@@ -23,12 +22,10 @@ import {
 
 const userBuyer = { type: "identity" };
 const productLine = {
-  type: "product",
   id: ids.line,
-  variant_id: ids.variant,
-  quantity: 1,
-  form_submission_id: null,
-  price: { price_id: ids.price },
+  price_id: ids.price,
+  record_ids: [],
+  type: { type: "product", product_id: ids.product, variant_id: ids.variant, quantity: 1 },
 };
 const otherVisitorToken = `arky_access_${"w".repeat(43)}`;
 
@@ -57,12 +54,12 @@ function storeWithCart(options = {}) {
   return { store, cart };
 }
 
-test("the space saves deliveries exactly as given, with the loaded cart's id and version, and never makes up another group", async (context) => {
-  const group = {
+test("the space saves deliveries exactly as given, with the loaded cart's id and version, and never makes up another delivery", async (context) => {
+  const delivery = {
     id: "8b79e7c7-7e98-4962-a245-7836a7774054",
-    items: [{ line: { type: "product", line_id: ids.line }, quantity: 1 }],
-    destination: { type: "pickup", location_id: "location-a" },
-    shipping: { type: "selected", shipping_rate_id: "rate-a" },
+    allocations: [{ type: "product", cart_line_id: ids.line, quantity: 1 }],
+    destination: { type: "pickup", location_id: "0d4f6a8c-2e1b-4c3d-9a5e-7f9b1d3c5e7a" },
+    shipping: { type: "selected", shipping_rate_id: "aa785c79-bd77-423a-b405-03c98a81d379" },
     timing: { type: "window", from: 1_800_000_000_000, to: 1_800_003_600_000 },
   };
   let version = 1_700_000_000_001;
@@ -71,12 +68,12 @@ test("the space saves deliveries exactly as given, with the loaded cart's id and
     return cartRecord({ lines: [productLine], deliveries: call.body.deliveries ?? [], updated_at: version });
   });
   const { store, cart } = storeWithCart();
-  await cart.setDeliveries({ deliveries: [group] });
-  assert.deepEqual(cart.cart.get().deliveries, [group]);
+  await cart.setDeliveries({ deliveries: [delivery] });
+  assert.deepEqual(cart.cart.get().deliveries, [delivery]);
   await cart.setDeliveries({ deliveries: [] });
   await cart.setBillingAddress({ billing_address: null });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["PUT", `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`, { expected_updated_at: 1_700_000_000_001, market_id: ids.market, deliveries: [group] }],
+    ["PUT", `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`, { expected_updated_at: 1_700_000_000_001, market_id: ids.market, deliveries: [delivery] }],
     ["PUT", `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`, { expected_updated_at: 1_700_000_000_002, market_id: ids.market, deliveries: [] }],
     ["PUT", `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`, { expected_updated_at: 1_700_000_000_003, market_id: ids.market, billing_address: null }],
   ]);

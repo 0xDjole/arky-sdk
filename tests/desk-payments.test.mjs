@@ -5,7 +5,6 @@ import { errorResponse, ids, recordFetch } from "./helpers/arky-fixtures.mjs";
 
 const deskDevice = "2d7f9b14-6c38-4a05-9e21-8b4c0f6a3d57";
 const cardPayment = "8b3e6f21-4c97-4d0a-b5e2-1f7c9a3d6e84";
-const actor = { type: "session", identity_id: ids.member, session_id: ids.session };
 
 function admin() {
   return createArky({ apiUrl: "https://desk.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
@@ -19,14 +18,14 @@ function saleReceipt() {
     fiscal_device_id: deskDevice,
     type: {
       type: "sale",
-      targets: [{ type: "booking", line_id: ids.line }],
+      targets: [{ type: "booking", order_line_id: ids.line }],
       payments: [{ payment_id: ids.payment, amount: 600 }, { payment_id: cardPayment, amount: 400 }],
     },
     document: {
       type: "tax_core_items",
       lines: [
         {
-          target: { type: "booking", line_id: ids.line },
+          target: { type: "booking", order_line_id: ids.line },
           name: "Pregled",
           unit: "kom",
           code: "86900000",
@@ -40,6 +39,7 @@ function saleReceipt() {
       buyer: { type: "anonymous" },
       state: { type: "requested" },
     },
+    print: "at_desk",
     created_at: 2,
     updated_at: 2,
   };
@@ -53,8 +53,9 @@ function recorded(id, money, method, reference) {
     payment_option_id: ids.paymentOption,
     payment_option_key: "desk",
     money,
-    type: { type: "recorded", method, reference, actor, status: { type: "active" }, refunds: [] },
+    type: { type: "recorded", method, reference: reference === null ? { type: "none" } : { type: "text", text: reference }, cashier: { type: "identity", identity_id: ids.member }, status: { type: "active" } },
     holds: [],
+    refunds: [],
     status: "paid",
     void: { type: "available" },
     created_at: 2,
@@ -127,20 +128,25 @@ test("a refund Stripe started is allocated with the payment version, to the orde
   const refundId = "6e2a9d47-1b85-4c30-9f7e-2d4c8a1b5e93";
   const credit = { type: "commercial_credit", allocations: [{ order_credit_line_id: "7c4d1e92-5a38-4b06-9f2e-1d8b3c6a0e57", amount: 500 }] };
   const excess = { type: "excess_collection", reason: "The user paid twice" };
-  const allocated = (application) => ({
+  const allocated = (allocation) => ({
     id: ids.payment,
-    type: {
-      type: "stripe_checkout",
-      refunds: [{ type: "stripe_dashboard", id: refundId, money: { amount: 500, currency: "eur" }, source: { type: "allocated", reason: "requested_by_customer", actor, application }, status: { type: "succeeded", stripe_refund_id: "re_1", balance_transaction_id: "txn_1" }, created_at: 2 }],
-    },
+    refunds: [{
+      id: refundId,
+      space_id: ids.space,
+      order_id: ids.order,
+      payment_id: ids.payment,
+      money: { amount: 500, currency: "eur" },
+      type: { type: "stripe_dashboard", reason: { type: "text", text: "requested_by_customer" }, allocation, status: { type: "succeeded", stripe_refund_id: "re_1", balance_transaction_id: "txn_1" } },
+      created_at: 2,
+      updated_at: 3,
+    }],
   });
   const answers = [allocated(credit), allocated(excess)];
   const calls = recordFetch(context, () => answers.shift());
-  const api = admin().commerce.payment;
-  const first = await api.allocateRefund({ space_id: ids.space, payment_id: ids.payment, refund_id: refundId, expected_updated_at: 9, application: credit, allocations: credit.allocations });
-  const second = await api.allocateRefund({ space_id: ids.space, payment_id: ids.payment, refund_id: refundId, expected_updated_at: 10, application: excess });
-  assert.deepEqual([first.type.refunds[0].source.application, second.type.refunds[0].source.application], [credit, excess]);
-  assert.equal("allocations" in second.type.refunds[0].source, false);
+  const api = admin().commerce.paymentRefund;
+  const first = await api.allocate({ space_id: ids.space, payment_id: ids.payment, refund_id: refundId, expected_updated_at: 9, application: credit });
+  const second = await api.allocate({ space_id: ids.space, payment_id: ids.payment, refund_id: refundId, expected_updated_at: 10, application: excess });
+  assert.deepEqual([first.refunds[0].type.allocation, second.refunds[0].type.allocation], [credit, excess]);
   const path = `/v1/spaces/${ids.space}/payments/${ids.payment}/refunds/${refundId}/allocations`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", path, { expected_updated_at: 9, application: credit }],
@@ -152,7 +158,7 @@ test("a second allocation of the same refund ends with Arky's REFUND_ALLOCATED",
   const refundId = "6e2a9d47-1b85-4c30-9f7e-2d4c8a1b5e93";
   const calls = recordFetch(context, () => errorResponse(409, "PAYMENT.REFUND_ALLOCATED", "This refund already names its application"));
   await assert.rejects(
-    admin().commerce.payment.allocateRefund({ space_id: ids.space, payment_id: ids.payment, refund_id: refundId, expected_updated_at: 11, application: { type: "excess_collection", reason: "Again" } }),
+    admin().commerce.paymentRefund.allocate({ space_id: ids.space, payment_id: ids.payment, refund_id: refundId, expected_updated_at: 11, application: { type: "excess_collection", reason: "Again" } }),
     (error) => error.statusCode === 409 && error.code === "PAYMENT.REFUND_ALLOCATED",
   );
   assert.equal(calls.length, 1);

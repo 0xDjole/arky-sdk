@@ -3,6 +3,7 @@ import type {
   BookingOffering,
   BookingResource,
   BookingService,
+  GetBookingOfferingByKeyParams,
   GetBookingOfferingParams,
   GetBookingResourceByKeyParams,
   GetBookingServiceByKeyParams,
@@ -13,7 +14,6 @@ import type {
   ImportProductPriceFields,
   GetAccessOfferingByKeyParams,
   Product,
-  AccessOffering,
   AccessOfferingDetail,
 } from "arky-sdk";
 import type { GetAccessOfferingByKeyParams as PublicAccessOfferingKey } from "arky-sdk/types";
@@ -24,7 +24,8 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ?
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 
 export type ExactDefinitions = [
-  Assert<Equal<ImportProductRow["collection_id"], string | null | undefined>>,
+  Assert<Missing<ImportProductRow, "collection_id" | "fields" | "records" | "slugs">>,
+  Assert<Equal<ImportProductRow["key"], string>>,
   Assert<Equal<ImportProductRow["prices"], ImportProductItem[] | undefined>>,
   Assert<Equal<keyof ImportProductItem, "tier" | "market_id" | "prices">>,
   Assert<Equal<ImportProductItem["prices"], ImportProductPrice[]>>,
@@ -45,5 +46,8 @@ export type ExactDefinitions = [
   Assert<Equal<Awaited<ReturnType<Arky["commerce"]["bookingResource"]["getByKey"]>>, BookingResource>>,
   Assert<Equal<Parameters<Arky["commerce"]["bookingOffering"]["get"]>[0], GetBookingOfferingParams>>,
   Assert<Equal<keyof GetBookingOfferingParams, "space_id" | "id">>,
+  Assert<Equal<Parameters<Arky["commerce"]["bookingOffering"]["getByKey"]>[0], GetBookingOfferingByKeyParams>>,
+  Assert<Equal<keyof GetBookingOfferingByKeyParams, "space_id" | "key">>,
+  Assert<Equal<Awaited<ReturnType<Arky["commerce"]["bookingOffering"]["getByKey"]>>, BookingOffering>>,
   Assert<Equal<Awaited<ReturnType<Arky["commerce"]["bookingOffering"]["get"]>>, BookingOffering>>,
 ];

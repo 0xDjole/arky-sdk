@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   createArky,
-  orderBookingItems,
-  orderProductItems,
-  orderSubscriptionItems,
-  orderRentalItems,
+  orderBookingLines,
+  orderBookingSupplementLines,
+  orderProductLines,
+  orderSubscriptionLines,
+  orderRentalLines,
 } from "../dist/index.js";
 import { companyLocationOrder, retainedOrder as retained } from "./fixtures/retained-order.mjs";
-import { accessToken, apiUrl as storefrontApiUrl, errorResponse, factoryOrderToken, fixedIdFactories, ids, recordFetch, signedInStorage, storefrontIdentity } from "./helpers/arky-fixtures.mjs";
+import { accessToken, apiUrl as storefrontApiUrl, errorResponse, factoryOrderToken, fixedIdFactories, ids, recordFetch, signedInStorage } from "./helpers/arky-fixtures.mjs";
 
 const baseUrl = "https://api.example.test";
 const spaceId = retained.space_id;
@@ -18,54 +19,61 @@ function client() {
   return createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
-test("an order read keeps its storefront source, the placed snapshot and every line family as sent", async (context) => {
+test("an order read keeps its client source, every line family and what was sold as sent", async (context) => {
   const calls = recordFetch(context, () => retained);
   const order = await client().commerce.order.get({ space_id: spaceId, id: retained.id });
   assert.deepEqual(order, retained);
-  assert.deepEqual(order.source, { type: "storefront", cart_id: retained.source.cart_id, session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63", identity: { type: "existing_confirmed" } });
-  assert.deepEqual(order.lines.map((line) => line.type), ["product", "booking", "subscription"]);
-  assert.equal("placed_by" in order.source, false);
+  assert.deepEqual(order.source, {
+    type: "client",
+    cart_id: retained.source.cart_id,
+    session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63",
+    acting: { type: "self_only" },
+    identity: { type: "existing_confirmed" },
+  });
+  assert.deepEqual(order.lines.map((line) => line.type.type), ["product", "booking", "subscription"]);
   assert.deepEqual(order.buyer, { type: "identity" });
-  const [product] = orderProductItems(order);
-  const [booking] = orderBookingItems(order);
-  const [subscriptionLine] = orderSubscriptionItems(order);
-  assert.equal(product.snapshot.product_key, "consultation-credit");
-  assert.equal(product.money_runs[0].money.unit_price, 1000);
-  assert.equal("type" in product, true);
-  assert.equal(booking.snapshot.service_key, "consultation");
-  assert.deepEqual(booking.status, { type: "confirmed", attendance: { type: "upcoming", response: { type: "unanswered" } } });
-  assert.deepEqual(booking.changes, []);
-  assert.deepEqual(booking.supplements, []);
-  assert.equal("reschedules" in booking, false);
-  assert.equal("attendance" in booking, false);
-  assert.equal(subscriptionLine.grant_id, ids.accessGrant);
-  assert.equal("type" in subscriptionLine, true);
-  assert.deepEqual(orderRentalItems(order), []);
-  assert.deepEqual(orderProductItems(null), []);
+  const [product] = orderProductLines(order);
+  const [booking] = orderBookingLines(order);
+  const [subscriptionLine] = orderSubscriptionLines(order);
+  assert.deepEqual(product.type.sku, { type: "text", text: "CC-1" });
+  assert.deepEqual(product.type.document_item, { type: "named", name: "Consultation credit", unit: "pcs" });
+  assert.deepEqual(product.type.record_ids, ["2f4b6d80-1a3c-4e5f-8b7d-9c0e2a4f6b81"]);
+  assert.equal(product.type.allocations[0].money.unit_price, 1000);
+  assert.deepEqual(product.type.allocations[0].place, { type: "billing" });
+  assert.deepEqual(booking.type.status, { type: "confirmed", attendance: { type: "upcoming", response: { type: "unanswered" } } });
+  assert.deepEqual(booking.type.changes, []);
+  assert.equal(booking.type.timezone, "America/New_York");
+  assert.deepEqual(orderBookingSupplementLines(order), []);
+  assert.equal(subscriptionLine.type.grant_id, ids.accessGrant);
+  assert.equal(subscriptionLine.type.version.origin.type, "priced");
+  assert.deepEqual(orderRentalLines(order), []);
+  assert.deepEqual(orderProductLines(null), []);
   assert.equal(order.totals.total, 2900);
-  for (const retired of ["product_items", "booking_items", "digital_items", "payment_id", "shipping_lines", "market_snapshot", "money"]) {
-    assert.equal(retired in order, false, retired);
+  for (const line of order.lines) {
+    for (const retired of ["snapshot", "money_runs", "quantity", "status"]) assert.equal(retired in line, false, retired);
   }
+  for (const retired of ["fields", "blocks", "records", "snapshot"]) assert.equal(retired in order, false, retired);
   assert.deepEqual(calls.map(({ method, href }) => [method, href]), [["GET", `${baseUrl}/v1/spaces/${spaceId}/orders/${retained.id}`]]);
 });
 
-test("a company location order keeps its buyer, purchase order number, tax registrations, account placement and on-account approval", async (context) => {
+test("a company location order keeps its buyer, purchase order number, tax, account placement and on-account approval", async (context) => {
   const calls = recordFetch(context, () => companyLocationOrder);
   const order = await client().commerce.order.get({ space_id: spaceId, id: companyLocationOrder.id });
   assert.deepEqual(order, companyLocationOrder);
   assert.deepEqual(order.buyer, {
     type: "company_location",
     company_location_id: ids.companyLocation,
+    company_name: "Retained Buyer Ltd",
+    location_name: "Sarajevo branch",
     purchase_order: { type: "number", number: "PO-2026-7" },
-    tax_registrations: [{ country: "BA", region: null, identifier: "4200000000000" }],
+    tax: { type: "standard", registrations: [{ country: "BA", region: null, identifier: "4200000000000" }] },
   });
   assert.deepEqual(order.source, {
-    type: "manual",
+    type: "space",
     cart_id: companyLocationOrder.source.cart_id,
-    identity: { type: "existing_unconfirmed" },
+    identity: { type: "existing_confirmed" },
   });
   assert.deepEqual(order.collection.approval, { type: "manual", reason: "One-time Net30 for the location" });
-  assert.equal("actor" in order.collection.approval, false);
   assert.equal("company_id" in order.buyer, false);
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [["GET", `/v1/spaces/${spaceId}/orders/${companyLocationOrder.id}`]]);
 });
@@ -118,24 +126,23 @@ test("a refused order change is propagated once, without a retry or a replacemen
   }
 });
 
-test("contact, blocks, delivery address and sold booking changes carry the exact current Order version", async (context) => {
+test("contact, delivery address and sold booking changes carry the exact current Order version", async (context) => {
   const calls = recordFetch(context, () => retained);
   const api = client().commerce.order;
   const contact = { name: { type: "name", first_name: "New", last_name: "Contact" }, email: { type: "email", email: "updated@example.test", language: "bs" }, phone: null };
-  const blocks = [{ key: "note", type: "text", value: "Accepted gift note" }];
   const delivery = ids.otherLine;
   const booking = ids.line;
-  const address = { country: "BA", street1: "Changed street", city: "Sarajevo", postal_code: "71000" };
-  await api.update({ space_id: spaceId, id: retained.id, expected_updated_at: 10, contact, blocks });
+  const address = { name: "New Contact", company: null, street1: "Changed street", street2: null, city: "Sarajevo", state: null, postal_code: "71000", country: "BA", phone: null, email: null };
+  await api.update({ space_id: spaceId, id: retained.id, expected_updated_at: 10, contact });
   await api.correctDeliveryAddress({ space_id: spaceId, order_id: retained.id, delivery_id: delivery, expected_updated_at: 11, address });
   await api.rescheduleBookingItem({ space_id: spaceId, order_id: retained.id, order_booking_item_id: booking, expected_updated_at: 12, starts_at: 1_800_000_000_000, notify_user: false });
-  await api.cancelBookingItem({ space_id: spaceId, order_id: retained.id, order_booking_item_id: booking, order_credit_id: ids.credit, expected_updated_at: 13, notify_user: true });
+  await api.cancelBookingItem({ space_id: spaceId, order_id: retained.id, order_booking_item_id: booking, order_credit_id: ids.credit, expected_updated_at: 13, notify_user: true, cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" });
   const base = `/v1/spaces/${spaceId}/orders/${retained.id}`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["PATCH", base, { expected_updated_at: 10, contact, blocks }],
+    ["PATCH", base, { expected_updated_at: 10, contact }],
     ["PATCH", `${base}/deliveries/${delivery}/address`, { expected_updated_at: 11, address }],
     ["POST", `${base}/booking-items/${booking}/reschedule`, { expected_updated_at: 12, starts_at: 1_800_000_000_000, notify_user: false }],
-    ["POST", `${base}/booking-items/${booking}/cancel`, { order_credit_id: ids.credit, expected_updated_at: 13, notify_user: true }],
+    ["POST", `${base}/booking-items/${booking}/cancel`, { order_credit_id: ids.credit, expected_updated_at: 13, notify_user: true, cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" }],
   ]);
 });
 
@@ -143,14 +150,22 @@ test("order history retains the actual newly shipped rental quantity", async (co
   const rental = { rental_id: "73d24da5-90db-4139-938a-186a868bbbf0", newly_shipped_quantity: 3 };
   const response = { ...retained, deliveries: [{
     id: "28bdfd05-6695-4a15-a6df-0d34147d48ce",
-    destination: { type: "delivery", address: { country: "BA" } },
+    space_id: spaceId,
+    order_id: retained.id,
+    position: 0,
+    zone_id: "3f5a7c9e-1b2d-4e6f-8a0c-5d7e9f1b3c4a",
+    destination: { type: "delivery", address: retained.billing_address.address },
     shipping_method_id: "a190e61c-1e30-4b7f-8a3c-1ca9c67e6057",
     shipping_profile_id: "ba6c50d7-ed46-4fd1-bf80-76c7aac3de4d",
+    fulfillment: { type: "manual_delivery", location_ids: ["0d4f6a8c-2e1b-4c3d-9a5e-7f9b1d3c5e7a"] },
     pricing: { type: "rate", shipping_rate_id: "aa785c79-bd77-423a-b405-03c98a81d379" },
     timing: { type: "asap" },
     delivery_estimate: { type: "none" },
     rentals: [rental],
-    money: retained.lines[0].money_runs[0].money,
+    money: { price: 500, discounts: [], tax: retained.lines[0].type.allocations[0].money.tax },
+    document_item: { type: "none" },
+    created_at: retained.created_at,
+    updated_at: retained.updated_at,
   }] };
   recordFetch(context, () => response);
   const order = await client().commerce.order.get({ space_id: spaceId, id: retained.id });
@@ -184,21 +199,21 @@ test("visit steps, a new length and this-one-and-after changes each name the lin
   for (const [step, version] of [["waiting", 3], ["in_progress", 4], ["upcoming", 10]]) {
     await api.stepBookingItem({ space_id: spaceId, order_id: retained.id, order_booking_item_id: line, expected_updated_at: version, step, fiscal_device_id: deskDevice });
   }
-  await api.stepBookingItem({ space_id: spaceId, order_id: retained.id, order_booking_item_id: line, expected_updated_at: 5, step: "attended", fiscal_device_id: deskDevice });
+  await api.stepBookingItem({ space_id: spaceId, order_id: retained.id, order_booking_item_id: line, expected_updated_at: 5, step: "attended", fiscal_device_id: deskDevice, cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" });
   await api.stepBookingItem({ space_id: spaceId, order_id: retained.id, order_booking_item_id: line, expected_updated_at: 6, step: "no_show", fiscal_device_id: null });
   await api.resizeBookingItem({ space_id: spaceId, order_id: retained.id, order_booking_item_id: line, expected_updated_at: 7, ends_at: 1_800_000_900_000 });
   await api.rescheduleBookingSeries({ space_id: spaceId, order_id: retained.id, order_booking_item_id: line, expected_updated_at: 8, starts_at: 1_800_000_000_000, notify_user: false });
-  await api.cancelBookingSeries({ space_id: spaceId, order_id: retained.id, order_booking_item_id: line, order_credit_id: ids.credit, expected_updated_at: 9, notify_user: true });
+  await api.cancelBookingSeries({ space_id: spaceId, order_id: retained.id, order_booking_item_id: line, order_credit_id: ids.credit, expected_updated_at: 9, notify_user: true, cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" });
   const base = `/v1/spaces/${spaceId}/orders/${retained.id}/booking-items/${line}`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `${base}/waiting`, { expected_updated_at: 3 }],
     ["POST", `${base}/in-progress`, { expected_updated_at: 4 }],
     ["POST", `${base}/upcoming`, { expected_updated_at: 10 }],
-    ["POST", `${base}/attend`, { expected_updated_at: 5, fiscal_device_id: deskDevice }],
+    ["POST", `${base}/attend`, { expected_updated_at: 5, fiscal_device_id: deskDevice, cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" }],
     ["POST", `${base}/no-show`, { expected_updated_at: 6, fiscal_device_id: null }],
     ["POST", `${base}/resize`, { expected_updated_at: 7, ends_at: 1_800_000_900_000 }],
     ["POST", `${base}/series/reschedule`, { expected_updated_at: 8, starts_at: 1_800_000_000_000, notify_user: false }],
-    ["POST", `${base}/series/cancel`, { order_credit_id: ids.credit, expected_updated_at: 9, notify_user: true }],
+    ["POST", `${base}/series/cancel`, { order_credit_id: ids.credit, expected_updated_at: 9, notify_user: true, cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" }],
   ]);
   await assert.rejects(
     async () => api.cancelBookingSeries({ space_id: spaceId, order_id: retained.id, order_booking_item_id: line, order_credit_id: "credit", expected_updated_at: 9, notify_user: true }),
@@ -211,37 +226,50 @@ test("visit steps, a new length and this-one-and-after changes each name the lin
   assert.equal(calls.length, 8);
 });
 
-test("an order read keeps each booking line's branch, supplements, changes and the visit's marks as sent", async (context) => {
-  const mark = { at: 1_800_000_100_000 };
+test("an order read keeps each booking line's branch, its extras as lines of their own, its changes and the visit's marks as sent", async (context) => {
+  const [booked] = orderBookingLines(retained);
+  const roomTimes = { from: 1_800_000_000_000, to: 1_800_001_800_000 };
   const supplement = {
-    from: 0,
-    line_id: "4a6c8e0b-2d4f-4b6a-8c0e-2a4c6e8a0b2d",
-    booking_offering_id: ids.otherLine,
-    booking_service_id: "5b7d9f1c-3e5a-4c7b-9d1f-3b5d7f9b1c3e",
-    booking_resource_id: "6c8e0a2d-4f6b-4d8c-8e2a-4c6e8a0c2d4f",
-    service_key: "room",
-    resource_key: "room-two",
-    interval: { from: 1_800_000_000_000, to: 1_800_001_800_000 },
-    capacity_intervals: [{ from: 1_800_000_000_000, to: 1_800_001_800_000 }],
-    price: { type: "free" },
-    record_id: null,
-    supplements: [],
-    status: { type: "taken_off", at: 1_800_000_300_000 },
+    id: "4a6c8e0b-2d4f-4b6a-8c0e-2a4c6e8a0b2d",
+    space_id: spaceId,
+    space_type: { type: "live" },
+    order_id: retained.id,
+    position: 3,
+    type: {
+      type: "booking_supplement",
+      parent_order_line_id: booked.id,
+      rule_id: "9f1b3d5e-6c28-4a70-b2d4-8e0a5c7f1b69",
+      booking_offering_id: ids.otherLine,
+      booking_service_id: "5b7d9f1c-3e5a-4c7b-9d1f-3b5d7f9b1c3e",
+      interval: roomTimes,
+      resources: [{ rule_id: "1d3f5b7a-8e40-4c62-9f1b-3a5c7e9d2b84", booking_resource_id: "6c8e0a2d-4f6b-4d8c-8e2a-4c6e8a0c2d4f", units: 1, intervals: [roomTimes] }],
+      session: { type: "none" },
+      price: { type: "included" },
+      billed_quantity: 1,
+      money: { ...booked.type.money, unit_price: 0 },
+      document_item: { type: "named", name: "Room", unit: "h" },
+      status: { type: "removed", at: 1_800_000_300_000 },
+    },
+    created_at: retained.created_at,
+    updated_at: 1_800_000_300_000,
   };
-  const change = { type: { type: "supplement_added", line_id: supplement.line_id }, at: 1_800_000_050_000 };
-  const visit = {
-    ...orderBookingItems(retained)[0],
-    supplements: [supplement],
-    changes: [change],
-    status: { type: "confirmed", attendance: { type: "attended", arrived: { type: "marked", ...mark }, started: { type: "none" }, finished: { ...mark, at: 1_800_000_200_000 } } },
+  const change = { type: { type: "supplement_added", order_line_id: supplement.id }, at: 1_800_000_050_000 };
+  const attendance = {
+    type: "attended",
+    arrived: { type: "marked", at: 1_800_000_100_000 },
+    started: { type: "none" },
+    finished: { at: 1_800_000_200_000 },
   };
-  const response = { ...retained, lines: [...retained.lines.filter((line) => line.type !== "booking"), visit] };
+  const visit = { ...booked, type: { ...booked.type, changes: [change], status: { type: "confirmed", attendance } } };
+  const response = { ...retained, lines: [...retained.lines.filter((line) => line.type.type !== "booking"), visit, supplement] };
   recordFetch(context, () => response);
   const order = await client().commerce.order.get({ space_id: spaceId, id: retained.id });
-  const [first] = orderBookingItems(order);
-  assert.equal("booking_type" in first, false);
-  assert.equal(first.location_id, visit.location_id);
-  assert.deepEqual(first.supplements, [supplement]);
-  assert.deepEqual(first.changes, [change]);
-  assert.deepEqual(first.status.attendance, { type: "attended", arrived: { type: "marked", ...mark }, started: { type: "none" }, finished: { ...mark, at: 1_800_000_200_000 } });
+  const [first] = orderBookingLines(order);
+  assert.equal(first.type.location_id, booked.type.location_id);
+  assert.deepEqual(first.type.changes, [change]);
+  assert.deepEqual(first.type.status.attendance, attendance);
+  assert.equal("supplements" in first.type, false);
+  assert.deepEqual(orderBookingSupplementLines(order), [supplement]);
+  assert.deepEqual(orderBookingSupplementLines(order, first.id), [supplement]);
+  assert.deepEqual(orderBookingSupplementLines(order, ids.otherLine), []);
 });

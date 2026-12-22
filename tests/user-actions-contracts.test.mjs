@@ -32,9 +32,9 @@ test("Admin queries the typed action timeline and identities through the unified
       id: "a1d5c3e7-2b94-4f60-8e1a-7c3d9b5f2a46",
       space_id: ids.space,
       identity_id: ids.user,
-      origin: { type: "storefront", session_id: ids.session },
+      origin: { type: "client", session_id: ids.session },
       type: { type: "custom", key: "product.view", data: { path: "/products/example" } },
-      occurred_at: 1,
+      created_at: 1,
     },
     {
       id: "c8e2a6f4-1d37-4b95-a0c8-3e5f7d9b1c62",
@@ -42,15 +42,15 @@ test("Admin queries the typed action timeline and identities through the unified
       identity_id: ids.user,
       origin: { type: "platform" },
       type: { type: "order_placed", order_id: ids.order },
-      occurred_at: 2,
+      created_at: 2,
     },
     {
       id: "e4b7d1a9-3c52-4f86-b0d3-8a6c2e9f5b17",
       space_id: ids.space,
       identity_id: ids.user,
       origin: { type: "platform" },
-      type: { type: "subscription_switched", from_access_id: ids.access, to_access_id: ids.plan },
-      occurred_at: 3,
+      type: { type: "subscription_switched", grant_id: ids.accessGrant, offering_id: ids.accessOffering, from_access_id: ids.access, to_access_id: ids.plan },
+      created_at: 3,
     },
   ];
   const calls = recordFetch(context, (call) => call.body?.index === "actions"

@@ -165,7 +165,7 @@ export async function mountMonriCheckoutAction(
   const target = monriContainer(element);
   const host = document.createElement("div");
   monriHostSequence += 1;
-  host.id = `simulated-monri-${monriHostSequence}`;
+  host.id = `arky-monri-${monriHostSequence}`;
   target.appendChild(host);
   let disposed = false;
   let submitted = false;

@@ -8,26 +8,26 @@ import type {
   DeleteOutsideCreditNoteParams,
   DetachOutsideInvoiceParams,
   FindInvoiceNumbersParams,
-  FindInvoicesParams,
-  FindUnissuedInvoicesParams,
+  FindOrderInvoicesParams,
+  FindUnissuedOrderInvoicesParams,
   UnissuedOrderInvoice,
-  GetInvoiceParams,
+  GetOrderInvoiceParams,
   OrderInvoice,
   InvoiceNumbers,
-  IssueInvoiceParams,
-  ReissuedInvoice,
-  ReissueInvoiceParams,
+  IssueOrderInvoiceParams,
+  ReissuedOrderInvoice,
+  ReissueOrderInvoiceParams,
 } from "../types/invoice";
 import { requireId } from "../utils/ids";
 import { segment, spacePath, spaceRecordPath } from "./paths";
 
-const collection = "invoices";
+const collection = "order-invoices";
 
-export const createInvoiceApi = (apiConfig: ApiConfig) => {
-  const invoicePath = (spaceId: string, invoiceId: string) => spaceRecordPath(spaceId, collection, invoiceId);
+export const createOrderInvoiceApi = (apiConfig: ApiConfig) => {
+  const invoicePath = (spaceId: string, orderInvoiceId: string) => spaceRecordPath(spaceId, collection, orderInvoiceId);
 
   return {
-    find(params: FindInvoicesParams, options?: RequestOptions): Promise<PaginatedResponse<OrderInvoice>> {
+    find(params: FindOrderInvoicesParams, options?: RequestOptions): Promise<PaginatedResponse<OrderInvoice>> {
       const { space_id, ...query } = params;
       return apiConfig.httpClient.get<PaginatedResponse<OrderInvoice>>(spacePath(space_id, collection), {
         ...options,
@@ -35,7 +35,7 @@ export const createInvoiceApi = (apiConfig: ApiConfig) => {
       });
     },
 
-    findUnissued(params: FindUnissuedInvoicesParams, options?: RequestOptions): Promise<PaginatedResponse<UnissuedOrderInvoice>> {
+    findUnissued(params: FindUnissuedOrderInvoicesParams, options?: RequestOptions): Promise<PaginatedResponse<UnissuedOrderInvoice>> {
       const { space_id, ...query } = params;
       return apiConfig.httpClient.get<PaginatedResponse<UnissuedOrderInvoice>>(`${spacePath(space_id, collection)}/unissued`, {
         ...options,
@@ -43,14 +43,14 @@ export const createInvoiceApi = (apiConfig: ApiConfig) => {
       });
     },
 
-    get(params: GetInvoiceParams, options?: RequestOptions): Promise<OrderInvoice> {
+    get(params: GetOrderInvoiceParams, options?: RequestOptions): Promise<OrderInvoice> {
       const path = params.order_id
-        ? `${spaceRecordPath(params.space_id, "orders", params.order_id)}/${collection}/${segment(params.invoice_id)}`
-        : invoicePath(params.space_id, params.invoice_id);
+        ? `${spaceRecordPath(params.space_id, "orders", params.order_id)}/invoices/${segment(params.order_invoice_id)}`
+        : invoicePath(params.space_id, params.order_invoice_id);
       return apiConfig.httpClient.get<OrderInvoice>(path, options);
     },
 
-    issue(params: IssueInvoiceParams, options?: RequestOptions): Promise<OrderInvoice> {
+    issue(params: IssueOrderInvoiceParams, options?: RequestOptions): Promise<OrderInvoice> {
       return apiConfig.httpClient.post<OrderInvoice>(
         spacePath(params.space_id, collection),
         { order_id: params.order_id, buyer: params.buyer, memo: params.memo },
@@ -58,11 +58,11 @@ export const createInvoiceApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    reissue(params: ReissueInvoiceParams, options?: RequestOptions): Promise<ReissuedInvoice> {
+    reissue(params: ReissueOrderInvoiceParams, options?: RequestOptions): Promise<ReissuedOrderInvoice> {
       requireId(params.reversal_id, "reversal");
       requireId(params.new_invoice_id, "invoice");
-      return apiConfig.httpClient.post<ReissuedInvoice>(
-        `${invoicePath(params.space_id, params.invoice_id)}/reissue`,
+      return apiConfig.httpClient.post<ReissuedOrderInvoice>(
+        `${invoicePath(params.space_id, params.order_invoice_id)}/reissue`,
         {
           expected_updated_at: params.expected_updated_at,
           reversal_id: params.reversal_id,
@@ -86,7 +86,7 @@ export const createInvoiceApi = (apiConfig: ApiConfig) => {
 
     detachOutside(params: DetachOutsideInvoiceParams, options?: RequestOptions): Promise<OrderInvoice | null> {
       return apiConfig.httpClient.post<OrderInvoice | null>(
-        `${invoicePath(params.space_id, params.invoice_id)}/detach`,
+        `${invoicePath(params.space_id, params.order_invoice_id)}/detach`,
         { expected_updated_at: params.expected_updated_at },
         options,
       );
@@ -95,14 +95,14 @@ export const createInvoiceApi = (apiConfig: ApiConfig) => {
     createOutsideCreditNote(params: CreateOutsideCreditNoteParams, options?: RequestOptions): Promise<OrderInvoice> {
       requireId(params.id, "credit note");
       return apiConfig.httpClient.post<OrderInvoice>(
-        `${invoicePath(params.space_id, params.invoice_id)}/credit-notes`,
+        `${invoicePath(params.space_id, params.order_invoice_id)}/credit-notes`,
         { id: params.id, order_credit_id: params.order_credit_id, number: params.number, document: params.document },
         options,
       );
     },
 
     deleteOutsideCreditNote(params: DeleteOutsideCreditNoteParams, options?: RequestOptions): Promise<DeletedResponse> {
-      return apiConfig.httpClient.delete<DeletedResponse>(invoicePath(params.space_id, params.invoice_id), {
+      return apiConfig.httpClient.delete<DeletedResponse>(invoicePath(params.space_id, params.order_invoice_id), {
         ...options,
         params: { expected_updated_at: params.expected_updated_at },
       });

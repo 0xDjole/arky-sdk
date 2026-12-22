@@ -1,13 +1,6 @@
 import type { EpochMilliseconds } from "./time";
-import type { PostalAddress, ProviderEffectError, ProviderOperationClaim, TaxRate, UnitSpan } from "./common";
-
-export type FiscalTarget =
-  | { type: "product"; line_id: string; span: UnitSpan }
-  | { type: "booking"; line_id: string }
-  | { type: "subscription"; line_id: string }
-  | { type: "delivery"; delivery_id: string };
-
-export type FiscalAdvanceChain = { type: "goods" } | { type: "target"; target: FiscalTarget };
+import type { PostalAddress, ProviderEffectError, ProviderOperationClaim, TaxRate } from "./common";
+import type { DocumentLineTarget } from "./invoice";
 
 export interface FiscalPaymentPart {
   payment_id: string;
@@ -15,19 +8,20 @@ export interface FiscalPaymentPart {
 }
 
 export type FiscalReceiptType =
-  | { type: "sale"; targets: FiscalTarget[]; payments: FiscalPaymentPart[] }
-  | { type: "advance"; chain: FiscalAdvanceChain; payments: FiscalPaymentPart[] }
+  | { type: "sale"; targets: DocumentLineTarget[]; payments: FiscalPaymentPart[] }
+  | { type: "advance_goods"; payments: FiscalPaymentPart[] }
+  | { type: "advance_target"; target: DocumentLineTarget; payments: FiscalPaymentPart[] }
   | { type: "next_advance"; previous_advance_receipt_id: string; payments: FiscalPaymentPart[] }
   | { type: "advance_settle"; advance_receipt_id: string }
   | { type: "advance_return"; advance_receipt_id: string; payment_id: string; refund_id: string }
   | { type: "advance_correction"; advance_receipt_id: string; reason: string }
-  | { type: "final"; targets: FiscalTarget[]; settle_receipt_id: string; payments: FiscalPaymentPart[] }
+  | { type: "final"; targets: DocumentLineTarget[]; settle_receipt_id: string; payments: FiscalPaymentPart[] }
   | { type: "refund"; original_receipt_id: string; payment_id: string; refund_id: string }
   | { type: "correction"; original_receipt_id: string; reason: string }
   | { type: "copy"; original_receipt_id: string };
 
 export interface TaxCoreLine {
-  target: FiscalTarget;
+  target: DocumentLineTarget;
   name: string;
   unit: string;
   code: string;
@@ -43,10 +37,12 @@ export interface TaxCoreAdvanceLine {
   amount: number;
 }
 
+export type TaxCoreDocumentType = "id_card" | "passport" | "personal_id" | "other";
+
 export type TaxCoreBuyer =
   | { type: "anonymous" }
   | { type: "company"; tax_id: string }
-  | { type: "identity_document"; number: string };
+  | { type: "identity_document"; document_type: TaxCoreDocumentType; number: string };
 
 export type TaxCoreReceiptState =
   | { type: "requested" }
@@ -74,7 +70,7 @@ export interface TaxCoreAdvancesDocument {
 export type FbihPrinterLabel = "A" | "E" | "K";
 
 export interface FbihPrinterLine {
-  target: FiscalTarget;
+  target: DocumentLineTarget;
   name: string;
   unit: string;
   label: FbihPrinterLabel;
@@ -123,7 +119,7 @@ export type CroatiaLineTax =
   | { type: "not_in_vat_system" };
 
 export interface CroatiaLine {
-  target: FiscalTarget;
+  target: DocumentLineTarget;
   name: string;
   unit: string;
   quantity: number;
@@ -243,6 +239,7 @@ export interface CorrectFiscalReceiptParams {
   reason: string;
   then: FiscalCorrectionFollowUp;
   cashier_name: string;
+  cashier_tax_id?: string | null;
 }
 
 export type FiscalReceiptSettlement =
@@ -266,6 +263,7 @@ export interface IssueFiscalReceiptsParams {
   order_id: string;
   fiscal_device_id: string;
   cashier_name: string;
+  cashier_tax_id?: string | null;
 }
 
 export type TaxCoreInvoiceType = "Normal" | "Advance" | "Copy";

@@ -47,7 +47,6 @@ const removedIdentifiers = [
   "OrderCancellationDecision",
   "PaymentCapture",
   "PaymentDispute",
-  "PaymentRefund",
   "createRefundApi",
   "createPaymentDisputeApi",
   "ProviderNotification",
@@ -111,7 +110,6 @@ const removedIdentifiers = [
   "SpaceSubscription",
   "SpacePlanCharge",
   "DigitalAsset",
-  "MediaVisibility",
   "SpaceProviderLogin",
   "RoleScope",
   "Role",
@@ -298,14 +296,12 @@ const removedIdentifiers = [
   "PackageMemberSelfTermsSource",
   "source_revision_id",
   "amend_terms",
-  "ExperimentEligibility",
   "ExperimentAssignment",
   "StoreUsage",
   "BookingCapacityClaim",
   "BookingResourceCapacityDay",
   "CheckoutPayment",
   "CalendarDateRange",
-  "CartLineType",
   "TypedCustomerActionKey",
   "FindOrderNotesParams",
   "CreateOrderNoteParams",
@@ -425,7 +421,6 @@ const removedIdentifiers = [
   "FormScope",
   "CustomerScope",
   "BookingResourceScope",
-  "BookingServiceScope",
   "PhoneNumberScope",
   "own_locations",
   "CompanyMembershipScope",
@@ -590,7 +585,6 @@ const removedIdentifiers = [
   "allow_register",
   "expected_indexes",
   "expected_index_ids",
-  "FindClientCatalogItemsParams",
   "StoreCatalogQueryParams",
   "CatalogQueryParamsBody",
   "ClientRecord",
@@ -645,7 +639,6 @@ const removedIdentifiers = [
   "spaceIndex",
   "ownMembershipIndex",
   "memberSpaceGrantIndex",
-  "spaceIndex",
   "getClientSpaceByKey",
   "getClientNetworkSpace",
   "resolveClientSpace",
@@ -683,6 +676,313 @@ const removedIdentifiers = [
   "ChatEmailReply",
   "HandBackToAgentParams",
   "agentIdentityAccess",
+  "AccessGrantHistoryType",
+  "AccessGrantSubscriptionTermsState",
+  "ActOnFulfillmentJobParams",
+  "ActivateEmailSuppressionParams",
+  "ActivatePhoneSuppressionParams",
+  "AddCartBookingParams",
+  "AddCartProductParams",
+  "AddCartSubscriptionParams",
+  "AddConversationParticipantParams",
+  "ArkyAddBookingParams",
+  "ArkyAddProductParams",
+  "ArkyAddSubscriptionParams",
+  "ArkyRemoveItemParams",
+  "AssignConversationParams",
+  "AuditClientIp",
+  "AuditGrantTarget",
+  "AvailabilityService",
+  "BackorderPolicy",
+  "BookingLineSession",
+  "BookingOfferingResources",
+  "BookingOfferingSupplement",
+  "BookingOfferingSupplementResources",
+  "BookingResourceDateEntry",
+  "BookingResourceHours",
+  "BookingSelfChanges",
+  "BookingSlotPick",
+  "BookingSupplement",
+  "BookingWindowOpening",
+  "CartBookingLine",
+  "CartBookingLineInput",
+  "CartBookingLineResource",
+  "CartBookingLineSupplement",
+  "CartBookingLineSupplementInput",
+  "CartBookingLineSupplementResource",
+  "CartDeliveryItem",
+  "CartPhysicalLineRef",
+  "CartProductLine",
+  "CartProductLineInput",
+  "CartSubscriptionLine",
+  "CartSubscriptionLineInput",
+  "CatalogItemsSelection",
+  "ChangeConversationChatVisibilityParams",
+  "ChatInputField",
+  "ClientAddCartBookingParams",
+  "ClientAddCartProductParams",
+  "ClientAddCartSubscriptionParams",
+  "ClientCartSubscriptionLine",
+  "ClientConversation",
+  "ClientConversationListItem",
+  "ClientConversationMessage",
+  "ClientConversationMessageType",
+  "ClientConversationReply",
+  "ClientConversationType",
+  "ClientFindConversationMessagesParams",
+  "ClientFindConversationsParams",
+  "ClientGetConversationMediaLinkParams",
+  "ClientGetConversationMessageParams",
+  "ClientGetConversationParams",
+  "ClientGrantItem",
+  "ClientMonriCard",
+  "ClientRecordFindParams",
+  "ClientRemoveCartItemParams",
+  "ClientStripeCard",
+  "ClientStripeCardStatus",
+  "ContentRecord",
+  "ConversationInvite",
+  "ConversationInviteRole",
+  "ConversationInviteStatus",
+  "ConversationInviteTarget",
+  "CreateBroadcastParams",
+  "CreateConversationInviteParams",
+  "CreateConversationInviteReply",
+  "CreateFulfillmentParams",
+  "CreateRecordParams",
+  "DeleteBroadcastParams",
+  "DeleteRecordParams",
+  "DeliveryDiscount",
+  "DeliveryStatus",
+  "DeliveryTaxSource",
+  "Dimensions",
+  "DirectRecordQuery",
+  "DisputeResponse",
+  "FindBookingResourcesParams",
+  "FindBookingServicesParams",
+  "FindBroadcastsByIdsParams",
+  "FindBroadcastsBySearchParams",
+  "FindBroadcastsParams",
+  "FindConversationInvitesParams",
+  "FindConversationMessagesParams",
+  "FindConversationsParams",
+  "FindFieldTargetBookingServicesParams",
+  "FindFulfillmentJobsParams",
+  "FindIdentitiesByChannelEmailParams",
+  "FindIdentitiesByChannelNumberParams",
+  "FindIdentitiesByIdsParams",
+  "FindIdentitiesBySearchParams",
+  "FindIdentitiesParams",
+  "FindInvoicesParams",
+  "FindOutgoingMessagesParams",
+  "FindProductsParams",
+  "FindRecordBookingResourcesParams",
+  "FindSuppressionsParams",
+  "FindUnissuedInvoicesParams",
+  "FiscalAdvanceChain",
+  "FiscalTarget",
+  "FulfillmentAssignmentSource",
+  "FulfillmentJob",
+  "FulfillmentJobBuyer",
+  "FulfillmentJobCommand",
+  "FulfillmentJobContact",
+  "FulfillmentJobFindParams",
+  "FulfillmentJobItem",
+  "FulfillmentJobItemImage",
+  "FulfillmentJobLine",
+  "FulfillmentJobLineSource",
+  "FulfillmentJobMethod",
+  "FulfillmentJobMoveLine",
+  "FulfillmentJobPlaceOfSale",
+  "FulfillmentJobStatus",
+  "FulfillmentJobType",
+  "FulfillmentSource",
+  "FulfillmentUnitSpan",
+  "GetBroadcastFieldsParams",
+  "GetBroadcastParams",
+  "GetConversationMediaLinkParams",
+  "GetConversationMessageParams",
+  "GetConversationParams",
+  "GetFulfillmentJobParams",
+  "GetInvoiceParams",
+  "GetOutgoingMessageParams",
+  "GetRecordByKeyParams",
+  "GetRecordParams",
+  "GetSuppressionParams",
+  "HandBackConversationParams",
+  "IdentityFieldFilter",
+  "IdentityRecordAction",
+  "ImportRecordRow",
+  "ImportRecordRowOutcome",
+  "ImportRecordRowResult",
+  "ImportRecordsParams",
+  "ImportRecordsResult",
+  "InboxConversationEmail",
+  "IndexDefinition",
+  "IndexStatusView",
+  "IndexView",
+  "InventoryCustoms",
+  "InventoryPhysical",
+  "InventoryQuantity",
+  "InventoryUnitAllocation",
+  "InvoiceTarget",
+  "IssueInvoiceParams",
+  "LineDiscount",
+  "LoadContentCollectionParams",
+  "LoadContentRecordParams",
+  "LoadedContentFor",
+  "MarkClientConversationReadParams",
+  "MarkConversationReadParams",
+  "MeFindRecordsParams",
+  "MediaContent",
+  "MessageBroadcastSubscriptionTarget",
+  "MonriCard",
+  "MonriCardPayment",
+  "MonriCheckoutPayment",
+  "MonriRefund",
+  "OrderAccessRevocation",
+  "OrderBookingLineReminder",
+  "OrderBookingLineSession",
+  "OrderBookingLineStatus",
+  "OrderBookingResourcePick",
+  "OrderBookingSnapshot",
+  "OrderBookingSupplementOffering",
+  "OrderDeliveryDestination",
+  "OrderDigitalContent",
+  "OrderInventoryRequirementSnapshot",
+  "OrderLineAccessPlan",
+  "OrderProductFulfillmentSnapshot",
+  "OrderProductSnapshot",
+  "OrderReturnItemOption",
+  "OutsideCreditNoteDocument",
+  "OutsideInvoiceDocument",
+  "PaymentRefundView",
+  "PermissionStandardAccessFilter",
+  "PickupStatus",
+  "PreviewBroadcastParams",
+  "PrintRecordParams",
+  "ProductMoneyRun",
+  "ProductVariantMeasure",
+  "PromotionFixedScope",
+  "QuoteBookingPlan",
+  "QuoteBookingPlanSupplement",
+  "RecordAssignment",
+  "RecordCreateStatus",
+  "RecordEditableStatus",
+  "RecordFieldQuery",
+  "RecordFileLinkParams",
+  "RecordFindParams",
+  "RecordMadeRefundParams",
+  "RecordNumberOperation",
+  "RecordQuery",
+  "RecordQueryParams",
+  "RecordRefundReceiptParams",
+  "RecordSearchParams",
+  "RecordedPayment",
+  "RecordedRefund",
+  "RedeemConversationInviteParams",
+  "RedeemConversationInviteReply",
+  "ReissueInvoiceParams",
+  "ReissuedInvoice",
+  "ReleaseSuppressionParams",
+  "RemoveCartItemParams",
+  "RemoveConversationParticipantParams",
+  "RentalIssueReplacement",
+  "ReopenConversationParams",
+  "ReplyConversationParams",
+  "ResolveConversationParams",
+  "ReturnCancellation",
+  "ReturnItem",
+  "ReturnItemDecision",
+  "ReturnItemRequest",
+  "RevokeConversationInviteParams",
+  "RuleChoice",
+  "ScheduleBroadcastParams",
+  "SelectConversationReplyEmailParams",
+  "SendBroadcastParams",
+  "SendBroadcastTestParams",
+  "SendConversationMessageParams",
+  "SendConversationSmsParams",
+  "SnoozeConversationParams",
+  "StartChatConversationParams",
+  "StartConversationParams",
+  "StartEmailConversationParams",
+  "StoredSubscriptionStart",
+  "StreamConversationMessageParams",
+  "StripeCard",
+  "StripeCardPayment",
+  "StripeCardSetup",
+  "StripeCardStatus",
+  "StripeCheckoutPayment",
+  "StripeDashboardRefund",
+  "StripeDashboardRefundSource",
+  "StripePaymentRefund",
+  "StripeRefund",
+  "SubscriptionContract",
+  "SubscriptionTerms",
+  "SubscriptionTermsEntry",
+  "SubscriptionTermsSchedule",
+  "SubscriptionTermsState",
+  "SwitchAdjustmentBase",
+  "TaxPlace",
+  "UnscheduleBroadcastParams",
+  "UnsubscribeBroadcastParams",
+  "UpdateBroadcastParams",
+  "UpdateConversationDetailsParams",
+  "UpdateRecordParams",
+  "UserFulfillmentJobStatus",
+  "UserOrderShipment",
+  "UserShipmentStatus",
+  "VoicePrompt",
+  "cartBookingItems",
+  "cartProductItems",
+  "cartSubscriptionItems",
+  "copyPriceRef",
+  "createBroadcastApi",
+  "createFulfillmentJobApi",
+  "createInvoiceApi",
+  "createOutgoingMessageApi",
+  "createRecordApi",
+  "createSuppressionApi",
+  "fulfillmentJobLines",
+  "orderBookingItems",
+  "orderProductItems",
+  "orderRentalItems",
+  "orderSubscriptionItems",
+  "selectFulfillmentMoveUnits",
+  "selectFulfillmentUnits",
+  "capacity_units",
+  "money_runs",
+  "fulfillment_job_id",
+  "fulfillment_job_line_id",
+  "fulfillment_unit_index",
+  "terms_id",
+  "current_terms_id",
+  "next_terms_id",
+  "withdrawn_terms_id",
+  "product_items",
+  "booking_items",
+  "subscription_items",
+  "own_records",
+  "verification_activity",
+  "company_bookings",
+  "findByFieldTarget",
+  "createRefund",
+  "recordMadeRefund",
+  "recordRefundReceipt",
+  "cancelRefund",
+  "resolveRefund",
+  "allocateRefund",
+  "free_above_subtotal",
+  "supersedes_cart_id",
+  "approved_space_ids",
+  "required_record_ids",
+  "resource_demand",
+  "hard_capacity",
+  "resource_fields",
+  "price_ref",
+  "self_changes",
+  "slugs",
 ];
 
 const removedIdentifierPattern = new RegExp(`\\b(?:${removedIdentifiers.join("|")})\\b`, "g");
@@ -754,13 +1054,13 @@ function forbidPattern(path, pattern, message) {
   if (match) report(file, source, match.index ?? 0, message);
 }
 
-requirePattern("api/notification.ts", /export const createOutgoingMessageApi\b/, "outgoing message history has its own surface");
+requirePattern("api/notification.ts", /export const createMessageApi\b/, "message history has its own surface");
 requirePattern("api/notification.ts", /export const createSpaceMessageRuleApi\b/, "message rules replace notifications, email templates and webhooks");
 requirePattern("api/spaceProvider.ts", /export const createProviderApi\b/, "a space's Resend login exposes live domain discovery");
 requirePattern("api/notification.ts", /export const createEmailAddressApi\b/, "email addresses replace email senders and support channels");
-requirePattern("api/broadcast.ts", /export const createBroadcastApi\b/, "broadcasts replace campaigns");
+requirePattern("api/broadcast.ts", /export const createMessageBroadcastApi\b/, "message broadcasts replace campaigns");
 requirePattern("api/support.ts", /"inboxes"/, "inboxes and conversations replace support desks and standalone agents");
-requirePattern("api/support.ts", /"conversations\/invites\/redeem"/, "conversations expose invite redemption");
+requirePattern("api/support.ts", /"inbox-conversations\/invites\/redeem"/, "inbox conversations expose invite redemption");
 requirePattern("api/support.ts", /\/hand-back/, "conversations expose handBack");
 requirePattern("api/payment.ts", /"incoming-payments"/, "staff can find incoming payments that exhausted their retry budget");
 requirePattern("api/payment.ts", /"incoming-payments\/retry"/, "staff can retry an identified incoming payment");
@@ -771,7 +1071,7 @@ forbidPattern("index.ts", /X-Arky-(?:Space-Id|Sales-Channel-Id|Locale|Market)/i,
 forbidPattern("index.ts", /"X-Arky-(?:Space-Id|Sales-Channel-Id|Locale|Market)"/i, "the client never injects routing headers");
 forbidPattern("utils/indexQuery.ts", /\b(?:sales_channel_id|market_id|language|tier)\b/, "catalog query runtime params forbid sales_channel_id, market_id, language, and tier");
 forbidPattern("types/price.ts", /export interface CatalogQueryParamsBase\s*\{[^}]*\b(?:sales_channel_id|market_id|language|tier)\b/, "runtime CatalogQueryParams omit definition-bound scope fields");
-requirePattern("types/lookup.ts", /type: "catalog_item_search";\s*sales_channel_id: string;\s*market_id: string;\s*tier: string;\s*language\?: string;/, "CatalogItemSearch definition binds sales_channel_id, market_id, tier, and optional language");
+requirePattern("types/lookup.ts", /type: "catalog_item_search";\s*sales_channel_id: string;\s*market_id: string;\s*tier: string;\s*language: IndexLanguage;/, "a catalog_item_search index binds its sales channel, market, tier and language");
 requirePattern("types/lookup.ts", /type: "identity_record_search";/, "IdentityRecordSearch replaces IdentityRegisterSearch");
 requirePattern("types/lookup.ts", /allow_identity_records\?: boolean;/, "allow_identity_records replaces allow_register");
 for (const file of listTypeScriptFiles(sourceDir)) {
@@ -786,13 +1086,13 @@ for (const file of listTypeScriptFiles(sourceDir)) {
 requirePattern("index.ts", /export function createArky\(/, "the unified entrypoint is createArky");
 requirePattern("index.ts", /export function resolveSpace\(/, "public domain resolution uses resolveSpace on /v1/resolve");
 requirePattern("index.ts", /index: createIndexRegistryApi\(httpClient\)/, "index lifecycle uses unified arky.index registry");
-requirePattern("index.ts", /broadcast: createBroadcastApi\(apiConfig, publicHttpClient\)/, "broadcast unsubscribe uses the public client without a user session");
+requirePattern("index.ts", /messageBroadcast: createMessageBroadcastApi\(apiConfig, publicHttpClient\)/, "a broadcast's unsubscribe uses the public client without a user session");
 requirePattern("index.ts", /parentSession\?: ParentSession;/, "a Standard space's client carries its Network space's sign-in through parentSession");
 requirePattern("api/lookup.ts", /export const createIndexRegistryApi\b/, "index registry lives on api/lookup.ts");
 forbidPattern("api/lookup.ts", /spacePath\(request\.space_id,\s*"query"\)/, "central arky.query is removed; every entity owns its .find route");
-forbidPattern("api/lookup.ts", /\/v1\/identities\/me\/query/, "central arky.me.query is removed; use arky.me.findBookings/findRecords/findMemberships/findSpaces");
+forbidPattern("api/lookup.ts", /\/v1\/identities\/me\/query/, "central arky.me.query is removed; use arky.me.findBookings/findMemberships/findSpaces");
 requirePattern("api/identityMe.ts", /\$\{mePath\}\/bookings\/query/, "arky.me.findBookings posts to /v1/identities/me/bookings/query");
-requirePattern("api/identityMe.ts", /\$\{mePath\}\/records\/query/, "arky.me.findRecords posts to /v1/identities/me/records/query");
+forbidPattern("api/identityMe.ts", /\$\{mePath\}\/records/, "a person's records are read through content.collectionRecord, never through /v1/identities/me");
 requirePattern("api/identityMe.ts", /\$\{mePath\}\/memberships\/query/, "arky.me.findMemberships posts to /v1/identities/me/memberships/query");
 requirePattern("api/identityMe.ts", /\$\{mePath\}\/spaces\/query/, "arky.me.findSpaces posts to /v1/identities/me/spaces/query");
 requirePattern("types/apiError.ts", /export function isIndexCursorConflict\(/, "isIndexCursorConflict helper classifies 409 stale cursor conflicts");
@@ -823,8 +1123,7 @@ requirePattern("api/promotion.ts", /spaceRecordPath\(params\.space_id, "promotio
 requirePattern("api/spaceProvider.ts", /replaceResendKey\(/, "a space replaces its Resend key on the same provider");
 requirePattern("api/support.ts", /\/chat-visibility`/, "staff show or hide a received email in the chat");
 requirePattern("api/return.ts", /\/execute`/, "return actions post to the return's execute route");
-requirePattern("api/fulfillment.ts", /\$\{jobPath\(params\.space_id, params\.fulfillment_job_id\)\}\/execute`/, "fulfillment job commands post to the job's execute route");
-requirePattern("api/fulfillment.ts", /\$\{fulfillmentPath\(params\.space_id, params\.fulfillment_id\)\}\/execute`/, "fulfillment commands post to the fulfillment's execute route");
+requirePattern("api/fulfillment.ts", /\$\{fulfillmentPath\(params\)\}\/execute`/, "fulfillment commands post to the fulfillment's execute route");
 requirePattern("api/rental.ts", /"rentals", params\.id\)\}\/execute`/, "rental commands post to the rental's execute route");
 requirePattern("api/spaceProvider.ts", /stripePath\(params\.space_id, params\.id, "webhook-secret"\)/, "a Stripe login saves the webhook signing secret the merchant pasted");
 requirePattern("api/spaceProvider.ts", /stripePath\(params\.space_id, params\.id, "setup"\)/, "staff check a Stripe login's webhook setup");
@@ -854,8 +1153,8 @@ requirePattern("types/access.ts", /export interface Access\b[^}]*\bconditions:\s
 forbidPattern("types/access.ts", /export interface (?:Access|(?:Create|Update)AccessParams)\s*\{[^}]*\b(?:fields|offering_id|position|product_choices)\b/, "Access is independent of offerings and plans");
 requirePattern("types/subscription.ts", /export interface ReviewSwitchSubscriptionParams\b[\s\S]*\bprice:\s*PriceRef;/, "a subscription switch review names the exact price reference it is priced from");
 requirePattern("types/price.ts", /export interface PriceRef \{\s*price_id:\s*string;\s*\}/, "PriceRef carries the exact price_id");
-requirePattern("types/cart.ts", /export interface CartProductLine \{[^}]*\bprice:\s*PriceRef;/, "a product cart line names its exact price");
-requirePattern("types/cart.ts", /export interface CartProductLineInput \{[^}]*\bprice:\s*PriceRef;/, "a new product cart line names its exact price");
+requirePattern("types/cart.ts", /export interface CartLine \{\s*id: string;\s*price_id: string;\s*record_ids: string\[\];\s*type: CartLineType;\s*\}/, "a cart line names its exact price and the answers to its forms");
+requirePattern("types/cart.ts", /export interface CartLineInput \{\s*id: string;\s*price_id: string;/, "a new cart line names its exact price");
 requirePattern("services/cartSelection.ts", /export function cartScopeKey\(scope: ClientCurrentCartParams, market: string \| null\)/, "a cart scope is one buyer and market");
 requirePattern("services/freeJoin.ts", /price\.level\.type === "buy" &&\s*price\.billing\.type === "never" &&\s*price\.amount === 0/, "a free sign-up requires authority to buy a free one-time plan");
 requirePattern("api/price.ts", /\/copy`/, "prices can be copied across tiers and markets");
@@ -879,16 +1178,34 @@ forbidPattern("types/fiscalReceipt.ts", /export interface Find[A-Za-z]*FiscalRec
 requirePattern("types/fiscalReceipt.ts", /export interface FiscalReceiptDetail extends FiscalReceipt \{\s*deliverable: boolean;\s*\}/, "every staff receipt answer says whether deliver takes the receipt now");
 forbidPattern("types/fiscalReceipt.ts", /export interface FiscalReceipt \{[^}]*\bdeliverable\b/, "the desk agent's claim and recorded payments answer the plain receipt, with no deliverable");
 forbidPattern("api/fiscalReceipt.ts", /Promise<(?:PaginatedResponse<)?FiscalReceipt(?:\[\])?>/, "the staff receipt routes answer FiscalReceiptDetail");
-requirePattern("types/order.ts", /export interface OrderProductLine \{[^}]*\bproduct_id: string \| null;/, "a staff product line names its product, null only for a cancelled line whose variant is gone");
-requirePattern("types/order.ts", /export interface OrderRentalLine \{[^}]*\bproduct_id: string;/, "a staff rental line names the product it rents");
-requirePattern("types/order.ts", /export interface OrderSubscriptionLine \{[^}]*\baccess: OrderLineAccess;/, "a subscription line carries its access summary");
+requirePattern("types/order.ts", /type: "product";\s*product_id: string \| null;\s*variant_id: string;\s*origin: OrderLineOrigin;/, "a product line names its product, null only when its variant is gone");
+requirePattern("types/order.ts", /type: "rental";\s*rental_id: string;\s*product_id: string \| null;/, "a rental line names the product it rents, null only when its variant is gone");
+requirePattern("types/order.ts", /access_offering: OrderLineAccessOffering;\s*access: OrderLineAccess;/, "a subscription line carries its access summary");
 requirePattern("types/order.ts", /delivery_step\?: OrderDeliveryStep;/, "unified Order gates operator delivery_step as optional");
 requirePattern("types/payment.ts", /access\?: PermissionAction;/, "unified Payment gates operator access as optional");
-requirePattern("types/content.ts", /validation_errors\?: \{ field: string; error: string \}\[\];/, "unified ContentRecord gates operator validation_errors as optional");
-requirePattern("api/content.ts", /records\/by-key\//, "content records are read by key through records/by-key");
-requirePattern("api/content.ts", /spacePath\(space_id, "records"\)/, "records post to /v1/spaces/{space_id}/collection-records");
-requirePattern("types/content.ts", /export interface ContentRecord\b/, "records use ContentRecord cleanly without shadowing built-in Record<K, V>");
-requirePattern("types/field.ts", /export interface Field\b/, "universal Field and FieldSchema types exist in types/field.ts");
+requirePattern("types/content.ts", /validation_errors\?: \{ field: string; error: string \}\[\];/, "unified CollectionRecord gates operator validation_errors as optional");
+requirePattern("api/content.ts", /by-key\/\$\{segment\(/, "collection records are read by key through collection-records/by-key");
+requirePattern("api/content.ts", /spacePath\(space_id, "collection-records"\)/, "collection records post to /v1/spaces/{space_id}/collection-records");
+requirePattern("types/content.ts", /export interface CollectionRecord\b/, "records use CollectionRecord cleanly without shadowing built-in Record<K, V>");
+requirePattern("types/field.ts", /export interface CollectionRecordField\b/, "only a collection record has fields");
+for (const path of [
+  "types/accessOffering.ts",
+  "types/cart.ts",
+  "types/client.ts",
+  "types/company.ts",
+  "types/inventory.ts",
+  "types/layout.ts",
+  "types/market.ts",
+  "types/order.ts",
+  "types/payment.ts",
+  "types/price.ts",
+  "types/product.ts",
+  "types/promotion.ts",
+  "types/shipping.ts",
+  "types/subscription.ts",
+]) {
+  forbidPattern(path, /\bCollectionRecordField(?:Input)?\b|\bslug\??:/, "names, pictures and web addresses of an item are records linked to it, never fields of the item");
+}
 requirePattern("types/support.ts", /export interface InboxChannel\b/, "omnichannel InboxChannel interface exists in types/support.ts");
 requirePattern("types/support.ts", /export type InboxChannelType\b/, "omnichannel InboxChannelType union exists in types/support.ts");
 requirePattern("types/support.ts", /export type AgentModel\b/, "modality-agnostic AgentModel union exists in types/support.ts");

@@ -31,10 +31,10 @@ test("a visitor's anonymous session is opened once, for the action that needs it
   );
   const client = clientFor();
   assert.equal(client.hasSession, false);
-  await client.auth.ensureSession(ids.space, { type: "submit_form" });
+  await client.auth.ensureSession(ids.space, { type: "create_record" });
   await client.auth.ensureSession(ids.space, { type: "checkout" });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `${authBase}/anonymous`, { action: { type: "submit_form" } }],
+    ["POST", `${authBase}/anonymous`, { action: { type: "create_record" } }],
   ]);
   assert.deepEqual(client.session, { type: "anonymous", id: ids.session, identity_id: ids.user, identity: null });
   assert.equal(client.auth.visitorToken, visitorToken);

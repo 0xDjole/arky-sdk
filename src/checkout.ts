@@ -21,7 +21,7 @@ export type {
 } from "./types/embeddedCheckout";
 
 function setupIntentId(start: MountPaymentMethodSetupParams["setup"]): string {
-  const status = start.method.type.type === "stripe" ? start.method.type.status : null;
+  const status = start.method.type.type === "stripe_dedicated" ? start.method.type.status : null;
   if (status && status.type === "requires_action") return status.stripe_setup_intent_id;
   const secret = start.client_secret;
   if (!secret) throw new TypeError("Card setup requires its exact confirmation secret");

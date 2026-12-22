@@ -107,7 +107,7 @@ test("an API token is made under the app's id with its scope, shown once, revoke
   const value = `arky_api_${"V".repeat(42)}A`;
   const token = {
     id: tokenId, identity_id: loginIdentityId, name: "CI",
-    token_hint: value.slice(0, 16), space_id: loginNetworkSpaceId, standard_spaces: { type: "ids", space_ids: [spaceId] },
+    token_hint: value.slice(0, 16), space_id: loginNetworkSpaceId, standard_spaces: { type: "selected", space_ids: [spaceId] },
     expiry: { type: "never" }, status: { type: "active" }, created_at: 1, updated_at: 1,
   };
   const revoked = { ...token, status: { type: "revoked", at: 2 }, updated_at: 2 };
@@ -302,7 +302,6 @@ test("account deletion returns the accepted deleting identity", async (context) 
     key: loginIdentityId,
     space_id: loginNetworkSpaceId,
     addresses: [],
-    records: [],
     status: { type: "deleting" },
     channels: [{ type: "email", email: "operator@example.test", language: "en", since: 1, last_used_at: 1 }],
     pin: { type: "set", since: 1 },

@@ -15,9 +15,15 @@ export type ActionType =
   | { type: "support_conversation_started"; conversation_id: string }
   | { type: "support_conversation_escalated"; conversation_id: string }
   | { type: "support_conversation_resolved"; conversation_id: string }
-  | { type: "subscription_activated"; offering_id: string; access_id: string }
-  | { type: "subscription_cancelled"; offering_id: string; access_id: string }
-  | { type: "subscription_switched"; from_access_id: string; to_access_id: string };
+  | { type: "subscription_activated"; grant_id: string; offering_id: string; access_id: string }
+  | { type: "subscription_cancelled"; grant_id: string; offering_id: string; access_id: string }
+  | {
+      type: "subscription_switched";
+      grant_id: string;
+      offering_id: string;
+      from_access_id: string;
+      to_access_id: string;
+    };
 
 export const TYPED_ACTION_KEYS = [
   "cart_item_added",
@@ -39,7 +45,7 @@ export interface Action {
   identity_id: string;
   origin: ActionOrigin;
   type: ActionType;
-  occurred_at: EpochMilliseconds;
+  created_at: EpochMilliseconds;
 }
 
 export interface FindActionsParams {

@@ -5,10 +5,10 @@ import type { SpaceAccess, SpaceAccessLocations } from "../types/access";
 const notHeldByAdmin: readonly AccessRuleTypeName[] = [
   "read_indexes",
   "network_spaces",
-  "create_space",
-  "create_identity",
-  "own_records",
+  "create_own_standard_space",
+  "create_dependent_identity",
   "catalog",
+  "apply_promotions",
   "get_product",
   "rent_product",
   "booking_sessions",
@@ -16,6 +16,8 @@ const notHeldByAdmin: readonly AccessRuleTypeName[] = [
   "purchase_limit",
   "purchase_minimum",
   "space_features",
+  "book_services",
+  "change_own_bookings",
   "receive_bookings",
   "identities_deny",
   "parent_identities",
@@ -23,7 +25,7 @@ const notHeldByAdmin: readonly AccessRuleTypeName[] = [
   "parent_access_grants",
   "parent_delegates",
   "start_conversations",
-  "calls",
+  "call_recordings",
   "company_admin",
   "company_profile",
   "company_addresses",
@@ -34,16 +36,34 @@ const notHeldByAdmin: readonly AccessRuleTypeName[] = [
   "company_digital_products",
   "company_orders",
   "company_subscriptions",
-  "company_bookings",
 ];
 
 function heldPermissions(access: SpaceAccess): AccessRuleType[] {
-  return access.access_definitions.flatMap((entry) => entry.rules);
+  return access.access_definitions.flatMap((entry) => entry.rules.map((rule) => rule.type));
 }
 
 function isAreaWide(permission: AccessRuleType): boolean {
-  if (permission.type === "identities_deny" || permission.type === "read_indexes") return false;
-  return !("filters" in permission) || permission.filters.length === 0;
+  switch (permission.type) {
+    case "identities_deny":
+    case "read_indexes":
+    case "apply_promotions":
+      return false;
+    case "collections":
+    case "create_records":
+      return permission.filters.length === 0 && permission.fields.type === "all";
+    case "book_services":
+      return permission.services.type === "all" && permission.conditions.length === 0;
+    case "change_own_bookings":
+      return permission.services.type === "all";
+    case "catalog":
+      return permission.targets.type === "all" && permission.channels.type === "all";
+    default:
+      return !("filters" in permission) || permission.filters.length === 0;
+  }
+}
+
+function reads(permission: AccessRuleType): boolean {
+  return !("action" in permission) || permission.action !== "fill";
 }
 
 function writes(permission: AccessRuleType): boolean {
@@ -92,7 +112,9 @@ export function spaceAccessReads(
   if (!access) return false;
   return (
     heldByAdmin(access, type) ||
-    heldPermissions(access).some((permission) => permission.type === type && isAreaWide(permission))
+    heldPermissions(access).some(
+      (permission) => permission.type === type && isAreaWide(permission) && reads(permission),
+    )
   );
 }
 

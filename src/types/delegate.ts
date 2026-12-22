@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { RecordAssignment } from "./content";
+import type { CollectionRecordFieldInput } from "./field";
 import type { ChallengeChannel, ProvedChannel } from "./session";
 import type { IdentityAccessStatus, ListedIdentity } from "./access";
 import type { Identity } from "./user";
@@ -46,9 +46,16 @@ export interface DelegateIdentityCreated {
   delegate: IdentityDelegate;
 }
 
+export interface DelegateIdentityRecordInput {
+  id: string;
+  collection_id: string;
+  key: string;
+  fields: CollectionRecordFieldInput[];
+}
+
 export interface CreateDelegateIdentityParams {
   id: string;
-  records?: RecordAssignment[];
+  records?: DelegateIdentityRecordInput[];
 }
 
 export interface HandoverDelegateChannelParams {

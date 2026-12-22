@@ -24,7 +24,6 @@ import {
   authToken,
   cartRecord,
   checkoutRequest,
-  errorResponse,
   factoryOrderToken,
   fixedIdFactories,
   ids,
@@ -34,7 +33,6 @@ import {
   quoteRecord,
   recordFetch,
   signedInStorage,
-  signedInUser,
   storefrontIdentity,
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
@@ -172,14 +170,15 @@ test("Web Crypto defaults fall back to getRandomValues and generate valid order 
   assert.equal(isOrderToken(factoryOrderToken), true);
 });
 
-test("httpClient.postStream handles auth, actAs, and 401 token refresh inside support.conversation.streamMessage", async (context) => {
+test("httpClient.postStream handles auth, actAs, and 401 token refresh inside support.inboxConversation.streamMessage", async (context) => {
   const refreshed = `arky_access_${"n".repeat(43)}`;
+  const agentReply = { id: ids.otherLine, conversation_id: ids.cart, sequence: 2, type: { type: "agent_reply", step_id: ids.picked, text: "Hello there", proposals: [] }, created_at: 1, updated_at: 1 };
   const sseBody = [
     "event: delta",
     'data: {"text":"Hello "}',
     "",
     "event: done",
-    `data: {"conversation":{"id":"${ids.cart}"},"message":{"id":"${ids.line}"},"reply":{"id":"${ids.otherLine}"}}`,
+    `data: ${JSON.stringify(agentReply)}`,
     "",
   ].join("\n");
   let streamAttempts = 0;
@@ -208,14 +207,14 @@ test("httpClient.postStream handles auth, actAs, and 401 token refresh inside su
   const client = createArky({ apiUrl, ...fixedIdFactories, sessionStorage: signedInStorage() });
   client.setActAs(ids.member);
   const events = [];
-  const reply = await client.support.conversation.streamMessage({
+  const reply = await client.support.inboxConversation.streamMessage({
     space_id: ids.space,
     conversation_id: ids.cart,
     id: ids.line,
     text: "Hi",
     onEvent: (event) => events.push(event),
   });
-  assert.equal(reply.message.id, ids.line);
+  assert.deepEqual(reply, agentReply);
   assert.equal(events.length, 2);
   assert.equal(events[0].event, "delta");
   assert.equal(events[1].event, "done");
@@ -230,16 +229,16 @@ test("parent-carried client keeps durable write flows without opening visitor se
   installGlobal(context, "window", globalThis);
   installGlobal(context, "localStorage", new SessionStorage());
   const calls = recordFetch(context, (call) => {
-    if (call.path.endsWith("/records")) return { id: call.body.id, collection_id: call.body.collection_id, fields: [] };
-    if (call.path.endsWith("/conversations")) return { conversation: { id: call.body.id }, message: { id: call.body.message_id } };
+    if (call.path.endsWith("/collection-records")) return { id: call.body.id, space_id: ids.space, collection_id: call.body.collection_id, key: call.body.key, fields: [], status: { type: "active" }, created_at: 1, updated_at: 1 };
+    if (call.path.endsWith("/inbox-conversations")) return { conversation: { id: call.body.id }, messages: [] };
     if (call.path.endsWith("/actions/track")) return {};
     throw new Error(`Unexpected ${call.path}`);
   });
   const network = createArky({ apiUrl, ...fixedIdFactories, sessionStorage: signedInStorage() });
   const clinic = createArky({ apiUrl, ...fixedIdFactories, parentSession: { carrier: network.carrier } });
-  const rec = await clinic.content.record.create({ space_id: ids.space, collection_id: ids.form, fields: [] });
+  const rec = await clinic.content.collectionRecord.create({ space_id: ids.space, collection_id: ids.form, key: "intake", fields: [] });
   assert.ok(rec.id);
-  const conv = await clinic.support.conversation.start({ space_id: ids.space, inbox_key: "chat", language: "en", text: "Hello" });
+  const conv = await clinic.support.inboxConversation.start({ space_id: ids.space, inbox_key: "chat", language: "en" });
   assert.ok(conv.conversation.id);
   await clinic.actions.track({ space_id: ids.space, key: "search", data: { q: "x" } });
   assert.equal(calls.some((call) => call.path.endsWith("/auth/anonymous")), false);
@@ -326,7 +325,15 @@ test("initialize exposes reactive catalog_access, preferredCatalogTier, content.
       { tier: "see-tier", item_type: "booking_service", level: { type: "see_prices" } },
     ],
   };
-  const mediaItem = { id: ids.picked, space_id: ids.space, mime_type: "image/png", resolutions: {} };
+  const picture = { size_bytes: 10, sha256: "a".repeat(64), width_px: 10, height_px: 10, url: "https://media.example.test/photo.webp" };
+  const mediaItem = {
+    id: ids.picked,
+    space_id: ids.space,
+    file_name: "photo.png",
+    type: { type: "public_image", generation_id: ids.member, alt: { en: "A photo" }, format: "webp", original: picture, thumbnail: picture, small: picture, medium: picture, large: picture },
+    created_at: 1,
+    updated_at: 1,
+  };
   const calls = recordFetch(context, (call) => {
     if (call.path.endsWith("/markets/by-key/hrv")) return marketRecord("hrv");
     if (call.path.endsWith("/catalog-access")) return accessA;
@@ -366,8 +373,8 @@ test("initialize exposes reactive catalog_access, preferredCatalogTier, content.
   assert.equal(store.catalog_access.get(), null);
 
   const resolved = await store.content.resolveFields([
-    { id: "f1", key: "title", type: { type: "localized_text", value: { en: "Hello", bs: "Zdravo" } } },
-    { id: "f2", key: "photo", type: { type: "media", media_id: ids.picked } },
+    { id: "f1", schema_field_id: "s1", key: "title", type: { type: "localized_text", value: { en: "Hello", bs: "Zdravo" } }, unique_reference: false },
+    { id: "f2", schema_field_id: "s2", key: "photo", type: { type: "media", media_id: ids.picked }, unique_reference: false },
   ]);
   assert.equal(resolved.text("title"), "Hello");
   assert.deepEqual(resolved.media("photo"), mediaItem);
@@ -397,29 +404,57 @@ test("bookingCalendar.days marks days without priced offerings as unavailable", 
   const day2 = `${year}-${pad(month)}-11`;
   const day1From = Date.parse(`${day1}T10:00:00Z`);
   const day2From = Date.parse(`${day2}T10:00:00Z`);
+  const offering = (id, price) => ({
+    id,
+    space_id: ids.space,
+    key: `offering-${id.slice(0, 8)}`,
+    booking_service_id: serviceId,
+    locations: { type: "all" },
+    hours: { type: "all" },
+    rules: [],
+    status: { type: "active" },
+    created_at: 1,
+    updated_at: 1,
+    price,
+    price_unit: price && "per_guest",
+  });
+  const slot = (from) => {
+    const interval = { from, to: from + 1_800_000 };
+    return {
+      ...interval,
+      spots: 2,
+      interval,
+      resources: [{ rule_id: ids.member, booking_resource_id: resourceId, resource_key: "room-a", units: 1, intervals: [interval] }],
+      supplements: [],
+      picks: [{ type: "resource", rule_id: ids.member, booking_resource_id: resourceId }],
+    };
+  };
   recordFetch(context, (call) => {
     if (call.path.endsWith(`/booking-services/${serviceId}`)) {
       return {
         id: serviceId,
+        space_id: ids.space,
         key: "svc",
-        fields: [],
-        slugs: { en: "svc" },
-        locations: [{ id: locationId, key: "loc", timezone: "UTC", fields: [] }],
+        status: { type: "active" },
+        length: 1_800_000,
+        slot_interval: 1_800_000,
+        booking_window: { type: "no_advance_limit", closes_before_start: 0 },
+        tax_category_id: ids.product,
+        document_item: { type: "none" },
+        created_at: 1,
+        updated_at: 1,
       };
     }
     if (call.path.endsWith("/catalog-items/booking-offerings")) {
       return {
         items: [
-          { id: pricedOffering, booking_service_id: serviceId, duration_minutes: 30, price: { price_id: ids.price, unit_price: { amount: 1000, currency: "eur" } } },
-          { id: unpricedOffering, booking_service_id: serviceId, duration_minutes: 30, price: null },
+          offering(pricedOffering, { level: { type: "buy", mode: { type: "instant" } }, tier: "default", price_id: ids.price, tax_mode: "inclusive", unit_price: { amount: 1000, currency: "eur" }, compare_at: null, priced_at: 1 }),
+          offering(unpricedOffering, null),
         ],
       };
     }
     if (call.path.endsWith("/availability")) {
       return {
-        booking_service_id: serviceId,
-        location_id: locationId,
-        timezone: "UTC",
         from: Number(call.query.from),
         to: Number(call.query.to),
         cursor: null,
@@ -427,20 +462,18 @@ test("bookingCalendar.days marks days without priced offerings as unavailable", 
           {
             booking_resource_id: resourceId,
             resource_key: "room-a",
-            resource_fields: [],
             timezone: "UTC",
             booking_offering_id: unpricedOffering,
             location_id: locationId,
-            days: [{ date: day1, slots: [{ from: day1From, to: day1From + 1_800_000, spots: 2 }] }],
+            days: [{ date: day1, slots: [slot(day1From)] }],
           },
           {
             booking_resource_id: resourceId,
             resource_key: "room-a",
-            resource_fields: [],
             timezone: "UTC",
             booking_offering_id: pricedOffering,
             location_id: locationId,
-            days: [{ date: day2, slots: [{ from: day2From, to: day2From + 1_800_000, spots: 2 }] }],
+            days: [{ date: day2, slots: [slot(day2From)] }],
           },
         ],
       };
@@ -464,32 +497,35 @@ test("checkoutFlow wires multi-channel confirmation continuation, B2B on_account
   const confirmationId = "6b2d8f14-3a97-4c5e-b1f0-9d7e2a4c6b38";
   const challengeId = "7b2d8f14-3a97-4c5e-b1f0-9d7e2a4c6b38";
   const companyBuyer = { type: "company", company_id: ids.company, purchase_order: { type: "none" } };
-  const cartData = cartRecord({ buyer: companyBuyer, lines: [{ type: "product", id: ids.line, variant_id: ids.variant, quantity: 1, record_id: null, price: { price_id: ids.price } }] });
-  const continuedConfirmation = {
+  const cartData = cartRecord({ buyer: companyBuyer, lines: [{ id: ids.line, price_id: ids.price, record_ids: [], type: { type: "product", product_id: ids.product, variant_id: ids.variant, quantity: 1 } }] });
+  const mode = { type: "confirm_phone_and_email", identity: { type: "keep_anonymous" } };
+  const startedConfirmation = {
     id: confirmationId,
-    mode: { type: "confirm_phone_and_email" },
-    phone_confirmed: true,
-    email_confirmed: false,
-    continuation: "cont-tok-1",
+    cart_id: ids.cart,
+    status: { type: "reviewing", mode },
     confirmed: false,
-    methods: ["email_code"],
+    phone_confirmed: false,
+    email_confirmed: false,
+    phone: "+38761111222",
+    email: "b2b@example.test",
+    failed_attempts: 0,
+    attempts_left: 5,
     expires_at: 1_900_000_000_000,
+    challenges: [],
+    continuation: null,
   };
-  const provedConfirmation = {
-    ...continuedConfirmation,
-    email_confirmed: true,
-    confirmed: true,
-  };
+  const continuedConfirmation = { ...startedConfirmation, phone_confirmed: true, continuation: "cont-tok-1" };
+  const provedConfirmation = { ...continuedConfirmation, email_confirmed: true, confirmed: true };
   const calls = recordFetch(context, (call) => {
     if (call.path.endsWith("/setup")) {
-      return { key: "shop", payment_options: [{ id: ids.paymentOption, key: "invoice", fields: [], type: "manual", saved_card_terms: null }], sign_in: [] };
+      return { key: "shop", payment_options: [{ id: ids.paymentOption, key: "invoice", type: "manual", saved_card_terms: null }], sign_in: [] };
     }
     if (call.path.endsWith("/markets/by-key/hrv")) return marketRecord("hrv");
     if (call.method === "POST" && call.path.endsWith("/carts")) return { type: "created", cart: cartData, recovery_token: "cart-tok" };
     if (call.method === "GET" && call.path.endsWith(`/carts/${ids.cart}`)) return cartData;
     if (call.path.endsWith("/quote")) return quoteRecord({ buyer: companyBuyer });
-    if (call.path.endsWith("/confirmation/precheck")) return { ...continuedConfirmation, phone_confirmed: false, continuation: null };
-    if (call.path.endsWith("/confirmation/review")) return { type: "confirm", ...continuedConfirmation, phone_confirmed: false, continuation: null };
+    if (call.path.endsWith("/confirmation/precheck")) return { ...startedConfirmation, status: { type: "pending" } };
+    if (call.path.endsWith("/confirmation/review")) return { ...startedConfirmation, type: "reviewing" };
     if (call.path.endsWith("/confirmation/challenges")) return continuedConfirmation;
     if (call.path.endsWith("/confirmation/code")) return provedConfirmation;
     if (call.path.endsWith("/carts/accept")) return placedAcceptance({ order_id: call.body.order_id, cart_id: ids.cart });
@@ -536,7 +572,7 @@ test("new 0.34.0 operator, subscription, me.cartConfirmations, provider, deletio
     if (call.path.endsWith("/transfer-minimum")) return { transferred: 10 };
     if (call.path.endsWith("/calendar")) return { subscription: { id: ids.accessGrant }, next: null, after_skip: null };
     if (call.path.endsWith("/changes")) return { grant_id: ids.accessGrant, change: { type: "allowed" }, select_payment_method: { type: "allowed" } };
-    if (call.path.includes("/delivery-options/")) return { subscription: { id: ids.accessGrant }, terms_id: ids.plan, delivery_id: ids.line, language: "en", currency: "eur", destination: { type: "pickup", location_id: ids.companyLocation, address: { name: null, company: null, street1: null, street2: null, city: null, state: null, postal_code: null, country: "BA", phone: null, email: null } }, offers: [] };
+    if (call.path.includes("/delivery-options/")) return { subscription: { id: ids.accessGrant }, grant_version_id: ids.plan, delivery_id: ids.line, language: "en", currency: "eur", destination: { type: "pickup", location_id: ids.companyLocation, address: { name: null, company: null, street1: null, street2: null, city: null, state: null, postal_code: null, country: "BA", phone: null, email: null } }, offers: [] };
     if (call.path.endsWith("/dismiss")) return { success: true };
     return { id: ids.payment };
   });
@@ -546,24 +582,24 @@ test("new 0.34.0 operator, subscription, me.cartConfirmations, provider, deletio
   await api.commerce.subscription.transferMinimum({ space_id: ids.space, from_grant_id: ids.accessGrant, to_grant_id: ids.plan, quantity: 10, reason: "Move" });
   await api.commerce.subscription.getCalendar({ space_id: ids.space, id: ids.accessGrant });
   await api.commerce.subscription.findChanges({ space_id: ids.space, id: ids.accessGrant });
-  await api.commerce.subscription.getDeliveryOptions({ space_id: ids.space, id: ids.accessGrant, delivery_id: ids.line, expected_updated_at: 1, terms_id: ids.plan, language: "en", quantity: 1, billing_address: null, purchase_order: { type: "none" } });
+  await api.commerce.subscription.getDeliveryOptions({ space_id: ids.space, id: ids.accessGrant, delivery_id: ids.line, expected_updated_at: 1, grant_version_id: ids.plan, language: "en", quantity: 1, billing_address: null, purchase_order: { type: "none" } });
 
   await meClient.me.cartConfirmations.find({ language: "en" });
   await meClient.me.cartConfirmations.accept({ id: ids.cart, order_id: ids.order, order_token: factoryOrderToken, expected_updated_at: 1, presentation_digest: "d".repeat(64), language: "en", payment: { type: "free" } });
   await meClient.me.cartConfirmations.decline({ id: ids.cart });
 
   await api.commerce.payment.find({ space_id: ids.space, index: "payments", has_open_dispute: true, has_unknown_refund: false });
-  await api.commerce.payment.cancel({ space_id: ids.space, payment_id: ids.payment, expected_updated_at: 2, reason: "Abandoned" });
-  await api.commerce.payment.dismissIncoming({ space_id: ids.space, job_id: "job-1", payment_option_id: ids.paymentOption, expected_budget_started_at: 100, reason: "Unmatched incoming event" });
-  await api.commerce.payment.resolveRefund({ space_id: ids.space, payment_id: ids.payment, refund_id: ids.line, expected_updated_at: 3, outcome: { type: "stripe_refund", stripe_refund_id: "re_123" } });
+  await api.commerce.payment.cancel({ space_id: ids.space, payment_id: ids.payment, expected_updated_at: 2 });
+  await api.commerce.payment.dismissIncoming({ space_id: ids.space, job_id: "job-1", payment_option_id: ids.paymentOption, expected_budget_started_at: 100 });
+  await api.commerce.paymentRefund.resolve({ space_id: ids.space, payment_id: ids.payment, refund_id: ids.line, expected_updated_at: 3, outcome: { type: "stripe_refund", stripe_refund_id: "re_123" } });
 
   await api.space.provider.replaceElevenLabsKey({ space_id: ids.space, id: ids.picked, expected_updated_at: 5, api_key: "xi_new" });
   await api.space.requestDeletion({ id: ids.space, confirmation: "shop", expected_updated_at: 6, acknowledge_open_disputes: true });
 
-  await api.identities.startRecovery({ space_id: ids.space, id: ids.picked, identity_id: ids.user, action: { type: "clear_pin" }, channel: { type: "email", email: "recover@example.test", language: "en" }, identity_scope: { type: "space" } });
-  await api.support.conversation.createInvite({ space_id: ids.space, conversation_id: ids.cart, id: ids.line, role: "identity", target: { type: "identity", identity_id: ids.user }, identity_scope: { type: "network" } });
-  await api.support.conversation.redeemInvite({ space_id: ids.space, token: "arky_cinv_abc", identity_scope: { type: "space" } });
-  await api.support.conversation.reply({ space_id: ids.space, conversation_id: ids.cart, id: ids.otherLine, newest_message_sequence: 1, text: "Internal", delivery: "email", visible_in_chat: false });
+  await api.identities.startRecovery({ space_id: ids.space, id: ids.picked, identity_id: ids.user, action: { type: "reset_pin" }, channel: { type: "email", email: "recover@example.test", language: "en" }, identity_scope: { type: "space" } });
+  await api.support.inboxConversation.createInvite({ space_id: ids.space, conversation_id: ids.cart, id: ids.line, role: "identity", target: { type: "identity", identity_id: ids.user }, identity_scope: { type: "network" } });
+  await api.support.inboxConversation.redeemInvite({ space_id: ids.space, token: "arky_cinv_abc", identity_scope: { type: "space" } });
+  await api.support.inboxConversation.reply({ space_id: ids.space, conversation_id: ids.cart, id: ids.otherLine, newest_message_sequence: 1, text: "Internal", delivery: "email", visible_in_chat: false });
 
   assert.deepEqual(
     calls.map((call) => [call.method, call.path]),

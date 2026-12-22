@@ -1,4 +1,4 @@
-import type { createArky, FeatureType, MonthFeatureType, DayFeatureType, FindSpacesParams, FindTestSpacesByLiveSpacesParams, PaginatedResponse, Space, SpaceSearchStatus, SpaceSearchType, AccessRuleType, PlanFeatures, PlanLimit, WebhookEventMetadata, WebhookEventScopeField } from "arky-sdk";
+import type { createArky, FeatureType, MonthFeatureType, DayFeatureType, FindSpacesParams, FindTestSpacesByLiveSpacesParams, PaginatedResponse, PlatformIdentitiesFindParams, PlatformSpaceTypeFilter, Space, SpaceSearchStatus, SpaceSearchType, AccessRuleType, PlanFeatures, PlanLimit, WebhookEventMetadata, WebhookEventScopeField } from "arky-sdk";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -13,7 +13,9 @@ export type PlatformDiscoveryContracts = [
   Assert<Equal<NonNullable<FindSpacesParams["type"]>, SpaceSearchType>>,
   Assert<Equal<SpaceSearchType, "isolated_network" | "shared_network" | "hybrid_network" | "standard" | "standard_test">>,
   Assert<Equal<NonNullable<FindSpacesParams["status"]>, SpaceSearchStatus>>,
-  Assert<Equal<SpaceSearchStatus, "active" | "suspended" | "archived" | "deleting">>,
+  Assert<Equal<SpaceSearchStatus, "active" | "suspended" | "archiving" | "archived" | "deleting">>,
+  Assert<Equal<PlatformSpaceTypeFilter, SpaceSearchType>>,
+  Assert<Equal<PlatformIdentitiesFindParams["sort_field"], "email" | undefined>>,
   Assert<Equal<Parameters<Arky["space"]["testSpaces"]["findByLiveSpaces"]>[0], FindTestSpacesByLiveSpacesParams>>,
   Assert<Equal<FindTestSpacesByLiveSpacesParams, { live_space_ids: string[]; limit?: number; cursor?: string | null }>>,
   Assert<Equal<Awaited<ReturnType<Arky["space"]["testSpaces"]["findByLiveSpaces"]>>, PaginatedResponse<Space>>>,

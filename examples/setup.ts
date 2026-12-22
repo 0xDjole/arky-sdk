@@ -15,3 +15,9 @@ await arky.space.load();
 await arky.commerce.catalog.getAccess();
 
 export const buyer = { type: "identity" } as const;
+
+const texts = await arky.content.collection.getByKey({ key: "product_texts" });
+const productField = texts.schema.find((field) => field.key === "product");
+if (!productField) throw new Error("The product_texts collection has no product field");
+
+export const productTexts = { collection_id: texts.id, link_field_id: productField.id };

@@ -136,8 +136,8 @@ test("the current cart of one market is another market's empty slot, and a merge
   assert.equal(calls.filter((call) => call.path === `${clientBase}/carts/${ids.otherCart}`).length, 1);
 });
 
-test("a cart update names the market it moves to and carries the reference of each line", async (context) => {
-  const price = { price_id: ids.price };
+test("a cart update names the market it moves to and carries each line with its price and its records", async (context) => {
+  const line = { id: ids.line, price_id: ids.price, record_ids: [ids.submission], type: { type: "product", variant_id: ids.variant, quantity: 1 } };
   const calls = recordFetch(context, () => cartRecord());
   const client = createArky({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
   await client.commerce.cart.update({
@@ -145,12 +145,12 @@ test("a cart update names the market it moves to and carries the reference of ea
     id: ids.cart,
     expected_updated_at: 2,
     market_id: austria,
-    lines: [{ type: "product", id: ids.line, variant_id: ids.variant, quantity: 1, price }],
+    lines: [line],
   });
   assert.deepEqual(calls[0].body, {
     expected_updated_at: 2,
     market_id: austria,
-    lines: [{ type: "product", id: ids.line, variant_id: ids.variant, quantity: 1, price }],
+    lines: [line],
   });
 });
 

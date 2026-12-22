@@ -1,9 +1,7 @@
 import type { Currency, PostalAddress, TaxMode } from "./common";
 import type { ClientPaymentOption } from "./payment";
-import type { CollectionRecordField } from "./field";
-import type { Pin, RecordCondition, Signup } from "./permission";
-import type { RecordAssignment } from "./content";
-import type { BookingSelfChanges, BookingServiceStatus, BookingWindow } from "./product";
+import type { Pin, Signup } from "./permission";
+import type { BookingServiceStatus, BookingWindow } from "./product";
 import type { DocumentItem } from "./invoice";
 import type { Duration, EpochMilliseconds } from "./time";
 
@@ -31,7 +29,6 @@ export interface SpaceListingLocation {
   key: string;
   address: PostalAddress;
   timezone: string;
-  fields: CollectionRecordField[];
 }
 
 export interface SpaceListingSalesChannel {
@@ -46,7 +43,6 @@ export interface SpaceListingMarket {
   key: string;
   currency: Currency;
   countries: string[];
-  fields: CollectionRecordField[];
 }
 
 export interface SpaceListing {
@@ -71,9 +67,6 @@ export interface NetworkBookingResourcePlace {
 export interface NetworkBookingResource {
   id: string;
   key: string;
-  slugs: Record<string, string>;
-  fields: CollectionRecordField[];
-  records: RecordAssignment[];
   timezone: string;
   places: NetworkBookingResourcePlace[];
   created_at: EpochMilliseconds;
@@ -82,22 +75,16 @@ export interface NetworkBookingResource {
 
 export interface NetworkBookingService {
   id: string;
-  key: string;
-  slugs: Record<string, string>;
   space_id: string;
-  fields: CollectionRecordField[];
-  records: RecordAssignment[];
-  created_at: EpochMilliseconds;
-  updated_at: EpochMilliseconds;
+  key: string;
   status: BookingServiceStatus;
   length: Duration;
   slot_interval: Duration;
   booking_window: BookingWindow;
-  self_changes: BookingSelfChanges;
-  conditions: RecordCondition[];
-  collection_id: string | null;
   tax_category_id: string;
   document_item: DocumentItem;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
 }
 
 export type SetupSeller = { type: "none" } | { type: "seller"; name: string; address: PostalAddress };
@@ -119,7 +106,6 @@ export interface PublicMarket {
   currency: Currency;
   tax_mode: TaxMode;
   payment_option_ids: string[];
-  fields: CollectionRecordField[];
   countries: string[];
 }
 
@@ -128,6 +114,5 @@ export interface PublicLocation {
   key: string;
   address: PostalAddress;
   timezone: string;
-  fields: CollectionRecordField[];
   pickup_point: boolean;
 }

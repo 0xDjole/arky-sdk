@@ -10,7 +10,6 @@ import {
   otherStorefrontIdentity,
   recordFetch,
   signedInUser,
-  visitorSession,
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
 
@@ -362,11 +361,11 @@ test("cart ids are the app's: creation and reorder refuse a missing or non-canon
 
 test("a visitor who signs in as an existing user lands on the cart the server merged their guest cart into", async (context) => {
   const storage = visitorStorage(ids.user, ids.session);
-  const guestLine = { type: "product", id: ids.line, variant_id: ids.variant, quantity: 1, record_id: null, price: { price_id: ids.price } };
+  const guestLine = { id: ids.line, price_id: ids.price, record_ids: [], type: { type: "product", product_id: ids.product, variant_id: ids.variant, quantity: 1 } };
   const store = carts();
   const target = cartRecord({ id: ids.otherCart, identity_id: ids.otherUser, lines: [guestLine] });
   const calls = recordFetch(context, (call) => {
-    if (call.path === `${clientBase}/carts/${ids.cart}/product-items`) {
+    if (call.path === `${clientBase}/carts/${ids.cart}/lines`) {
       const cart = { ...store.records.get(ids.cart), lines: [guestLine], updated_at: 2 };
       store.records.set(ids.cart, cart);
       return cart;
@@ -383,7 +382,7 @@ test("a visitor who signs in as an existing user lands on the cart the server me
   });
   const arky = client(storage);
   await arky.commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
-  await arky.commerce.cart.addProduct({ space_id: ids.space, id: ids.cart, expected_updated_at: 1, product: { id: ids.line, variant_id: ids.variant, quantity: 1, price: { price_id: ids.price } } });
+  await arky.commerce.cart.addLine({ space_id: ids.space, id: ids.cart, expected_updated_at: 1, line: { id: ids.line, price_id: ids.price, type: { type: "product", variant_id: ids.variant, quantity: 1 } } });
   await arky.auth.requestCode({ space_id: ids.space, channel: { type: "email", email: "buyer@example.test", language: "en" } });
   await arky.auth.verify({ space_id: ids.space, code: "123456" });
   assert.equal(arky.session.identity_id, ids.otherUser);
@@ -469,7 +468,7 @@ test("a merged guest cart is never followed into a cart the signed-in user does 
 
 test("a reordered cart becomes its selection and survives a reload", async (context) => {
   const storage = visitorStorage();
-  const reordered = cartRecord({ id: ids.otherCart, origin: { type: "reorder", session_id: ids.session, order_id: ids.order } });
+  const reordered = cartRecord({ id: ids.otherCart, origin: { type: "reorder", order_id: ids.order } });
   const leftOut = [{ order_line_id: ids.line, variant_id: ids.variant, quantity: 1 }];
   const calls = recordFetch(context, (call) => {
     if (call.path === `${clientBase}/carts/reorder`) return { cart: created(reordered, "reorder-token"), left_out: leftOut };
@@ -507,5 +506,15 @@ test("selection needs request-local storage: a server-side client cannot create 
   await assert.rejects(serverSide.commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer }), /request-local sessionStorage/);
   await assert.rejects(serverSide.commerce.cart.reorder({ ...scopeBase, id: ids.cart, order_id: ids.order, buyer: userBuyer }), /request-local sessionStorage/);
   assert.equal(await serverSide.commerce.cart.getCurrent({ ...scopeBase }), null);
+  assert.equal(calls.length, 0);
+});
+
+test("an API token has no current cart and is told to read carts by id or by a search, before anything is sent", async (context) => {
+  const calls = recordFetch(context, () => ({}));
+  const desk = createArky({ apiUrl, apiToken: `arky_api_${"t".repeat(42)}A` });
+  await assert.rejects(desk.commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }), {
+    name: "TypeError",
+    message: "An API token has no current cart; read carts by id or with cart.find",
+  });
   assert.equal(calls.length, 0);
 });

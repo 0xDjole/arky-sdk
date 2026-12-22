@@ -3,13 +3,13 @@ import { File } from "node:buffer";
 import test from "node:test";
 
 import { createArky, initialize } from "../dist/index.js";
-import { apiUrl as baseUrl, clientIdentity, fixedIdFactories, ids, jsonResponse, recordFetch, visitorStorage, visitorToken } from "./helpers/arky-fixtures.mjs";
+import { apiUrl as baseUrl, clientIdentity, fixedIdFactories, ids, recordFetch, visitorStorage, visitorToken } from "./helpers/arky-fixtures.mjs";
 
 const spaceId = ids.space;
 const clientBase = `/v1/spaces/${spaceId}`;
 const mediaId = "0198f8f7-2f25-4a14-86bb-64efc56e1a11";
 
-test("digital goods are products: catalog.find queries the catalog index and reads a product by slug in the same context", async (context) => {
+test("digital goods are products: catalog.find queries the catalog index and reads a product by id or by key in the same context", async (context) => {
   const calls = recordFetch(context, (call) => call.path === `${clientBase}/catalog-items/query` ? { items: [], cursor: "opaque-next" } : { id: ids.product });
   const client = createArky({ ...fixedIdFactories, apiUrl: baseUrl });
   const scope = { space_id: spaceId, sales_channel_id: ids.channel, market_id: ids.market };
@@ -27,7 +27,8 @@ test("digital goods are products: catalog.find queries the catalog index and rea
     }),
     { items: [], cursor: "opaque-next" },
   );
-  await client.commerce.catalog.getProduct({ ...scope, slug: "guide", tier: "default", ...buyer });
+  await client.commerce.catalog.getProduct({ ...scope, id: ids.product, tier: "default", ...buyer });
+  await client.commerce.catalog.getProductByKey({ ...scope, key: "guide", tier: "default", ...buyer });
   assert.equal(calls[0].method, "POST");
   assert.equal(calls[0].path, `${clientBase}/catalog-items/query`);
   assert.deepEqual(calls[0].body, {
@@ -39,8 +40,9 @@ test("digital goods are products: catalog.find queries the catalog index and rea
     limit: 20,
     cursor: "opaque-current",
   });
-  assert.equal(calls[1].path, `${clientBase}/catalog-items/products/guide`);
-  assert.deepEqual(calls[1].query, { sales_channel_id: ids.channel, market_id: ids.market, tier: "default", ...buyer });
+  assert.equal(calls[1].path, `${clientBase}/catalog-items/products/${ids.product}`);
+  assert.equal(calls[2].path, `${clientBase}/catalog-items/products/by-key/guide`);
+  for (const call of calls.slice(1)) assert.deepEqual(call.query, { sales_channel_id: ids.channel, market_id: ids.market, tier: "default", ...buyer });
   assert.equal("query" in client.commerce.catalog, false);
   assert.equal("findItems" in client.commerce.catalog, false);
   assert.equal("digital" in client.commerce, false);
@@ -48,14 +50,14 @@ test("digital goods are products: catalog.find queries the catalog index and rea
 
 test("Admin digital variants carry their private media ids, and a digital file is uploaded as private media under the app's id as multipart", async (context) => {
   const variant = {
-    id: ids.variant, space_id: spaceId, product_id: ids.product, sku: { type: "none" }, position: 0, barcode: { type: "none" }, fields: [], document_item: { type: "none" },
+    id: ids.variant, space_id: spaceId, product_id: ids.product, key: "file", sku: { type: "none" }, position: 0, barcode: { type: "none" }, document_item: { type: "none" },
     fulfillment: { type: "digital", media_ids: [mediaId] }, tax_category_id: ids.paymentOption,
     status: { type: "active" }, created_at: 1, updated_at: 1,
   };
   const media = {
     id: mediaId, space_id: spaceId, file_name: "guide.pdf",
-    type: { type: "private", identity_id: ids.member, content: { type: "pdf", original: { size_bytes: 9, sha256: "b".repeat(64) } } },
-    status: { type: "active" }, created_at: 3, updated_at: 3,
+    type: { type: "private_identity_pdf", identity_id: ids.member, original: { size_bytes: 9, sha256: "b".repeat(64) } },
+    created_at: 3, updated_at: 3,
   };
   const responses = [variant, media];
   const calls = recordFetch(context, () => responses.shift());
@@ -86,9 +88,9 @@ test("Admin digital variants carry their private media ids, and a digital file i
 });
 
 test("a digital variant's files are read through the variant, each opening a short-lived link, and the product is read by key", async (context) => {
-  const file = { id: mediaId, file_name: "guide.txt", content: { type: "binary", mime_type: "text/plain", original: { size_bytes: 9, sha256: "a".repeat(64) } }, created_at: 1 };
+  const file = { id: mediaId, file_name: "guide.txt", type: { type: "private_space_binary", mime_type: "text/plain", original: { size_bytes: 9, sha256: "a".repeat(64) } }, created_at: 1 };
   const link = { url: "https://files.example.test/guide", expires_at: 300_001 };
-  const product = { id: ids.product, space_id: spaceId, key: "protected-guide", slugs: {}, blocks: [], records: [], status: { type: "draft" }, created_at: 1, updated_at: 1 };
+  const product = { id: ids.product, space_id: spaceId, key: "protected-guide", status: { type: "draft" }, created_at: 1, updated_at: 1 };
   const replies = [{ items: [file] }, link, product];
   const calls = recordFetch(context, () => replies.shift());
   const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });

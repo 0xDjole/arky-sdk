@@ -15,7 +15,7 @@ import type {
   FindSpaceMessageRuleStartersParams,
   GetEmailAddressParams,
   GetEmailAddressReadinessParams,
-  GetOutgoingMessageParams,
+  GetMessageParams,
   GetSpaceMessageRuleParams,
   MessageRule,
   MessageRuleFindParams,
@@ -35,19 +35,19 @@ import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
 import { segment, spacePath, spaceRecordPath } from "./paths";
 
-export const createOutgoingMessageApi = (apiConfig: ApiConfig) => ({
+export const createMessageApi = (apiConfig: ApiConfig) => ({
   find(params: MessageFindParams, options?: RequestOptions): Promise<PaginatedResponse<Message>> {
     checkFlatQuery(params);
     const { space_id, ...body } = params;
     return apiConfig.httpClient.post<PaginatedResponse<Message>>(
-      spacePath(space_id, "outgoing-deliveries/query"),
+      spacePath(space_id, "messages/query"),
       body,
       options,
     );
   },
 
-  get(params: GetOutgoingMessageParams, options?: RequestOptions): Promise<Message> {
-    return apiConfig.httpClient.get<Message>(spaceRecordPath(params.space_id, "outgoing-messages", params.id), options);
+  get(params: GetMessageParams, options?: RequestOptions): Promise<Message> {
+    return apiConfig.httpClient.get<Message>(spaceRecordPath(params.space_id, "messages", params.id), options);
   },
 });
 

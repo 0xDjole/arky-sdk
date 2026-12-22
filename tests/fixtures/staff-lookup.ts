@@ -9,20 +9,24 @@ import type {
   CreateCollectionParams,
   CreateIndexParams,
   DeleteIndexParams,
-  EmbeddingConfig,
   FindIndexesParams,
   GetIndexParams,
   IdentityDirectoryShare,
   IdentityRecordQueryParams,
-  IndexDefinition,
   IndexEmbedding,
+  IndexLanguage,
+  IndexLink,
+  IndexRequiredRecords,
+  IndexSpaces,
   IndexStatus,
   IndexTarget,
-  IndexView,
+  IndexType,
+  IndexTypeName,
+  Index,
   MeFindSpacesParams,
   PaginatedResponse,
   ProductQueryParams,
-  RecordQueryParams,
+  CollectionRecordQueryParams,
   Space,
   UpdateCollectionParams,
   createArky,
@@ -32,10 +36,10 @@ import type {
 type Arky = ReturnType<typeof createArky>;
 type Store = ReturnType<typeof initialize>;
 type IndexApi = Arky["index"];
-type CatalogItemSearch = Extract<IndexDefinition, { type: "catalog_item_search" }>;
-type IdentityRecordSearch = Extract<IndexDefinition, { type: "identity_record_search" }>;
-type BookingResourceSearch = Extract<IndexDefinition, { type: "booking_resource_search" }>;
-type NetworkBookingResourceSearch = Extract<IndexDefinition, { type: "network_booking_resource_search" }>;
+type CatalogItemSearch = Extract<IndexType, { type: "catalog_item_search" }>;
+type IdentityRecordSearch = Extract<IndexType, { type: "identity_record_search" }>;
+type BookingResourceSearch = Extract<IndexType, { type: "booking_resource_search" }>;
+type NetworkBookingResourceSearch = Extract<IndexType, { type: "network_booking_resource_search" }>;
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
@@ -81,12 +85,14 @@ export type StaffLookups = [
   Assert<Equal<Parameters<IndexApi["get"]>[0], GetIndexParams>>,
   Assert<Equal<Parameters<IndexApi["delete"]>[0], DeleteIndexParams>>,
   Assert<Equal<Parameters<IndexApi["available"]>[0], AvailableIndexesParams>>,
-  Assert<Equal<Awaited<ReturnType<IndexApi["create"]>>, IndexView>>,
-  Assert<Equal<Awaited<ReturnType<IndexApi["get"]>>, IndexView>>,
-  Assert<Equal<Awaited<ReturnType<IndexApi["find"]>>, PaginatedResponse<IndexView>>>,
+  Assert<Equal<Awaited<ReturnType<IndexApi["create"]>>, Index>>,
+  Assert<Equal<Awaited<ReturnType<IndexApi["get"]>>, Index>>,
+  Assert<Equal<Awaited<ReturnType<IndexApi["find"]>>, PaginatedResponse<Index>>>,
   Assert<Equal<Awaited<ReturnType<IndexApi["available"]>>, AvailableIndex[]>>,
-  Assert<Equal<AvailableIndex, { id: string; key: string; definition_type: IndexDefinition["type"] }>>,
-  Assert<Missing<IndexView, "replaces" | "source">>,
+  Assert<Equal<Index["type"], IndexType>>,
+  Assert<Missing<Index, "definition" | "embedding">>,
+  Assert<Equal<AvailableIndex, { id: string; key: string; type: IndexTypeName }>>,
+  Assert<Missing<Index, "replaces" | "source">>,
   Assert<Missing<Collection, "embedding">>,
   Assert<Missing<CreateCollectionParams, "embedding">>,
   Assert<Missing<UpdateCollectionParams, "embedding">>,
@@ -95,11 +101,10 @@ export type StaffLookups = [
     sales_channel_id: string;
     market_id: string;
     tier: string;
-    language?: string;
+    language: IndexLanguage;
     fields: string[];
-    collection_ids: string[];
-    parent_field_ids: string[];
-    embedding?: IndexEmbedding;
+    links: IndexLink[];
+    embedding: IndexEmbedding;
   }>>,
   Assert<Equal<IdentityRecordSearch, {
     type: "identity_record_search";
@@ -108,11 +113,11 @@ export type StaffLookups = [
     record_lookup_key: string;
   }>>,
   Assert<Equal<IdentityDirectoryShare, { space_id: string; allow_identity_records?: boolean }>>,
-  Assert<Equal<BookingResourceSearch["embedding"], EmbeddingConfig | undefined>>,
-  Assert<Equal<NetworkBookingResourceSearch["embedding"], EmbeddingConfig | undefined>>,
+  Assert<Equal<BookingResourceSearch, { type: "booking_resource_search"; links: IndexLink[]; required: IndexRequiredRecords[]; embedding: IndexEmbedding }>>,
+  Assert<Equal<NetworkBookingResourceSearch, { type: "network_booking_resource_search"; spaces: IndexSpaces; links: IndexLink[]; required: IndexRequiredRecords[]; embedding: IndexEmbedding }>>,
   Assert<Equal<IndexStatus["type"], "queued" | "building" | "ready" | "failed" | "removing">>,
   Assert<Missing<CatalogQueryParams, "sales_channel_id" | "market_id" | "tier" | "language" | "context">>,
-  Assert<Missing<RecordQueryParams & ProductQueryParams, "context">>,
+  Assert<Missing<CollectionRecordQueryParams & ProductQueryParams, "context">>,
   Assert<Missing<IdentityRecordQueryParams, "context">>,
   Assert<Equal<Extract<IndexTarget, "catalog_items" | "identity_records" | "platform_spaces">, "catalog_items" | "identity_records" | "platform_spaces">>,
   Assert<OptionalField<CatalogFindParams, "limit">>,

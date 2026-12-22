@@ -9,9 +9,14 @@ const returnId = "4d7e1b39-1000-4c62-8a15-9e3f6b0d2c74";
 const lineId = "8c2a6e14-5b97-4d03-a1f8-3e6c9b0d7a52";
 const disposeActionId = "2b6f0c84-7e19-4d35-a8c2-1f4e9b7d3a60";
 const orderReturn = {
-  type: "order",
+  type: "order_return",
   order_id: ids.order,
-  lines: [{ id: lineId, order_line_id: ids.line, unit_spans: [{ first_unit: 1, quantity: 1 }], reason: "damaged", note: "Broken on arrival", items: [{ inventory_item_id: "item", quantity: 1 }] }],
+  lines: [{ id: lineId, order_line_id: ids.line, unit_spans: [{ first_unit: 1, quantity: 1 }], reason: "damaged", note: "Broken on arrival", components: [{ inventory_item_id: "item", quantity: 1 }] }],
+};
+const rentalReturn = {
+  type: "rental_return",
+  rental_id: "rental",
+  lines: [{ id: lineId, inventory_unit_id: "unit", reason: "rental_ended", note: null }],
 };
 
 const clientBase = `/v1/spaces/${storefrontIdentity.spaceId}`;
@@ -25,7 +30,7 @@ function returns() {
 }
 
 test("a buyer's return is created under the app-picked id and read through unified routes", async (context) => {
-  const retained = { id: returnId, status: { type: "requested", destination: { type: "undecided" } } };
+  const retained = { id: returnId, status: { type: "requested" } };
   const calls = recordFetch(context, (call) => call.method === "POST" && call.path === `${clientBase}/returns/query` ? { items: [], cursor: "next" } : retained);
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
   const request = { id: returnId, type: orderReturn, destination: { type: "undecided" } };
@@ -51,10 +56,10 @@ test("a buyer's return is created under the app-picked id and read through unifi
 });
 
 test("a buyer cancels a return or adds its parcel trackings with the exact version, through unified routes", async (context) => {
-  const retained = { id: returnId, status: { type: "requested", destination: { type: "undecided" } }, updated_at: 7 };
+  const retained = { id: returnId, status: { type: "requested" }, updated_at: 7 };
   const calls = recordFetch(context, () => retained);
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  const trackings = [{ carrier: "DHL", number: "JD0123", url: null }];
+  const trackings = [{ carrier: "DHL", number: "JD0123", url: { type: "text", text: "https://track.example.test/JD0123" } }];
   assert.deepEqual(await store.commerce.return.cancel({ id: returnId, expected_updated_at: 5 }), retained);
   assert.deepEqual(await store.commerce.return.updateTrackings({ id: "return/one", expected_updated_at: 6, trackings }), retained);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.body]), [
@@ -80,12 +85,13 @@ test("return query carries every filter and keeps the empty continuation", async
 });
 
 test("staff returns are created under the app-picked id, and every action goes to execute with the return version", async (context) => {
-  const retained = { id: returnId, trackings: [], status: { type: "requested", destination: { type: "undecided" } } };
+  const retained = { id: returnId, trackings: [], status: { type: "requested_to", location_id: "warehouse" } };
   const calls = recordFetch(context, () => retained);
   const api = returns();
   const create = { space_id: SPACE_ID, id: returnId, type: orderReturn, destination: { type: "decided", location_id: "warehouse" } };
   assert.deepEqual(await api.create(create), retained);
   await api.get({ space_id: OTHER_SPACE_ID, return_id: "return/id" });
+  await api.create({ ...create, type: rentalReturn });
   const items = [{ line_id: lineId, inventory_item_id: "item", quantity: 1, inventory_unit_ids: [] }];
   const commands = [
     { type: "approve", destination: { type: "undecided" }, notify_user: true },
@@ -94,7 +100,7 @@ test("staff returns are created under the app-picked id, and every action goes t
     { type: "receive", items },
     { type: "dispose", action_id: disposeActionId, items: items.map((item) => ({ ...item, disposition: { type: "not_restocked", reason: "Broken seal" } })) },
     { type: "missing", items: [{ line_id: lineId, inventory_item_id: "item", quantity: 1 }] },
-    { type: "tracking", trackings: [{ carrier: "DHL", number: "123", url: null }] },
+    { type: "tracking", trackings: [{ carrier: "DHL", number: "123", url: { type: "none" } }] },
     { type: "tracking", trackings: [] },
     { type: "cancel" },
   ];
@@ -103,7 +109,8 @@ test("staff returns are created under the app-picked id, and every action goes t
   assert.deepEqual(calls[0].body, createBody);
   assert.equal(calls[0].path, `/v1/spaces/${SPACE_ID}/returns`);
   assert.equal(calls[1].path, `/v1/spaces/${OTHER_SPACE_ID}/returns/return%2Fid`);
-  calls.slice(2).forEach((call, index) => {
+  assert.deepEqual(calls[2].body, { ...createBody, type: rentalReturn });
+  calls.slice(3).forEach((call, index) => {
     assert.equal(call.method, "POST");
     assert.equal(call.path, `/v1/spaces/${SPACE_ID}/returns/${returnId}/execute`);
     assert.deepEqual(call.body, { expected_updated_at: 1_700_000_000_000, command: commands[index] });
@@ -118,24 +125,45 @@ test("staff returns are created under the app-picked id, and every action goes t
       { name: "TypeError", message: "The action id must be a canonical UUID v4 picked by the app" },
     );
   }
-  assert.equal(calls.length, 2 + commands.length);
+  assert.equal(calls.length, 3 + commands.length);
 });
 
 test("a return read answers each line's product with the return, for staff and for the buyer", async (context) => {
   const named = {
     id: returnId,
     space_id: SPACE_ID,
-    type: orderReturn,
+    type: {
+      type: "order_return",
+      order_id: ids.order,
+      lines: [{
+        id: lineId,
+        order_line_id: ids.line,
+        unit_spans: [{ first_unit: 1, quantity: 1 }],
+        reason: "damaged",
+        note: { type: "text", text: "Broken on arrival" },
+        components: [{
+          inventory_item_id: "item",
+          expected: 1,
+          received: 1,
+          missing: 0,
+          decisions: [{ quantity: 1, disposition: { type: "not_restocked", reason: "Broken seal" }, decided_at: 1_700_000_000_000 }],
+        }],
+      }],
+    },
+    requester: { type: "identity", identity_id: ids.user },
+    trackings: [{ carrier: "DHL", number: "JD0123", url: { type: "none" } }],
     status: { type: "open", location_id: "warehouse" },
+    created_at: 1_700_000_000_000,
+    updated_at: 1_700_000_000_000,
     products: [
-      { line_id: lineId, product: { id: "product", key: "espresso-beans", blocks: [{ id: "name", type: "localized_text", key: "name", value: { en: "Espresso beans" } }] } },
+      { line_id: lineId, product: { id: "product", key: "espresso-beans" } },
       { line_id: "removed", product: null },
     ],
   };
   const calls = recordFetch(context, () => named);
   const staffRead = await returns().get({ space_id: SPACE_ID, return_id: returnId });
   assert.deepEqual(staffRead, named);
-  assert.equal(staffRead.products[0].product.blocks[0].value.en, "Espresso beans");
+  assert.equal(staffRead.products[0].product.key, "espresso-beans");
   assert.equal(staffRead.products[1].product, null);
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
   assert.deepEqual(await store.commerce.return.get({ return_id: returnId }), named);
@@ -172,13 +200,13 @@ test("a return credit carries the app-picked credit id and the return version, a
   const inspection = { space_id: SPACE_ID, return_id: returnId, line_id: lineId, inventory_item_id: "item", inventory_unit_id: "unit/1" };
   const calls = recordFetch(context, (call) => call.path.endsWith("/credit") ? { id: ids.credit } : call.path.includes("/inspection-units/") ? inspection : call.path.includes("/rentals/") ? { items: [], cursor: null } : { return_id: returnId });
   const api = returns();
-  await api.credit({ space_id: SPACE_ID, return_id: returnId, id: ids.credit, expected_updated_at: 5 });
+  await api.credit({ space_id: SPACE_ID, return_id: returnId, id: ids.credit, expected_updated_at: 5, fiscal_device_id: "2d7f9b14-6c38-4a05-9e21-8b4c0f6a3d57", cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" });
   await api.getDestinationOptions({ space_id: SPACE_ID, return_id: returnId });
   assert.deepEqual(await api.getInspectionUnit({ space_id: SPACE_ID, return_id: returnId, inventory_unit_id: "unit/1" }), inspection);
   await api.getOrderOptions({ space_id: SPACE_ID, order_id: ids.order });
   await api.findRentalOptions({ space_id: SPACE_ID, rental_id: "rental", limit: 3 });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `/v1/spaces/${SPACE_ID}/returns/${returnId}/credit`, {}, { id: ids.credit, expected_updated_at: 5 }],
+    ["POST", `/v1/spaces/${SPACE_ID}/returns/${returnId}/credit`, {}, { id: ids.credit, expected_updated_at: 5, fiscal_device_id: "2d7f9b14-6c38-4a05-9e21-8b4c0f6a3d57", cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" }],
     ["GET", `/v1/spaces/${SPACE_ID}/returns/${returnId}/destination-options`, {}, null],
     ["GET", `/v1/spaces/${SPACE_ID}/returns/${returnId}/inspection-units/unit%2F1`, {}, null],
     ["GET", `/v1/spaces/${SPACE_ID}/orders/${ids.order}/return-options`, {}, null],

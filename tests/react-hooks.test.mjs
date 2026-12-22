@@ -257,14 +257,14 @@ test("a write invalidates its group's prefix and the keys it names, then runs th
   const space_id = ids.space;
   const keys = {
     user: arky.identities.get.key({ space_id, id: ids.user }),
-    suppression: arky.identities.suppression.get.key({ space_id, id: ids.user }),
+    suppression: arky.identities.messageSuppression.get.key({ space_id, id: ids.user }),
     order: arky.commerce.order.get.key({ space_id, id: ids.order }),
     space: arky.space.get.key({ id: space_id }),
   };
   for (const key of Object.values(keys)) queryClient.setQueryData(key, { seeded: true });
   const invalidated = () => Object.fromEntries(Object.entries(keys).map(([name, key]) => [name, queryClient.getQueryState(key).isInvalidated]));
 
-  const variables = { space_id, id: ids.user, expected_updated_at: 1, name: { first_name: "Ana", last_name: "Kovač" } };
+  const variables = { space_id, id: ids.user, expected_updated_at: 1, addresses: [] };
   const ran = [];
   const save = new MutationObserver(
     queryClient,
@@ -282,7 +282,7 @@ test("a write invalidates its group's prefix and the keys it names, then runs th
     },
   ]);
   assert.deepEqual(calls.map((call) => [call.method, call.href, call.body]), [
-    ["PATCH", `${apiUrl}/v1/spaces/${space_id}/identities/${ids.user}`, { expected_updated_at: 1, name: { first_name: "Ana", last_name: "Kovač" } }],
+    ["PATCH", `${apiUrl}/v1/spaces/${space_id}/identities/${ids.user}`, { expected_updated_at: 1, addresses: [] }],
   ]);
 });
 

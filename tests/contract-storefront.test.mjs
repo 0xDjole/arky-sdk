@@ -22,12 +22,10 @@ import {
 const spaceBase = `/v1/spaces/${ids.space}`;
 
 const productLine = {
-  type: "product",
   id: ids.line,
-  variant_id: ids.variant,
-  quantity: 1,
-  record_id: null,
-  price: { price_id: ids.price },
+  price_id: ids.price,
+  record_ids: [],
+  type: { type: "product", product_id: ids.product, variant_id: ids.variant, quantity: 1 },
 };
 
 const scope = { buyer: { type: "identity" } };
@@ -51,16 +49,17 @@ test("initialize exposes the unified store facade without space switching or rem
     const cart = facade.commerce.cart(scope);
     assert.equal("query" in facade, false);
     assert.equal(typeof facade.live.subscribe, "function");
-    assert.equal(typeof facade.content.record.find, "function");
-    assert.equal(typeof facade.content.record.get, "function");
-    assert.equal(typeof facade.content.record.getByKey, "function");
-    assert.equal(typeof facade.content.record.create, "function");
-    assert.equal(typeof facade.content.record.fileLink, "function");
+    assert.equal(typeof facade.content.collectionRecord.find, "function");
+    assert.equal(typeof facade.content.collectionRecord.get, "function");
+    assert.equal(typeof facade.content.collectionRecord.getByKey, "function");
+    assert.equal(typeof facade.content.collectionRecord.create, "function");
+    assert.equal(typeof facade.content.collectionRecord.fileLink, "function");
     assert.equal(typeof facade.media.get, "function");
-    assert.equal("query" in facade.content.record, false);
+    assert.equal("query" in facade.content.collectionRecord, false);
     assert.equal("find" in facade.media, false);
-    assert.equal(facade.content.record.getBySlug, undefined);
-    assert.equal(facade.content.record.fileLinks, undefined);
+    assert.equal("record" in facade.content, false);
+    for (const call of ["update", "findLinked"]) assert.equal(typeof facade.content.collectionRecord[call], "function", call);
+    assert.equal(typeof facade.content.loadLinked, "function");
     assert.equal(facade.userEntries, undefined);
     assert.equal(facade.sharedEntries, undefined);
     assert.equal("forms" in facade, false);
@@ -68,7 +67,7 @@ test("initialize exposes the unified store facade without space switching or rem
     assert.equal("category" in facade, false);
     assert.equal(typeof facade.commerce.cart, "function");
     assert.equal(typeof cart.load, "function");
-    assert.equal(typeof cart.addSubscription, "function");
+    for (const call of ["addLine", "removeLine", "setProductQuantity", "setLineRecords"]) assert.equal(typeof cart[call], "function", call);
     assert.equal(typeof facade.commerce.order.resumePayment, "function");
     assert.equal(typeof facade.commerce.accessOffering.get, "function");
     assert.equal(typeof facade.commerce.catalog.getAccess, "function");
@@ -84,8 +83,8 @@ test("initialize exposes the unified store facade without space switching or rem
     assert.equal(typeof facade.companies.find, "function");
     assert.equal(typeof facade.companies.location.find, "function");
     assert.equal(typeof facade.companies.identityAccess.find, "function");
-    assert.equal(typeof facade.support.conversation.find, "function");
-    assert.equal(typeof facade.support.conversation.redeemInvite, "function");
+    assert.equal(typeof facade.support.inboxConversation.find, "function");
+    assert.equal(typeof facade.support.inboxConversation.redeemInvite, "function");
     assert.equal(typeof facade.support.call.startWebrtc, "function");
     assert.equal(typeof facade.space.findChildren, "function");
     assert.equal(typeof facade.space.location.find, "function");
@@ -121,7 +120,7 @@ test("initialize exposes the unified store facade without space switching or rem
     for (const removed of [
       "getSpaceId", "forSpace", "marketForLocale", "audiences", "packages", "package_members", "cms", "crm",
       "subscription_plans", "subscription_offerings", "setSalesChannel", "getSalesChannel", "sales_channel_key", "withContext",
-      "setMarket", "setLocale", "utils", "ensureSession", "space",
+      "setMarket", "setLocale", "utils", "ensureSession", "tenant", "broadcast",
     ]) {
       assert.equal(removed in facade, false, removed);
     }
@@ -134,7 +133,7 @@ test("initialize exposes the unified store facade without space switching or rem
     assert.equal(typeof facade.commerce.productVariant.getById, "function");
     assert.equal(typeof facade.commerce.bookingService.findByIds, "function");
     assert.equal(typeof facade.commerce.bookingOffering.find, "function");
-    for (const removed of ["addSubscriptionPlan", "subscription_plan_items", "payment", "paymentAction", "clearLocal"]) assert.equal(removed in cart, false, removed);
+    for (const removed of ["addSubscriptionPlan", "subscription_plan_items", "addProduct", "addBooking", "addSubscription", "removeItem", "product_items", "payment", "paymentAction", "clearLocal"]) assert.equal(removed in cart, false, removed);
     assert.equal(facade.commerce.cart(scope), cart);
     assert.equal(facade.commerce.checkoutFlow(scope).cart, cart);
     assert.equal(facade.commerce.bookingCalendar(scope).scope, cart.scope);
@@ -247,7 +246,7 @@ test("a free checkout needs no payment option and still clears the stale cart st
   const answer = await cart.checkout({ order_id: ids.order, order_token: "arky_ot_" + "A".repeat(43), contact_email: null, payment: { type: "free" } });
   assert.equal(answer.type, "placed");
   assert.equal(cart.cart.get(), null);
-  assert.deepEqual(cart.product_items.get(), []);
+  assert.deepEqual(cart.product_lines.get(), []);
   assert.equal(answer.number, "1000");
   assert.equal(cart.quote_result.get(), null);
 });
@@ -364,7 +363,7 @@ test("unified order, payment, record, return and cart types are emitted cleanly 
   const directory = new URL("../dist/", import.meta.url);
   const names = (await readdir(directory)).filter((name) => name.endsWith(".d.ts"));
   const declarations = (await Promise.all(names.map((name) => readFile(new URL(name, directory), "utf8")))).join("\n");
-  for (const name of ["Order", "Payment", "OrderPayments", "ContentRecord", "Return", "Subscription", "ClientCart", "ClientCheckoutAcceptance", "ClientPaymentMethod"]) {
+  for (const name of ["Order", "Payment", "OrderPayments", "CollectionRecord", "Return", "Subscription", "ClientCart", "ClientCheckoutAcceptance", "ClientPaymentMethod"]) {
     assert.match(declarations, new RegExp(`interface ${name}\\b|type ${name}\\b`), name);
   }
   assert.equal(/\b(?:interface|type)\s+(?:ClientOrder|ClientPayment|ClientOrderPayments|ClientRecord|ClientReturn|ClientSubscription)\b/.test(declarations), false);

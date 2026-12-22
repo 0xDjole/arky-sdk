@@ -11,7 +11,7 @@ import { exclusive } from "./services/sessionLock";
 import { shareRequest, type SharedRequest } from "./services/sharedRequest";
 import { createHttpClient, refusedByArky } from "./services/createHttpClient";
 import { durableCreateKey } from "./services/durableCreate";
-import { loadContent, loadRecords, resolveFields, type ContentReads } from "./services/contentLoad";
+import { loadContent, loadLinkedRecords, loadRecords, resolveFields, type ContentReads } from "./services/contentLoad";
 import {
   COMMON_ACTION_KEYS,
   bindStoreCartScope,
@@ -53,10 +53,11 @@ import type {
 import type { PrivateFileLink } from "./types/content";
 import type { CollectionRecordField } from "./types/field";
 import type {
-  LoadContentParams,
+  LinkedContent,
   LoadSpaceContentParams,
   LoadSpaceContentRecordsParams,
-  LoadedContentFor,
+  LoadSpaceLinkedContentParams,
+  LoadedContent,
   ResolvedContentFields,
 } from "./types/contentView";
 import type {
@@ -102,17 +103,13 @@ import type {
 } from "./types/client";
 import type { EmailContact } from "./types/common";
 import type {
-  AddCartBookingParams,
-  AddCartProductParams,
-  AddCartSubscriptionParams,
+  AddCartLineParams,
   Cart,
   CartQuote,
   CheckoutAcceptance,
   CheckoutCartParams,
   ClearCartParams,
-  ClientAddCartBookingParams,
-  ClientAddCartProductParams,
-  ClientAddCartSubscriptionParams,
+  ClientAddCartLineParams,
   ClientCart,
   ClientCartQuote,
   ClientCheckoutAcceptance,
@@ -122,7 +119,7 @@ import type {
   ClientGetCartParams,
   ClientQuoteCartFutureDeliveriesParams,
   ClientQuoteCartParams,
-  ClientRemoveCartItemParams,
+  ClientRemoveCartLineParams,
   ClientSelectCartShippingMethodParams,
   ClientSetCartFutureDeliveriesParams,
   ClientUpdateCartParams,
@@ -131,7 +128,7 @@ import type {
   GetCartParams,
   QuoteCartFutureDeliveriesParams,
   QuoteCartParams,
-  RemoveCartItemParams,
+  RemoveCartLineParams,
   SelectCartShippingMethodParams,
   SetCartFutureDeliveriesParams,
   SubscriptionDeliveryOffers,
@@ -146,11 +143,11 @@ import type {
   ReviewCartParams,
 } from "./types/checkoutPolicy";
 import type {
-  ClientConversation,
-  ClientGetConversationParams,
+  ClientInboxConversation,
+  ClientGetInboxConversationParams,
   InboxConversation,
-  GetConversationParams,
-  MarkConversationReadParams,
+  GetInboxConversationParams,
+  MarkInboxConversationReadParams,
 } from "./types/support";
 import type {
   FindLibraryAssetsParams,
@@ -162,22 +159,18 @@ import type { PaginatedResponse } from "./types/common";
 import { createIdentityMeApi } from "./api/identityMe";
 import { createActionsApi } from "./api/actions";
 import { createBookingOfferingApi, createBookingResourceApi, createBookingServiceApi } from "./api/booking";
-import { createBroadcastApi } from "./api/broadcast";
+import { createMessageBroadcastApi } from "./api/broadcast";
 import { createCountsApi } from "./api/counts";
 import {
   createCompanyApi,
   createCompanyIdentityAccessApi,
   createCompanyLocationApi,
 } from "./api/company";
-import { createCollectionApi, createRecordApi } from "./api/content";
+import { createCollectionApi, createCollectionRecordApi } from "./api/content";
 import { createIndexRegistryApi } from "./api/lookup";
 import { createIdentitiesApi, createIdentityRecoveryApi } from "./api/identities";
 import { createExperimentsApi } from "./api/experiments";
-import {
-  createFulfillmentApi,
-  createFulfillmentJobApi,
-  createMinimumProgressApi,
-} from "./api/fulfillment";
+import { createFulfillmentApi, createMinimumProgressApi } from "./api/fulfillment";
 import { createInventoryItemApi } from "./api/inventoryItem";
 import { createInventoryLevelApi } from "./api/inventoryLevel";
 import { createInventoryMovementApi } from "./api/inventoryMovement";
@@ -190,14 +183,14 @@ import { createMediaApi } from "./api/media";
 import {
   createEmailAddressApi,
   createIncomingMailApi,
-  createOutgoingMessageApi,
+  createMessageApi,
   createSpaceMessageRuleApi,
 } from "./api/notification";
 import { createOrderApi } from "./api/order";
-import { createInvoiceApi, createInvoiceNumbersApi } from "./api/invoice";
+import { createInvoiceNumbersApi, createOrderInvoiceApi } from "./api/invoice";
 import { createFiscalDeviceApi } from "./api/fiscalDevice";
 import { createFiscalReceiptApi } from "./api/fiscalReceipt";
-import { createPaymentApi } from "./api/payment";
+import { createPaymentApi, createPaymentRefundApi } from "./api/payment";
 import { createPaymentMethodApi } from "./api/paymentMethod";
 import { createPaymentOptionApi } from "./api/paymentOption";
 import { createPhoneNumberApi } from "./api/phoneNumber";
@@ -222,7 +215,7 @@ import {
   createDefaultAccessGrantApi,
   createParentAccessApi,
 } from "./api/access";
-import { createSuppressionApi } from "./api/suppression";
+import { createMessageSuppressionApi } from "./api/suppression";
 import { createPageViewsApi } from "./api/pageViews";
 import { createSupportApi } from "./api/support";
 import { createTranscriptionApi, createWrittenTextApi } from "./api/transcription";
@@ -266,7 +259,7 @@ export type { PageRead, PaginateOptions } from "./utils/paginate";
 export { latestPayment, paymentOutcome } from "./utils/paymentOutcome";
 export type { PaymentOutcome } from "./utils/paymentOutcome";
 export { disputeWithdrawnAmount, paymentAmounts, refundAmounts } from "./utils/paymentAmounts";
-export type { PaymentAmounts, PaymentRefundView } from "./utils/paymentAmounts";
+export type { PaymentAmounts } from "./utils/paymentAmounts";
 export {
   fieldContent,
   collectFieldReferences,
@@ -277,10 +270,19 @@ export {
   getFieldTextValue,
   getFieldValue,
   getFieldValues,
-  getImageUrl,
   selectLocalizedText,
 } from "./utils/fields";
 export type { FieldReferences } from "./utils/fields";
+export {
+  RECORD_LINK_TYPES,
+  collectRecordLinks,
+  isRecordLink,
+  recordField,
+  recordFieldInput,
+  recordLink,
+  recordLinkTarget,
+} from "./utils/links";
+export { getImageUrl, mediaContentType, mediaVisibility } from "./utils/media";
 export {
   convertToMajor,
   convertToMinor,
@@ -1349,7 +1351,7 @@ function createArkyCore(
   const canPrepareSession = !apiToken && !parent;
   const mediaApi = createMediaApi(apiConfig, canPrepareSession ? { prepareSession: prepareMediaSession } : undefined);
 
-  const recordApi = createRecordApi(
+  const collectionRecordApi = createCollectionRecordApi(
     apiConfig,
     apiToken
       ? undefined
@@ -1386,16 +1388,14 @@ function createArkyCore(
   );
 
   const contentReadsFor = (spaceId: string): ContentReads => ({
-    getCollection(params, options) {
-      return "id" in params
-        ? collectionApi.get({ space_id: spaceId, id: params.id }, options)
-        : collectionApi.getByKey({ space_id: spaceId, key: params.key }, options);
-    },
     getRecord(params, options) {
-      return recordApi.get({ space_id: spaceId, id: params.id }, options);
+      return collectionRecordApi.get({ space_id: spaceId, id: params.id }, options);
     },
     getRecordByKey(params, options) {
-      return recordApi.getByKey({ space_id: spaceId, collection_id: params.collection_id, key: params.key }, options);
+      return collectionRecordApi.getByKey(
+        { space_id: spaceId, collection_id: params.collection_id, key: params.key },
+        options,
+      );
     },
     findCollectionRecords(params, options) {
       const { collection_id, ...rest } = params;
@@ -1411,7 +1411,10 @@ function createArkyCore(
       );
     },
     queryRecords(params, options) {
-      return recordApi.find({ space_id: spaceId, ...params }, options);
+      return collectionRecordApi.find({ space_id: spaceId, ...params }, options);
+    },
+    findLinkedRecords(params, options) {
+      return collectionRecordApi.findLinked({ space_id: spaceId, ...params }, options);
     },
     getMedia(params, options) {
       return mediaApi.get({ space_id: spaceId, id: params.id }, options);
@@ -1704,19 +1707,14 @@ function createArkyCore(
 
       content: {
         collection: collectionApi,
-        record: recordApi,
-        load<P extends LoadSpaceContentParams>(
-          params: P,
-          options?: RequestOptions,
-        ): Promise<LoadedContentFor<Extract<P, LoadContentParams>>> {
+        collectionRecord: collectionRecordApi,
+        async load(params: LoadSpaceContentParams, options?: RequestOptions): Promise<LoadedContent> {
           const spaceId = requireSpaceId(params.space_id);
           const { space_id: _spaceId, locale, ...contentParams } = params;
           const requestedLocale = locale ?? options?.locale;
           const targetLocale = typeof requestedLocale === "string" ? requestedLocale.trim() : "";
           if (!targetLocale) throw new TypeError("Pass a language or locale when loading content");
-          return loadContent(contentReadsFor(spaceId), contentParams as unknown as LoadContentParams, targetLocale, options) as Promise<
-            LoadedContentFor<Extract<P, LoadContentParams>>
-          >;
+          return loadContent(contentReadsFor(spaceId), contentParams, targetLocale, options);
         },
         async loadRecords(params: LoadSpaceContentRecordsParams, options?: RequestOptions) {
           const spaceId = requireSpaceId(params.space_id);
@@ -1743,6 +1741,22 @@ function createArkyCore(
             options,
           );
         },
+        async loadLinked(params: LoadSpaceLinkedContentParams, options?: RequestOptions): Promise<LinkedContent> {
+          const spaceId = requireSpaceId(params.space_id);
+          const requestedLocale = params.locale ?? options?.locale;
+          const targetLocale = typeof requestedLocale === "string" ? requestedLocale.trim() : "";
+          if (!targetLocale) throw new TypeError("Pass a language or locale when loading linked records");
+          return loadLinkedRecords(
+            contentReadsFor(spaceId),
+            {
+              collection_id: params.collection_id,
+              link_field_id: params.link_field_id,
+              target_ids: params.target_ids,
+            },
+            targetLocale,
+            options,
+          );
+        },
         async resolveFields(
           params: { space_id: string; fields: CollectionRecordField[]; locale?: string },
           options?: RequestOptions,
@@ -1760,7 +1774,7 @@ function createArkyCore(
       identities: {
         ...createIdentitiesApi(apiConfig),
         verifyRecovery: createIdentityRecoveryApi(publicHttpClient).verify,
-        suppression: createSuppressionApi(apiConfig),
+        messageSuppression: createMessageSuppressionApi(apiConfig),
       },
 
       companies: {
@@ -1781,12 +1795,13 @@ function createArkyCore(
         cart: visitorCartApi,
         order: {
           ...createOrderApi(apiConfig, publicHttpClient),
-          invoice: createInvoiceApi(apiConfig),
           fiscalReceipt: createFiscalReceiptApi(apiConfig),
           fromLink: orderTokens.fromLink,
           retainedToken: orderTokens.retainedToken,
         },
+        orderInvoice: createOrderInvoiceApi(apiConfig),
         payment: createPaymentApi(apiConfig),
+        paymentRefund: createPaymentRefundApi(apiConfig),
         paymentMethod: createPaymentMethodApi(apiConfig),
         subscription: createSubscriptionApi(apiConfig),
         promotion: createPromotionApi(apiConfig),
@@ -1795,7 +1810,6 @@ function createArkyCore(
         inventoryLevel: createInventoryLevelApi(apiConfig),
         inventoryUnit: createInventoryUnitApi(apiConfig),
         inventoryMovement: createInventoryMovementApi(apiConfig),
-        fulfillmentJob: createFulfillmentJobApi(apiConfig),
         fulfillment: createFulfillmentApi(apiConfig),
         minimumProgress: createMinimumProgressApi(apiConfig),
         return: createReturnApi(apiConfig),
@@ -1807,12 +1821,12 @@ function createArkyCore(
 
       notification: {
         messageRule: createSpaceMessageRuleApi(apiConfig),
-        outgoingMessage: createOutgoingMessageApi(apiConfig),
+        message: createMessageApi(apiConfig),
         emailAddress: createEmailAddressApi(apiConfig),
         incomingMail: createIncomingMailApi(apiConfig),
       },
 
-      broadcast: createBroadcastApi(apiConfig, publicHttpClient),
+      messageBroadcast: createMessageBroadcastApi(apiConfig, publicHttpClient),
       newsletter: {
         requestCode: requestNewsletterCode,
         join: joinNewsletter,
@@ -1847,10 +1861,8 @@ type ArkyCartApi = Omit<
   | "get"
   | "create"
   | "update"
-  | "addProduct"
-  | "addBooking"
-  | "addSubscription"
-  | "removeItem"
+  | "addLine"
+  | "removeLine"
   | "clear"
   | "selectShippingMethod"
   | "setFutureDeliveries"
@@ -1875,33 +1887,19 @@ type ArkyCartApi = Omit<
     ): Promise<ClientCart>;
     (params: UpdateCartParams, options?: AdminRequestOptions): Promise<Cart>;
   };
-  addProduct: {
+  addLine: {
     (
-      params: ClientAddCartProductParams & ({ token: string | null } | { market_id: string }),
+      params: ClientAddCartLineParams & ({ token: string | null } | { market_id: string }),
       options?: AdminRequestOptions,
     ): Promise<ClientCart>;
-    (params: AddCartProductParams, options?: AdminRequestOptions): Promise<Cart>;
+    (params: AddCartLineParams, options?: AdminRequestOptions): Promise<Cart>;
   };
-  addBooking: {
+  removeLine: {
     (
-      params: ClientAddCartBookingParams & ({ token: string | null } | { market_id: string }),
+      params: ClientRemoveCartLineParams & ({ token: string | null } | { market_id: string }),
       options?: AdminRequestOptions,
     ): Promise<ClientCart>;
-    (params: AddCartBookingParams, options?: AdminRequestOptions): Promise<Cart>;
-  };
-  addSubscription: {
-    (
-      params: ClientAddCartSubscriptionParams & ({ token: string | null } | { market_id: string }),
-      options?: AdminRequestOptions,
-    ): Promise<ClientCart>;
-    (params: AddCartSubscriptionParams, options?: AdminRequestOptions): Promise<Cart>;
-  };
-  removeItem: {
-    (
-      params: ClientRemoveCartItemParams & ({ token: string | null } | { market_id: string }),
-      options?: AdminRequestOptions,
-    ): Promise<ClientCart>;
-    (params: RemoveCartItemParams, options?: AdminRequestOptions): Promise<Cart>;
+    (params: RemoveCartLineParams, options?: AdminRequestOptions): Promise<Cart>;
   };
   clear: {
     (
@@ -1953,18 +1951,18 @@ type ArkyLibraryApi = Omit<ArkySurface<ReturnType<typeof createArkyCore>["commer
   };
 };
 
-type ArkySupportApi = Omit<ArkySurface<ReturnType<typeof createArkyCore>["support"]>, "conversation"> & {
-  conversation: Omit<
-    ArkySurface<ReturnType<typeof createArkyCore>["support"]["conversation"]>,
+type ArkySupportApi = Omit<ArkySurface<ReturnType<typeof createArkyCore>["support"]>, "inboxConversation"> & {
+  inboxConversation: Omit<
+    ArkySurface<ReturnType<typeof createArkyCore>["support"]["inboxConversation"]>,
     "get" | "markRead"
   > & {
     get: {
-      (params: ClientGetConversationParams, options?: AdminRequestOptions): Promise<ClientConversation>;
-      (params: GetConversationParams, options?: AdminRequestOptions): Promise<InboxConversation>;
+      (params: ClientGetInboxConversationParams, options?: AdminRequestOptions): Promise<ClientInboxConversation>;
+      (params: GetInboxConversationParams, options?: AdminRequestOptions): Promise<InboxConversation>;
     };
     markRead: {
-      (params: { space_id: string; id: string; sequence: number }, options?: AdminRequestOptions): Promise<ClientConversation>;
-      (params: MarkConversationReadParams, options?: AdminRequestOptions): Promise<InboxConversation>;
+      (params: { space_id: string; id: string; sequence: number }, options?: AdminRequestOptions): Promise<ClientInboxConversation>;
+      (params: MarkInboxConversationReadParams, options?: AdminRequestOptions): Promise<InboxConversation>;
     };
   };
 };

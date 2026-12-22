@@ -6,6 +6,7 @@ import { apiUrl, fixedIdFactories, storefrontIdentity, recordFetch, visitorStora
 const space = "75669224-5b13-4994-a4a7-98b0d3d90d89";
 const id = "52718a47-c06b-49aa-b3a7-1ac29f9756a3";
 const codeId = "d31aa72d-5d0e-4b7f-b757-aab89c610d27";
+const effectId = "7c9e1b3d-5f2a-4c4e-8b6d-0a2c4e6f8b1d";
 
 function arky() {
   return createArky({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
@@ -17,14 +18,29 @@ function commerce() {
 
 test("promotion discovery keeps scoped filters, the opaque continuation and exact reads by key or code", async (context) => {
   const cursor = "opaque:/+=page";
-  const policy = { id, space_id: space, key: "winter-sale", limit: { type: "unlimited" }, uses: 7, status: { type: "active" } };
-  const code = { id: codeId, space_id: space, promotion_id: id, code: "WINTER_10", limit: { type: "limited", max_uses: 100 }, uses: 3, status: { type: "active" } };
+  const policy = {
+    id,
+    space_id: space,
+    key: "winter-sale",
+    activation: { type: "codes" },
+    limit: { type: "unlimited" },
+    buyer_limit: { type: "unlimited" },
+    effects: [{ id: effectId, type: { type: "order_percentage", basis_points: 1000 } }],
+    stacking: { type: "continue" },
+    priority: 0,
+    schedule: { type: "always" },
+    status: { type: "active" },
+    uses: 7,
+    created_at: 1,
+    updated_at: 123,
+  };
+  const code = { id: codeId, space_id: space, promotion_id: id, code: "WINTER_10", limit: { type: "limited", max_uses: 100 }, uses: 3, status: { type: "active" }, created_at: 1, updated_at: 456 };
   const replies = [
     { items: [], cursor }, { items: [policy], cursor: null }, policy,
     { items: [], cursor }, { items: [code], cursor: null }, code,
     new Response(JSON.stringify({ ...policy, status: { type: "deleting" } }), { status: 202, headers: { "content-type": "application/json" } }),
     Response.json({ message: "Not found", error: "GENERAL.NOT_FOUND", status_code: 404, validation_errors: [] }, { status: 404 }),
-    new Response(JSON.stringify({ ...code, status: { type: "deleting" } }), { status: 202, headers: { "content-type": "application/json" } }),
+    code,
     Response.json({ message: "Not found", error: "GENERAL.NOT_FOUND", status_code: 404, validation_errors: [] }, { status: 404 }),
   ];
   const calls = recordFetch(context, () => replies.shift());
@@ -43,7 +59,7 @@ test("promotion discovery keeps scoped filters, the opaque continuation and exac
   assert.deepEqual(await api.promotionCode.getByCode({ space_id: space, code: "WINTER/10" }), code);
   assert.equal((await api.promotion.delete({ space_id: space, id, expected_updated_at: 123 })).status.type, "deleting");
   await assert.rejects(api.promotion.delete({ space_id: space, id, expected_updated_at: 123 }), (error) => error.statusCode === 404 && error.code === "GENERAL.NOT_FOUND");
-  assert.equal((await api.promotionCode.delete({ space_id: space, id: codeId, expected_updated_at: 456 })).status.type, "deleting");
+  assert.deepEqual(await api.promotionCode.delete({ space_id: space, id: codeId, expected_updated_at: 456 }), code);
   await assert.rejects(api.promotionCode.delete({ space_id: space, id: codeId, expected_updated_at: 456 }), (error) => error.statusCode === 404 && error.code === "GENERAL.NOT_FOUND");
   assert.equal(calls.length, 10);
   assert.ok(calls.every((call) => call.path.startsWith(`/v1/spaces/${space}/`) && call.headers.get("authorization") === "Bearer arky_api_ttttttttttttttttttttttttttttttttttttttttttA"));
@@ -58,36 +74,45 @@ test("promotion discovery keeps scoped filters, the opaque continuation and exac
   assert.deepEqual(policyParams, { key: policy.key, status: "active", limit: 20 });
 });
 
-test("a promotion is created under the app-picked id and may target whole records on a schedule", async (context) => {
+test("a promotion is created under the app-picked id with the amount it takes off, and who gets it stays on the access rules", async (context) => {
   const calls = recordFetch(context, () => ({ id }));
-  const effect = { type: "item_percentage", id: "effect", target: { type: "records", record_ids: ["kitchen", "garden"] }, basis_points: 1000 };
+  const chosenRecords = {
+    type: "records",
+    collection_id: "3e5a7c9b-1d2f-4b4c-8a6e-0f2b4d6c8e1a",
+    link_field_id: "4f6b8d0c-2e3a-4c5d-9b7f-1a3c5e7d9f2b",
+    field_id: "5a7c9e1d-3f4b-4d6e-8c8a-2b4d6f8e0a3c",
+    record_ids: ["6b8d0f2e-4a5c-4e7f-9d9b-3c5e7a9f1b4d", "7c9e1a3f-5b6d-4f8a-8e0c-4d6f8b0a2c5e"],
+  };
   const create = {
     id,
     key: "warm-drinks",
-    blocks: [],
     activation: { type: "codes" },
-    conditions: [{ type: "minimum_subtotal", amounts: [{ amount: 2000, currency: "eur" }] }],
-    effects: [effect],
-    stacking: { type: "continue" },
-    priority: 0,
     limit: { type: "limited", max_uses: 100 },
     buyer_limit: { type: "limited", max_uses: 1 },
-    schedule: { type: "scheduled", starts_at: 1_800_000_000_000, ends_at: null },
+    effects: [{ id: effectId, type: { type: "item_percentage", target: chosenRecords, basis_points: 1000 } }],
+    stacking: { type: "continue" },
+    priority: 0,
+    schedule: { type: "from", starts_at: 1_800_000_000_000 },
     status: { type: "active" },
   };
-  const { activation: _activation, ...editable } = create;
+  const { id: _id, activation: _activation, ...editable } = create;
+  const change = {
+    ...editable,
+    expected_updated_at: 2,
+    limit: { type: "limited", max_uses: 200 },
+    buyer_limit: { type: "unlimited" },
+    stacking: { type: "stop_after" },
+    schedule: { type: "window", starts_at: 1_800_000_000_000, ends_at: 1_800_086_400_000 },
+  };
   await commerce().promotion.create({ space_id: space, ...create });
-  await commerce().promotion.update({ space_id: space, ...editable, expected_updated_at: 2, limit: { type: "limited", max_uses: 200 }, buyer_limit: { type: "unlimited" }, stacking: { type: "stop_after" }, schedule: { type: "always" } });
-  const { id: _id, ...updateBody } = { ...editable, expected_updated_at: 2, limit: { type: "limited", max_uses: 200 }, buyer_limit: { type: "unlimited" }, stacking: { type: "stop_after" }, schedule: { type: "always" } };
+  await commerce().promotion.update({ space_id: space, id, ...change });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/spaces/${space}/promotions`, create],
-    ["PUT", `/v1/spaces/${space}/promotions/${id}`, updateBody],
+    ["PUT", `/v1/spaces/${space}/promotions/${id}`, change],
   ]);
-  assert.deepEqual(calls[0].body.activation, { type: "codes" });
-  assert.equal("activation" in calls[1].body, false);
-  assert.deepEqual(calls[0].body.buyer_limit, { type: "limited", max_uses: 1 });
-  assert.deepEqual(calls[1].body.buyer_limit, { type: "unlimited" });
-  assert.ok(calls.every((call) => !("max_uses_per_user" in call.body)));
+  for (const call of calls) {
+    for (const removed of ["conditions", "fields", "blocks"]) assert.equal(removed in call.body, false, removed);
+  }
   await assert.rejects(async () => commerce().promotion.create({ space_id: space, ...create, id: "warm-drinks" }), {
     name: "TypeError",
     message: "The promotion id must be a canonical UUID v4 picked by the app",
@@ -95,28 +120,60 @@ test("a promotion is created under the app-picked id and may target whole record
   assert.equal(calls.length, 2);
 });
 
-test("an item quantity condition sends its target and both bounds, with an open maximum as null", async (context) => {
+test("every effect of a promotion goes out as its own flat kind", async (context) => {
   const calls = recordFetch(context, () => ({ id }));
-  const bounded = { type: "item_quantity", target: { type: "products", product_ids: [codeId] }, min_quantity: 2, max_quantity: 5 };
-  const open = { type: "item_quantity", target: { type: "records", record_ids: ["kitchen"] }, min_quantity: 3, max_quantity: null };
-  const create = {
+  const products = { type: "products", product_ids: [codeId] };
+  const amounts = [{ amount: 10, currency: "eur" }, { amount: 20, currency: "bam" }];
+  const effects = [
+    { type: "item_percentage", target: products, basis_points: 500 },
+    { type: "item_fixed_per_unit", target: { type: "product_variants", variant_ids: [codeId] }, amounts },
+    { type: "item_fixed_once_per_order", target: { type: "access", access_ids: [codeId] }, amounts },
+    { type: "order_percentage", basis_points: 700 },
+    { type: "order_fixed", amounts },
+    { type: "delivery_percentage", basis_points: 10_000 },
+    { type: "delivery_fixed", amounts },
+    { type: "buy_x_get_y", buy: { target: products, quantity: 2 }, get: { target: { type: "all_eligible_items" }, quantity: 1, basis_points: 10_000 } },
+  ].map((type, index) => ({ id: `${index}c9e1b3d-5f2a-4c4e-8b6d-0a2c4e6f8b1d`, type }));
+  await commerce().promotion.create({
+    space_id: space,
     id,
-    key: "bulk-coffee",
-    blocks: [],
+    key: "all-kinds",
     activation: { type: "automatic" },
-    conditions: [bounded, open],
-    effects: [{ type: "item_percentage", id: "effect", target: { type: "products", product_ids: [codeId] }, basis_points: 500 }],
-    stacking: { type: "stop_after" },
-    priority: 0,
     limit: { type: "unlimited" },
     buyer_limit: { type: "unlimited" },
+    effects,
+    stacking: { type: "stop_after" },
+    priority: 1,
     schedule: { type: "always" },
-    status: { type: "active" },
-  };
-  await commerce().promotion.create({ space_id: space, ...create });
+    status: { type: "draft" },
+  });
   assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0].body, create);
-  assert.deepEqual(calls[0].body.conditions[1], { type: "item_quantity", target: { type: "records", record_ids: ["kitchen"] }, min_quantity: 3, max_quantity: null });
+  assert.deepEqual(calls[0].body.effects, effects);
+});
+
+test("the access rule that applies promotions names them and the conditions its holders must meet", async (context) => {
+  const accessId = "0e2a4c6e-8b1d-4f3a-9c5e-7d9b1f3a5c7e";
+  const products = { type: "products", product_ids: [codeId] };
+  const rule = {
+    id: "1f3b5d7f-9c2e-4a4b-8d6f-8e0a2c4e6a8b",
+    type: {
+      type: "apply_promotions",
+      promotion_ids: [id],
+      conditions: [
+        { type: "signed_in" },
+        { type: "identity", identity_ids: ["2a4c6e8a-0d3f-4b5c-9e7a-9f1b3d5f7b9c"] },
+        { type: "market", market_ids: ["3b5d7f9b-1e4a-4c6d-8f8b-0a2c4e6a8c0d"] },
+        { type: "minimum_subtotal", amounts: [{ amount: 100, currency: "eur" }, { amount: 200, currency: "bam" }] },
+        { type: "item_quantity_at_least", target: products, min: 3 },
+        { type: "item_quantity_between", target: products, min: 2, max: 5 },
+      ],
+    },
+  };
+  const calls = recordFetch(context, () => ({ id: accessId }));
+  await arky().access.create({ space_id: space, id: accessId, key: "regulars", conditions: [], rules: [rule] });
+  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
+    ["POST", `/v1/spaces/${space}/access`, { id: accessId, key: "regulars", conditions: [], rules: [rule] }],
+  ]);
 });
 
 test("a promotion code is created under the app-picked id and edited by version", async (context) => {
@@ -147,28 +204,8 @@ test("a batch of promotion codes goes in one call under the promotion, each code
   assert.equal(calls.length, 1);
 });
 
-
-test("fixed promotion transports currency alternatives, explicit item scope and the activation it was made with", async (context) => {
-  const calls = recordFetch(context, () => ({ id }));
-  const params = {
-    space_id: space, id, key: "two-currencies", blocks: [], activation: { type: "codes" },
-    conditions: [{ type: "minimum_subtotal", amounts: [{ amount: 100, currency: "eur" }, { amount: 200, currency: "bam" }] }],
-    effects: [{ type: "item_fixed", id: codeId, target: { type: "product_variants", variant_ids: [codeId] },
-      amounts: [{ amount: 10, currency: "eur" }, { amount: 20, currency: "bam" }], scope: { type: "once_per_order" } }],
-    stacking: { type: "continue" }, priority: 1, limit: { type: "unlimited" }, buyer_limit: { type: "unlimited" },
-    schedule: { type: "always" }, status: { type: "active" },
-  };
-  await commerce().promotion.create(params);
-  const { space_id, ...body } = params;
-  assert.deepEqual(calls[0].body, body);
-  assert.deepEqual(calls[0].body.activation, { type: "codes" });
-  assert.equal("money" in calls[0].body.effects[0], false);
-  assert.equal("product_id" in calls[0].body.effects[0].target, false);
-  assert.deepEqual(params.effects[0].amounts, [{ amount: 10, currency: "eur" }, { amount: 20, currency: "bam" }]);
-});
-
-test("a client reads a promotion's key and blocks by id with one request and no conditions or counters", async (context) => {
-  const shown = { id, key: "winter-sale", blocks: [{ id: "8e2c4a61-7b39-4d05-9f1a-3c6e8b0d2f47", key: "headline", type: "text", value: "Winter sale" }] };
+test("a client reads a promotion's key by id with one request and no effects or counters", async (context) => {
+  const shown = { id, key: "winter-sale" };
   const calls = recordFetch(context, () => shown);
   const client = createArky({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
   const space_id = storefrontIdentity.spaceId;
@@ -185,18 +222,4 @@ test("a client reads a promotion's key and blocks by id with one request and no 
     assert.equal(call.headers.get("x-arky-locale"), null);
   }
   assert.equal("query" in client, false);
-});
-
-test("promotion conditions name their lists as identity_ids, market_ids and the like, and promotions and codes are queried by ids", async (context) => {
-  const calls = recordFetch(context, () => ({ items: [], cursor: null }));
-  const users = { type: "identity", identity_ids: ["0e2a4c6e-8b1d-4f3a-9c5e-7d9b1f3a5c7e"] };
-  const markets = { type: "market", market_ids: ["1f3b5d7f-9c2e-4a4b-8d6f-8e0a2c4e6a8b"] };
-  await commerce().promotion.update({ space_id: space, id, expected_updated_at: 4, conditions: [users, markets] });
-  await commerce().promotion.find({ space_id: space, index: "promotions", ids: [id] });
-  await commerce().promotionCode.find({ space_id: space, index: "promotion_codes", ids: [codeId] });
-  assert.deepEqual(calls[0].body.conditions, [users, markets]);
-  assert.deepEqual(calls.slice(1).map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/spaces/${space}/promotions/query`, { index: "promotions", ids: [id] }],
-    ["POST", `/v1/spaces/${space}/promotion-codes/query`, { index: "promotion_codes", ids: [codeId] }],
-  ]);
 });

@@ -1,20 +1,19 @@
-import type { ContactName, EmailContact, PlaceOfSale, PostalAddress } from "../types/common";
+import type { ContactName, EmailContact, PlaceOfSale, PostalAddress, TimeRange } from "../types/common";
 import type { IdentityScope } from "../types/session";
 import type { EpochMilliseconds } from "../types/time";
 import type { ClientContext, CreateArkyConfig } from "../index";
 import type { ArkyErrorInfo } from "../types/apiError";
 import type {
   ClientCart,
-  CartBookingLineSupplementInput,
-  CartBookingLineInput,
+  CartBookingSession,
   CartBuyer,
   CartDeliveryDestination,
   CartDelivery,
+  CartLineInput,
   CartSubscriptionDeliveries,
-  CartSubscriptionLineInput,
-  CartProductLineInput,
   ClientCartQuote,
   CheckoutPaymentChoice,
+  QuoteForm,
   SubscriptionDeliveryChoices,
   ClientCheckoutCartInput,
   ClientCurrentCartParams,
@@ -24,12 +23,17 @@ import type {
   CartConfirmationProof,
   CheckoutChallengeMethod,
 } from "../types/checkoutPolicy";
-import type { ClientPrice, PriceRef } from "../types/price";
-import type { BookingLineSession } from "../types/order";
+import type { ClientPrice } from "../types/price";
 import type { CheckoutPaymentAction, ClientPaymentMethodSetupStart, Payment } from "../types/payment";
 import type { PaymentOutcome } from "../utils/paymentOutcome";
-import type { ClientBookingOffering, ClientBookingService, AvailabilityResponse } from "../types/product";
-import type { CollectionRecordField } from "../types/field";
+import type {
+  AvailabilityResponse,
+  AvailabilitySupplement,
+  BookingPick,
+  BookingSlotSelection,
+  ClientBookingOffering,
+  ClientBookingService,
+} from "../types/product";
 
 export type ArkyStoreConfig = Omit<CreateArkyConfig, "sessionContext"> & ClientContext & { identity_scope?: IdentityScope };
 
@@ -49,19 +53,24 @@ export interface ArkyCartCreateParams {
   place_of_sale?: PlaceOfSale;
 }
 
-export type ArkyAddProductParams = Omit<CartProductLineInput, "id"> & { id?: string };
+export type ArkyAddLineParams = Omit<CartLineInput, "id"> & { id?: string };
 
-export type ArkyAddBookingParams = Omit<CartBookingLineInput, "id"> & { id?: string };
-
-export type ArkyAddSubscriptionParams = Omit<CartSubscriptionLineInput, "id"> & { id?: string };
-
-export interface ArkyRemoveItemParams {
-  line_id: string;
+export interface ArkyRemoveLineParams {
+  cart_line_id: string;
 }
 
 export interface ArkySetProductQuantityParams {
-  line_id: string;
+  cart_line_id: string;
   quantity: number;
+}
+
+export interface ArkySetLineRecordsParams {
+  cart_line_id: string;
+  record_ids: string[];
+}
+
+export interface ArkyLineForm extends QuoteForm {
+  line_id: string;
 }
 
 export interface ArkySetDeliveriesParams {
@@ -247,10 +256,13 @@ export interface ArkyBookingSlot {
   location_id: string;
   booking_resource_id: string;
   booking_offering_id: string;
-  price_ref: PriceRef;
-  price: ClientPrice | null;
+  price: ClientPrice;
   from: EpochMilliseconds;
   to: EpochMilliseconds;
+  interval: TimeRange;
+  spots: number;
+  supplements: AvailabilitySupplement[];
+  picks: BookingPick[];
   timezone: string;
   time_text: string;
   date_text: string;
@@ -260,13 +272,13 @@ export interface ArkyBookingSlot {
 export interface ArkyBookingCalendarResource {
   id: string;
   key: string;
-  fields: CollectionRecordField[];
   timezone: string;
 }
 
 export interface ArkyBookingCalendarState {
   booking_service: ClientBookingService | null;
   location_id: string | null;
+  selection: Required<BookingSlotSelection>;
   booking_choices: ClientBookingOffering[];
   booking_choices_cursor: string | null;
   booking_resources: ArkyBookingCalendarResource[];
@@ -285,6 +297,7 @@ export interface ArkyBookingCalendarState {
 export interface ArkySelectBookingServiceParams {
   booking_service_id: string;
   location_id: string;
+  selection?: BookingSlotSelection;
 }
 
 export interface ArkySelectBookingResourceParams {
@@ -306,8 +319,6 @@ export interface ArkySetTimezoneParams {
 export interface ArkyAddSlotToCartParams {
   slot: ArkyBookingSlot;
   id?: string;
-  capacity_units?: number;
-  record_id?: string | null;
-  session?: BookingLineSession;
-  supplements?: CartBookingLineSupplementInput[];
+  record_ids?: string[];
+  session?: CartBookingSession;
 }

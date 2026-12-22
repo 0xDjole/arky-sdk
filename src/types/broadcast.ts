@@ -2,9 +2,9 @@ import type { Days, EpochMilliseconds } from "./time";
 import type { SortDirection } from "./common";
 import type { EmailContent, PhoneContent } from "./notification";
 
-export type MessageBroadcastSubscriptionTarget =
-  | { type: "access_offering"; offering_id: string }
-  | { type: "access"; access_id: string };
+export type MessageBroadcastTarget =
+  | { type: "access"; access_id: string }
+  | { type: "access_offering"; offering_id: string };
 
 export type MessageBroadcastCondition =
   | { type: "ordered_product"; product_id: string }
@@ -15,8 +15,8 @@ export type MessageBroadcastCondition =
 export type MessageBroadcastAudience =
   | {
       type: "subscribers";
-      include: MessageBroadcastSubscriptionTarget[];
-      exclude: MessageBroadcastSubscriptionTarget[];
+      include: MessageBroadcastTarget[];
+      exclude: MessageBroadcastTarget[];
       conditions: MessageBroadcastCondition[];
     }
   | { type: "identities"; conditions: MessageBroadcastCondition[] };
@@ -82,7 +82,7 @@ export type MessageBroadcastPreview =
   | { type: "email"; language: string; subject: string; html: string; text: string }
   | { type: "phone"; language: string; content: PhoneContent };
 
-export interface FindBroadcastsBySearchParams {
+export interface FindMessageBroadcastsBySearchParams {
   space_id: string;
   ids?: never;
   type?: MessageBroadcastTypeName;
@@ -94,7 +94,7 @@ export interface FindBroadcastsBySearchParams {
   cursor?: string | null;
 }
 
-export interface FindBroadcastsByIdsParams {
+export interface FindMessageBroadcastsByIdsParams {
   space_id: string;
   ids: string[];
   type?: never;
@@ -106,19 +106,19 @@ export interface FindBroadcastsByIdsParams {
   cursor?: never;
 }
 
-export type FindBroadcastsParams = FindBroadcastsBySearchParams | FindBroadcastsByIdsParams;
+export type FindMessageBroadcastsParams = FindMessageBroadcastsBySearchParams | FindMessageBroadcastsByIdsParams;
 
-export interface MessageBroadcastFindParams extends Omit<FindBroadcastsBySearchParams, "ids"> {
+export interface MessageBroadcastFindParams extends Omit<FindMessageBroadcastsBySearchParams, "ids"> {
   index: string;
   ids?: string[];
 }
 
-export interface GetBroadcastParams {
+export interface GetMessageBroadcastParams {
   space_id: string;
   id: string;
 }
 
-export interface GetBroadcastFieldsParams {
+export interface GetMessageBroadcastFieldsParams {
   space_id: string;
 }
 
@@ -132,14 +132,14 @@ export interface MessageBroadcastFields {
   phone: MessageBroadcastWordingFields;
 }
 
-export interface CreateBroadcastParams {
+export interface CreateMessageBroadcastParams {
   space_id: string;
   id: string;
   key: string;
   type: MessageBroadcastTypeRequest;
 }
 
-export interface UpdateBroadcastParams {
+export interface UpdateMessageBroadcastParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
@@ -147,38 +147,38 @@ export interface UpdateBroadcastParams {
   type?: MessageBroadcastTypeRequest;
 }
 
-export interface DeleteBroadcastParams {
+export interface DeleteMessageBroadcastParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface ScheduleBroadcastParams {
+export interface ScheduleMessageBroadcastParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   send_at: EpochMilliseconds;
 }
 
-export interface UnscheduleBroadcastParams {
+export interface UnscheduleMessageBroadcastParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface SendBroadcastParams {
+export interface SendMessageBroadcastParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface PreviewBroadcastParams {
+export interface PreviewMessageBroadcastParams {
   space_id: string;
   id: string;
   language: string;
 }
 
-export interface SendBroadcastTestParams {
+export interface SendMessageBroadcastTestParams {
   space_id: string;
   id: string;
   outgoing_message_id: string;
@@ -191,6 +191,6 @@ export interface MessageBroadcastUnsubscribeResponse {
   result: MessageBroadcastUnsubscribeResult;
 }
 
-export interface UnsubscribeBroadcastParams {
+export interface UnsubscribeMessageBroadcastParams {
   token: string;
 }

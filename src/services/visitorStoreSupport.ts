@@ -17,18 +17,14 @@ import { cartScopeKey, createCartSelection } from "./cartSelection";
 import { joinFreeSubscription, type FreeJoinDeps } from "./freeJoin";
 import type { RequestOptions } from "../types/api";
 import type {
-  AddCartBookingParams,
-  AddCartProductParams,
-  AddCartSubscriptionParams,
+  AddCartLineParams,
   Cart,
   CartLineInput,
   CartQuote,
   CheckoutAcceptance,
   CheckoutCartParams,
   ClearCartParams,
-  ClientAddCartBookingParams,
-  ClientAddCartProductParams,
-  ClientAddCartSubscriptionParams,
+  ClientAddCartLineParams,
   ClientCart,
   FindClientCartOffersParams,
   ClientCartQuote,
@@ -42,7 +38,7 @@ import type {
   ClientKeptCheckoutParams,
   ClientQuoteCartFutureDeliveriesParams,
   ClientQuoteCartParams,
-  ClientRemoveCartItemParams,
+  ClientRemoveCartLineParams,
   ClientReorderParams,
   ClientReorderedCart,
   ClientSelectCartShippingMethodParams,
@@ -54,7 +50,7 @@ import type {
   GetCartParams,
   QuoteCartFutureDeliveriesParams,
   QuoteCartParams,
-  RemoveCartItemParams,
+  RemoveCartLineParams,
   SelectCartShippingMethodParams,
   SetCartFutureDeliveriesParams,
   SubscriptionDeliveryOffers,
@@ -85,12 +81,7 @@ import type {
   JoinFreeSubscriptionResult,
 } from "../types/subscription";
 import type { ChallengeChannel, IdentityScope } from "../types/session";
-import {
-  cartTokenOptions,
-  clientCartBooking,
-  clientCartSubscription as copyClientCartSubscription,
-  clientCartUpdateBody,
-} from "../utils/cartInputs";
+import { cartTokenOptions, clientCartLine, clientCartUpdateBody } from "../utils/cartInputs";
 import type { PaginatedResponse } from "../types/common";
 import { checkKeys, checkText } from "../utils/indexQuery";
 import { requireId } from "../utils/ids";
@@ -201,30 +192,20 @@ function mergeQuery(options: TransportOptions | undefined, query: Record<string,
   };
 }
 
-function clientCartSubscription(
-  input: ClientAddCartSubscriptionParams["subscription"],
-): ClientAddCartSubscriptionParams["subscription"] {
-  if (input.start.type === "amend") {
-    throw new TypeError("The storefront cart only creates or switches subscriptions");
-  }
-  return copyClientCartSubscription(input) as ClientAddCartSubscriptionParams["subscription"];
-}
-
 function isStaffCreateCartParams(params: CreateCartParams | ClientCreateCartParams): params is CreateCartParams {
   return (
     ("identity_id" in params && params.identity_id !== undefined) ||
     "lines" in params ||
-    "fields" in params ||
     "deliveries" in params ||
     "billing_address" in params ||
     "promotion_codes" in params
   );
 }
 
-function isStaffCartLine(line: CartLineInput): boolean {
+function isStaffCartLine({ type }: CartLineInput): boolean {
   return (
-    ("allow_overbook" in line && line.allow_overbook !== undefined) ||
-    (line.type === "subscription" && line.start.type === "amend")
+    (type.type === "booking" && type.allow_overbook !== undefined) ||
+    (type.type === "subscription" && type.start.type === "amend")
   );
 }
 
@@ -559,16 +540,16 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
           return created;
         });
       },
-      addSubscriptionLine: (params, options) =>
+      addLine: (params, options) =>
         mutateCart<Cart>(
           { space_id: spaceId, ...params },
           (requestOptions) =>
-            baseCart.addSubscription(
+            baseCart.addLine(
               {
                 space_id: spaceId,
                 id: params.id,
                 expected_updated_at: params.expected_updated_at,
-                subscription: clientCartSubscription(params.subscription),
+                line: clientCartLine(params.line),
               },
               requestOptions,
             ),
@@ -679,50 +660,31 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     );
   }
 
-  function addProductItem(
-    params: ClientAddCartProductParams & ({ token: string | null } | { market_id: string }),
+  function addCartLine(
+    params: ClientAddCartLineParams & ({ token: string | null } | { market_id: string }),
     options?: RequestOptions,
   ): Promise<ClientCart>;
-  function addProductItem(params: AddCartProductParams, options?: RequestOptions): Promise<Cart>;
-  async function addProductItem(
-    params: AddCartProductParams | ClientAddCartProductParams,
-    options?: RequestOptions,
-  ): Promise<Cart | ClientCart> {
-    if (visitor.isApiToken || (isStaffCartOperation(params.space_id, params.id, params) && !("market_id" in params))) {
-      return baseCart.addProduct(params, options);
-    }
-    return mutateCart<Cart>(
-      params,
-      (requestOptions) => baseCart.addProduct(params, requestOptions),
-      options,
-    );
-  }
-
-  function addBookingItem(
-    params: ClientAddCartBookingParams & ({ token: string | null } | { market_id: string }),
-    options?: RequestOptions,
-  ): Promise<ClientCart>;
-  function addBookingItem(params: AddCartBookingParams, options?: RequestOptions): Promise<Cart>;
-  async function addBookingItem(
-    params: AddCartBookingParams | ClientAddCartBookingParams,
+  function addCartLine(params: AddCartLineParams, options?: RequestOptions): Promise<Cart>;
+  async function addCartLine(
+    params: AddCartLineParams | ClientAddCartLineParams,
     options?: RequestOptions,
   ): Promise<Cart | ClientCart> {
     if (
       visitor.isApiToken ||
-      ("allow_overbook" in params.booking && params.booking.allow_overbook !== undefined) ||
+      isStaffCartLine(params.line) ||
       (isStaffCartOperation(params.space_id, params.id, params) && !("market_id" in params))
     ) {
-      return baseCart.addBooking(params, options);
+      return baseCart.addLine(params, options);
     }
     return mutateCart<Cart>(
       params,
       (requestOptions) =>
-        baseCart.addBooking(
+        baseCart.addLine(
           {
             space_id: params.space_id,
             id: params.id,
             expected_updated_at: params.expected_updated_at,
-            booking: clientCartBooking(params.booking),
+            line: clientCartLine(params.line),
           },
           requestOptions,
         ),
@@ -730,51 +692,19 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     );
   }
 
-  function addSubscriptionItem(
-    params: ClientAddCartSubscriptionParams & ({ token: string | null } | { market_id: string }),
+  function removeCartLine(
+    params: ClientRemoveCartLineParams & ({ token: string | null } | { market_id: string }),
     options?: RequestOptions,
   ): Promise<ClientCart>;
-  function addSubscriptionItem(params: AddCartSubscriptionParams, options?: RequestOptions): Promise<Cart>;
-  async function addSubscriptionItem(
-    params: AddCartSubscriptionParams | ClientAddCartSubscriptionParams,
-    options?: RequestOptions,
-  ): Promise<Cart | ClientCart> {
-    if (
-      visitor.isApiToken ||
-      params.subscription.start.type === "amend" ||
-      (isStaffCartOperation(params.space_id, params.id, params) && !("market_id" in params))
-    ) {
-      return baseCart.addSubscription(params, options);
-    }
-    return mutateCart<Cart>(
-      params,
-      (requestOptions) =>
-        baseCart.addSubscription(
-          {
-            space_id: params.space_id,
-            id: params.id,
-            expected_updated_at: params.expected_updated_at,
-            subscription: clientCartSubscription(params.subscription),
-          },
-          requestOptions,
-        ),
-      options,
-    );
-  }
-
-  function removeCartItem(
-    params: ClientRemoveCartItemParams & ({ token: string | null } | { market_id: string }),
-    options?: RequestOptions,
-  ): Promise<ClientCart>;
-  function removeCartItem(params: RemoveCartItemParams, options?: RequestOptions): Promise<Cart>;
-  function removeCartItem(
-    params: RemoveCartItemParams | ClientRemoveCartItemParams,
+  function removeCartLine(params: RemoveCartLineParams, options?: RequestOptions): Promise<Cart>;
+  function removeCartLine(
+    params: RemoveCartLineParams | ClientRemoveCartLineParams,
     options?: RequestOptions,
   ): Promise<Cart | ClientCart> {
     if (visitor.isApiToken || (isStaffCartOperation(params.space_id, params.id, params) && !("market_id" in params))) {
-      return baseCart.removeItem(params, options);
+      return baseCart.removeLine(params, options);
     }
-    return mutateCart<Cart>(params, (requestOptions) => baseCart.removeItem(params, requestOptions), options);
+    return mutateCart<Cart>(params, (requestOptions) => baseCart.removeLine(params, requestOptions), options);
   }
 
   function clearCart(
@@ -991,8 +921,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
 
     async getCurrent(params: ClientGetCurrentCartParams, options?: RequestOptions): Promise<ClientCart | null> {
       if (visitor.isApiToken) {
-        const { space_id, ...query } = params;
-        return httpClient.get<ClientCart | null>(spacePath(space_id, "carts/current"), { ...options, params: query });
+        throw new TypeError("An API token has no current cart; read carts by id or with cart.find");
       }
       if (!visitor.hasSession()) return null;
       const cleanChannelId = requireId(params.sales_channel_id, "sales channel");
@@ -1022,10 +951,8 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     },
 
     update: updateCart,
-    addProduct: addProductItem,
-    addBooking: addBookingItem,
-    addSubscription: addSubscriptionItem,
-    removeItem: removeCartItem,
+    addLine: addCartLine,
+    removeLine: removeCartLine,
     clear: clearCart,
     selectShippingMethod: selectCartShippingMethod,
     setFutureDeliveries: setCartFutureDeliveries,

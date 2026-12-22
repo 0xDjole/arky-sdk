@@ -15,13 +15,13 @@ test("a staff offer is made from the reviewed quote for the buyer's contact, sen
   const calls = recordFetch(context, () => ({ id: ids.cart }));
   const offer = admin().commerce.cart.offer;
   const contact = { email: "buyer@example.test", language: "bs" };
-  await offer.create({ space_id: spaceId, id: ids.cart, contact, expected_updated_at: 123, language: "bs", presentation_digest: "a".repeat(64), supersedes_cart_id: ids.otherCart });
-  await offer.send({ space_id: spaceId, id: ids.cart, expected_updated_at: 124, expires_at: 1_900_000_000_000, note: "Prices hold for a week" });
+  await offer.create({ space_id: spaceId, id: ids.cart, contact, expected_updated_at: 123, language: "bs", presentation_digest: "a".repeat(64), supersession: { type: "supersedes", cart_id: ids.otherCart } });
+  await offer.send({ space_id: spaceId, id: ids.cart, expected_updated_at: 124, expires: { type: "at", at: 1_900_000_000_000 }, note: { type: "text", text: "Prices hold for a week" } });
   await offer.withdraw({ space_id: spaceId, id: ids.cart, expected_updated_at: 125 });
   const base = `/v1/spaces/${spaceId}/carts/${ids.cart}`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `${base}/offer`, { contact, expected_updated_at: 123, language: "bs", presentation_digest: "a".repeat(64), supersedes_cart_id: ids.otherCart }],
-    ["POST", `${base}/offer/send`, { expected_updated_at: 124, expires_at: 1_900_000_000_000, note: "Prices hold for a week" }],
+    ["POST", `${base}/offer`, { contact, expected_updated_at: 123, language: "bs", presentation_digest: "a".repeat(64), supersession: { type: "supersedes", cart_id: ids.otherCart } }],
+    ["POST", `${base}/offer/send`, { expected_updated_at: 124, expires: { type: "at", at: 1_900_000_000_000 }, note: { type: "text", text: "Prices hold for a week" } }],
     ["POST", `${base}/offer/withdraw`, { expected_updated_at: 125 }],
   ]);
   for (const removed of ["reviewFirstOrderTerms", "sealFirstOrderTerms", "withdrawFirstOrderTerms"]) assert.equal(removed in admin().commerce.cart, false, removed);
@@ -34,11 +34,11 @@ test("staff see an offer's codes-only quote before making it, with the cart vers
   const offer = admin().commerce.cart.offer;
   assert.deepEqual(await offer.quote({ space_id: spaceId, id: ids.cart, expected_updated_at: 123, language: "bs" }), quote);
   await offer.quote({ space_id: spaceId, id: "cart/one", expected_updated_at: 124, language: "en" });
-  await assert.rejects(offer.create({ space_id: spaceId, id: ids.cart, contact: { email: "buyer@example.test", language: "bs" }, expected_updated_at: 123, language: "bs", presentation_digest: "b".repeat(64), supersedes_cart_id: null }), (error) => error.statusCode === 409 && error.code === "COMMERCE.PRESENTATION_CHANGED");
+  await assert.rejects(offer.create({ space_id: spaceId, id: ids.cart, contact: { email: "buyer@example.test", language: "bs" }, expected_updated_at: 123, language: "bs", presentation_digest: "b".repeat(64), supersession: { type: "none" } }), (error) => error.statusCode === 409 && error.code === "COMMERCE.PRESENTATION_CHANGED");
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `/v1/spaces/${spaceId}/carts/${ids.cart}/offer/quote`, {}, { expected_updated_at: 123, language: "bs" }],
     ["POST", `/v1/spaces/${spaceId}/carts/cart%2Fone/offer/quote`, {}, { expected_updated_at: 124, language: "en" }],
-    ["POST", `/v1/spaces/${spaceId}/carts/${ids.cart}/offer`, {}, { contact: { email: "buyer@example.test", language: "bs" }, expected_updated_at: 123, language: "bs", presentation_digest: "b".repeat(64), supersedes_cart_id: null }],
+    ["POST", `/v1/spaces/${spaceId}/carts/${ids.cart}/offer`, {}, { contact: { email: "buyer@example.test", language: "bs" }, expected_updated_at: 123, language: "bs", presentation_digest: "b".repeat(64), supersession: { type: "none" } }],
   ]);
   await assert.rejects(async () => offer.quote({ space_id: "space/one", id: ids.cart, expected_updated_at: 1, language: "bs" }), TypeError);
   assert.equal(calls.length, 3);
@@ -53,21 +53,21 @@ test("message history and a message rule preview send only their own fields, and
   const calls = recordFetch(context, (call) => call.method === "POST" && call.path.endsWith("/query") ? { items: [], cursor: "opaque:+/=" } : { id: notificationId });
   const api = admin().notification;
   const signal = new AbortController().signal;
-  await api.outgoingMessage.find({ space_id: spaceId, index: "outgoing-deliveries", to: "buyer@example.test", type: "order_created_resend_email", order_id: ids.order, limit: 25, cursor: "opaque:+/=" }, { signal, headers: { "x-request-trace": "delivery-contract" } });
-  await api.outgoingMessage.find({ space_id: spaceId, index: "outgoing-deliveries", type: "broadcast_phone", broadcast_id: ids.form });
-  await api.outgoingMessage.find({ space_id: spaceId, index: "outgoing-deliveries", type: "webhook", message_rule_id: ruleId });
-  await api.outgoingMessage.get({ space_id: spaceId, id: notificationId });
+  await api.message.find({ space_id: spaceId, index: "messages", to: "buyer@example.test", type: "order_created_resend_email", order_id: ids.order, limit: 25, cursor: "opaque:+/=" }, { signal, headers: { "x-request-trace": "delivery-contract" } });
+  await api.message.find({ space_id: spaceId, index: "messages", type: "broadcast_phone", broadcast_id: ids.form });
+  await api.message.find({ space_id: spaceId, index: "messages", type: "webhook", message_rule_id: ruleId });
+  await api.message.get({ space_id: spaceId, id: notificationId });
   await api.messageRule.preview({ space_id: spaceId, id: ruleId, language: "bs", wording: "main" });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `/v1/spaces/${spaceId}/outgoing-deliveries/query`, {}, { index: "outgoing-deliveries", to: "buyer@example.test", type: "order_created_resend_email", order_id: ids.order, limit: 25, cursor: "opaque:+/=" }],
-    ["POST", `/v1/spaces/${spaceId}/outgoing-deliveries/query`, {}, { index: "outgoing-deliveries", type: "broadcast_phone", broadcast_id: ids.form }],
-    ["POST", `/v1/spaces/${spaceId}/outgoing-deliveries/query`, {}, { index: "outgoing-deliveries", type: "webhook", message_rule_id: ruleId }],
+    ["POST", `/v1/spaces/${spaceId}/messages/query`, {}, { index: "messages", to: "buyer@example.test", type: "order_created_resend_email", order_id: ids.order, limit: 25, cursor: "opaque:+/=" }],
+    ["POST", `/v1/spaces/${spaceId}/messages/query`, {}, { index: "messages", type: "broadcast_phone", broadcast_id: ids.form }],
+    ["POST", `/v1/spaces/${spaceId}/messages/query`, {}, { index: "messages", type: "webhook", message_rule_id: ruleId }],
     ["GET", `/v1/spaces/${spaceId}/messages/${notificationId}`, {}, null],
     ["POST", `/v1/spaces/${spaceId}/message-rules/${ruleId}/preview`, {}, { language: "bs", wording: "main" }],
   ]);
   assert.equal(calls[0].signal, signal);
   assert.equal(calls[0].headers.get("x-request-trace"), "delivery-contract");
-  for (const removed of ["save", "delivery", "preview", "stop", "cancel", "outgoingEmail", "template", "notification"]) assert.equal(removed in api, false, removed);
+  for (const removed of ["save", "delivery", "preview", "stop", "cancel", "outgoingEmail", "outgoingMessage", "template", "notification"]) assert.equal(removed in api, false, removed);
 });
 
 test("minimum progress is read for exactly one user, company or company location by staff and by the buyer", async (context) => {

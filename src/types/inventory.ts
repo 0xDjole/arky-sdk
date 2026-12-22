@@ -1,25 +1,10 @@
 import type { EpochMilliseconds } from "./time";
-import type { SortDirection } from "./common";
+import type { OptionalText, SortDirection, Weight } from "./common";
 
 export type InventoryTracking =
   | { type: "tracked" }
   | { type: "individual" }
   | { type: "untracked" };
-
-export type Dimensions =
-  | { type: "none" }
-  | { type: "millimeters"; length_mm: number; width_mm: number; height_mm: number };
-
-export interface InventoryPhysical {
-  weight_grams: number | null;
-  dimensions: Dimensions;
-}
-
-export interface InventoryCustoms {
-  origin_country: string | null;
-  hs_code: string | null;
-  material: string | null;
-}
 
 export type InventoryItemStatus =
   | { type: "active" }
@@ -29,11 +14,10 @@ export interface InventoryItem {
   id: string;
   space_id: string;
   key: string;
-  sku: string | null;
-  barcode: string | null;
+  sku: OptionalText;
+  barcode: OptionalText;
   tracking: InventoryTracking;
-  physical: InventoryPhysical;
-  customs: InventoryCustoms;
+  weight: Weight;
   status: InventoryItemStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -54,20 +38,20 @@ export interface InventoryLevel {
 }
 
 export interface InventoryStockLevel extends InventoryLevel {
-  item: { key: string; sku: string | null; tracking: InventoryTracking };
+  item: { key: string; sku: OptionalText; tracking: InventoryTracking };
 }
 
 export type InventoryMovementTracking =
   | { type: "tracked" }
   | { type: "individual"; inventory_unit_id: string };
 
-export type InventoryQuantity = { type: "on_hand" } | { type: "unavailable" };
-
 export type InventoryMovementReason =
-  | { type: "receiving"; reference: string | null }
+  | { type: "receiving"; reference: OptionalText }
+  | { type: "on_hand_adjusted"; note: string }
+  | { type: "unavailable_adjusted"; note: string }
+  | { type: "on_hand_damaged"; reference: OptionalText }
+  | { type: "unavailable_damaged"; reference: OptionalText }
   | { type: "written_off"; reason: string }
-  | { type: "adjustment"; quantity: InventoryQuantity; note: string }
-  | { type: "damage"; quantity: InventoryQuantity; reference: string | null }
   | { type: "dispatched" }
   | { type: "return_restock"; return_id: string }
   | { type: "set_aside"; note: string }
@@ -79,8 +63,8 @@ export interface InventoryMovement {
   id: string;
   space_id: string;
   inventory_item_id: string;
-  tracking: InventoryMovementTracking;
   location_id: string;
+  tracking: InventoryMovementTracking;
   delta: number;
   after: number;
   reason: InventoryMovementReason;
@@ -89,23 +73,23 @@ export interface InventoryMovement {
 }
 
 export type ManualInventoryMovementReason =
-  | { type: "receiving"; reference: string | null }
+  | { type: "receiving"; reference: OptionalText }
   | { type: "adjustment"; note: string; expected_count: number }
-  | { type: "damage"; reference: string | null };
+  | { type: "damage"; reference: OptionalText };
 
-export interface InventoryUnitAllocation {
-  fulfillment_job_id: string;
-  fulfillment_job_line_id: string;
-  fulfillment_unit_index: number;
+export interface InventoryUnitPosition {
+  fulfillment_id: string;
+  fulfillment_line_id: string;
+  unit_index: number;
 }
 
 export type InventoryUnitStatus =
   | { type: "available"; location_id: string }
   | { type: "set_aside"; location_id: string }
-  | { type: "allocated"; location_id: string; allocation: InventoryUnitAllocation }
-  | { type: "issued"; fulfillment_id: string }
-  | { type: "rented"; rental_id: string; fulfillment_id: string }
-  | { type: "returning"; rental_id: string; fulfillment_id: string; return_id: string }
+  | { type: "allocated"; location_id: string; position: InventoryUnitPosition }
+  | { type: "issued"; position: InventoryUnitPosition }
+  | { type: "rented"; rental_id: string; position: InventoryUnitPosition }
+  | { type: "returning"; rental_id: string; position: InventoryUnitPosition; return_id: string }
   | { type: "inspection"; location_id: string; return_id: string; received_at: EpochMilliseconds }
   | {
       type: "written_off_at_warehouse";
@@ -116,7 +100,7 @@ export type InventoryUnitStatus =
   | {
       type: "written_off_on_rental";
       rental_id: string;
-      fulfillment_id: string;
+      position: InventoryUnitPosition;
       reason: string;
       written_off_at: EpochMilliseconds;
     }
@@ -133,7 +117,7 @@ export interface InventoryUnit {
   space_id: string;
   inventory_item_id: string;
   asset_tag: string;
-  manufacturer_serial: string | null;
+  manufacturer_serial: OptionalText;
   status: InventoryUnitStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -143,11 +127,10 @@ export interface CreateInventoryItemParams {
   space_id: string;
   id: string;
   key: string;
-  sku: string | null;
-  barcode: string | null;
+  sku: OptionalText;
+  barcode: OptionalText;
   tracking: InventoryTracking;
-  physical: InventoryPhysical;
-  customs: InventoryCustoms;
+  weight: Weight;
   status: InventoryItemStatus;
 }
 
@@ -156,11 +139,10 @@ export interface UpdateInventoryItemParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
-  sku: string | null;
-  barcode: string | null;
+  sku: OptionalText;
+  barcode: OptionalText;
   tracking: InventoryTracking;
-  physical: InventoryPhysical;
-  customs: InventoryCustoms;
+  weight: Weight;
   status: InventoryItemStatus;
 }
 
@@ -347,15 +329,13 @@ export interface ReceiveInventoryUnitParams {
   inventory_item_id: string;
   location_id: string;
   asset_tag: string;
-  manufacturer_serial: string | null;
+  manufacturer_serial: OptionalText;
   expected_level_id: string;
 }
 
 export interface AllocateInventoryUnitParams extends GetInventoryUnitParams {
   expected_updated_at: EpochMilliseconds;
-  fulfillment_job_id: string;
-  fulfillment_job_line_id: string;
-  fulfillment_unit_index: number;
+  position: InventoryUnitPosition;
 }
 
 export interface UnassignInventoryUnitParams extends GetInventoryUnitParams {
@@ -382,5 +362,5 @@ export interface WriteOffInventoryUnitParams extends GetInventoryUnitParams {
 
 export interface CorrectInventoryUnitSerialParams extends GetInventoryUnitParams {
   expected_updated_at: EpochMilliseconds;
-  manufacturer_serial: string | null;
+  manufacturer_serial: OptionalText;
 }

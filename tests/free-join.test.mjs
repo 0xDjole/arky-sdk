@@ -42,7 +42,6 @@ function freeAccessOffering(overrides = {}) {
     id: ids.accessOffering,
     space_id: ids.space,
     key: "newsletter",
-    fields: [],
     ownership: "exclusive",
     status: { type: "active" },
     updated_at: 1,
@@ -50,12 +49,11 @@ function freeAccessOffering(overrides = {}) {
       {
         id: ids.access,
         plan_id: ids.plan,
-        type: { type: "one_time", stay: { type: "any_time" } },
+        type: { type: "one_time", stay: { type: "any_time" }, timezone: "Europe/Sarajevo" },
         switches: [],
         product_choices: [],
         position: 0,
         key: "subscriber",
-        fields: [],
         rules: [],
         prices: prices ?? [accessPrice()],
       },
@@ -88,10 +86,16 @@ function client(sessionStorage, createId = idSequence(factoryId(1), factoryId(2)
   return initialize(storefrontIdentity, { ...idFactories, createId, createOrderToken: () => orderToken, apiUrl, locale: "en", market: "bih", sessionStorage });
 }
 
+function heldLine(line) {
+  return { ...line, record_ids: line.record_ids ?? [], type: { ...line.type, deliveries: [] } };
+}
+
 function quotedJoin(line_id, plan_id = ids.plan) {
   return {
     type: "subscription",
     line_id,
+    record_ids: [],
+    forms: [],
     subscription: { plan_id, offering_id: ids.accessOffering, access_id: ids.access, billing: { type: "never" } },
   };
 }
@@ -105,11 +109,11 @@ function joinServer(context, { loseAccept = false, accessOffering = freeAccessOf
       cart ??= cartRecord({ id: call.body.id });
       return cart.lines.length ? { type: "existing", cart } : { type: "created", cart, recovery_token: "token" };
     }
-    if (call.path.endsWith("/subscription-items")) {
-      cart = { ...cart, updated_at: cart.updated_at + 1, lines: [{ type: "subscription", ...call.body.subscription, deliveries: [] }] };
+    if (call.path.endsWith("/lines")) {
+      cart = { ...cart, updated_at: cart.updated_at + 1, lines: [heldLine(call.body.line)] };
       return cart;
     }
-    if (call.path.endsWith("/quote")) return quoteRecord({ cart_id: cart.id, totals: { subtotal: 0, delivery: 0, discount: 0, tax: 0, total: 0 }, lines: [quotedJoin(cart.lines[0].id, quotedPlan ?? cart.lines[0].plan_id)] });
+    if (call.path.endsWith("/quote")) return quoteRecord({ cart_id: cart.id, totals: { subtotal: 0, delivery: 0, discount: 0, tax: 0, total: 0 }, lines: [quotedJoin(cart.lines[0].id, quotedPlan ?? cart.lines[0].type.plan_id)] });
     if (call.path === `${clientBase}/carts/accept`) {
       if (lose) {
         lose = false;
@@ -137,17 +141,26 @@ test("joinFree places one zero-price order with factory ids and refuses a visito
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [
     ["GET", groupPath],
     ["POST", `${clientBase}/carts`],
-    ["POST", `${clientBase}/carts/${factoryId(1)}/subscription-items`],
+    ["POST", `${clientBase}/carts/${factoryId(1)}/lines`],
     ["POST", `${clientBase}/carts/${factoryId(1)}/quote`],
     ["POST", `${clientBase}/carts/accept`],
   ]);
   assert.deepEqual(calls[0].query, { sales_channel_id: ids.channel, market_id: ids.market });
-  assert.equal(calls[2].body.subscription.id, factoryId(2));
-  assert.deepEqual(calls[2].body.subscription.start, { type: "on_acceptance" });
-  assert.deepEqual(calls[2].body.subscription.price, { price_id: ids.price });
-  assert.equal(calls[2].body.subscription.offering_id, ids.accessOffering);
-  assert.equal(calls[2].body.subscription.plan_id, ids.plan);
-  assert.equal(calls[2].body.subscription.access_id, ids.access);
+  assert.deepEqual(calls[2].body.line, {
+    id: factoryId(2),
+    price_id: ids.price,
+    type: {
+      type: "subscription",
+      offering_id: ids.accessOffering,
+      plan_id: ids.plan,
+      access_id: ids.access,
+      target: { type: "self_subject" },
+      quantity: 1,
+      minimum: { type: "from_plan" },
+      choices: [],
+      start: { type: "on_acceptance" },
+    },
+  });
   assert.deepEqual(calls[1].query, { sales_channel_id: ids.channel, market_id: ids.market });
   assert.equal("sales_channel_id" in calls[1].body, false);
   assert.equal(calls[1].body.market_id, ids.market);
@@ -186,7 +199,7 @@ test("a sign-up kept for another market is dropped, so a retry there never repla
     if (call.path.startsWith(`${clientBase}/markets/by-key/`)) return { id: ids.otherSpace, key: "at", currency: "eur", tax_mode: "inclusive", payment_option_ids: [] };
     if (call.path === groupPath) return freeAccessOffering({ prices: [accessPrice({ market_id: ids.otherSpace })] });
     if (call.path === `${clientBase}/carts`) return { type: "created", cart: cartRecord({ id: call.body.id, market_id: call.body.market_id }), recovery_token: "token" };
-    if (call.path.endsWith("/subscription-items")) return cartRecord({ id: factoryId(3), market_id: ids.otherSpace, lines: [{ type: "subscription", ...call.body.subscription, deliveries: [] }] });
+    if (call.path.endsWith("/lines")) return cartRecord({ id: factoryId(3), market_id: ids.otherSpace, lines: [heldLine(call.body.line)] });
     if (call.path.endsWith("/quote")) return quoteRecord({ cart_id: factoryId(3), totals: { subtotal: 0, delivery: 0, discount: 0, tax: 0, total: 0 }, lines: [quotedJoin(factoryId(4))] });
     if (call.path === `${clientBase}/carts/accept`) return placedAcceptance({ order_id: call.body.order_id });
     if (call.path === `${clientBase}/orders/${ids.otherOrder}`) return placedOrder({ id: ids.otherOrder, source: { type: "client", cart_id: factoryId(3) } });
@@ -212,18 +225,21 @@ test("buying another tier cannot authorize a read-only price on the same plan", 
   await assert.rejects(api.commerce.subscription.joinFree({ ...request, tier: "retail" }), (error) => error instanceof SubscriptionJoinError && error.code === "not_free");
   assert.equal(calls.some((call) => call.path.endsWith("/carts")), false);
   await api.commerce.subscription.joinFree({ ...request, tier: "partner" });
-  assert.deepEqual(calls.find((call) => call.path.endsWith("/subscription-items")).body.subscription.price, { price_id: ids.otherPrice });
+  assert.equal(calls.find((call) => call.path.endsWith("/lines")).body.line.price_id, ids.otherPrice);
 });
 
 test("a negotiated purchase minimum requires an agreed amount and retains it on retry", async (context) => {
   browser(context);
   const accessOffering = freeAccessOffering();
   accessOffering.plans[0].rules.push({
-    type: "purchase_minimum",
-    amount: { type: "negotiated", min: 1000, max: 3000 },
-    unit: { type: "millilitre" },
-    counts: { type: "variants", variant_ids: [ids.variant] },
-    scope: { type: "per_location" },
+    id: "1d3f5b7a-8e40-4c62-9f1b-3a5c7e9d2b84",
+    type: {
+      type: "purchase_minimum",
+      amount: { type: "negotiated", min: 1000, max: 3000 },
+      unit: { type: "millilitre" },
+      counts: { type: "variants", variant_ids: [ids.variant] },
+      scope: { type: "per_location" },
+    },
   });
   const calls = joinServer(context, { accessOffering, loseAccept: true });
   const api = client(signedInStorage()).commerce.subscription;
@@ -235,7 +251,7 @@ test("a negotiated purchase minimum requires an agreed amount and retains it on 
   const agreed = { ...input, minimum_amount: 2000 };
   await assert.rejects(api.joinFree(agreed), /Lost response/);
   assert.equal((await api.joinFree(agreed)).type, "joined");
-  assert.deepEqual(calls.filter((call) => call.path.endsWith("/subscription-items")).map((call) => call.body.subscription.minimum_amount), [2000]);
+  assert.deepEqual(calls.filter((call) => call.path.endsWith("/lines")).map((call) => call.body.line.type.minimum), [{ type: "negotiated", amount: 2000 }]);
 });
 
 test("a recurring plan isn't a free sign-up and is refused before any cart", async (context) => {
@@ -254,22 +270,22 @@ test("a free sign-up picks the access's zero-amount never price and refuses a pr
   browser(context);
   const groupWithExtra = freeAccessOffering({
     prices: [
-      accessPrice({ id: ids.otherPrice, billing: { type: "every", interval: { type: "months", count: 1 } } }),
+      accessPrice({ id: ids.otherPrice, billing: { type: "every", cadence: { interval: "month", interval_count: 1 } } }),
       accessPrice({}, 500),
       accessPrice(),
     ],
   });
   const calls = joinServer(context, { accessOffering: groupWithExtra });
   assert.deepEqual(await client(signedInStorage()).commerce.subscription.joinFree({ offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), { type: "joined", order_id: ids.order });
-  const line = calls.find((call) => call.path.endsWith("/subscription-items"));
-  assert.deepEqual(line.body.subscription.price, { price_id: ids.price });
-  assert.equal(line.body.subscription.offering_id, ids.accessOffering);
-  assert.equal(line.body.subscription.access_id, ids.access);
+  const line = calls.find((call) => call.path.endsWith("/lines"));
+  assert.equal(line.body.line.price_id, ids.price);
+  assert.equal(line.body.line.type.offering_id, ids.accessOffering);
+  assert.equal(line.body.line.type.access_id, ids.access);
   for (const prices of [
     [accessPrice({}, 500)],
     [accessPrice({ level: { type: "see_prices" } })],
     [accessPrice({ level: { type: "browse" } })],
-    [accessPrice({ billing: { type: "every", interval: { type: "months", count: 1 } } })],
+    [accessPrice({ billing: { type: "every", cadence: { interval: "month", interval_count: 1 } } })],
     [],
   ]) {
     context.mock.restoreAll();
@@ -331,7 +347,7 @@ test("newsletter.join verifies the code, checks the address and joins in the cal
     if (call.path === "/v1/identities/me") return signedInUser(ids.user, verifiedEmail);
     if (call.path === groupPath) return freeAccessOffering();
     if (call.path === `${clientBase}/carts`) return { type: "created", cart: cartRecord({ id: call.body.id }), recovery_token: "token" };
-    if (call.path.endsWith("/subscription-items")) return cartRecord({ id: factoryId(1), updated_at: 2, lines: [{ type: "subscription", ...call.body.subscription, deliveries: [] }] });
+    if (call.path.endsWith("/lines")) return cartRecord({ id: factoryId(1), updated_at: 2, lines: [heldLine(call.body.line)] });
     if (call.path.endsWith("/quote")) return quoteRecord({ cart_id: factoryId(1), totals: { subtotal: 0, delivery: 0, discount: 0, tax: 0, total: 0 }, lines: [quotedJoin(factoryId(2))] });
     if (call.path === `${clientBase}/carts/accept`) {
       joined = true;
@@ -388,9 +404,9 @@ test("joining one of two free plans for the same access requires the exact choic
   await assert.rejects(api.commerce.subscription.joinFree(params), (error) => error instanceof SubscriptionJoinError && error.code === "not_free");
   assert.equal(calls.some((call) => call.path.endsWith("/carts")), false);
   await api.commerce.subscription.joinFree({ ...params, plan_id: ids.otherOrder });
-  const chosen = calls.find((call) => call.path.endsWith("/subscription-items")).body.subscription;
-  assert.equal(chosen.plan_id, ids.otherOrder);
-  assert.equal(chosen.price.price_id, ids.otherPrice);
+  const chosen = calls.find((call) => call.path.endsWith("/lines")).body.line;
+  assert.equal(chosen.type.plan_id, ids.otherOrder);
+  assert.equal(chosen.price_id, ids.otherPrice);
 });
 
 test("retrying a lost free sign-up still reads the accepted order after the offering changes", async (context) => {
@@ -403,7 +419,7 @@ test("retrying a lost free sign-up still reads the accepted order after the offe
   accessOffering.plans[0].plan_id = ids.otherOrder;
   accessOffering.plans[0].prices = [accessPrice({ id: ids.otherPrice })];
   assert.deepEqual(await api.commerce.subscription.joinFree(request), { type: "joined", order_id: ids.order });
-  assert.equal(calls.filter((call) => call.path.endsWith("/subscription-items")).length, 1);
+  assert.equal(calls.filter((call) => call.path.endsWith("/lines")).length, 1);
   assert.equal(calls.filter((call) => call.path.endsWith("/carts/accept")).length, 1);
 });
 

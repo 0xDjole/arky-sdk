@@ -128,14 +128,14 @@ test("a person reads their bookings in a time range, newest first, and a range t
   ]);
 });
 
-test("the Network space's client queries named Standard spaces by ids in one public request, in the order Arky answers them", async (context) => {
-  const clinic = (spaceId, key) => ({ space_id: spaceId, network_space_id: ids.network, key, records: [], locations: [], sales_channels: [], markets: [] });
-  const page = { items: [clinic(ids.otherSpace, "druga"), clinic(ids.space, "prva")], cursor: null };
-  const calls = recordFetch(context, () => page);
+test("the Network space's client reads named Standard spaces by ids in one public request, in the order Arky answers them", async (context) => {
+  const clinic = (space_id, key) => ({ space_id, network_space_id: ids.network, key, locations: [], sales_channels: [], markets: [] });
+  const clinics = [clinic(ids.otherSpace, "druga"), clinic(ids.space, "prva")];
+  const calls = recordFetch(context, () => ({ items: clinics, cursor: null }));
   const network = networkClient();
-  assert.deepEqual(await network.space.standardSpaces.find({ space_id: ids.network, index: "standard_spaces", ids: [ids.otherSpace, ids.space] }), page);
-  assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
-    ["POST", `/v1/spaces/${ids.network}/standard-spaces/query`, { index: "standard_spaces", ids: [ids.otherSpace, ids.space] }],
+  assert.deepEqual(await network.space.findChildrenByIds({ space_id: ids.network, ids: [ids.otherSpace, ids.space] }), clinics);
+  assert.deepEqual(calls.map((call) => [call.method, call.path, call.query]), [
+    ["GET", `/v1/spaces/${ids.network}/children`, { ids: JSON.stringify([ids.otherSpace, ids.space]) }],
   ]);
   assert.equal(calls[0].headers.get("authorization"), null);
 });
@@ -159,7 +159,7 @@ test("a recovery code is verified at the space whose staff started it, answers t
 });
 
 test("staff signed in at the Network space update their own profile under the version they read", async (context) => {
-  const addresses = [{ label: "Home", address: { name: "Ana", company: null, street1: "Main 1", street2: null, city: "Sarajevo", state: null, postal_code: "71000", country: "BA", phone: null, email: "ana@example.test" } }];
+  const addresses = [{ id: ids.picked, type: "default_shipping", address: { name: "Ana", company: null, street1: "Main 1", street2: null, city: "Sarajevo", state: null, postal_code: "71000", country: "BA", phone: null, email: "ana@example.test" } }];
   const calls = recordFetch(context, (call) => call.path.endsWith("/auth/verify")
     ? { type: "signed_in", token: authToken(ids.user, call.body.session_id) }
     : { id: ids.user, space_id: ids.network, addresses: call.body.addresses, updated_at: 2 });

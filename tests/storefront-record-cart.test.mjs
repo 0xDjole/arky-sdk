@@ -23,13 +23,18 @@ const contactCollection = {
   space_id: ids.space,
   key: "contact-form",
   schema: [
-    { key: "name", label: { it: "Nome" }, type: { type: "text" }, min: 1, max: 100 },
-    { key: "age", label: { it: "Età" }, type: { type: "number", unit: null }, min: 0, max: 120 },
-    { key: "member", label: { it: "Socio" }, type: { type: "boolean" }, min: 0, max: 1 },
-    { key: "topics", label: { it: "Argomenti" }, type: { type: "select", options: [{ key: "sales", label: { it: "Vendite" } }] }, min: 0, max: 5 },
+    { id: "6f8b3e1a-7c4d-4902-b8e5-1a9d3c7e5f20", key: "name", label: { it: "Nome" }, type: { type: "text", required: true, min_length: 1, max_length: 100, pattern: null } },
+    { id: "9e1a4c2d-8f3b-4a65-9c12-4d7e8b0a3f15", key: "age", label: { it: "Età" }, type: { type: "number", required: false, min: 0, max: 120 } },
+    { id: "2c7f9d14-5a8b-4e31-b064-8e2d1a9c5b73", key: "member", label: { it: "Socio" }, type: { type: "boolean", required: false } },
+    {
+      id: "4b6d8f1a-3c5e-4a7b-9d0f-2e4c6a8b1d3f",
+      key: "topics",
+      label: { it: "Argomenti" },
+      type: { type: "select_many", required: false, options: [{ key: "sales", label: { it: "Vendite" } }], min_selected: null, max_selected: 5 },
+    },
   ],
-  fields: [],
   challenge: { type: "turnstile", site_key: "0x4AAAAAAA" },
+  administered: false,
   created_at: 1,
   updated_at: 1,
 };
@@ -76,7 +81,7 @@ test("the space loads its setup and confirms the selected market before it expos
 
 test("a fresh visitor's first cart load sends nothing, and a create opens the anonymous session once and selects the new cart", async (context) => {
   const storage = new SessionStorage();
-  const line = { type: "product", id: ids.line, variant_id: ids.variant, quantity: 2, record_id: ids.submission, price: { price_id: ids.price } };
+  const line = { id: ids.line, price_id: ids.price, record_ids: [ids.submission], type: { type: "product", product_id: ids.product, variant_id: ids.variant, quantity: 2 } };
   const cart = cartRecord({ lines: [line] });
   const calls = recordFetch(context, (call) => {
     if (call.path === `/v1/spaces/${ids.space}/auth/anonymous`) return visitorSession();
@@ -92,8 +97,7 @@ test("a fresh visitor's first cart load sends nothing, and a create opens the an
   assert.deepEqual(calls, []);
   assert.equal((await firstCart.create({ id: ids.cart })).id, ids.cart);
   assert.equal(firstPage.hasSession, true);
-  const { type: _type, ...productItem } = line;
-  assert.deepEqual(firstCart.product_items.get(), [productItem]);
+  assert.deepEqual(firstCart.product_lines.get(), [line]);
   assert.equal(firstCart.item_count.get(), 2);
 
   const reloaded = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "ita", sessionStorage: storage });
@@ -144,25 +148,24 @@ test("a cart operation that starts with a session still refuses when the store c
   assert.equal(cart.cart.get(), null);
 });
 
-test("content.record.create reads the collection anonymously, opens the create_record anonymous session and sends JSON with no routing headers", async (context) => {
+test("a collection is read without a session, and content.collectionRecord.create opens the create_record anonymous session first and sends JSON with no routing headers", async (context) => {
   const storage = new SessionStorage();
   const space = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "it", market: "ita", sessionStorage: storage });
   const fields = [
-    { id: "6f8b3e1a-7c4d-4902-b8e5-1a9d3c7e5f20", key: "name", type: { type: "text", value: "Jane" } },
-    { id: "9e1a4c2d-8f3b-4a65-9c12-4d7e8b0a3f15", key: "age", type: { type: "number", value: 32 } },
-    { id: "2c7f9d14-5a8b-4e31-b064-8e2d1a9c5b73", key: "member", type: { type: "boolean", value: false } },
+    { id: "d2f4a6c8-0e1b-4d3f-8a5c-7e9b1d3f5a7c", key: "name", type: { type: "text", value: "Jane" } },
+    { id: "e3a5b7d9-1f2c-4e4a-9b6d-8f0c2e4a6b8d", key: "age", type: { type: "number", value: 32 } },
+    { id: "f4b6c8e0-2a3d-4f5b-8c7e-9a1d3f5b7c9e", key: "member", type: { type: "boolean", value: false } },
   ];
   const calls = recordFetch(context, (call) => {
     if (call.method === "GET" && call.path === `${clientBase}/collections/by-key/contact-form`) return contactCollection;
     if (call.path === `/v1/spaces/${ids.space}/auth/anonymous`) return visitorSession();
-    if (call.path === `${clientBase}/records`) {
+    if (call.path === `${clientBase}/collection-records`) {
       return {
         id: call.body.id,
         space_id: ids.space,
         collection_id: ids.form,
         key: call.body.key,
-        fields: call.body.fields,
-        schema: [],
+        fields: call.body.fields.map((field, index) => ({ ...field, schema_field_id: contactCollection.schema[index].id, unique_reference: false })),
         status: { type: "active" },
         created_at: 2,
         updated_at: 2,
@@ -172,7 +175,7 @@ test("content.record.create reads the collection anonymously, opens the create_r
   });
   const collection = await space.content.collection.getByKey({ key: "contact-form" });
   assert.equal(collection.challenge.type, "turnstile");
-  const created = await space.content.record.create({
+  const created = await space.content.collectionRecord.create({
     id: ids.submission,
     collection_id: collection.id,
     key: ids.submission,
@@ -184,7 +187,7 @@ test("content.record.create reads the collection anonymously, opens the create_r
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
     ["GET", `${clientBase}/collections/by-key/contact-form`],
     ["POST", `/v1/spaces/${ids.space}/auth/anonymous`],
-    ["POST", `${clientBase}/records`],
+    ["POST", `${clientBase}/collection-records`],
   ]);
   assert.equal(calls[0].headers.get("authorization"), null);
   assert.equal(calls[2].headers.get("authorization"), `Bearer ${visitorToken}`);

@@ -112,15 +112,20 @@ test("an unresolved checkout blocks every cart change and a new cart until it is
   await loseResponse();
   const calls = capture(success);
   const cart = storefront().commerce.cart;
-  const product = { id: ids.otherLine, variant_id: ids.variant, quantity: 1, price: { price_id: ids.price } };
+  const target = { space_id: ids.space, id: ids.cart, expected_updated_at: 1 };
+  const product = { type: "product", variant_id: ids.variant, quantity: 1 };
+  const booking = { type: "booking", booking_offering_id: ids.product, location_id: ids.companyLocation, requested_interval: { from: 1, to: 2 }, guests: 1 };
+  const subscription = {
+    type: "subscription", offering_id: ids.accessOffering, plan_id: ids.plan, access_id: ids.access, target: { type: "self_subject" }, quantity: 1, choices: [], start: { type: "on_acceptance" },
+  };
   for (const mutate of [
-    () => cart.create({ space_id: ids.space, sales_channel_id: ids.channel, id: ids.otherCart, buyer: { type: "identity" } }),
-    () => cart.reorder({ space_id: ids.space, sales_channel_id: ids.channel, id: ids.otherCart, order_id: ids.otherOrder, buyer: { type: "identity" } }),
+    () => cart.create({ space_id: ids.space, sales_channel_id: ids.channel, market_id: ids.market, id: ids.otherCart, buyer: { type: "identity" } }),
+    () => cart.reorder({ space_id: ids.space, sales_channel_id: ids.channel, market_id: ids.market, id: ids.otherCart, order_id: ids.otherOrder, buyer: { type: "identity" } }),
     () => cart.update({ space_id: ids.space, id: ids.cart, expected_updated_at: 1, promotion_codes: ["NEW"] }),
-    () => cart.addProduct({ space_id: ids.space, id: ids.cart, expected_updated_at: 1, product }),
-    () => cart.addBooking({ space_id: ids.space, id: ids.cart, expected_updated_at: 1, booking: { id: ids.otherLine, booking_offering_id: ids.product, requested_interval: { from: 1, to: 2 }, capacity_units: 1 } }),
-    () => cart.addSubscription({ space_id: ids.space, id: ids.cart, expected_updated_at: 1, subscription: { id: ids.otherLine, offering_id: ids.accessOffering, plan_id: ids.plan, access_id: ids.access, target: { type: "commerce" }, quantity: 1, choices: [], start: { type: "on_acceptance" }, price: { price_id: ids.price } } }),
-    () => cart.removeItem({ space_id: ids.space, id: ids.cart, expected_updated_at: 1, line_id: ids.line }),
+    () => cart.addLine({ ...target, line: { id: ids.otherLine, price_id: ids.price, type: product } }),
+    () => cart.addLine({ ...target, line: { id: ids.otherLine, price_id: ids.price, type: booking } }),
+    () => cart.addLine({ ...target, line: { id: ids.otherLine, price_id: ids.price, type: subscription } }),
+    () => cart.removeLine({ ...target, cart_line_id: ids.line }),
     () => cart.clear({ space_id: ids.space, id: ids.cart, expected_updated_at: 1 }),
     () => cart.selectShippingMethod({ space_id: ids.space, id: ids.cart, expected_updated_at: 1, shipping_method_id: ids.product }),
     () => cart.setFutureDeliveries({ space_id: ids.space, id: ids.cart, expected_updated_at: 1, subscriptions: [] }),
@@ -483,30 +488,33 @@ test("a phone app with neither Web Locks nor a document books on its cart and ch
   install("window", globalThis);
   install("navigator", { product: "ReactNative" });
   install("localStorage", undefined);
-  const bookingPath = `${clientBase}/carts/${ids.cart}/booking-items`;
-  const calls = capture((call) => (call.method === "POST" && call.path === bookingPath ? Response.json(cartRecord()) : success(call)));
+  const linePath = `${clientBase}/carts/${ids.cart}/lines`;
+  const calls = capture((call) => (call.method === "POST" && call.path === linePath ? Response.json(cartRecord()) : success(call)));
   const cart = storefront().commerce.cart;
-  const booking = {
+  const line = {
     id: ids.otherLine,
-    booking_offering_id: ids.product,
-    location_id: ids.companyLocation,
-    resource: { type: "any" },
-    requested_interval: { from: 1_800_000_000_000, to: 1_800_003_600_000 },
-    supplements: [],
-    capacity_units: 1,
-    price: { price_id: ids.price },
+    price_id: ids.price,
+    record_ids: [],
+    type: {
+      type: "booking",
+      booking_offering_id: ids.product,
+      location_id: ids.companyLocation,
+      requested_interval: { from: 1_800_000_000_000, to: 1_800_003_600_000 },
+      guests: 1,
+      picks: [],
+    },
   };
-  assert.equal((await cart.addBooking({ space_id: ids.space, id: ids.cart, expected_updated_at: 1, booking })).id, ids.cart);
+  assert.equal((await cart.addLine({ space_id: ids.space, id: ids.cart, expected_updated_at: 1, line })).id, ids.cart);
   assert.deepEqual(await cart.checkout({ space_id: ids.space, ...request }), placedAcceptance());
   assert.equal(await cart.pendingCheckout({ space_id: ids.space }), null);
   assert.equal(await cart.recoverCheckout({ space_id: ids.space }), null);
   const { order_id: _orderId, order_token: _orderToken, ...draft } = request;
   await assert.rejects(cart.checkout({ space_id: ids.space, ...draft }), (error) => error instanceof DurableRequestError && error.code === "storage");
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [
-    ["POST", bookingPath],
+    ["POST", linePath],
     ["POST", `${clientBase}/carts/accept`],
   ]);
-  assert.deepEqual(calls[0].body, { expected_updated_at: 1, booking });
+  assert.deepEqual(calls[0].body, { expected_updated_at: 1, line });
 });
 
 test("each branch keeps its own checkout: a pending one blocks only its own cart and new or reordered carts in its scope", async () => {
@@ -525,7 +533,7 @@ test("each branch keeps its own checkout: a pending one blocks only its own cart
   const writes = capture((call) => {
     if (call.method === "PUT") return Response.json({ id: ids.otherCart });
     if (call.path === `${clientBase}/carts/accept`) return Response.json(placedAcceptance({ order_id: call.body.order_id }));
-    return Response.json(placedOrder({ id: ids.otherOrder, source: { type: "storefront", cart_id: ids.otherCart } }));
+    return Response.json(placedOrder({ id: ids.otherOrder, source: { type: "client", cart_id: ids.otherCart } }));
   });
   await client.commerce.cart.update({ space_id: ids.space, id: ids.otherCart, expected_updated_at: 1, promotion_codes: [] });
   await assert.rejects(client.commerce.cart.update({ space_id: ids.space, id: ids.cart, expected_updated_at: 1, promotion_codes: [] }), (error) => error instanceof DurableRequestError && error.code === "pending");
@@ -575,10 +583,10 @@ function opened() {
 }
 
 function storedLine(id) {
-  return { type: "product", id, variant_id: ids.variant, quantity: 1, record_id: null, price: { price_id: ids.price } };
+  return { id, price_id: ids.price, record_ids: [], type: { type: "product", product_id: ids.product, variant_id: ids.variant, quantity: 1 } };
 }
 
-const productToAdd = { variant_id: ids.variant, quantity: 1, price: { price_id: ids.price } };
+const lineToAdd = { price_id: ids.price, type: { type: "product", variant_id: ids.variant, quantity: 1 } };
 
 function cartStoreServer({ write, read }) {
   return capture(async (call) => {
@@ -586,10 +594,10 @@ function cartStoreServer({ write, read }) {
     if (call.method === "POST" && call.path === `${clientBase}/carts`) {
       return Response.json({ type: "created", cart: cartRecord({ id: call.body.id, buyer: call.body.buyer }), recovery_token: `token-${call.body.id}` });
     }
-    if (call.method === "POST" && call.path === `${clientBase}/carts/${ids.cart}/product-items`) {
+    if (call.method === "POST" && call.path === `${clientBase}/carts/${ids.cart}/lines`) {
       write.started.open();
       await write.release.gate;
-      return Response.json(cartRecord({ updated_at: 1_700_000_000_002, lines: [storedLine(call.body.product.id)] }));
+      return Response.json(cartRecord({ updated_at: 1_700_000_000_002, lines: [storedLine(call.body.line.id)] }));
     }
     if (call.method === "GET" && call.path === `${clientBase}/carts/${ids.otherCart}`) {
       read.started.open();
@@ -610,16 +618,16 @@ test("a_write_refused_busy_leaves_the_running_writes_answer_in_view", async () =
   const calls = cartStoreServer({ write, read: { started: opened(), release: opened() } });
   const cart = cartStore().commerce.cart({ buyer: { type: "identity" } });
   await cart.create({ id: ids.cart });
-  const first = cart.addProduct(productToAdd);
+  const first = cart.addLine(lineToAdd);
   await write.started.gate;
-  await assert.rejects(cart.addProduct(productToAdd), (error) => error.code === "busy");
+  await assert.rejects(cart.addLine(lineToAdd), (error) => error.code === "busy");
   write.release.open();
   const written = await first;
   assert.deepEqual(cart.cart.get(), written);
   assert.equal(cart.item_count.get(), 1);
   assert.equal(cart.status.get().syncing, false);
   assert.equal(cart.status.get().error, null);
-  assert.equal(calls.filter((call) => call.path.endsWith("/product-items")).length, 1);
+  assert.equal(calls.filter((call) => call.path.endsWith("/lines")).length, 1);
 });
 
 test("a cart write refused by another cart's running write keeps the read it raced", async () => {
@@ -634,9 +642,9 @@ test("a cart write refused by another cart's running write keeps the read it rac
   await club.create({ id: ids.otherCart });
   const reading = club.load();
   await read.started.gate;
-  const writing = shop.addProduct(productToAdd);
+  const writing = shop.addLine(lineToAdd);
   await write.started.gate;
-  await assert.rejects(club.addProduct(productToAdd), (error) => error instanceof DurableRequestError && error.code === "busy");
+  await assert.rejects(club.addLine(lineToAdd), (error) => error instanceof DurableRequestError && error.code === "busy");
   read.release.open();
   assert.equal((await reading).updated_at, 1_700_000_000_009);
   assert.equal(club.cart.get().updated_at, 1_700_000_000_009);

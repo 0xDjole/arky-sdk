@@ -164,8 +164,7 @@ test("a wrong code keeps the Server's refusal and signs nobody in", async (conte
 });
 
 test("the signed-in session reads itself, takes its PIN, changes it and proves channels at the shared auth routes", async (context) => {
-  const scope = { type: "space", space_id: spaceId };
-  const session = { ...serverSession(ids.member, sessionId, { type: "email", email: channel.email }), scope };
+  const session = serverSession(ids.member, sessionId, { type: "email", email: channel.email });
   const me = signedInUser(ids.member);
   const codeSent = { channel: { type: "email", email: "new@example.test" }, code_expires_at: 900 };
   const calls = recordFetch(context, (call) => {

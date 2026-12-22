@@ -56,9 +56,14 @@ function requireGrantParties(params: CreateDefaultAccessGrantParams | UpdateDefa
   }
 }
 
-function checkAccessConditions(params: CreateAccessParams | UpdateAccessParams) {
+function checkAccessDefinition(params: CreateAccessParams | UpdateAccessParams) {
   if (params.conditions !== undefined && !Array.isArray(params.conditions)) {
     throw new TypeError("Access conditions must be an array");
+  }
+  for (const rule of params.rules ?? []) {
+    if (typeof rule.id !== "string" || !rule.id) {
+      throw new TypeError("Every access rule carries an id picked by the app");
+    }
   }
 }
 
@@ -82,13 +87,13 @@ export const createAccessApi = (apiConfig: ApiConfig) => ({
 
   create(params: CreateAccessParams, options?: RequestOptions): Promise<AccessDetail> {
     requireId(params.id, "access");
-    checkAccessConditions(params);
+    checkAccessDefinition(params);
     const { space_id, ...body } = params;
     return apiConfig.httpClient.post<AccessDetail>(spacePath(space_id, "access"), body, options);
   },
 
   update(params: UpdateAccessParams, options?: RequestOptions): Promise<AccessDetail> {
-    checkAccessConditions(params);
+    checkAccessDefinition(params);
     const { space_id, id, ...body } = params;
     return apiConfig.httpClient.put<AccessDetail>(spaceRecordPath(space_id, "access", id), body, options);
   },

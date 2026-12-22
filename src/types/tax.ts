@@ -1,6 +1,6 @@
 import type { EpochMilliseconds } from "./time";
 import type { ZoneArea } from "./market";
-import type { Money, Schedule, SortDirection, TaxRate } from "./common";
+import type { Money, OptionalText, Schedule, SortDirection, TaxRate } from "./common";
 
 export type TaxCalculation =
   | { type: "percentage"; rate: TaxRate }
@@ -10,7 +10,7 @@ export type TaxCalculation =
 export interface TaxComponent {
   id: string;
   title: string;
-  code: string | null;
+  code: OptionalText;
   calculation: TaxCalculation;
 }
 

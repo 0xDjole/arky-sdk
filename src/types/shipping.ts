@@ -1,5 +1,4 @@
 import type { BusinessDays, EpochMilliseconds } from "./time";
-import type { CollectionRecordField } from "./field";
 import type { Schedule, SortDirection } from "./common";
 import type { DocumentItem } from "./invoice";
 
@@ -17,8 +16,8 @@ export type ShippingMethodType =
 
 export type ShippingRateCondition =
   | { type: "sales_channel"; sales_channel_ids: string[] }
-  | { type: "access_offering"; offering_ids: string[] }
   | { type: "access"; access_ids: string[] }
+  | { type: "access_offering"; offering_ids: string[] }
   | { type: "company"; company_ids: string[] }
   | { type: "company_location"; company_location_ids: string[] }
   | { type: "minimum_subtotal"; amount: number }
@@ -26,16 +25,15 @@ export type ShippingRateCondition =
   | { type: "minimum_weight_grams"; grams: number }
   | { type: "maximum_weight_grams"; grams: number };
 
-export interface ShippingWeightTier {
-  up_to_grams: number | null;
-  amount: number;
-}
+export type ShippingWeightTier =
+  | { type: "up_to"; grams: number; amount: number }
+  | { type: "above"; amount: number };
 
-export type ShippingFreeAbove = { type: "never" } | { type: "above"; amount: number };
+export type ShippingFreeAbove = { type: "never" } | { type: "subtotal"; amount: number };
 
 export type ShippingRatePricing =
-  | { type: "flat"; amount: number; free_above_subtotal: ShippingFreeAbove }
-  | { type: "weight_tiered"; tiers: ShippingWeightTier[]; free_above_subtotal: ShippingFreeAbove };
+  | { type: "flat"; amount: number; free_above: ShippingFreeAbove }
+  | { type: "weight_tiered"; tiers: ShippingWeightTier[]; free_above: ShippingFreeAbove };
 
 export type DeliveryEstimate = { type: "none" } | { type: "business_days"; min: BusinessDays; max: BusinessDays };
 
@@ -44,21 +42,31 @@ export type LocationPick = { type: "in_list_order" } | { type: "most_stock" };
 export type RoutingSplit = { type: "never" } | { type: "when_needed" };
 
 export type ShippingFulfillment =
-  | { type: "pickup"; location_id: string }
+  | { type: "pickup" }
   | { type: "manual_delivery"; location_ids: string[] }
   | { type: "automatic_delivery"; location_ids: string[]; pick: LocationPick; split: RoutingSplit };
 
 export interface ShippingRate {
-  fulfillment: ShippingFulfillment;
   id: string;
-  zone_id: string;
+  space_id: string;
+  shipping_method_id: string;
   shipping_profile_id: string;
+  zone_id: string;
   conditions: ShippingRateCondition[];
   pricing: ShippingRatePricing;
+  fulfillment: ShippingFulfillment;
   delivery_estimate: DeliveryEstimate;
   schedule: Schedule;
   priority: number;
+  display_order: number;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
 }
+
+export type ShippingRateInput = Omit<
+  ShippingRate,
+  "space_id" | "shipping_method_id" | "display_order" | "created_at" | "updated_at"
+>;
 
 export type ShippingTax = { type: "category"; tax_category_id: string } | { type: "follow_goods" };
 
@@ -68,14 +76,13 @@ export interface ShippingMethod {
   id: string;
   space_id: string;
   key: string;
-  fields: CollectionRecordField[];
   type: ShippingMethodType;
   tax: ShippingTax;
   document_item: DocumentItem;
-  rates: ShippingRate[];
   status: ShippingMethodStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
+  rates: ShippingRate[];
 }
 
 export interface FindShippingProfilesParams {
@@ -130,11 +137,10 @@ export interface CreateShippingMethodParams {
   space_id: string;
   id: string;
   key: string;
-  fields: CollectionRecordField[];
   type: ShippingMethodType;
   tax: ShippingTax;
   document_item: DocumentItem;
-  rates: ShippingRate[];
+  rates: ShippingRateInput[];
   status: ShippingMethodStatus;
 }
 
@@ -143,10 +149,9 @@ export interface UpdateShippingMethodParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
-  fields?: CollectionRecordField[];
   tax?: ShippingTax;
   document_item?: DocumentItem;
-  rates?: ShippingRate[];
+  rates?: ShippingRateInput[];
   status?: ShippingMethodStatus;
 }
 

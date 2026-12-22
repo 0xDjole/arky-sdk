@@ -1,8 +1,12 @@
 import type { EpochMilliseconds } from "./time";
-import type { CollectionRecordField } from "./field";
-import type { Currency, PostalAddress, PostalAddressInput, SortDirection, TaxMode } from "./common";
-
-import type { OptionalText } from "./invoice";
+import type {
+  Currency,
+  OptionalText,
+  PostalAddress,
+  PostalAddressInput,
+  SortDirection,
+  TaxMode,
+} from "./common";
 
 export type SellerTax =
   | { type: "none" }
@@ -27,17 +31,15 @@ export interface MarketSeller {
   invoicing: SellerInvoicing;
 }
 
-
 export interface Market {
   id: string;
   space_id: string;
   key: string;
   currency: Currency;
   tax_mode: TaxMode;
-  seller: MarketSeller;
-  payment_option_ids: string[];
-  fields: CollectionRecordField[];
   countries: string[];
+  payment_option_ids: string[];
+  seller: MarketSeller;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -101,7 +103,6 @@ export interface Location {
   key: string;
   address: PostalAddress;
   timezone: string;
-  fields: CollectionRecordField[];
   fiscal: LocationFiscal;
   status: LocationStatus;
   created_at: EpochMilliseconds;
@@ -140,19 +141,17 @@ export interface CreateMarketParams {
   key: string;
   currency: Currency;
   tax_mode: TaxMode;
-  seller: MarketSeller;
-  fields: CollectionRecordField[];
   countries: string[];
+  seller: MarketSeller;
 }
 
 export interface UpdateMarketParams {
-  seller?: MarketSeller;
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  payment_option_ids?: string[];
-  fields?: CollectionRecordField[];
   countries?: string[];
+  payment_option_ids?: string[];
+  seller?: MarketSeller;
 }
 
 export interface DeleteMarketParams {
@@ -257,7 +256,6 @@ export interface CreateLocationParams {
   key: string;
   address: PostalAddressInput;
   timezone: string;
-  fields?: CollectionRecordField[];
   status?: LocationEditableStatus;
 }
 
@@ -268,7 +266,6 @@ export interface UpdateLocationParams {
   key?: string;
   address?: PostalAddressInput;
   timezone?: string;
-  fields?: CollectionRecordField[];
   status?: LocationEditableStatus;
 }
 

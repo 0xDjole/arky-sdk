@@ -13,21 +13,19 @@ import {
 import type { EpochMilliseconds as UtilityEpochMilliseconds } from "arky-sdk/utils";
 import type {
   Identity,
-  BookingOffering,
-  BookingService,
   BookingHours,
   Cart,
   IdentityRead,
   DaySlots,
-  DeliveryStatus,
   ExperimentResults,
-  CollectionRecordField,
+  CollectionRecordFieldInput,
   CollectionRecordFieldType,
   FindOrdersParams,
   GetAvailabilityParams,
   Money,
   Order,
   Fulfillment,
+  FulfillmentStatus,
   Price,
   PriceChange,
   SpacePlan,
@@ -67,7 +65,8 @@ export type ContractChecks = [
   Assert<Checked<Cart["updated_at"]>>,
   Assert<Checked<Order["created_at"]>>,
   Assert<Checked<Order["lines"][number]["created_at"]>>,
-  Assert<Checked<Extract<DeliveryStatus, { type: "delivered" }>["delivered_at"]>>,
+  Assert<Checked<Extract<FulfillmentStatus, { type: "delivered" }>["delivered_at"]>>,
+  Assert<Checked<Fulfillment["created_at"]>>,
   Assert<Checked<TimeRange["from"]>>,
   Assert<Checked<TimeRange["to"]>>,
   Assert<Checked<GetAvailabilityParams["from"]>>,
@@ -75,12 +74,12 @@ export type ContractChecks = [
   Assert<Checked<ExperimentResults["freshness_at"]>>,
   Assert<Checked<Extract<SpacePlan["end"], { type: "at" }>["at"]>>,
   Assert<Checked<DateTimeFieldValue["value"]>>,
-  Assert<Checked<Extract<Order["lines"][number], { type: "booking" }>["interval"]["from"]>>,
+  Assert<Checked<Extract<Order["lines"][number]["type"], { type: "booking" }>["interval"]["from"]>>,
   Assert<Unchecked<Extract<Price["compare_at"], { type: "compare_at" }>["amount"]>>,
   Assert<Checked<Price["created_at"]>>,
   Assert<Checked<PriceChange["effective_at"]>>,
   Assert<Unchecked<PriceChange["price"]["amount"]>>,
-  Assert<Unchecked<Extract<PriceChange["comparison"], { type: "compare_at" }>["amount"]>>,
+  Assert<Unchecked<Extract<PriceChange["compare_at"], { type: "compare_at" }>["amount"]>>,
   Assert<number extends PriceChange["effective_at"] ? false : true>,
   Assert<Unchecked<Money["amount"]>>,
   Assert<DateFieldValue["value"] extends CalendarDate ? true : false>,
@@ -92,6 +91,6 @@ export type ContractChecks = [
 ];
 
 const checkedRange: TimeRange = { from: instant, to: epochMilliseconds(instant + 1) };
-const checkedDateField: CollectionRecordField = { id: "date", key: "date", type: { type: "date", value: "2024-01-02" } };
-const checkedMomentField: CollectionRecordField = { id: "moment", key: "moment", type: { type: "date_time", value: instant } };
+const checkedDateField: CollectionRecordFieldInput = { id: "date", key: "date", type: { type: "date", value: "2024-01-02" } };
+const checkedMomentField: CollectionRecordFieldInput = { id: "moment", key: "moment", type: { type: "date_time", value: instant } };
 void [checkedRange, checkedDateField, checkedMomentField];

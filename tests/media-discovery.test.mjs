@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createArky } from '../dist/index.js';
+import { createArky, getImageUrl, mediaContentType, mediaVisibility } from '../dist/index.js';
 import { fixedIdFactories } from './helpers/arky-fixtures.mjs';
 
 const SPACE_ID = '3f8b6d21-c7a4-4e09-9d15-7b2e0a4c6f18';
@@ -14,7 +14,7 @@ test('Media query preserves combined filters, ordering and empty-page continuati
   });
   const arky = createArky({ apiUrl: 'https://media.test', apiToken: 'arky_api_ttttttttttttttttttttttttttttttttttttttttttA' });
   const api = arky.media;
-  const filters = { query: 'invoice', ids: ['media-a', 'media-b'], type: 'pdf', limit: 1,
+  const filters = { query: 'invoice', type: 'pdf', limit: 1,
     sort_field: 'file_name', sort_direction: 'asc' };
   const first = await api.find({ space_id: SPACE_ID, index: 'media', ...filters });
   assert.deepEqual(first, { items: [], cursor: 'media:+/=' });
@@ -30,7 +30,7 @@ test('Media query preserves combined filters, ordering and empty-page continuati
   }
 });
 
-test('Media read by id and query batch filters route to unified space endpoints', async context => {
+test('Media is read by id and searched by name on the named space', async context => {
   const spaceId = '5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19';
   const mediaId = '6c1e9a47-2b58-4f03-8d6a-1e7c3b9f5a20';
   const calls = [];
@@ -42,10 +42,10 @@ test('Media read by id and query batch filters route to unified space endpoints'
   });
   const arky = createArky({ ...fixedIdFactories, apiUrl: 'https://media.test' });
   assert.deepEqual(await arky.media.get({ space_id: spaceId, id: mediaId }), item);
-  assert.deepEqual(await arky.media.find({ space_id: spaceId, index: 'media', ids: [mediaId] }), { items: [item], cursor: null });
+  assert.deepEqual(await arky.media.find({ space_id: spaceId, index: 'media', query: 'logo' }), { items: [item], cursor: null });
   assert.deepEqual(calls.map(({ url, method, body }) => [method, url.pathname, body]), [
     ['GET', `/v1/spaces/${spaceId}/media/${mediaId}`, null],
-    ['POST', `/v1/spaces/${spaceId}/media/query`, { index: 'media', ids: [mediaId] }],
+    ['POST', `/v1/spaces/${spaceId}/media/query`, { index: 'media', query: 'logo' }],
   ]);
 });
 
@@ -57,16 +57,16 @@ test('A spoken prompt is made under the app-picked media id with its login and v
     space_id: SPACE_ID,
     file_name: `spoken-prompt-${mediaId}.mp3`,
     type: {
-      type: 'public',
+      type: 'public_audio',
       generation_id: '4d8b2f61-9a37-4c05-8e1d-6b3f9a0c2e75',
       alt: { bs: 'Dobar dan, ovdje ordinacija.' },
-      content: { type: 'audio', format: 'mp3', original: { size_bytes: 24_000, sha256: 'b'.repeat(64), url: `https://media.test/${SPACE_ID}/${mediaId}.mp3` } },
+      format: 'mp3',
+      original: { size_bytes: 24_000, sha256: 'b'.repeat(64), url: `https://media.test/${SPACE_ID}/${mediaId}.mp3` },
     },
-    status: { type: 'active' },
     created_at: 1,
     updated_at: 1,
   };
-  const voices = { items: [{ voice_id: 'JBFqnCBsd6RMkjVDRZzb', name: 'George', preview_url: null, languages: ['bs', 'en'] }], cursor: 'voices:+/=' };
+  const voices = { items: [{ voice_id: 'JBFqnCBsd6RMkjVDRZzb', name: 'George', category: 'premade', labels: { accent: 'british' }, preview_url: null }], cursor: 'voices:+/=' };
   context.mock.method(globalThis, 'fetch', async (url, init = {}) => {
     const call = { url: new URL(url), method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : null };
     calls.push(call);
@@ -87,4 +87,26 @@ test('A spoken prompt is made under the app-picked media id with its login and v
   await assert.rejects(async () => api.speak({ space_id: SPACE_ID, ...prompt, media_id: 'greeting' }), TypeError);
   await assert.rejects(async () => api.speak({ space_id: 'shop', ...prompt }), TypeError);
   assert.equal(calls.length, 3);
+});
+
+test('The one type of a file says who may see it and what it is, and only a public file has an address', () => {
+  const file = url => ({ size_bytes: 10, sha256: 'a'.repeat(64), ...(url ? { url } : {}) });
+  const picture = url => ({ ...file(url), width_px: 20, height_px: 10 });
+  const sizes = url => Object.fromEntries(['original', 'thumbnail', 'small', 'medium', 'large'].map(size => [size, picture(url && `${url}/${size}`)]));
+  const media = type => ({ id: '6c1e9a47-2b58-4f03-8d6a-1e7c3b9f5a20', space_id: SPACE_ID, file_name: 'file', type, created_at: 1, updated_at: 1 });
+  const known = [
+    ['public_image', 'public', 'image'], ['public_video', 'public', 'video'], ['public_audio', 'public', 'audio'], ['public_pdf', 'public', 'pdf'],
+    ['private_space_image', 'private', 'image'], ['private_space_video', 'private', 'video'], ['private_space_audio', 'private', 'audio'], ['private_space_pdf', 'private', 'pdf'], ['private_space_binary', 'private', 'binary'],
+    ['private_identity_image', 'private', 'image'], ['private_identity_video', 'private', 'video'], ['private_identity_audio', 'private', 'audio'], ['private_identity_pdf', 'private', 'pdf'], ['private_identity_binary', 'private', 'binary'],
+  ];
+  for (const [type, visibility, content] of known) {
+    assert.equal(mediaVisibility({ type }), visibility, type);
+    assert.equal(mediaContentType({ type }), content, type);
+  }
+  const image = media({ type: 'public_image', generation_id: 'generation', alt: {}, format: 'png', ...sizes('https://media.test/logo') });
+  assert.equal(getImageUrl(image), 'https://media.test/logo/original');
+  assert.equal(getImageUrl(image, 'small'), 'https://media.test/logo/small');
+  assert.equal(getImageUrl(media({ type: 'public_pdf', generation_id: 'generation', alt: {}, original: file('https://media.test/menu.pdf') })), 'https://media.test/menu.pdf');
+  assert.equal(getImageUrl(media({ type: 'private_space_image', format: 'png', ...sizes(null) })), null);
+  assert.equal(getImageUrl(null), null);
 });

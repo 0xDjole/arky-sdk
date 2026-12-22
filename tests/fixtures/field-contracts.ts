@@ -1,6 +1,22 @@
-import type { CollectionRecordField, FieldQuery, LocalizedMarkdown, LocalizedText, FieldDelete, CollectionFieldType, CollectionRecordFieldTypeName } from "arky-sdk";
+import type {
+  CollectionFieldType,
+  CollectionFilter,
+  CollectionRecordField,
+  CollectionRecordFieldInput,
+  CollectionRecordFieldTypeInput,
+  CollectionRecordFieldTypeName,
+  CollectionRecordLink,
+  CollectionRecordLinkTypeName,
+  FieldDelete,
+  FieldQuery,
+  FieldSchema,
+  LocalizedMarkdown,
+  LocalizedText,
+  RecordReferenceRules,
+  ReferenceRules,
+} from "arky-sdk";
 import type { CollectionRecordField as PublicField } from "arky-sdk/types";
-import { selectLocalizedText } from "arky-sdk";
+import { isRecordLink, recordField, recordFieldInput, recordLink, recordLinkTarget, selectLocalizedText } from "arky-sdk";
 
 type AssertTrue<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -23,11 +39,26 @@ export type FieldContracts = [
   AssertTrue<"record" extends CollectionRecordFieldTypeName ? true : false>,
   AssertTrue<"digital_product" extends CollectionRecordFieldTypeName ? false : true>,
   AssertTrue<Equal<IdentityFieldType, { type: "identity"; identity_id: string }>>,
-  AssertTrue<Equal<Extract<CollectionFieldType, { type: "identity" }>, { type: "identity"; required: boolean; on_delete: FieldDelete }>>,
-  AssertTrue<Equal<FieldDelete, { type: "delete_record" } | { type: "clear" } | { type: "keep" }>>,
+  AssertTrue<Equal<keyof CollectionRecordField, "id" | "schema_field_id" | "key" | "type" | "unique_reference">>,
+  AssertTrue<Equal<keyof CollectionRecordFieldInput, "id" | "key" | "type">>,
+  AssertTrue<Equal<CollectionRecordFieldInput["type"], CollectionRecordFieldTypeInput>>,
+  AssertTrue<Equal<CollectionRecordLinkTypeName, "access_offering" | "access_plan" | "product" | "product_variant" | "booking_service" | "booking_offering" | "booking_resource" | "shipping_method" | "market" | "location" | "company" | "company_location" | "identity" | "inbox_conversation" | "promotion" | "payment_option" | "layout" | "layout_element" | "inventory_item" | "cart" | "order" | "order_line" | "space" | "record" | "media">>,
+  AssertTrue<Equal<Extract<CollectionRecordLink, { type: "access_plan" }>, { type: "access_plan"; access_plan_id: string }>>,
+  AssertTrue<Equal<Extract<CollectionRecordLink, { type: "product_variant" }>, { type: "product_variant"; variant_id: string }>>,
+  AssertTrue<Equal<Extract<CollectionRecordLink, { type: "inbox_conversation" }>, { type: "inbox_conversation"; conversation_id: string }>>,
+  AssertTrue<Exclude<CollectionRecordLinkTypeName, CollectionFieldType["type"]> extends never ? true : false>,
+  AssertTrue<Exclude<CollectionRecordLinkTypeName, FieldQuery["type"]> extends never ? true : false>,
+  AssertTrue<Equal<Extract<CollectionFieldType, { type: "identity" }>, { type: "identity" } & ReferenceRules>>,
+  AssertTrue<Equal<Extract<CollectionFieldType, { type: "record" }>, { type: "record" } & RecordReferenceRules>>,
+  AssertTrue<Equal<ReferenceRules, { required: boolean; unique: boolean; on_delete: FieldDelete }>>,
+  AssertTrue<Equal<RecordReferenceRules["collections"], CollectionFilter>>,
+  AssertTrue<Equal<CollectionFilter, { type: "all" } | { type: "ids"; collection_ids: string[] }>>,
+  AssertTrue<Equal<FieldDelete, "refuse" | "clear" | "delete_record" | "keep">>,
+  AssertTrue<Equal<FieldSchema, { id: string; key: string; label: LocalizedText; type: CollectionFieldType }>>,
   AssertTrue<Equal<Extract<CollectionFieldType, { type: "email" }>, { type: "email"; required: boolean }>>,
   AssertTrue<Equal<Extract<CollectionFieldType, { type: "phone" }>, { type: "phone"; required: boolean }>>,
   AssertTrue<Equal<Extract<FieldQuery, { type: "identity" }>, { type: "identity"; key: string; identity_ids: string[] }>>,
+  AssertTrue<Equal<Extract<FieldQuery, { type: "product_variant" }>, { type: "product_variant"; key: string; variant_ids: string[] }>>,
   AssertTrue<Equal<ObjectFieldType["fields"], CollectionRecordField[]>>,
   AssertTrue<Equal<LocalizedMarkdownFieldType["value"], Record<string, string>>>,
   AssertTrue<Equal<LocalizedQuery["locale"], string>>,
@@ -36,10 +67,24 @@ export type FieldContracts = [
 ];
 
 const translations: LocalizedText = { en: "Shirt", "sr-Latn-BA": "Košulja" };
-export const nameField: CollectionRecordField = { id: "name", key: "name", type: { type: "localized_text", value: translations } };
-export const unsetName: CollectionRecordField = { id: "unset", key: "unset", type: { type: "localized_text", value: {} } };
-export const pin: CollectionRecordField = { id: "pin", key: "pin", type: { type: "geo_location", value: { lat: 43.85, lon: 18.41 } } };
-export const markdownNote: CollectionRecordField = { id: "note", key: "note", type: { type: "localized_markdown", value: { en: "Note" } satisfies LocalizedMarkdown } };
+export const nameField: CollectionRecordFieldInput = { id: "name", key: "name", type: { type: "localized_text", value: translations } };
+export const unsetName: CollectionRecordFieldInput = { id: "unset", key: "unset", type: { type: "localized_text", value: {} } };
+export const pin: CollectionRecordFieldInput = { id: "pin", key: "pin", type: { type: "geo_location", value: { lat: 43.85, lon: 18.41 } } };
+export const markdownNote: CollectionRecordFieldInput = { id: "note", key: "note", type: { type: "localized_markdown", value: { en: "Note" } satisfies LocalizedMarkdown } };
 export const nameQuery: FieldQuery = { type: "localized_text", key: "name", locale: "sr-Latn-BA", values: ["Košulja"] };
 export const selectedName: string | null = selectLocalizedText(translations, "sr-Latn-BA");
-export const groupField: CollectionRecordField = { id: "group", key: "group", type: { type: "object", fields: [nameField] } };
+export const groupField: CollectionRecordFieldInput = { id: "group", key: "group", type: { type: "object", fields: [nameField] } };
+export const planLink: { type: "access_plan"; access_plan_id: string } = recordLink("access_plan", "2f6b8d10-4c3e-4a5f-9b7d-1e8c0a2f4d69");
+export const planField: CollectionRecordFieldInput = recordField("plan", planLink, "5d7f9b13-8e2a-4c6d-a0f1-3b5c7e9d1f24");
+export const storedName: CollectionRecordField = {
+  id: "7e1c3a5f-9d2b-4f68-8c0e-4a6b8d0f2c35",
+  schema_field_id: "9b3d5f71-0c4e-4a82-b6d8-2e4f6a8c0d17",
+  key: "name",
+  type: { type: "localized_text", value: translations },
+  unique_reference: false,
+};
+export const sentBack: CollectionRecordFieldInput = recordFieldInput(storedName);
+
+export function linkedId(value: CollectionRecordFieldTypeInput): string | null {
+  return isRecordLink(value) ? recordLinkTarget(value) : null;
+}

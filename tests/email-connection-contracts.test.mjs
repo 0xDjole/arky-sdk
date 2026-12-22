@@ -111,7 +111,7 @@ test("an email address names its login, is deleted without a version and reports
 test("sent history lists summaries and reads one message with its rendered preview", async (context) => {
   const summary = {
     id: event,
-    type: { type: "member_sign_in_email", message_rule_id: provider, sender_provider_id: address },
+    type: { type: "identity_code_email", message_rule_id: provider, sender_provider_id: address },
     to: "owner@example.test",
     delivery_report: { type: "delivered", at: 3 },
     complained_at: null,
@@ -125,15 +125,16 @@ test("sent history lists summaries and reads one message with its rendered previ
   const detail = { ...summary, type: { type: "event_email", message_rule_id: provider, sender_provider_id: address, event_id: "event" }, preview: { ...preview, html: "<p>Thanks</p>", text: "Thanks" } };
   const calls = recordFetch(context, (call) => call.path.endsWith("/query") ? { items: [summary, { ...detail, preview }], cursor: null } : detail);
   const client = admin();
-  const api = client.notification.outgoingMessage;
-  const page = await api.find({ space_id: space, index: "outgoing-messages", type: "space_identity_access_invite_email", limit: 2 });
+  const api = client.notification.message;
+  const page = await api.find({ space_id: space, index: "messages", type: "space_identity_access_invite_email", limit: 2 });
   assert.equal(page.items[1].preview.subject, "Order 42");
   assert.equal("html" in page.items[1].preview, false);
   assert.deepEqual(await api.get({ space_id: space, id: event }), detail);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/spaces/${space}/outgoing-deliveries/query`, { index: "outgoing-messages", type: "space_identity_access_invite_email", limit: 2 }],
+    ["POST", `/v1/spaces/${space}/messages/query`, { index: "messages", type: "space_identity_access_invite_email", limit: 2 }],
     ["GET", `/v1/spaces/${space}/messages/${event}`, null],
   ]);
+  assert.equal("outgoingMessage" in client.notification, false);
 });
 
 test("support lists only exhausted mail and retries the exact budget on the original page", async (context) => {

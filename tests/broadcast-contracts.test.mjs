@@ -7,7 +7,7 @@ const spaceId = "4f2a9c61-7e3b-4d85-a0c9-1b6e8d3f5a27";
 const broadcastId = "6e2b9d41-3c58-4a07-9f1e-2d7c5b0a8e63";
 const testId = "1a5c8e27-4b39-4d60-a2f7-9e3d0c6b5a18";
 const memberOfferingId = "2d8f4b16-9c37-4e05-a1b8-6f3d0c2e7a94";
-const audience = { type: "subscribers", include: [{ type: "access_offering", offering_id: memberOfferingId }], exclude: [], conditions: [{ type: "ordered_within", within: 30 }] };
+const audience = { type: "subscribers", include: [{ type: "access_offering", offering_id: memberOfferingId }], exclude: [], conditions: [{ type: "ordered_within", within: 30, timezone: "Europe/Sarajevo" }] };
 const emailType = {
   type: "email",
   email: {
@@ -26,7 +26,7 @@ const phoneContent = { channels: [{ type: "sms", text: "Spring box is here" }] }
 const phoneType = { type: "phone", default_language: "en", content: { en: phoneContent }, audience: { type: "identities", conditions: [] } };
 
 function broadcasts() {
-  return createArky({ apiUrl: "https://broadcasts.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).broadcast;
+  return createArky({ apiUrl: "https://broadcasts.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).messageBroadcast;
 }
 
 test("the fields a broadcast's email and phone wording may print are read for the space", async (context) => {
@@ -43,7 +43,7 @@ test("the fields a broadcast's email and phone wording may print are read for th
   assert.equal(calls.length, 1);
 });
 
-test("an email broadcast carries its own sender, layout and wording per language, and preview and test name only a language", async (context) => {
+test("an email broadcast carries its own sender and wording per language, and preview and test name only a language", async (context) => {
   const preview = { type: "email", language: "en", subject: "Spring box", html: "<p>Hello</p>", text: "Hello" };
   const calls = recordFetch(context, (call) => call.path.endsWith("/preview") ? preview : { id: broadcastId });
   const api = broadcasts();
@@ -59,7 +59,6 @@ test("an email broadcast carries its own sender, layout and wording per language
     ["POST", `${base}/${broadcastId}/test`, { id: testId, language: "bs" }],
   ]);
   assert.deepEqual(calls[0].body.type.email, emailType.email);
-  assert.equal("email_template_id" in calls[0].body.type.email, false);
   for (const field of ["sender_provider_id", "from_name", "reply_to_provider_id", "content"]) assert.equal(field in calls[0].body.type, false, field);
   for (const removed of ["email", "audience", "sender_provider_id", "content"]) assert.equal(removed in calls[0].body, false, removed);
 });
@@ -75,7 +74,6 @@ test("a phone broadcast carries its wording per language and previews one langua
     ["POST", base, { id: broadcastId, key: "spring-sms", type: phoneType }],
     ["POST", `${base}/${broadcastId}/preview`, { language: "en" }],
   ]);
-  assert.equal("sms_template_id" in calls[0].body.type, false);
 });
 
 test("a broadcast's status names only its moments, and its wording stays on the email it was written with", async (context) => {
@@ -102,8 +100,8 @@ test("the space's own unsubscribe page posts the one-click form with the email's
   const store = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "bs", sessionStorage: signedInStorage() });
   assert.equal(client.isAuthenticated, true);
   assert.equal(store.isAuthenticated, true);
-  assert.deepEqual(await client.broadcast.unsubscribe({ token: tokens[0] }), { result: "unsubscribed" });
-  assert.deepEqual(await store.broadcast.unsubscribe({ token: tokens[1] }), { result: "unsubscribed" });
+  assert.deepEqual(await client.messageBroadcast.unsubscribe({ token: tokens[0] }), { result: "unsubscribed" });
+  assert.deepEqual(await store.messageBroadcast.unsubscribe({ token: tokens[1] }), { result: "unsubscribed" });
   assert.equal(calls.length, 2);
   calls.forEach((call, index) => {
     assert.equal(call.method, "POST");
@@ -116,14 +114,14 @@ test("the space's own unsubscribe page posts the one-click form with the email's
     assert.equal(call.headers.get("x-arky-sales-channel-id"), null);
     assert.equal(call.headers.has("authorization"), false);
   });
-  assert.equal("unsubscribe" in client.broadcast, true);
-  assert.equal("unsubscribe" in store.broadcast, true);
+  assert.equal("unsubscribe" in client.messageBroadcast, true);
+  assert.equal("unsubscribe" in store.messageBroadcast, true);
 });
 
 test("an unsubscribe with a token the Server can't read comes back as its refusal", async (context) => {
   const calls = recordFetch(context, () => errorResponse(404, "GENERAL.NOT_FOUND", "Not found"));
   const client = createArky({ ...idFactories, apiUrl, sessionStorage: new SessionStorage() });
-  await assert.rejects(client.broadcast.unsubscribe({ token: "unreadable" }), (error) => error.statusCode === 404 && error.code === "GENERAL.NOT_FOUND");
+  await assert.rejects(client.messageBroadcast.unsubscribe({ token: "unreadable" }), (error) => error.statusCode === 404 && error.code === "GENERAL.NOT_FOUND");
   assert.equal(calls.length, 1);
 });
 
@@ -133,14 +131,14 @@ test("the broadcasts find queries summary rows without the wording", async (cont
   const row = { id: broadcastId, space_id: spaceId, key: "spring", type: summary, audience, status: { type: "sent", started_at: 1_700_000_000_000, recipient_count: 42 }, created_at: 1, updated_at: 2 };
   const calls = recordFetch(context, () => ({ items: [row], cursor: null }));
   const arky = createArky({ apiUrl: "https://broadcasts.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  const page = await arky.broadcast.find({ space_id: spaceId, index: "broadcasts", ids: [broadcastId, testId] });
+  const page = await arky.messageBroadcast.find({ space_id: spaceId, index: "message_broadcasts", ids: [broadcastId, testId] });
   assert.deepEqual(page.items[0].status, { type: "sent", started_at: 1_700_000_000_000, recipient_count: 42 });
   assert.equal("content" in page.items[0].type, false);
   assert.equal("email" in page.items[0].type, false);
   assert.equal(page.items[0].type.reply_to_provider_id, emailType.email.reply_to_provider_id);
-  await arky.broadcast.find({ space_id: spaceId, index: "broadcasts", type: "phone", status: "draft", limit: 5 });
+  await arky.messageBroadcast.find({ space_id: spaceId, index: "message_broadcasts", type: "phone", status: "draft", limit: 5 });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/spaces/${spaceId}/message-broadcasts/query`, { index: "broadcasts", ids: [broadcastId, testId] }],
-    ["POST", `/v1/spaces/${spaceId}/message-broadcasts/query`, { index: "broadcasts", type: "phone", status: "draft", limit: 5 }],
+    ["POST", `/v1/spaces/${spaceId}/message-broadcasts/query`, { index: "message_broadcasts", ids: [broadcastId, testId] }],
+    ["POST", `/v1/spaces/${spaceId}/message-broadcasts/query`, { index: "message_broadcasts", type: "phone", status: "draft", limit: 5 }],
   ]);
 });

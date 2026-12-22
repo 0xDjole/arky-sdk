@@ -19,7 +19,6 @@ import {
   visitorToken,
 } from "./helpers/arky-fixtures.mjs";
 
-const missingSessionFactory = /createSessionId/;
 const firstSignInId = "0c4b8e21-7d36-4a95-b1f8-5e2a9c7d3b60";
 const secondSignInId = "5d1f9a73-2e48-4c06-8b3d-7a6c0e9f1b24";
 const rotatedAccess = `arky_access_${"n".repeat(43)}`;

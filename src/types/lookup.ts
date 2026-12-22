@@ -1,16 +1,10 @@
-import type { SortDirection } from "./common";
-import type { ContentRecord, RecordQuery } from "./content";
-import type { FieldQuery } from "./field";
+import type { Coordinates, OptionalText, SortDirection } from "./common";
+import type { FieldQuery, FieldQueryOperation } from "./field";
 import type { IdentityScope } from "./session";
-import type { EpochMilliseconds } from "./time";
-import type { IdentityFieldFilter, IdentitySearchSnapshot, IdentitySearchType } from "./user";
+import type { CalendarDate, EpochMilliseconds } from "./time";
+import type { IdentitySearchSnapshot, IdentitySearchType } from "./user";
 
-export type ProductLookupField =
-  | "status"
-  | "created_at"
-  | "updated_at"
-  | { text: string; integer?: never }
-  | { integer: string; text?: never };
+export type ProductLookupField = "key" | "status" | "created_at" | "updated_at";
 
 type EmbeddingDimensions = 256 | 512 | 1024 | 1536;
 
@@ -22,7 +16,44 @@ export type EmbeddingConfig = {
   | { model: "text-embedding-3-small"; dimensions: EmbeddingDimensions }
 );
 
-export type IndexEmbedding = EmbeddingConfig;
+export type IndexEmbedding = { type: "none" } | { type: "embedded"; config: EmbeddingConfig };
+
+export type IndexLanguage = { type: "all" } | { type: "language"; language: string };
+
+export type IndexSpaces = { type: "all" } | { type: "selected"; space_ids: string[] };
+
+export interface IndexLink {
+  collection_id: string;
+  link_field_id: string;
+  field_ids: string[];
+  parent_field_ids: string[];
+}
+
+export interface IndexRequiredRecords {
+  collection_id: string;
+  link_field_id: string;
+  field_id: string;
+  record_ids: string[];
+}
+
+export interface IndexLinkedField {
+  collection_id: string;
+  link_field_id: string;
+  field_id: string;
+}
+
+export type IndexRecordQuery =
+  | { type: "linked_to"; record_ids: string[]; include_descendants: boolean }
+  | ({ type: "reference"; ids: string[] } & IndexLinkedField)
+  | ({ type: "text"; values: string[] } & IndexLinkedField)
+  | ({ type: "localized_text"; locale: string; values: string[] } & IndexLinkedField)
+  | ({ type: "number"; operation: FieldQueryOperation; value: number } & IndexLinkedField)
+  | ({ type: "boolean"; value: boolean } & IndexLinkedField)
+  | ({ type: "date"; operation: FieldQueryOperation; value: CalendarDate } & IndexLinkedField)
+  | ({ type: "date_time"; operation: FieldQueryOperation; value: EpochMilliseconds } & IndexLinkedField)
+  | ({ type: "select_any"; option_keys: string[] } & IndexLinkedField)
+  | ({ type: "select_all"; option_keys: string[] } & IndexLinkedField)
+  | ({ type: "geo_location"; center: Coordinates; radius_meters: number } & IndexLinkedField);
 
 export interface IdentityDirectoryShare {
   space_id: string;
@@ -50,77 +81,62 @@ export type ListSource =
   | "fiscal_receipts"
   | "experiments"
   | "layouts"
-  | "own_records"
   | "standard_spaces"
   | "network_spaces";
 
-export type IndexDefinition =
-  | { type: "collection_search" }
-  | { type: "record_lookup"; collection_id: string; field_ids: string[]; unique: boolean }
-  | {
-      type: "product_search";
-      fields: string[];
-      collection_ids: string[];
-      parent_field_ids: string[];
-      embedding?: EmbeddingConfig;
-    }
+export type IndexType =
+  | { type: "product_search"; fields: string[]; links: IndexLink[]; embedding: IndexEmbedding }
   | {
       type: "catalog_item_search";
       sales_channel_id: string;
       market_id: string;
       tier: string;
-      language?: string;
+      language: IndexLanguage;
       fields: string[];
-      collection_ids: string[];
-      parent_field_ids: string[];
-      embedding?: EmbeddingConfig;
+      links: IndexLink[];
+      embedding: IndexEmbedding;
     }
-  | { type: "record_search"; collection_id: string; embedding?: EmbeddingConfig }
-  | { type: "staff_record_search"; collection_id: string; embedding?: EmbeddingConfig }
-  | { type: "product_lookup"; fields: ProductLookupField[]; unique: boolean }
-  | {
-      type: "network_space_search";
-      approved_space_ids?: string[];
-      collection_ids?: string[];
-      required_record_ids?: string[];
-      embedding?: EmbeddingConfig;
-    }
+  | { type: "record_search"; collection_id: string; embedding: IndexEmbedding }
+  | { type: "staff_record_search"; collection_id: string; embedding: IndexEmbedding }
   | {
       type: "booking_service_search";
-      collection_ids?: string[];
-      required_record_ids?: string[];
-      embedding?: EmbeddingConfig;
+      links: IndexLink[];
+      required: IndexRequiredRecords[];
+      embedding: IndexEmbedding;
     }
   | {
       type: "booking_resource_search";
-      collection_ids?: string[];
-      required_record_ids?: string[];
-      embedding?: EmbeddingConfig;
+      links: IndexLink[];
+      required: IndexRequiredRecords[];
+      embedding: IndexEmbedding;
     }
+  | { type: "staff_booking_resource_search"; links: IndexLink[]; required: IndexRequiredRecords[] }
   | {
-      type: "staff_booking_resource_search";
-      collection_ids?: string[];
-      required_record_ids?: string[];
+      type: "network_space_search";
+      spaces: IndexSpaces;
+      links: IndexLink[];
+      required: IndexRequiredRecords[];
+      embedding: IndexEmbedding;
     }
   | {
       type: "network_booking_service_search";
-      approved_space_ids?: string[];
-      collection_ids?: string[];
-      required_record_ids?: string[];
-      embedding?: EmbeddingConfig;
+      spaces: IndexSpaces;
+      links: IndexLink[];
+      required: IndexRequiredRecords[];
+      embedding: IndexEmbedding;
     }
   | {
       type: "network_booking_resource_search";
-      approved_space_ids?: string[];
-      collection_ids?: string[];
-      required_record_ids?: string[];
-      embedding?: EmbeddingConfig;
+      spaces: IndexSpaces;
+      links: IndexLink[];
+      required: IndexRequiredRecords[];
+      embedding: IndexEmbedding;
     }
   | {
       type: "identity_search";
-      shared_with?: IdentityDirectoryShare[];
-      collection_ids?: string[];
-      required_record_ids?: string[];
+      shared_with: IdentityDirectoryShare[];
+      links: IndexLink[];
+      required: IndexRequiredRecords[];
     }
   | {
       type: "identity_record_search";
@@ -142,6 +158,7 @@ export type IndexDefinition =
   | { type: "company_search" }
   | { type: "company_location_search" }
   | { type: "company_identity_access_search" }
+  | { type: "collection_search" }
   | { type: "media_search" }
   | { type: "product_variant_search" }
   | { type: "digital_library_grant_search" }
@@ -158,34 +175,65 @@ export type IndexDefinition =
   | { type: "staff_order_search" }
   | { type: "order_booking_line_search" }
   | { type: "payment_search" }
-  | { type: "fulfillment_job_search" }
   | { type: "fulfillment_search" }
   | { type: "rental_search" }
   | { type: "return_search" }
   | { type: "conversation_search" }
   | { type: "call_search" }
   | { type: "broadcast_search" }
+  | { type: "record_lookup"; collection_id: string; field_ids: string[]; unique: boolean }
+  | { type: "product_lookup"; fields: ProductLookupField[]; unique: boolean }
   | { type: "list"; source: ListSource };
 
-export type IndexStatusView =
-  | { type: "queued" }
-  | { type: "building"; processed: number }
-  | { type: "ready" }
+export type IndexTypeName = IndexType["type"];
+
+export type IndexReplacement = { type: "none" } | { type: "replaces"; index_id: string };
+
+export type IndexCleanup =
+  | { type: "waiting"; attempt: number }
+  | { type: "claimed"; claim_id: string; attempt: number }
+  | { type: "exhausted"; attempt: number }
+  | { type: "complete" };
+
+export type IndexFailure =
+  | { type: "duplicate_values"; item_ids: [string, string] }
+  | { type: "invalid_item"; item_id: string }
+  | { type: "resource_limit_exceeded" }
+  | { type: "attempts_exhausted" }
+  | { type: "internal_error" };
+
+export interface IndexBuildPoint {
+  id: string;
+  revision: number;
+}
+
+export type IndexBuildCursor =
+  | { type: "start" }
+  | { type: "after"; key: string }
+  | { type: "confirm"; next: OptionalText; points: IndexBuildPoint[] }
+  | { type: "done" };
+
+export type IndexStatus =
+  | { type: "queued"; replaces: IndexReplacement; attempt: number }
   | {
-      type: "failed";
-      cleanup_failed: boolean;
-      reason: "duplicate_values" | "invalid_item" | "resource_limit_exceeded" | "attempts_exhausted" | "internal_error";
+      type: "building";
+      replaces: IndexReplacement;
+      claim_id: string;
+      upper_bound: OptionalText;
+      cursor: IndexBuildCursor;
+      processed: number;
+      attempt: number;
     }
-  | { type: "removing"; cleanup_failed: boolean };
+  | { type: "ready" }
+  | { type: "failed"; reason: IndexFailure; cleanup: IndexCleanup }
+  | { type: "removing"; cleanup: IndexCleanup };
 
-export type IndexStatus = IndexStatusView;
-
-export interface IndexView {
+export interface Index {
   id: string;
   space_id: string;
   key: string;
-  definition: IndexDefinition;
-  status: IndexStatusView;
+  type: IndexType;
+  status: IndexStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -193,7 +241,7 @@ export interface IndexView {
 export interface AvailableIndex {
   id: string;
   key: string;
-  definition_type: IndexDefinition["type"];
+  type: IndexTypeName;
 }
 
 export type IndexTarget =
@@ -226,7 +274,6 @@ export type IndexTarget =
   | "inventory_levels"
   | "inventory_movements"
   | "inventory_units"
-  | "fulfillment_jobs"
   | "fulfillments"
   | "rentals"
   | "returns"
@@ -264,13 +311,13 @@ export interface CreateIndexParams {
   space_id: string;
   id: string;
   key: string;
-  definition: IndexDefinition;
-  replaces?: string;
+  type: IndexType;
+  replaces?: IndexReplacement;
 }
 
 export interface FindIndexesParams {
   space_id: string;
-  status?: IndexStatusView["type"];
+  status?: IndexStatus["type"];
   limit?: number;
   cursor?: string | null;
 }
@@ -318,7 +365,7 @@ export interface CollectionQueryParams {
   cursor?: string | null;
 }
 
-export interface RecordSearchParams {
+export interface CollectionRecordSearchParams {
   identity_key?: string;
   query?: string;
   mode?: "keyword" | "semantic" | "hybrid";
@@ -332,7 +379,7 @@ export interface RecordSearchParams {
   cursor?: string | null;
 }
 
-export type RecordQueryParams = LookupQueryParams | RecordSearchParams;
+export type CollectionRecordQueryParams = LookupQueryParams | CollectionRecordSearchParams;
 
 export interface CollectionFindParams {
   space_id: string;
@@ -348,23 +395,21 @@ export interface CollectionFindParams {
   cursor?: string | null;
 }
 
-export type RecordFindParams = {
+export type CollectionRecordFindParams = {
   space_id: string;
   collection_id: string;
   index: string;
-} & RecordQueryParams;
+} & CollectionRecordQueryParams;
 
-export type ClientRecordFindParams =
-  | ({ collection_id: string; index: string } & RecordSearchParams)
+export type ClientCollectionRecordFindParams =
+  | ({ collection_id: string; index: string } & CollectionRecordSearchParams)
   | ({ collection_id: string; index: string } & LookupQueryParams);
 
 export interface ProductSearchQueryParams {
   query?: string;
   mode?: "keyword" | "semantic" | "hybrid";
   status?: "active" | "draft" | "archived" | "deleting";
-  record_query?: RecordQuery[];
-  filters?: FieldQuery[];
-  variant_filters?: FieldQuery[];
+  records?: IndexRecordQuery[];
   sort_field?: string;
   sort_direction?: SortDirection;
   created_at_from?: EpochMilliseconds;
@@ -384,7 +429,7 @@ export interface BookingServiceQueryParams {
   include_price?: boolean;
   query?: string;
   mode?: "keyword" | "semantic" | "hybrid";
-  records?: RecordQuery[];
+  records?: IndexRecordQuery[];
   limit?: number;
   cursor?: string | null;
 }
@@ -399,8 +444,7 @@ export interface BookingResourceQueryParams {
   query?: string;
   mode?: "keyword" | "semantic" | "hybrid";
   status?: "draft" | "active" | "archived" | "deleting";
-  records?: RecordQuery[];
-  record_query?: RecordQuery[];
+  records?: IndexRecordQuery[];
   sort_field?: "key" | "status" | "created_at" | "updated_at";
   sort_direction?: SortDirection;
   created_at_from?: EpochMilliseconds;
@@ -412,7 +456,7 @@ export interface BookingResourceQueryParams {
 export interface NetworkSpaceQueryParams {
   query?: string;
   mode?: "keyword" | "semantic" | "hybrid";
-  records?: RecordQuery[];
+  records?: IndexRecordQuery[];
   limit?: number;
   cursor?: string | null;
 }
@@ -420,8 +464,7 @@ export interface NetworkSpaceQueryParams {
 export interface IdentityQueryParams {
   identity_scope?: IdentityScope;
   query?: string;
-  filters?: IdentityFieldFilter[];
-  records?: RecordQuery[];
+  records?: IndexRecordQuery[];
   type?: IdentitySearchType;
   has_contact?: boolean;
   has_cart?: boolean;
@@ -434,7 +477,10 @@ export interface IdentityQueryParams {
   cursor?: string | null;
 }
 
-export type IdentityRecordAnyPresent = "contact" | "order" | { record_id: string; field_id: string };
+export type IdentityRecordAnyPresent =
+  | "contact"
+  | "order"
+  | { collection_id: string; link_field_id: string; field_id: string };
 
 export type IdentityRecordFieldFilter =
   | { type: "missing"; field_id: string }
@@ -451,16 +497,18 @@ export type IdentityRecordFieldFilter =
 export interface IdentityRecordQueryParams {
   query?: string;
   any_present?: IdentityRecordAnyPresent[];
-  records?: RecordQuery[];
+  records?: IndexRecordQuery[];
   filters?: IdentityRecordFieldFilter[];
   direction?: SortDirection;
   limit?: number;
   cursor?: string | null;
 }
 
+export type IdentityRecordEntry = { type: "no_local_record" } | { type: "local_record"; record_id: string };
+
 export interface IdentityRecordRow {
   identity: IdentitySearchSnapshot;
-  record: ContentRecord | null;
+  entry: IdentityRecordEntry;
 }
 
 export interface StaffOrderQueryParams {
@@ -496,7 +544,6 @@ export type IdentityRecordsFindParams = {
 export type IdentityRecordMatch = IdentityRecordRow;
 
 export type PlatformSpaceTypeFilter =
-  | "network"
   | "isolated_network"
   | "shared_network"
   | "hybrid_network"
@@ -506,6 +553,7 @@ export type PlatformSpaceTypeFilter =
 export type PlatformSpaceStatusFilter =
   | "active"
   | "suspended"
+  | "archiving"
   | "archived"
   | "deleting";
 
@@ -527,7 +575,7 @@ export interface PlatformIdentitiesFindParams {
   query?: string;
   limit?: number;
   cursor?: string | null;
-  sort_field?: "id" | "email" | "created_at" | "updated_at";
+  sort_field?: "email";
   sort_direction?: SortDirection;
 }
 
@@ -537,15 +585,6 @@ export interface MeFindBookingsParams {
   from?: EpochMilliseconds;
   to?: EpochMilliseconds;
   sort_direction?: SortDirection;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface MeFindRecordsParams {
-  space_id: string;
-  index: string;
-  collection_id?: string;
-  status?: "active" | "draft" | "withdrawn" | "archived";
   limit?: number;
   cursor?: string | null;
 }

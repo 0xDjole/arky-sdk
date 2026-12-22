@@ -6,7 +6,7 @@ import type { PublicMarket, SpaceListing, SpaceSetup } from "../types/client";
 import type { GetCountryParams, Market, Location, LocationFindParams, MarketFindParams } from "../types/market";
 import type { PaginatedResponse } from "../types/common";
 import type { RequestOptions } from "../types/api";
-import type { ClientRecordFindParams } from "../types/lookup";
+import type { ClientCollectionRecordFindParams } from "../types/lookup";
 import type { LiveEvent, LiveSubscribeInput, LiveSubscribeOptions } from "../types/live";
 import type { ClientSession } from "../services/clientSessions";
 import { isValidKey } from "../utils/keyValidation";
@@ -49,25 +49,29 @@ import type {
   ClientGetCompanyAccessParams,
 } from "../types/company";
 import type {
-  ContentRecord,
+  CollectionRecord,
   CreateMediaParams,
-  CreateRecordParams,
+  CreateCollectionRecordParams,
   DeleteMediaParams,
   GetCollectionByKeyParams,
   GetCollectionParams,
   GetMediaParams,
-  GetRecordByKeyParams,
-  GetRecordParams,
-  RecordFileLinkParams,
+  GetCollectionRecordByKeyParams,
+  GetCollectionRecordParams,
+  CollectionRecordFileLinkParams,
+  FindLinkedCollectionRecordsParams,
+  LinkedCollectionRecords,
   ReplaceMediaContentParams,
+  UpdateCollectionRecordParams,
   UpdateMediaParams,
 } from "../types/content";
 import type { CollectionRecordField } from "../types/field";
 import type {
+  LinkedContent,
   LoadContentParams,
+  LoadLinkedContentParams,
   LoadSpaceContentRecordsParams,
   LoadedContent,
-  LoadedContentFor,
   ResolvedContentFields,
 } from "../types/contentView";
 import type {
@@ -180,20 +184,20 @@ import type {
 } from "../types/return";
 import type {
   ClientAgentProposalParams,
-  ClientConversation,
-  ClientConversationMessage,
-  ClientFindConversationMessagesParams,
-  ClientFindConversationsParams,
-  ClientGetConversationMediaLinkParams,
-  ClientGetConversationMessageParams,
-  ClientGetConversationParams,
-  MarkClientConversationReadParams,
-  RedeemConversationInviteParams,
-  RedeemConversationInviteReply,
-  SendConversationMessageParams,
-  StartConversationParams,
+  ClientInboxConversation,
+  ClientInboxConversationMessage,
+  ClientFindInboxConversationMessagesParams,
+  ClientFindInboxConversationsParams,
+  ClientGetInboxConversationMediaLinkParams,
+  ClientGetInboxConversationMessageParams,
+  ClientGetInboxConversationParams,
+  MarkClientInboxConversationReadParams,
+  RedeemInboxConversationInviteParams,
+  RedeemInboxConversationInviteReply,
+  SendInboxConversationMessageParams,
+  StartInboxConversationParams,
   StartWebRtcCallParams,
-  StreamConversationMessageParams,
+  StreamInboxConversationMessageParams,
   WebRtcCall,
 } from "../types/support";
 import type { TrackActionParams } from "../types/action";
@@ -220,11 +224,11 @@ interface CachedScope<T> {
   relabel?: () => void;
 }
 
-interface ClientSupportConversationSurface {
+interface ClientInboxConversationSurface {
   findClient(
-    params: ClientFindConversationsParams,
+    params: ClientFindInboxConversationsParams,
     options?: RequestOptions,
-  ): Promise<PaginatedResponse<ClientConversation>>;
+  ): Promise<PaginatedResponse<ClientInboxConversation>>;
 }
 
 function cleanContextKey(value: string | undefined, label: string): string {
@@ -505,33 +509,13 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
     language: () => locale.get() || undefined,
   });
 
-  function commerceScope(): { market_id?: string; language?: string } {
+  function commerceContext<T extends object, Result>(params: T): Result {
     const marketId = currentMarketId();
-    const language = locale.get() || undefined;
-    return {
-      ...(marketId !== undefined ? { market_id: marketId } : {}),
-      ...(language !== undefined ? { language } : {}),
-    };
-  }
-
-  function withCommerceScope<T extends object>(params: T) {
-    const defaults = commerceScope();
-    const scoped = params as { market_id?: unknown; language?: unknown };
+    const scoped = params as { market_id?: unknown };
     return {
       ...params,
       sales_channel_id: salesChannelId,
-      ...(defaults.market_id !== undefined && scoped.market_id === undefined
-        ? { market_id: defaults.market_id }
-        : {}),
-      ...(defaults.language !== undefined && scoped.language === undefined
-        ? { language: defaults.language }
-        : {}),
-    };
-  }
-
-  function commerceContext<T extends object, Result>(params: T): Result {
-    return {
-      ...withCommerceScope(params),
+      ...(marketId !== undefined && scoped.market_id === undefined ? { market_id: marketId } : {}),
       space_id: spaceId,
     } as Result;
   }
@@ -706,7 +690,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
           );
         },
       },
-      broadcast: client.broadcast,
+      messageBroadcast: client.messageBroadcast,
       space: {
         country: {
           find: (options?: RequestOptions) => client.space.country.find(options),
@@ -771,30 +755,37 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
             return client.content.collection.findRecords(queryParams, options);
           },
         },
-        record: {
-          find: (params: ClientRecordFindParams, options?: RequestOptions): Promise<PaginatedResponse<ContentRecord>> =>
-            withCursorReset(params, (next) => client.content.record.find({ space_id: spaceId, ...next }, options)),
-          get: (params: WithoutSpace<GetRecordParams>, options?: RequestOptions) =>
-            client.content.record.get({ space_id: spaceId, ...params }, options),
-          getByKey: (params: WithoutSpace<GetRecordByKeyParams>, options?: RequestOptions) =>
-            client.content.record.getByKey({ space_id: spaceId, ...params }, options),
-          create: (params: WithoutSpace<CreateRecordParams>, options?: RequestOptions) =>
-            client.content.record.create({ space_id: spaceId, ...params }, options),
-          fileLink: (params: WithoutSpace<RecordFileLinkParams>, options?: RequestOptions) =>
-            client.content.record.fileLink({ space_id: spaceId, ...params }, options),
+        collectionRecord: {
+          find: (params: ClientCollectionRecordFindParams, options?: RequestOptions): Promise<PaginatedResponse<CollectionRecord>> =>
+            withCursorReset(params, (next) => client.content.collectionRecord.find({ space_id: spaceId, ...next }, options)),
+          findLinked: (
+            params: WithoutSpace<FindLinkedCollectionRecordsParams>,
+            options?: RequestOptions,
+          ): Promise<LinkedCollectionRecords[]> =>
+            client.content.collectionRecord.findLinked({ space_id: spaceId, ...params }, options),
+          get: (params: WithoutSpace<GetCollectionRecordParams>, options?: RequestOptions) =>
+            client.content.collectionRecord.get({ space_id: spaceId, ...params }, options),
+          getByKey: (params: WithoutSpace<GetCollectionRecordByKeyParams>, options?: RequestOptions) =>
+            client.content.collectionRecord.getByKey({ space_id: spaceId, ...params }, options),
+          create: (params: WithoutSpace<CreateCollectionRecordParams>, options?: RequestOptions) =>
+            client.content.collectionRecord.create({ space_id: spaceId, ...params }, options),
+          update: (params: WithoutSpace<UpdateCollectionRecordParams>, options?: RequestOptions) =>
+            client.content.collectionRecord.update({ space_id: spaceId, ...params }, options),
+          fileLink: (params: WithoutSpace<CollectionRecordFileLinkParams>, options?: RequestOptions) =>
+            client.content.collectionRecord.fileLink({ space_id: spaceId, ...params }, options),
         },
-        load: <P extends LoadContentParams>(params: P, options?: RequestOptions): Promise<LoadedContentFor<P>> =>
-          client.content.load({ ...params, space_id: spaceId, locale: options?.locale ?? locale.get() }, options) as Promise<
-            LoadedContentFor<P>
-          >,
+        load: (params: LoadContentParams, options?: RequestOptions): Promise<LoadedContent> =>
+          client.content.load({ ...params, space_id: spaceId, locale: options?.locale ?? locale.get() }, options),
         loadRecords: (
           params: WithoutSpace<LoadSpaceContentRecordsParams>,
           options?: RequestOptions,
-        ): Promise<PaginatedResponse<LoadedContent<ContentRecord>>> =>
+        ): Promise<PaginatedResponse<LoadedContent>> =>
           client.content.loadRecords(
             { ...params, space_id: spaceId, locale: options?.locale ?? locale.get() } as LoadSpaceContentRecordsParams,
             options,
           ),
+        loadLinked: (params: LoadLinkedContentParams, options?: RequestOptions): Promise<LinkedContent> =>
+          client.content.loadLinked({ ...params, space_id: spaceId, locale: options?.locale ?? locale.get() }, options),
         resolveFields: (fields: CollectionRecordField[], options?: RequestOptions): Promise<ResolvedContentFields> =>
           client.content.resolveFields(
             { space_id: spaceId, fields, locale: options?.locale ?? locale.get() },
@@ -967,7 +958,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
           getPayment: (params: Omit<ClientOrderPaymentParams, "space_id">, options?: RequestOptions) =>
             client.commerce.order.getPayment({ space_id: spaceId, ...params }, options),
           getInvoice: (params: Omit<ClientOrderInvoiceParams, "space_id">, options?: RequestOptions) =>
-            client.commerce.order.invoice.get({ space_id: spaceId, ...params }, options),
+            client.commerce.orderInvoice.get({ space_id: spaceId, ...params }, options),
           resumePayment: (params: Omit<ClientResumeOrderPaymentParams, "space_id">, options?: RequestOptions) =>
             client.commerce.order.resumePayment({ space_id: spaceId, ...params }, options),
           downloadAsset: (params: Omit<ClientDownloadOrderAssetParams, "space_id">, options?: RequestOptions) =>
@@ -1181,51 +1172,51 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
           client.pageViews.send({ space_id: spaceId, sales_channel_id: salesChannelId, ...params }),
       },
       support: {
-        conversation: {
-          start: (params: Omit<StartConversationParams, "space_id">, options?: RequestOptions) =>
-            client.support.conversation.start({ space_id: spaceId, ...params }, options),
+        inboxConversation: {
+          start: (params: Omit<StartInboxConversationParams, "space_id">, options?: RequestOptions) =>
+            client.support.inboxConversation.start({ space_id: spaceId, ...params }, options),
           find: (
-            params: Omit<ClientFindConversationsParams, "space_id">,
+            params: Omit<ClientFindInboxConversationsParams, "space_id">,
             options?: RequestOptions,
-          ): Promise<PaginatedResponse<ClientConversation>> => {
-            const conversationApi = client.support.conversation as typeof client.support.conversation &
-              ClientSupportConversationSurface;
+          ): Promise<PaginatedResponse<ClientInboxConversation>> => {
+            const conversationApi = client.support.inboxConversation as typeof client.support.inboxConversation &
+              ClientInboxConversationSurface;
             return withCursorReset(params, (next) => conversationApi.findClient({ space_id: spaceId, ...next }, options));
           },
-          get: (params: Omit<ClientGetConversationParams, "space_id">, options?: RequestOptions): Promise<ClientConversation> =>
-            client.support.conversation.get({ space_id: spaceId, ...params }, options),
+          get: (params: Omit<ClientGetInboxConversationParams, "space_id">, options?: RequestOptions): Promise<ClientInboxConversation> =>
+            client.support.inboxConversation.get({ space_id: spaceId, ...params }, options),
           findMessages: (
-            params: Omit<ClientFindConversationMessagesParams, "space_id">,
+            params: Omit<ClientFindInboxConversationMessagesParams, "space_id">,
             options?: RequestOptions,
-          ): Promise<PaginatedResponse<ClientConversationMessage>> =>
-            client.support.conversation.findClientMessages({ space_id: spaceId, ...params }, options),
-          getMessage: (params: Omit<ClientGetConversationMessageParams, "space_id">, options?: RequestOptions) =>
-            client.support.conversation.getMessage({ space_id: spaceId, ...params }, options),
+          ): Promise<PaginatedResponse<ClientInboxConversationMessage>> =>
+            client.support.inboxConversation.findClientMessages({ space_id: spaceId, ...params }, options),
+          getMessage: (params: Omit<ClientGetInboxConversationMessageParams, "space_id">, options?: RequestOptions) =>
+            client.support.inboxConversation.getMessage({ space_id: spaceId, ...params }, options),
           getMessageMediaLink: (
-            params: Omit<ClientGetConversationMediaLinkParams, "space_id">,
+            params: Omit<ClientGetInboxConversationMediaLinkParams, "space_id">,
             options?: RequestOptions,
-          ) => client.support.conversation.getMessageMediaLink({ space_id: spaceId, ...params }, options),
+          ) => client.support.inboxConversation.getMessageMediaLink({ space_id: spaceId, ...params }, options),
           markRead: (
-            params: Omit<MarkClientConversationReadParams, "space_id">,
+            params: Omit<MarkClientInboxConversationReadParams, "space_id">,
             options?: RequestOptions,
-          ): Promise<ClientConversation> =>
-            client.support.conversation.markRead(
+          ): Promise<ClientInboxConversation> =>
+            client.support.inboxConversation.markRead(
               { space_id: spaceId, id: params.conversation_id, sequence: params.sequence },
               options,
             ),
           confirmProposal: (params: Omit<ClientAgentProposalParams, "space_id">, options?: RequestOptions) =>
-            client.support.conversation.confirmProposal({ space_id: spaceId, ...params }, options),
+            client.support.inboxConversation.confirmProposal({ space_id: spaceId, ...params }, options),
           declineProposal: (params: Omit<ClientAgentProposalParams, "space_id">, options?: RequestOptions) =>
-            client.support.conversation.declineProposal({ space_id: spaceId, ...params }, options),
-          sendMessage: (params: Omit<SendConversationMessageParams, "space_id">, options?: RequestOptions) =>
-            client.support.conversation.sendMessage({ space_id: spaceId, ...params }, options),
-          streamMessage: (params: Omit<StreamConversationMessageParams, "space_id">, options?: RequestOptions) =>
-            client.support.conversation.streamMessage({ space_id: spaceId, ...params }, options),
+            client.support.inboxConversation.declineProposal({ space_id: spaceId, ...params }, options),
+          sendMessage: (params: Omit<SendInboxConversationMessageParams, "space_id">, options?: RequestOptions) =>
+            client.support.inboxConversation.sendMessage({ space_id: spaceId, ...params }, options),
+          streamMessage: (params: Omit<StreamInboxConversationMessageParams, "space_id">, options?: RequestOptions) =>
+            client.support.inboxConversation.streamMessage({ space_id: spaceId, ...params }, options),
           redeemInvite: (
-            params: Omit<RedeemConversationInviteParams, "space_id">,
+            params: Omit<RedeemInboxConversationInviteParams, "space_id">,
             options?: RequestOptions,
-          ): Promise<RedeemConversationInviteReply> =>
-            client.support.conversation.redeemInvite({ space_id: spaceId, ...params }, options),
+          ): Promise<RedeemInboxConversationInviteReply> =>
+            client.support.inboxConversation.redeemInvite({ space_id: spaceId, ...params }, options),
         },
         call: {
           startWebrtc: (params: Omit<StartWebRtcCallParams, "space_id">, options?: RequestOptions): Promise<WebRtcCall> =>

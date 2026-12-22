@@ -15,12 +15,11 @@ import type {
   DeleteBookingOfferingParams,
   DeleteBookingResourceParams,
   DeleteBookingServiceParams,
-  FindFieldTargetBookingServicesParams,
   FindParentBookingResourcesParams,
-  FindRecordBookingResourcesParams,
   FindResourceBookingOfferingsParams,
   FindServiceBookingOfferingsParams,
   GetAvailabilityParams,
+  GetBookingOfferingByKeyParams,
   GetBookingOfferingParams,
   GetBookingResourceByKeyParams,
   GetBookingResourceParams,
@@ -43,13 +42,6 @@ export const createBookingServiceApi = (apiConfig: ApiConfig) => ({
       spacePath(space_id, "booking-services/query"),
       body,
       options,
-    );
-  },
-
-  findByFieldTarget(params: FindFieldTargetBookingServicesParams, options?: RequestOptions): Promise<PaginatedResponse<BookingService>> {
-    return apiConfig.httpClient.get<PaginatedResponse<BookingService>>(
-      spacePath(params.space_id, `booking-services/by-field-target/${segment(requireId(params.field_target_id, "field target"))}`),
-      { ...options, params: { limit: params.limit, cursor: params.cursor } },
     );
   },
 
@@ -77,14 +69,12 @@ export const createBookingServiceApi = (apiConfig: ApiConfig) => ({
 
   create(params: CreateBookingServiceParams, options?: RequestOptions): Promise<BookingService> {
     requireId(params.id, "booking service");
-    const { space_id } = params;
-    const body = { id: params.id, key: params.key, slugs: params.slugs, fields: params.fields, records: params.records, status: params.status, length: params.length, slot_interval: params.slot_interval, booking_window: params.booking_window, self_changes: params.self_changes, conditions: params.conditions, collection_id: params.collection_id, tax_category_id: params.tax_category_id, document_item: params.document_item };
+    const { space_id, ...body } = params;
     return apiConfig.httpClient.post<BookingService>(spacePath(space_id, "booking-services"), body, options);
   },
 
   update(params: UpdateBookingServiceParams, options?: RequestOptions): Promise<BookingService> {
-    const { space_id, id } = params;
-    const body = { key: params.key, slugs: params.slugs, fields: params.fields, records: params.records, status: params.status, length: params.length, slot_interval: params.slot_interval, booking_window: params.booking_window, self_changes: params.self_changes, conditions: params.conditions, collection_id: params.collection_id, tax_category_id: params.tax_category_id, document_item: params.document_item, expected_updated_at: params.expected_updated_at };
+    const { space_id, id, ...body } = params;
     return apiConfig.httpClient.put<BookingService>(spaceRecordPath(space_id, "booking-services", id), body, options);
   },
 
@@ -107,13 +97,6 @@ export const createBookingResourceApi = (apiConfig: ApiConfig) => ({
     );
   },
 
-  findByRecord(params: FindRecordBookingResourcesParams, options?: RequestOptions): Promise<PaginatedResponse<BookingResource>> {
-    return apiConfig.httpClient.get<PaginatedResponse<BookingResource>>(
-      spacePath(params.space_id, `booking-resources/by-record/${segment(requireId(params.record_id, "record"))}`),
-      { ...options, params: { parent_key: params.parent_key, limit: params.limit, cursor: params.cursor } },
-    );
-  },
-
   get(params: GetBookingResourceParams, options?: RequestOptions): Promise<BookingResource> {
     return apiConfig.httpClient.get<BookingResource>(
       spaceRecordPath(params.space_id, "booking-resources", params.id),
@@ -130,14 +113,12 @@ export const createBookingResourceApi = (apiConfig: ApiConfig) => ({
 
   create(params: CreateBookingResourceParams, options?: RequestOptions): Promise<BookingResource> {
     requireId(params.id, "booking resource");
-    const { space_id } = params;
-    const body = { id: params.id, type: params.type, hours: params.hours, key: params.key, slugs: params.slugs, status: params.status, fields: params.fields, records: params.records, timezone: params.timezone, capacity: params.capacity, hard_capacity: params.hard_capacity, daily_limits: params.daily_limits };
+    const { space_id, ...body } = params;
     return apiConfig.httpClient.post<BookingResource>(spacePath(space_id, "booking-resources"), body, options);
   },
 
   update(params: UpdateBookingResourceParams, options?: RequestOptions): Promise<BookingResource> {
-    const { space_id, id } = params;
-    const body = { key: params.key, slugs: params.slugs, status: params.status, fields: params.fields, records: params.records, timezone: params.timezone, capacity: params.capacity, hard_capacity: params.hard_capacity, hours: params.hours, daily_limits: params.daily_limits, time_off: params.time_off, expected_updated_at: params.expected_updated_at };
+    const { space_id, id, ...body } = params;
     return apiConfig.httpClient.put<BookingResource>(spaceRecordPath(space_id, "booking-resources", id), body, options);
   },
 
@@ -156,9 +137,10 @@ export const createBookingResourceApi = (apiConfig: ApiConfig) => ({
   },
 
   updateLocationHours(params: UpdateBookingResourceLocationHoursParams, options?: RequestOptions): Promise<BookingResource> {
+    const { space_id, id, ...body } = params;
     return apiConfig.httpClient.put<BookingResource>(
-      `${spaceRecordPath(params.space_id, "booking-resources", params.id)}/location-hours`,
-      { expected_updated_at: params.expected_updated_at, hours: params.hours, daily_limits: params.daily_limits },
+      `${spaceRecordPath(space_id, "booking-resources", id)}/location-hours`,
+      body,
       options,
     );
   },
@@ -196,35 +178,22 @@ export const createBookingOfferingApi = (apiConfig: ApiConfig) => ({
     );
   },
 
+  getByKey(params: GetBookingOfferingByKeyParams, options?: RequestOptions): Promise<BookingOffering> {
+    return apiConfig.httpClient.get<BookingOffering>(
+      spacePath(params.space_id, `booking-offerings/by-key/${segment(params.key)}`),
+      options,
+    );
+  },
+
   create(params: CreateBookingOfferingParams, options?: RequestOptions): Promise<BookingOffering> {
     requireId(params.id, "booking offering");
-    const { space_id } = params;
-    const body = {
-      id: params.id,
-      booking_service_id: params.booking_service_id,
-      resources: params.resources,
-      times: params.times,
-      locations: params.locations,
-      hours: params.hours,
-      resource_demand: params.resource_demand,
-      supplements: params.supplements ?? [],
-      status: params.status,
-    };
+    for (const rule of params.rules) requireId(rule.id, "booking offering rule");
+    const { space_id, ...body } = params;
     return apiConfig.httpClient.post<BookingOffering>(spacePath(space_id, "booking-offerings"), body, options);
   },
 
   update(params: UpdateBookingOfferingParams, options?: RequestOptions): Promise<BookingOffering> {
-    const { space_id, id } = params;
-    const body = {
-      resources: params.resources,
-      times: params.times,
-      locations: params.locations,
-      hours: params.hours,
-      resource_demand: params.resource_demand,
-      supplements: params.supplements,
-      status: params.status,
-      expected_updated_at: params.expected_updated_at,
-    };
+    const { space_id, id, ...body } = params;
     return apiConfig.httpClient.put<BookingOffering>(spaceRecordPath(space_id, "booking-offerings", id), body, options);
   },
 

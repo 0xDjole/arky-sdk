@@ -17,7 +17,7 @@ Pin the exact version so the Server, Admin, and storefront apps move together.
 | A website or storefront web app | `initialize({ spaceId, salesChannelId }, options)` — reactive store (`catalog_access`, entity `.find`, `store.live`, `content.resolveFields`, cart, checkout, booking calendar, `store.arky`) | `arky-sdk` |
 | Staff consoles, scripts, agents, custom state | `createArky(config)` — unified client (`arky.index`, entity `.find`, `arky.me.find*`, `arky.live`, domain namespaces) | `arky-sdk` |
 | A React app | `createArkyReact<ArkyClient>()` / `createArkyReact<ArkyStore>()` — `.useQuery`, `.useInfiniteQuery`, `.useMutation`, `.options`, `.key`, `.infiniteOptions`, `.infiniteKey`, plus explicit `useLive(spaceId, topics, queryKeys, enabled?)` | `arky-sdk/react` |
-| Standalone helpers | `PIN_MIN_DIGITS`, `PIN_MAX_DIGITS`, `isValidPin`, `mountChallenge`, `preferredCatalogTier`, price formatting, field extraction, image URLs, pagination, payment outcomes, order tokens | `arky-sdk` / `arky-sdk/utils` |
+| Standalone helpers | `PIN_MIN_DIGITS`, `PIN_MAX_DIGITS`, `isValidPin`, `mountChallenge`, `preferredCatalogTier`, price formatting, field extraction, image URLs, pagination, record links (`recordLink`, `recordField`, `RECORD_LINK_TYPES`), payment outcomes, order tokens | `arky-sdk` / `arky-sdk/utils` |
 | Types & errors only | TypeScript types, `ArkyError`, `ArkyApiError`, `ArkyNetworkError` | `arky-sdk/types` |
 
 ## Unified Index & Entity `.find` Model
@@ -25,13 +25,13 @@ Pin the exact version so the Server, Admin, and storefront apps move together.
 Every indexed search across spaces uses entity-owned flat `.find` methods on `createArky` and `initialize`:
 
 - **`arky.index.{create, find, get, delete, available}`**: manage named search indexes under `/v1/spaces/{space_id}/indexes` and discover ready indexes for a screen via `GET /v1/spaces/{space_id}/indexes/available?target=<IndexTarget>&collection_id=<Id?>`.
-- **Entity `.find({ space_id, index, ...filters })`**: query any entity index via `POST /v1/spaces/{space_id}/<entity>/query` with flat `{ index, ...filters }` (`arky.commerce.catalog.find`, `arky.commerce.order.find`, `arky.content.record.find`, etc.).
-- **`arky.me.{findBookings, findRecords, findMemberships, findSpaces}`**: query caller-scoped indexes via `POST /v1/identities/me/{bookings,records,memberships,spaces}/query`.
+- **Entity `.find({ space_id, index, ...filters })`**: query any entity index via `POST /v1/spaces/{space_id}/<entity>/query` with flat `{ index, ...filters }` (`arky.commerce.catalog.find`, `arky.commerce.order.find`, `arky.content.collectionRecord.find`, etc.).
+- **`arky.me.{findBookings, findMemberships, findSpaces}`**: query caller-scoped indexes via `POST /v1/identities/me/{bookings,memberships,spaces}/query`.
 - **`store.<entity>.find({ index, ...filters })`**: storefront reads omit `space_id` and automatically retry once from `cursor: null` on a `409` stale-cursor conflict (`isIndexCursorConflict`).
 
 ### Defining and Querying a Catalog Index
 
-`catalog_item_search` indexes bind `sales_channel_id`, `market_id`, `tier`, and optional `language` directly on the index definition at creation time. Runtime `commerce.catalog.find` calls pass flat query and filter fields directly (`query`, `mode`, `types`, `records`, `filters`, `choice_filters`, `price`, `price_basis`, `buy_only`, `include_price`, `company_id`, `company_location_id`, `sort`, `direction`, `limit`, `cursor`) — never `sales_channel_id`, `market_id`, `tier`, `language`, or a `context` wrapper.
+A `catalog_item_search` index binds `sales_channel_id`, `market_id`, `tier` and `language` when it is created. Its `links` say which records describe the items: the collection, its field that names the item (`link_field_id`), the fields to search and filter by (`field_ids`) and the fields that lead to a parent record (`parent_field_ids`). `fields` names the text values that free text search covers, as `<collection_id>.<link_field_id>.<field_id>`; an empty list covers all of them. Runtime `commerce.catalog.find` calls pass flat query and filter fields directly (`query`, `mode`, `types`, `records`, `choices`, `price`, `price_basis`, `buy_only`, `include_price`, `company_id`, `company_location_id`, `sort`, `direction`, `limit`, `cursor`) — never `sales_channel_id`, `market_id`, `tier`, `language`, or a `context` wrapper.
 
 ```typescript
 import { createArky } from "arky-sdk";
@@ -42,15 +42,17 @@ await arky.index.create({
   space_id: spaceId,
   id: indexId,
   key: "storefront-eu",
-  definition: {
+  type: {
     type: "catalog_item_search",
     sales_channel_id: salesChannelId,
     market_id: marketId,
     tier: "default",
-    language: "en",
-    fields: ["name", "description"],
-    collection_ids: [categoryCollectionId],
-    parent_field_ids: [],
+    language: { type: "language", language: "en" },
+    fields: [],
+    links: [
+      { collection_id: textsCollectionId, link_field_id: productFieldId, field_ids: [nameFieldId], parent_field_ids: [] },
+    ],
+    embedding: { type: "none" },
   },
 });
 
@@ -101,8 +103,7 @@ console.log(setup.key, store.market.get()?.seller, store.currency.get(), preferr
 ## 2. Catalog, Products & Bookings
 
 ```typescript
-import { findField, formatMinor, getFieldTextValue, getImageUrl } from "arky-sdk";
-import type { ClientProduct, Media } from "arky-sdk";
+import { formatPrice, getImageUrl } from "arky-sdk";
 
 const page = await store.commerce.catalog.find({
   index: "storefront-eu",
@@ -112,47 +113,53 @@ const page = await store.commerce.catalog.find({
 });
 
 const productIds = page.items.flatMap((item) => (item.item.type === "product" ? [item.item.product_id] : []));
-const { items: products } = await store.commerce.product.findByIds({ ids: productIds });
-const productById = new Map<string, ClientProduct>(products.map((product) => [product.id, product]));
-const imageIds = [
-  ...new Set(
-    products.flatMap((product) => {
-      const image = findField(product, "image");
-      return image?.type.type === "media" ? [image.type.media_id] : [];
-    }),
-  ),
-];
-const images = await Promise.all(imageIds.map((id) => store.media.get({ id })));
-const imageById = new Map<string, Media>(images.map((image) => [image.id, image]));
-
-const product = await store.commerce.product.get({ slug: "classic" });
-const variant = await store.commerce.productVariant.get({
-  product_id: product.id,
-  id: "0195f7c2-6a4b-7d8e-9f01-23456789abcd",
-  include_price: true,
+const texts = await store.content.loadLinked({
+  collection_id: textsCollectionId,
+  link_field_id: productFieldId,
+  target_ids: productIds,
 });
+const cards = productIds.map((id) => ({
+  id,
+  name: texts[id]?.[0]?.text("name"),
+  image: getImageUrl(texts[id]?.[0]?.media("image"), "medium"),
+}));
+
+const { items: addresses } = await store.content.collectionRecord.find({
+  collection_id: addressesCollectionId,
+  index: "product-addresses",
+  values: ["en", "blue-linen"],
+});
+const address = addresses[0]?.fields.find((field) => field.type.type === "product")?.type;
+if (address?.type === "product") {
+  const variants = await store.commerce.productVariant.find({ product_id: address.product_id, include_price: true });
+  console.log(cards, variants.items.map((variant) => (variant.price ? formatPrice(variant.price, "en") : null)));
+}
 ```
 
+- **A product, service, plan, offering, market or location has no texts of its own.** Its names, pictures, labels and web addresses are records that link to it. `content.loadLinked` reads the records of a whole page of items in one call and answers them by item id; `content.collectionRecord.findLinked` answers the plain records.
+- **A web address** is a record with the item, a language and a slug. A unique `record_lookup` index over the language and the slug finds it, and stops two items from taking the same address.
 - Canonical per-entity storefront reads under `/v1/spaces/{space_id}/catalog-items/...`: `store.commerce.product.{get, getByKey, findByIds}`, `store.commerce.productVariant.{find, findByIds, getById, get}`, `store.commerce.bookingService.{find, findByIds, get, getByKey, getAvailability}`, `store.commerce.bookingOffering.{find, get, findByIds}`, `store.commerce.bookingResource.{find, get, findByIds}`.
 - Priced access offering ladders: `store.commerce.accessOffering.{find, get, getByKey}` (hitting `/v1/spaces/{space_id}/access-offerings/catalog`).
 
 ## 3. Cart, Checkout & Bookings
 
-- **Cart store**: `store.commerce.cart({ buyer, tier })` gives reactive atoms (`cart`, `product_items`, `booking_items`, `subscription_items`, `quote_result`, `confirmation`, `status`, `item_count`) and actions (`ensure`, `addProduct`, `addBooking`, `addSubscription`, `setProductQuantity`, `removeItem`, `shipTo`, `selectShippingMethod`, `setBillingAddress`, `setBuyer`, `setPlaceOfSale`, `setPromotionCodes`, `quote`, `precheck`, `review`, `issueChallenge`, `proveCode`, `checkout`, `retainCheckout`, `pendingCheckout`, `recoverCheckout`).
+- **Cart store**: `store.commerce.cart({ buyer, tier })` gives reactive atoms (`cart`, `product_lines`, `booking_lines`, `subscription_lines`, `forms`, `quote_result`, `confirmation`, `status`, `item_count`) and actions (`ensure`, `addLine`, `setProductQuantity`, `setLineRecords`, `removeLine`, `shipTo`, `selectShippingMethod`, `setBillingAddress`, `setBuyer`, `setPlaceOfSale`, `setPromotionCodes`, `quote`, `precheck`, `review`, `issueChallenge`, `proveCode`, `checkout`, `retainCheckout`, `pendingCheckout`, `recoverCheckout`).
+- **Forms**: a store's Access rules say which forms a buyer fills in. After `quote()` the atom `forms` lists them for each line with `answered`. Create the answer as a record of that collection and hand its id to `setLineRecords({ cart_line_id, record_ids })`. A `required_once` form counts as answered as soon as the person has a record in its collection.
 - **Headless checkout**: `store.commerce.checkoutFlow({ buyer, tier })` coordinates steps (`cart`, `details`, `shipping`, `payment`, `paying`, `placed`), multi-channel checkout confirmation (`precheck`, `reviewConfirmation`, `continueConfirmation`, `issueChallenge`, `proveCode`), B2B `on_account` placement, presentation digest changes (`CheckoutFlowError` with `code === "presentation_changed"`), `mountCheckoutAction`, `resumePayment`, `refreshPayment`, and `openOrder`.
-- **Booking calendar**: `store.commerce.bookingCalendar({ buyer, tier })` loads service availability, builds month days and slots, and adds selected slots directly to the cart.
+- **Booking calendar**: `store.commerce.bookingCalendar({ buyer, tier })` loads service availability, builds month days and slots, and adds selected slots directly to the cart. `select({ booking_service_id, location_id, selection })` and `setSelection({ guests, booking_offering_id, picks })` set the party and the picked extra services; a slot carries the complete `picks`, the price of every extra service and the whole visit in `from` and `to`.
 
 ## 4. Collections, Records & Access
 
-- **Records & collections**: `arky.content.collection.{get, getByKey, findRecords, create, update, delete, getCleanup}` and `arky.content.record.{get, getByKey, create, import, update, delete, print, fileLink, share}`. `arky.content.load`, `arky.content.loadRecords`, and `store.content.resolveFields` resolve fields and referenced media (`arky.media.get`).
-- **Role-gated DTOs**: `Order`, `Payment`, and `ContentRecord` carry optional operator fields (`Order.delivery_step`, `Order.access`, `Payment.void`, `Payment.access`, `ContentRecord.validation_errors`, `ContentRecord.access`) populated when the caller holds operator permissions.
-- **Access & grants**: `arky.access.{get, getByKey, create, update, delete}`, `arky.parentAccess`, `arky.accessGrant`, `arky.defaultAccessGrant`, `arky.space.identityAccess.getOwn({ space_id })` (returning `AccessEntry.{key, fields}`). Named index reads are granted via `AccessRule` `{ type: "read_indexes", keys: [...] }` on dedicated non-`"admin"` access definitions.
+- **Records & collections**: `arky.content.collection.{get, getByKey, findRecords, create, update, delete, getCleanup}` and `arky.content.collectionRecord.{find, findLinked, get, getByKey, create, import, update, delete, print, fileLink}`. `arky.content.load`, `arky.content.loadRecords`, `arky.content.loadLinked` and `arky.content.resolveFields` read the referenced media with them. Only a record has `fields`. An update is a change: a field you leave out stays, `clear_field_ids` removes stored fields.
+- **Links**: a field can name one of 25 kinds of things. `recordField("plan", recordLink("access_plan", planId))` writes one, `recordLinkTarget(link)` reads its id.
+- **Role-gated DTOs**: `Order`, `Payment`, and `CollectionRecord` carry optional operator fields (`Order.delivery_step`, `Order.access`, `Payment.void`, `Payment.access`, `CollectionRecord.validation_errors`, `CollectionRecord.access`) populated when the caller holds operator permissions.
+- **Access & grants**: `arky.access.{get, getByKey, create, update, delete}`, `arky.parentAccess`, `arky.accessGrant`, `arky.defaultAccessGrant`, `arky.space.identityAccess.getOwn({ space_id })` (returning `AccessEntry.{key, rules}`). A rule is `{ id, type }`: the `id` is yours to make and stays the same when you edit the rule, `type` is one of 62 cases. Named index reads are granted via `{ id, type: { type: "read_indexes", keys: [...] } }` on dedicated non-`"admin"` access definitions.
 
 ## 5. Auth, Challenges, `me` & Server/Operator Usage
 
 - **Auth & PINs**: `arky.auth.{openAnonymous, ensureSession, requestCode, verify, enterPin, refresh, getSession, enterSessionPin, changePin, push, channel, visitorToken, logout}` alongside `PIN_MIN_DIGITS` (`4`), `PIN_MAX_DIGITS` (`64`), and `isValidPin(pin)`.
 - **Bot challenges**: `mountChallenge(container, challenge, { apiUrl? })`, `isChallengeRefusal(error)`, `challengeSiteKey(challenge)`, `ChallengeUnavailableError`, and `sendWithChallenge` auto-switch production Cloudflare Turnstile vs the space simulator.
-- **Account (`arky.me`)**: `arky.me.{findBookings, findRecords, findMemberships, findSpaces, bookingResource, cartConfirmations, getMe, updateProfile, delete, getSpaces, getFile, export, setAlertPhone, sessions, tokens, unsubscribe, resubscribe}`.
+- **Account (`arky.me`)**: `arky.me.{findBookings, findMemberships, findSpaces, bookingResource, cartConfirmations, getMe, updateProfile, delete, getSpaces, getFile, export, setAlertPhone, sessions, tokens, unsubscribe, resubscribe}`.
 - **API tokens**: `createArky({ apiUrl, apiToken })` runs without browser storage or session callbacks for CLI scripts, agents, and backend workers.
 
 ## 6. React (`arky-sdk/react`)

@@ -21,30 +21,15 @@ const address = {
   phone: null,
   email: null,
 };
-const detailBlocks = [{ id: "a8c0e2f4-6b7d-4f9a-8c1e-3a5c7e9b1d2f", key: "registration_number", type: "text", value: "4200000000000" }];
-const standardCheckout = { payment: { type: "standard_checkout", billing_address: null }, allowed_payment_option_ids: [], purchase_order_number_required: false };
-const monthly = {
-  type: "every",
-  agreed: {
-    cadence: { interval: "month", interval_count: 1 },
-    on_exhaustion: { type: "pause" },
-    unpaid_order: { type: "retain_debt" },
-  },
-  timing: {
-    retry_offsets: [86_400_000],
-    recovery_window: 604_800_000,
-    reminder: { type: "none" },
-  },
-};
-const yearly = { type: "at_least", length: { interval: "year", interval_count: 1 }, then: { type: "renew" } };
+const standardCheckout = { payment: { type: "standard_checkout", billing_address: { type: "none" } }, allowed_payment_option_ids: [], purchase_order_number_required: false };
 const definitions = [
   {
     path: ["companies"],
     route: "companies",
     index: "companies",
     response: { tax: { type: "standard", registrations: [] }, purchasing: standardCheckout },
-    create: { key: "buyer", legal_name: "Buyer", contact: { email: "members@example.test", language: "bs" }, billing_address: null, fields: detailBlocks, status: { type: "active" } },
-    update: { legal_name: "Buyer 2", contact: null, billing_address: address, fields: [], status: { type: "archived" } },
+    create: { key: "buyer", legal_name: "Buyer", contact: { email: "members@example.test", language: "bs" }, billing_address: null, status: { type: "active" } },
+    update: { legal_name: "Buyer 2", contact: null, billing_address: address, status: { type: "archived" } },
     query: { query: "Buyer registration", status: "archived", sort_field: "updated_at", sort_direction: "asc" },
     deletion: "record",
   },
@@ -65,8 +50,8 @@ const definitions = [
       tax: { type: "standard", registrations: [] },
       purchasing: standardCheckout,
     },
-    create: { company_id: selectedSpaceId, fields: detailBlocks, key: "buyer", legal_name: "Depot", shipping_address: null, billing_address: null, status: { type: "active" } },
-    update: { legal_name: "Depot 2", fields: [], shipping_address: address, billing_address: null, status: { type: "archived" } },
+    create: { company_id: selectedSpaceId, key: "buyer", legal_name: "Depot", shipping_address: null, billing_address: null, status: { type: "active" } },
+    update: { legal_name: "Depot 2", contact: null, shipping_address: address, billing_address: null, status: { type: "archived" } },
     query: { company_id: selectedSpaceId },
     deletion: "deleted",
   },
@@ -74,15 +59,15 @@ const definitions = [
     path: ["commerce", "accessOffering"],
     route: "access-offerings",
     index: "access-offerings",
-    create: { key: "wholesale", fields: [], ownership: "exclusive", conditions: [], status: { type: "active" } },
-    update: { key: "wholesale", fields: detailBlocks, ownership: "multiple", conditions: [], status: { type: "archived" } },
+    create: { key: "wholesale", ownership: "exclusive", conditions: [], status: { type: "active" } },
+    update: { key: "wholesale", ownership: "multiple", conditions: [], status: { type: "archived" } },
     query: {},
     deletion: "deleted",
   },
   {
     path: ["commerce", "price"],
     route: "prices",
-    create: { tier: "wholesale", market_id: otherId, target: { type: "access_plan", offering_id: otherId, plan_id: selectedSpaceId, fee_tax: { type: "none" } }, amount: 1500, compare_at: { type: "none" }, changes: [], schedule: { type: "always" }, status: { type: "active" }, position: 0 },
+    create: { tier: "wholesale", market_id: otherId, target: { type: "access_plan", offering_id: otherId, plan_id: selectedSpaceId }, amount: 1500, compare_at: { type: "none" }, changes: [], schedule: { type: "always" }, status: { type: "active" }, position: 0 },
     update: { amount: 1800, compare_at: { type: "none" }, changes: [], schedule: { type: "always" }, status: { type: "archived" }, position: 1 },
     query: { tier: "wholesale", market_id: otherId },
     deletion: "deleted",
@@ -106,16 +91,16 @@ const response = (body, status = 200) => new Response(JSON.stringify(body), { st
 test("a company membership names the company's access_definitions for an invited contact and survives exact reads", async (context) => {
   const access_ids = [otherId, id];
   const invite = { type: "email", email: "buyer@example.test", language: "bs" };
-  const record = { id, space_id: spaceId, company_id: selectedSpaceId, access_ids, status: { type: "invited_email", email: invite.email, language: invite.language }, created_at: now, updated_at: now };
+  const record = { id, space_id: spaceId, company_id: selectedSpaceId, access_ids, locations: { type: "all" }, status: { type: "invited_email", email: invite.email, language: invite.language }, created_at: now, updated_at: now };
   const calls = [];
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ path: new URL(url).pathname, body: init.body ? JSON.parse(init.body) : null });
     return response(record);
   });
   const api = createAdminClient().companies.identityAccess;
-  assert.deepEqual(await api.create({ space_id: spaceId, id, company_id: selectedSpaceId, invite, access_ids }), record);
-  assert.deepEqual(calls[0].body, { id, company_id: selectedSpaceId, invite, access_ids });
-  for (const removed of ["grants", "scope", "locations", "email", "language", "identity_id"]) assert.equal(removed in calls[0].body, false, removed);
+  assert.deepEqual(await api.create({ space_id: spaceId, id, company_id: selectedSpaceId, invite, access_ids, locations: { type: "all" } }), record);
+  assert.deepEqual(calls[0].body, { id, company_id: selectedSpaceId, invite, access_ids, locations: { type: "all" } });
+  for (const removed of ["grants", "scope", "email", "language", "identity_id"]) assert.equal(removed in calls[0].body, false, removed);
   assert.equal(calls[0].path, `/v1/spaces/${spaceId}/company-identity-access`);
   assert.deepEqual(await api.get({ space_id: spaceId, id }), record);
   assert.equal(calls[1].path, `/v1/spaces/${spaceId}/company-identity-access/${id}`);
@@ -228,7 +213,7 @@ for (const definition of definitions) {
 
 test("a company or one of its locations is assigned to a subscription under the app's subscription id", async (context) => {
   const calls = [];
-  const member = (subject) => ({ id, space_id: spaceId, offering_id: otherId, access_id: ids.access, subject, status: { type: "active" }, created_at: now, updated_at: now });
+  const member = (subject) => ({ id, space_id: spaceId, offering_id: otherId, access_id: ids.access, subject, target: { type: "self_subject" }, status: { type: "active" }, created_at: now, updated_at: now });
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     const call = { method: init.method, path: new URL(url).pathname, query: new URL(url).search, body: init.body ? JSON.parse(init.body) : null };
     calls.push(call);
@@ -238,22 +223,22 @@ test("a company or one of its locations is assigned to a subscription under the 
   const api = arky.commerce.subscription;
   const company = { type: "company", company_id: selectedSpaceId };
   const location = { type: "company_location", company_location_id: selectedSpaceId };
-  assert.deepEqual((await api.assign({ space_id: spaceId, id, offering_id: otherId, access_id: ids.access, subject: company, target: { type: "self_subject" }, access_end: { type: "never" }, timezone: "UTC" })).subject, company);
-  await api.assign({ space_id: spaceId, id, offering_id: otherId, access_id: ids.access, subject: location, target: { type: "self_subject" }, access_end: { type: "until", at: now }, timezone: "UTC" });
+  assert.deepEqual((await api.assign({ space_id: spaceId, id, offering_id: otherId, plan_id: ids.plan, access_id: ids.access, subject: company, target: { type: "self_subject" }, access_end: { type: "never" } })).subject, company);
+  await api.assign({ space_id: spaceId, id, offering_id: otherId, plan_id: ids.plan, access_id: ids.access, subject: location, target: { type: "self_subject" }, access_end: { type: "at", at: now } });
   await api.find({ space_id: spaceId, index: "subscriptions", company_id: selectedSpaceId, offering_id: otherId, limit: 10 });
   assert.deepEqual(calls, [
-    { method: "POST", path: `/v1/spaces/${spaceId}/subscriptions/assign`, query: "", body: { id, offering_id: otherId, access_id: ids.access, subject: company, target: { type: "self_subject" }, access_end: { type: "never" }, timezone: "UTC" } },
-    { method: "POST", path: `/v1/spaces/${spaceId}/subscriptions/assign`, query: "", body: { id, offering_id: otherId, access_id: ids.access, subject: location, target: { type: "self_subject" }, access_end: { type: "until", at: now }, timezone: "UTC" } },
+    { method: "POST", path: `/v1/spaces/${spaceId}/subscriptions/assign`, query: "", body: { id, offering_id: otherId, plan_id: ids.plan, access_id: ids.access, subject: company, target: { type: "self_subject" }, access_end: { type: "never" } } },
+    { method: "POST", path: `/v1/spaces/${spaceId}/subscriptions/assign`, query: "", body: { id, offering_id: otherId, plan_id: ids.plan, access_id: ids.access, subject: location, target: { type: "self_subject" }, access_end: { type: "at", at: now } } },
     { method: "POST", path: `/v1/spaces/${spaceId}/subscriptions/query`, query: "", body: { index: "subscriptions", company_id: selectedSpaceId, offering_id: otherId, limit: 10 } },
   ]);
   for (const removed of ["add", "remove", "join", "execute", "findCommands", "update", "delete"]) assert.equal(removed in api, false, removed);
-  await assert.rejects(async () => api.assign({ space_id: spaceId, id: "member-1", offering_id: otherId, access_id: ids.access, subject: company, target: { type: "self_subject" }, access_end: { type: "never" }, timezone: "UTC" }), TypeError);
+  await assert.rejects(async () => api.assign({ space_id: spaceId, id: "member-1", offering_id: otherId, plan_id: ids.plan, access_id: ids.access, subject: company, target: { type: "self_subject" }, access_end: { type: "never" } }), TypeError);
   assert.equal(calls.length, 3);
 });
 
 test("Market management sends explicit creation, a tax mode fixed at creation, payment option order and versioned deletion", async (context) => {
   const calls = [];
-  const record = { id, space_id: spaceId, key: "bih", currency: "bam", tax_mode: "inclusive", payment_option_ids: [], seller: marketSeller(), fields: [], countries: ["BA"], created_at: now, updated_at: now };
+  const record = { id, space_id: spaceId, key: "bih", currency: "bam", tax_mode: "inclusive", payment_option_ids: [], seller: marketSeller(), countries: ["BA"], created_at: now, updated_at: now };
   const updated = { ...record, payment_option_ids: [otherId], updated_at: now + 1 };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     const call = { target: new URL(url), method: init.method ?? "GET", headers: new Headers(init.headers), body: init.body ? JSON.parse(init.body) : null, signal: init.signal };
@@ -266,7 +251,7 @@ test("Market management sends explicit creation, a tax mode fixed at creation, p
   });
   const client = createAdminClient();
   const api = client.space.market;
-  const create = { id, key: "bih", currency: "bam", tax_mode: "inclusive", seller: marketSeller(), fields: [], countries: ["BA"] };
+  const create = { id, key: "bih", currency: "bam", tax_mode: "inclusive", seller: marketSeller(), countries: ["BA"] };
   assert.deepEqual(await api.create({ space_id: spaceId, ...create }), record);
   assert.equal(calls.at(-1).method, "POST");
   assert.deepEqual(calls.at(-1).body, create);
@@ -377,7 +362,7 @@ test("a company manager changes the company, its locations and its members throu
   const invite = { type: "email", email: "buyer@example.test", language: "bs" };
   const access_ids = [id];
   const companyUpdate = { expected_updated_at: now, legal_name: "Buyer 2", contact: null, billing_address: address };
-  const locationCreate = { id: otherId, company_id: selectedSpaceId, key: "buyer", legal_name: "Depot", contact: { email: "depot@example.test", language: "bs" }, shipping_address: address, billing_address: null, status: { type: "active" }, fields: [] };
+  const locationCreate = { id: otherId, company_id: selectedSpaceId, key: "buyer", legal_name: "Depot", contact: { email: "depot@example.test", language: "bs" }, shipping_address: address, billing_address: null, status: { type: "active" } };
   const locationUpdate = { expected_updated_at: now + 1, legal_name: "Depot 2", contact: null, shipping_address: null, billing_address: address, status: { type: "archived" } };
   const membershipCreate = { id, company_id: selectedSpaceId, invite, access_ids, locations: { type: "all" } };
   const membershipUpdate = { expected_updated_at: now + 3, access_ids, locations: { type: "ids", company_location_ids: [otherId] }, status: { type: "disabled" } };
@@ -403,9 +388,7 @@ test("a company manager changes the company, its locations and its members throu
     ["POST", `${clientBase}/company-identity-access/membership%2Fone/resend-invite`, {}, { expected_updated_at: now + 5 }],
     ["GET", `${clientBase}/companies/${selectedSpaceId}/assignable-access`, { limit: "10" }, null],
   ]);
-  for (const removed of ["fields", "status"]) assert.equal(removed in calls[0].body, false, removed);
-  assert.equal("fields" in calls[2].body, false);
-  assert.deepEqual(calls[1].body.fields, []);
+  assert.equal("status" in calls[0].body, false);
   for (const call of calls) {
     assert.equal(call.headers.get("authorization"), `Bearer ${visitorToken}`);
     assert.equal(call.headers.get("x-arky-space-id"), null);
@@ -425,7 +408,7 @@ test("a client company location or membership is created only under the app's ca
   const shop = storefrontCompanies();
   const space_id = storefrontIdentity.spaceId;
   for (const invented of [undefined, "depot-1", otherId.toUpperCase()]) {
-    await assert.rejects(async () => shop.location.create({ space_id, id: invented, company_id: selectedSpaceId, key: "buyer", legal_name: "Depot", shipping_address: null, billing_address: null, status: { type: "active" }, fields: [] }), {
+    await assert.rejects(async () => shop.location.create({ space_id, id: invented, company_id: selectedSpaceId, key: "buyer", legal_name: "Depot", shipping_address: null, billing_address: null, status: { type: "active" } }), {
       name: "TypeError",
       message: "The company location id must be a canonical UUID v4 picked by the app",
     });
@@ -459,15 +442,15 @@ test("the store's companies binds spaceId for getAccess, findAccess, update, loc
   assert.deepEqual(Object.keys(shop.identityAccess).sort(), ["create", "delete", "find", "get", "resendInvite", "update"]);
   assert.equal("access" in shop, false);
   const companyUpdate = { expected_updated_at: now, legal_name: "Buyer 2", contact: null, billing_address: address };
-  const locationCreate = { id: otherId, company_id: selectedSpaceId, key: "buyer", legal_name: "Depot", contact: { email: "depot@example.test", language: "bs" }, shipping_address: address, billing_address: null, status: { type: "active" }, fields: [] };
+  const locationCreate = { id: otherId, company_id: selectedSpaceId, key: "buyer", legal_name: "Depot", contact: { email: "depot@example.test", language: "bs" }, shipping_address: address, billing_address: null, status: { type: "active" } };
   const locationUpdate = { expected_updated_at: now + 1, legal_name: "Depot 2", contact: null, shipping_address: null, billing_address: address, status: { type: "archived" } };
   const membershipCreate = { id, company_id: selectedSpaceId, invite: { type: "email", email: "buyer@example.test", language: "bs" }, access_ids: [otherId], locations: { type: "all" } };
   const membershipUpdate = { expected_updated_at: now + 3, access_ids: [otherId], locations: { type: "ids", company_location_ids: [otherId] }, status: { type: "disabled" } };
   await shop.getAccess({ id: selectedSpaceId });
-  await shop.update({ id: selectedSpaceId, ...companyUpdate, fields: detailBlocks, status: { type: "active" } });
+  await shop.update({ id: selectedSpaceId, ...companyUpdate, key: "renamed", status: { type: "active" } });
   await shop.location.get({ id: otherId });
   await shop.location.create(locationCreate);
-  await shop.location.update({ id: otherId, ...locationUpdate, fields: detailBlocks });
+  await shop.location.update({ id: otherId, ...locationUpdate, key: "renamed" });
   assert.deepEqual(await shop.location.delete({ id: otherId, expected_updated_at: now + 2 }), { deleted: true });
   await shop.identityAccess.get({ id });
   await shop.identityAccess.create(membershipCreate);

@@ -11,6 +11,7 @@ const storageKey = `arky_identity_session:v10:${encodeURIComponent(apiUrl)}:${id
 const expired = () => errorResponse(401, "GENERAL.UNAUTHENTICATED", "Expired");
 const options = (sessionStorage = signedInStorage()) => ({ ...fixedIdFactories, apiUrl, sessionStorage, sessionContext: { space_id: ids.space } });
 const setupTarget = { space_id: ids.space };
+const setup = (key) => ({ key, payment_options: [], sign_in: [] });
 const changed = { code: "session_changed" };
 
 test("per-request headers never choose a bearer or a represented identity, including on Admin", async (context) => {
@@ -84,18 +85,18 @@ test("a refresh cannot replace the actor even with the expected session id", asy
 test("a store drops cached and pending setup when the represented identity changes", async (context) => {
   let release;
   const waiting = new Promise((resolve) => { release = resolve; });
-  const calls = recordFetch(context, (_, n) => n === 1 ? waiting : { name: "setup " + n });
+  const calls = recordFetch(context, (_, n) => n === 1 ? waiting : setup("setup-" + n));
   const store = initialize(storefrontIdentity, options());
   const pending = assert.rejects(store.space.load(), changed);
   store.arky.setActAs(ids.member);
   assert.ok(calls[0].signal.aborted);
-  assert.deepEqual(await store.space.load(), { name: "setup 2" });
-  release({ name: "old setup" });
+  assert.deepEqual(await store.space.load(), setup("setup-2"));
+  release(setup("old-setup"));
   await pending;
-  assert.deepEqual(store.setup.get(), { name: "setup 2" });
+  assert.deepEqual(store.setup.get(), setup("setup-2"));
   store.setActAs(null);
   assert.equal(store.setup.get(), null);
-  assert.deepEqual(await store.space.load(), { name: "setup 3" });
+  assert.deepEqual(await store.space.load(), setup("setup-3"));
   assert.deepEqual(calls.map(({ headers }) => headers.get("x-arky-act-as")), [null, ids.member, null]);
 });
 
@@ -117,7 +118,7 @@ test("support streaming rejects a cross-account retry and discards forged delega
     storage.setItem(storageKey, storedSignedIn(ids.otherUser, ids.otherSession));
     return expired();
   });
-  await assert.rejects(client.support.conversation.streamMessage(
+  await assert.rejects(client.support.inboxConversation.streamMessage(
     { space_id: ids.space, conversation_id: ids.cart, id: ids.picked, text: "hi" },
     { headers: { "x-arky-act-as": ids.otherUser, authorization: "Bearer forged" } },
   ), changed);
@@ -148,16 +149,16 @@ test("signing in as B while A's setup is pending gives B a separate request and 
       return { type: "signed_in", token };
     }
     if (call.path === "/v1/identities/me") return signedInUser(ids.otherUser);
-    return call.headers.get("authorization") === "Bearer account-B" ? { name: "B" } : pending;
+    return call.headers.get("authorization") === "Bearer account-B" ? setup("b") : pending;
   });
   const first = assert.rejects(client.space.setup(setupTarget), changed);
   const channel = { type: "email", email: "user@example.test", language: "en" };
   await client.auth.requestCode({ ...setupTarget, channel });
   await client.auth.verify({ ...setupTarget, code: "111111" });
   assert.equal(client.session.identity_id, ids.otherUser);
-  assert.deepEqual(await client.space.setup(setupTarget), { name: "B" });
-  finish({ name: "A" });
+  assert.deepEqual(await client.space.setup(setupTarget), setup("b"));
+  finish(setup("a"));
   await first;
-  assert.deepEqual(await client.space.setup(setupTarget), { name: "B" });
+  assert.deepEqual(await client.space.setup(setupTarget), setup("b"));
   assert.equal(calls.filter((call) => call.path.endsWith("/setup")).length, 2);
 });

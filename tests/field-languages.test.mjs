@@ -13,7 +13,7 @@ test("collections keep each field's languages and network space references", asy
     { id: "3173f32a-61a0-44c8-8d7b-e17bfa11e097", key: "description", label: { en: "Description" },
       type: { type: "localized_markdown", languages: ["de"], required: false } },
     { id: "c968971d-c5dd-470e-afd0-8d524b090a98", key: "store", label: { en: "Store" },
-      type: { type: "space", required: true } },
+      type: { type: "space", required: true, unique: false, on_delete: "refuse" } },
   ];
   const canonical = structuredClone(schema);
   canonical[0].type.languages = ["en", "bs-BA", "sr-Latn"];

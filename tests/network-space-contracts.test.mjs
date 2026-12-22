@@ -125,8 +125,8 @@ test("default access grants, a domain's subdomains, its Resend login's standard 
   assert.equal(calls.length, 7);
 });
 
-test("a Network space's Turnstile login a access still asks for is refused as PROVIDER.IN_USE when disabled or deleted", async (context) => {
-  const refusal = () => errorResponse(409, "PROVIDER.IN_USE", "A access asks for this provider's challenge; give those access_definitions another challenge provider or Instant first");
+test("a Network space's Turnstile login that an access still asks for is refused as PROVIDER.IN_USE when disabled or deleted", async (context) => {
+  const refusal = () => errorResponse(409, "PROVIDER.IN_USE", "An access asks for this provider's challenge; give it another challenge provider or Instant first");
   const calls = recordFetch(context, refusal);
   const provider = admin().space.provider;
   const space_id = ids.network;
@@ -187,7 +187,7 @@ test("the space list filters by type and status, and the test spaces of a page's
 });
 
 test("a Network space's Standard spaces query through standardSpaces.find with opaque cursor and optional month", async (context) => {
-  const usage = { month: "2026-11", agent_seconds: 0, web_searches: 0, model_input_tokens: 0, model_output_tokens: 0, transcriptions: 0, call_seconds: 0, sms: 0, viber_messages: 0, whatsapp_messages: 0, emails: 0 };
+  const usage = { month: "2026-11", agent_seconds: 0, ai_spend_nanodollars: 0, model_input_tokens: 0, model_cached_input_tokens: 0, model_output_tokens: 0, embedding_tokens: 0, transcriptions: 0, call_seconds: 0, sms: 0, viber_messages: 0, whatsapp_messages: 0, emails: 0 };
   const space = { ...storeSpace(), owner_email: "owner@clinic.example.test", city: "Sarajevo", counts: { members: 5, users: 120 }, usage, plan_grant: null };
   const calls = recordFetch(context, (_call, count) => count === 1 ? { items: [space], cursor: "next:+/=" } : { items: [], cursor: null });
   const arky = admin();
@@ -207,11 +207,11 @@ test("a Network space's Standard spaces query through standardSpaces.find with o
 });
 
 test("a Network space sorts its Standard spaces by one usage number of a named month, most first, and each carries that month's usage", async (context) => {
-  const usage = { month: "2026-11", agent_seconds: 5_400, web_searches: 0, model_input_tokens: 120_000, model_output_tokens: 9_000, transcriptions: 14, call_seconds: 7_200, sms: 40, viber_messages: 22, whatsapp_messages: 9, emails: 300 };
+  const usage = { month: "2026-11", agent_seconds: 5_400, ai_spend_nanodollars: 2_400_000_000, model_input_tokens: 120_000, model_cached_input_tokens: 40_000, model_output_tokens: 9_000, embedding_tokens: 1_500, transcriptions: 14, call_seconds: 7_200, sms: 40, viber_messages: 22, whatsapp_messages: 9, emails: 300 };
   const space = { ...storeSpace(), owner_email: "owner@clinic.example.test", city: "Sarajevo", counts: { members: 5, users: 120 }, usage, plan_grant: null };
   const calls = recordFetch(context, () => ({ items: [space], cursor: null }));
   const arky = admin();
-  const fields = ["agent_seconds", "web_searches", "model_input_tokens", "model_output_tokens", "transcriptions", "call_seconds", "sms", "viber_messages", "whatsapp_messages", "emails"];
+  const fields = ["agent_seconds", "ai_spend_nanodollars", "model_input_tokens", "model_cached_input_tokens", "model_output_tokens", "embedding_tokens", "transcriptions", "call_seconds", "sms", "viber_messages", "whatsapp_messages", "emails"];
   for (const sort_field of fields) {
     assert.deepEqual((await arky.space.standardSpaces.find({ space_id: ids.network, index: "staff", sort_field, month: "2026-11" })).items[0].usage, usage);
   }
@@ -234,9 +234,11 @@ test("a Network space reads its Standard spaces' usage of a named month by login
     emails_by_login: byLogin(250, 40),
     call_seconds_by_login: byLogin(3_600, 0),
     agent_seconds_by_login: byLogin(600, 120),
-    web_searches_by_login: byLogin(0, 0),
+    ai_spend_nanodollars_by_login: byLogin(1_200_000, 0),
     model_input_tokens_by_login: byLogin(9_000, 0),
+    model_cached_input_tokens_by_login: byLogin(3_000, 0),
     model_output_tokens_by_login: byLogin(700, 0),
+    embedding_tokens_by_login: byLogin(120, 0),
     transcriptions_by_login: byLogin(3, 1),
     day: "2026-11-30",
     phone_messages_day: 7,
@@ -256,10 +258,11 @@ test("a Network space's Standard spaces hold no all-stores team API", () => {
 
 test("a space's suspension and its lifting send only the reason and the version they read", async (context) => {
   const suspended = { type: "suspended", reason: "Unpaid since March", at: 1_900_000_000_000 };
-  const calls = recordFetch(context, (call) => ({ id: ids.space, status: call.path.endsWith("/suspend") ? suspended : { type: "active" } }));
+  const withStatus = (status) => storeSpace({ type: { type: "standard", network_space_id: ids.network, identity_id: ids.member, status, domains: [] } });
+  const calls = recordFetch(context, (call) => withStatus(call.path.endsWith("/suspend") ? suspended : { type: "active" }));
   const space = admin().space;
-  assert.deepEqual(await space.suspend({ space_id: ids.space, expected_updated_at: 3, reason: "Unpaid since March" }), { id: ids.space, status: suspended });
-  assert.deepEqual(await space.resume({ space_id: ids.space, expected_updated_at: 4 }), { id: ids.space, status: { type: "active" } });
+  assert.deepEqual((await space.suspend({ space_id: ids.space, expected_updated_at: 3, reason: "Unpaid since March" })).type.status, suspended);
+  assert.deepEqual((await space.resume({ space_id: ids.space, expected_updated_at: 4 })).type.status, { type: "active" });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `/v1/spaces/${ids.space}/suspend`, {}, { expected_updated_at: 3, reason: "Unpaid since March" }],
     ["POST", `/v1/spaces/${ids.space}/resume`, {}, { expected_updated_at: 4 }],
@@ -275,7 +278,7 @@ test("a Standard space's read names its Network space and itself and answers the
     owner_email: "owner@clinic.example.test",
     city: "Sarajevo",
     counts: { members: 5, users: 120 },
-    usage: { month: "2026-11", agent_seconds: 0, web_searches: 0, model_input_tokens: 0, model_output_tokens: 0, transcriptions: 0, call_seconds: 0, sms: 3, viber_messages: 1, whatsapp_messages: 0, emails: 9 },
+    usage: { month: "2026-11", agent_seconds: 0, ai_spend_nanodollars: 0, model_input_tokens: 0, model_cached_input_tokens: 0, model_output_tokens: 0, embedding_tokens: 0, transcriptions: 0, call_seconds: 0, sms: 3, viber_messages: 1, whatsapp_messages: 0, emails: 9 },
     plan_grant: { grant_id: ids.accessGrant, access_id: ids.plan, end: { type: "never" }, features: { team_seats: { type: "max", count: 10 } } },
   };
   const calls = recordFetch(context, () => store);
@@ -323,7 +326,7 @@ test("default audiences and access conditions travel on their own resources", as
   const { access, defaultAccessGrant } = admin();
   const space_id = ids.network;
   const id = ids.picked;
-  const definition = { space_id, id: ids.plan, key: "patient", fields: [], rules: [{ type: "identity_recovery" }] };
+  const definition = { space_id, id: ids.plan, key: "patient", rules: [{ id: "1d3f5b7a-8e40-4c62-9f1b-3a5c7e9d2b84", type: { type: "identity_recovery" } }] };
   const conditions = [{ type: "phone" }, { type: "pin" }];
   const parties = [{ type: "identity_network" }, { type: "identity_private" }];
   const grant = { space_id, id, access_ids: [ids.plan] };
@@ -333,10 +336,10 @@ test("default audiences and access conditions travel on their own resources", as
   await defaultAccessGrant.update({ ...grant, expected_updated_at: 2 });
   await defaultAccessGrant.update({ space_id, id, expected_updated_at: 3, parties: [{ type: "company" }] });
   const root = `/v1/spaces/${space_id}`;
-  const { rules, fields, key } = definition;
+  const { rules, key } = definition;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `${root}/access`, { id: ids.plan, key, fields, rules, conditions }],
-    ["PUT", `${root}/access/${ids.plan}`, { expected_updated_at: 1, key, fields, rules, conditions: [] }],
+    ["POST", `${root}/access`, { id: ids.plan, key, rules, conditions }],
+    ["PUT", `${root}/access/${ids.plan}`, { expected_updated_at: 1, key, rules, conditions: [] }],
     ["POST", `${root}/default-access-grants`, { id, parties, access_ids: [ids.plan] }],
     ["PATCH", `${root}/default-access-grants/${id}`, { expected_updated_at: 2, access_ids: [ids.plan] }],
     ["PATCH", `${root}/default-access-grants/${id}`, { expected_updated_at: 3, parties: [{ type: "company" }] }],
@@ -365,7 +368,7 @@ test("entity-owned query endpoints route to POST /v1/spaces/{space_id}/<entity>/
   await instance.me.findBookings({ space_id: ids.space, index: "my-bookings", limit: 20 });
   await instance.space.standardSpaces.find({ space_id: ids.network, index: "staff", query: "Klinika" });
   await instance.identities.find({ space_id: ids.space, index: "people", query: "ana" });
-  await instance.identities.find({ space_id: ids.space, index: "patients", any_present: ["phone"] });
+  await instance.identities.find({ space_id: ids.space, index: "patients", has_contact: true });
   await instance.commerce.order.findBookingItems({ space_id: ids.space, index: "lines", limit: 10 });
   await net.commerce.catalog.find({ space_id: ids.network, index: "storefront", query: "Sarajevo" });
   await net.commerce.bookingService.find({ space_id: ids.network, index: "storefront-services", query: "Pregled" });
@@ -376,7 +379,7 @@ test("entity-owned query endpoints route to POST /v1/spaces/{space_id}/<entity>/
     ["POST", "/v1/identities/me/bookings/query", { space_id: ids.space, index: "my-bookings", limit: 20 }],
     ["POST", `/v1/spaces/${ids.network}/standard-spaces/query`, { index: "staff", query: "Klinika" }],
     ["POST", `/v1/spaces/${ids.space}/identities/query`, { index: "people", query: "ana" }],
-    ["POST", `/v1/spaces/${ids.space}/identities/query`, { index: "patients", any_present: ["phone"] }],
+    ["POST", `/v1/spaces/${ids.space}/identities/query`, { index: "patients", has_contact: true }],
     ["POST", `/v1/spaces/${ids.space}/orders/booking-items/query`, { index: "lines", limit: 10 }],
     ["POST", `/v1/spaces/${ids.network}/catalog-items/query`, { index: "storefront", query: "Sarajevo" }],
     ["POST", `/v1/spaces/${ids.network}/booking-services/query`, { index: "storefront-services", query: "Pregled" }],

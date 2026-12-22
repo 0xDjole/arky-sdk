@@ -1,6 +1,11 @@
 import type { CollectionRecordField } from "./field";
-import type { Collection, ContentRecord, FindCollectionRecordsParams, Media } from "./content";
-import type { RecordFindParams } from "./lookup";
+import type {
+  CollectionRecord,
+  FindCollectionRecordsParams,
+  FindLinkedCollectionRecordsParams,
+  Media,
+} from "./content";
+import type { CollectionRecordFindParams } from "./lookup";
 
 export interface ContentFields {
   readonly locale: string;
@@ -16,31 +21,29 @@ export interface ResolvedContentFields extends ContentFields {
   readonly media_by_id: Readonly<Record<string, Media>>;
 }
 
-export interface LoadedContent<T extends Collection | ContentRecord> extends ResolvedContentFields {
-  readonly record: T;
+export interface LoadedContent extends ResolvedContentFields {
+  readonly record: CollectionRecord;
 }
 
-export type LoadContentRecordParams =
+export type LoadContentParams =
   | { id: string }
   | { collection_id: string; key: string };
-
-export type LoadContentCollectionParams = { id: string } | { key: string };
-
-export type LoadContentParams =
-  | { collection: LoadContentCollectionParams }
-  | { record: LoadContentRecordParams };
 
 export type LoadSpaceContentParams = LoadContentParams & {
   space_id: string;
   locale?: string;
 };
 
-export type LoadContentRecordsParams = FindCollectionRecordsParams | RecordFindParams;
+export type LoadContentRecordsParams = FindCollectionRecordsParams | CollectionRecordFindParams;
 
 export type LoadSpaceContentRecordsParams = LoadContentRecordsParams & {
   locale?: string;
 };
 
-export type LoadedContentFor<P extends LoadContentParams> = P extends { collection: LoadContentCollectionParams }
-  ? LoadedContent<Collection>
-  : LoadedContent<ContentRecord>;
+export type LoadLinkedContentParams = Omit<FindLinkedCollectionRecordsParams, "space_id">;
+
+export type LoadSpaceLinkedContentParams = FindLinkedCollectionRecordsParams & {
+  locale?: string;
+};
+
+export type LinkedContent = Readonly<Record<string, LoadedContent[]>>;

@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { SortDirection, UnitSpan } from "./common";
+import type { OptionalText, SortDirection, UnitSpan } from "./common";
 import type { Tracking } from "./fulfillment";
 import type { ProductReference } from "./product";
 
@@ -26,18 +26,18 @@ export type DisposeReturnDisposition =
   | { type: "restocked" }
   | { type: "not_restocked"; reason: string };
 
-export interface ReturnItemDecision {
+export interface ReturnDecision {
   quantity: number;
   disposition: ReturnDisposition;
   decided_at: EpochMilliseconds;
 }
 
-export interface ReturnItem {
+export interface ReturnComponent {
   inventory_item_id: string;
-  quantity: number;
+  expected: number;
   received: number;
   missing: number;
-  decisions: ReturnItemDecision[];
+  decisions: ReturnDecision[];
 }
 
 export interface OrderReturnLine {
@@ -45,21 +45,29 @@ export interface OrderReturnLine {
   order_line_id: string;
   unit_spans: UnitSpan[];
   reason: ReturnReason;
-  note: string | null;
-  items: ReturnItem[];
+  note: OptionalText;
+  components: ReturnComponent[];
 }
+
+export type RentalReturnUnitOutcome =
+  | { type: "expected" }
+  | { type: "missing"; marked_at: EpochMilliseconds }
+  | { type: "received"; received_at: EpochMilliseconds }
+  | { type: "restocked"; decided_at: EpochMilliseconds }
+  | { type: "not_restocked"; reason?: string; decided_at: EpochMilliseconds };
 
 export interface RentalReturnLine {
   id: string;
   inventory_unit_id: string;
+  inventory_item_id: string;
   reason: RentalReturnReason;
-  note: string | null;
-  items: ReturnItem[];
+  note: OptionalText;
+  outcome: RentalReturnUnitOutcome;
 }
 
 export type ReturnType =
-  | { type: "order"; order_id: string; lines: OrderReturnLine[] }
-  | { type: "rental"; rental_id: string; lines: RentalReturnLine[] };
+  | { type: "order_return"; order_id: string; lines: OrderReturnLine[] }
+  | { type: "rental_return"; rental_id: string; lines: RentalReturnLine[] };
 
 export type ReturnRequester =
   | { type: "platform" }
@@ -70,16 +78,14 @@ export type ReturnDestination =
   | { type: "undecided" }
   | { type: "decided"; location_id: string };
 
-export type ReturnCancellation =
-  | { type: "identity"; cancelled_at: EpochMilliseconds }
-  | { type: "space"; cancelled_at: EpochMilliseconds };
-
 export type ReturnStatus =
-  | { type: "requested"; destination: ReturnDestination }
+  | { type: "requested" }
+  | { type: "requested_to"; location_id: string }
   | { type: "declined"; declined_at: EpochMilliseconds; reason: string }
   | { type: "open"; location_id: string }
-  | { type: "closed"; closed_at: EpochMilliseconds; location_id: string }
-  | { type: "cancelled"; cancellation: ReturnCancellation };
+  | { type: "closed"; location_id: string; closed_at: EpochMilliseconds }
+  | { type: "cancelled_by_identity"; cancelled_at: EpochMilliseconds }
+  | { type: "cancelled_by_space"; cancelled_at: EpochMilliseconds };
 
 export interface Return {
   id: string;
@@ -105,7 +111,7 @@ export interface ReturnListItem extends Return {
   order_number: string | null;
 }
 
-export interface ReturnItemRequest {
+export interface ReturnComponentRequest {
   inventory_item_id: string;
   quantity: number;
 }
@@ -116,7 +122,7 @@ export interface OrderReturnLineRequest {
   unit_spans: UnitSpan[];
   reason: ReturnReason;
   note?: string | null;
-  items: ReturnItemRequest[];
+  components: ReturnComponentRequest[];
 }
 
 export interface RentalReturnLineRequest {
@@ -124,14 +130,13 @@ export interface RentalReturnLineRequest {
   inventory_unit_id: string;
   reason: RentalReturnReason;
   note?: string | null;
-  items: ReturnItemRequest[];
 }
 
 export type ReturnTypeRequest =
-  | { type: "order"; order_id: string; lines: OrderReturnLineRequest[] }
-  | { type: "rental"; rental_id: string; lines: RentalReturnLineRequest[] };
+  | { type: "order_return"; order_id: string; lines: OrderReturnLineRequest[] }
+  | { type: "rental_return"; rental_id: string; lines: RentalReturnLineRequest[] };
 
-export interface OrderReturnItemOption extends ReturnItemRequest {
+export interface OrderReturnComponentOption extends ReturnComponentRequest {
   inventory_item_key: string;
   sku: string | null;
 }
@@ -139,7 +144,7 @@ export interface OrderReturnItemOption extends ReturnItemRequest {
 export interface OrderReturnLineOption {
   order_line_id: string;
   unit_spans: UnitSpan[];
-  items: OrderReturnItemOption[];
+  components: OrderReturnComponentOption[];
 }
 
 export interface OrderReturnOptions {
@@ -215,7 +220,9 @@ export interface ActOnReturnParams extends GetReturnParams {
 export interface ReduceReturnParams extends GetReturnParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
+  fiscal_device_id?: string | null;
   cashier_name?: string | null;
+  cashier_tax_id?: string | null;
 }
 
 export interface FindReturnsParams {

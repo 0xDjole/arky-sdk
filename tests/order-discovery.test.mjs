@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createArky } from "../dist/index.js";
-import { apiUrl, factoryOrderToken, fixedIdFactories, ids, storefrontIdentity, recordFetch, visitorStorage, visitorToken } from "./helpers/arky-fixtures.mjs";
+import { apiUrl, factoryOrderToken, fixedIdFactories, ids, recordFetch, visitorStorage, visitorToken } from "./helpers/arky-fixtures.mjs";
 
 const SPACE_ID = "9d3e7b50-1a26-4f8c-b74e-0c5a2d9f6e13";
 
@@ -59,25 +59,26 @@ test("staff query Orders and order booking lines and read invoices of several Or
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
   const arky = createArky({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const admin = arky.commerce.order;
+  const invoices = arky.commerce.orderInvoice;
   const otherOrder = "4b6d8f0a-2c3e-4f5a-9b7c-1d3e5f7a9b2c";
   const branch = "5c7e9a1b-3d4f-4a6b-8c9d-2e4f6a8b0c3d";
-  await admin.find({ space_id: SPACE_ID, index: "orders", ids: [ids.order, otherOrder] });
+  await admin.find({ space_id: SPACE_ID, index: "orders", statuses: ["confirmed"], product_ids: [ids.product] });
   await admin.findBookingItems({ space_id: SPACE_ID, index: "order_booking_lines", location_id: branch, not_invoiced: true, statuses: ["attended"], limit: 50 });
-  await admin.invoice.find({ space_id: SPACE_ID, order_ids: [ids.order, otherOrder] });
-  await admin.invoice.find({ space_id: SPACE_ID, number: "2026-00042" });
-  await admin.invoice.find({ space_id: SPACE_ID, document_at_from: 1_700_000_000_000, document_at_to: 1_700_086_400_000, limit: 20 });
+  await invoices.find({ space_id: SPACE_ID, order_ids: [ids.order, otherOrder] });
+  await invoices.find({ space_id: SPACE_ID, number: "2026-00042" });
+  await invoices.find({ space_id: SPACE_ID, document_at_from: 1_700_000_000_000, document_at_to: 1_700_086_400_000, limit: 20 });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `/v1/spaces/${SPACE_ID}/orders/query`, {}, { index: "orders", ids: [ids.order, otherOrder] }],
+    ["POST", `/v1/spaces/${SPACE_ID}/orders/query`, {}, { index: "orders", statuses: ["confirmed"], product_ids: [ids.product] }],
     ["POST", `/v1/spaces/${SPACE_ID}/orders/booking-items/query`, {}, { index: "order_booking_lines", location_id: branch, not_invoiced: true, statuses: ["attended"], limit: 50 }],
     ["GET", `/v1/spaces/${SPACE_ID}/order-invoices`, { order_ids: JSON.stringify([ids.order, otherOrder]) }, null],
     ["GET", `/v1/spaces/${SPACE_ID}/order-invoices`, { number: "2026-00042" }, null],
     ["GET", `/v1/spaces/${SPACE_ID}/order-invoices`, { document_at_from: "1700000000000", document_at_to: "1700086400000", limit: "20" }, null],
   ]);
-  assert.equal("findBookingLines" in admin, false);
+  for (const removed of ["findBookingLines", "invoice"]) assert.equal(removed in admin, false, removed);
 });
 
 test("staff read a booking line's reminder outcomes and the products an Order's lines name, and a buyer reads the same products under the Order token", async (context) => {
-  const products = [{ type: "found", id: ids.product, key: "milkpal", blocks: [] }, { type: "gone", id: ids.variant }];
+  const products = [{ type: "found", id: ids.product, key: "milkpal" }, { type: "gone", id: ids.variant }];
   const calls = recordFetch(context, (call) => call.path.endsWith("/reminders") ? [{ message_rule_id: ids.line, result: null, sent_at: null }] : products);
   const admin = createArky({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce.order;
   await admin.findBookingReminders({ space_id: SPACE_ID, order_id: ids.order, order_booking_item_id: ids.line });

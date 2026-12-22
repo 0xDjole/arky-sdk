@@ -55,7 +55,6 @@ export function catalogContextQuery(params: CatalogContext) {
     sales_channel_id: requireId(params.sales_channel_id, "sales channel"),
     ...(params.market_id !== undefined ? { market_id: requireId(params.market_id, "market") } : {}),
     ...(params.tier !== undefined ? { tier: params.tier } : {}),
-    ...(params.language !== undefined ? { language: params.language } : {}),
     ...(params.company_id !== undefined ? { company_id: params.company_id } : {}),
     ...(params.company_location_id !== undefined ? { company_location_id: params.company_location_id } : {}),
   };
@@ -157,9 +156,7 @@ export function createCatalogApi(httpClient: HttpClient) {
     },
 
     getProduct(params: GetClientProductParams, options?: RequestOptions): Promise<ClientProduct> {
-      const identifier = "id" in params ? params.id : params.slug;
-      if (!identifier) throw new TypeError("A product read needs its id or its slug; a key is read with getProductByKey");
-      return httpClient.get<ClientProduct>(spaceRecordPath(params.space_id, "catalog-items/products", identifier), {
+      return httpClient.get<ClientProduct>(spaceRecordPath(params.space_id, "catalog-items/products", params.id), {
         ...options,
         params: catalogContextQuery(params),
       });
@@ -224,12 +221,8 @@ export function createCatalogApi(httpClient: HttpClient) {
     },
 
     getBookingService(params: GetClientBookingServiceParams, options?: RequestOptions): Promise<ClientBookingService> {
-      const identifier = "id" in params ? params.id : params.slug;
-      if (!identifier) {
-        throw new TypeError("A booking service read needs its id or its slug; a key is read with getBookingServiceByKey");
-      }
       return httpClient.get<ClientBookingService>(
-        spaceRecordPath(params.space_id, "catalog-items/booking-services", identifier),
+        spaceRecordPath(params.space_id, "catalog-items/booking-services", params.id),
         { ...options, params: catalogContextQuery(params) },
       );
     },

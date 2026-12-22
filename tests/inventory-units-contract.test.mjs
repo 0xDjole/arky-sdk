@@ -32,22 +32,23 @@ test("individual stock query keeps the exact tag case, combined filters and the 
   assert.equal("update" in api, false);
 });
 
-test("a unit is received under an app-picked id with the level it was counted on, then allocated and unassigned by version", async (context) => {
+test("a unit is received under an app-picked id with the level it was counted on, then allocated to one position and unassigned by version", async (context) => {
   const calls = recordFetch(context, () => ({ id: unitId, status: { type: "available", location_id: "location" } }));
   const api = units();
-  const receipt = { space_id: SPACE_ID, id: unitId, inventory_item_id: "item", location_id: "location", asset_tag: "Camera/A42", manufacturer_serial: null, expected_level_id: "level" };
+  const receipt = { space_id: SPACE_ID, id: unitId, inventory_item_id: "item", location_id: "location", asset_tag: "Camera/A42", manufacturer_serial: { type: "none" }, expected_level_id: "level" };
+  const position = { fulfillment_id: "work", fulfillment_line_id: "line", unit_index: 3 };
   await api.receive(receipt);
   await api.get({ space_id: SPACE_ID, id: unitId });
-  await api.allocate({ space_id: SPACE_ID, id: unitId, fulfillment_job_id: "work", fulfillment_job_line_id: "line", fulfillment_unit_index: 3, expected_updated_at: 1_700_000_000_001 });
+  await api.allocate({ space_id: SPACE_ID, id: unitId, position, expected_updated_at: 1_700_000_000_001 });
   await api.unassign({ space_id: SPACE_ID, id: unitId, expected_updated_at: 1_700_000_000_002 });
   const { space_id: _space, ...receiptBody } = receipt;
   assert.deepEqual(calls.map(({ path, method, body }) => [path, method, body]), [
     [`/v1/spaces/${SPACE_ID}/inventory-units`, "POST", receiptBody],
     [`/v1/spaces/${SPACE_ID}/inventory-units/${unitId}`, "GET", null],
-    [`/v1/spaces/${SPACE_ID}/inventory-units/${unitId}/allocate`, "POST", { fulfillment_job_id: "work", fulfillment_job_line_id: "line", fulfillment_unit_index: 3, expected_updated_at: 1_700_000_000_001 }],
+    [`/v1/spaces/${SPACE_ID}/inventory-units/${unitId}/allocate`, "POST", { position, expected_updated_at: 1_700_000_000_001 }],
     [`/v1/spaces/${SPACE_ID}/inventory-units/${unitId}/unassign`, "POST", { expected_updated_at: 1_700_000_000_002 }],
   ]);
-  assert.deepEqual(calls[0].body, { id: unitId, inventory_item_id: "item", location_id: "location", asset_tag: "Camera/A42", manufacturer_serial: null, expected_level_id: "level" });
+  assert.deepEqual(calls[0].body, { id: unitId, inventory_item_id: "item", location_id: "location", asset_tag: "Camera/A42", manufacturer_serial: { type: "none" }, expected_level_id: "level" });
   await assert.rejects(async () => api.receive({ ...receipt, id: "Camera/A42" }), {
     name: "TypeError",
     message: "The inventory unit id must be a canonical UUID v4 picked by the app",
@@ -96,28 +97,28 @@ test("a physical unit is set aside and made available by exact action identity a
   assert.equal("execution" in api, false);
 });
 
-test("a written-off unit names where it was lost with its ids flat, and staff find all three losses with status written_off", async (context) => {
-  const actor = { type: "session", identity_id: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f", session_id: "5e2b8d47-1c93-4a06-8f2d-7b4e0a9c3d61" };
-  const lost = { actor, reason: "Not found at count", written_off_at: 1_700_000_000_000 };
+test("a written-off unit names where it was lost, and staff find all three losses with status written_off", async (context) => {
+  const lost = { reason: "Not found at count", written_off_at: 1_700_000_000_000 };
   const statuses = [
     { type: "written_off_at_warehouse", location_id: "location", ...lost },
-    { type: "written_off_on_rental", rental_id: "rental", fulfillment_id: "fulfillment", ...lost },
+    { type: "written_off_on_rental", rental_id: "rental", position: { fulfillment_id: "fulfillment", fulfillment_line_id: "line", unit_index: 0 }, ...lost },
     { type: "written_off_at_return", return_id: "return", location_id: "location", ...lost },
   ];
   const calls = recordFetch(context, () => ({ items: statuses.map((status, index) => ({ id: `unit-${index}`, status })), cursor: null }));
   const page = await arkyClient().commerce.inventoryUnit.find({ space_id: SPACE_ID, index: "inventory_units", status: "written_off" });
   assert.deepEqual(page.items.map(({ status }) => status), statuses);
-  for (const { status } of page.items) assert.equal("source" in status, false);
+  for (const { status } of page.items) for (const removed of ["source", "actor"]) assert.equal(removed in status, false, removed);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [["POST", `/v1/spaces/${SPACE_ID}/inventory-units/query`, { index: "inventory_units", status: "written_off" }]]);
 });
 
 test("a mistyped manufacturer serial is corrected or cleared on the loaded unit version", async (context) => {
-  const calls = recordFetch(context, () => ({ id: unitId, manufacturer_serial: "SN-42" }));
+  const calls = recordFetch(context, (call) => ({ id: unitId, manufacturer_serial: call.body.manufacturer_serial }));
   const api = units();
-  await api.correctSerial({ space_id: SPACE_ID, id: unitId, expected_updated_at: 8, manufacturer_serial: "SN-42" });
-  await api.correctSerial({ space_id: SPACE_ID, id: unitId, expected_updated_at: 9, manufacturer_serial: null });
+  const corrected = await api.correctSerial({ space_id: SPACE_ID, id: unitId, expected_updated_at: 8, manufacturer_serial: { type: "text", text: "SN-42" } });
+  const cleared = await api.correctSerial({ space_id: SPACE_ID, id: unitId, expected_updated_at: 9, manufacturer_serial: { type: "none" } });
+  assert.deepEqual([corrected.manufacturer_serial, cleared.manufacturer_serial], [{ type: "text", text: "SN-42" }, { type: "none" }]);
   assert.deepEqual(calls.map(({ path, method, body }) => [path, method, body]), [
-    [`/v1/spaces/${SPACE_ID}/inventory-units/${unitId}/correct-serial`, "POST", { manufacturer_serial: "SN-42", expected_updated_at: 8 }],
-    [`/v1/spaces/${SPACE_ID}/inventory-units/${unitId}/correct-serial`, "POST", { manufacturer_serial: null, expected_updated_at: 9 }],
+    [`/v1/spaces/${SPACE_ID}/inventory-units/${unitId}/correct-serial`, "POST", { manufacturer_serial: { type: "text", text: "SN-42" }, expected_updated_at: 8 }],
+    [`/v1/spaces/${SPACE_ID}/inventory-units/${unitId}/correct-serial`, "POST", { manufacturer_serial: { type: "none" }, expected_updated_at: 9 }],
   ]);
 });

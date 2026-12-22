@@ -1,11 +1,16 @@
 import {
   createArky,
-  type ContentRecord,
-  type CreateRecordParams,
+  epochMilliseconds,
+  type CollectionRecord,
+  type CreateCollectionRecordParams,
   type FindCollectionRecordPageParams,
-  type GetRecordByKeyParams,
-  type RecordQueryParams,
+  type GetCollectionRecordByKeyParams,
   type CollectionRecordStatus,
+  type FindLinkedCollectionRecordsParams,
+  type LinkedCollectionRecords,
+  type UpdateCollectionRecordParams,
+  recordField,
+  recordLink,
 } from "arky-sdk";
 
 type Assert<T extends true> = T;
@@ -19,7 +24,7 @@ const arky = createArky({
   createId: () => "5c0e7a92-3b14-4d68-9f2a-1e7c4b9d0a36",
   createOrderToken: () => `arky_ot_${"F".repeat(42)}A`,
 });
-const page: Promise<{ items: ContentRecord[]; cursor: string | null }> = arky.content.record.find({
+const page: Promise<{ items: CollectionRecord[]; cursor: string | null }> = arky.content.collectionRecord.find({
   space_id,
   collection_id: "collection",
   index: "records",
@@ -32,35 +37,50 @@ const page: Promise<{ items: ContentRecord[]; cursor: string | null }> = arky.co
   filters: [
     { type: "text", key: "heading", values: ["Exact title"] },
     { type: "identity", key: "patient", identity_ids: ["user"] },
+    { type: "product", key: "product", product_ids: ["product"] },
   ],
 });
-const byKey: Promise<ContentRecord> = arky.content.record.getByKey({ space_id, collection_id: "collection", key: "guide" });
-const onePerson: Promise<{ items: ContentRecord[]; cursor: string | null }> = arky.content.collection.findRecords({
+const byKey: Promise<CollectionRecord> = arky.content.collectionRecord.getByKey({ space_id, collection_id: "collection", key: "guide" });
+const onePerson: Promise<{ items: CollectionRecord[]; cursor: string | null }> = arky.content.collection.findRecords({
   space_id,
   id: "collection",
   identity_id: "user",
   limit: 10,
 });
-const drafts: Promise<{ items: ContentRecord[]; cursor: string | null }> = arky.content.collection.findRecords({
+const drafts: Promise<{ items: CollectionRecord[]; cursor: string | null }> = arky.content.collection.findRecords({
   space_id,
   id: "collection",
   status: "draft",
 });
-const created: Promise<ContentRecord> = arky.content.record.create({
+const created: Promise<CollectionRecord> = arky.content.collectionRecord.create({
   space_id,
   collection_id: "collection",
   key: "contact-message",
-  fields: [],
-} satisfies CreateRecordParams);
-void [page, byKey, onePerson, drafts, created];
+  fields: [recordField("product", recordLink("product", "4d6f8a0c-2e1b-4c3d-9f5e-7a8b0c1d2e3f"))],
+} satisfies CreateCollectionRecordParams);
+const updated: Promise<CollectionRecord> = arky.content.collectionRecord.update({
+  space_id,
+  id: "6b8d0f2a-4c3e-4f5a-8b7d-9c0e1f2a3b4c",
+  expected_updated_at: epochMilliseconds(1),
+  clear_field_ids: ["1e3a5c7d-9f0b-4e2c-a4d6-8b0c2e4f6a7d"],
+} satisfies UpdateCollectionRecordParams);
+const linked: Promise<LinkedCollectionRecords[]> = arky.content.collectionRecord.findLinked({
+  space_id,
+  collection_id: "collection",
+  link_field_id: "product",
+  target_ids: ["4d6f8a0c-2e1b-4c3d-9f5e-7a8b0c1d2e3f"],
+});
+void [page, byKey, onePerson, drafts, created, updated, linked];
 
 type Arky = ReturnType<typeof createArky>;
 
 export type RecordDiscoveryContracts = [
-  Assert<Equal<GetRecordByKeyParams, { space_id: string; collection_id: string; key: string }>>,
+  Assert<Equal<GetCollectionRecordByKeyParams, { space_id: string; collection_id: string; key: string }>>,
   Assert<Equal<keyof FindCollectionRecordPageParams, "space_id" | "id" | "identity_id" | "status" | "limit" | "cursor">>,
   Assert<Equal<FindCollectionRecordPageParams["status"], CollectionRecordStatus["type"] | undefined>>,
   Assert<Equal<{ space_id: string; id: string; identity_id: string; status: "draft" } extends FindCollectionRecordPageParams ? true : false, false>>,
-  Assert<Equal<keyof Arky["content"]["record"], "find" | "get" | "getByKey" | "create" | "import" | "update" | "delete" | "print" | "fileLink">>,
-  Assert<Missing<Arky["content"]["record"], "query">>,
+  Assert<Equal<keyof Arky["content"]["collectionRecord"], "find" | "findLinked" | "get" | "getByKey" | "create" | "import" | "update" | "delete" | "print" | "fileLink">>,
+  Assert<Missing<Arky["content"]["collectionRecord"], "query">>,
+  Assert<Missing<Arky["content"], "record">>,
+  Assert<Equal<FindLinkedCollectionRecordsParams, { space_id: string; collection_id: string; link_field_id: string; target_ids: string[] }>>,
 ];

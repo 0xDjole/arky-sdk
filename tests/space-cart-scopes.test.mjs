@@ -32,7 +32,11 @@ const addressA = { name: "Ana", company: null, street1: "Main 1", street2: null,
 const addressB = { ...addressA, street1: "Side 2" };
 
 function productLine(id, variantId, quantity = 1) {
-  return { type: "product", id, variant_id: variantId, quantity, form_submission_id: null, price: { price_id: ids.price } };
+  return { id, price_id: ids.price, record_ids: [], type: { type: "product", product_id: ids.product, variant_id: variantId, quantity } };
+}
+
+function productInput(variantId, quantity = 1) {
+  return { price_id: ids.price, type: { type: "product", variant_id: variantId, quantity } };
 }
 
 function quoteLine(lineId, productId, variantId, profile) {
@@ -40,11 +44,20 @@ function quoteLine(lineId, productId, variantId, profile) {
     type: "product",
     line_id: lineId,
     product_id: productId,
-    product: { id: productId, key: `product-${productId.slice(0, 4)}`, blocks: [] },
+    product: { id: productId, key: `product-${productId.slice(0, 4)}` },
     variant_id: variantId,
     shipping_profile_id: profile,
     quantity: 1,
-    snapshot: { fulfillment: { type: profile === null ? "digital" : "physical" } },
+    record_ids: [],
+    forms: [],
+    sku: { type: "none" },
+    price: { type: "listed", price_id: ids.price },
+    compare_at: null,
+    fulfillment: profile === null ? { type: "none" } : { type: "physical", inventory_requirements: [], allow_backorder: true },
+    grant_draws: [],
+    allocations: [],
+    awaiting_tax: [],
+    totals: { subtotal: 2500, discount: 0, tax: 0, total: 2500 },
   };
 }
 
@@ -105,16 +118,16 @@ test("ensure keeps its cart id across a lost answer and loads an existing cart f
   assert.equal(calls[0].body.id, calls[1].body.id);
 });
 
-test("addProduct takes its line id from the factory when none is given", async (context) => {
+test("addLine takes its line id from the factory when none is given", async (context) => {
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") return { type: "created", cart: cartRecord(), recovery_token: "token" };
-    return cartRecord({ updated_at: 1_700_000_000_002, lines: [productLine(call.body.product.id, ids.variant)] });
+    return cartRecord({ updated_at: 1_700_000_000_002, lines: [productLine(call.body.line.id, ids.variant)] });
   });
   const arky = store(idSequence(factoryId(5)));
   const cart = arky.commerce.cart({ buyer: user });
   await cart.create({ id: ids.cart });
-  await cart.addProduct({ variant_id: ids.variant, quantity: 1, price: { price_id: ids.price } });
-  assert.equal(calls[1].body.product.id, factoryId(5));
+  await cart.addLine(productInput(ids.variant));
+  assert.deepEqual(calls[1].body.line, { id: factoryId(5), price_id: ids.price, type: { type: "product", variant_id: ids.variant, quantity: 1 } });
   assert.equal(cart.item_count.get(), 1);
 });
 
@@ -123,8 +136,8 @@ test("a cart write whose answer is lost drops the cart view, so ensure reads the
   let lose = true;
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") return { type: "created", cart: server, recovery_token: "token" };
-    if (call.method === "POST" && call.path === `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/product-items`) {
-      server = { ...server, updated_at: server.updated_at + 1, lines: [productLine(call.body.product.id, ids.variant)] };
+    if (call.method === "POST" && call.path === `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/lines`) {
+      server = { ...server, updated_at: server.updated_at + 1, lines: [productLine(call.body.line.id, ids.variant)] };
       if (lose) {
         lose = false;
         throw new TypeError("Lost response");
@@ -143,7 +156,7 @@ test("a cart write whose answer is lost drops the cart view, so ensure reads the
   const scoped = arky.commerce.cart({ buyer: user });
   await scoped.create({ id: ids.cart });
 
-  await assert.rejects(scoped.addProduct({ variant_id: ids.variant, quantity: 1, price: { price_id: ids.price } }), /Lost response/);
+  await assert.rejects(scoped.addLine(productInput(ids.variant)), /Lost response/);
   assert.equal(scoped.cart.get(), null);
   assert.equal(scoped.quote_result.get(), null);
   assert.equal(scoped.status.get().error.code, "network");
@@ -151,18 +164,19 @@ test("a cart write whose answer is lost drops the cart view, so ensure reads the
   const fresh = await scoped.ensure();
   assert.equal(fresh.updated_at, 1_700_000_000_002);
   assert.deepEqual(fresh.lines.map((line) => line.id), [factoryId(1)]);
-  await scoped.setProductQuantity({ line_id: factoryId(1), quantity: 2 });
+  await scoped.setProductQuantity({ cart_line_id: factoryId(1), quantity: 2 });
   assert.equal(scoped.cart.get().updated_at, 1_700_000_000_003);
   assert.equal(scoped.item_count.get(), 2);
 
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [
     ["POST", "/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts"],
-    ["POST", `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/product-items`],
+    ["POST", `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/lines`],
     ["GET", `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`],
     ["PUT", `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`],
   ]);
   assert.equal(calls[1].body.expected_updated_at, 1_700_000_000_001);
   assert.equal(calls[3].body.expected_updated_at, 1_700_000_000_002);
+  assert.deepEqual(calls[3].body.lines, [{ id: factoryId(1), price_id: ids.price, record_ids: [], type: { type: "product", variant_id: ids.variant, quantity: 2 } }]);
 });
 
 test("a write refused for a changed cart drops the view too, while a refused input keeps it", async (context) => {
@@ -193,7 +207,7 @@ test("a write refused for a changed cart drops the view too, while a refused inp
   assert.deepEqual(calls.map((call) => call.method), ["POST", "PUT", "PUT", "GET"]);
 });
 
-test("shipTo groups shipped lines by shipping profile and keeps a group's choice only for the same address", async (context) => {
+test("shipTo makes one delivery for each shipping profile and keeps a delivery's choice only for the same address", async (context) => {
   const lineA = ids.line;
   const lineB = ids.otherLine;
   let current = cartRecord({
@@ -201,7 +215,7 @@ test("shipTo groups shipped lines by shipping profile and keeps a group's choice
     deliveries: [
       {
         id: ids.thirdCart,
-        items: [{ line: { type: "product", line_id: lineA }, quantity: 2 }],
+        allocations: [{ type: "product", cart_line_id: lineA, quantity: 2 }],
         destination: { type: "delivery", address: addressA },
         shipping: { type: "selected", shipping_rate_id: ids.otherPaymentOption },
         timing: { type: "asap" },
@@ -232,14 +246,14 @@ test("shipTo groups shipped lines by shipping profile and keeps a group's choice
   assert.deepEqual(updates[0].deliveries, [
     {
       id: ids.thirdCart,
-      items: [{ line: { type: "product", line_id: lineA }, quantity: 2 }],
+      allocations: [{ type: "product", cart_line_id: lineA, quantity: 2 }],
       destination: { type: "delivery", address: addressA },
       shipping: { type: "selected", shipping_rate_id: ids.otherPaymentOption },
       timing: { type: "asap" },
     },
     {
       id: factoryId(1),
-      items: [{ line: { type: "product", line_id: lineB }, quantity: 1 }],
+      allocations: [{ type: "product", cart_line_id: lineB, quantity: 1 }],
       destination: { type: "delivery", address: addressA },
       shipping: { type: "unselected" },
       timing: { type: "asap" },
@@ -247,7 +261,7 @@ test("shipTo groups shipped lines by shipping profile and keeps a group's choice
   ]);
 
   await cart.shipTo({ destination: { type: "delivery", address: addressB } });
-  assert.deepEqual(updates[1].deliveries.map((group) => [group.id, group.shipping, group.destination.address.street1]), [
+  assert.deepEqual(updates[1].deliveries.map((delivery) => [delivery.id, delivery.shipping, delivery.destination.address.street1]), [
     [ids.thirdCart, { type: "unselected" }, "Side 2"],
     [factoryId(1), { type: "unselected" }, "Side 2"],
   ]);
@@ -275,8 +289,8 @@ test("shipTo leaves a line the quote doesn't ship out of the deliveries and refu
   const cart = store(idSequence(factoryId(1), factoryId(2))).commerce.cart({ buyer: user });
   await cart.create({ id: ids.cart });
   await cart.shipTo({ destination: { type: "delivery", address: addressA } });
-  assert.deepEqual(updates[0].deliveries.map((group) => group.items.map((item) => item.line.line_id)), [[lineA]]);
-  lines = [quoteLine(lineA, ids.product, ids.variant, profileA), { ...quoteLine(lineB, otherProduct, otherVariant, null), snapshot: { fulfillment: { type: "physical" } } }];
+  assert.deepEqual(updates[0].deliveries.map((delivery) => delivery.allocations.map((allocation) => allocation.cart_line_id)), [[lineA]]);
+  lines = [quoteLine(lineA, ids.product, ids.variant, profileA), { ...quoteLine(lineB, otherProduct, otherVariant, profileB), shipping_profile_id: null }];
   await assert.rejects(cart.shipTo({ destination: { type: "delivery", address: addressA } }), (error) => error.code === "not_ready");
   assert.equal(updates.length, 1);
   assert.equal(calls.some((call) => call.path.includes("/variants/")), false);
@@ -333,8 +347,8 @@ test("the market changes while a scoped cart has items, each market keeps its ow
 test("the cart store of a scope is the one its checkout flow and booking calendar use, so every view sees the same cart", async (context) => {
   recordFetch(context, (call) => {
     if (call.path === "/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") return { type: "created", cart: cartRecord({ id: call.body.id }), recovery_token: "token" };
-    if (call.path === `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${factoryId(1)}/product-items`) {
-      return cartRecord({ id: factoryId(1), updated_at: 1_700_000_000_002, lines: [productLine(call.body.product.id, ids.variant)] });
+    if (call.path === `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${factoryId(1)}/lines`) {
+      return cartRecord({ id: factoryId(1), updated_at: 1_700_000_000_002, lines: [productLine(call.body.line.id, ids.variant)] });
     }
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
@@ -347,7 +361,7 @@ test("the cart store of a scope is the one its checkout flow and booking calenda
   assert.equal(calendar.scope, cart.scope);
   assert.equal(arky.commerce.cart({ buyer: user }), cart);
   await cart.ensure();
-  await cart.addProduct({ variant_id: ids.variant, quantity: 1, price: { price_id: ids.price } });
+  await cart.addLine(productInput(ids.variant));
   assert.equal(checkout.state.get().cart.lines.length, 1);
   assert.equal(checkout.cart.item_count.get(), 1);
   assert.equal("carts" in arky.commerce, false);
@@ -359,9 +373,9 @@ test("a signed-in shopper's token refresh during a cart write keeps the cart vie
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/auth/refresh") return authToken(ids.user, ids.session, { access_token: refreshedAccess });
     if (call.path === "/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") return { type: "created", cart: server, recovery_token: "token" };
-    if (call.path === `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/product-items`) {
+    if (call.path === `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/lines`) {
       if (call.headers.get("authorization") !== `Bearer ${refreshedAccess}`) return errorResponse(401, "GENERAL.UNAUTHENTICATED", "The access token expired");
-      server = { ...server, updated_at: server.updated_at + 1, lines: [productLine(call.body.product.id, ids.variant)] };
+      server = { ...server, updated_at: server.updated_at + 1, lines: [productLine(call.body.line.id, ids.variant)] };
       return server;
     }
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
@@ -369,7 +383,7 @@ test("a signed-in shopper's token refresh during a cart write keeps the cart vie
   const arky = initialize(storefrontIdentity, { ...idFactories, createId: idSequence(factoryId(1)), apiUrl, locale: "en", market: "hrv", sessionStorage: signedInStorage() });
   const scoped = arky.commerce.cart({ buyer: user });
   await scoped.create({ id: ids.cart });
-  const written = await scoped.addProduct({ variant_id: ids.variant, quantity: 1, price: { price_id: ids.price } });
+  const written = await scoped.addLine(productInput(ids.variant));
   assert.deepEqual(written.lines.map((line) => line.id), [factoryId(1)]);
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(arky.arky.session.id, ids.session);
@@ -378,9 +392,9 @@ test("a signed-in shopper's token refresh during a cart write keeps the cart vie
   assert.equal(scoped.status.get().error, null);
   assert.deepEqual(calls.map((call) => call.path), [
     "/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts",
-    `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/product-items`,
+    `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/lines`,
     "/v1/auth/refresh",
-    `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/product-items`,
+    `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}/lines`,
   ]);
 });
 
@@ -440,21 +454,26 @@ test("after_logout_another_user_gets_a_new_cart", async (context) => {
 test("item_count counts each subscription's quantity the way it counts product units", () => {
   const cart = store().commerce.cart({ buyer: user });
   const subscription = {
-    type: "subscription",
     id: ids.otherLine,
-    offering_id: ids.accessOffering,
-    plan_id: ids.plan,
-    access_id: ids.access,
-    target: { type: "self_subject" },
-    quantity: 3,
-    choices: [],
-    start: { type: "on_acceptance" },
-    deliveries: [],
-    price: { price_id: ids.otherPrice },
+    price_id: ids.otherPrice,
+    record_ids: [],
+    type: {
+      type: "subscription",
+      offering_id: ids.accessOffering,
+      plan_id: ids.plan,
+      access_id: ids.access,
+      target: { type: "self_subject" },
+      quantity: 3,
+      minimum: { type: "from_plan" },
+      choices: [],
+      start: { type: "on_acceptance" },
+      deliveries: [],
+    },
   };
   cart.cart.set(cartRecord({ lines: [productLine(ids.line, ids.variant, 2), subscription] }));
   assert.equal(cart.product_item_count.get(), 2);
-  assert.equal(cart.subscription_items.get().length, 1);
+  assert.equal(cart.subscription_lines.get().length, 1);
+  assert.equal(cart.product_lines.get().length, 1);
   assert.equal(cart.item_count.get(), 5);
 });
 
@@ -464,10 +483,57 @@ test("setBuyer keeps the cart in the buyer scope that selects it, and refuses an
   });
   const personal = store().commerce.cart({ buyer: user });
   personal.cart.set(cartRecord());
-  await assert.rejects(personal.setBuyer({ buyer: { type: "company", company_id: ids.company } }), (error) => error.code === "not_ready");
-  const location = store().commerce.cart({ buyer: { type: "company_location", company_location_id: ids.companyLocation } });
-  location.cart.set(cartRecord({ buyer: { type: "company_location", company_location_id: ids.companyLocation } }));
-  await assert.rejects(location.setBuyer({ buyer: { type: "company_location", company_location_id: ids.otherCompanyLocation } }), (error) => error.code === "not_ready");
+  await assert.rejects(personal.setBuyer({ buyer: { type: "company", company_id: ids.company, purchase_order: { type: "none" } } }), (error) => error.code === "not_ready");
+  const location = store().commerce.cart({ buyer: { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } } });
+  location.cart.set(cartRecord({ buyer: { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } } }));
+  await assert.rejects(location.setBuyer({ buyer: { type: "company_location", company_location_id: ids.otherCompanyLocation, purchase_order: { type: "none" } } }), (error) => error.code === "not_ready");
   await assert.rejects(location.setBuyer({ buyer: user }), (error) => error.code === "not_ready");
   assert.equal(calls.length, 0);
+});
+
+test("the quote names the forms each line still needs, and setLineRecords gives one line its answers without touching the others", async (context) => {
+  const required = { type: "required_every_time", collection_id: ids.form, link_field_id: ids.picked };
+  const optional = { type: "optional", collection_id: ids.submission, link_field_id: ids.member };
+  let current = cartRecord({ lines: [productLine(ids.line, ids.variant, 2), productLine(ids.otherLine, otherVariant)] });
+  const calls = recordFetch(context, (call) => {
+    if (call.path === `/v1/spaces/${ids.space}/carts`) return { type: "created", cart: current, recovery_token: "token" };
+    if (call.path === `/v1/spaces/${ids.space}/carts/${ids.cart}/quote`) {
+      const answered = current.lines[0].record_ids.length > 0;
+      return quoteRecord({
+        ready: answered,
+        blockers: answered ? [] : [{ type: "record_required", line_id: ids.line, collection_id: ids.form }],
+        lines: [
+          { ...quoteLine(ids.line, ids.product, ids.variant, null), forms: [{ form: required, answered }, { form: optional, answered: false }] },
+          quoteLine(ids.otherLine, otherProduct, otherVariant, null),
+        ],
+      });
+    }
+    if (call.method === "PUT" && call.path === `/v1/spaces/${ids.space}/carts/${ids.cart}`) {
+      current = { ...current, updated_at: current.updated_at + 1, lines: current.lines.map((line, index) => ({ ...line, record_ids: call.body.lines[index].record_ids })) };
+      return current;
+    }
+    throw new Error(`Unexpected request ${call.method} ${call.path}`);
+  });
+  const cart = store(idSequence()).commerce.cart({ buyer: user });
+  await cart.create({ id: ids.cart });
+  assert.deepEqual(cart.forms.get(), []);
+  await cart.quote();
+  assert.deepEqual(cart.forms.get(), [
+    { line_id: ids.line, form: required, answered: false },
+    { line_id: ids.line, form: optional, answered: false },
+  ]);
+  await cart.setLineRecords({ cart_line_id: ids.line, record_ids: [ids.submission] });
+  assert.deepEqual(calls.at(-1).body, {
+    market_id: ids.market,
+    expected_updated_at: 1_700_000_000_001,
+    lines: [
+      { id: ids.line, price_id: ids.price, record_ids: [ids.submission], type: { type: "product", variant_id: ids.variant, quantity: 2 } },
+      { id: ids.otherLine, price_id: ids.price, record_ids: [], type: { type: "product", variant_id: otherVariant, quantity: 1 } },
+    ],
+  });
+  assert.deepEqual(cart.forms.get(), []);
+  await cart.quote();
+  assert.equal(cart.forms.get()[0].answered, true);
+  await assert.rejects(cart.setLineRecords({ cart_line_id: ids.picked, record_ids: [] }), (error) => error.code === "not_ready");
+  assert.equal(calls.length, 4);
 });

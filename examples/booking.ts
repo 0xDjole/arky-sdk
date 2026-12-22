@@ -18,17 +18,22 @@ const { items: branches } = await arky.space.location.find({
 const [service] = items;
 const [branch] = branches;
 if (service?.item.type === "booking_service" && branch) {
-  await calendar.select({ booking_service_id: service.item.booking_service_id, location_id: branch.id });
+  await calendar.select({
+    booking_service_id: service.item.booking_service_id,
+    location_id: branch.id,
+    selection: { guests: 2 },
+  });
   const day = calendar.state.get().days.find((cell) => cell.available);
   if (!day) await calendar.nextMonth();
   calendar.selectFirstAvailableDate();
   const [slot] = calendar.state.get().slots;
   if (slot) {
     calendar.selectSlot({ slot });
-    console.log(slot.date_text, slot.time_text, slot.is_multi_day, formatPrice(slot.price, "en"));
+    console.log(slot.date_text, slot.time_text, slot.is_multi_day, slot.spots, formatPrice(slot.price, "en"));
+    console.log(slot.supplements.map((supplement) => [supplement.service_key, supplement.amount]));
     await calendar.addToCart({ slot });
   }
 }
 
 const checkout = arky.commerce.checkoutFlow({ buyer });
-console.log(checkout.cart === arky.commerce.cart({ buyer }), checkout.cart.booking_items.get().length);
+console.log(checkout.cart === arky.commerce.cart({ buyer }), checkout.cart.booking_lines.get().length);

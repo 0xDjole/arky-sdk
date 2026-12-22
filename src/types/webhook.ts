@@ -1,11 +1,22 @@
 import type { MessageCollections, MessageKeys } from "./notification";
-import type { Order, OrderBookingLine, OrderProductLine, OrderRentalLine, OrderSubscriptionLine } from "./order";
+import type {
+  Order,
+  OrderBookingLine,
+  OrderBookingSupplementLine,
+  OrderLine,
+  OrderProductLine,
+  OrderRentalLine,
+  OrderSubscriptionLine,
+} from "./order";
 
-export type WebhookOrderLine =
-  | ({ type: "product" } & Omit<OrderProductLine, "product_id">)
-  | ({ type: "booking" } & OrderBookingLine)
-  | ({ type: "subscription" } & Omit<OrderSubscriptionLine, "access" | "access_offering" | "access_plan">)
-  | ({ type: "rental" } & Omit<OrderRentalLine, "product_id">);
+export type WebhookOrderLineType =
+  | Omit<OrderProductLine["type"], "product_id">
+  | OrderBookingLine["type"]
+  | OrderBookingSupplementLine["type"]
+  | Omit<OrderSubscriptionLine["type"], "access_offering" | "access">
+  | Omit<OrderRentalLine["type"], "product_id">;
+
+export type WebhookOrderLine = Omit<OrderLine, "type"> & { type: WebhookOrderLineType };
 
 export type WebhookOrder = Omit<Order, "status" | "totals" | "lines" | "access"> & { lines: WebhookOrderLine[] };
 
@@ -43,20 +54,17 @@ export const WEBHOOK_UNIT_EVENT_TYPES = [
   "order_booking_item.cancelled",
   "order_booking_item.reminder",
   "fulfillment.created",
+  "fulfillment.opened",
+  "fulfillment.held",
+  "fulfillment.released",
+  "fulfillment.assigned",
+  "fulfillment.moved",
   "fulfillment.ready",
   "fulfillment.dispatched",
   "fulfillment.delivered",
   "fulfillment.collected",
   "fulfillment.tracking_updated",
   "fulfillment.cancelled",
-  "fulfillment_job.created",
-  "fulfillment_job.opened",
-  "fulfillment_job.held",
-  "fulfillment_job.released",
-  "fulfillment_job.assigned",
-  "fulfillment_job.moved",
-  "fulfillment_job.completed",
-  "fulfillment_job.cancelled",
   "cart.created",
   "cart.updated",
   "cart.abandoned",

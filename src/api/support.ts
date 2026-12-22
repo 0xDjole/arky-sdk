@@ -6,66 +6,66 @@ import type { HttpClient } from "../types/httpClient";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
-  AddConversationParticipantParams,
+  AddInboxConversationParticipantParams,
   AgentStreamDoneData,
   AgentStreamEvent,
-  AssignConversationParams,
+  AssignInboxConversationParams,
   BlockedCallCleanup,
   CallListItem,
   CallRecordingLink,
-  ChangeConversationChatVisibilityParams,
+  ChangeInboxConversationChatVisibilityParams,
   ClientAgentProposalParams,
-  ClientConversation,
-  ClientConversationMessage,
-  ClientConversationReply,
-  ClientFindConversationsParams,
-  ClientGetConversationParams,
+  ClientInboxConversation,
+  ClientInboxConversationMessage,
+  ClientInboxConversationReply,
+  ClientFindInboxConversationsParams,
+  ClientGetInboxConversationParams,
   InboxConversation,
-  ConversationInvite,
+  InboxConversationInvite,
   InboxConversationMediaLink,
   InboxConversationMessage,
   InboxConversationReply,
-  CreateConversationInviteParams,
-  CreateConversationInviteReply,
+  CreateInboxConversationInviteParams,
+  CreateInboxConversationInviteReply,
   CreateInboxParams,
   DeleteInboxParams,
   FindBlockedCallCleanupParams,
   FindCallsParams,
-  FindConversationInvitesParams,
-  FindConversationMessagesParams,
-  FindConversationsParams,
+  FindInboxConversationInvitesParams,
+  FindInboxConversationMessagesParams,
+  FindInboxConversationsParams,
   FindInboxesParams,
   FindPendingPhoneParams,
   GetCallParams,
-  GetConversationMediaLinkParams,
-  GetConversationMessageParams,
-  GetConversationParams,
+  GetInboxConversationMediaLinkParams,
+  GetInboxConversationMessageParams,
+  GetInboxConversationParams,
   GetInboxParams,
-  HandBackConversationParams,
+  HandBackInboxConversationParams,
   Inbox,
-  MarkClientConversationReadParams,
-  MarkConversationReadParams,
+  MarkClientInboxConversationReadParams,
+  MarkInboxConversationReadParams,
   PendingPhone,
-  RedeemConversationInviteParams,
-  RedeemConversationInviteReply,
-  RemoveConversationParticipantParams,
-  ReopenConversationParams,
-  ReplyConversationParams,
-  ResolveConversationParams,
+  RedeemInboxConversationInviteParams,
+  RedeemInboxConversationInviteReply,
+  RemoveInboxConversationParticipantParams,
+  ReopenInboxConversationParams,
+  ReplyInboxConversationParams,
+  ResolveInboxConversationParams,
   RetryCallCleanupParams,
   RetryIncomingPhoneParams,
-  RevokeConversationInviteParams,
-  SelectConversationReplyEmailParams,
-  SendConversationMessageParams,
-  SendConversationSmsParams,
+  RevokeInboxConversationInviteParams,
+  SelectInboxConversationReplyEmailParams,
+  SendInboxConversationMessageParams,
+  SendInboxConversationSmsParams,
   SendIdentityPhoneMessageParams,
-  SnoozeConversationParams,
-  StartChatConversationParams,
-  StartConversationParams,
-  StartEmailConversationParams,
+  SnoozeInboxConversationParams,
+  StartChatInboxConversationParams,
+  StartInboxConversationParams,
+  StartEmailInboxConversationParams,
   StartWebRtcCallParams,
-  StreamConversationMessageParams,
-  UpdateConversationDetailsParams,
+  StreamInboxConversationMessageParams,
+  UpdateInboxConversationDetailsParams,
   UpdateInboxParams,
   WebRtcCall,
 } from "../types/support";
@@ -194,22 +194,22 @@ async function streamConversationMessage(
 
 export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWriteContext) {
   const { httpClient } = apiConfig;
-  const basePath = (spaceId: string) => spacePath(spaceId, "conversations");
-  const conversationPath = (spaceId: string, id: string) => spaceRecordPath(spaceId, "conversations", id);
+  const basePath = (spaceId: string) => spacePath(spaceId, "inbox-conversations");
+  const conversationPath = (spaceId: string, id: string) => spaceRecordPath(spaceId, "inbox-conversations", id);
   const proposalPath = (spaceId: string, conversationId: string, messageId: string, proposalId: string) =>
     `${conversationPath(spaceId, conversationId)}/messages/${segment(messageId)}/proposals/${segment(proposalId)}`;
 
   function getConversation(
-    params: ClientGetConversationParams,
+    params: ClientGetInboxConversationParams,
     options?: RequestOptions,
-  ): Promise<ClientConversation>;
-  function getConversation(params: GetConversationParams, options?: RequestOptions): Promise<InboxConversation>;
+  ): Promise<ClientInboxConversation>;
+  function getConversation(params: GetInboxConversationParams, options?: RequestOptions): Promise<InboxConversation>;
   function getConversation(
-    params: GetConversationParams | ClientGetConversationParams,
+    params: GetInboxConversationParams | ClientGetInboxConversationParams,
     options?: RequestOptions,
-  ): Promise<InboxConversation | ClientConversation> {
+  ): Promise<InboxConversation | ClientInboxConversation> {
     const conversationId = "conversation_id" in params ? params.conversation_id : params.id;
-    return apiConfig.httpClient.get<InboxConversation | ClientConversation>(
+    return apiConfig.httpClient.get<InboxConversation | ClientInboxConversation>(
       conversationPath(params.space_id, conversationId),
       options,
     );
@@ -218,17 +218,17 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
   function markConversationRead(
     params: { space_id: string; id: string; sequence: number },
     options?: RequestOptions,
-  ): Promise<ClientConversation>;
+  ): Promise<ClientInboxConversation>;
   function markConversationRead(
-    params: MarkConversationReadParams,
+    params: MarkInboxConversationReadParams,
     options?: RequestOptions,
   ): Promise<InboxConversation>;
   function markConversationRead(
-    params: MarkConversationReadParams | MarkClientConversationReadParams | { space_id: string; id: string; sequence: number },
+    params: MarkInboxConversationReadParams | MarkClientInboxConversationReadParams | { space_id: string; id: string; sequence: number },
     options?: RequestOptions,
-  ): Promise<InboxConversation | ClientConversation> {
+  ): Promise<InboxConversation | ClientInboxConversation> {
     const conversationId = "conversation_id" in params ? params.conversation_id : params.id;
-    return apiConfig.httpClient.post<InboxConversation | ClientConversation>(
+    return apiConfig.httpClient.post<InboxConversation | ClientInboxConversation>(
       `${conversationPath(params.space_id, conversationId)}/read`,
       { sequence: params.sequence },
       options,
@@ -266,34 +266,34 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       },
     },
 
-    conversation: {
-      find(params: FindConversationsParams, options?: RequestOptions): Promise<PaginatedResponse<InboxConversation>> {
+    inboxConversation: {
+      find(params: FindInboxConversationsParams, options?: RequestOptions): Promise<PaginatedResponse<InboxConversation>> {
         checkFlatQuery(params);
         const { space_id, ...body } = params;
         return apiConfig.httpClient.post<PaginatedResponse<InboxConversation>>(
-          spacePath(space_id, "conversations/query"),
+          spacePath(space_id, "inbox-conversations/query"),
           body,
           options,
         );
       },
 
-      findClient(params: ClientFindConversationsParams, options?: RequestOptions): Promise<PaginatedResponse<ClientConversation>> {
+      findClient(params: ClientFindInboxConversationsParams, options?: RequestOptions): Promise<PaginatedResponse<ClientInboxConversation>> {
         checkFlatQuery(params);
         const { space_id, ...body } = params;
-        return httpClient.post<PaginatedResponse<ClientConversation>>(
-          spacePath(space_id, "conversations/query"),
+        return httpClient.post<PaginatedResponse<ClientInboxConversation>>(
+          spacePath(space_id, "inbox-conversations/query"),
           body,
           options,
         );
       },
 
-      async start(params: StartConversationParams, options?: RequestOptions): Promise<ClientConversationReply> {
+      async start(params: StartInboxConversationParams, options?: RequestOptions): Promise<ClientInboxConversationReply> {
         if (typeof params.inbox_key !== "string" || !isValidKey(params.inbox_key)) {
           throw new TypeError("A chat starts at an inbox: pass its inbox_key, an exact key");
         }
         const subject = params.subject ?? "";
         const send = (id: string) =>
-          httpClient.post<ClientConversationReply>(
+          httpClient.post<ClientInboxConversationReply>(
             basePath(params.space_id),
             { id, language: params.language, inbox_key: params.inbox_key, subject },
             options,
@@ -317,17 +317,17 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         });
       },
 
-      startEmail(params: StartEmailConversationParams, options?: RequestOptions): Promise<InboxConversationReply> {
+      startEmail(params: StartEmailInboxConversationParams, options?: RequestOptions): Promise<InboxConversationReply> {
         requireId(params.id, "conversation");
         requireId(params.message_id, "conversation message");
         const { space_id, ...body } = params;
-        return apiConfig.httpClient.post<InboxConversationReply>(spacePath(space_id, "conversations"), body, options);
+        return apiConfig.httpClient.post<InboxConversationReply>(basePath(space_id), body, options);
       },
 
       get: getConversation,
 
       findMessages(
-        params: FindConversationMessagesParams,
+        params: FindInboxConversationMessagesParams,
         options?: RequestOptions,
       ): Promise<PaginatedResponse<InboxConversationMessage>> {
         const { space_id, conversation_id, ...query } = params;
@@ -338,17 +338,17 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       },
 
       findClientMessages(
-        params: FindConversationMessagesParams,
+        params: FindInboxConversationMessagesParams,
         options?: RequestOptions,
-      ): Promise<PaginatedResponse<ClientConversationMessage>> {
+      ): Promise<PaginatedResponse<ClientInboxConversationMessage>> {
         const { space_id, conversation_id, ...query } = params;
-        return apiConfig.httpClient.get<PaginatedResponse<ClientConversationMessage>>(
+        return apiConfig.httpClient.get<PaginatedResponse<ClientInboxConversationMessage>>(
           `${conversationPath(space_id, conversation_id)}/messages`,
           { ...options, params: query },
         );
       },
 
-      getMessage(params: GetConversationMessageParams, options?: RequestOptions): Promise<InboxConversationMessage> {
+      getMessage(params: GetInboxConversationMessageParams, options?: RequestOptions): Promise<InboxConversationMessage> {
         return apiConfig.httpClient.get<InboxConversationMessage>(
           `${conversationPath(params.space_id, params.conversation_id)}/messages/${segment(params.message_id)}`,
           options,
@@ -356,7 +356,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       },
 
       getMessageMediaLink(
-        params: GetConversationMediaLinkParams,
+        params: GetInboxConversationMediaLinkParams,
         options?: RequestOptions,
       ): Promise<InboxConversationMediaLink> {
         return apiConfig.httpClient.get<InboxConversationMediaLink>(
@@ -365,18 +365,18 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         );
       },
 
-      startChat(params: StartChatConversationParams, options?: RequestOptions): Promise<InboxConversationReply> {
+      startChat(params: StartChatInboxConversationParams, options?: RequestOptions): Promise<InboxConversationReply> {
         requireId(params.id, "conversation");
         requireId(params.message_id, "conversation message");
         const { space_id, files, ...body } = params;
         return apiConfig.httpClient.post<InboxConversationReply>(
-          spacePath(space_id, "conversations/chats"),
+          spacePath(space_id, "inbox-conversations/chats"),
           messageWithFiles("chat", body, files),
           options,
         );
       },
 
-      reply(params: ReplyConversationParams, options?: RequestOptions): Promise<InboxConversationReply> {
+      reply(params: ReplyInboxConversationParams, options?: RequestOptions): Promise<InboxConversationReply> {
         requireId(params.id, "conversation message");
         const { space_id, conversation_id, files, ...body } = params;
         return apiConfig.httpClient.post<InboxConversationReply>(
@@ -386,9 +386,9 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         );
       },
 
-      async sendMessage(params: SendConversationMessageParams, options?: RequestOptions): Promise<ClientConversationReply> {
+      async sendMessage(params: SendInboxConversationMessageParams, options?: RequestOptions): Promise<ClientInboxConversationReply> {
         const send = (id: string) =>
-          httpClient.post<ClientConversationReply>(
+          httpClient.post<ClientInboxConversationReply>(
             `${conversationPath(params.space_id, params.conversation_id)}/messages`,
             {
               id,
@@ -424,7 +424,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         });
       },
 
-      async streamMessage(params: StreamConversationMessageParams, options?: RequestOptions): Promise<AgentStreamDoneData> {
+      async streamMessage(params: StreamInboxConversationMessageParams, options?: RequestOptions): Promise<AgentStreamDoneData> {
         await writeContext?.prepareSession?.(params.space_id);
         let id: string;
         if (params.id !== undefined) {
@@ -451,9 +451,9 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       async confirmProposal(
         params: ClientAgentProposalParams,
         options?: RequestOptions,
-      ): Promise<ClientConversationMessage> {
+      ): Promise<ClientInboxConversationMessage> {
         await writeContext?.prepareSession?.(params.space_id);
-        return httpClient.post<ClientConversationMessage>(
+        return httpClient.post<ClientInboxConversationMessage>(
           `${proposalPath(params.space_id, params.conversation_id, params.message_id, params.proposal_id)}/confirm`,
           undefined,
           options,
@@ -463,9 +463,9 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       async declineProposal(
         params: ClientAgentProposalParams,
         options?: RequestOptions,
-      ): Promise<ClientConversationMessage> {
+      ): Promise<ClientInboxConversationMessage> {
         await writeContext?.prepareSession?.(params.space_id);
-        return httpClient.post<ClientConversationMessage>(
+        return httpClient.post<ClientInboxConversationMessage>(
           `${proposalPath(params.space_id, params.conversation_id, params.message_id, params.proposal_id)}/decline`,
           undefined,
           options,
@@ -473,7 +473,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       },
 
       changeChatVisibility(
-        params: ChangeConversationChatVisibilityParams,
+        params: ChangeInboxConversationChatVisibilityParams,
         options?: RequestOptions,
       ): Promise<InboxConversationMessage> {
         if (typeof params.visible_in_chat !== "boolean") throw new TypeError("Chat visibility needs an explicit choice");
@@ -484,7 +484,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         );
       },
 
-      selectReplyEmail(params: SelectConversationReplyEmailParams, options?: RequestOptions): Promise<InboxConversation> {
+      selectReplyEmail(params: SelectInboxConversationReplyEmailParams, options?: RequestOptions): Promise<InboxConversation> {
         return apiConfig.httpClient.post<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/reply-email`,
           { expected_message_rule_id: params.expected_message_rule_id, message_rule_id: params.message_rule_id },
@@ -492,7 +492,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         );
       },
 
-      updateDetails(params: UpdateConversationDetailsParams, options?: RequestOptions): Promise<InboxConversation> {
+      updateDetails(params: UpdateInboxConversationDetailsParams, options?: RequestOptions): Promise<InboxConversation> {
         const { space_id, conversation_id, ...body } = params;
         return apiConfig.httpClient.put<InboxConversation>(
           conversationPath(space_id, conversation_id),
@@ -501,7 +501,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         );
       },
 
-      sendSms(params: SendConversationSmsParams, options?: RequestOptions): Promise<InboxConversationReply> {
+      sendSms(params: SendInboxConversationSmsParams, options?: RequestOptions): Promise<InboxConversationReply> {
         requireId(params.id, "conversation message");
         return apiConfig.httpClient.post<InboxConversationReply>(
           `${conversationPath(params.space_id, params.conversation_id)}/sms`,
@@ -515,7 +515,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         );
       },
 
-      snooze(params: SnoozeConversationParams, options?: RequestOptions): Promise<InboxConversation> {
+      snooze(params: SnoozeInboxConversationParams, options?: RequestOptions): Promise<InboxConversation> {
         return apiConfig.httpClient.post<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/snooze`,
           { until: params.until },
@@ -532,7 +532,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         );
       },
 
-      reopen(params: ReopenConversationParams, options?: RequestOptions): Promise<InboxConversation> {
+      reopen(params: ReopenInboxConversationParams, options?: RequestOptions): Promise<InboxConversation> {
         return apiConfig.httpClient.post<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/reopen`,
           { newest_message_sequence: params.newest_message_sequence },
@@ -540,7 +540,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         );
       },
 
-      resolve(params: ResolveConversationParams, options?: RequestOptions): Promise<InboxConversation> {
+      resolve(params: ResolveInboxConversationParams, options?: RequestOptions): Promise<InboxConversation> {
         return apiConfig.httpClient.post<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/resolve`,
           { newest_message_sequence: params.newest_message_sequence },
@@ -550,7 +550,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
 
       markRead: markConversationRead,
 
-      markUnread(params: MarkConversationReadParams, options?: RequestOptions): Promise<InboxConversation> {
+      markUnread(params: MarkInboxConversationReadParams, options?: RequestOptions): Promise<InboxConversation> {
         return apiConfig.httpClient.post<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/unread`,
           { sequence: params.sequence },
@@ -558,12 +558,12 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         );
       },
 
-      assign(params: AssignConversationParams, options?: RequestOptions): Promise<InboxConversation> {
+      assign(params: AssignInboxConversationParams, options?: RequestOptions): Promise<InboxConversation> {
         const { space_id, conversation_id, ...body } = params;
         return apiConfig.httpClient.post<InboxConversation>(`${conversationPath(space_id, conversation_id)}/assign`, body, options);
       },
 
-      addParticipant(params: AddConversationParticipantParams, options?: RequestOptions): Promise<InboxConversation> {
+      addParticipant(params: AddInboxConversationParticipantParams, options?: RequestOptions): Promise<InboxConversation> {
         return apiConfig.httpClient.post<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/participants`,
           { participant: params.participant },
@@ -571,14 +571,14 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         );
       },
 
-      removeParticipant(params: RemoveConversationParticipantParams, options?: RequestOptions): Promise<InboxConversation> {
+      removeParticipant(params: RemoveInboxConversationParticipantParams, options?: RequestOptions): Promise<InboxConversation> {
         return apiConfig.httpClient.delete<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/participants/${segment(params.participant_id)}`,
           options,
         );
       },
 
-      handBack(params: HandBackConversationParams, options?: RequestOptions): Promise<InboxConversation> {
+      handBack(params: HandBackInboxConversationParams, options?: RequestOptions): Promise<InboxConversation> {
         return apiConfig.httpClient.post<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/hand-back`,
           { step_id: params.step_id },
@@ -587,12 +587,12 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       },
 
       createInvite(
-        params: CreateConversationInviteParams,
+        params: CreateInboxConversationInviteParams,
         options?: RequestOptions,
-      ): Promise<CreateConversationInviteReply> {
+      ): Promise<CreateInboxConversationInviteReply> {
         requireId(params.id, "conversation invite");
         const { space_id, conversation_id, ...body } = params;
-        return apiConfig.httpClient.post<CreateConversationInviteReply>(
+        return apiConfig.httpClient.post<CreateInboxConversationInviteReply>(
           `${conversationPath(space_id, conversation_id)}/invites`,
           body,
           options,
@@ -600,32 +600,32 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       },
 
       findInvites(
-        params: FindConversationInvitesParams,
+        params: FindInboxConversationInvitesParams,
         options?: RequestOptions,
-      ): Promise<PaginatedResponse<ConversationInvite>> {
-        return apiConfig.httpClient.get<PaginatedResponse<ConversationInvite>>(
+      ): Promise<PaginatedResponse<InboxConversationInvite>> {
+        return apiConfig.httpClient.get<PaginatedResponse<InboxConversationInvite>>(
           `${conversationPath(params.space_id, params.conversation_id)}/invites`,
           { ...options, params: { cursor: params.cursor } },
         );
       },
 
       revokeInvite(
-        params: RevokeConversationInviteParams,
+        params: RevokeInboxConversationInviteParams,
         options?: RequestOptions,
-      ): Promise<ConversationInvite> {
-        return apiConfig.httpClient.delete<ConversationInvite>(
+      ): Promise<InboxConversationInvite> {
+        return apiConfig.httpClient.delete<InboxConversationInvite>(
           `${conversationPath(params.space_id, params.conversation_id)}/invites/${segment(params.invite_id)}`,
           { ...options, params: { expected_updated_at: params.expected_updated_at } },
         );
       },
 
       async redeemInvite(
-        params: RedeemConversationInviteParams,
+        params: RedeemInboxConversationInviteParams,
         options?: RequestOptions,
-      ): Promise<RedeemConversationInviteReply> {
+      ): Promise<RedeemInboxConversationInviteReply> {
         await writeContext?.prepareSession?.(params.space_id);
-        return httpClient.post<RedeemConversationInviteReply>(
-          spacePath(params.space_id, "conversations/invites/redeem"),
+        return httpClient.post<RedeemInboxConversationInviteReply>(
+          spacePath(params.space_id, "inbox-conversations/invites/redeem"),
           {
             token: params.token,
             ...(params.pin !== undefined ? { pin: params.pin } : {}),

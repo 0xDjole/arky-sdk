@@ -5,12 +5,12 @@ import {
   type CollectionCleanup,
   type CollectionCleanupReference,
   type CollectionStatus,
-  type ContentRecord,
+  type CollectionRecord,
   type CreateCollectionParams,
   type GetCollectionCleanupParams,
   type CollectionRecordStatus,
   type UpdateCollectionParams,
-  type UpdateRecordParams,
+  type UpdateCollectionRecordParams,
 } from "arky-sdk";
 
 type Assert<T extends true> = T;
@@ -21,9 +21,9 @@ type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 
 export type ScheduledRecordContracts = [
   Assert<Equal<Extract<CollectionRecordStatus, { type: "scheduled" }>, { type: "scheduled"; publish_at: ReturnType<typeof epochMilliseconds> }>>,
-  Assert<OptionalField<ContentRecord, "validation_errors">>,
-  Assert<Equal<ContentRecord["validation_errors"], { field: string; error: string }[] | undefined>>,
-  Assert<Equal<Extract<NonNullable<UpdateRecordParams["status"]>, { type: "scheduled" }>, Extract<CollectionRecordStatus, { type: "scheduled" }>>>,
+  Assert<OptionalField<CollectionRecord, "validation_errors">>,
+  Assert<Equal<CollectionRecord["validation_errors"], { field: string; error: string }[] | undefined>>,
+  Assert<Equal<Extract<NonNullable<UpdateCollectionRecordParams["status"]>, { type: "scheduled" }>, Extract<CollectionRecordStatus, { type: "scheduled" }>>>,
 ];
 
 const space_id = "7a3f9e21-5c84-4d06-b2e9-0f1d6c8a4b73";
@@ -37,7 +37,7 @@ const page: Promise<{ items: Collection[]; cursor: string | null }> = api.find({
   cursor: null,
 });
 const status: CollectionStatus = { type: "archived" };
-const create: CreateCollectionParams = { space_id, id: "2c4e6a8b-0d1f-4a3c-9e5b-7d9f1b3d5e6a", key: "guides", schema: [], fields: [] };
+const create: CreateCollectionParams = { space_id, id: "2c4e6a8b-0d1f-4a3c-9e5b-7d9f1b3d5e6a", key: "guides", schema: [] };
 const update: UpdateCollectionParams = { space_id, id: "collection", expected_updated_at: epochMilliseconds(1), status: { type: "archived" } };
 void [page, status, create, update];
 
@@ -46,7 +46,9 @@ export type CollectionDiscoveryContracts = [
   Assert<Equal<UpdateCollectionParams["status"], { type: "active" } | { type: "draft" } | { type: "archived" } | undefined>>,
   Assert<RequiredField<CreateCollectionParams, "id">>,
   Assert<RequiredField<CreateCollectionParams, "schema">>,
-  Assert<RequiredField<CreateCollectionParams, "fields">>,
+  Assert<Missing<CreateCollectionParams, "fields">>,
+  Assert<Missing<UpdateCollectionParams, "fields">>,
+  Assert<Missing<Collection, "fields">>,
   Assert<RequiredField<CreateCollectionParams, "space_id">>,
   Assert<RequiredField<UpdateCollectionParams, "expected_updated_at">>,
   Assert<Equal<Parameters<typeof api.getCleanup>[0], GetCollectionCleanupParams>>,

@@ -4,10 +4,10 @@ import { createArky, initialize, resolveSpace } from "../dist/index.js";
 import { apiUrl, fixedIdFactories, ids, storefrontIdentity, recordFetch, visitorStorage } from "./helpers/arky-fixtures.mjs";
 
 const spaceBase = `/v1/spaces/${ids.space}`;
-const market = (key, currency = "eur") => ({ id: `id-${key}`, key, currency, tax_mode: "exclusive", seller: { type: "none" }, fields: [], countries: [], payment_option_ids: [`provider-${key}`] });
+const market = (key, currency = "eur") => ({ id: `id-${key}`, key, currency, tax_mode: "exclusive", seller: { type: "none" }, countries: [], payment_option_ids: [`provider-${key}`] });
 const setup = () => ({
   key: "space",
-  payment_options: [{ id: "provider-retail", key: "manual", type: "manual", fields: [] }],
+  payment_options: [{ id: "provider-retail", key: "manual", type: "manual", saved_card_terms: null }],
   sign_in: [],
 });
 
@@ -117,7 +117,7 @@ test("terms_changed_rereads_the_setup", async (context) => {
   let wording = "Save this card for renewals.";
   const setupWith = () => ({
     key: "space",
-    payment_options: [{ id: ids.paymentOption, key: "card", fields: [], type: "stripe", saved_card_terms: { en: wording } }],
+    payment_options: [{ id: ids.paymentOption, key: "card", type: "stripe", saved_card_terms: { en: wording } }],
     sign_in: [],
   });
   const calls = recordFetch(context, (call) => {

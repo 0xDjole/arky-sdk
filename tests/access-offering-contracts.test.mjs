@@ -19,7 +19,6 @@ test("admin and client accessOffering endpoints use exact routes and query scope
     id: offeringId,
     space_id: spaceId,
     key: "memberships",
-    fields: [],
     ownership: "exclusive",
     conditions: [],
     status: { type: "active" },
@@ -30,7 +29,6 @@ test("admin and client accessOffering endpoints use exact routes and query scope
     id: offeringId,
     space_id: spaceId,
     key: "memberships",
-    fields: [],
     ownership: "exclusive",
     status: { type: "active" },
     plans: [],
@@ -55,7 +53,6 @@ test("admin and client accessOffering endpoints use exact routes and query scope
     space_id: spaceId,
     id: offeringId,
     key: "memberships",
-    fields: [],
     ownership: "exclusive",
     conditions: [],
     status: { type: "active" },
@@ -65,7 +62,6 @@ test("admin and client accessOffering endpoints use exact routes and query scope
     id: offeringId,
     expected_updated_at: 2,
     key: "memberships",
-    fields: [],
     ownership: "exclusive",
     conditions: [],
     status: { type: "active" },
@@ -76,7 +72,6 @@ test("admin and client accessOffering endpoints use exact routes and query scope
     space_id: spaceId,
     sales_channel_id: salesChannelId,
     market_id: marketId,
-    language: "en",
   });
   await arky.commerce.accessOffering.catalog.get({
     space_id: spaceId,
@@ -95,9 +90,9 @@ test("admin and client accessOffering endpoints use exact routes and query scope
   assert.equal(calls[1].url.pathname, `/v1/spaces/${spaceId}/access-offerings/${offeringId}`);
   assert.equal(calls[2].url.pathname, `/v1/spaces/${spaceId}/access-offerings/by-key/memberships`);
   assert.equal(calls[3].method, "POST");
-  assert.deepEqual(calls[3].body, { id: offeringId, key: "memberships", fields: [], ownership: "exclusive", conditions: [], status: { type: "active" } });
+  assert.deepEqual(calls[3].body, { id: offeringId, key: "memberships", ownership: "exclusive", conditions: [], status: { type: "active" } });
   assert.equal(calls[4].method, "PUT");
-  assert.deepEqual(calls[4].body, { expected_updated_at: 2, key: "memberships", fields: [], ownership: "exclusive", conditions: [], status: { type: "active" } });
+  assert.deepEqual(calls[4].body, { expected_updated_at: 2, key: "memberships", ownership: "exclusive", conditions: [], status: { type: "active" } });
   assert.equal(calls[4].url.pathname, `/v1/spaces/${spaceId}/access-offerings/${offeringId}`);
   assert.equal(calls[5].method, "DELETE");
   assert.equal(calls[5].url.searchParams.get("expected_updated_at"), "2");
@@ -105,7 +100,6 @@ test("admin and client accessOffering endpoints use exact routes and query scope
   assert.deepEqual(Object.fromEntries(calls[6].url.searchParams), {
     sales_channel_id: salesChannelId,
     market_id: marketId,
-    language: "en",
   });
   assert.equal(calls[7].url.pathname, `/v1/spaces/${spaceId}/access-offerings/catalog/${offeringId}`);
   assert.equal(calls[7].url.searchParams.get("sales_channel_id"), salesChannelId);
@@ -213,13 +207,16 @@ test("admin accessGrant endpoints manage identity-direct and company-direct gran
 test("access plans keep the offering in the route and issued access fixed on update", async (context) => {
   const scope = { space_id: spaceId, offering_id: offeringId };
   const plan = {
-    id: grantId, access_id: accessId, fields: [], position: 1, status: { type: "active" },
-    type: { type: "one_time", stay: { type: "any_time" } }, switches: [],
+    id: grantId, access_id: accessId, position: 1, status: { type: "active" },
+    type: { type: "one_time", stay: { type: "any_time" }, timezone: "Europe/Sarajevo" }, switches: [],
     archive_plan: { id: companyId, expected_updated_at: 90 },
   };
   const updated = {
-    expected_updated_at: 100, fields: [], position: 2, status: { type: "archived" },
-    switches: [{ to_plan_id: companyId, actor: "buyer", timing: "on_confirmation", billing: { type: "one_time", unused: "forfeit" }, commitment: "keep", usage: "continue_compatible" }],
+    expected_updated_at: 100, position: 2, status: { type: "archived" },
+    switches: [
+      { to_plan_id: companyId, actor: "buyer", mode: { type: "one_time_on_confirmation" }, commitment: "keep", usage: "continue_compatible" },
+      { to_plan_id: locationId, actor: "operator", mode: { type: "restart_period_on_confirmation", unused: "forfeit" }, commitment: "start_new", usage: "fresh" },
+    ],
   };
   const path = `/v1/spaces/${spaceId}/access-offerings/${offeringId}/plans`;
   const calls = recordFetch(context, (call) =>
@@ -236,6 +233,19 @@ test("access plans keep the offering in the route and issued access fixed on upd
   assert.deepEqual(calls[0].body, plan);
   assert.deepEqual(calls[2].body, updated);
   assert.deepEqual(calls[3].query, { status: "archived", limit: "10", cursor: "page-2" });
+});
+
+test("an unused access plan is deleted by its version, and the offering stays in the route", async (context) => {
+  const calls = recordFetch(context, () => ({ deleted: true }));
+  const arky = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const scope = { space_id: spaceId, offering_id: offeringId, id: grantId };
+  assert.deepEqual(await arky.commerce.accessOffering.deletePlan({ ...scope, expected_updated_at: 100 }), { deleted: true });
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
+    ["DELETE", `/v1/spaces/${spaceId}/access-offerings/${offeringId}/plans/${grantId}`, { expected_updated_at: "100" }, null],
+  ]);
+  await assert.rejects(async () => arky.commerce.accessOffering.deletePlan({ ...scope, id: "basic", expected_updated_at: 100 }), TypeError);
+  await assert.rejects(async () => arky.commerce.accessOffering.deletePlan({ ...scope, offering_id: "clinic", expected_updated_at: 100 }), TypeError);
+  assert.equal(calls.length, 1);
 });
 
 test("a customer change previews one page and controls the same source plan by version", async (context) => {

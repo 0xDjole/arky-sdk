@@ -1,6 +1,5 @@
 import type { IdentityScope } from "./session";
 import type { Days, EpochMilliseconds } from "./time";
-import type { CollectionRecordField } from "./field";
 import type { EmailContact, OptionalAddress, PostalAddress, PostalAddressInput, SortDirection } from "./common";
 import type { PermissionAction, AccessRuleType } from "./permission";
 import type { CompanyGrantLocations, IdentityAccessStatus } from "./access";
@@ -101,7 +100,6 @@ export interface Company {
   tax: BuyerTax;
   purchasing: CompanyPurchasingPolicy;
   status: CompanyStatus;
-  fields: CollectionRecordField[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -119,9 +117,9 @@ export interface ClientCompanyLocation {
   key: string;
   legal_name: string;
   contact: EmailContact | null;
-  shipping_address: PostalAddress | null;
   tax: ClientBuyerTax;
   purchasing: CompanyPurchasingPolicy;
+  shipping_address: PostalAddress | null;
   status: CompanyLocationStatus;
   access: PermissionAction;
   created_at: EpochMilliseconds;
@@ -135,11 +133,10 @@ export interface CompanyLocation {
   key: string;
   legal_name: string;
   contact: EmailContact | null;
-  shipping_address: PostalAddress | null;
   tax: BuyerTax;
   purchasing: CompanyPurchasingPolicy;
+  shipping_address: PostalAddress | null;
   status: CompanyLocationStatus;
-  fields: CollectionRecordField[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -185,7 +182,6 @@ export interface CreateCompanyParams {
   legal_name: string;
   contact?: EmailContact | null;
   billing_address?: PostalAddressInput | null;
-  fields: CollectionRecordField[];
   status: CompanyEditableStatus;
 }
 
@@ -201,7 +197,6 @@ export interface UpdateCompanyParams {
   legal_name: string;
   contact: EmailContact | null;
   billing_address: PostalAddressInput | null;
-  fields: CollectionRecordField[];
   status: CompanyEditableStatus;
 }
 
@@ -262,7 +257,6 @@ export interface CreateCompanyLocationParams {
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;
   status: CompanyLocationEditableStatus;
-  fields: CollectionRecordField[];
 }
 
 export interface GetCompanyLocationParams {
@@ -279,7 +273,6 @@ export interface UpdateCompanyLocationParams {
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;
   status: CompanyLocationEditableStatus;
-  fields: CollectionRecordField[];
 }
 
 export interface CompanyTaxRegistrationInput {
@@ -314,7 +307,6 @@ export interface SetCompanyPurchasingParams {
   expected_updated_at: EpochMilliseconds;
   purchasing: CompanyPurchasingPolicyInput;
 }
-
 
 export interface DeleteCompanyLocationParams {
   space_id: string;
@@ -376,7 +368,6 @@ export interface ClientCreateCompanyLocationParams {
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;
   status: CompanyLocationEditableStatus;
-  fields: [];
 }
 
 export interface ClientUpdateCompanyLocationParams {

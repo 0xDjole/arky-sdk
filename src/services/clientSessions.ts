@@ -59,7 +59,6 @@ export function isStoredIdentity(value: unknown): value is OwnIdentity {
     Array.isArray(value.channels) &&
     isRecord(value.pin) &&
     Array.isArray(value.addresses) &&
-    Array.isArray(value.records) &&
     isEpochMilliseconds(value.created_at) &&
     isEpochMilliseconds(value.updated_at)
   );

@@ -11,6 +11,7 @@ import type {
   CreateAccessOfferingParams,
   CreateAccessPlanParams,
   DeleteAccessOfferingParams,
+  DeleteAccessPlanParams,
   FindAccessPlansParams,
   FindClientAccessOfferingsParams,
   GetAccessOfferingByKeyParams,
@@ -41,7 +42,7 @@ export const createAccessOfferingApi = (apiConfig: ApiConfig) => ({
       params: FindClientAccessOfferingsParams,
       options?: RequestOptions,
     ): Promise<PaginatedResponse<ClientAccessOffering>> {
-      const { space_id, company_id, company_location_id, limit, cursor, market_id, language } = params;
+      const { space_id, company_id, company_location_id, limit, cursor, market_id } = params;
       return apiConfig.httpClient.get<PaginatedResponse<ClientAccessOffering>>(
         spacePath(space_id, `${collection}/catalog`),
         {
@@ -49,7 +50,6 @@ export const createAccessOfferingApi = (apiConfig: ApiConfig) => ({
           params: {
             sales_channel_id: requireId(params.sales_channel_id, "sales channel"),
             ...(market_id !== undefined ? { market_id } : {}),
-            ...(language !== undefined ? { language } : {}),
             ...(company_id !== undefined ? { company_id } : {}),
             ...(company_location_id !== undefined ? { company_location_id } : {}),
             ...(limit !== undefined ? { limit } : {}),
@@ -60,7 +60,7 @@ export const createAccessOfferingApi = (apiConfig: ApiConfig) => ({
     },
 
     get(params: GetClientAccessOfferingParams, options?: RequestOptions): Promise<ClientAccessOffering> {
-      const { space_id, id, company_id, company_location_id, market_id, language } = params;
+      const { space_id, id, company_id, company_location_id, market_id } = params;
       return apiConfig.httpClient.get<ClientAccessOffering>(
         spaceRecordPath(space_id, `${collection}/catalog`, id),
         {
@@ -68,7 +68,6 @@ export const createAccessOfferingApi = (apiConfig: ApiConfig) => ({
           params: {
             sales_channel_id: requireId(params.sales_channel_id, "sales channel"),
             ...(market_id !== undefined ? { market_id } : {}),
-            ...(language !== undefined ? { language } : {}),
             ...(company_id !== undefined ? { company_id } : {}),
             ...(company_location_id !== undefined ? { company_location_id } : {}),
           },
@@ -77,7 +76,7 @@ export const createAccessOfferingApi = (apiConfig: ApiConfig) => ({
     },
 
     getByKey(params: GetClientAccessOfferingByKeyParams, options?: RequestOptions): Promise<ClientAccessOffering> {
-      const { space_id, key, company_id, company_location_id, market_id, language } = params;
+      const { space_id, key, company_id, company_location_id, market_id } = params;
       return apiConfig.httpClient.get<ClientAccessOffering>(
         spacePath(space_id, `${collection}/catalog/by-key/${segment(key)}`),
         {
@@ -85,7 +84,6 @@ export const createAccessOfferingApi = (apiConfig: ApiConfig) => ({
           params: {
             sales_channel_id: requireId(params.sales_channel_id, "sales channel"),
             ...(market_id !== undefined ? { market_id } : {}),
-            ...(language !== undefined ? { language } : {}),
             ...(company_id !== undefined ? { company_id } : {}),
             ...(company_location_id !== undefined ? { company_location_id } : {}),
           },
@@ -130,6 +128,14 @@ export const createAccessOfferingApi = (apiConfig: ApiConfig) => ({
     const { space_id, offering_id, id, ...body } = params;
     const path = spaceRecordPath(space_id, collection, requireId(offering_id, "access offering"));
     return apiConfig.httpClient.put<AccessPlan>(path + "/plans/" + segment(requireId(id, "access plan")), body, options);
+  },
+
+  deletePlan(params: DeleteAccessPlanParams, options?: RequestOptions): Promise<DeletedResponse> {
+    const path = spaceRecordPath(params.space_id, collection, requireId(params.offering_id, "access offering"));
+    return apiConfig.httpClient.delete<DeletedResponse>(path + "/plans/" + segment(requireId(params.id, "access plan")), {
+      ...options,
+      params: { expected_updated_at: params.expected_updated_at },
+    });
   },
 
   previewMigration(params: PreviewMigrationParams, options?: RequestOptions): Promise<MigrationPreview> {

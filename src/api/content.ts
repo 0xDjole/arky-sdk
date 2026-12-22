@@ -5,29 +5,33 @@ import type { DeletedResponse, PaginatedResponse } from "../types/common";
 import type {
   Collection,
   CollectionCleanup,
-  ContentRecord,
+  CollectionRecord,
   CreateCollectionParams,
-  CreateRecordParams,
+  CreateCollectionRecordParams,
   DeleteCollectionParams,
-  DeleteRecordParams,
+  DeleteCollectionRecordParams,
   FindCollectionRecordPageParams,
+  FindLinkedCollectionRecordsParams,
   GetCollectionByKeyParams,
   GetCollectionCleanupParams,
   GetCollectionParams,
-  GetRecordByKeyParams,
-  GetRecordParams,
-  ImportRecordsParams,
-  ImportRecordsResult,
-  PrintRecordParams,
+  GetCollectionRecordByKeyParams,
+  GetCollectionRecordParams,
+  ImportCollectionRecordsParams,
+  ImportCollectionRecordsResult,
+  LinkedCollectionRecords,
+  PrintCollectionRecordParams,
   PrivateFileLink,
-  RecordFileLinkParams,
+  CollectionRecordFileLinkParams,
   UpdateCollectionParams,
-  UpdateRecordParams,
+  UpdateCollectionRecordParams,
 } from "../types/content";
-import type { CollectionFindParams, RecordFindParams } from "../types/lookup";
+import type { CollectionFindParams, CollectionRecordFindParams } from "../types/lookup";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
 import { segment, spacePath, spaceRecordPath } from "./paths";
+
+const LINKED_TARGETS_PER_REQUEST = 100;
 
 function checkCollectionWrite(params: CreateCollectionParams | UpdateCollectionParams) {
   if ("embedding" in params) throw new TypeError("Configure embeddings on a named search index");
@@ -52,8 +56,8 @@ export const createCollectionApi = (apiConfig: ApiConfig) => ({
     return apiConfig.httpClient.get<Collection>(spacePath(params.space_id, `collections/by-key/${segment(params.key)}`), options);
   },
 
-  findRecords(params: FindCollectionRecordPageParams, options?: RequestOptions): Promise<PaginatedResponse<ContentRecord>> {
-    return apiConfig.httpClient.get<PaginatedResponse<ContentRecord>>(`${spaceRecordPath(params.space_id, "collections", params.id)}/records`, {
+  findRecords(params: FindCollectionRecordPageParams, options?: RequestOptions): Promise<PaginatedResponse<CollectionRecord>> {
+    return apiConfig.httpClient.get<PaginatedResponse<CollectionRecord>>(`${spaceRecordPath(params.space_id, "collections", params.id)}/records`, {
       ...options,
       params: { identity_id: params.identity_id, status: params.status, limit: params.limit, cursor: params.cursor },
     });
@@ -87,34 +91,57 @@ export const createCollectionApi = (apiConfig: ApiConfig) => ({
   },
 });
 
-export const createRecordApi = (apiConfig: ApiConfig, writeContext?: ClientWriteContext) => ({
-  find(params: RecordFindParams, options?: RequestOptions): Promise<PaginatedResponse<ContentRecord>> {
+export const createCollectionRecordApi = (apiConfig: ApiConfig, writeContext?: ClientWriteContext) => ({
+  find(params: CollectionRecordFindParams, options?: RequestOptions): Promise<PaginatedResponse<CollectionRecord>> {
     checkFlatQuery(params);
     const { space_id, collection_id, ...body } = params;
     const collectionId = requireId(collection_id, "collection");
-    return apiConfig.httpClient.post<PaginatedResponse<ContentRecord>>(
+    return apiConfig.httpClient.post<PaginatedResponse<CollectionRecord>>(
       spacePath(space_id, `collections/${segment(collectionId)}/records/query`),
       body,
       options,
     );
   },
 
-  get(params: GetRecordParams, options?: RequestOptions): Promise<ContentRecord> {
-    return apiConfig.httpClient.get<ContentRecord>(spaceRecordPath(params.space_id, "records", params.id), options);
+  async findLinked(params: FindLinkedCollectionRecordsParams, options?: RequestOptions): Promise<LinkedCollectionRecords[]> {
+    const { space_id, collection_id, link_field_id } = params;
+    const targetIds = [...new Set(params.target_ids.map((id) => requireId(id, "link target")))];
+    const pages: string[][] = [];
+    for (let start = 0; start < targetIds.length; start += LINKED_TARGETS_PER_REQUEST) {
+      pages.push(targetIds.slice(start, start + LINKED_TARGETS_PER_REQUEST));
+    }
+    const answers = await Promise.all(
+      pages.map((target_ids) =>
+        apiConfig.httpClient.post<LinkedCollectionRecords[]>(
+          spacePath(space_id, "collection-records/linked"),
+          {
+            collection_id: requireId(collection_id, "collection"),
+            link_field_id: requireId(link_field_id, "link field"),
+            target_ids,
+          },
+          options,
+        ),
+      ),
+    );
+    return answers.flat();
   },
 
-  getByKey(params: GetRecordByKeyParams, options?: RequestOptions): Promise<ContentRecord> {
-    return apiConfig.httpClient.get<ContentRecord>(spacePath(params.space_id, `records/by-key/${segment(params.key)}`), {
+  get(params: GetCollectionRecordParams, options?: RequestOptions): Promise<CollectionRecord> {
+    return apiConfig.httpClient.get<CollectionRecord>(spaceRecordPath(params.space_id, "collection-records", params.id), options);
+  },
+
+  getByKey(params: GetCollectionRecordByKeyParams, options?: RequestOptions): Promise<CollectionRecord> {
+    return apiConfig.httpClient.get<CollectionRecord>(spacePath(params.space_id, `collection-records/by-key/${segment(params.key)}`), {
       ...options,
       params: { collection_id: requireId(params.collection_id, "collection") },
     });
   },
 
-  async create(params: CreateRecordParams, options?: RequestOptions): Promise<ContentRecord> {
+  async create(params: CreateCollectionRecordParams, options?: RequestOptions): Promise<CollectionRecord> {
     await writeContext?.prepareSession?.(params.space_id);
     const { space_id, ...rest } = params;
     const post = (id: string) =>
-      apiConfig.httpClient.post<ContentRecord>(spacePath(space_id, "records"), { ...rest, id }, options);
+      apiConfig.httpClient.post<CollectionRecord>(spacePath(space_id, "collection-records"), { ...rest, id }, options);
     if (params.id !== undefined) {
       requireId(params.id, "record");
       return post(params.id);
@@ -140,33 +167,32 @@ export const createRecordApi = (apiConfig: ApiConfig, writeContext?: ClientWrite
     });
   },
 
-  import(params: ImportRecordsParams, options?: RequestOptions): Promise<ImportRecordsResult> {
+  import(params: ImportCollectionRecordsParams, options?: RequestOptions): Promise<ImportCollectionRecordsResult> {
     for (const row of params.rows) requireId(row.id, "record");
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<ImportRecordsResult>(spacePath(space_id, "records/import"), body, options);
+    return apiConfig.httpClient.post<ImportCollectionRecordsResult>(spacePath(space_id, "collection-records/import"), body, options);
   },
 
-  update(params: UpdateRecordParams, options?: RequestOptions): Promise<ContentRecord> {
+  update(params: UpdateCollectionRecordParams, options?: RequestOptions): Promise<CollectionRecord> {
     const { space_id, id, ...body } = params;
-    return apiConfig.httpClient.put<ContentRecord>(spaceRecordPath(space_id, "records", id), body, options);
+    return apiConfig.httpClient.patch<CollectionRecord>(spaceRecordPath(space_id, "collection-records", id), body, options);
   },
 
-  delete(params: DeleteRecordParams, options?: RequestOptions): Promise<DeletedResponse> {
-    return apiConfig.httpClient.delete<DeletedResponse>(spaceRecordPath(params.space_id, "records", params.id), {
+  delete(params: DeleteCollectionRecordParams, options?: RequestOptions): Promise<DeletedResponse> {
+    return apiConfig.httpClient.delete<DeletedResponse>(spaceRecordPath(params.space_id, "collection-records", params.id), {
       ...options,
       params: { expected_updated_at: params.expected_updated_at },
     });
   },
 
-  print(params: PrintRecordParams, options?: RequestOptions): Promise<ContentRecord> {
-    return apiConfig.httpClient.post<ContentRecord>(`${spaceRecordPath(params.space_id, "records", params.id)}/print`, undefined, options);
+  print(params: PrintCollectionRecordParams, options?: RequestOptions): Promise<CollectionRecord> {
+    return apiConfig.httpClient.post<CollectionRecord>(`${spaceRecordPath(params.space_id, "collection-records", params.id)}/print`, undefined, options);
   },
 
-  fileLink(params: RecordFileLinkParams, options?: RequestOptions): Promise<PrivateFileLink> {
+  fileLink(params: CollectionRecordFileLinkParams, options?: RequestOptions): Promise<PrivateFileLink> {
     return apiConfig.httpClient.get<PrivateFileLink>(
-      `${spaceRecordPath(params.space_id, "records", params.id)}/files/${segment(requireId(params.media_id, "media"))}`,
+      `${spaceRecordPath(params.space_id, "collection-records", params.id)}/files/${segment(requireId(params.media_id, "media"))}`,
       { ...options, params: { variant: params.variant } },
     );
   },
-
 });

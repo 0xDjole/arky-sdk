@@ -6,58 +6,75 @@ import { apiUrl, fixedIdFactories, ids, storefrontIdentity, recordFetch, visitor
 const clientBase = `/v1/spaces/${storefrontIdentity.spaceId}`;
 const returnId = "6d3b9e14-7a28-4c50-b1f6-2e8a4d9c7b03";
 
-test("a buyer reads their order's fulfillment timeline from one exact route", async (context) => {
-  const timeline = [{
-    fulfillment_job_id: "job",
-    order_delivery_id: "group",
+const trackings = [
+  { carrier: "DHL", number: "JD014600003828", url: { type: "text", text: "https://dhl.example.test/track/JD014600003828" } },
+  { carrier: "Pošta", number: "RR123456789BA", url: { type: "none" } },
+];
+
+function userFulfillment(overrides = {}) {
+  return {
+    id: "3c5e7a9b-1d2f-4c68-8b0a-6e4f2d1c9b35",
+    order_delivery_id: "7e9b1d3f-5a4c-4e86-9c2d-0f8a6b4c2e17",
     method: { type: "delivery" },
-    status: { type: "in_progress" },
+    status: { type: "dispatched", dispatched_at: 5 },
     timing: { type: "asap" },
-    shipments: [{ fulfillment_id: "shipment", status: { type: "dispatched", dispatched_at: 5 }, preparation_started_at: 4, updated_at: 5 }],
-  }];
-  const calls = recordFetch(context, (_call, count) => ({ items: timeline, cursor: count === 1 ? "jobs:1" : null }));
+    lines: [{ order_line_id: ids.line, unit_spans: [{ first_unit: 0, quantity: 2 }] }],
+    trackings,
+    created_at: 1,
+    updated_at: 5,
+    ...overrides,
+  };
+}
+
+test("a buyer reads their order's fulfillments from one exact route, page by page", async (context) => {
+  const waiting = userFulfillment({ id: ids.picked, status: { type: "preparing" }, lines: [{ order_line_id: ids.line, unit_spans: [{ first_unit: 2, quantity: 1 }] }], trackings: [] });
+  const calls = recordFetch(context, (_call, count) => (count === 1 ? { items: [userFulfillment()], cursor: "next:1" } : { items: [waiting], cursor: null }));
   const client = createArky({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  assert.deepEqual(await client.commerce.order.findFulfillments({ space_id: storefrontIdentity.spaceId, order_id: "order/one" }), { items: timeline, cursor: "jobs:1" });
-  assert.deepEqual(await client.commerce.order.findFulfillments({ space_id: storefrontIdentity.spaceId, order_id: "order/one", limit: 1, cursor: "jobs:1" }), { items: timeline, cursor: null });
+  assert.deepEqual(await client.commerce.order.findFulfillments({ space_id: storefrontIdentity.spaceId, order_id: "order/one" }), { items: [userFulfillment()], cursor: "next:1" });
+  assert.deepEqual(await client.commerce.order.findFulfillments({ space_id: storefrontIdentity.spaceId, order_id: "order/one", limit: 1, cursor: "next:1" }), { items: [waiting], cursor: null });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.url.search]), [
     ["GET", `${clientBase}/orders/order%2Fone/fulfillments`, ""],
-    ["GET", `${clientBase}/orders/order%2Fone/fulfillments`, "?limit=1&cursor=jobs%3A1"],
+    ["GET", `${clientBase}/orders/order%2Fone/fulfillments`, "?limit=1&cursor=next%3A1"],
   ]);
   assert.equal(calls[0].headers.get("authorization"), `Bearer ${visitorToken}`);
 });
 
-test("a_user_shipment_carries_trackings", async (context) => {
-  const trackings = [
-    { carrier: "DHL", number: "JD014600003828", url: "https://dhl.example.test/track/JD014600003828" },
-    { carrier: "Pošta", number: "RR123456789BA", url: null },
+test("each buyer fulfillment names its own status, units and trackings", async (context) => {
+  const statuses = [
+    { type: "scheduled" },
+    { type: "pending" },
+    { type: "preparing" },
+    { type: "ready_for_pickup", ready_at: 3 },
+    { type: "dispatched", dispatched_at: 5 },
+    { type: "delivered", dispatched_at: 5, delivered_at: 8 },
+    { type: "collected", collected_at: 6 },
+    { type: "cancelled", cancelled_at: 7 },
   ];
-  const timeline = [{
-    fulfillment_job_id: "job",
-    order_delivery_id: "group",
-    method: { type: "delivery" },
-    status: { type: "in_progress" },
-    timing: { type: "asap" },
-    shipments: [{ fulfillment_id: "shipment", status: { type: "dispatched", dispatched_at: 5 }, trackings, preparation_started_at: 4, updated_at: 5 }],
-    created_at: 1,
-    updated_at: 5,
-  }];
-  recordFetch(context, () => ({ items: timeline, cursor: null }));
+  const items = statuses.map((status) => userFulfillment({
+    method: status.type === "ready_for_pickup" || status.type === "collected" ? { type: "pickup", location_id: ids.companyLocation } : { type: "delivery" },
+    status,
+    trackings: status.type === "dispatched" || status.type === "delivered" ? trackings : [],
+  }));
+  recordFetch(context, () => ({ items, cursor: null }));
   const client = createArky({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  const { items: [fulfillment] } = await client.commerce.order.findFulfillments({ space_id: storefrontIdentity.spaceId, order_id: ids.order });
-  assert.deepEqual(fulfillment.shipments[0].trackings, trackings);
+  const page = await client.commerce.order.findFulfillments({ space_id: storefrontIdentity.spaceId, order_id: ids.order });
+  assert.deepEqual(page.items.map((fulfillment) => fulfillment.status), statuses);
+  assert.deepEqual(page.items[4].trackings, trackings);
+  assert.deepEqual(page.items[0].lines, [{ order_line_id: ids.line, unit_spans: [{ first_unit: 0, quantity: 2 }] }]);
+  for (const fulfillment of page.items) assert.equal("shipments" in fulfillment, false);
 });
 
 test("a buyer's return names the drop-off location as decided only when one is chosen, and undecided otherwise", async (context) => {
-  const calls = recordFetch(context, () => ({ id: returnId, status: { type: "requested", destination: { type: "undecided" } } }));
+  const calls = recordFetch(context, (call) => ({ id: returnId, status: call.body.destination.type === "decided" ? { type: "requested_to", location_id: call.body.destination.location_id } : { type: "requested" } }));
   const client = createArky({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
   const request = {
     space_id: storefrontIdentity.spaceId,
     id: returnId,
-    type: { type: "order", order_id: ids.order, lines: [{ id: "line", order_line_id: ids.line, unit_spans: [{ first_unit: 0, quantity: 1 }], reason: "damaged", items: [{ inventory_item_id: "stock-item", quantity: 1 }] }] },
+    type: { type: "order_return", order_id: ids.order, lines: [{ id: "line", order_line_id: ids.line, unit_spans: [{ first_unit: 0, quantity: 1 }], reason: "damaged", components: [{ inventory_item_id: "stock-item", quantity: 1 }] }] },
     destination: { type: "undecided" },
   };
-  await client.commerce.return.create(request);
-  await client.commerce.return.create({ ...request, destination: { type: "decided", location_id: "warehouse" } });
+  assert.deepEqual((await client.commerce.return.create(request)).status, { type: "requested" });
+  assert.deepEqual((await client.commerce.return.create({ ...request, destination: { type: "decided", location_id: "warehouse" } })).status, { type: "requested_to", location_id: "warehouse" });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body.destination]), [
     ["POST", `${clientBase}/returns`, { type: "undecided" }],
     ["POST", `${clientBase}/returns`, { type: "decided", location_id: "warehouse" }],

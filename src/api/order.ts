@@ -26,9 +26,9 @@ import type {
   GetOrderParams,
   GetOrderPaymentParams,
   Order,
+  OrderBookingItemReminder,
   OrderBookingItemRow,
   OrderBookingItemsFindParams,
-  OrderBookingLineReminder,
   OrderDetail,
   OrderFinancialSummary,
   OrderFinancialSummaryOfOrder,
@@ -105,8 +105,8 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
       );
     },
 
-    findBookingReminders(params: FindOrderBookingRemindersParams, options?: RequestOptions): Promise<OrderBookingLineReminder[]> {
-      return apiConfig.httpClient.get<OrderBookingLineReminder[]>(
+    findBookingReminders(params: FindOrderBookingRemindersParams, options?: RequestOptions): Promise<OrderBookingItemReminder[]> {
+      return apiConfig.httpClient.get<OrderBookingItemReminder[]>(
         `${orderPath(params.space_id, params.order_id)}/booking-items/${segment(params.order_booking_item_id)}/reminders`,
         options,
       );
@@ -158,6 +158,7 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
           expected_updated_at: params.expected_updated_at,
           notify_user: params.notify_user,
           ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
+          ...(params.cashier_tax_id !== undefined ? { cashier_tax_id: params.cashier_tax_id } : {}),
           fiscal_device_id: params.fiscal_device_id,
         },
         options,
@@ -175,6 +176,7 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
           notify_user: params.notify_user,
           units: params.units,
           ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
+          ...(params.cashier_tax_id !== undefined ? { cashier_tax_id: params.cashier_tax_id } : {}),
           fiscal_device_id: params.fiscal_device_id,
         },
         options,
@@ -196,6 +198,7 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
             ? {
                 notify_user: staff.notify_user,
                 ...(staff.cashier_name !== undefined ? { cashier_name: staff.cashier_name } : {}),
+                ...(staff.cashier_tax_id !== undefined ? { cashier_tax_id: staff.cashier_tax_id } : {}),
                 ...(staff.fiscal_device_id !== undefined ? { fiscal_device_id: staff.fiscal_device_id } : {}),
               }
             : {}),
@@ -209,13 +212,14 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
       options?: RequestOptions,
     ): Promise<Order> {
       const notifyUser = "notify_user" in params ? params.notify_user : undefined;
+      const allowOverbook = "allow_overbook" in params ? params.allow_overbook : undefined;
       return apiConfig.httpClient.post<Order>(
         bookingItemPath(params.space_id, params.order_id, params.order_booking_item_id, "reschedule"),
         {
           expected_updated_at: params.expected_updated_at,
           starts_at: params.starts_at,
           ...(notifyUser !== undefined ? { notify_user: notifyUser } : {}),
-          ...(params.allow_overbook !== undefined ? { allow_overbook: params.allow_overbook } : {}),
+          ...(allowOverbook !== undefined ? { allow_overbook: allowOverbook } : {}),
         },
         options,
       );
@@ -231,6 +235,7 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
           expected_updated_at: params.expected_updated_at,
           notify_user: params.notify_user,
           ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
+          ...(params.cashier_tax_id !== undefined ? { cashier_tax_id: params.cashier_tax_id } : {}),
           fiscal_device_id: params.fiscal_device_id,
         },
         options,
@@ -280,6 +285,7 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
           order_credit_id: params.order_credit_id,
           expected_updated_at: params.expected_updated_at,
           ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
+          ...(params.cashier_tax_id !== undefined ? { cashier_tax_id: params.cashier_tax_id } : {}),
           fiscal_device_id: params.fiscal_device_id,
         },
         options,
@@ -296,7 +302,12 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
       };
       const body =
         params.step === "attended" || params.step === "no_show"
-          ? { expected_updated_at: params.expected_updated_at, fiscal_device_id: params.fiscal_device_id, ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}) }
+          ? {
+              expected_updated_at: params.expected_updated_at,
+              fiscal_device_id: params.fiscal_device_id,
+              ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
+              ...(params.cashier_tax_id !== undefined ? { cashier_tax_id: params.cashier_tax_id } : {}),
+            }
           : { expected_updated_at: params.expected_updated_at };
       return apiConfig.httpClient.post<Order>(
         bookingItemPath(params.space_id, params.order_id, params.order_booking_item_id, verbs[params.step]),
@@ -380,7 +391,7 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
     credit: {
       find(params: FindOrderCreditsParams, options?: RequestOptions): Promise<PaginatedResponse<OrderCredit>> {
         const { space_id, ...query } = params;
-        return apiConfig.httpClient.get<PaginatedResponse<OrderCredit>>(spacePath(space_id, "credits"), { ...options, params: query });
+        return apiConfig.httpClient.get<PaginatedResponse<OrderCredit>>(spacePath(space_id, "order-credits"), { ...options, params: query });
       },
 
       get(params: GetOrderCreditParams, options?: RequestOptions): Promise<OrderCredit> {

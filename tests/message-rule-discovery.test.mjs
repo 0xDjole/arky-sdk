@@ -10,7 +10,6 @@ const address = "4b6d8f0a-2e3a-4b7d-9f1c-3e5a7b9d1f2a";
 const replyAddress = "8e0a2c4e-6b7d-4f9a-b1c3-5d7f9b1d3f5a";
 const testMessage = "1a5c8e27-4b39-4d60-a2f7-9e3d0c6b5a18";
 const access = "5b7e2c94-1d38-4f60-a9e5-3c8d0f2b6a17";
-const desk = "6c8e0a2c-4e5b-4d9f-b1e3-5a7c9e1b3d4f";
 const content = { en: { subject: "Order {{order.number}}", preheader: null, html: "<p>Thanks</p>", text: "Thanks" } };
 const email = { sender_provider_id: address, from_name: "Shop", reply_to_provider_id: replyAddress, default_language: "en", content };
 const phone = { channels: [{ type: "sms", text: "See you at {{booking.starts_at}}" }] };

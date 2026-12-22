@@ -114,7 +114,13 @@ export const createReturnApi = (apiConfig: ApiConfig) => {
       requireId(params.id, "credit");
       return apiConfig.httpClient.post<OrderCredit>(
         `${returnPath(params.space_id, params.return_id)}/credit`,
-        { id: params.id, expected_updated_at: params.expected_updated_at, ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}) },
+        {
+          id: params.id,
+          expected_updated_at: params.expected_updated_at,
+          ...(params.fiscal_device_id !== undefined ? { fiscal_device_id: params.fiscal_device_id } : {}),
+          ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
+          ...(params.cashier_tax_id !== undefined ? { cashier_tax_id: params.cashier_tax_id } : {}),
+        },
         options,
       );
     },

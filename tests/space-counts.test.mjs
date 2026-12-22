@@ -109,10 +109,7 @@ test("status counts read what a space still has open, with every segment the Ser
       },
       {
         type: "open_shipments_by_type",
-        segments: [
-          { segment: "fulfillment_job", value: 4 },
-          { segment: "fulfillment", value: 1 },
-        ],
+        segments: [{ segment: "fulfillment", value: 5 }],
       },
     ],
   };

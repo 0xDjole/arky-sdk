@@ -27,7 +27,10 @@ import {
 } from "./helpers/arky-fixtures.mjs";
 
 const clientBase = `/v1/spaces/${storefrontIdentity.spaceId}`;
-const fields = [{ id: ids.line, key: "message", type: { type: "text", value: "Hello" } }];
+const fields = [
+  { id: ids.line, key: "message", type: { type: "text", value: "Hello" } },
+  { id: ids.otherLine, key: "about", type: { type: "product", product_id: ids.product } },
+];
 const recordParams = { space_id: storefrontIdentity.spaceId, collection_id: ids.form, key: "contact-message", fields, language: "en" };
 
 function browser(context) {
@@ -48,8 +51,7 @@ function createdRecord(id, overrides = {}) {
     space_id: storefrontIdentity.spaceId,
     collection_id: ids.form,
     key: "contact-message",
-    fields,
-    schema: [],
+    fields: fields.map((field) => ({ ...field, schema_field_id: factoryId(90), unique_reference: false })),
     status: { type: "active" },
     created_at: 1,
     updated_at: 1,
@@ -61,7 +63,7 @@ function pendingKeys(storage) {
   return [...storage.values.keys()].filter((key) => key.startsWith("arky:pending-create:v1:"));
 }
 
-test("content.record.create without an id keeps the factory id until a definite answer", async (context) => {
+test("content.collectionRecord.create without an id keeps the factory id until a definite answer", async (context) => {
   const storage = browser(context);
   let answer = "lost";
   const calls = recordFetch(context, (call) => {
@@ -71,20 +73,20 @@ test("content.record.create without an id keeps the factory id until a definite 
   });
   const client = clientApi(idSequence(factoryId(1), factoryId(2), factoryId(3)));
 
-  await assert.rejects(client.content.record.create(recordParams), /Lost response/);
+  await assert.rejects(client.content.collectionRecord.create(recordParams), /Lost response/);
   assert.equal(pendingKeys(storage).length, 1);
   answer = "ok";
-  assert.equal((await client.content.record.create(recordParams)).id, factoryId(1));
+  assert.equal((await client.content.collectionRecord.create(recordParams)).id, factoryId(1));
   assert.deepEqual(pendingKeys(storage), []);
 
   answer = "refused";
-  await assert.rejects(client.content.record.create(recordParams), /Refused/);
+  await assert.rejects(client.content.collectionRecord.create(recordParams), /Refused/);
   assert.deepEqual(pendingKeys(storage), []);
   answer = "ok";
-  await client.content.record.create(recordParams);
+  await client.content.collectionRecord.create(recordParams);
 
   assert.deepEqual(calls.map((call) => call.body.id), [factoryId(1), factoryId(1), factoryId(2), factoryId(3)]);
-  assert.ok(calls.every((call) => call.path === `${clientBase}/records`));
+  assert.ok(calls.every((call) => call.path === `${clientBase}/collection-records`));
   assert.equal(JSON.stringify([...storage.values.values()]).includes("Hello"), false);
 });
 
@@ -94,11 +96,11 @@ test("a changed record create is a new request, and a wrong answer keeps the pen
   const calls = recordFetch(context, (call) => createdRecord(answerId ?? call.body.id));
   const client = clientApi(idSequence(factoryId(1), factoryId(2)));
   answerId = ids.submission;
-  await assert.rejects(client.content.record.create(recordParams), /names another record/);
+  await assert.rejects(client.content.collectionRecord.create(recordParams), /names another record/);
   assert.equal(pendingKeys(storage).length, 1);
   answerId = null;
   const changed = { ...recordParams, fields: [{ id: ids.line, key: "message", type: { type: "text", value: "Hello again" } }] };
-  assert.equal((await client.content.record.create(changed)).id, factoryId(2));
+  assert.equal((await client.content.collectionRecord.create(changed)).id, factoryId(2));
   assert.deepEqual(calls.map((call) => call.body.id), [factoryId(1), factoryId(2)]);
   assert.deepEqual(pendingKeys(storage), []);
 });
@@ -106,9 +108,9 @@ test("a changed record create is a new request, and a wrong answer keeps the pen
 test("an explicit record id is sent as is, and a factory id needs browser storage", async (context) => {
   const calls = recordFetch(context, (call) => createdRecord(call.body.id));
   const client = clientApi(idSequence());
-  assert.equal((await client.content.record.create({ ...recordParams, id: ids.submission })).id, ids.submission);
-  await assert.rejects(client.content.record.create(recordParams), /Cannot safely start content record/);
-  await assert.rejects(client.content.record.create({ ...recordParams, id: "record-1" }), TypeError);
+  assert.equal((await client.content.collectionRecord.create({ ...recordParams, id: ids.submission })).id, ids.submission);
+  await assert.rejects(client.content.collectionRecord.create(recordParams), /Cannot safely start content record/);
+  await assert.rejects(client.content.collectionRecord.create({ ...recordParams, id: "record-1" }), TypeError);
   assert.equal(calls.length, 1);
 });
 
@@ -116,7 +118,7 @@ test("a storage failure is a DurableRequestError with code storage, recognised w
   const calls = recordFetch(context, () => {
     throw new Error("Nothing may be sent");
   });
-  const error = await clientApi(idSequence()).content.record.create(recordParams).catch((caught) => caught);
+  const error = await clientApi(idSequence()).content.collectionRecord.create(recordParams).catch((caught) => caught);
   assert.match(error.message, /Cannot safely start content record/);
   assert.equal(error.name, "DurableRequestError");
   assert.equal(error.code, "storage");
@@ -133,11 +135,11 @@ test("a storage failure is a DurableRequestError with code storage, recognised w
   assert.equal(calls.length, 0);
 });
 
-test("store.content.record.create generates a factory id when none is provided and preserves non-challenge fields", async (context) => {
+test("store.content.collectionRecord.create generates a factory id when none is provided and sends the fields as given", async (context) => {
   browser(context);
   const calls = recordFetch(context, (call) => createdRecord(call.body.id));
   const store = initialize(storefrontIdentity, { ...idFactories, createId: idSequence(factoryId(7)), apiUrl, locale: "en", sessionStorage: visitorStorage() });
-  const result = await store.content.record.create({ collection_id: ids.form, key: "contact-message", fields, language: "en" });
+  const result = await store.content.collectionRecord.create({ collection_id: ids.form, key: "contact-message", fields, language: "en" });
   assert.equal(result.id, factoryId(7));
   assert.deepEqual(calls[0].body, { id: factoryId(7), collection_id: ids.form, key: "contact-message", fields, language: "en" });
 });
@@ -152,27 +154,27 @@ test("support start and send reuse their factory ids after a lost answer", async
       lose = false;
       throw new TypeError("Lost response");
     }
-    const conversation = { id: conversationId, inbox_id: factoryId(3), type: { type: "chat", language: "en" }, subject: "", state: { type: "waiting_for_space" }, next_message_sequence: 2, identity_read: { type: "unread" }, created_at: 1, updated_at: 1 };
-    if (call.path === `${clientBase}/conversations`) return { conversation, messages: [] };
+    const conversation = { id: conversationId, inbox_id: factoryId(3), type: { type: "chat", language: "en" }, subject: "", state: "waiting_for_space", user_read: { type: "unread" }, unread: false, newest_message_at: 1, created_at: 1, updated_at: 1 };
+    if (call.path === `${clientBase}/inbox-conversations`) return { conversation, messages: [] };
     return {
       conversation,
-      messages: [{ id: call.body.id, conversation_id: conversationId, sequence: 1, type: { type: "chat", text: "Hi", identity_id: ids.user, acting: { type: "self_only" }, session_id: "1b7e3c95-4d28-4f60-b9a1-6c0e8f2d5a34" }, created_at: 1, updated_at: 1 }],
+      messages: [{ id: call.body.id, conversation_id: conversationId, sequence: 1, type: { type: "chat", text: "Hi", identity_id: ids.user, acting: { type: "self_only" }, media_ids: [] }, created_at: 1, updated_at: 1 }],
     };
   });
   const client = clientApi(idSequence(conversationId, messageId));
-  await assert.rejects(client.support.conversation.start({ space_id: storefrontIdentity.spaceId, language: "en", inbox_key: "default" }), /Lost response/);
-  const started = await client.support.conversation.start({ space_id: storefrontIdentity.spaceId, language: "en", inbox_key: "default" });
+  await assert.rejects(client.support.inboxConversation.start({ space_id: storefrontIdentity.spaceId, language: "en", inbox_key: "default" }), /Lost response/);
+  const started = await client.support.inboxConversation.start({ space_id: storefrontIdentity.spaceId, language: "en", inbox_key: "default" });
   assert.equal(started.conversation.id, conversationId);
   lose = true;
   const send = { space_id: storefrontIdentity.spaceId, conversation_id: conversationId, input: { type: "text", text: "Hi" } };
-  await assert.rejects(client.support.conversation.sendMessage(send), /Lost response/);
-  const sent = await client.support.conversation.sendMessage(send);
+  await assert.rejects(client.support.inboxConversation.sendMessage(send), /Lost response/);
+  const sent = await client.support.inboxConversation.sendMessage(send);
   assert.equal(sent.messages[0].id, messageId);
   assert.deepEqual(calls.map((call) => [call.path, call.body.id]), [
-    [`${clientBase}/conversations`, conversationId],
-    [`${clientBase}/conversations`, conversationId],
-    [`${clientBase}/conversations/${conversationId}/messages`, messageId],
-    [`${clientBase}/conversations/${conversationId}/messages`, messageId],
+    [`${clientBase}/inbox-conversations`, conversationId],
+    [`${clientBase}/inbox-conversations`, conversationId],
+    [`${clientBase}/inbox-conversations/${conversationId}/messages`, messageId],
+    [`${clientBase}/inbox-conversations/${conversationId}/messages`, messageId],
   ]);
   assert.deepEqual(pendingKeys(storage), []);
 });
@@ -254,11 +256,11 @@ test("a challenge token goes with the record create but is no part of the pendin
     return createdRecord(call.body.id);
   });
   const client = clientApi(idSequence(factoryId(1), factoryId(2)));
-  await assert.rejects(client.content.record.create({ ...recordParams, challenge_token: "token-1" }), /Lost response/);
+  await assert.rejects(client.content.collectionRecord.create({ ...recordParams, challenge_token: "token-1" }), /Lost response/);
   assert.equal(pendingKeys(storage).length, 1);
   assert.equal(JSON.stringify([...storage.values.values()]).includes("token-1"), false);
   answer = "ok";
-  assert.equal((await client.content.record.create({ ...recordParams, challenge_token: "token-2" })).id, factoryId(1));
+  assert.equal((await client.content.collectionRecord.create({ ...recordParams, challenge_token: "token-2" })).id, factoryId(1));
   assert.deepEqual(calls.map((call) => [call.body.id, call.body.challenge_token]), [
     [factoryId(1), "token-1"],
     [factoryId(1), "token-2"],

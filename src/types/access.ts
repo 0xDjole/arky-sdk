@@ -1,17 +1,17 @@
 import type { EpochMilliseconds } from "./time";
 import type { CommerceParty, PlaceOfSale, When } from "./common";
-import type { RecordAssignment } from "./content";
 import type { SpaceType } from "./space";
 import type { AccessPlanRef, AccessOfferingOwnership, EntitlementDelivery } from "./accessOffering";
 import type { AccessCondition, AccessRuleType } from "./permission";
 import type {
-  AccessGrantSubscriptionTermsState,
+  AccessGrantPendingChange,
+  AccessGrantVersion,
+  AccessGrantVersionOutcome,
   SubscriptionEveryStatus,
   SubscriptionNeverStatus,
   SubscriptionPaymentMethod,
-  SubscriptionTarget,
   SubscriptionProductChoice,
-  SubscriptionTerms,
+  SubscriptionTarget,
 } from "./subscription";
 
 export interface AccessProductChoice {
@@ -22,12 +22,26 @@ export interface AccessProductChoice {
   allocation_weight: number;
 }
 
+export interface AccessRule {
+  id: string;
+  space_id: string;
+  access_id: string;
+  type: AccessRuleType;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
+}
+
+export interface AccessRuleInput {
+  id: string;
+  type: AccessRuleType;
+}
+
 export interface Access {
   id: string;
   space_id: string;
   key: string;
   conditions: AccessCondition[];
-  rules: AccessRuleType[];
+  rules: AccessRule[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -46,7 +60,7 @@ export interface AccessEntry {
   space_id: string;
   key: string;
   source: AccessSource;
-  rules: AccessRuleType[];
+  rules: AccessRuleInput[];
 }
 
 export interface SpaceAccess {
@@ -88,29 +102,6 @@ export type AccessGrantSubject =
 export type CompanyIdentityScope = { type: "same_space" } | { type: "other_space"; space_id: string };
 export type RenewalLimit = { type: "unlimited" } | { type: "remaining"; count: number };
 
-interface DirectAssignment {
-  subject: AccessGrantSubject;
-  target: SubscriptionTarget;
-  access_id: string;
-  by_identity_id: string;
-  accepted_at: EpochMilliseconds;
-  effective_at: EpochMilliseconds;
-  valid_until: When;
-  timezone: string;
-  status: SubscriptionNeverStatus;
-}
-
-interface PurchasedGrant {
-  subject: AccessGrantSubject;
-  target: SubscriptionTarget;
-  offering_id: string;
-  ownership: AccessOfferingOwnership;
-  entered_plan_at: EpochMilliseconds;
-  effective_at: EpochMilliseconds;
-  valid_until: When;
-  terms: AccessGrantSubscriptionTermsState;
-}
-
 export type CheckoutTool =
   | { type: "book"; sales_channel_id: string; market_id: string }
   | { type: "order"; sales_channel_id: string; market_id: string; place_of_sale: PlaceOfSale };
@@ -121,34 +112,74 @@ export type AccessGrantType =
   | { type: "delegate"; access_ids: string[]; identity_id: string; status: AccessGrantStatus }
   | { type: "agent"; step_id: string; access_ids: string[]; checkout_tools: CheckoutTool[] }
   | { type: "company"; access_ids: string[]; company_id: string; identity_scope: CompanyIdentityScope; locations: CompanyGrantLocations; status: AccessGrantStatus }
-  | (DirectAssignment & { type: "direct" })
-  | (DirectAssignment & {
+  | {
+      type: "direct";
+      subject: AccessGrantSubject;
+      target: SubscriptionTarget;
+      access_id: string;
+      by_identity_id: string;
+      accepted_at: EpochMilliseconds;
+      effective_at: EpochMilliseconds;
+      valid_until: When;
+      timezone: string;
+      status: SubscriptionNeverStatus;
+    }
+  | {
       type: "assigned_plan";
+      subject: AccessGrantSubject;
+      target: SubscriptionTarget;
+      access_id: string;
+      grant_version_id: string;
       plan: AccessPlanRef;
       ownership: AccessOfferingOwnership;
+      by_identity_id: string;
       entered_plan_at: EpochMilliseconds;
+      accepted_at: EpochMilliseconds;
+      effective_at: EpochMilliseconds;
+      valid_until: When;
+      timezone: string;
       negotiated_minimum: boolean;
-    })
-  | (PurchasedGrant & { type: "one_time"; status: SubscriptionNeverStatus })
-  | (PurchasedGrant & {
+      status: SubscriptionNeverStatus;
+    }
+  | {
+      type: "one_time";
+      subject: AccessGrantSubject;
+      target: SubscriptionTarget;
+      offering_id: string;
+      ownership: AccessOfferingOwnership;
+      entered_plan_at: EpochMilliseconds;
+      effective_at: EpochMilliseconds;
+      valid_until: When;
+      version: AccessGrantVersion;
+      pending: AccessGrantPendingChange;
+      status: SubscriptionNeverStatus;
+    }
+  | {
       type: "recurring";
-      status: SubscriptionEveryStatus;
+      subject: AccessGrantSubject;
+      target: SubscriptionTarget;
+      offering_id: string;
+      ownership: AccessOfferingOwnership;
+      entered_plan_at: EpochMilliseconds;
+      effective_at: EpochMilliseconds;
+      valid_until: When;
+      version: AccessGrantVersion;
+      pending: AccessGrantPendingChange;
+      renewals: RenewalLimit;
       next_occurrence_index: number;
       payment_method: SubscriptionPaymentMethod;
-      renewals: RenewalLimit;
-    })
+      status: SubscriptionEveryStatus;
+    }
   | {
-      type: "ended";
-      agreement_id: string;
-      effective_at: EpochMilliseconds;
-      offering_id: string;
-      subject: CommerceParty;
+      type: "historical";
+      grant_id: string;
+      subject: AccessGrantSubject;
       target: SubscriptionTarget;
-      reason:
-        | { type: "replaced"; next_terms_id: string }
-        | { type: "withdrawn"; reason: string }
-        | { type: "expired"; reason: string };
-      terms: SubscriptionTerms;
+      offering_id: string;
+      ownership: AccessOfferingOwnership;
+      version: AccessGrantVersion;
+      outcome: AccessGrantVersionOutcome;
+      closed_at: EpochMilliseconds;
     };
 
 export interface AccessGrant {
@@ -221,7 +252,6 @@ export interface ListedIdentity {
   id: string;
   email: string | null;
   number: string | null;
-  records: RecordAssignment[];
 }
 
 export interface ListedSpaceIdentityAccess {
@@ -231,7 +261,6 @@ export interface ListedSpaceIdentityAccess {
 
 export interface IdentityProfile {
   identity_id: string;
-  records: RecordAssignment[];
 }
 
 export interface FindSpaceIdentityDirectoryParams {
@@ -356,7 +385,7 @@ export interface CreateAccessParams {
   id: string;
   key: string;
   conditions?: AccessCondition[];
-  rules: AccessRuleType[];
+  rules: AccessRuleInput[];
 }
 
 export interface GetAccessParams {
@@ -375,7 +404,7 @@ export interface UpdateAccessParams {
   expected_updated_at: EpochMilliseconds;
   key: string;
   conditions?: AccessCondition[];
-  rules: AccessRuleType[];
+  rules: AccessRuleInput[];
 }
 
 export interface DeleteAccessParams {

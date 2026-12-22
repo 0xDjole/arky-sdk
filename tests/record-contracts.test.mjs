@@ -20,6 +20,8 @@ import {
 const collectionId = "65b1c04a-e82f-42d6-9173-54fd2e29a860";
 const recordId = "c247b1d6-90a4-42b8-8651-a39d4d5eabf0";
 const mediaId = "7c814c0e-f20d-4479-a5e8-681fbab490c5";
+const patientFieldId = "4b7d9f1e-2c60-4a85-9e3b-6f8a0c2d4e57";
+const patientFields = [{ id: ids.line, key: "patient", type: { type: "identity", identity_id: ids.user } }];
 const apiToken = `arky_api_${"a".repeat(42)}A`;
 const recordsPath = `/v1/spaces/${ids.space}/collection-records`;
 
@@ -33,8 +35,7 @@ function chart(overrides = {}) {
     space_id: ids.space,
     collection_id: collectionId,
     key: recordId,
-    fields: [{ id: ids.line, key: "patient", type: { type: "identity", identity_id: ids.user } }],
-    schema: [],
+    fields: [{ id: ids.line, schema_field_id: patientFieldId, key: "patient", type: { type: "identity", identity_id: ids.user }, unique_reference: true }],
     status: { type: "active" },
     created_at: 1,
     updated_at: 1,
@@ -46,28 +47,63 @@ function chart(overrides = {}) {
 
 test("a record that names a person is written and read through the one record family, by its collection and key", async (context) => {
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? { deleted: true } : chart());
-  const api = admin().content.record;
-  const fields = chart().fields;
+  const api = admin().content.collectionRecord;
   const key = recordId;
-  await api.create({ space_id: ids.space, id: recordId, collection_id: collectionId, key, fields, schema: [], status: { type: "draft" } });
+  await api.create({ space_id: ids.space, id: recordId, collection_id: collectionId, key, fields: patientFields, status: { type: "draft" } });
   await api.get({ space_id: ids.space, id: recordId });
-  await api.update({ space_id: ids.space, id: recordId, expected_updated_at: 6, fields, status: { type: "active" } });
+  await api.getByKey({ space_id: ids.space, collection_id: collectionId, key: "chart/1" });
+  await api.update({ space_id: ids.space, id: recordId, expected_updated_at: 6, fields: patientFields, status: { type: "active" } });
   await api.delete({ space_id: ids.space, id: recordId, expected_updated_at: 7 });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", recordsPath, {}, { id: recordId, collection_id: collectionId, key, fields, schema: [], status: { type: "draft" } }],
+    ["POST", recordsPath, {}, { id: recordId, collection_id: collectionId, key, fields: patientFields, status: { type: "draft" } }],
     ["GET", `${recordsPath}/${recordId}`, {}, null],
-    ["PUT", `${recordsPath}/${recordId}`, {}, { expected_updated_at: 6, fields, status: { type: "active" } }],
+    ["GET", `${recordsPath}/by-key/chart%2F1`, { collection_id: collectionId }, null],
+    ["PATCH", `${recordsPath}/${recordId}`, {}, { expected_updated_at: 6, fields: patientFields, status: { type: "active" } }],
     ["DELETE", `${recordsPath}/${recordId}`, { expected_updated_at: "7" }, null],
   ]);
   assert.ok(calls.every((call) => call.headers.get("authorization") === `Bearer ${apiToken}`));
+  assert.equal("record" in admin().content, false);
+});
+
+test("a record change names only the fields it fills and the fields it empties", async (context) => {
+  const calls = recordFetch(context, () => chart());
+  const api = admin().content.collectionRecord;
+  const note = { id: ids.otherLine, key: "note", type: { type: "text", value: "Left early" } };
+  await api.update({ space_id: ids.space, id: recordId, expected_updated_at: 6, fields: [note] });
+  await api.update({ space_id: ids.space, id: recordId, expected_updated_at: 7, clear_field_ids: [patientFieldId] });
+  await api.update({ space_id: ids.space, id: recordId, expected_updated_at: 8, key: "chart-renamed" });
+  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
+    ["PATCH", `${recordsPath}/${recordId}`, { expected_updated_at: 6, fields: [note] }],
+    ["PATCH", `${recordsPath}/${recordId}`, { expected_updated_at: 7, clear_field_ids: [patientFieldId] }],
+    ["PATCH", `${recordsPath}/${recordId}`, { expected_updated_at: 8, key: "chart-renamed" }],
+  ]);
+});
+
+test("the records linked to many items come back per item, a hundred items a request, each item asked once", async (context) => {
+  const targets = Array.from({ length: 205 }, (_, index) => `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`);
+  const linked = (targetId) => ({ target_id: targetId, records: [chart({ fields: [{ id: ids.line, schema_field_id: patientFieldId, key: "patient", type: { type: "identity", identity_id: targetId }, unique_reference: true }] })] });
+  const calls = recordFetch(context, (call) => call.body.target_ids.map(linked));
+  const api = admin().content.collectionRecord;
+  const answer = await api.findLinked({ space_id: ids.space, collection_id: collectionId, link_field_id: patientFieldId, target_ids: [...targets, targets[0], targets[204]] });
+  assert.deepEqual(answer.map((entry) => entry.target_id), targets);
+  assert.equal(answer[204].records[0].fields[0].type.identity_id, targets[204]);
+  assert.deepEqual(calls.map((call) => [call.method, call.path, call.body.target_ids.length]), [
+    ["POST", `${recordsPath}/linked`, 100],
+    ["POST", `${recordsPath}/linked`, 100],
+    ["POST", `${recordsPath}/linked`, 5],
+  ]);
+  assert.deepEqual(calls[2].body, { collection_id: collectionId, link_field_id: patientFieldId, target_ids: targets.slice(200) });
+  assert.deepEqual(await api.findLinked({ space_id: ids.space, collection_id: collectionId, link_field_id: patientFieldId, target_ids: [] }), []);
+  await assert.rejects(api.findLinked({ space_id: ids.space, collection_id: collectionId, link_field_id: patientFieldId, target_ids: ["patient-1"] }), TypeError);
+  await assert.rejects(api.findLinked({ space_id: ids.space, collection_id: collectionId, link_field_id: "patient", target_ids: [ids.user] }), TypeError);
+  assert.equal(calls.length, 3);
 });
 
 test("a record import sends app-picked rows for one collection in one call and answers each row's outcome", async (context) => {
   const otherRecordId = "2d6f9b14-8a37-4c05-b1e2-7f4a0c8d5e96";
-  const fields = chart().fields;
   const rows = [
-    { id: recordId, key: "chart-1", fields, schema: [], status: { type: "draft" } },
-    { id: otherRecordId, key: "chart-2", fields, schema: [] },
+    { id: recordId, key: "chart-1", fields: patientFields, status: { type: "draft" } },
+    { id: otherRecordId, key: "chart-2", fields: patientFields },
   ];
   const result = {
     rows_total: 2,
@@ -80,7 +116,7 @@ test("a record import sends app-picked rows for one collection in one call and a
     ],
   };
   const calls = recordFetch(context, () => result);
-  const api = admin().content.record;
+  const api = admin().content.collectionRecord;
   assert.deepEqual(await api.import({ space_id: ids.space, collection_id: collectionId, rows }), result);
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `${recordsPath}/import`, {}, { collection_id: collectionId, rows }],
@@ -93,38 +129,35 @@ test("a record is finished on create or update, withdrawn and finished again wit
   const finished = chart({ status: { type: "final", finalized_at: 10 }, updated_at: 10 });
   const withdrawn = chart({ status: { type: "withdrawn", finalized_at: 10, withdrawn_at: 20 }, updated_at: 20 });
   const calls = recordFetch(context, (call) => call.body?.status?.type === "withdrawn" ? withdrawn : finished);
-  const api = admin().content.record;
-  const fields = chart().fields;
+  const api = admin().content.collectionRecord;
   const key = recordId;
-  assert.deepEqual((await api.create({ space_id: ids.space, id: recordId, collection_id: collectionId, key, fields, schema: [], status: { type: "final" } })).status, finished.status);
+  assert.deepEqual((await api.create({ space_id: ids.space, id: recordId, collection_id: collectionId, key, fields: patientFields, status: { type: "final" } })).status, finished.status);
   assert.deepEqual((await api.update({ space_id: ids.space, id: recordId, expected_updated_at: 10, status: { type: "withdrawn" } })).status, withdrawn.status);
   assert.deepEqual((await api.update({ space_id: ids.space, id: recordId, expected_updated_at: 20, status: { type: "final" } })).status, finished.status);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", recordsPath, { id: recordId, collection_id: collectionId, key, fields, schema: [], status: { type: "final" } }],
-    ["PUT", `${recordsPath}/${recordId}`, { expected_updated_at: 10, status: { type: "withdrawn" } }],
-    ["PUT", `${recordsPath}/${recordId}`, { expected_updated_at: 20, status: { type: "final" } }],
+    ["POST", recordsPath, { id: recordId, collection_id: collectionId, key, fields: patientFields, status: { type: "final" } }],
+    ["PATCH", `${recordsPath}/${recordId}`, { expected_updated_at: 10, status: { type: "withdrawn" } }],
+    ["PATCH", `${recordsPath}/${recordId}`, { expected_updated_at: 20, status: { type: "final" } }],
   ]);
 });
 
-test("a pick names its record by id and carries the answers to that record's schema, sent as given on a product and a person", async (context) => {
+test("a record's values, picks from other records and links to a product or a person are sent as given", async (context) => {
   const calls = recordFetch(context, () => chart());
   const api = admin();
   const productId = "6a8c0e2f-4b5d-4f7a-9c1e-3d5f7b9a1c2e";
-  const records = [{
-    record_id: recordId,
-    fields: [
-      { id: "0d2f4b6a-8c1e-4a3b-9d5f-7e9a1c3b5d70", key: "size", type: { type: "select_one", option_key: "large" } },
-      { id: "0d2f4b6a-8c1e-4a3b-9d5f-7e9a1c3b5d71", key: "tags", type: { type: "select_many", option_keys: ["organic", "local"] } },
-      { id: "0d2f4b6a-8c1e-4a3b-9d5f-7e9a1c3b5d72", key: "weight", type: { type: "number", value: 1.5 } },
-      { id: "0d2f4b6a-8c1e-4a3b-9d5f-7e9a1c3b5d73", key: "fragile", type: { type: "boolean", value: false } },
-      { id: "0d2f4b6a-8c1e-4a3b-9d5f-7e9a1c3b5d74", key: "origin", type: { type: "geo_location", value: { lat: 43.8563, lon: 18.4131 } } },
-    ],
-  }];
-  await api.commerce.product.update({ space_id: ids.space, id: productId, expected_updated_at: 1, records });
-  await api.identities.update({ space_id: ids.space, id: ids.user, expected_updated_at: 2, records });
+  const fields = [
+    { id: "0d2f4b6a-8c1e-4a3b-9d5f-7e9a1c3b5d70", key: "size", type: { type: "select_one", option_key: "large" } },
+    { id: "0d2f4b6a-8c1e-4a3b-9d5f-7e9a1c3b5d71", key: "tags", type: { type: "select_many", option_keys: ["organic", "local"] } },
+    { id: "0d2f4b6a-8c1e-4a3b-9d5f-7e9a1c3b5d72", key: "weight", type: { type: "number", value: 1.5 } },
+    { id: "0d2f4b6a-8c1e-4a3b-9d5f-7e9a1c3b5d73", key: "fragile", type: { type: "boolean", value: false } },
+    { id: "0d2f4b6a-8c1e-4a3b-9d5f-7e9a1c3b5d74", key: "origin", type: { type: "geo_location", value: { lat: 43.8563, lon: 18.4131 } } },
+    { id: "0d2f4b6a-8c1e-4a3b-9d5f-7e9a1c3b5d75", key: "product", type: { type: "product", product_id: productId } },
+    { id: "0d2f4b6a-8c1e-4a3b-9d5f-7e9a1c3b5d76", key: "maker", type: { type: "identity", identity_id: ids.user } },
+    { id: "0d2f4b6a-8c1e-4a3b-9d5f-7e9a1c3b5d77", key: "group", type: { type: "record", record_id: ids.form } },
+  ];
+  await api.content.collectionRecord.create({ space_id: ids.space, id: recordId, collection_id: collectionId, key: "tea-details", fields });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["PUT", `/v1/spaces/${ids.space}/products/${productId}`, { expected_updated_at: 1, records }],
-    ["PATCH", `/v1/spaces/${ids.space}/identities/${ids.user}`, { expected_updated_at: 2, records }],
+    ["POST", recordsPath, { id: recordId, collection_id: collectionId, key: "tea-details", fields }],
   ]);
 });
 
@@ -147,7 +180,7 @@ test("a collection's records are a page of that collection: all of them, one sta
 test("staff print a record through its own call with no body, and read one file it names by the file and variant", async (context) => {
   const link = { url: "https://private.example.test/object?signature=limited", expires_at: 1_900_000_300_000 };
   const calls = recordFetch(context, (call) => call.path.endsWith("/print") ? chart() : link);
-  const api = admin().content.record;
+  const api = admin().content.collectionRecord;
   assert.deepEqual(await api.print({ space_id: ids.space, id: recordId }), chart());
   assert.deepEqual(await api.fileLink({ space_id: ids.space, id: recordId, media_id: mediaId, variant: "original" }), link);
   await api.fileLink({ space_id: ids.space, id: recordId, media_id: mediaId, variant: "thumbnail" });
@@ -164,12 +197,12 @@ test("staff print a record through its own call with no body, and read one file 
 
 test("a signed-in person creates and reads a file of a record the site opens to them, with their own session", async (context) => {
   const link = { url: "https://private.example.test/user?signature=limited", expires_at: 1_900_000_300_000 };
-  const record = { id: recordId, space_id: ids.space, collection_id: collectionId, key: recordId, fields: chart().fields, schema: [], created_at: 1, updated_at: 1 };
+  const record = { id: recordId, space_id: ids.space, collection_id: collectionId, key: recordId, fields: chart().fields, status: { type: "active" }, created_at: 1, updated_at: 1 };
   const calls = recordFetch(context, (call) => call.path.includes("/files/") ? link : record);
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: signedInStorage() });
-  assert.deepEqual(await store.content.record.create({ id: recordId, collection_id: collectionId, key: recordId, fields: chart().fields, language: "en" }), record);
-  assert.deepEqual(await store.content.record.get({ id: recordId }), record);
-  assert.deepEqual(await store.content.record.fileLink({ id: recordId, media_id: mediaId, variant: "small" }), link);
+  assert.deepEqual(await store.content.collectionRecord.create({ id: recordId, collection_id: collectionId, key: recordId, fields: patientFields, language: "en" }), record);
+  assert.deepEqual(await store.content.collectionRecord.get({ id: recordId }), record);
+  assert.deepEqual(await store.content.collectionRecord.fileLink({ id: recordId, media_id: mediaId, variant: "small" }), link);
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["POST", `/v1/spaces/${ids.space}/collection-records`, {}],
     ["GET", `/v1/spaces/${ids.space}/collection-records/${recordId}`, {}],
@@ -185,8 +218,8 @@ test("a signed-in person creates and reads a file of a record the site opens to 
 test("a record the site does not open answers the Server's 404, and nothing else is tried", async (context) => {
   const calls = recordFetch(context, () => errorResponse(404, "RECORD.NOT_FOUND", "Record not found"));
   const client = createArky({ ...fixedIdFactories, apiUrl, sessionStorage: new SessionStorage() });
-  await assert.rejects(client.content.record.get({ space_id: ids.space, id: recordId }), { code: "RECORD.NOT_FOUND", statusCode: 404 });
-  await assert.rejects(client.content.record.fileLink({ space_id: ids.space, id: recordId, media_id: mediaId, variant: "original" }), { code: "RECORD.NOT_FOUND", statusCode: 404 });
+  await assert.rejects(client.content.collectionRecord.get({ space_id: ids.space, id: recordId }), { code: "RECORD.NOT_FOUND", statusCode: 404 });
+  await assert.rejects(client.content.collectionRecord.fileLink({ space_id: ids.space, id: recordId, media_id: mediaId, variant: "original" }), { code: "RECORD.NOT_FOUND", statusCode: 404 });
   assert.deepEqual(calls.map((call) => call.path), [
     `/v1/spaces/${ids.space}/collection-records/${recordId}`,
     `/v1/spaces/${ids.space}/collection-records/${recordId}/files/${mediaId}`,
@@ -214,8 +247,7 @@ test("client media.create opens a visitor session before PUT, falling back to st
     id: mediaId,
     space_id: ids.space,
     file_name: "upload.pdf",
-    type: { type: "private", identity_id: ids.user, content: { type: "pdf", original: { size_bytes: 4, sha256: "a".repeat(64) } } },
-    status: { type: "active" },
+    type: { type: "private_identity_pdf", identity_id: ids.user, original: { size_bytes: 4, sha256: "a".repeat(64) } },
     created_at: 1,
     updated_at: 1,
   };

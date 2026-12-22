@@ -71,7 +71,7 @@ test("the webhook event list carries the ten subscription events and access_offe
     "subscription.renewal_skipped",
     "subscription.payment_method_changed",
   ];
-  assert.equal(WEBHOOK_UNIT_EVENT_TYPES.length, 122);
+  assert.equal(WEBHOOK_UNIT_EVENT_TYPES.length, 119);
   for (const added of ["promotion_code.updated", "credit_note.outside_number_removed"]) assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(added), added);
   assert.equal(new Set(WEBHOOK_UNIT_EVENT_TYPES).size, WEBHOOK_UNIT_EVENT_TYPES.length);
   assert.deepEqual(WEBHOOK_UNIT_EVENT_TYPES.filter((event) => event.startsWith("subscription.")), subscriptionEvents);

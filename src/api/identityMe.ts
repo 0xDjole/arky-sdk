@@ -6,11 +6,9 @@ import type { BookingResourceScheduleRow, FindOwnBookingResourceBookingsParams }
 import type { RequestOptions } from "../types/api";
 import type { DeletedResponse, PaginatedResponse } from "../types/common";
 import type { OwnMembership } from "../types/access";
-import type { ContentRecord } from "../types/content";
 import type {
   MeFindBookingsParams,
   MeFindMembershipsParams,
-  MeFindRecordsParams,
   MeFindSpacesParams,
 } from "../types/lookup";
 import type { Space } from "../types/space";
@@ -62,12 +60,7 @@ export const createOwnBookingResourceApi = (httpClient: HttpClient) => ({
       `${mePath}/booking-resource`,
       {
         id: requireId(params.id, "booking resource"),
-        slugs: params.slugs,
-        fields: params.fields,
-        records: params.records,
-        timezone: params.timezone,
-        hours: params.hours,
-        time_off: params.time_off,
+        schedule: params.schedule,
       },
       options,
     );
@@ -78,12 +71,7 @@ export const createOwnBookingResourceApi = (httpClient: HttpClient) => ({
       `${mePath}/booking-resource`,
       {
         expected_updated_at: params.expected_updated_at,
-        slugs: params.slugs,
-        fields: params.fields,
-        records: params.records,
-        timezone: params.timezone,
-        hours: params.hours,
-        time_off: params.time_off,
+        schedule: params.schedule,
       },
       options,
     );
@@ -105,12 +93,6 @@ export function createIdentityMeApi(apiConfig: ApiConfig) {
       requireSpaceId(params.space_id);
       checkFlatQuery(params);
       return apiConfig.httpClient.post<PaginatedResponse<IdentityBooking>>(`${mePath}/bookings/query`, params, options);
-    },
-
-    findRecords(params: MeFindRecordsParams, options?: RequestOptions): Promise<PaginatedResponse<ContentRecord>> {
-      requireSpaceId(params.space_id);
-      checkFlatQuery(params);
-      return apiConfig.httpClient.post<PaginatedResponse<ContentRecord>>(`${mePath}/records/query`, params, options);
     },
 
     findMemberships(params: MeFindMembershipsParams, options?: RequestOptions): Promise<PaginatedResponse<OwnMembership>> {
@@ -151,7 +133,6 @@ export function createIdentityMeApi(apiConfig: ApiConfig) {
         mePath,
         {
           expected_updated_at: params.expected_updated_at,
-          ...(params.records !== undefined ? { records: params.records } : {}),
           ...(params.addresses !== undefined ? { addresses: params.addresses } : {}),
         },
         options,

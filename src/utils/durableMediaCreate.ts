@@ -1,5 +1,5 @@
 import type { LocalizedText } from "../types/common";
-import type { CreateMediaParams, MediaTypeName } from "../types/content";
+import type { CreateMediaParams, MediaVisibility } from "../types/content";
 import { DurableRequestError, withDurableRequestLock } from "./durableRequest";
 import { isCanonicalId } from "./ids";
 import { isRecord } from "./record";
@@ -19,7 +19,7 @@ interface FileMediaCreatePayload {
   space_id: string;
   media_id: string;
   alt: LocalizedText | null;
-  media_type: MediaTypeName;
+  media_type: MediaVisibility;
   type: "file";
   file_name: string;
   mime_type: string;
@@ -32,7 +32,7 @@ interface UrlMediaCreatePayload {
   space_id: string;
   media_id: string;
   alt: LocalizedText | null;
-  media_type: MediaTypeName;
+  media_type: MediaVisibility;
   type: "source_url";
   source_url: string;
 }

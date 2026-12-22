@@ -108,7 +108,7 @@ export function marketSeller(overrides = {}) {
 }
 
 export function marketRecord(key = "hrv", overrides = {}) {
-  return { id: ids.market, key, seller: { type: "none" }, fields: [], countries: [], currency: "eur", tax_mode: "inclusive", payment_option_ids: [ids.paymentOption], ...overrides };
+  return { id: ids.market, key, seller: { type: "none" }, countries: [], currency: "eur", tax_mode: "inclusive", payment_option_ids: [ids.paymentOption], ...overrides };
 }
 
 export function recordFetch(context, respond, { answerMarkets = true } = {}) {
@@ -145,7 +145,6 @@ export function userRecord(id = ids.user, overrides = {}) {
     channels: [],
     pin: { type: "none" },
     addresses: [],
-    records: [],
     created_at: 1_700_000_000_000,
     updated_at: 1_700_000_000_000,
     ...overrides,
@@ -184,7 +183,7 @@ export function authToken(identityId = ids.user, sessionId = ids.session, overri
 export function serverSession(identityId = ids.user, sessionId = ids.session, signedInWith = null) {
   return {
     id: sessionId,
-    scope: { type: "space", space_id: ids.space },
+    space_id: ids.space,
     state: signedInWith
       ? {
           type: "signed_in",
@@ -195,6 +194,7 @@ export function serverSession(identityId = ids.user, sessionId = ids.session, si
           refresh_expires_at: 1_900_000_600_000,
           authenticated_at: 1_700_000_000_000,
           last_seen_at: 1_700_000_000_000,
+          push: { type: "none" },
         }
       : { type: "anonymous", identity_id: identityId, last_seen_at: 1_700_000_000_000 },
     user_agent: null,
@@ -265,14 +265,15 @@ export function cartRecord(overrides = {}) {
     buyer: { type: "identity" },
     sales_channel_id: ids.channel,
     market_id: ids.market,
-    status: { type: "active" },
-    origin: { type: "client", session_id: ids.session },
-    fields: [],
+    place_of_sale: { type: "none" },
+    origin: { type: "client" },
     lines: [],
     deliveries: [],
+    contact: { email: { type: "none" }, name: { type: "none" }, phone: { type: "none" } },
     billing_address: { type: "none" },
     promotion_code_ids: [],
     offer: { type: "none" },
+    status: { type: "active" },
     created_at: 1_700_000_000_000,
     updated_at: 1_700_000_000_001,
     ...overrides,
@@ -286,6 +287,7 @@ export function quoteRecord(overrides = {}) {
     identity_id: ids.user,
     buyer: { type: "identity" },
     market_id: ids.market,
+    place_of_sale: { type: "none" },
     sales_channel_id: ids.channel,
     currency: "eur",
     tax_mode: "inclusive",

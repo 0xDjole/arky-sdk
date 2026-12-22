@@ -10,7 +10,6 @@ import {
   installGlobal,
   placedAcceptance,
   placedOrder,
-  storefrontIdentity,
   recordFetch,
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";

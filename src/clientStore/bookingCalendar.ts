@@ -1,14 +1,17 @@
 import { computed, map, type ReadableAtom } from "nanostores";
 import type { ClientCart } from "../types/cart";
-import type { CatalogContext, PriceRef } from "../types/price";
+import type { CatalogContext } from "../types/price";
 import type {
   AvailabilityResponse,
+  BookingPick,
   BookingResourceAvailability,
+  BookingSlotSelection,
   ClientBookingOffering,
   GetClientAvailabilityParams,
 } from "../types/product";
 import { ArkyError } from "../types/apiError";
 import type { ArkyClient } from "../index";
+import { copyBookingPicks } from "../utils/cartInputs";
 import { requireId } from "../utils/ids";
 import { epochMilliseconds, epochMillisecondsToDate } from "../utils/time";
 import { buyerParty, type CartStore } from "./cart";
@@ -50,10 +53,20 @@ function firstOfMonth(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), 1);
 }
 
+function visitSelection(selection: BookingSlotSelection = {}): Required<BookingSlotSelection> {
+  const { guests = 1, booking_offering_id = null, picks = [] } = selection;
+  if (!Number.isInteger(guests) || guests < 1) throw new TypeError("A booking is for a whole number of at least 1 guest");
+  if (picks.length > 0 && booking_offering_id === null) {
+    throw new TypeError("Picks name the rules of one offering; name its booking_offering_id too");
+  }
+  return { guests, booking_offering_id, picks: copyBookingPicks(picks) };
+}
+
 function emptyState(): ArkyBookingCalendarState {
   return {
     booking_service: null,
     location_id: null,
+    selection: visitSelection(),
     booking_choices: [],
     booking_choices_cursor: null,
     booking_resources: [],
@@ -78,7 +91,6 @@ function resourcesOf(availability: AvailabilityResponse): ArkyBookingCalendarRes
   return availability.booking_resources.map((row) => ({
     id: row.booking_resource_id,
     key: row.resource_key,
-    fields: row.resource_fields,
     timezone: row.timezone,
   }));
 }
@@ -120,18 +132,26 @@ function slotAvailability(
   );
 }
 
+function visitPicks(current: ArkyBookingCalendarState, slot: ArkyBookingSlot): BookingPick[] {
+  const chosen = new Map(current.selection.picks.map((pick) => [pick.rule_id, pick]));
+  return slot.picks.flatMap((pick): BookingPick[] => {
+    const own = chosen.get(pick.rule_id);
+    if (own) return [own];
+    if (pick.type === "offering") return [{ ...pick, resources: [] }];
+    return pick.booking_resource_id === current.selected_booking_resource_id ? [pick] : [];
+  });
+}
+
 export function createBookingCalendar(context: BookingCalendarContext, cart: CartStore) {
   const { client, spaceId, salesChannelId, locale } = context;
   const scope = cart.scope;
   const catalogContext = (): CatalogContext => {
     const marketId = context.marketId();
-    const language = locale.get() || undefined;
     return {
       space_id: spaceId,
       sales_channel_id: salesChannelId,
       ...(marketId !== undefined ? { market_id: marketId } : {}),
       ...(scope.tier !== undefined ? { tier: scope.tier } : {}),
-      ...(language !== undefined ? { language } : {}),
       ...buyerParty(scope.buyer),
     };
   };
@@ -171,10 +191,10 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
 
   function openingMonth(choices: readonly ClientBookingOffering[]): Date {
     const offeringIds = new Set(choices.map((choice) => choice.id));
-    const ends = cart.booking_items
+    const ends = cart.booking_lines
       .get()
-      .filter((item) => offeringIds.has(item.booking_offering_id))
-      .map((item) => item.requested_interval.to);
+      .filter((line) => offeringIds.has(line.type.booking_offering_id))
+      .map((line) => line.type.requested_interval.to);
     return firstOfMonth(ends.length ? epochMillisecondsToDate(epochMilliseconds(Math.max(...ends))) : new Date());
   }
 
@@ -226,32 +246,35 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
     const service = current.booking_service;
     if (!service) return [];
     const language = context.requireLocale();
-    return (filedSlots(current).get(date) ?? []).flatMap((slot, index) => {
-      const choice = choiceFor(current, slot.bookingOfferingId);
-      if (!choice?.price) return [];
-      const multiDay = slotSpansDays(slot.from, slot.to, slot.timezone);
-      const priceRef: PriceRef = { price_id: choice.price.price_id };
+    return (filedSlots(current).get(date) ?? []).flatMap((available, index) => {
+      const { slot, timezone } = available;
+      const price = choiceFor(current, available.bookingOfferingId)?.price;
+      if (!price) return [];
+      const multiDay = slotSpansDays(slot.from, slot.to, timezone);
       return [
         {
-          id: `${slot.bookingOfferingId}-${slot.bookingResourceId}-${slot.from}-${index}`,
+          id: `${available.bookingOfferingId}-${available.bookingResourceId}-${slot.from}-${index}`,
           booking_service_id: service.id,
-          location_id: slot.locationId,
-          booking_resource_id: slot.bookingResourceId,
-          booking_offering_id: slot.bookingOfferingId,
-          price_ref: priceRef,
-          price: choice.price,
+          location_id: available.locationId,
+          booking_resource_id: available.bookingResourceId,
+          booking_offering_id: available.bookingOfferingId,
+          price,
           from: slot.from,
           to: slot.to,
-          timezone: slot.timezone,
+          interval: slot.interval,
+          spots: slot.spots,
+          supplements: slot.supplements,
+          picks: slot.picks,
+          timezone,
           is_multi_day: multiDay,
           time_text: multiDay
-            ? formatServiceSlotRange(slot.from, slot.to, slot.timezone, language)
-            : formatServiceSlotTime(slot.from, slot.to, slot.timezone, language),
+            ? formatServiceSlotRange(slot.from, slot.to, timezone, language)
+            : formatServiceSlotTime(slot.from, slot.to, timezone, language),
           date_text: epochMillisecondsToDate(slot.from).toLocaleDateString(language, {
             weekday: "short",
             month: "short",
             day: "numeric",
-            timeZone: slot.timezone,
+            timeZone: timezone,
           }),
         },
       ];
@@ -292,6 +315,7 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
       do {
         const page: AvailabilityResponse = await readAvailability({
           ...catalogContext(),
+          selection: current.selection,
           booking_service_id: service.id,
           location_id: locationId,
           from,
@@ -348,7 +372,7 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
     if (!slotAvailability(current, slot)) {
       throw new TypeError(`Booking resource ${slot.booking_resource_id} has no matching offering at this branch`);
     }
-    if (choiceFor(current, slot.booking_offering_id)?.price?.price_id !== slot.price_ref.price_id) {
+    if (choiceFor(current, slot.booking_offering_id)?.price?.price_id !== slot.price.price_id) {
       throw new TypeError(`Booking offering ${slot.booking_offering_id} has no matching price in this market`);
     }
   }
@@ -370,11 +394,13 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
 
     async select(params: ArkySelectBookingServiceParams): Promise<ArkyBookingCalendarState> {
       const locationId = requireId(params.location_id, "space location");
+      const visit = visitSelection(params.selection);
       const selection = ++selectionRevision;
       availabilityRevision += 1;
       patch({
         booking_service: null,
         location_id: locationId,
+        selection: visit,
         booking_choices: [],
         booking_choices_cursor: null,
         booking_resources: [],
@@ -389,7 +415,7 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
         if (selection !== selectionRevision) return state.get();
         const service = await client.commerce.catalog.getBookingService({ ...catalogContext(), id: params.booking_service_id });
         if (service.id !== params.booking_service_id) throw new ArkyError("answer_mismatch", "The booking service read answered another service");
-        const cartOfferingIds = [...new Set(cart.booking_items.get().map((item) => item.booking_offering_id))];
+        const cartOfferingIds = [...new Set(cart.booking_lines.get().map((line) => line.type.booking_offering_id))];
         const cartChoices = await readChoicesForIds(service.id, cartOfferingIds);
         if (selection !== selectionRevision) return state.get();
         patch({
@@ -435,6 +461,12 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
       return state.get();
     },
 
+    async setSelection(params: BookingSlotSelection): Promise<ArkyBookingCalendarState> {
+      patch({ selection: visitSelection(params), ...clearSelection() });
+      await loadMonth();
+      return state.get();
+    },
+
     setTimezone(params: ArkySetTimezoneParams): void {
       patch({ timezone: params.timezone, selected_slot: null });
       refresh();
@@ -476,19 +508,19 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
       }
       assertBookable(current, slot);
       await cart.ensure();
-      const result = await cart.addBooking({
+      const result = await cart.addLine({
         ...(params.id !== undefined ? { id: params.id } : {}),
-        booking_offering_id: slot.booking_offering_id,
-        location_id: slot.location_id,
-        resource: current.selected_booking_resource_id
-          ? { type: "resource", booking_resource_id: slot.booking_resource_id }
-          : { type: "any" },
-        requested_interval: { from: slot.from, to: slot.to },
-        supplements: params.supplements ?? [],
-        capacity_units: params.capacity_units ?? 1,
-        record_id: params.record_id ?? null,
-        price: slot.price_ref,
-        ...(params.session !== undefined ? { session: params.session } : {}),
+        price_id: slot.price.price_id,
+        ...(params.record_ids !== undefined ? { record_ids: params.record_ids } : {}),
+        type: {
+          type: "booking",
+          booking_offering_id: slot.booking_offering_id,
+          location_id: slot.location_id,
+          requested_interval: { from: slot.from, to: slot.to },
+          guests: current.selection.guests,
+          picks: visitPicks(current, slot),
+          ...(params.session !== undefined ? { session: params.session } : {}),
+        },
       });
       patch(clearSelection());
       refresh();

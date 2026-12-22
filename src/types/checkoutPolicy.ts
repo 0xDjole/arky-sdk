@@ -57,7 +57,8 @@ export type CartReview = { type: "direct"; mode: CheckoutMode } | ({ type: "revi
 export type CheckoutSignIn = { type: "none" } | { type: "pending_pin"; session_id: string };
 
 export interface CartLinkPreviewLine {
-  service_key: string;
+  booking_offering_id: string;
+  booking_service_id: string;
   interval: TimeRange;
 }
 

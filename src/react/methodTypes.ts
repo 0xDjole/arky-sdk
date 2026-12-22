@@ -1,8 +1,6 @@
 export type ArkyMethodType = "read" | "write";
 
 export const ARKY_METHOD_TYPES = {
-  "broadcast.fields": "read",
-  "broadcast.preview": "read",
   "commerce.accessOffering.previewMigration": "read",
   "commerce.cart.offer.quote": "read",
   "commerce.cart.pendingCheckout": "read",
@@ -24,9 +22,10 @@ export const ARKY_METHOD_TYPES = {
   "commerce.subscription.reviewTerms": "read",
   "companies.location.reviewTaxRegistration": "write",
   "companies.reviewTaxRegistration": "write",
+  "content.collectionRecord.fileLink": "read",
   "content.load": "read",
+  "content.loadLinked": "read",
   "content.loadRecords": "read",
-  "content.record.fileLink": "read",
   "content.resolveFields": "read",
   "identities.export": "read",
   "identities.previewImport": "read",
@@ -35,6 +34,8 @@ export const ARKY_METHOD_TYPES = {
   "loadCatalogAccess": "read",
   "me.export": "read",
   "media.speak": "write",
+  "messageBroadcast.fields": "read",
+  "messageBroadcast.preview": "read",
   "notification.incomingMail.retry": "write",
   "notification.messageRule.preview": "read",
   "space.children": "read",
@@ -48,8 +49,8 @@ export const ARKY_METHOD_TYPES = {
   "space.simulator.calls.simulateTurn": "write",
   "support.call.blockedCleanup": "read",
   "support.call.retryCleanup": "write",
-  "support.conversation.handBack": "write",
-  "support.conversation.streamMessage": "write",
+  "support.inboxConversation.handBack": "write",
+  "support.inboxConversation.streamMessage": "write",
   "support.incomingPhone.retry": "write",
 } as const satisfies Readonly<Record<string, ArkyMethodType>>;
 
@@ -86,7 +87,7 @@ export const ARKY_NON_INFINITE_FINDS = [
   "commerce.catalog.findBookingServicesByIds",
   "commerce.catalog.findProductsByIds",
   "commerce.catalog.findProductVariantsByIds",
-  "commerce.fulfillmentJob.findItems",
+  "commerce.fulfillment.findItems",
   "commerce.order.findBookingReminders",
   "commerce.order.findFinancialSummaries",
   "commerce.order.findOrdersPayments",
@@ -96,6 +97,7 @@ export const ARKY_NON_INFINITE_FINDS = [
   "commerce.productVariant.findByIds",
   "commerce.productVariant.findFiles",
   "commerce.subscription.findChanges",
+  "content.collectionRecord.findLinked",
   "me.bookingResource.findBookings",
   "me.cartConfirmations.find",
   "notification.emailAddress.findParentDomains",

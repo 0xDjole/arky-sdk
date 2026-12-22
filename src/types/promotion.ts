@@ -1,16 +1,21 @@
 import type { EpochMilliseconds } from "./time";
-import type { CollectionRecordField } from "./field";
 import type { Money, Schedule } from "./common";
 
 export type PromotionTarget =
+  | { type: "all_eligible_items" }
   | { type: "products"; product_ids: string[] }
   | { type: "product_variants"; variant_ids: string[] }
   | { type: "booking_services"; booking_service_ids: string[] }
   | { type: "access_offerings"; offering_ids: string[] }
-  | { type: "access_definitions"; access_ids: string[] }
+  | { type: "access"; access_ids: string[] }
   | { type: "price_tiers"; tiers: string[] }
-  | { type: "records"; record_ids: string[] }
-  | { type: "all_eligible_items" };
+  | {
+      type: "records";
+      collection_id: string;
+      link_field_id: string;
+      field_id: string;
+      record_ids: string[];
+    };
 
 export interface PromotionBuyRequirement {
   target: PromotionTarget;
@@ -23,28 +28,34 @@ export interface PromotionGetDiscount {
   basis_points: number;
 }
 
-export type PromotionEffect =
-  | { type: "item_percentage"; id: string; target: PromotionTarget; basis_points: number }
-  | { type: "item_fixed"; id: string; target: PromotionTarget; amounts: Money[]; scope: PromotionFixedScope }
-  | { type: "order_percentage"; id: string; basis_points: number }
-  | { type: "order_fixed"; id: string; amounts: Money[] }
-  | { type: "delivery_percentage"; id: string; basis_points: number }
-  | { type: "delivery_fixed"; id: string; amounts: Money[] }
-  | { type: "buy_x_get_y"; id: string; buy: PromotionBuyRequirement; get: PromotionGetDiscount };
+export type PromotionEffectType =
+  | { type: "item_percentage"; target: PromotionTarget; basis_points: number }
+  | { type: "item_fixed_per_unit"; target: PromotionTarget; amounts: Money[] }
+  | { type: "item_fixed_once_per_order"; target: PromotionTarget; amounts: Money[] }
+  | { type: "order_percentage"; basis_points: number }
+  | { type: "order_fixed"; amounts: Money[] }
+  | { type: "delivery_percentage"; basis_points: number }
+  | { type: "delivery_fixed"; amounts: Money[] }
+  | { type: "buy_x_get_y"; buy: PromotionBuyRequirement; get: PromotionGetDiscount };
+
+export interface PromotionEffect {
+  id: string;
+  type: PromotionEffectType;
+}
 
 export type PromotionCondition =
   | { type: "signed_in" }
   | { type: "identity"; identity_ids: string[] }
-  | { type: "access_offering"; offering_ids: string[] }
   | { type: "access"; access_ids: string[] }
+  | { type: "access_offering"; offering_ids: string[] }
+  | { type: "access_plan"; plan_ids: string[] }
   | { type: "company"; company_ids: string[] }
   | { type: "company_location"; company_location_ids: string[] }
   | { type: "market"; market_ids: string[] }
   | { type: "sales_channel"; sales_channel_ids: string[] }
   | { type: "minimum_subtotal"; amounts: Money[] }
-  | { type: "item_quantity"; target: PromotionTarget; min_quantity: number; max_quantity: number | null };
-
-export type PromotionFixedScope = { type: "per_unit" } | { type: "once_per_order" };
+  | { type: "item_quantity_at_least"; target: PromotionTarget; min: number }
+  | { type: "item_quantity_between"; target: PromotionTarget; min: number; max: number };
 
 export type PromotionActivation = { type: "codes" } | { type: "automatic" };
 
@@ -64,17 +75,15 @@ export interface Promotion {
   id: string;
   space_id: string;
   key: string;
-  fields: CollectionRecordField[];
   activation: PromotionActivation;
-  conditions: PromotionCondition[];
+  limit: PromotionLimit;
+  buyer_limit: PromotionLimit;
   effects: PromotionEffect[];
   stacking: PromotionStacking;
   priority: number;
-  limit: PromotionLimit;
-  uses: number;
-  buyer_limit: PromotionLimit;
   schedule: Schedule;
   status: PromotionStatus;
+  uses: number;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -105,14 +114,12 @@ export interface CreatePromotionParams {
   space_id: string;
   id: string;
   key: string;
-  fields: CollectionRecordField[];
   activation: PromotionActivation;
-  conditions: PromotionCondition[];
+  limit: PromotionLimit;
+  buyer_limit: PromotionLimit;
   effects: PromotionEffect[];
   stacking: PromotionStacking;
   priority: number;
-  limit: PromotionLimit;
-  buyer_limit: PromotionLimit;
   schedule: Schedule;
   status: PromotionEditableStatus;
 }
@@ -122,13 +129,11 @@ export interface UpdatePromotionParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
-  fields: CollectionRecordField[];
-  conditions: PromotionCondition[];
+  limit: PromotionLimit;
+  buyer_limit: PromotionLimit;
   effects: PromotionEffect[];
   stacking: PromotionStacking;
   priority: number;
-  limit: PromotionLimit;
-  buyer_limit: PromotionLimit;
   schedule: Schedule;
   status: PromotionEditableStatus;
 }

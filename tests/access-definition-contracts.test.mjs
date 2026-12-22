@@ -18,7 +18,10 @@ const identityId = "a35bc883-e98c-4fa9-94a2-8cbb7c3ac755";
 const accessId = "5b7e2c94-1d38-4f60-a9e5-3c8d0f2b6a17";
 const locationA = "0d4f8b26-7a13-4c95-b2e8-6f1a3d9c5e70";
 const locationB = "9e3a6c10-4b27-4d8f-a5c1-2e7b9d0f3a64";
-const accessEntry = (access_id, rules) => ({ access_id, space_id: spaceId, source: { type: "identity_access" }, rules });
+const ruleId = (index) => `4c6e8a0b-2d1f-4b3a-9c5e-${String(index).padStart(12, "0")}`;
+const ruleRows = (types) => types.map((type, index) => ({ id: ruleId(index), type }));
+const storedRules = (rules) => rules.map((rule) => ({ ...rule, space_id: spaceId, access_id: accessId, created_at: 1, updated_at: 1 }));
+const accessEntry = (access_id, types) => ({ access_id, space_id: spaceId, key: "team", source: { type: "identity_access" }, rules: ruleRows(types) });
 const accessOf = (...rules) => ({ owner: false, access_definitions: [accessEntry(accessId, rules)] });
 const atBranches = (ids) => [{ type: "at_locations", location_ids: ids }];
 
@@ -47,8 +50,8 @@ test("platform space discovery uses platform.findSpaces with sorting and opaque 
 test("membership rules use an exact space read while me.findMemberships preserves opaque pages", async (context) => {
   const calls = [];
   const cursor = "memberships:/+==";
-  const membership = { id: "member", space_id: spaceId, space_key: "contract-space", space_type: { type: "standard", network_space_id: parentSpaceId, identity_id: identityId, domains: [], records: [] }, access_ids: [accessId],
-    access: accessOf({ type: "fulfillment", filters: atBranches([locationA]) }), status: { type: "active", identity_id: identityId },
+  const membership = { id: "member", space_id: spaceId, space_key: "contract-space", space_type: { type: "standard", network_space_id: parentSpaceId, identity_id: identityId, status: { type: "active" }, domains: [] }, access_ids: [accessId],
+    access: accessOf({ type: "fulfillment", action: "write", filters: atBranches([locationA]) }), status: { type: "active", identity_id: identityId },
     created_at: 1, updated_at: 1 };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     const parsed = new URL(url);
@@ -74,11 +77,12 @@ test("membership rules use an exact space read while me.findMemberships preserve
 });
 
 test("space access definitions are created under an app-picked id and use exact id/key routes, versioned updates and deletes", async (context) => {
-  const warehouse = [{ type: "inventory", filters: [] }];
-  const access = { id: accessId, space_id: spaceId, key: "warehouse", rules: warehouse, created_at: 1, updated_at: 2 };
+  const warehouse = ruleRows([{ type: "inventory", action: "write", filters: [] }]);
+  const access = { id: accessId, space_id: spaceId, key: "warehouse", conditions: [], rules: storedRules(warehouse), product_choices: [], created_at: 1, updated_at: 2 };
   const picker = [
-    { type: "fulfillment", filters: atBranches([locationA]) },
-    { type: "orders", action: "read" },
+    ...warehouse,
+    { id: ruleId(1), type: { type: "fulfillment", action: "write", filters: atBranches([locationA]) } },
+    { id: ruleId(2), type: { type: "orders", action: "read" } },
   ];
   const calls = [];
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
@@ -111,6 +115,14 @@ test("space access definitions are created under an app-picked id and use exact 
     name: "TypeError",
     message: "The access id must be a canonical UUID v4 picked by the app",
   });
+  await assert.rejects(async () => admin.access.create({ space_id: spaceId, id: accessId, key: access.key, rules: [{ type: { type: "orders", action: "read" } }] }), {
+    name: "TypeError",
+    message: "Every access rule carries an id picked by the app",
+  });
+  await assert.rejects(async () => admin.access.update({ space_id: spaceId, id: accessId, expected_updated_at: 2, key: access.key, rules: [{ type: "orders", action: "read" }] }), {
+    name: "TypeError",
+    message: "Every access rule carries an id picked by the app",
+  });
   assert.equal(calls.length, 6);
 });
 
@@ -140,7 +152,7 @@ test("a member's branches come from its access_definitions' rules, so no call se
 
 test("a Standard space reads the access_definitions its Network space shares with it, a page at a time", async (context) => {
   const parentAccessId = "2e4a6c8e-0b1d-4f3a-9c5e-7a9c1e3b5d7f";
-  const shared = { id: parentAccessId, space_id: parentSpaceId, key: "reception", rules: [{ type: "bookings", action: "write", filters: [] }], created_at: 1, updated_at: 1 };
+  const shared = { id: parentAccessId, space_id: parentSpaceId, key: "reception", conditions: [], rules: ruleRows([{ type: "bookings", action: "write", filters: [] }]), product_choices: [], created_at: 1, updated_at: 1 };
   const calls = recordFetch(context, (_call, count) => ({ items: count === 1 ? [shared] : [], cursor: count === 1 ? "access_definitions:/+=" : null }));
   const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const first = await admin.parentAccess.find({ space_id: spaceId, limit: 10 });
@@ -183,14 +195,14 @@ test("a space has no owner transfer, and members are paused and resumed by statu
 });
 
 test("a access and an API token give orders, payments and identities read-only or read-write access exactly as sent", async (context) => {
-  const rules = [
+  const rules = ruleRows([
     { type: "orders", action: "read" },
     { type: "payments", action: "write" },
     { type: "identities", action: "read", filters: [] },
     { type: "subscriptions", action: "write" },
-  ];
+  ]);
   const tokenId = "6a1c3e85-7b29-4d04-9f6e-2c8a0d4b6e13";
-  const standardSpaces = { type: "ids", space_ids: [spaceId] };
+  const standardSpaces = { type: "selected", space_ids: [spaceId] };
   const calls = recordFetch(context, (call) => call.path.endsWith("/tokens")
     ? { type: "secret_created", token: { id: tokenId, space_id: parentSpaceId, standard_spaces: standardSpaces, expiry: { type: "never" } }, value: `arky_api_${"v".repeat(42)}A` }
     : { id: accessId, space_id: spaceId, key: "bookkeeping", rules, created_at: 1, updated_at: 1 });
@@ -205,10 +217,15 @@ test("a access and an API token give orders, payments and identities read-only o
   ]);
 });
 
-test("a submit_forms grant names its mode, Instant or a challenge provider, and a provider the space can't use is refused at its permission", async (context) => {
+test("a create_records rule names its mode and fields, Instant or a challenge provider, and a provider the space can't use is refused at its permission", async (context) => {
   const providerId = "4f2a8c61-9d37-4b05-a1e8-6c3d9f7b2e50";
-  const visitors = [{ type: "submit_forms", mode: { type: "challenge", provider_id: providerId }, filters: [{ type: "keys", keys: ["kontakt"] }] }];
-  const patients = [{ type: "submit_forms", mode: { type: "instant" }, filters: [] }];
+  const visitors = ruleRows([{
+    type: "create_records",
+    mode: { type: "challenge", provider_id: providerId },
+    filters: [{ type: "in_collection_keys", keys: ["kontakt"] }],
+    fields: { type: "selected", field_ids: ["7d9f1b3c-5e2a-4c4d-8f6b-0a1c3e5d7f92"] },
+  }]);
+  const patients = ruleRows([{ type: "create_records", mode: { type: "instant" }, filters: [], fields: { type: "all" } }]);
   const refusal = errorResponse(400, "GENERAL.VALIDATION_FAILED", "Validation failed", {
     validation_errors: [{ field: "rules.0", error: "PERMISSION.CHALLENGE_PROVIDER_UNUSABLE" }],
   });
@@ -232,13 +249,13 @@ test("a submit_forms grant names its mode, Instant or a challenge provider, and 
 });
 
 test("a subscription access's product deliveries carry their offset and window, and a repeating one its cadence and count, both ways", async (context) => {
-  const rules = [
+  const types = [
     { type: "get_product", variant_ids: ["6a1f3d58-2c94-4e07-b8d6-1f5a7c3e9b20"], quantity: 1, delivery: { type: "once_per_period", offset: 2, window: 5 }, allocation_weight: 1 },
     { type: "get_product", variant_ids: ["9e2c4a71-6d38-4b15-a0f7-3c8e1d5b2a96"], quantity: 60, delivery: { type: "repeating_in_period", cadence: { interval: "month", interval_count: 1 }, count: { type: "per_period" }, offset: 0, window: 7 }, allocation_weight: 1 },
     { type: "get_product", variant_ids: ["2b8e6f14-9c57-4a30-8d2e-5f1a7b3c9e64"], quantity: 2, delivery: { type: "repeating_in_period", cadence: { interval: "week", interval_count: 2 }, count: { type: "per_delivery" }, offset: 1, window: 3 }, allocation_weight: 0 },
   ];
-  const ids = ["0c4e8a27-5b16-4d93-9f2a-7e1b3c6d8a40", "3d7b1e95-8a42-4c60-9e1f-2b6d4a8c0e73", "7f5a2c18-4e93-4d06-b1a8-6c2e9f4b7d31"];
-  const product_choices = rules.map(({ type, ...rule }, index) => ({ ...rule, entitlement_id: ids[index] }));
+  const rules = ruleRows(types);
+  const product_choices = rules.map(({ id, type: { type, ...rule } }) => ({ access_rule_id: id, ...rule }));
   const calls = recordFetch(context, (call) => ({ id: accessId, space_id: spaceId, key: call.body.key, rules: call.body.rules, product_choices, created_at: 1, updated_at: 1 }));
   const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const created = await admin.access.create({ space_id: spaceId, id: accessId, key: "supply", rules });
@@ -250,15 +267,16 @@ test("a subscription access's product deliveries carry their offset and window, 
 });
 
 test("read_indexes access checks and Access commands omit removed expected_indexes", async (context) => {
-  const rules = [{ type: "read_indexes", keys: ["products"] }];
-  const body = { key: "discovery", fields: [], rules };
-  const calls = recordFetch(context, () => ({ id: accessId, space_id: spaceId, key: body.key, rules, fields: [] }));
+  const types = [{ type: "read_indexes", keys: ["products"] }];
+  const rules = ruleRows(types);
+  const body = { key: "discovery", rules };
+  const calls = recordFetch(context, () => ({ id: accessId, space_id: spaceId, key: body.key, conditions: [], rules: storedRules(rules), product_choices: [], created_at: 1, updated_at: 1 }));
   const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   await admin.access.create({ space_id: spaceId, id: accessId, ...body });
   await admin.access.update({ space_id: spaceId, id: accessId, expected_updated_at: 2, ...body });
   assert.deepEqual(calls.map((call) => call.body), [{ id: accessId, ...body }, { expected_updated_at: 2, ...body }]);
 
-  const access = accessOf(...rules);
+  const access = accessOf(...types);
   assert.equal(spaceAccessHolds(access, "read_indexes"), true);
   assert.equal(spaceAccessReads(access, "read_indexes"), false);
   assert.equal(spaceAccessPermits(access, "read_indexes"), false);
@@ -269,9 +287,11 @@ test("space access helpers follow the Server's space-wide and area checks", () =
   const resourceId = "3c7e1a95-2d48-4b06-8f3a-9e5c1b7d2a40";
   const otherAccessId = "6e2c4a80-1f39-4d75-b6a8-0c9e3d5f7b12";
   const thirdAccessId = "8a4c6e02-3b51-4f97-a8c0-2e1d5f7b9c34";
+  const linkFieldId = "0b2d4f6a-8c1e-4a3b-9d5f-7e9a1c3d5b70";
+  const fieldId = "2c4e6a8b-0d1f-4b3c-8e5a-9f1b3d5c7e82";
   const picker = accessOf(
-    { type: "fulfillment", filters: atBranches([locationB]) },
-    { type: "inventory", filters: atBranches([locationA]) },
+    { type: "fulfillment", action: "write", filters: atBranches([locationB]) },
+    { type: "inventory", action: "write", filters: atBranches([locationA]) },
   );
   assert.equal(spaceAccessIsAdmin(picker), false);
   assert.equal(spaceAccessHolds(picker, "fulfillment"), true);
@@ -283,19 +303,19 @@ test("space access helpers follow the Server's space-wide and area checks", () =
   assert.deepEqual(spaceAccessLocations(picker, "fulfillment"), { type: "at_locations", location_ids: [locationB] });
   assert.equal(spaceAccessHolds(picker, "orders"), false);
 
-  const narrowed = accessOf({ type: "fulfillment", filters: [...atBranches([locationA, locationB]), ...atBranches([locationB])] });
+  const narrowed = accessOf({ type: "fulfillment", action: "write", filters: [...atBranches([locationA, locationB]), ...atBranches([locationB])] });
   assert.deepEqual(spaceAccessLocations(narrowed, "fulfillment"), { type: "at_locations", location_ids: [locationB] }, "the filters of one permission all hold");
   assert.equal(spaceAccessCovers(narrowed, "fulfillment", locationA), false);
   assert.equal(spaceAccessCovers(narrowed, "fulfillment", locationB), true);
 
   const twoBranches = { owner: false, access_definitions: [
-    accessEntry(accessId, [{ type: "fulfillment", filters: atBranches([locationB]) }]),
-    accessEntry(otherAccessId, [{ type: "fulfillment", filters: atBranches([locationA]) }]),
+    accessEntry(accessId, [{ type: "fulfillment", action: "write", filters: atBranches([locationB]) }]),
+    accessEntry(otherAccessId, [{ type: "fulfillment", action: "write", filters: atBranches([locationA]) }]),
   ] };
   assert.deepEqual(spaceAccessLocations(twoBranches, "fulfillment"), { type: "at_locations", location_ids: [locationA, locationB].sort() }, "the rules of every access add up");
   assert.equal(spaceAccessLocations(twoBranches, "inventory"), null);
   assert.equal(spaceAccessCovers(twoBranches, "fulfillment", locationA), true);
-  const everywhere = { ...twoBranches, access_definitions: [...twoBranches.access_definitions, accessEntry(thirdAccessId, [{ type: "fulfillment", filters: [] }])] };
+  const everywhere = { ...twoBranches, access_definitions: [...twoBranches.access_definitions, accessEntry(thirdAccessId, [{ type: "fulfillment", action: "write", filters: [] }])] };
   assert.deepEqual(spaceAccessLocations(everywhere, "fulfillment"), { type: "all" });
   assert.equal(spaceAccessReads(everywhere, "fulfillment"), true);
   assert.equal(spaceAccessPermits(everywhere, "fulfillment"), true);
@@ -319,9 +339,12 @@ test("space access helpers follow the Server's space-wide and area checks", () =
       type: "bookings", action: "write",
       filters: [{ type: "on_resources", booking_resource_ids: [resourceId] }, { type: "at_locations", location_ids: [locationA] }],
     },
-    { type: "collections", action: "write", filters: [{ type: "in_collections", collection_ids: [resourceId] }, { type: "own", key: "doctor" }] },
+    {
+      type: "collections", action: "write", fields: { type: "all" },
+      filters: [{ type: "in_collections", collection_ids: [resourceId] }, { type: "own_identity", collection_id: resourceId, field_id: fieldId }],
+    },
     { type: "layouts", action: "read" },
-    { type: "identities_deny", filters: [{ type: "in_records", record_ids: ["1b7d3f95-6c28-4a40-8e13-5f9a2c7e0d64"] }] },
+    { type: "identities_deny", filters: [{ type: "in_records", collection_id: resourceId, link_field_id: linkFieldId, field_id: fieldId, record_ids: ["1b7d3f95-6c28-4a40-8e13-5f9a2c7e0d64"] }] },
   );
   assert.equal(spaceAccessHolds(nurse, "identities"), true);
   assert.equal(spaceAccessReads(nurse, "identities"), true);
@@ -336,12 +359,44 @@ test("space access helpers follow the Server's space-wide and area checks", () =
 
   const reception = accessOf(
     { type: "conversations", action: "write", filters: [{ type: "in_inboxes", inbox_ids: [resourceId] }] },
-    { type: "transcription" },
+    { type: "ai_tools" },
   );
   assert.equal(spaceAccessHolds(reception, "conversations"), true);
   assert.equal(spaceAccessReads(reception, "conversations"), false, "an inbox filter reaches only that inbox's conversations");
-  assert.equal(spaceAccessPermits(reception, "transcription"), true);
-  assert.equal(spaceAccessHolds(nurse, "transcription"), false);
+  assert.equal(spaceAccessPermits(reception, "ai_tools"), true);
+  assert.equal(spaceAccessHolds(nurse, "ai_tools"), false);
+
+  const formReader = accessOf({ type: "collections", action: "read", filters: [], fields: { type: "selected", field_ids: [fieldId] } });
+  assert.equal(spaceAccessHolds(formReader, "collections"), true);
+  assert.equal(spaceAccessReads(formReader, "collections"), false, "a rule that names fields reaches only those fields");
+  const formFiller = accessOf({ type: "collections", action: "fill", filters: [], fields: { type: "all" } });
+  assert.equal(spaceAccessHolds(formFiller, "collections"), true);
+  assert.equal(spaceAccessReads(formFiller, "collections"), false, "filling empty fields gives no reading");
+  assert.equal(spaceAccessPermits(formFiller, "collections"), false, "filling empty fields is no write");
+  const editor = accessOf({ type: "collections", action: "write", filters: [], fields: { type: "all" } });
+  assert.equal(spaceAccessReads(editor, "collections"), true);
+  assert.equal(spaceAccessPermits(editor, "collections"), true);
+
+  const everyService = accessOf(
+    { type: "book_services", services: { type: "all" }, conditions: [], forms: [{ type: "required_once", collection_id: resourceId, link_field_id: linkFieldId }] },
+    { type: "change_own_bookings", services: { type: "selected", booking_service_ids: [resourceId] }, closes_before_start: 3_600_000 },
+    { type: "apply_promotions", promotion_ids: [resourceId], conditions: [] },
+    { type: "catalog", level: { type: "see_prices" }, price_tiers: [], targets: { type: "all" }, channels: { type: "all" } },
+  );
+  assert.equal(spaceAccessPermits(everyService, "book_services"), true);
+  assert.equal(spaceAccessHolds(everyService, "change_own_bookings"), true);
+  assert.equal(spaceAccessPermits(everyService, "change_own_bookings"), false);
+  assert.equal(spaceAccessHolds(everyService, "apply_promotions"), true);
+  assert.equal(spaceAccessReads(everyService, "apply_promotions"), false);
+  assert.equal(spaceAccessReads(everyService, "catalog"), true);
+  const adults = accessOf({
+    type: "book_services",
+    services: { type: "all_except", booking_service_ids: [resourceId] },
+    conditions: [{ type: "date_years_at_least", collection_id: resourceId, link_field_id: linkFieldId, field_id: fieldId, min: 18, timezone: "Europe/Sarajevo" }],
+    forms: [],
+  });
+  assert.equal(spaceAccessHolds(adults, "book_services"), true);
+  assert.equal(spaceAccessPermits(adults, "book_services"), false);
 
   const admin = accessOf({ type: "admin" });
   assert.equal(spaceAccessIsAdmin(admin), true);
@@ -356,10 +411,12 @@ test("space access helpers follow the Server's space-wide and area checks", () =
     "layouts",
     "conversations",
     "analytics",
-    "transcription",
+    "ai_tools",
+    "inboxes",
+    "messaging",
     "standard_spaces",
     "standard_space_access_grants",
-    "verification_activity",
+    "audit_logs",
     "usage_billing",
   ]) {
     assert.equal(spaceAccessHolds(admin, type), true, type);
@@ -372,12 +429,14 @@ test("space access helpers follow the Server's space-wide and area checks", () =
     "read_indexes",
     "product_allowance",
     "purchase_limit",
-    "calls",
+    "call_recordings",
     "identities_deny",
     "receive_bookings",
-    "create_identity",
+    "book_services",
+    "change_own_bookings",
+    "apply_promotions",
+    "create_dependent_identity",
     "network_spaces",
-    "own_records",
     "parent_access_grants",
     "parent_delegates",
     "company_admin",
@@ -389,28 +448,28 @@ test("space access helpers follow the Server's space-wide and area checks", () =
     assert.equal(spaceAccessPermits(admin, excluded), false, excluded);
   }
   const grantManager = accessOf(
-    { type: "access_grants", filters: [{ type: "access_keys", keys: ["cashier"] }] },
-    { type: "delegates", filters: [{ type: "on_identity", filters: [] }] },
-    { type: "parent_access_grants", filters: [{ type: "access_definitions", access_ids: [otherAccessId] }] },
-    { type: "parent_delegates", filters: [] },
+    { type: "access_grants", action: "write", filters: [{ type: "access_keys", keys: ["cashier"] }] },
+    { type: "delegates", action: "write", filters: [{ type: "on_identity", filters: [] }] },
+    { type: "parent_access_grants", action: "write", filters: [{ type: "access_definitions", access_ids: [otherAccessId] }] },
+    { type: "parent_delegates", action: "write", filters: [] },
     { type: "company_access_grants" },
   );
   assert.equal(spaceAccessPermits(grantManager, "parent_delegates"), true);
   assert.equal(spaceAccessPermits(grantManager, "company_access_grants"), true);
   assert.equal(spaceAccessReads(grantManager, "access_grants"), false);
   assert.equal(spaceAccessHolds(grantManager, "delegates"), true);
-  const adminWithCalls = { ...admin, access_definitions: [...admin.access_definitions, accessEntry(otherAccessId, [{ type: "calls", filters: [] }])] };
-  assert.equal(spaceAccessReads(adminWithCalls, "calls"), true);
-  assert.equal(spaceAccessPermits(adminWithCalls, "calls"), true);
-  const oneLine = accessOf({ type: "calls", filters: [{ type: "on_providers", provider_ids: [resourceId] }] });
-  assert.equal(spaceAccessHolds(oneLine, "calls"), true);
-  assert.equal(spaceAccessReads(oneLine, "calls"), false);
+  const adminWithCalls = { ...admin, access_definitions: [...admin.access_definitions, accessEntry(otherAccessId, [{ type: "call_recordings", filters: [] }])] };
+  assert.equal(spaceAccessReads(adminWithCalls, "call_recordings"), true);
+  assert.equal(spaceAccessPermits(adminWithCalls, "call_recordings"), true);
+  const oneLine = accessOf({ type: "call_recordings", filters: [{ type: "on_providers", provider_ids: [resourceId] }] });
+  assert.equal(spaceAccessHolds(oneLine, "call_recordings"), true);
+  assert.equal(spaceAccessReads(oneLine, "call_recordings"), false);
 
   const owner = { owner: true, access_definitions: [] };
   assert.equal(spaceAccessIsAdmin(owner), true);
   assert.equal(spaceAccessPermits(owner, "orders"), true);
   assert.equal(spaceAccessPermits(owner, "layouts"), true);
-  assert.equal(spaceAccessHolds(owner, "calls"), false);
+  assert.equal(spaceAccessHolds(owner, "call_recordings"), false);
   assert.equal(spaceAccessHolds(owner, "read_indexes"), false);
 
   assert.equal(spaceAccessIsAdmin(null), false);
@@ -439,13 +498,13 @@ test("own workspace discovery retains each Space key and access without public p
   const arky = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const page = await arky.me.findMemberships({ index: "my-memberships", limit: 20 });
   assert.deepEqual(page.items.map(({ space_key }) => space_key), ["first-space", "second-space"]);
-  assert.deepEqual(page.items.map(({ access }) => access.access_definitions[0].rules[0]), [{ type: "orders", action: "write" }, { type: "orders", action: "read" }]);
+  assert.deepEqual(page.items.map(({ access }) => access.access_definitions[0].rules[0].type), [{ type: "orders", action: "write" }, { type: "orders", action: "read" }]);
   assert.deepEqual(calls, [{ path: "/v1/identities/me/memberships/query", method: "POST" }]);
 });
 
 test("a nonexpiring email invite is explicitly resent and accepted with its current version", async (context) => {
   const status = { type: "invited_email", email: "packer@example.test", language: "en" };
-  const invited = { id: identityId, space_id: spaceId, space_key: "contract-space", space_type: { type: "standard", network_space_id: parentSpaceId, identity_id: identityId, domains: [], records: [] }, access_ids: [accessId], access: { owner: false, access_definitions: [] }, status, created_at: 1, updated_at: 2 };
+  const invited = { id: identityId, space_id: spaceId, space_key: "contract-space", space_type: { type: "standard", network_space_id: parentSpaceId, identity_id: identityId, status: { type: "active" }, domains: [] }, access_ids: [accessId], access: { owner: false, access_definitions: [] }, status, created_at: 1, updated_at: 2 };
   const accepted = { id: identityId, space_id: spaceId, access_ids: [accessId], status: { type: "active", identity_id: identityId }, created_at: 1, updated_at: 3 };
   const membership = { id: identityId, space_id: spaceId, access_ids: [accessId], status, created_at: 1, updated_at: 2 };
   const calls = [];

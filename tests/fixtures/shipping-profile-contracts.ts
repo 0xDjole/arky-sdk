@@ -1,4 +1,4 @@
-import type { createArky, CreateShippingProfileParams, FindShippingProfilesParams, ShippingMethod, ShippingProfile, ShippingRate, SpaceRecordByKeyParams, UpdateShippingMethodParams } from "arky-sdk";
+import type { createArky, CreateShippingProfileParams, FindShippingProfilesParams, ShippingMethod, ShippingProfile, ShippingRate, ShippingRateInput, SpaceRecordByKeyParams, UpdateShippingMethodParams } from "arky-sdk";
 import type { SpaceRecordByKeyParams as PublicKey } from "arky-sdk/types";
 
 type True<T extends true> = T;
@@ -16,7 +16,7 @@ export type ShippingProfileContracts = [
   True<RequiredField<SpaceRecordByKeyParams, "key">>,
   True<RequiredField<CreateShippingProfileParams, "id">>,
   True<Equal<ShippingMethod["rates"], ShippingRate[]>>,
-  True<Equal<UpdateShippingMethodParams["rates"], ShippingRate[] | undefined>>,
+  True<Equal<UpdateShippingMethodParams["rates"], ShippingRateInput[] | undefined>>,
   True<"shippingRate" extends keyof Space ? false : true>,
   True<"taxRule" extends keyof Space ? false : true>,
 ];

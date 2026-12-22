@@ -8,7 +8,7 @@ import type {
   GetMediaParams,
   Media,
   MediaFindParams,
-  MediaTypeName,
+  MediaVisibility,
   ReplaceMediaContentParams,
   UpdateMediaParams,
 } from "../types/content";
@@ -22,6 +22,7 @@ import {
 import { DurableRequestError, isDefiniteRefusal, withDurableRequestLock } from "../utils/durableRequest";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
+import { mediaVisibility } from "../utils/media";
 import { requireSpaceId } from "../utils/spaceTarget";
 import { spacePath, spaceRecordPath } from "./paths";
 
@@ -35,17 +36,17 @@ function isAmbiguousMediaResult(error: unknown): boolean {
   return status === null || status >= 500;
 }
 
-function matchingMedia(media: Media, spaceId: string, mediaId: string, type: MediaTypeName): boolean {
+function matchingMedia(media: Media, spaceId: string, mediaId: string, visibility: MediaVisibility): boolean {
   return (
     typeof media === "object" &&
     media !== null &&
     media.id === mediaId &&
     media.space_id === spaceId &&
-    media.type.type === type
+    mediaVisibility(media.type) === visibility
   );
 }
 
-function requireMediaType(value: unknown): MediaTypeName {
+function requireMediaVisibility(value: unknown): MediaVisibility {
   if (value !== "public" && value !== "private") {
     throw new TypeError('A media file needs an explicit type, "public" or "private"');
   }
@@ -60,7 +61,7 @@ export const createMediaApi = (
     const formData = new FormData();
     if (exact.file) formData.append("file", exact.file);
     else formData.append("source_url", exact.source_url);
-    const type = requireMediaType(exact.type);
+    const type = requireMediaVisibility(exact.type);
     if (exact.alt && type === "public") formData.append("alt", JSON.stringify(exact.alt));
     formData.append("type", type);
     return apiConfig.httpClient.put<Media>(spaceRecordPath(exact.space_id, "media", exact.id), formData, options);
@@ -76,7 +77,7 @@ export const createMediaApi = (
     async create(params: CreateMediaParams, options?: RequestOptions): Promise<Media> {
       const spaceId = requireSpaceId(params.space_id);
       requireId(params.id, "media");
-      requireMediaType(params.type);
+      requireMediaVisibility(params.type);
       await writeContext?.prepareSession?.(spaceId);
       if (oneContext()) return send(params, options);
       const storageKey = mediaCreateStorageKey(spaceId, params.id);

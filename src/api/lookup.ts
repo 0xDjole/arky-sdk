@@ -8,7 +8,7 @@ import type {
   DeleteIndexParams,
   FindIndexesParams,
   GetIndexParams,
-  IndexView,
+  Index,
 } from "../types/lookup";
 import { requireId } from "../utils/ids";
 import { checkText } from "../utils/indexQuery";
@@ -16,32 +16,32 @@ import { isPlainObject } from "../utils/record";
 import { spacePath, spaceRecordPath } from "./paths";
 
 export const createIndexRegistryApi = (httpClient: HttpClient) => ({
-  create(params: CreateIndexParams, options?: RequestOptions): Promise<IndexView> {
-    if (!isPlainObject(params.definition) || typeof params.definition.type !== "string" || !params.definition.type) {
-      throw new TypeError("Creating an index requires a valid definition");
+  create(params: CreateIndexParams, options?: RequestOptions): Promise<Index> {
+    if (!isPlainObject(params.type) || typeof params.type.type !== "string" || !params.type.type) {
+      throw new TypeError("Creating an index requires its type");
     }
     checkText(params.key);
-    return httpClient.post<IndexView>(
+    return httpClient.post<Index>(
       spacePath(params.space_id, "indexes"),
       {
         id: requireId(params.id, "index"),
         key: params.key,
-        definition: params.definition,
-        replaces: params.replaces !== undefined ? requireId(params.replaces, "replaced index") : undefined,
+        type: params.type,
+        ...(params.replaces !== undefined ? { replaces: params.replaces } : {}),
       },
       options,
     );
   },
 
-  find(params: FindIndexesParams, options?: RequestOptions): Promise<PaginatedResponse<IndexView>> {
-    return httpClient.get<PaginatedResponse<IndexView>>(spacePath(params.space_id, "indexes"), {
+  find(params: FindIndexesParams, options?: RequestOptions): Promise<PaginatedResponse<Index>> {
+    return httpClient.get<PaginatedResponse<Index>>(spacePath(params.space_id, "indexes"), {
       ...options,
       params: { status: params.status, limit: params.limit, cursor: params.cursor },
     });
   },
 
-  get(params: GetIndexParams, options?: RequestOptions): Promise<IndexView> {
-    return httpClient.get<IndexView>(spaceRecordPath(params.space_id, "indexes", requireId(params.id, "index")), options);
+  get(params: GetIndexParams, options?: RequestOptions): Promise<Index> {
+    return httpClient.get<Index>(spaceRecordPath(params.space_id, "indexes", requireId(params.id, "index")), options);
   },
 
   delete(params: DeleteIndexParams, options?: RequestOptions): Promise<DeletedResponse> {

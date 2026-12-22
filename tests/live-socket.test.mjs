@@ -401,14 +401,13 @@ test("arky.live.subscribe and store.live.subscribe wire client auth and explicit
   let catalogFetches = 0;
   let customFetches = 0;
   recordFetch(context, (call) => {
-    if (call.path.endsWith(`/records/${ids.submission}`)) {
+    if (call.path.endsWith(`/collection-records/${ids.submission}`)) {
       recordFetches += 1;
       return {
         id: ids.submission,
         space_id: ids.network,
         collection_id: ids.form,
         key: "shared-guide",
-        schema: [],
         fields: [],
         status: { type: "active" },
         created_at: 1,
@@ -457,7 +456,7 @@ test("arky.live.subscribe and store.live.subscribe wire client auth and explicit
 
     function Probe() {
       const hooks = useArky();
-      results.record = hooks.content.record.get.useQuery({
+      results.record = hooks.content.collectionRecord.get.useQuery({
         space_id: ids.space,
         id: ids.submission,
       });
@@ -480,7 +479,7 @@ test("arky.live.subscribe and store.live.subscribe wire client auth and explicit
           { type: "product", id: ids.product },
         ],
         [
-          hooks.content.record.get.key({ space_id: ids.space, id: ids.submission }),
+          hooks.content.collectionRecord.get.key({ space_id: ids.space, id: ids.submission }),
           hooks.commerce.catalog.find.infiniteKey({ space_id: ids.space, index: "storefront" }),
           hooks.commerce.product.get.key({ space_id: ids.space, id: ids.product }),
         ],

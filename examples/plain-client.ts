@@ -55,16 +55,15 @@ const created = await arky.commerce.cart.create({
   id: crypto.randomUUID(),
   buyer: { type: "identity" },
 });
-const cart = await arky.commerce.cart.addProduct({
+const cart = await arky.commerce.cart.addLine({
   space_id: spaceId,
   market_id: market.id,
   id: created.cart.id,
   expected_updated_at: created.cart.updated_at,
-  product: {
+  line: {
     id: crypto.randomUUID(),
-    variant_id: variant.id,
-    quantity: 1,
-    price: { price_id: variant.price.price_id },
+    price_id: variant.price.price_id,
+    type: { type: "product", variant_id: variant.id, quantity: 1 },
   },
 });
 const quote = await arky.commerce.cart.quote({

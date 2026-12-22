@@ -2,13 +2,11 @@ import { atom, computed, map, type ReadableAtom } from "nanostores";
 import type { RequestOptions } from "../types/api";
 import type {
   ClientCart,
-  CartBookingLineSupplement,
-  CartBookingLineSupplementInput,
   CartBuyer,
   CartDeliveryDestination,
   CartDelivery,
   CartLineInput,
-  CartProductLine,
+  CartLineTypeInput,
   ClientCartQuote,
   ClientCheckoutAcceptance,
   SubscriptionDeliveryOffers,
@@ -16,24 +14,23 @@ import type {
   QuotePromotionCode,
   ClientCheckoutCartInput,
   ClientCartLine,
+  ClientCartLineType,
   ClientSubscriptionStart,
 } from "../types/cart";
+import type { OrderLineFulfillment } from "../types/order";
 import type { SubscriptionStart } from "../types/subscription";
-import { cartBookingItems, cartProductItems, cartSubscriptionItems } from "../types/cart";
+import { cartBookingLines, cartProductLines, cartSubscriptionLines } from "../types/cart";
 import { CartError } from "../types/cartSelection";
 import { ArkyApiError, ArkyNetworkError, errorInfo } from "../types/apiError";
 import type { CompanyPartyQuery } from "../types/common";
 import type { ClientCheckoutCartRequest } from "../services/visitorStoreSupport";
 import type { ArkyClient } from "../index";
 import { cartBuyerKey } from "../services/cartSelection";
-import { copyBookingLineResource, copyBookingLineSession } from "../utils/cartInputs";
 import { DurableRequestError, isDefiniteRefusal } from "../utils/durableRequest";
 import { fingerprint } from "../utils/fingerprint";
 import type { CartConfirmation, CartReview } from "../types/checkoutPolicy";
 import type {
-  ArkyAddBookingParams,
-  ArkyAddSubscriptionParams,
-  ArkyAddProductParams,
+  ArkyAddLineParams,
   ArkyCartCheckoutParams,
   ArkyCartCreateParams,
   ArkyCartIssueChallengeParams,
@@ -43,13 +40,15 @@ import type {
   ArkyCartReviewParams,
   ArkyCartScope,
   ArkyCartStatus,
+  ArkyLineForm,
   ArkyQuoteFutureDeliveriesParams,
-  ArkyRemoveItemParams,
+  ArkyRemoveLineParams,
   ArkySelectShippingMethodParams,
   ArkySetBillingAddressParams,
   ArkySetBuyerParams,
   ArkySetDeliveriesParams,
   ArkySetFutureDeliveriesParams,
+  ArkySetLineRecordsParams,
   ArkySetPlaceOfSaleParams,
   ArkySetProductQuantityParams,
   ArkySetPromotionCodesParams,
@@ -115,17 +114,6 @@ function subscriptionStartInput(start: ClientSubscriptionStart): SubscriptionSta
   return start;
 }
 
-function supplementInputs(supplements: readonly CartBookingLineSupplement[]): CartBookingLineSupplementInput[] {
-  return supplements.filter((supplement) => supplement.selected).map((supplement) => ({
-    booking_service_id: supplement.booking_service_id,
-    from: supplement.from,
-    booking_offering_id: supplement.booking_offering_id,
-    resource: supplement.resource.type === "resource" ? { type: "resource", booking_resource_id: supplement.resource.booking_resource_id } : { type: "any" },
-    record_id: supplement.record_id,
-    supplements: supplementInputs(supplement.supplements),
-  }));
-}
-
 function buyerFitsScope(buyer: CartBuyer, scope: CartBuyer | undefined): boolean {
   if (!scope || scope.type === "identity") return buyer.type === "identity";
   if (scope.type === "company_location_selection") {
@@ -134,46 +122,50 @@ function buyerFitsScope(buyer: CartBuyer, scope: CartBuyer | undefined): boolean
   return cartBuyerKey(buyer) === cartBuyerKey(scope);
 }
 
-function cartLineInput(line: ClientCartLine): CartLineInput {
-  switch (line.type) {
+function cartLineTypeInput(type: ClientCartLineType): CartLineTypeInput {
+  switch (type.type) {
     case "product":
-      return {
-        type: "product",
-        id: line.id,
-        variant_id: line.variant_id,
-        quantity: line.quantity,
-        record_id: line.record_id,
-        price: line.price,
-      };
+      return { type: "product", variant_id: type.variant_id, quantity: type.quantity };
     case "booking":
       return {
         type: "booking",
-        id: line.id,
-        booking_offering_id: line.booking_offering_id,
-        location_id: line.location_id,
-        resource: copyBookingLineResource(line.resource),
-        requested_interval: { from: line.requested_interval.from, to: line.requested_interval.to },
-        supplements: supplementInputs(line.supplements),
-        capacity_units: line.capacity_units,
-        record_id: line.record_id,
-        price: line.price,
-        session: copyBookingLineSession(line.session),
+        booking_offering_id: type.booking_offering_id,
+        location_id: type.location_id,
+        requested_interval: type.requested_interval,
+        guests: type.guests,
+        picks: type.picks,
+        session: type.session,
       };
     case "subscription":
       return {
         type: "subscription",
-        id: line.id,
-        offering_id: line.offering_id,
-        plan_id: line.plan_id,
-        access_id: line.access_id,
-        target: line.target,
-        quantity: line.quantity,
-        ...(line.minimum_amount != null ? { minimum_amount: line.minimum_amount } : {}),
-        choices: line.choices.map(({ access_rule_id, variant_id }) => ({ access_rule_id, variant_id })),
-        start: subscriptionStartInput(line.start),
-        deliveries: line.deliveries,
-        price: line.price,
+        offering_id: type.offering_id,
+        plan_id: type.plan_id,
+        access_id: type.access_id,
+        target: type.target,
+        quantity: type.quantity,
+        minimum: type.minimum,
+        choices: type.choices,
+        start: subscriptionStartInput(type.start),
+        deliveries: type.deliveries,
       };
+  }
+}
+
+function cartLineInput(line: ClientCartLine): CartLineInput {
+  return { id: line.id, price_id: line.price_id, record_ids: line.record_ids, type: cartLineTypeInput(line.type) };
+}
+
+function ships(fulfillment: OrderLineFulfillment): boolean {
+  switch (fulfillment.type) {
+    case "none":
+    case "digital_files":
+    case "digital_current_files":
+      return false;
+    case "physical":
+    case "physical_grams":
+    case "physical_millilitres":
+      return true;
   }
 }
 
@@ -202,37 +194,40 @@ export function deliveriesFor(
   destination: CartDeliveryDestination,
   appId: () => string,
 ): CartDelivery[] {
-  const holdsProducts = (group: CartDelivery) => group.items.some((item) => item.line.type === "product");
-  if (cart.deliveries.some((group) => holdsProducts(group) && group.items.some((item) => item.line.type !== "product"))) {
+  const holdsProducts = (delivery: CartDelivery) => delivery.allocations.some((allocation) => allocation.type === "product");
+  if (
+    cart.deliveries.some(
+      (delivery) => holdsProducts(delivery) && delivery.allocations.some((allocation) => allocation.type !== "product"),
+    )
+  ) {
     throw new CartError("not_ready", "A delivery mixes product lines with subscription deliveries; set it with setDeliveries");
   }
-  const lines = new Map<string, CartProductLine[]>();
-  for (const line of cart.lines) {
-    if (line.type !== "product") continue;
+  const quantities = new Map<string, { id: string; quantity: number }[]>();
+  for (const line of cartProductLines(cart)) {
     const profile = profileByLine.get(line.id);
     if (!profile) continue;
-    lines.set(profile, [...(lines.get(profile) ?? []), line]);
+    quantities.set(profile, [...(quantities.get(profile) ?? []), { id: line.id, quantity: line.type.quantity }]);
   }
   const used = new Set<string>();
-  const groups: CartDelivery[] = [];
-  for (const profileLines of lines.values()) {
-    const ids = new Set(profileLines.map((line) => line.id));
+  const deliveries: CartDelivery[] = [];
+  for (const lines of quantities.values()) {
+    const ids = new Set(lines.map((line) => line.id));
     const previous = cart.deliveries.find(
-      (group) =>
-        !used.has(group.id) &&
-        group.items.some((item) => item.line.type === "product" && ids.has(item.line.line_id)),
+      (delivery) =>
+        !used.has(delivery.id) &&
+        delivery.allocations.some((allocation) => allocation.type === "product" && ids.has(allocation.cart_line_id)),
     );
     if (previous) used.add(previous.id);
     const sameDestination = previous !== undefined && fingerprint(previous.destination) === fingerprint(destination);
-    groups.push({
+    deliveries.push({
       id: previous?.id ?? appId(),
-      items: profileLines.map((line) => ({ line: { type: "product", line_id: line.id }, quantity: line.quantity })),
+      allocations: lines.map((line) => ({ type: "product", cart_line_id: line.id, quantity: line.quantity })),
       destination,
       shipping: sameDestination ? previous.shipping : { type: "unselected" },
       timing: previous?.timing ?? { type: "asap" },
     });
   }
-  return [...groups, ...cart.deliveries.filter((group) => !holdsProducts(group))];
+  return [...deliveries, ...cart.deliveries.filter((delivery) => !holdsProducts(delivery))];
 }
 
 export function createCartStore(context: CartStoreContext, scope: ArkyCartScope) {
@@ -240,13 +235,17 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
   const cart = atom<ClientCart | null>(null);
   const quote = atom<ClientCartQuote | null>(null);
   const cart_status = map<ArkyCartStatus>({ ...idleStatus });
-  const product_items = computed(cart, (value) => cartProductItems(value));
-  const booking_items = computed(cart, (value) => cartBookingItems(value));
-  const subscription_items = computed(cart, (value) => cartSubscriptionItems(value));
-  const product_item_count = computed(product_items, (items) => items.reduce((total, item) => total + item.quantity, 0));
+  const product_lines = computed(cart, (value) => cartProductLines(value));
+  const booking_lines = computed(cart, (value) => cartBookingLines(value));
+  const subscription_lines = computed(cart, (value) => cartSubscriptionLines(value));
+  const product_item_count = computed(product_lines, (lines) => lines.reduce((total, line) => total + line.type.quantity, 0));
   const item_count = computed(
-    [product_item_count, booking_items, subscription_items],
-    (products, bookings, subscriptions) => products + bookings.length + subscriptions.reduce((total, item) => total + item.quantity, 0),
+    [product_item_count, booking_lines, subscription_lines],
+    (products, bookings, subscriptions) =>
+      products + bookings.length + subscriptions.reduce((total, line) => total + line.type.quantity, 0),
+  );
+  const forms = computed(quote, (value): ArkyLineForm[] =>
+    (value?.lines ?? []).flatMap((line) => line.forms.map((form) => ({ line_id: line.line_id, ...form }))),
   );
   const promotion_codes = computed(quote, (value): QuotePromotionCode[] => value?.promotion_codes ?? []);
 
@@ -397,60 +396,65 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     };
   }
 
-  function addProduct(params: ArkyAddProductParams): Promise<ClientCart> {
+  function addLine(params: ArkyAddLineParams): Promise<ClientCart> {
     return runCartWrite((current) =>
-      client.commerce.cart.addProduct({ ...version(current), product: { ...params, id: params.id ?? context.appId("cart line") } }),
+      client.commerce.cart.addLine({ ...version(current), line: { ...params, id: params.id ?? context.appId("cart line") } }),
     );
   }
 
-  function addBooking(params: ArkyAddBookingParams): Promise<ClientCart> {
+  function removeLine(params: ArkyRemoveLineParams): Promise<ClientCart> {
     return runCartWrite((current) =>
-      client.commerce.cart.addBooking({ ...version(current), booking: { ...params, id: params.id ?? context.appId("cart line") } }),
-    );
-  }
-
-  function addSubscription(params: ArkyAddSubscriptionParams): Promise<ClientCart> {
-    return runCartWrite((current) =>
-      client.commerce.cart.addSubscription({
-        ...version(current),
-        subscription: { ...params, id: params.id ?? context.appId("cart line") },
-      }),
-    );
-  }
-
-  function removeItem(params: ArkyRemoveItemParams): Promise<ClientCart> {
-    return runCartWrite((current) =>
-      client.commerce.cart.removeItem({ ...version(current), line_id: params.line_id }),
+      client.commerce.cart.removeLine({ ...version(current), cart_line_id: params.cart_line_id }),
     );
   }
 
   function setProductQuantity(params: ArkySetProductQuantityParams): Promise<ClientCart> {
-    const { line_id: lineId, quantity } = params;
+    const { cart_line_id, quantity } = params;
     return runCartWrite((current) => {
       if (!Number.isInteger(quantity) || quantity < 1) throw new TypeError("A cart quantity is a whole number of at least 1");
-      if (!current.lines.some((line) => line.type === "product" && line.id === lineId)) {
+      if (!cartProductLines(current).some((line) => line.id === cart_line_id)) {
         throw new CartError("not_ready", "The cart has no such product line");
       }
       const lines = current.lines.map((line) => {
         const input = cartLineInput(line);
-        return input.type === "product" && input.id === lineId ? { ...input, quantity } : input;
+        return input.type.type === "product" && input.id === cart_line_id
+          ? { ...input, type: { ...input.type, quantity } }
+          : input;
       });
-      const holders = current.deliveries.flatMap((group) =>
-        group.items.filter((item) => item.line.type === "product" && item.line.line_id === lineId),
+      const holders = current.deliveries.flatMap((delivery) =>
+        delivery.allocations.filter((allocation) => allocation.type === "product" && allocation.cart_line_id === cart_line_id),
       );
       const deliveries =
         holders.length === 1
-          ? current.deliveries.map((group) => ({
-              ...group,
-              items: group.items.map((item) =>
-                item.line.type === "product" && item.line.line_id === lineId ? { ...item, quantity } : item,
+          ? current.deliveries.map((delivery) => ({
+              ...delivery,
+              allocations: delivery.allocations.map((allocation) =>
+                allocation.type === "product" && allocation.cart_line_id === cart_line_id
+                  ? { ...allocation, quantity }
+                  : allocation,
               ),
             }))
           : undefined;
       return client.commerce.cart.update({
         ...version(current),
-        lines: lines,
-        ...(deliveries ? { deliveries: deliveries } : {}),
+        lines,
+        ...(deliveries ? { deliveries } : {}),
+      });
+    });
+  }
+
+  function setLineRecords(params: ArkySetLineRecordsParams): Promise<ClientCart> {
+    const { cart_line_id, record_ids } = params;
+    return runCartWrite((current) => {
+      if (!current.lines.some((line) => line.id === cart_line_id)) {
+        throw new CartError("not_ready", "The cart has no such line");
+      }
+      return client.commerce.cart.update({
+        ...version(current),
+        lines: current.lines.map((line) => {
+          const input = cartLineInput(line);
+          return input.id === cart_line_id ? { ...input, record_ids } : input;
+        }),
       });
     });
   }
@@ -464,7 +468,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
   function shippingProfiles(lines: ClientQuoteLine[]): Map<string, string> {
     const profileByLine = new Map<string, string>();
     for (const line of lines) {
-      if (line.type !== "product" || line.snapshot.fulfillment.type !== "physical") continue;
+      if (line.type !== "product" || !ships(line.fulfillment)) continue;
       if (line.shipping_profile_id === null) throw new CartError("not_ready", "A shipped variant no longer ships; reload the cart");
       profileByLine.set(line.line_id, line.shipping_profile_id);
     }
@@ -483,12 +487,12 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     started.assertCurrent();
     if (quoted.cart_id !== current.id) throw new CartError("answer_mismatch", "The quote answered another cart");
     const profileByLine = shippingProfiles(quoted.lines);
-    const groups = deliveriesFor(current, profileByLine, destination, () => context.appId("delivery"));
+    const deliveries = deliveriesFor(current, profileByLine, destination, () => context.appId("delivery"));
     return runCartWrite((latest) => {
       if (latest.id !== current.id || latest.updated_at !== current.updated_at) {
         throw new CartError("context_changed", "The cart changed while its deliveries were prepared; ship it again");
       }
-      return client.commerce.cart.update({ ...version(latest), deliveries: groups });
+      return client.commerce.cart.update({ ...version(latest), deliveries });
     });
   }
 
@@ -760,10 +764,11 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
   const store = {
     scope,
     cart,
-    product_items,
-    booking_items,
-    subscription_items,
+    product_lines,
+    booking_lines,
+    subscription_lines,
     quote_result: quote,
+    forms,
     promotion_codes,
     status: cart_status,
     product_item_count,
@@ -772,11 +777,10 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     create,
     ensure,
     reset,
-    addProduct,
-    addBooking,
-    addSubscription,
-    removeItem,
+    addLine,
+    removeLine,
     setProductQuantity,
+    setLineRecords,
     setDeliveries,
     shipTo,
     setBillingAddress,

@@ -1,10 +1,9 @@
 import type { IdentityScope } from "./session";
 import type { EpochMilliseconds } from "./time";
-import type { EmailContact, PostalAddress, PostalAddressInput, SortDirection, TimeRange } from "./common";
+import type { EmailContact, PostalAddress, PostalAddressInput, TimeRange } from "./common";
 import type { ApiErrorResponse } from "./apiError";
-import type { ContentRecord, MediaImageSize, PrivateFileLink, RecordAssignment } from "./content";
-import type { FieldQuery } from "./field";
-import type { OrderBookingItem, OrderBookingLineStatus } from "./order";
+import type { CollectionRecord, MediaImageSize, PrivateFileLink } from "./content";
+import type { OrderBookingItem, OrderBookingStatus } from "./order";
 import type { CallRecordingLink, InboxConversation, InboxConversationMediaLink, InboxConversationMessage } from "./support";
 import type { PermissionAction } from "./permission";
 import type { ChallengeChannel, ProvedChannel, RecoveryAction } from "./session";
@@ -64,7 +63,6 @@ export interface Identity {
   channels: IdentityChannel[];
   pin: IdentityPin;
   addresses: IdentityAddress[];
-  records: RecordAssignment[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -150,7 +148,6 @@ export interface CreateIdentityParams {
   space_id: string;
   identity_scope?: IdentityScope;
   id: string;
-  records?: RecordAssignment[];
   channels?: ChallengeChannel[];
 }
 
@@ -158,7 +155,6 @@ export interface UpdateIdentityParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  records?: RecordAssignment[];
   addresses?: IdentityAddressInput[];
 }
 
@@ -231,99 +227,14 @@ export interface IdentityBooking {
   order_id: string;
   order_line_id: string;
   interval: TimeRange;
-  status: OrderBookingLineStatus;
+  status: OrderBookingStatus;
 }
 
 export type IdentitySearchType = "anonymous" | "verified";
 
-export type IdentityFieldFilter = FieldQuery | { type: "absent"; key: string };
-
-export interface FindIdentitiesBySearchParams {
-  space_id: string;
-  identity_scope?: never;
-  type?: IdentitySearchType;
-  ids?: never;
-  query?: string;
-  filters?: IdentityFieldFilter[];
-  has_user_action?: boolean;
-  has_cart?: boolean;
-  record_ids?: string[];
-  delegate_identity_id?: string;
-  sort_field?: "id" | "email" | "created_at" | "updated_at";
-  sort_direction?: SortDirection;
-  contact_email?: never;
-  contact_number?: never;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface FindIdentitiesByIdsParams {
-  space_id: string;
-  identity_scope?: never;
-  ids: string[];
-  type?: IdentitySearchType;
-  contact_email?: never;
-  contact_number?: never;
-  query?: never;
-  filters?: never;
-  has_user_action?: never;
-  has_cart?: never;
-  record_ids?: never;
-  delegate_identity_id?: never;
-  sort_field?: never;
-  sort_direction?: never;
-  limit?: never;
-  cursor?: never;
-}
-
-export interface FindIdentitiesByChannelEmailParams {
-  space_id: string;
-  identity_scope?: IdentityScope;
-  type?: never;
-  contact_email: string;
-  contact_number?: never;
-  ids?: never;
-  query?: never;
-  filters?: never;
-  has_user_action?: never;
-  has_cart?: never;
-  record_ids?: never;
-  delegate_identity_id?: never;
-  sort_field?: never;
-  sort_direction?: never;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface FindIdentitiesByChannelNumberParams {
-  space_id: string;
-  identity_scope?: IdentityScope;
-  type?: never;
-  contact_number: string;
-  contact_email?: never;
-  ids?: never;
-  query?: never;
-  filters?: never;
-  has_user_action?: never;
-  has_cart?: never;
-  record_ids?: never;
-  delegate_identity_id?: never;
-  sort_field?: never;
-  sort_direction?: never;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export type FindIdentitiesParams =
-  | FindIdentitiesBySearchParams
-  | FindIdentitiesByIdsParams
-  | FindIdentitiesByChannelEmailParams
-  | FindIdentitiesByChannelNumberParams;
-
 export interface ImportIdentityRow {
   identity_id: string;
   addresses?: IdentityAddressInput[];
-  records?: RecordAssignment[];
   phone?: string;
   email?: string;
   language?: string;
@@ -391,8 +302,9 @@ export interface RevokeAllIdentitySessionsParams {
   identity_id: string;
 }
 
-export interface FindSuppressionsParams {
+export interface MessageSuppressionFindParams {
   space_id: string;
+  index: string;
   query?: string;
   type?: MessageSuppressionTypeName;
   status?: MessageSuppressionStatusName;
@@ -400,16 +312,12 @@ export interface FindSuppressionsParams {
   cursor?: string | null;
 }
 
-export interface MessageSuppressionFindParams extends FindSuppressionsParams {
-  index: string;
-}
-
-export interface GetSuppressionParams {
+export interface GetMessageSuppressionParams {
   space_id: string;
   id: string;
 }
 
-export interface ActivateEmailSuppressionParams {
+export interface ActivateEmailMessageSuppressionParams {
   space_id: string;
   id: string;
   email: string;
@@ -417,7 +325,7 @@ export interface ActivateEmailSuppressionParams {
   expected_updated_at?: EpochMilliseconds;
 }
 
-export interface ActivatePhoneSuppressionParams {
+export interface ActivatePhoneMessageSuppressionParams {
   space_id: string;
   id: string;
   number: string;
@@ -425,7 +333,7 @@ export interface ActivatePhoneSuppressionParams {
   expected_updated_at?: EpochMilliseconds;
 }
 
-export interface ReleaseSuppressionParams {
+export interface ReleaseMessageSuppressionParams {
   space_id: string;
   id: string;
   note: string;
@@ -434,12 +342,10 @@ export interface ReleaseSuppressionParams {
 
 export interface UpdateIdentityMeParams {
   expected_updated_at: EpochMilliseconds;
-  records?: RecordAssignment[];
   addresses?: IdentityAddressInput[];
 }
 
 export interface UpdateIdentityProfileParams {
-  records?: RecordAssignment[];
   addresses?: IdentityAddressInput[];
   expected_updated_at: EpochMilliseconds;
 }
@@ -518,7 +424,7 @@ export interface IdentityExportRecordFile {
 }
 
 export interface IdentityExportRecord {
-  record: Omit<ContentRecord, "validation_errors" | "access">;
+  record: Omit<CollectionRecord, "validation_errors" | "access">;
   files: IdentityExportRecordFile[];
 }
 

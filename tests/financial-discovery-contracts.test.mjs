@@ -5,32 +5,30 @@ import { fixedIdFactories, ids, recordFetch, visitorStorage } from "./helpers/ar
 
 const SPACE_ID = "d2a64f1b-8c37-4e59-b0a1-6f3e9c7d2b84";
 
-test("payment reads keep the Server's status, its invoice and a recorded payment's method exactly as answered", async (context) => {
-  const actor = { type: "session", identity_id: ids.member, session_id: ids.session };
+test("payment reads keep the Server's status and a recorded payment's method, reference and cashier exactly as answered", async (context) => {
   const recorded = {
     id: ids.payment,
     space_id: SPACE_ID,
     order_id: "172454c6-6cbf-407f-9b65-8095860793d9",
-    invoice_id: "5d1c7e93-2a46-4b08-9f3e-6c0a8d2b4e71",
     payment_option_id: "fa518caa-5597-4f10-aad6-8b0a771b9260",
     payment_option_key: "desk",
     money: { amount: 1500, currency: "eur" },
     type: {
       type: "recorded",
       method: { type: "bank_transfer", received_on: "2026-11-14" },
-      reference: "Transfer 7",
-      actor,
+      reference: { type: "text", text: "Transfer 7" },
+      cashier: { type: "identity", identity_id: ids.member },
       status: { type: "active" },
-      refunds: [],
     },
     holds: [],
+    refunds: [],
     status: "paid",
     created_at: 100,
     updated_at: 100,
   };
   const voided = {
     ...recorded,
-    type: { ...recorded.type, status: { type: "voided", actor, reason: "Wrong order", at: 200 } },
+    type: { ...recorded.type, status: { type: "voided", reason: "Wrong order", at: 200 } },
     status: "voided",
     updated_at: 200,
   };
@@ -44,10 +42,7 @@ test("payment reads keep the Server's status, its invoice and a recorded payment
   const after = await api.get({ space_id: SPACE_ID, id: ids.payment });
   assert.deepEqual(before, recorded);
   assert.deepEqual(after, voided);
-  assert.equal(before.invoice_id, "5d1c7e93-2a46-4b08-9f3e-6c0a8d2b4e71");
   assert.equal(after.status, "voided");
-  assert.equal("status_revision" in after, false);
-  assert.equal("collections" in after.type, false);
   assert.deepEqual(
     calls.map((call) => [call.method, call.path]),
     [
@@ -57,7 +52,7 @@ test("payment reads keep the Server's status, its invoice and a recorded payment
   );
 });
 
-test("payment discovery keeps combined scope, status, ordering and opaque continuations; refunds and disputes live inside payments", async (context) => {
+test("payment discovery keeps combined scope, status, ordering and opaque continuations; a payment is read with its refunds and holds its disputes", async (context) => {
   const calls = [];
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     const body = init.body ? JSON.parse(String(init.body)) : null;
@@ -124,7 +119,10 @@ test("payment discovery keeps combined scope, status, ordering and opaque contin
   );
   for (const removed of ["refund", "dispute", "paymentDispute", "capture"])
     assert.equal(removed in client.commerce, false, removed);
-  for (const removed of ["createManual", "recordCollection", "voidCollection"])
+  for (const removed of [
+    "createManual", "recordCollection", "voidCollection",
+    "createRefund", "recordMadeRefund", "recordRefundReceipt", "cancelRefund", "resolveRefund", "allocateRefund",
+  ])
     assert.equal(removed in client.commerce.payment, false, removed);
 });
 
@@ -209,19 +207,27 @@ test("a buyer reads an order's payments on the client by the space, order and pa
 });
 
 test("a buyer's copy of a recorded refund keeps how the money went back, on a sent and on a returned refund", async (context) => {
-  const byBankTransfer = { type: "sent", recorded_at: 1763240000000, method: { type: "bank_transfer" } };
-  const inCash = { type: "sent", recorded_at: 1763240000500, method: { type: "cash" } };
+  const byBankTransfer = { type: "sent", sent: { recorded_at: 1763240000000, method: { type: "bank_transfer" } } };
+  const inCash = { type: "sent", sent: { recorded_at: 1763240000500, method: { type: "cash" } } };
   const bounced = {
     type: "returned",
     sent: { recorded_at: 1763240001000, method: { type: "card" } },
     returned: { recorded_at: 1763250000000 },
   };
-  const refund = (id, amount, status) => ({ id, money: { amount, currency: "eur" }, status, created_at: 1763239000000 });
+  const refund = (id, amount, status) => ({
+    id,
+    space_id: ids.space,
+    order_id: ids.order,
+    payment_id: ids.payment,
+    money: { amount, currency: "eur" },
+    type: { type: "recorded", status },
+    created_at: 1763239000000,
+    updated_at: 1763250000000,
+  });
   const payment = {
     id: ids.payment,
     space_id: ids.space,
     order_id: ids.order,
-    invoice_id: "5d1c7e93-2a46-4b08-9f3e-6c0a8d2b4e71",
     payment_option_id: ids.paymentOption,
     payment_option_key: "desk",
     money: { amount: 1500, currency: "eur" },
@@ -229,13 +235,13 @@ test("a buyer's copy of a recorded refund keeps how the money went back, on a se
       type: "recorded",
       method: { type: "cash" },
       status: { type: "active" },
-      refunds: [
-        refund("6e2a9d47-1b85-4c30-9f7e-2d4c8a1b5e93", 500, byBankTransfer),
-        refund("2d8f4b61-9c37-4e05-a1b8-5f3c7e9d0a26", 300, inCash),
-        refund("9a4c1e85-3f62-4d97-b0e3-7c5a2d8f1b49", 200, bounced),
-      ],
     },
     holds: [],
+    refunds: [
+      refund("6e2a9d47-1b85-4c30-9f7e-2d4c8a1b5e93", 500, byBankTransfer),
+      refund("2d8f4b61-9c37-4e05-a1b8-5f3c7e9d0a26", 300, inCash),
+      refund("9a4c1e85-3f62-4d97-b0e3-7c5a2d8f1b49", 200, bounced),
+    ],
     status: "paid",
     created_at: 1763230000000,
     updated_at: 1763250000000,
@@ -255,9 +261,9 @@ test("a buyer's copy of a recorded refund keeps how the money went back, on a se
   const read = await client.commerce.order.getPayment({ space_id: ids.space, order_id: ids.order, payment_id: ids.payment });
   assert.deepEqual(listed, [payment]);
   assert.deepEqual(read, payment);
-  assert.deepEqual(read.type.refunds.map((each) => each.status), [byBankTransfer, inCash, bounced]);
-  assert.deepEqual(read.type.refunds[2].status.sent.method, { type: "card" });
-  assert.equal("method" in read.type.refunds[2].status.returned, false);
+  assert.deepEqual(read.refunds.map((each) => each.type.status), [byBankTransfer, inCash, bounced]);
+  assert.deepEqual(read.refunds[2].type.status.sent.method, { type: "card" });
+  assert.equal("method" in read.refunds[2].type.status.returned, false);
   assert.deepEqual(paymentAmounts([read]), { paid: 1500, refunded: 800, refund_pending: 0, disputed: 0, net_paid: 700 });
   assert.deepEqual(paths, [`/v1/spaces/${ids.space}/orders/${ids.order}/payments`, `/v1/spaces/${ids.space}/orders/${ids.order}/payments/${ids.payment}`]);
 });
@@ -298,10 +304,10 @@ test("financial list failures are errors, not empty pages or replacement money c
 
 test("payment voids and whole-refund receipts carry only their existing identities and versioned facts", async (context) => {
   const calls = recordFetch(context, () => ({ id: ids.payment }));
-  const api = createArky({
+  const { payment, paymentRefund } = createArky({
     apiUrl: "https://financial.example.test",
     apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA",
-  }).commerce.payment;
+  }).commerce;
   const refundId = "6e2a9d47-1b85-4c30-9f7e-2d4c8a1b5e93";
   const application = {
     type: "excess_collection",
@@ -317,9 +323,9 @@ test("payment voids and whole-refund receipts carry only their existing identiti
     notify_buyer: false,
   };
   const original = structuredClone(request);
-  await api.createRefund(request);
-  await api.createRefund(request);
-  await api.recordRefundReceipt({
+  await paymentRefund.create(request);
+  await paymentRefund.create(request);
+  await paymentRefund.recordReceipt({
     space_id: SPACE_ID,
     payment_id: ids.payment,
     refund_id: refundId,
@@ -334,14 +340,14 @@ test("payment voids and whole-refund receipts carry only their existing identiti
     },
     id: "retired-receipt",
   });
-  await api.recordRefundReceipt({
+  await paymentRefund.recordReceipt({
     space_id: SPACE_ID,
     payment_id: ids.payment,
     refund_id: refundId,
     expected_updated_at: 9,
     receipt: { type: "returned", reference: "Bank return 1", method: { type: "cash" } },
   });
-  await api.void({
+  await payment.void({
     space_id: SPACE_ID,
     payment_id: ids.payment,
     expected_updated_at: 10,
@@ -388,66 +394,52 @@ test("payment voids and whole-refund receipts carry only their existing identiti
 });
 
 test("hold resolution names the retained hold and leaves recorded history intact in SDK reads", async (context) => {
-  const actor = { type: "session", identity_id: ids.member, session_id: ids.session };
   const holdId = "531b79f6-86d4-48cd-a241-73b7f16256b6";
   const payment = {
     id: ids.payment,
     space_id: SPACE_ID,
     order_id: ids.order,
-    invoice_id: "5d1c7e93-2a46-4b08-9f3e-6c0a8d2b4e71",
     payment_option_id: ids.paymentOption,
     payment_option_key: "desk",
     money: { amount: 1200, currency: "eur" },
     type: {
       type: "recorded",
       method: { type: "bank_transfer", received_on: "2026-11-01" },
-      reference: "Original typo",
-      actor,
-      status: {
-        type: "voided",
-        actor,
-        reason: "Wrong transfer",
-        at: 2,
-      },
-      refunds: [
-        {
-          type: "recorded",
-          id: "6e2a9d47-1b85-4c30-9f7e-2d4c8a1b5e93",
-          money: { amount: 1200, currency: "eur" },
-          request: {
-            actor,
-            cashier: { type: "none" },
-            reason: "duplicate",
-            application: {
-              type: "excess_collection",
-              reason: "Duplicate transfer",
-            },
-            notify_buyer: true,
-          },
-          status: {
-            type: "returned",
-            sent: { actor, reference: "Payout 1", recorded_at: 3, method: { type: "bank_transfer" } },
-            returned: {
-              actor,
-              reference: "Return 1",
-              recorded_at: 4,
-            },
-          },
-          created_at: 2,
-        },
-      ],
+      reference: { type: "text", text: "Original typo" },
+      cashier: { type: "identity", identity_id: ids.member },
+      status: { type: "voided", reason: "Wrong transfer", at: 2 },
     },
     holds: [
       {
         id: holdId,
         reason: { type: "money_after_end" },
         opened_at: 3,
-        status: {
-          type: "resolved",
-          actor,
-          note: "Matched and returned",
-          at: 5,
+        status: { type: "resolved", note: "Matched and returned", at: 5 },
+      },
+    ],
+    refunds: [
+      {
+        id: "6e2a9d47-1b85-4c30-9f7e-2d4c8a1b5e93",
+        space_id: SPACE_ID,
+        order_id: ids.order,
+        payment_id: ids.payment,
+        money: { amount: 1200, currency: "eur" },
+        type: {
+          type: "recorded",
+          request: {
+            cashier: { type: "none" },
+            reason: "duplicate",
+            application: { type: "excess_collection", reason: "Duplicate transfer" },
+            notify_buyer: true,
+          },
+          status: {
+            type: "returned",
+            sent: { reference: "Payout 1", recorded_at: 3, method: { type: "bank_transfer" } },
+            returned: { reference: "Return 1", recorded_at: 4 },
+          },
         },
+        created_at: 2,
+        updated_at: 4,
       },
     ],
     status: "voided",
@@ -483,17 +475,8 @@ test("hold resolution names the retained hold and leaves recorded history intact
   );
   assert.equal(calls[1].method, "GET");
   const read = await api.get({ space_id: SPACE_ID, id: ids.payment });
-  assert.deepEqual(read.type.refunds[0].status.sent, {
-    actor,
-    reference: "Payout 1",
-    recorded_at: 3,
-    method: { type: "bank_transfer" },
-  });
-  assert.deepEqual(read.type.refunds[0].status.returned, {
-    actor,
-    reference: "Return 1",
-    recorded_at: 4,
-  });
+  assert.deepEqual(read.refunds[0].type.status.sent, { reference: "Payout 1", recorded_at: 3, method: { type: "bank_transfer" } });
+  assert.deepEqual(read.refunds[0].type.status.returned, { reference: "Return 1", recorded_at: 4 });
 });
 
 test("a buyer reads the payments of several of her Orders in one request, with no Order token", async (context) => {

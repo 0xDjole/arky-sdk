@@ -148,7 +148,7 @@ export type SignInRefusalCode =
   | "ANONYMOUS_SESSION.NOT_ALLOWED"
   | "IDENTITY_CHANNEL.LIMIT";
 
-export type ApiTokenStandardSpaces = { type: "none" } | { type: "all" } | { type: "ids"; space_ids: string[] };
+export type ApiTokenStandardSpaces = { type: "none" } | { type: "all" } | { type: "selected"; space_ids: string[] };
 
 export type ApiTokenExpiry = { type: "never" } | { type: "at"; expires_at: EpochMilliseconds };
 

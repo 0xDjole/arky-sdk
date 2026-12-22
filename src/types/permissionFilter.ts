@@ -18,14 +18,20 @@ export type PermissionParentDelegateGrantFilter =
   | { type: "access_definitions"; access_ids: string[] }
   | { type: "on_identity"; filters: PermissionParentIdentityFilter[] };
 
-export type PermissionStandardAccessFilter =
+export type PermissionStandardAccessDefinitionFilter =
   | { type: "spaces"; space_ids: string[] }
   | { type: "access_definitions"; access_ids: string[] };
 
 export type PermissionParentIdentityFilter =
   | { type: "ids"; identity_ids: string[] }
   | { type: "with_access"; access_ids: string[] }
-  | { type: "in_records"; record_ids: string[] }
+  | {
+      type: "in_records";
+      collection_id: string;
+      link_field_id: string;
+      field_id: string;
+      record_ids: string[];
+    }
   | { type: "own" };
 
 export type PermissionIdentityFilter =
@@ -36,7 +42,13 @@ export type PermissionIdentityFilter =
   | { type: "booked_on_service_keys"; keys: string[] }
   | { type: "booked_at_locations"; location_ids: string[] }
   | { type: "in_companies"; company_ids: string[] }
-  | { type: "in_records"; record_ids: string[] }
+  | {
+      type: "in_records";
+      collection_id: string;
+      link_field_id: string;
+      field_id: string;
+      record_ids: string[];
+    }
   | { type: "own" };
 
 export type PermissionLocationFilter = { type: "at_locations"; location_ids: string[] };
@@ -58,12 +70,28 @@ export type PermissionBookingServiceFilter =
 export type PermissionCollectionFilter =
   | { type: "in_collections"; collection_ids: string[] }
   | { type: "in_collection_keys"; keys: string[] }
-  | { type: "text"; key: string; values: string[] }
-  | { type: "number"; key: string; operation: PermissionFilterOperation; value: number }
-  | { type: "boolean"; key: string; value: boolean }
-  | { type: "own"; key: string }
-  | { type: "identity"; key: string; filter: PermissionIdentityFilter }
-  | { type: "booking_resource"; key: string; booking_resource_ids: string[] };
+  | { type: "text"; collection_id: string; field_id: string; values: string[] }
+  | {
+      type: "number";
+      collection_id: string;
+      field_id: string;
+      operation: PermissionFilterOperation;
+      value: number;
+    }
+  | { type: "boolean"; collection_id: string; field_id: string; value: boolean }
+  | { type: "own_identity"; collection_id: string; field_id: string }
+  | {
+      type: "identity";
+      collection_id: string;
+      field_id: string;
+      filter: PermissionIdentityFilter;
+    }
+  | {
+      type: "booking_resource";
+      collection_id: string;
+      field_id: string;
+      booking_resource_ids: string[];
+    };
 
 export type PermissionConversationFilter =
   | { type: "in_inboxes"; inbox_ids: string[] }

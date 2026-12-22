@@ -53,7 +53,7 @@ export type UserSessionContracts = [
   Assert<Missing<ArkyClient['auth'], 'changeEmail' | 'verifyNewLogin' | 'addLogin' | 'updateLogin' | 'deleteLogin'>>,
   Assert<Missing<UpdateIdentityMeParams, 'email'>>,
   Assert<Missing<UpdateIdentityMeParams, 'language'>>,
-  Assert<Equal<keyof UpdateIdentityMeParams, 'expected_updated_at' | 'records' | 'addresses'>>,
+  Assert<Equal<keyof UpdateIdentityMeParams, 'expected_updated_at' | 'addresses'>>,
   Assert<Missing<UpdateIdentityMeParams, 'birth_date'>>,
   Assert<Equal<Parameters<ArkyClient['me']['updateProfile']>[0], UpdateIdentityMeParams>>,
 ];

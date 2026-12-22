@@ -18,7 +18,7 @@ admin.auth.requestCode({ space_id: network_space_id, session_id, invitation: { s
 admin.auth.verify({ space_id, session_id: 'pending', code: '123456' });
 
 export const tokenClient = createArky({ apiUrl: 'https://api.example.test', apiToken: 'arky_mt_ttttttttttttttttttttttttttttttttttttttttttA' });
-export const madeToken: Promise<Public.ApiTokenCreated> = admin.me.token.create({ id: '9c4e1a73-2b58-4d06-8f3a-7e1d5b9c2a64', space_id: network_space_id, name: 'CI', standard_spaces: { type: 'ids', space_ids: [space_id] }, expiry: { type: 'never' } });
+export const madeToken: Promise<Public.ApiTokenCreated> = admin.me.token.create({ id: '9c4e1a73-2b58-4d06-8f3a-7e1d5b9c2a64', space_id: network_space_id, name: 'CI', standard_spaces: { type: 'selected', space_ids: [space_id] }, expiry: { type: 'never' } });
 
 export type AdminDomainContracts = [
   Assert<Missing<Public.Identity, 'test_spaces' | 'access' | 'email' | 'type'>>,
@@ -46,7 +46,7 @@ export type AdminDomainContracts = [
   Assert<Equal<keyof Extract<Public.ApiTokenCreated, { type: 'secret_created' }>, 'type' | 'token' | 'value'>>,
   Assert<Equal<keyof Extract<Public.ApiTokenCreated, { type: 'existing' }>, 'type' | 'token'>>,
   Assert<Equal<keyof Public.ApiToken, 'id' | 'space_id' | 'standard_spaces' | 'identity_id' | 'name' | 'token_hint' | 'expiry' | 'status' | 'created_at' | 'updated_at'>>,
-  Assert<Equal<Public.ApiTokenStandardSpaces, { type: 'none' } | { type: 'all' } | { type: 'ids'; space_ids: string[] }>>,
+  Assert<Equal<Public.ApiTokenStandardSpaces, { type: 'none' } | { type: 'all' } | { type: 'selected'; space_ids: string[] }>>,
   Assert<Equal<Public.ApiToken['status'], Public.TokenStatus>>,
   Assert<Equal<Public.TokenStatus, { type: 'active' } | { type: 'revoked'; at: Public.EpochMilliseconds }>>,
   Assert<Equal<Public.ApiToken['expiry'], Public.ApiTokenExpiry>>,

@@ -1,7 +1,7 @@
 import type { createArky } from "arky-sdk";
 import type {
   CardDetails,
-  CardPaymentBinding,
+  CardPaymentPurpose,
   ClientFindPaymentMethodsParams,
   ClientPaymentOption,
   ClientRequestPaymentMethodSetupParams,
@@ -9,18 +9,18 @@ import type {
   EpochMilliseconds,
   FindPaymentMethodsParams,
   LocalizedMarkdown,
-  MonriCardPayment,
   MonriCardStatus,
   PaymentMethod,
   PaymentMethodConsent,
   PaymentMethodSetupStart,
   PaymentMethodType,
+  PaymentType,
   RefundReason,
   RequestPaymentMethodSetupParams,
   RevokePaymentMethodParams,
-  StripeCardPayment,
   StripeCardPaymentStatus,
-  StripeCardStatus,
+  StripeDedicatedStatus,
+  StripeFromPaymentStatus,
 } from "arky-sdk";
 import type { CommerceParty as PublicParty, PaymentMethod as PublicMethod } from "arky-sdk/types";
 
@@ -28,6 +28,8 @@ type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
+type StripeCardPayment = Extract<PaymentType, { type: "stripe_card" }>;
+type MonriCardPayment = Extract<PaymentType, { type: "monri_card" }>;
 type PaymentMethodApi = ReturnType<typeof createArky>["commerce"]["paymentMethod"];
 
 export type PaymentMethodContracts = [
@@ -47,16 +49,21 @@ export type PaymentMethodContracts = [
   Assert<Equal<ClientPaymentOption["saved_card_terms"], LocalizedMarkdown | null>>,
   Assert<Equal<keyof ClientFindPaymentMethodsParams, "space_id" | "identity_id" | "company_id" | "company_location_id" | "limit" | "cursor">>,
   Assert<Missing<ClientFindPaymentMethodsParams, "payment_option_id">>,
-  Assert<Equal<StripeCardPayment["payment_method"], CardPaymentBinding>>,
-  Assert<Equal<MonriCardPayment["payment_method"], CardPaymentBinding>>,
-  Assert<Equal<CardPaymentBinding, { payment_method_id: string; accepted_at: EpochMilliseconds }>>,
-  Assert<Missing<StripeCardPayment, "payment_method_id">>,
+  Assert<Equal<StripeCardPayment["payment_method_id"], string>>,
+  Assert<Equal<StripeCardPayment["accepted_at"], EpochMilliseconds>>,
+  Assert<Equal<MonriCardPayment["payment_method_id"], string>>,
+  Assert<Equal<MonriCardPayment["accepted_at"], EpochMilliseconds>>,
+  Assert<Equal<MonriCardPayment["purpose"], CardPaymentPurpose>>,
+  Assert<Equal<CardPaymentPurpose, "renewal" | "card_update">>,
+  Assert<Missing<StripeCardPayment, "payment_method" | "refunds">>,
   Assert<Equal<RefundReason, "buyer_request" | "duplicate" | "fraudulent" | "space_closure" | "other">>,
-  Assert<Equal<PaymentMethodType["type"], "stripe" | "monri">>,
-  Assert<Equal<Extract<StripeCardStatus, { type: "ready" }>["details"], CardDetails>>,
+  Assert<Equal<PaymentMethodType, { type: "stripe_dedicated"; status: StripeDedicatedStatus } | { type: "stripe_from_payment"; payment_id: string; status: StripeFromPaymentStatus } | { type: "monri"; payment_id: string; status: MonriCardStatus }>>,
+  Assert<Equal<Extract<StripeDedicatedStatus, { type: "ready" }>["details"], CardDetails>>,
+  Assert<Equal<Extract<StripeFromPaymentStatus, { type: "ready" }>["details"], CardDetails>>,
   Assert<Equal<Extract<MonriCardStatus, { type: "ready" }>["details"], CardDetails>>,
   Assert<Equal<keyof CardDetails, "brand" | "last4" | "exp_month" | "exp_year">>,
-  Assert<Missing<Extract<StripeCardStatus, { type: "ready" }>, "mandate_id">>,
+  Assert<Missing<Extract<StripeDedicatedStatus, { type: "ready" }>, "mandate_id">>,
+  Assert<Equal<Extract<StripeFromPaymentStatus, { type: "requires_action" }>, never>>,
   Assert<Equal<StripeCardPaymentStatus["type"], "pending" | "charging" | "unknown" | "requires_action" | "closing" | "paid" | "cancelled" | "failed" | "confirmed_made" | "confirmed_not_made">>,
   Assert<Missing<PaymentMethod, "details" | "provider" | "state">>,
   Assert<Equal<RequestPaymentMethodSetupParams["accept_storage_and_off_session_use"], true>>,

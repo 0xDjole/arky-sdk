@@ -153,8 +153,8 @@ export const createSubscriptionApi = (apiConfig: ApiConfig) => {
     },
 
     getTerms(params: GetSubscriptionTermsParams, options?: RequestOptions): Promise<SubscriptionTermsDetail> {
-      const { space_id, id, terms_id } = params;
-      return apiConfig.httpClient.get<SubscriptionTermsDetail>(`${pathFor(space_id, id)}/terms/${segment(terms_id)}`, options);
+      const { space_id, id, grant_version_id } = params;
+      return apiConfig.httpClient.get<SubscriptionTermsDetail>(`${pathFor(space_id, id)}/terms/${segment(grant_version_id)}`, options);
     },
 
     findOrders(params: FindSubscriptionHistoryParams, options?: RequestOptions): Promise<PaginatedResponse<Order>> {

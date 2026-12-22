@@ -1,4 +1,3 @@
-import type { OptionalText } from "./invoice";
 import type { EmailComplaint, EmailDeliveryState, EmailNotSentReason } from "./notification";
 import type { Days, Duration, EpochMilliseconds } from "./time";
 import type { PermissionAction } from "./permission";
@@ -8,6 +7,7 @@ import type {
   ContactName,
   EmailContact,
   LocalizedText,
+  OptionalText,
   PlaceOfSale,
   PostalAddress,
   ProviderEffectError,
@@ -15,8 +15,7 @@ import type {
   SortDirection,
   TimeRange,
 } from "./common";
-import type { PrivateFileLink, RecordAssignment } from "./content";
-import type { CollectionRecordField } from "./field";
+import type { PrivateFileLink } from "./content";
 import type { BookingHours } from "./product";
 import type { IdentityScope } from "./session";
 
@@ -105,19 +104,11 @@ export type InboxChannelType =
 
 export type InboxChannelTypeName = InboxChannelType["type"];
 
-export type ChatInputField =
-  | { type: "text" }
-  | { type: "phone" }
-  | { type: "email" }
-  | { type: "email_upgrade_thread"; subject: LocalizedText; reply_message_rule_id: string };
-
 export interface ChatOption {
   key: string;
   label: LocalizedText;
   next_step_key: string;
 }
-
-export type VoicePrompt = { type: "speak"; text: LocalizedText } | { type: "play"; media_id: string };
 
 export interface VoiceMenuOption {
   digit: number;
@@ -229,15 +220,26 @@ export interface AgentStepConfig {
 export type InboxStepType =
   | { type: "working_hours"; timezone: string; hours: BookingHours; open_step_key: string; closed_step_key: string }
   | { type: "move_inbox"; step_id: string }
-  | { type: "space" }
+  | { type: "hand_off_to_team" }
   | { type: "peer_chat" }
   | { type: "resolve" }
   | { type: "message"; text: LocalizedText; next_step_key: string }
   | { type: "choice"; text: LocalizedText; options: ChatOption[] }
-  | { type: "input"; text: LocalizedText; field: ChatInputField; next_step_key: string }
+  | { type: "input_text"; text: LocalizedText; next_step_key: string }
+  | { type: "input_phone"; text: LocalizedText; next_step_key: string }
+  | { type: "input_email"; text: LocalizedText; next_step_key: string }
+  | {
+      type: "upgrade_to_email";
+      text: LocalizedText;
+      subject: LocalizedText;
+      reply_message_rule_id: string;
+      next_step_key: string;
+    }
   | { type: "send_email"; message_rule_id: string; next_step_key: string }
-  | { type: "say"; prompt: VoicePrompt; next_step_key: string }
-  | { type: "menu"; prompt: VoicePrompt; options: VoiceMenuOption[]; no_answer_step_key: string }
+  | { type: "say_speak"; text: LocalizedText; next_step_key: string }
+  | { type: "say_play"; media_id: string; next_step_key: string }
+  | { type: "menu_speak"; text: LocalizedText; options: VoiceMenuOption[]; no_answer_step_key: string }
+  | { type: "menu_play"; media_id: string; options: VoiceMenuOption[]; no_answer_step_key: string }
   | { type: "ring"; number: string; ring: Duration; unanswered_step_key: string }
   | { type: "agent"; config: AgentStepConfig; hand_over_step_key: string }
   | {
@@ -305,19 +307,14 @@ export type InboxConversationStateName = InboxConversationState["type"];
 
 export type InboxConversationContactName = "chat" | "email" | "collection" | "sms" | "whats_app" | "viber" | "instagram" | "voice";
 
-export interface InboxConversationEmail {
-  contact: EmailContact;
-  message_rule_id: string;
-}
-
 export type ReplyWindow =
   | { type: "closed" }
   | { type: "open"; last_inbound_at: EpochMilliseconds };
 
 export type InboxConversationType =
   | { type: "chat"; language: string }
-  | { type: "chat_and_email"; language: string; email: InboxConversationEmail }
-  | { type: "email"; email: InboxConversationEmail }
+  | { type: "chat_and_email"; language: string; contact: EmailContact; message_rule_id: string }
+  | { type: "email"; contact: EmailContact; message_rule_id: string }
   | { type: "collection"; language: string }
   | { type: "sms"; provider_id: string; number: string }
   | { type: "whats_app"; provider_id: string; number: string; reply_window: ReplyWindow }
@@ -340,8 +337,7 @@ export interface CompletedExtraction {
 }
 
 export interface InboxConversationContext {
-  records: RecordAssignment[];
-  fields: CollectionRecordField[];
+  inputs: Record<string, string>;
   extractions: CompletedExtraction[];
 }
 
@@ -530,7 +526,15 @@ export type AgentRefusal =
   | "too_many_links"
   | "authority_changed";
 
-export type AgentProposalClosure = "declined" | "expired" | "replaced" | "space_took_over" | "call_ended";
+export type AgentProposalClosure =
+  | "declined"
+  | "expired"
+  | "replaced"
+  | "space_took_over"
+  | "call_ended"
+  | "delivery_failed"
+  | "conversation_resolved"
+  | "party_joined";
 
 export type AgentProposalState =
   | { type: "open"; expires_at: EpochMilliseconds }
@@ -742,7 +746,6 @@ export type InboxConversationMessageType =
       from_igsid: string;
       text: string;
       media_ids: string[];
-      reply_link: OutgoingReplyLink;
       received_at: EpochMilliseconds;
     }
   | { type: "call"; call: Call };
@@ -784,9 +787,9 @@ export interface CallListItem {
   access: PermissionAction | null;
 }
 
-export type ClientConversationType =
+export type ClientInboxConversationType =
   | { type: "chat"; language: string }
-  | { type: "chat_and_email"; language: string; email: InboxConversationEmail }
+  | { type: "chat_and_email"; language: string; contact: EmailContact; message_rule_id: string }
   | { type: "collection"; language: string }
   | { type: "sms" }
   | { type: "whats_app" }
@@ -794,11 +797,11 @@ export type ClientConversationType =
   | { type: "instagram" }
   | { type: "voice" };
 
-export interface ClientConversation {
+export interface ClientInboxConversation {
   id: string;
   inbox_id: string;
   subject: string;
-  type: ClientConversationType;
+  type: ClientInboxConversationType;
   state: InboxConversationStateName;
   user_read: ReadPosition;
   unread: boolean;
@@ -807,7 +810,7 @@ export interface ClientConversation {
   updated_at: EpochMilliseconds;
 }
 
-export type ClientConversationListItem = ClientConversation;
+export type ClientInboxConversationListItem = ClientInboxConversation;
 
 export type ClientCallDirection = "incoming";
 
@@ -824,7 +827,7 @@ export type ClientCallOutcome =
   | "hung_up"
   | "answered";
 
-export type ClientConversationMessageType =
+export type ClientInboxConversationMessageType =
   | { type: "chat"; text: string; identity_id: string; acting: Acting; media_ids: string[] }
   | { type: "record"; collection_id: string; record_id: string }
   | { type: "received_email"; text: string; media_ids: string[] }
@@ -842,23 +845,23 @@ export type ClientConversationMessageType =
   | { type: "received_instagram"; text: string; media_ids: string[] }
   | { type: "call"; direction: ClientCallDirection; outcome: ClientCallOutcome };
 
-export interface ClientConversationMessage {
+export interface ClientInboxConversationMessage {
   id: string;
   conversation_id: string;
   sequence: number;
-  type: ClientConversationMessageType;
+  type: ClientInboxConversationMessageType;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface ClientConversationReply {
-  conversation: ClientConversation;
-  messages: ClientConversationMessage[];
+export interface ClientInboxConversationReply {
+  conversation: ClientInboxConversation;
+  messages: ClientInboxConversationMessage[];
   next_cursor?: string | null;
 }
 
 export type AgentStreamDoneData =
-  | ClientConversationMessage
+  | ClientInboxConversationMessage
   | { handed_over: true }
   | { ok: true };
 
@@ -874,7 +877,7 @@ export type ChatInput =
   | { type: "text"; text: string }
   | { type: "email_contact"; contact: EmailContact };
 
-export interface StartConversationParams {
+export interface StartInboxConversationParams {
   space_id: string;
   id?: string;
   language: string;
@@ -882,19 +885,19 @@ export interface StartConversationParams {
   subject?: string;
 }
 
-export interface ClientGetConversationParams {
+export interface ClientGetInboxConversationParams {
   space_id: string;
   id: string;
 }
 
-export interface ClientFindConversationsParams {
+export interface ClientFindInboxConversationsParams {
   space_id: string;
   index: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface ClientFindConversationMessagesParams {
+export interface ClientFindInboxConversationMessagesParams {
   space_id: string;
   conversation_id: string;
   after_sequence?: number;
@@ -902,13 +905,13 @@ export interface ClientFindConversationMessagesParams {
   cursor?: string | null;
 }
 
-export interface ClientGetConversationMessageParams {
+export interface ClientGetInboxConversationMessageParams {
   space_id: string;
   conversation_id: string;
   message_id: string;
 }
 
-export interface MarkClientConversationReadParams {
+export interface MarkClientInboxConversationReadParams {
   space_id: string;
   conversation_id: string;
   sequence: number;
@@ -921,14 +924,14 @@ export interface ClientAgentProposalParams {
   proposal_id: string;
 }
 
-export interface ClientGetConversationMediaLinkParams {
+export interface ClientGetInboxConversationMediaLinkParams {
   space_id: string;
   conversation_id: string;
   message_id: string;
   media_id: string;
 }
 
-export interface SendConversationMessageParams {
+export interface SendInboxConversationMessageParams {
   space_id: string;
   conversation_id: string;
   id?: string;
@@ -937,7 +940,7 @@ export interface SendConversationMessageParams {
   prompt_message_id?: string;
 }
 
-export interface StreamConversationMessageParams {
+export interface StreamInboxConversationMessageParams {
   space_id: string;
   conversation_id: string;
   id?: string;
@@ -1024,7 +1027,7 @@ export interface RetryCallCleanupParams extends FindBlockedCallCleanupParams {
   expected_budget_started_at: EpochMilliseconds;
 }
 
-export interface StartEmailConversationParams {
+export interface StartEmailInboxConversationParams {
   space_id: string;
   id: string;
   message_id: string;
@@ -1037,7 +1040,7 @@ export interface StartEmailConversationParams {
   media_ids?: string[];
 }
 
-export interface StartChatConversationParams {
+export interface StartChatInboxConversationParams {
   space_id: string;
   id: string;
   message_id: string;
@@ -1050,7 +1053,7 @@ export interface StartChatConversationParams {
   files?: File[];
 }
 
-export interface FindConversationsParams {
+export interface FindInboxConversationsParams {
   space_id: string;
   index: string;
   statuses?: InboxConversationStateName[];
@@ -1067,12 +1070,12 @@ export interface FindConversationsParams {
   cursor?: string | null;
 }
 
-export interface GetConversationParams {
+export interface GetInboxConversationParams {
   space_id: string;
   conversation_id: string;
 }
 
-export interface FindConversationMessagesParams {
+export interface FindInboxConversationMessagesParams {
   space_id: string;
   conversation_id: string;
   after_sequence?: number;
@@ -1080,13 +1083,13 @@ export interface FindConversationMessagesParams {
   cursor?: string | null;
 }
 
-export interface GetConversationMessageParams {
+export interface GetInboxConversationMessageParams {
   space_id: string;
   conversation_id: string;
   message_id: string;
 }
 
-export interface GetConversationMediaLinkParams {
+export interface GetInboxConversationMediaLinkParams {
   space_id: string;
   conversation_id: string;
   message_id: string;
@@ -1104,7 +1107,7 @@ export type ReplyDeliveryName =
   | "viber"
   | "instagram";
 
-export interface ReplyConversationParams {
+export interface ReplyInboxConversationParams {
   space_id: string;
   conversation_id: string;
   id: string;
@@ -1117,7 +1120,7 @@ export interface ReplyConversationParams {
   files?: File[];
 }
 
-export interface SendConversationSmsParams {
+export interface SendInboxConversationSmsParams {
   space_id: string;
   conversation_id: string;
   id: string;
@@ -1135,13 +1138,13 @@ export interface SendIdentityPhoneMessageParams {
   resolve?: boolean;
 }
 
-export interface MarkConversationReadParams {
+export interface MarkInboxConversationReadParams {
   space_id: string;
   conversation_id: string;
   sequence: number;
 }
 
-export interface ChangeConversationChatVisibilityParams {
+export interface ChangeInboxConversationChatVisibilityParams {
   space_id: string;
   conversation_id: string;
   message_id: string;
@@ -1149,35 +1152,33 @@ export interface ChangeConversationChatVisibilityParams {
   visible_in_chat: boolean;
 }
 
-export interface SelectConversationReplyEmailParams {
+export interface SelectInboxConversationReplyEmailParams {
   space_id: string;
   conversation_id: string;
   expected_message_rule_id: string;
   message_rule_id: string;
 }
 
-export interface UpdateConversationDetailsParams {
+export interface UpdateInboxConversationDetailsParams {
   space_id: string;
   conversation_id: string;
   expected_updated_at: EpochMilliseconds;
-  subject?: string;
-  records?: RecordAssignment[];
-  fields?: CollectionRecordField[];
+  subject: string;
 }
 
-export interface SnoozeConversationParams {
+export interface SnoozeInboxConversationParams {
   space_id: string;
   conversation_id: string;
   until: EpochMilliseconds;
 }
 
-export interface ResolveConversationParams {
+export interface ResolveInboxConversationParams {
   space_id: string;
   conversation_id: string;
   newest_message_sequence: number | null;
 }
 
-export interface ReopenConversationParams {
+export interface ReopenInboxConversationParams {
   space_id: string;
   conversation_id: string;
   newest_message_sequence: number | null;
@@ -1185,91 +1186,91 @@ export interface ReopenConversationParams {
 
 export type InboxConversationParticipantInput = { type: "space"; identity_id: string };
 
-export interface AddConversationParticipantParams {
+export interface AddInboxConversationParticipantParams {
   space_id: string;
   conversation_id: string;
   participant: InboxConversationParticipantInput;
 }
 
-export interface RemoveConversationParticipantParams {
+export interface RemoveInboxConversationParticipantParams {
   space_id: string;
   conversation_id: string;
   participant_id: string;
 }
 
-export interface HandBackConversationParams {
+export interface HandBackInboxConversationParams {
   space_id: string;
   conversation_id: string;
   step_id: string;
 }
 
-export type ConversationInviteRole = "identity" | "space";
+export type InboxConversationInviteRole = "identity" | "space";
 
-export type ConversationInviteTarget =
+export type InboxConversationInviteTarget =
   | { type: "identity"; identity_id: string }
   | { type: "email"; email: string; language: string }
   | { type: "phone"; number: string; language: string };
 
-export type ConversationInviteStatus =
+export type InboxConversationInviteStatus =
   | { type: "pending" }
   | { type: "accepted"; identity_id: string; at: EpochMilliseconds }
   | { type: "revoked"; at: EpochMilliseconds };
 
-export interface ConversationInvite {
+export interface InboxConversationInvite {
   id: string;
   space_id: string;
   conversation_id: string;
   invited_by: string;
-  role: ConversationInviteRole;
-  target: ConversationInviteTarget;
+  role: InboxConversationInviteRole;
+  target: InboxConversationInviteTarget;
   expires_at: EpochMilliseconds;
-  status: ConversationInviteStatus;
+  status: InboxConversationInviteStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface CreateConversationInviteParams {
+export interface CreateInboxConversationInviteParams {
   space_id: string;
   conversation_id: string;
   id: string;
-  role: ConversationInviteRole;
-  target: ConversationInviteTarget;
+  role: InboxConversationInviteRole;
+  target: InboxConversationInviteTarget;
   expires_in_seconds?: number;
   identity_scope?: IdentityScope;
 }
 
-export interface CreateConversationInviteReply {
-  invite: ConversationInvite;
+export interface CreateInboxConversationInviteReply {
+  invite: InboxConversationInvite;
   token?: string;
 }
 
-export interface FindConversationInvitesParams {
+export interface FindInboxConversationInvitesParams {
   space_id: string;
   conversation_id: string;
   cursor?: string | null;
 }
 
-export interface RevokeConversationInviteParams {
+export interface RevokeInboxConversationInviteParams {
   space_id: string;
   conversation_id: string;
   invite_id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface RedeemConversationInviteParams {
+export interface RedeemInboxConversationInviteParams {
   space_id: string;
   token: string;
   pin?: string;
   identity_scope?: IdentityScope;
 }
 
-export interface RedeemConversationInviteReply {
+export interface RedeemInboxConversationInviteReply {
   conversation_id: string;
-  role: ConversationInviteRole;
-  invite: ConversationInvite;
+  role: InboxConversationInviteRole;
+  invite: InboxConversationInvite;
 }
 
-export interface AssignConversationParams {
+export interface AssignInboxConversationParams {
   space_id: string;
   conversation_id: string;
   expected_assigned_identity_id: string | null;

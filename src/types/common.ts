@@ -51,7 +51,8 @@ export interface Coordinates {
 
 export type Schedule =
   | { type: "always" }
-  | { type: "scheduled"; starts_at: EpochMilliseconds; ends_at: EpochMilliseconds | null };
+  | { type: "from"; starts_at: EpochMilliseconds }
+  | { type: "window"; starts_at: EpochMilliseconds; ends_at: EpochMilliseconds };
 
 export type When =
   | { type: "never" }
@@ -140,9 +141,19 @@ export type Acting = { type: "self_only" } | { type: "delegate"; delegate_identi
 
 export type ContactName = { type: "none" } | { type: "name"; first_name: string; last_name: string };
 
+export type OptionalText = { type: "none" } | { type: "text"; text: string };
+
+export type OptionalPhone = { type: "none" } | { type: "phone"; number: string };
+
+export type Weight = { type: "none" } | { type: "grams"; grams: number };
+
 export type OptionalEmailContact = { type: "none" } | { type: "email"; email: string; language: string };
 
 export type OptionalAddress = { type: "none" } | { type: "address"; address: PostalAddress };
+
+export type DeliveryDestination =
+  | { type: "delivery"; address: PostalAddress }
+  | { type: "pickup"; location_id: string; address: PostalAddress };
 
 export type PurchaseOrder = { type: "none" } | { type: "number"; number: string };
 

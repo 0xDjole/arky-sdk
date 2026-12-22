@@ -27,16 +27,15 @@ function admin() {
 }
 
 function media(id = mediaId, type = "public") {
-  const image = (url) => ({ size_bytes: 4, sha256: "a".repeat(64), width_px: 1, height_px: 1, ...(type === "public" ? { url } : {}) });
-  const content = { type: "image", format: "png", original: image("https://media.example.test/original"), thumbnail: image("https://media.example.test/thumbnail"), small: image("https://media.example.test/small"), medium: image("https://media.example.test/medium"), large: image("https://media.example.test/large") };
+  const image = (size) => ({ size_bytes: 4, sha256: "a".repeat(64), width_px: 1, height_px: 1, ...(type === "public" ? { url: `https://media.example.test/${size}` } : {}) });
+  const images = { format: "png", original: image("original"), thumbnail: image("thumbnail"), small: image("small"), medium: image("medium"), large: image("large") };
   return {
     id,
     space_id: spaceId,
     file_name: "asset.png",
     type: type === "public"
-      ? { type: "public", generation_id: "generation", alt: {}, content }
-      : { type: "private", identity_id: "0f4c7a29-5e13-4d86-b2a7-6c9e1f3d5b80", content },
-    status: { type: "active" },
+      ? { type: "public_image", generation_id: "4d8b2f61-9a37-4c05-8e1d-6b3f9a0c2e75", alt: {}, ...images }
+      : { type: "private_identity_image", identity_id: "0f4c7a29-5e13-4d86-b2a7-6c9e1f3d5b80", ...images },
     created_at: 1,
     updated_at: 1,
   };

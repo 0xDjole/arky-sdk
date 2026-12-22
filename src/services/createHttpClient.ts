@@ -67,7 +67,7 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
       typeof cfg.forcedHeaders === "function"
         ? cfg.forcedHeaders({ locale: options?.locale, market: options?.market })
         : cfg.forcedHeaders || {};
-    const read = method === "GET" || (method === "POST" && /\/(query|quote|future-delivery-quote)$/.test(path));
+    const read = method === "GET" || (method === "POST" && /\/(query|quote|future-delivery-quote|linked)$/.test(path));
     const lifetime = cfg.authority?.();
     const assertCurrent = () => {
       if (lifetime !== cfg.authority?.()) throw sessionChanged();
@@ -75,7 +75,7 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
 
     const canCarryOrderToken =
       !path.endsWith("/query") &&
-      /^\/v1\/spaces\/[^/]+\/(orders|returns|invoices|fiscal-receipts)(\/|$)|^\/v1\/spaces\/[^/]+\/carts\/(links\/|accept$)/.test(
+      /^\/v1\/spaces\/[^/]+\/(orders|returns|order-invoices|fiscal-receipts)(\/|$)|^\/v1\/spaces\/[^/]+\/carts\/(links\/|accept$)/.test(
         path,
       );
     const normalizedOptions =

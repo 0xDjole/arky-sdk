@@ -1,5 +1,5 @@
-import { findField, getFieldTextValue } from "arky-sdk";
-import { arky, buyer } from "./setup.js";
+import { recordField } from "arky-sdk";
+import { arky, buyer, productTexts } from "./setup.js";
 
 export const cart = arky.commerce.cart({ buyer });
 
@@ -8,7 +8,7 @@ cart.status.subscribe((status) => {
   if (status.error) console.log("show the CMS text for", status.error.code);
 });
 
-const product = await arky.commerce.product.get({ slug: "classic" });
+const product = await arky.commerce.product.getByKey({ key: "house-blend" });
 const variant = await arky.commerce.productVariant.get({
   product_id: product.id,
   id: "0195f7c2-6a4b-7d8e-9f01-23456789abcd",
@@ -17,30 +17,41 @@ const variant = await arky.commerce.productVariant.get({
 
 await cart.ensure();
 if (variant.price) {
-  await cart.addProduct({
-    variant_id: variant.id,
-    quantity: 1,
-    price: { price_id: variant.price.price_id },
+  await cart.addLine({
+    price_id: variant.price.price_id,
+    type: { type: "product", variant_id: variant.id, quantity: 1 },
   });
 }
 
-const [line] = cart.product_items.get();
+const [line] = cart.product_lines.get();
 if (line) {
-  await cart.setProductQuantity({ line_id: line.id, quantity: 2 });
+  await cart.setProductQuantity({ cart_line_id: line.id, quantity: 2 });
 }
 
 const quote = await cart.quote();
-const rows = quote.lines.flatMap((quoted) => {
-  if (quoted.type !== "product") return [];
-  return [
-    {
-      line_id: quoted.line_id,
-      name: getFieldTextValue(findField(quoted.product, "name"), "en"),
-      sku: quoted.snapshot.variant_sku,
-      quantity: quoted.quantity,
-    },
-  ];
+const products = quote.lines.flatMap((quoted) => (quoted.type === "product" ? [quoted] : []));
+const texts = await arky.content.loadLinked({
+  ...productTexts,
+  target_ids: products.map((quoted) => quoted.product_id),
 });
+const rows = products.map((quoted) => ({
+  line_id: quoted.line_id,
+  name: texts[quoted.product_id]?.[0]?.text("name") ?? quoted.product.key,
+  sku: quoted.sku.type === "text" ? quoted.sku.text : null,
+  quantity: quoted.quantity,
+}));
 console.log(rows, quote.totals.total, quote.currency);
 
-if (line) await cart.removeItem({ line_id: line.id });
+const question = cart.forms.get().find(({ form, answered }) => form.type === "required_every_time" && !answered);
+if (question) {
+  const answerId = crypto.randomUUID();
+  await arky.content.collectionRecord.create({
+    id: answerId,
+    collection_id: question.form.collection_id,
+    key: answerId,
+    fields: [recordField("greeting", { type: "text", value: "Happy birthday" })],
+  });
+  await cart.setLineRecords({ cart_line_id: question.line_id, record_ids: [answerId] });
+}
+
+if (line) await cart.removeLine({ cart_line_id: line.id });
