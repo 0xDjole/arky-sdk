@@ -629,7 +629,6 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
           {
             token: params.token,
             ...(params.pin !== undefined ? { pin: params.pin } : {}),
-            ...(params.identity_scope !== undefined ? { identity_scope: params.identity_scope } : {}),
           },
           options,
         );

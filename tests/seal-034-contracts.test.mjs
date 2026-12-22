@@ -596,9 +596,9 @@ test("new 0.34.0 operator, subscription, me.cartConfirmations, provider, deletio
   await api.space.provider.replaceElevenLabsKey({ space_id: ids.space, id: ids.picked, expected_updated_at: 5, api_key: "xi_new" });
   await api.space.requestDeletion({ id: ids.space, confirmation: "shop", expected_updated_at: 6, acknowledge_open_disputes: true });
 
-  await api.identities.startRecovery({ space_id: ids.space, id: ids.picked, identity_id: ids.user, action: { type: "reset_pin" }, channel: { type: "email", email: "recover@example.test", language: "en" }, identity_scope: { type: "space" } });
-  await api.support.inboxConversation.createInvite({ space_id: ids.space, conversation_id: ids.cart, id: ids.line, role: "identity", target: { type: "identity", identity_id: ids.user }, identity_scope: { type: "network" } });
-  await api.support.inboxConversation.redeemInvite({ space_id: ids.space, token: "arky_cinv_abc", identity_scope: { type: "space" } });
+  await api.identities.startRecovery({ space_id: ids.space, id: ids.picked, identity_id: ids.user, action: { type: "reset_pin" }, channel: { type: "email", email: "recover@example.test", language: "en" } });
+  await api.support.inboxConversation.createInvite({ space_id: ids.space, conversation_id: ids.cart, id: ids.line, role: "identity", target: { type: "identity", identity_id: ids.user } });
+  await api.support.inboxConversation.redeemInvite({ space_id: ids.space, token: "arky_cinv_abc" });
   await api.support.inboxConversation.reply({ space_id: ids.space, conversation_id: ids.cart, id: ids.otherLine, newest_message_sequence: 1, text: "Internal", delivery: "email", visible_in_chat: false });
 
   assert.deepEqual(
@@ -627,8 +627,8 @@ test("new 0.34.0 operator, subscription, me.cartConfirmations, provider, deletio
   assert.equal(calls[7].body.has_unknown_refund, false);
   assert.deepEqual(calls[10].body.outcome, { type: "stripe_refund", stripe_refund_id: "re_123" });
   assert.equal(calls[12].body.acknowledge_open_disputes, true);
-  assert.deepEqual(calls[13].body.identity_scope, { type: "space" });
-  assert.deepEqual(calls[14].body.identity_scope, { type: "network" });
-  assert.deepEqual(calls[15].body.identity_scope, { type: "space" });
+  assert.deepEqual(calls[13].body.channel, { type: "email", email: "recover@example.test", language: "en" });
+  assert.deepEqual(calls[14].body, { id: ids.line, role: "identity", target: { type: "identity", identity_id: ids.user } });
+  assert.deepEqual(calls[15].body, { token: "arky_cinv_abc" });
   assert.equal(calls[16].body.visible_in_chat, false);
 });

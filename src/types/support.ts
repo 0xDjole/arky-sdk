@@ -17,7 +17,6 @@ import type {
 } from "./common";
 import type { PrivateFileLink } from "./content";
 import type { BookingHours } from "./product";
-import type { IdentityScope } from "./session";
 
 export type InboxRefusalCode =
   | "INBOX.KEY_TAKEN"
@@ -1236,7 +1235,6 @@ export interface CreateInboxConversationInviteParams {
   role: InboxConversationInviteRole;
   target: InboxConversationInviteTarget;
   expires_in_seconds?: number;
-  identity_scope?: IdentityScope;
 }
 
 export interface CreateInboxConversationInviteReply {
@@ -1261,7 +1259,6 @@ export interface RedeemInboxConversationInviteParams {
   space_id: string;
   token: string;
   pin?: string;
-  identity_scope?: IdentityScope;
 }
 
 export interface RedeemInboxConversationInviteReply {

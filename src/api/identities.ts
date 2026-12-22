@@ -119,7 +119,6 @@ export const createIdentitiesApi = (apiConfig: ApiConfig) => {
           recovery_id: requireId(params.id, "identity recovery"),
           action: params.action,
           channel: params.channel,
-          ...(params.identity_scope !== undefined ? { identity_scope: params.identity_scope } : {}),
         },
         options,
       );

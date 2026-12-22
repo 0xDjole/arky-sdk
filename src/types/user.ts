@@ -201,7 +201,6 @@ export interface StartIdentityRecoveryParams {
   id: string;
   action: RecoveryAction;
   channel: ChallengeChannel;
-  identity_scope?: IdentityScope;
 }
 
 export interface IdentityRecoveryStarted {
