@@ -64,7 +64,7 @@ export type CalendarContracts = [
   Assert<Equal<SoldSupplement["price"], BookingSupplementPrice>>,
   Assert<Equal<SoldSupplement["status"], BookingSupplementStatus>>,
   Assert<Equal<BookingSupplementPrice["type"], "included" | "listed">>,
-  Assert<Equal<BookingSupplementStatus["type"], "booked" | "removed">>,
+  Assert<Equal<BookingSupplementStatus["type"], "booked" | "removed" | "visit_cancelled">>,
   Assert<Equal<OrderBookingChange["type"], OrderBookingChangeType>>,
   Assert<Equal<OrderBookingChangeType["type"], "moved" | "supplement_moved" | "supplement_added" | "offering_changed">>,
   Assert<RequiredField<CartVisit, "location_id" | "picks" | "session" | "allow_overbook">>,

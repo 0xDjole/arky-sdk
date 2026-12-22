@@ -284,7 +284,10 @@ export type OrderBookingSession =
 
 export type BookingSupplementPrice = { type: "included" } | { type: "listed"; price_id: string; amount: number };
 
-export type BookingSupplementStatus = { type: "booked" } | { type: "removed"; at: EpochMilliseconds };
+export type BookingSupplementStatus =
+  | { type: "booked" }
+  | { type: "removed"; at: EpochMilliseconds }
+  | { type: "visit_cancelled"; at: EpochMilliseconds };
 
 export type OrderBookingChangeType =
   | {

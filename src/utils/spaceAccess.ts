@@ -6,6 +6,7 @@ const notHeldByAdmin: readonly AccessRuleTypeName[] = [
   "read_indexes",
   "network_spaces",
   "create_own_standard_space",
+  "standard_space_default_access",
   "create_dependent_identity",
   "catalog",
   "apply_promotions",

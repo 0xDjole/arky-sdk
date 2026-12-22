@@ -81,6 +81,7 @@ export type AccessRuleType =
       action: PermissionAction;
       filters: PermissionStandardAccessDefinitionFilter[];
     }
+  | { type: "standard_space_default_access" }
   | { type: "parent_identities"; action: PermissionAction; filters: PermissionParentIdentityFilter[] }
   | { type: "parent_access_grants"; action: PermissionAction; filters: PermissionAccessFilter[] }
   | { type: "parent_delegates"; action: PermissionAction; filters: PermissionParentDelegateGrantFilter[] }

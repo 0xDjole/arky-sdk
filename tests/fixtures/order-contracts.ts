@@ -153,7 +153,7 @@ export type OrderContracts = [
   Assert<Equal<LineType<"booking">["billed_quantity"], number>>,
   Assert<Equal<keyof LineType<"booking_supplement">, "type" | "parent_order_line_id" | "rule_id" | "booking_offering_id" | "booking_service_id" | "interval" | "resources" | "session" | "price" | "billed_quantity" | "money" | "document_item" | "status">>,
   Assert<Equal<OrderBookingSupplementLine["type"]["price"], { type: "included" } | { type: "listed"; price_id: string; amount: number }>>,
-  Assert<Equal<OrderBookingSupplementLine["type"]["status"], { type: "booked" } | { type: "removed"; at: EpochMilliseconds }>>,
+  Assert<Equal<OrderBookingSupplementLine["type"]["status"], { type: "booked" } | { type: "removed"; at: EpochMilliseconds } | { type: "visit_cancelled"; at: EpochMilliseconds }>>,
   Assert<Equal<OrderPaymentWait["type"], "checkout" | "renewal" | "manual">>,
   Assert<RequiredField<OrderPromotion, "activation">>,
   Assert<Equal<OrderPromotion["activation"], OrderPromotionActivation>>,

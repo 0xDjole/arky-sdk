@@ -140,7 +140,7 @@ export type MembershipDiscoveryContracts = [
   Assert<Equal<AccessRuleTypeName, AccessRuleType["type"]>>,
   Assert<Equal<AccessRuleTypeName,
     | "admin" | "settings" | "audit_logs" | "usage_billing" | "network_spaces" | "create_own_standard_space"
-    | "standard_spaces" | "standard_space_access_grants"
+    | "standard_spaces" | "standard_space_access_grants" | "standard_space_default_access"
     | "parent_identities" | "parent_access_grants" | "parent_delegates"
     | "sign_in_phone" | "sign_in_email" | "create_dependent_identity" | "identity_recovery"
     | "identities" | "identities_deny" | "access_grants" | "delegates"
