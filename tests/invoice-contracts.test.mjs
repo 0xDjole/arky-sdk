@@ -107,7 +107,7 @@ function issued() {
 }
 
 test("invoices are listed for an order or the whole space and read with their frozen document and receipt numbers", async (context) => {
-  const calls = recordFetch(context, (call) => (call.path.endsWith("/invoices") ? { items: [issued(), unissued(newInvoiceId)], cursor: null } : issued()));
+  const calls = recordFetch(context, (call) => (call.path.endsWith("/order-invoices") ? { items: [issued(), unissued(newInvoiceId)], cursor: null } : issued()));
   const api = admin().commerce.orderInvoice;
   assert.deepEqual(await api.find({ space_id: spaceId, order_id: orderId }), { items: [issued(), unissued(newInvoiceId)], cursor: null });
   await api.find({ space_id: spaceId, limit: 50, cursor });

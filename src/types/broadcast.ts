@@ -43,10 +43,6 @@ export type MessageBroadcastType =
   | ({ type: "email" } & MessageBroadcastEmail)
   | { type: "phone"; default_language: string; content: Record<string, PhoneContent> };
 
-export type MessageBroadcastTypeRequest =
-  | { type: "email"; email: MessageBroadcastEmail; audience: MessageBroadcastAudience }
-  | { type: "phone"; default_language: string; content: Record<string, PhoneContent>; audience: MessageBroadcastAudience };
-
 export interface MessageBroadcast {
   id: string;
   space_id: string;
@@ -136,7 +132,8 @@ export interface CreateMessageBroadcastParams {
   space_id: string;
   id: string;
   key: string;
-  type: MessageBroadcastTypeRequest;
+  type: MessageBroadcastType;
+  audience: MessageBroadcastAudience;
 }
 
 export interface UpdateMessageBroadcastParams {
@@ -144,7 +141,8 @@ export interface UpdateMessageBroadcastParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
-  type?: MessageBroadcastTypeRequest;
+  type?: MessageBroadcastType;
+  audience?: MessageBroadcastAudience;
 }
 
 export interface DeleteMessageBroadcastParams {

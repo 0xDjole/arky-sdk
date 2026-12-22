@@ -303,7 +303,7 @@ test("Client Cart lines carry their own ids, price ids and record ids and strip 
         type: {
           type: "booking", booking_offering_id: ids.product, location_id: locationId, requested_interval: { from: 0, to: 60000, timezone: "spoof" }, guests: 1,
           picks: [{ ...picks[0], units: 4 }, { ...picks[1], amount: 0, resources: [{ ...picks[1].resources[0], units: 4 }] }],
-          session: { ...session, unlimited: true }, allow_overbook: true, price_override: override,
+          session: { ...session, unlimited: true }, price_override: override,
         },
       },
       { ...subscriptionLine, id: ids.submission, price_override: override, type: { ...subscriptionLine.type, price_override: override } },

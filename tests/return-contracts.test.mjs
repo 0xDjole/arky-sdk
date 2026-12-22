@@ -81,7 +81,7 @@ test("return query carries every filter and keeps the empty continuation", async
   assert.deepEqual(calls[0].body, { index: "returns", ...query });
   assert.deepEqual(calls[1].body, { index: "returns", ...query, cursor: "next" });
   assert.equal(calls.length, 2);
-  assert.deepEqual(Object.keys(api).sort(), ["cancel", "create", "execute", "find", "findRentalOptions", "get", "getDestinationOptions", "getInspectionUnit", "getOrderOptions", "credit", "updateTrackings"]);
+  assert.deepEqual(Object.keys(api).sort(), ["cancel", "create", "credit", "execute", "find", "findRentalOptions", "get", "getDestinationOptions", "getInspectionUnit", "getOrderOptions", "updateTrackings"]);
 });
 
 test("staff returns are created under the app-picked id, and every action goes to execute with the return version", async (context) => {

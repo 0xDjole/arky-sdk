@@ -93,12 +93,13 @@ test("order execution queries keep empty continuations, the order filter and exa
   const items = [{
     fulfillment_line_id: factoryId(1), order_number: "1042", product_id: ids.product, product_key: "stock-item",
     variant_id: ids.variant, variant_key: "default", variant_sku: null, document_item: { type: "none" }, quantity: 7,
+    inventory_requirements: [{ inventory_item_id: factoryId(2), quantity: 7 }],
   }];
   const replies = [{ items: [], cursor }, { items: [], cursor: null }, work, items];
   const calls = recordFetch(context, () => replies.shift());
   const arky = createArky({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const api = arky.commerce.fulfillment;
-  const scope = { order_ids: [ids.order, ids.otherOrder], limit: 20 };
+  const scope = { order_ids: [ids.order, ids.otherOrder], on_hold: true, limit: 20 };
   assert.deepEqual(await api.find({ space_id, index: "fulfillments", ...scope }), { items: [], cursor });
   assert.equal(calls.length, 1);
   assert.deepEqual(await api.find({ space_id, index: "fulfillments", ...scope, cursor }), { items: [], cursor: null });

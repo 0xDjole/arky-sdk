@@ -207,6 +207,8 @@ export type AdminSurfaceContracts = [
   Assert<RequiredField<CreateEmailAddressParams, "email">>,
   Assert<Missing<CreateEmailAddressParams, "email_domain_id" | "local_part">>,
   Assert<RequiredField<CreateMessageBroadcastParams, "id">>,
+  Assert<Equal<CreateMessageBroadcastParams["type"], MessageBroadcastType>>,
+  Assert<Equal<CreateMessageBroadcastParams["audience"], MessageBroadcast["audience"]>>,
   Assert<Missing<CreateInboxParams, "sender_id" | "start_step_key" | "entries">>,
   Assert<RequiredField<CreatePaymentRefundParams, "id">>,
   Assert<RequiredField<RecordPaymentRefundReceiptParams, "expected_updated_at">>,

@@ -271,5 +271,5 @@ test("an order read keeps each booking line's branch, its extras as lines of the
   assert.equal("supplements" in first.type, false);
   assert.deepEqual(orderBookingSupplementLines(order), [supplement]);
   assert.deepEqual(orderBookingSupplementLines(order, first.id), [supplement]);
-  assert.deepEqual(orderBookingSupplementLines(order, ids.otherLine), []);
+  assert.deepEqual(orderBookingSupplementLines(order, supplement.id), []);
 });

@@ -13,6 +13,7 @@ import type { FiscalJurisdiction } from "./market";
 import type { DocumentItem } from "./invoice";
 import type { DeliveryTiming } from "./order";
 import type { GrantUnit, MinimumScope } from "./accessOffering";
+import type { InventoryRequirement } from "./product";
 
 export interface Tracking {
   carrier: string;
@@ -166,6 +167,7 @@ export interface FulfillmentItem {
   variant_sku: string | null;
   document_item: DocumentItem;
   quantity: number;
+  inventory_requirements: InventoryRequirement[];
 }
 
 export interface FulfillmentSplitLine {
@@ -252,6 +254,7 @@ export interface FindFulfillmentsParams {
   rental_id?: string;
   location_id?: string;
   hold?: FulfillmentHoldReason["type"];
+  on_hold?: boolean;
   inventory_item_id?: string;
   status?: FulfillmentStatusName;
   scheduled_from?: EpochMilliseconds;
