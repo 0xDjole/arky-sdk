@@ -52,7 +52,7 @@ export type CreateRecordMode = { type: "instant" } | { type: "challenge"; provid
 
 export type CreateRecordModeTypeName = CreateRecordMode["type"];
 
-export type AccessRule =
+export type AccessRuleType =
   | { type: "admin" }
   | { type: "read_indexes"; keys: string[] }
   | { type: "settings"; action: PermissionAction }
@@ -129,7 +129,7 @@ export type AccessRule =
   | { type: "company_subscriptions"; action: PermissionAction; scope: CompanyRecordScope }
   | { type: "company_bookings"; action: PermissionAction; scope: CompanyRecordScope };
 
-export type AccessRuleTypeName = AccessRule["type"];
+export type AccessRuleTypeName = AccessRuleType["type"];
 
 export type RecordCondition =
   | { type: "in_records"; record_ids: string[] }

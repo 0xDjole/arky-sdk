@@ -2,7 +2,7 @@ import type { AccessDetail, AccessProductChoice } from "./access";
 import type { Days, Duration, EpochMilliseconds } from "./time";
 import type { Currency } from "./common";
 import type { CollectionRecordField } from "./field";
-import type { CheckoutMode, RecordCondition, AccessRule } from "./permission";
+import type { CheckoutMode, RecordCondition, AccessRuleType } from "./permission";
 import type { PriceComparison, AccessBilling, SubscriptionFeeTax } from "./price";
 
 export type BillingInterval = "day" | "week" | "month" | "year";
@@ -205,7 +205,7 @@ export interface ReviewedDestination {
 export type CancellationSettlement = "no_refund" | "refund_unused" | "refund_full";
 
 export type MigrationBenefit = Extract<
-  AccessRule,
+  AccessRuleType,
   { type: "get_product" | "rent_product" | "booking_sessions" | "product_allowance" | "purchase_limit" | "purchase_minimum" | "space_features" }
 >;
 
@@ -355,7 +355,7 @@ export interface ClientAccessOfferingPlan {
   position: number;
   key: string;
   fields: CollectionRecordField[];
-  rules: AccessRule[];
+  rules: AccessRuleType[];
   product_choices: AccessProductChoice[];
   prices: ClientAccessOfferingPrice[];
 }

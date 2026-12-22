@@ -3,7 +3,7 @@ import type { CommerceParty, PlaceOfSale, When } from "./common";
 import type { RecordAssignment } from "./content";
 import type { SpaceType } from "./space";
 import type { AccessPlanRef, AccessOfferingOwnership, EntitlementDelivery } from "./accessOffering";
-import type { AccessCondition, AccessRule } from "./permission";
+import type { AccessCondition, AccessRuleType } from "./permission";
 import type {
   AccessGrantSubscriptionTermsState,
   SubscriptionEveryStatus,
@@ -27,7 +27,7 @@ export interface Access {
   space_id: string;
   key: string;
   conditions: AccessCondition[];
-  rules: AccessRule[];
+  rules: AccessRuleType[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -46,7 +46,7 @@ export interface AccessEntry {
   space_id: string;
   key: string;
   source: AccessSource;
-  rules: AccessRule[];
+  rules: AccessRuleType[];
 }
 
 export interface SpaceAccess {
@@ -356,7 +356,7 @@ export interface CreateAccessParams {
   id: string;
   key: string;
   conditions?: AccessCondition[];
-  rules: AccessRule[];
+  rules: AccessRuleType[];
 }
 
 export interface GetAccessParams {
@@ -375,7 +375,7 @@ export interface UpdateAccessParams {
   expected_updated_at: EpochMilliseconds;
   key: string;
   conditions?: AccessCondition[];
-  rules: AccessRule[];
+  rules: AccessRuleType[];
 }
 
 export interface DeleteAccessParams {

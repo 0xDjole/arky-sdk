@@ -1,6 +1,6 @@
 import type {
   AccessEntry,
-  AccessRule,
+  AccessRuleType,
   AuditLogType,
   CancelPaymentParams,
   CartConfirmation,
@@ -82,12 +82,12 @@ const storeMarkRead: Promise<ClientConversation> = store.support.conversation.ma
 void [staffMarkRead, clientMarkRead, storeMarkRead];
 
 export type Seal034Contracts = [
-  Assert<Equal<Extract<AccessRule, { type: "get_product" }>["id"], string>>,
-  Assert<Equal<Extract<AccessRule, { type: "rent_product" }>["id"], string>>,
-  Assert<Equal<Extract<AccessRule, { type: "booking_sessions" }>["id"], string>>,
-  Assert<Equal<Extract<AccessRule, { type: "product_allowance" }>["id"], string>>,
-  Assert<Equal<Extract<AccessRule, { type: "purchase_limit" }>["id"], string>>,
-  Assert<Equal<Extract<AccessRule, { type: "purchase_minimum" }>["id"], string>>,
+  Assert<Equal<Extract<AccessRuleType, { type: "get_product" }>["id"], string>>,
+  Assert<Equal<Extract<AccessRuleType, { type: "rent_product" }>["id"], string>>,
+  Assert<Equal<Extract<AccessRuleType, { type: "booking_sessions" }>["id"], string>>,
+  Assert<Equal<Extract<AccessRuleType, { type: "product_allowance" }>["id"], string>>,
+  Assert<Equal<Extract<AccessRuleType, { type: "purchase_limit" }>["id"], string>>,
+  Assert<Equal<Extract<AccessRuleType, { type: "purchase_minimum" }>["id"], string>>,
   Assert<Equal<Extract<MigrationBenefit, { type: "get_product" }>["id"], string>>,
   Assert<Equal<Extract<MigrationBenefit, { type: "purchase_minimum" }>["id"], string>>,
   Assert<Equal<AccessEntry["key"], string>>,

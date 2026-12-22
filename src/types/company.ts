@@ -2,7 +2,7 @@ import type { IdentityScope } from "./session";
 import type { Days, EpochMilliseconds } from "./time";
 import type { CollectionRecordField } from "./field";
 import type { EmailContact, OptionalAddress, PostalAddress, PostalAddressInput, SortDirection } from "./common";
-import type { PermissionAction, AccessRule } from "./permission";
+import type { PermissionAction, AccessRuleType } from "./permission";
 import type { CompanyGrantLocations, IdentityAccessStatus } from "./access";
 
 export type CompanyStatus =
@@ -175,7 +175,7 @@ export type ClientAccessCompany =
 export interface CompanyUserAccess {
   company: ClientAccessCompany;
   locations: CompanyGrantLocations;
-  rules: AccessRule[];
+  rules: AccessRuleType[];
 }
 
 export interface CreateCompanyParams {

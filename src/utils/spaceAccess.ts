@@ -1,4 +1,4 @@
-import type { AccessRule, AccessRuleTypeName } from "../types/permission";
+import type { AccessRuleType, AccessRuleTypeName } from "../types/permission";
 import type { PermissionLocationFilter } from "../types/permissionFilter";
 import type { SpaceAccess, SpaceAccessLocations } from "../types/access";
 
@@ -37,16 +37,16 @@ const notHeldByAdmin: readonly AccessRuleTypeName[] = [
   "company_bookings",
 ];
 
-function heldPermissions(access: SpaceAccess): AccessRule[] {
+function heldPermissions(access: SpaceAccess): AccessRuleType[] {
   return access.access_definitions.flatMap((entry) => entry.rules);
 }
 
-function isAreaWide(permission: AccessRule): boolean {
+function isAreaWide(permission: AccessRuleType): boolean {
   if (permission.type === "identities_deny" || permission.type === "read_indexes") return false;
   return !("filters" in permission) || permission.filters.length === 0;
 }
 
-function writes(permission: AccessRule): boolean {
+function writes(permission: AccessRuleType): boolean {
   return !("action" in permission) || permission.action === "write";
 }
 
