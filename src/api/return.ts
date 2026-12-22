@@ -17,6 +17,7 @@ import type {
   ReturnDetail,
   ReturnFindParams,
   ReturnInspectionUnit,
+  ReturnListItem,
   UpdateReturnTrackingsParams,
 } from "../types/return";
 import { requireId } from "../utils/ids";
@@ -33,10 +34,10 @@ export interface FindAdminRentalReturnOptionsParams {
 export const createReturnApi = (apiConfig: ApiConfig) => {
   const returnPath = (spaceId: string, id: string) => spaceRecordPath(spaceId, "returns", id);
   return {
-    find(params: ReturnFindParams, options?: RequestOptions): Promise<PaginatedResponse<Return>> {
+    find(params: ReturnFindParams, options?: RequestOptions): Promise<PaginatedResponse<ReturnListItem>> {
       checkFlatQuery(params);
       const { space_id, ...body } = params;
-      return apiConfig.httpClient.post<PaginatedResponse<Return>>(spacePath(space_id, "returns/query"), body, options);
+      return apiConfig.httpClient.post<PaginatedResponse<ReturnListItem>>(spacePath(space_id, "returns/query"), body, options);
     },
 
     get(params: GetReturnParams, options?: RequestOptions): Promise<ReturnDetail> {

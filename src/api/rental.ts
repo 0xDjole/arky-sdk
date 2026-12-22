@@ -1,16 +1,23 @@
 import type { ApiConfig } from "../services/clientTypes";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
-import type { ActOnRentalParams, GetRentalParams, Rental, RentalDetail, RentalFindParams } from "../types/rental";
+import type {
+  ActOnRentalParams,
+  GetRentalParams,
+  Rental,
+  RentalDetail,
+  RentalFindParams,
+  RentalListItem,
+} from "../types/rental";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
 import { spacePath, spaceRecordPath } from "./paths";
 
 export const createRentalApi = (apiConfig: ApiConfig) => ({
-  find(params: RentalFindParams, options?: RequestOptions): Promise<PaginatedResponse<Rental>> {
+  find(params: RentalFindParams, options?: RequestOptions): Promise<PaginatedResponse<RentalListItem>> {
     checkFlatQuery(params);
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<PaginatedResponse<Rental>>(spacePath(space_id, "rentals/query"), body, options);
+    return apiConfig.httpClient.post<PaginatedResponse<RentalListItem>>(spacePath(space_id, "rentals/query"), body, options);
   },
 
   get(params: GetRentalParams, options?: RequestOptions): Promise<RentalDetail> {

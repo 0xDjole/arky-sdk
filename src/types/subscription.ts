@@ -192,7 +192,7 @@ export interface SubscriptionAssignedTerms {
   negotiated_minimum: boolean;
   plan_id: string;
   assigned_at: EpochMilliseconds;
-  by_identity_id: string;
+  by_identity_id?: string;
 }
 
 export interface SubscriptionPricedTerms {
