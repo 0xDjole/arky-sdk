@@ -233,7 +233,6 @@ export type IdentitySearchType = "anonymous" | "verified";
 
 export interface ImportIdentityRow {
   identity_id: string;
-  addresses?: IdentityAddressInput[];
   phone?: string;
   email?: string;
   language?: string;

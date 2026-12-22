@@ -84,6 +84,7 @@ export type SimulatorPlannedOperation =
   | { provider: "ofs_cloud"; operation: SimulatorOfsCloudOperation }
   | { provider: "anthropic"; operation: SimulatorAnthropicOperation }
   | { provider: "open_ai"; operation: SimulatorOpenAiOperation }
+  | { provider: "cerebras"; operation: "chat_completions" }
   | { provider: "instagram"; operation: SimulatorInstagramOperation }
   | { provider: "whats_app"; operation: "deliver_webhook" }
   | { provider: "viber"; operation: "deliver_webhook" }

@@ -16,7 +16,7 @@ import type {
   TimeRange,
 } from "./common";
 import type { PrivateFileLink } from "./content";
-import type { BookingHours } from "./product";
+import type { BookingHours, BookingPick } from "./product";
 
 export type InboxRefusalCode =
   | "INBOX.KEY_TAKEN"
@@ -468,6 +468,7 @@ export type AgentCommand =
       terms: AgentBookingTerms;
       location_id: string;
       interval: TimeRange;
+      picks: BookingPick[];
       contact_name: ContactName;
       record: AttachedRecord;
       delivery: BookingDelivery;
