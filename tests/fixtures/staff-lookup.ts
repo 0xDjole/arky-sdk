@@ -103,7 +103,7 @@ export type StaffLookups = [
   }>>,
   Assert<Equal<IdentityRecordSearch, {
     type: "identity_record_search";
-    identity_scope: { type: "network" } | { type: "tenant" };
+    identity_scope: { type: "network" } | { type: "space" };
     identity_index_key: string;
     record_lookup_key: string;
   }>>,

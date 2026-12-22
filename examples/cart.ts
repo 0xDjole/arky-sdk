@@ -26,7 +26,7 @@ if (variant.price) {
 
 const [line] = cart.product_items.get();
 if (line) {
-  await cart.setProductQuantity({ line_item_id: line.id, quantity: 2 });
+  await cart.setProductQuantity({ line_id: line.id, quantity: 2 });
 }
 
 const quote = await cart.quote();
@@ -34,7 +34,7 @@ const rows = quote.lines.flatMap((quoted) => {
   if (quoted.type !== "product") return [];
   return [
     {
-      line_item_id: quoted.line_item_id,
+      line_id: quoted.line_id,
       name: getFieldTextValue(findField(quoted.product, "name"), "en"),
       sku: quoted.snapshot.variant_sku,
       quantity: quoted.quantity,
@@ -43,4 +43,4 @@ const rows = quote.lines.flatMap((quoted) => {
 });
 console.log(rows, quote.totals.total, quote.currency);
 
-if (line) await cart.removeItem({ line_item_id: line.id });
+if (line) await cart.removeItem({ line_id: line.id });

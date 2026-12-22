@@ -27,21 +27,21 @@ import type {
 import { createHttpClient } from "../services/createHttpClient";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { requireTenantId } from "../utils/tenantTarget";
-import { segment, tenantPath, tenantRecordPath } from "./paths";
+import { requireSpaceId } from "../utils/spaceTarget";
+import { segment, spacePath, spaceRecordPath } from "./paths";
 
 const collection = "fiscal-devices";
 
 export const createFiscalDeviceApi = (apiConfig: ApiConfig) => {
-  const devicePath = (tenantId: string, id: string) => tenantRecordPath(tenantId, collection, id);
-  const tokensPath = (tenantId: string, fiscalDeviceId: string) => `${devicePath(tenantId, fiscalDeviceId)}/tokens`;
+  const devicePath = (spaceId: string, id: string) => spaceRecordPath(spaceId, collection, id);
+  const tokensPath = (spaceId: string, fiscalDeviceId: string) => `${devicePath(spaceId, fiscalDeviceId)}/tokens`;
 
   return {
     find(params: FiscalDeviceFindParams, options?: RequestOptions): Promise<PaginatedResponse<FiscalDevice>> {
       checkFlatQuery(params);
       const { space_id, ...body } = params;
       return apiConfig.httpClient.post<PaginatedResponse<FiscalDevice>>(
-        tenantPath(space_id, `${collection}/query`),
+        spacePath(space_id, `${collection}/query`),
         body,
         options,
       );
@@ -54,7 +54,7 @@ export const createFiscalDeviceApi = (apiConfig: ApiConfig) => {
     create(params: CreateFiscalDeviceParams, options?: RequestOptions): Promise<FiscalDevice> {
       requireId(params.id, "fiscal device");
       return apiConfig.httpClient.post<FiscalDevice>(
-        tenantPath(params.space_id, collection),
+        spacePath(params.space_id, collection),
         { id: params.id, location_id: params.location_id, key: params.key, type: params.type },
         options,
       );
@@ -113,13 +113,13 @@ const FISCAL_DEVICE_TOKEN_PREFIX = "arky_fd_";
 
 export interface FiscalDeviceAgentConfig {
   apiUrl: string;
-  tenantId: string;
+  spaceId: string;
   token: string;
   redirect?: RequestRedirect;
 }
 
 export const createFiscalDeviceAgent = (config: FiscalDeviceAgentConfig) => {
-  const tenantId = requireTenantId(config.tenantId);
+  const spaceId = requireSpaceId(config.spaceId);
   if (
     typeof config.token !== "string" ||
     !config.token.startsWith(FISCAL_DEVICE_TOKEN_PREFIX) ||
@@ -134,11 +134,11 @@ export const createFiscalDeviceAgent = (config: FiscalDeviceAgentConfig) => {
     onUnauthorized: () => false,
     redirect: config.redirect,
   });
-  const agentPath = (path: string) => tenantPath(tenantId, `fiscal-device/${path}`);
+  const agentPath = (path: string) => spacePath(spaceId, `fiscal-device/${path}`);
 
   return {
     getDevice(options?: AdminRequestOptions): Promise<FiscalDeviceAgentDevice> {
-      return httpClient.get<FiscalDeviceAgentDevice>(tenantPath(tenantId, "fiscal-device"), options);
+      return httpClient.get<FiscalDeviceAgentDevice>(spacePath(spaceId, "fiscal-device"), options);
     },
 
     heartbeat(params: FiscalDeviceHeartbeatParams, options?: AdminRequestOptions): Promise<FiscalDeviceHeartbeat> {

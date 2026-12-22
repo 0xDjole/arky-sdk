@@ -26,7 +26,7 @@ import {
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
 
-const clientBase = `/v1/tenants/${storefrontIdentity.spaceId}`;
+const clientBase = `/v1/spaces/${storefrontIdentity.spaceId}`;
 const fields = [{ id: ids.line, key: "message", type: { type: "text", value: "Hello" } }];
 const recordParams = { space_id: storefrontIdentity.spaceId, collection_id: ids.form, key: "contact-message", fields, language: "en" };
 
@@ -152,7 +152,7 @@ test("support start and send reuse their factory ids after a lost answer", async
       lose = false;
       throw new TypeError("Lost response");
     }
-    const conversation = { id: conversationId, inbox_id: factoryId(3), type: { type: "chat", language: "en" }, subject: "", state: { type: "waiting_for_tenant" }, next_message_sequence: 2, identity_read: { type: "unread" }, created_at: 1, updated_at: 1 };
+    const conversation = { id: conversationId, inbox_id: factoryId(3), type: { type: "chat", language: "en" }, subject: "", state: { type: "waiting_for_space" }, next_message_sequence: 2, identity_read: { type: "unread" }, created_at: 1, updated_at: 1 };
     if (call.path === `${clientBase}/conversations`) return { conversation, messages: [] };
     return {
       conversation,
@@ -195,17 +195,17 @@ test("requestCode keeps its sign-in session id for the same channel and takes a 
   });
   const ana = { type: "email", email: "ana@example.test", language: "en" };
   const ivo = { type: "email", email: "ivo@example.test", language: "en" };
-  await assert.rejects(client.auth.requestCode({ space_id: ids.tenant, channel: ana }), /Lost response/);
-  await client.auth.requestCode({ space_id: ids.tenant, channel: ana });
-  await client.auth.requestCode({ space_id: ids.tenant, channel: ivo });
-  await client.auth.requestCode({ space_id: ids.tenant, channel: { ...ivo, language: "hr" } });
-  await client.auth.requestCode({ space_id: ids.tenant, session_id: ids.submission, channel: ivo });
+  await assert.rejects(client.auth.requestCode({ space_id: ids.space, channel: ana }), /Lost response/);
+  await client.auth.requestCode({ space_id: ids.space, channel: ana });
+  await client.auth.requestCode({ space_id: ids.space, channel: ivo });
+  await client.auth.requestCode({ space_id: ids.space, channel: { ...ivo, language: "hr" } });
+  await client.auth.requestCode({ space_id: ids.space, session_id: ids.submission, channel: ivo });
   assert.deepEqual(calls.map((call) => [call.path, call.body.session_id, call.body.channel]), [
-    [`/v1/tenants/${ids.tenant}/auth/code`, factoryId(1), ana],
-    [`/v1/tenants/${ids.tenant}/auth/code`, factoryId(1), ana],
-    [`/v1/tenants/${ids.tenant}/auth/code`, factoryId(2), ivo],
-    [`/v1/tenants/${ids.tenant}/auth/code`, factoryId(3), { ...ivo, language: "hr" }],
-    [`/v1/tenants/${ids.tenant}/auth/code`, ids.submission, ivo],
+    [`/v1/spaces/${ids.space}/auth/code`, factoryId(1), ana],
+    [`/v1/spaces/${ids.space}/auth/code`, factoryId(1), ana],
+    [`/v1/spaces/${ids.space}/auth/code`, factoryId(2), ivo],
+    [`/v1/spaces/${ids.space}/auth/code`, factoryId(3), { ...ivo, language: "hr" }],
+    [`/v1/spaces/${ids.space}/auth/code`, ids.submission, ivo],
   ]);
   assert.deepEqual(Object.keys(calls[1].body).sort(), ["channel", "session_id"]);
 });

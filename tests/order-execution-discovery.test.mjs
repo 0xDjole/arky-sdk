@@ -4,7 +4,7 @@ import { createArky } from "../dist/index.js";
 import { FulfillmentSelectionError, selectFulfillmentMoveUnits, selectFulfillmentUnits } from "../dist/utils.js";
 import { recordFetch } from "./helpers/arky-fixtures.mjs";
 
-const TENANT_ID = "4e6a0c8d-2f19-4b37-a5e8-1d7c9b3f0a62";
+const SPACE_ID = "4e6a0c8d-2f19-4b37-a5e8-1d7c9b3f0a62";
 const actor = { type: "session", identity_id: "0e7d3b59-8a14-4c62-b9f0-3d6a2c8e1f47", session_id: "3f8a2c61-7d94-4b05-9e1a-6c2d8b4f0e73" };
 const address = { name: null, company: null, street1: "1 Main Street", street2: null, city: "Sarajevo", state: null, postal_code: "71000", country: "BA", phone: null, email: null };
 const replacement = { predecessor_inventory_unit_id: "old-unit", predecessor_fulfillment_job_line_id: "delivered-line", predecessor_fulfillment_unit_index: 0, overlap_authorized: false };
@@ -16,20 +16,20 @@ test("order execution queries keep empty continuations, the order filter and exa
     { items: [], cursor: null },
     { id: "fulfillment/id", type: { type: "delivery", trackings: [], status: { type: "preparing" } } },
     { items: [], cursor },
-    { id: "work/id", type: { type: "order_delivery", order_id: "accepted", order_delivery_group_id: "group" } },
-    [{ fulfillment_job_line_id: "line", order_number: "1042", product_key: "stock-item", product_blocks: [], variant_sku: null, image: null, quantity: 2, source: { type: "order_product", order_product_line_item_id: "product", order_unit_spans: [] } }],
+    { id: "work/id", type: { type: "order_delivery", order_id: "accepted", order_delivery_id: "group" } },
+    [{ fulfillment_job_line_id: "line", order_number: "1042", product_key: "stock-item", product_blocks: [], variant_sku: null, image: null, quantity: 2, source: { type: "order_product", order_line_id: "product", order_unit_spans: [] } }],
   ];
   const calls = recordFetch(context, () => replies.shift());
   const arky = createArky({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const api = arky.commerce;
   const scope = { order_ids: ["accepted", "settled"], limit: 20 };
-  assert.deepEqual(await api.fulfillment.find({ space_id: TENANT_ID, index: "fulfillments", ...scope }), { items: [], cursor });
+  assert.deepEqual(await api.fulfillment.find({ space_id: SPACE_ID, index: "fulfillments", ...scope }), { items: [], cursor });
   assert.equal(calls.length, 1);
-  assert.deepEqual(await api.fulfillment.find({ space_id: TENANT_ID, index: "fulfillments", ...scope, cursor }), { items: [], cursor: null });
-  assert.deepEqual((await api.fulfillment.get({ space_id: TENANT_ID, fulfillment_id: "fulfillment/id" })).type.trackings, []);
-  assert.deepEqual(await api.fulfillmentJob.find({ space_id: TENANT_ID, index: "fulfillment-jobs", ...scope }), { items: [], cursor });
-  assert.equal((await api.fulfillmentJob.get({ space_id: TENANT_ID, fulfillment_job_id: "work/id" })).type.order_id, "accepted");
-  const items = await api.fulfillmentJob.findItems({ space_id: TENANT_ID, fulfillment_job_id: "work/id" });
+  assert.deepEqual(await api.fulfillment.find({ space_id: SPACE_ID, index: "fulfillments", ...scope, cursor }), { items: [], cursor: null });
+  assert.deepEqual((await api.fulfillment.get({ space_id: SPACE_ID, fulfillment_id: "fulfillment/id" })).type.trackings, []);
+  assert.deepEqual(await api.fulfillmentJob.find({ space_id: SPACE_ID, index: "fulfillment-jobs", ...scope }), { items: [], cursor });
+  assert.equal((await api.fulfillmentJob.get({ space_id: SPACE_ID, fulfillment_job_id: "work/id" })).type.order_id, "accepted");
+  const items = await api.fulfillmentJob.findItems({ space_id: SPACE_ID, fulfillment_job_id: "work/id" });
   assert.equal(Array.isArray(items), true);
   assert.equal(items[0].product_key, "stock-item");
   assert.equal(items[0].order_number, "1042");
@@ -37,15 +37,15 @@ test("order execution queries keep empty continuations, the order filter and exa
   assert.deepEqual(calls[1].body, { index: "fulfillments", ...scope, cursor });
   assert.deepEqual(calls[3].body, { index: "fulfillment-jobs", ...scope });
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [
-    ["POST", `/v1/tenants/${TENANT_ID}/fulfillments/query`],
-    ["POST", `/v1/tenants/${TENANT_ID}/fulfillments/query`],
-    ["GET", `/v1/tenants/${TENANT_ID}/fulfillments/fulfillment%2Fid`],
-    ["POST", `/v1/tenants/${TENANT_ID}/fulfillment-jobs/query`],
-    ["GET", `/v1/tenants/${TENANT_ID}/fulfillment-jobs/work%2Fid`],
-    ["GET", `/v1/tenants/${TENANT_ID}/fulfillment-jobs/work%2Fid/items`],
+    ["POST", `/v1/spaces/${SPACE_ID}/fulfillments/query`],
+    ["POST", `/v1/spaces/${SPACE_ID}/fulfillments/query`],
+    ["GET", `/v1/spaces/${SPACE_ID}/fulfillments/fulfillment%2Fid`],
+    ["POST", `/v1/spaces/${SPACE_ID}/fulfillment-jobs/query`],
+    ["GET", `/v1/spaces/${SPACE_ID}/fulfillment-jobs/work%2Fid`],
+    ["GET", `/v1/spaces/${SPACE_ID}/fulfillment-jobs/work%2Fid/items`],
   ]);
   assert.ok([2, 4, 5].every((index) => calls[index].url.search === ""));
-  await assert.rejects(async () => api.fulfillment.find({ space_id: "selected/tenant", index: "fulfillments", ...scope }), TypeError);
+  await assert.rejects(async () => api.fulfillment.find({ space_id: "selected/space", index: "fulfillments", ...scope }), TypeError);
   await assert.rejects(async () => api.fulfillmentJob.get({ fulfillment_job_id: "work/id" }), TypeError);
   assert.equal(calls.length, 6);
 });
@@ -55,7 +55,7 @@ function productLine() {
     id: "line",
     fulfilled_quantity: 2,
     inventory_requirements: [],
-    source: { type: "order_product", order_product_line_item_id: "product", order_unit_spans: [{ first_unit: 10, quantity: 10 }] },
+    source: { type: "order_product", order_line_id: "product", order_unit_spans: [{ first_unit: 10, quantity: 10 }] },
     moved_units: [{ first_unit: 2, quantity: 2 }],
     cancelled_units: [{ first_unit: 6, quantity: 1 }],
   };
@@ -76,8 +76,8 @@ function rentalLine(overrides = {}) {
 function job(method = "delivery") {
   return {
     id: "work",
-    space_id: "tenant",
-    type: { type: "order_delivery", order_id: "order", order_delivery_group_id: "group", timing: { type: "asap" }, lines: [productLine()] },
+    space_id: "space",
+    type: { type: "order_delivery", order_id: "order", order_delivery_id: "group", timing: { type: "asap" }, lines: [productLine()] },
     method: method === "pickup"
       ? { type: "pickup", location_id: "location" }
       : { type: "delivery", destination: address, location_id: "location", source: { type: "otherwise" } },
@@ -101,7 +101,7 @@ function handedOver(method = "delivery", lines = [selection(0, 2)]) {
   const execution = { executed_at: 1, actor, timing: { type: "on_time" } };
   return {
     id: "fulfillment",
-    space_id: "tenant",
+    space_id: "space",
     fulfillment_job_id: "work",
     actor,
     lines,
@@ -199,7 +199,7 @@ test("selection refuses incomplete or foreign history, invalid quantities and jo
   assert.throws(() => selectFulfillmentUnits(work, "line", 1, []), /Load or refresh fulfillment history/);
   assert.throws(() => selectFulfillmentUnits(work, "line", 6, [handedOver()]), /exceeds/);
   assert.throws(() => selectFulfillmentUnits(work, "line", 1, [handedOver(), handedOver()]), /overlapping/);
-  assert.throws(() => selectFulfillmentUnits(work, "line", 1, [{ ...handedOver(), space_id: "foreign" }]), /another tenant/);
+  assert.throws(() => selectFulfillmentUnits(work, "line", 1, [{ ...handedOver(), space_id: "foreign" }]), /another space/);
   assert.throws(() => selectFulfillmentUnits(work, "line", 1, [{ ...handedOver(), fulfillment_job_id: "foreign" }]), /Load or refresh fulfillment history/);
   assert.throws(() => selectFulfillmentUnits(work, "unknown-line", 1, [handedOver()]), FulfillmentSelectionError);
   assert.throws(() => selectFulfillmentUnits(work, "line", 1, [handedOver("delivery", [{ ...selection(0, 2), unit_spans: [] }])]), /nonempty/);

@@ -7,7 +7,7 @@ import { fixedIdFactories } from "./helpers/arky-fixtures.mjs";
 
 const knownInstant = 1_704_164_645_678;
 const apiUrl = "https://api.time-contract.test";
-const tenantId = "8e2c6a14-3f97-4b05-9d1e-7a4c0b8f2e63";
+const spaceId = "8e2c6a14-3f97-4b05-9d1e-7a4c0b8f2e63";
 const sessionId = "2a9d4f71-6c3b-4e85-b0f7-1d8e5c3a9b26";
 
 function jsonResponse(body, status = 200) {
@@ -66,7 +66,7 @@ function userSession(instant) {
       },
       identity: {
         id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
-        space_id: tenantId,
+        space_id: spaceId,
         key: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
         status: { type: "active" },
         channels: [],
@@ -165,17 +165,17 @@ test("invalid refreshed expiry fails closed before the protected request is sent
     }
     return reply();
   });
-  const read = `${apiUrl}/v1/tenants/${tenantId}`;
+  const read = `${apiUrl}/v1/spaces/${spaceId}`;
   const refresh = `${apiUrl}/v1/auth/refresh`;
   const client = createArky({ apiUrl });
-  await assert.rejects(client.space.get({ id: tenantId }), /invalid credentials/);
+  await assert.rejects(client.space.get({ id: spaceId }), /invalid credentials/);
   assert.deepEqual(calls, [read, refresh]);
   assert.equal(storage.getItem(key), retained);
   reply = () => jsonResponse({ ...refreshedSession(knownInstant), id: "5f0c3e82-9a14-4d76-b2e8-6c1a7d9f4b30" });
-  await assert.rejects(client.space.get({ id: tenantId }), /invalid credentials/);
+  await assert.rejects(client.space.get({ id: spaceId }), /invalid credentials/);
   assert.equal(storage.getItem(key), retained);
   reply = () => jsonResponse({ message: "Unauthorized", error: "GENERAL.UNAUTHORIZED", status_code: 403, validation_errors: [] }, 403);
-  await assert.rejects(client.space.get({ id: tenantId }), (error) => error.statusCode === 403);
+  await assert.rejects(client.space.get({ id: spaceId }), (error) => error.statusCode === 403);
   assert.deepEqual(calls, Array(3).fill([read, refresh]).flat());
   assert.equal(storage.getItem(key), null);
   assert.equal(client.isAuthenticated, false);
@@ -190,10 +190,10 @@ test("request duration uses monotonic milliseconds independently of wall-clock m
     assert.equal(init.method, "PUT");
     monotonic = 107.25;
     wallClock -= 60_000;
-    return jsonResponse({ id: "tenant" });
+    return jsonResponse({ id: "space" });
   });
   const client = createArky({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   let duration;
-  await client.space.update({ id: tenantId, expected_updated_at: knownInstant, name: "Time contract" }, { onSuccess(result) { duration = result.duration_ms; } });
+  await client.space.update({ id: spaceId, expected_updated_at: knownInstant, name: "Time contract" }, { onSuccess(result) { duration = result.duration_ms; } });
   assert.equal(duration, 7.25);
 });

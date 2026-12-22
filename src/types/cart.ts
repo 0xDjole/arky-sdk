@@ -40,10 +40,10 @@ import type {
   DeliveryMoney,
   LineDiscount,
   LineMoney,
-  BookingAddOnPrice,
+  BookingSupplementPrice,
   OrderContact,
   OrderDeliveryDestination,
-  OrderDeliveryTiming,
+  DeliveryTiming,
   OrderProductSnapshot,
   OrderPromotion,
   ProductGrantDraw,
@@ -70,11 +70,11 @@ export type CartStatus =
 export type CartOrigin =
   | { type: "client"; session_id: string }
   | { type: "reorder"; session_id: string; order_id: string }
-  | { type: "tenant" }
+  | { type: "space" }
   | { type: "agent_call"; step_id: string; conversation_message_id: string }
   | { type: "agent_chat"; step_id: string; conversation_message_id: string };
 
-export interface CartProductLineItem {
+export interface CartProductLine {
   id: string;
   product_id: string;
   variant_id: string;
@@ -85,25 +85,25 @@ export interface CartProductLineItem {
 
 export type CartBookingLineResource = { type: "any" } | { type: "resource"; booking_resource_id: string };
 
-export type CartBookingLineAddOnResource = { type: "any" } | { type: "resource"; booking_resource_id: string };
+export type CartBookingLineSupplementResource = { type: "any" } | { type: "resource"; booking_resource_id: string };
 
-export interface CartBookingLineAddOn {
+export interface CartBookingLineSupplement {
   from: Duration;
   booking_service_id: string;
   selected: boolean;
   booking_offering_id: string;
-  resource: CartBookingLineAddOnResource;
+  resource: CartBookingLineSupplementResource;
   record_id: string | null;
-  add_ons: CartBookingLineAddOn[];
+  supplements: CartBookingLineSupplement[];
 }
 
-export interface CartBookingLineItem {
+export interface CartBookingLine {
   id: string;
   booking_offering_id: string;
   location_id: string;
   resource: CartBookingLineResource;
   requested_interval: TimeRange;
-  add_ons: CartBookingLineAddOn[];
+  supplements: CartBookingLineSupplement[];
   capacity_units: number;
   record_id: string | null;
   price: PriceRef;
@@ -124,7 +124,7 @@ export interface CartSubscriptionDelivery {
   shipping: CartShipping;
 }
 
-export interface CartSubscriptionLineItem {
+export interface CartSubscriptionLine {
   id: string;
   offering_id: string;
   plan_id: string;
@@ -138,17 +138,17 @@ export interface CartSubscriptionLineItem {
   price: PriceRef;
 }
 
-export type CartLineItem =
-  | ({ type: "product" } & CartProductLineItem)
-  | ({ type: "booking" } & CartBookingLineItem)
-  | ({ type: "subscription" } & CartSubscriptionLineItem);
+export type CartLine =
+  | ({ type: "product" } & CartProductLine)
+  | ({ type: "booking" } & CartBookingLine)
+  | ({ type: "subscription" } & CartSubscriptionLine);
 
 export type CartPhysicalLineRef =
-  | { type: "product"; line_item_id: string }
-  | { type: "subscription_entitlement"; line_item_id: string; access_rule_id: string };
+  | { type: "product"; line_id: string }
+  | { type: "subscription_entitlement"; line_id: string; access_rule_id: string };
 
-export interface CartDeliveryGroupItem {
-  line_item: CartPhysicalLineRef;
+export interface CartDeliveryItem {
+  line: CartPhysicalLineRef;
   quantity: number;
 }
 
@@ -157,9 +157,9 @@ export type CartDeliveryTiming =
   | { type: "window"; from: EpochMilliseconds; to: EpochMilliseconds }
   | { type: "subscription"; delivery_index: number };
 
-export interface CartDeliveryGroup {
+export interface CartDelivery {
   id: string;
-  items: CartDeliveryGroupItem[];
+  items: CartDeliveryItem[];
   destination: CartDeliveryDestination;
   shipping: CartShipping;
   timing: CartDeliveryTiming;
@@ -167,8 +167,8 @@ export interface CartDeliveryGroup {
 
 
 export type CartOfferLine =
-  | { type: "item"; line_item_id: string; base_unit_price: number; rebate_per_unit: number }
-  | { type: "subscription"; line_item_id: string; subscription: SubscriptionSnapshot; rebate_per_unit: number };
+  | { type: "item"; line_id: string; base_unit_price: number; rebate_per_unit: number }
+  | { type: "subscription"; line_id: string; subscription: SubscriptionSnapshot; rebate_per_unit: number };
 
 export interface CartOfferReview {
   contact: EmailContact;
@@ -200,8 +200,8 @@ export interface Cart {
   place_of_sale: PlaceOfSale;
   status: CartStatus;
   origin: CartOrigin;
-  line_items: CartLineItem[];
-  delivery_groups: CartDeliveryGroup[];
+  lines: CartLine[];
+  deliveries: CartDelivery[];
   billing_address: OptionalAddress;
   promotion_code_ids: string[];
   offer: CartOffer;
@@ -214,7 +214,7 @@ export type CreatedCart =
   | { type: "existing"; cart: Cart };
 
 export interface ReorderLeftOutLine {
-  order_line_item_id: string;
+  order_line_id: string;
   variant_id: string;
   quantity: number;
 }
@@ -227,11 +227,11 @@ export interface ReorderedCart {
 export type ClientCartOrigin =
   | { type: "client" }
   | { type: "reorder"; order_id: string }
-  | { type: "tenant" }
+  | { type: "space" }
   | { type: "agent_call" }
   | { type: "agent_chat" };
 
-export interface ClientCartSubscriptionLineItem {
+export interface ClientCartSubscriptionLine {
   id: string;
   offering_id: string;
   plan_id: string;
@@ -245,15 +245,15 @@ export interface ClientCartSubscriptionLineItem {
   price: PriceRef;
 }
 
-export type ClientCartLineItem =
-  | ({ type: "product" } & CartProductLineItem)
-  | ({ type: "booking" } & CartBookingLineItem)
-  | ({ type: "subscription" } & ClientCartSubscriptionLineItem);
+export type ClientCartLine =
+  | ({ type: "product" } & CartProductLine)
+  | ({ type: "booking" } & CartBookingLine)
+  | ({ type: "subscription" } & ClientCartSubscriptionLine);
 
 
 export type ClientCartOfferLine =
-  | { type: "item"; line_item_id: string; base_unit_price: number; rebate_per_unit: number }
-  | { type: "subscription"; line_item_id: string; subscription: SubscriptionSelfSnapshot; rebate_per_unit: number };
+  | { type: "item"; line_id: string; base_unit_price: number; rebate_per_unit: number }
+  | { type: "subscription"; line_id: string; subscription: SubscriptionSelfSnapshot; rebate_per_unit: number };
 
 export interface ClientCartOfferReview {
   contact: EmailContact;
@@ -285,8 +285,8 @@ export interface ClientCart {
   place_of_sale: PlaceOfSale;
   status: CartStatus;
   origin: ClientCartOrigin;
-  line_items: ClientCartLineItem[];
-  delivery_groups: CartDeliveryGroup[];
+  lines: ClientCartLine[];
+  deliveries: CartDelivery[];
   billing_address: OptionalAddress;
   promotion_code_ids: string[];
   offer: ClientCartOffer;
@@ -303,7 +303,7 @@ export interface ClientReorderedCart {
   left_out: ReorderLeftOutLine[];
 }
 
-export interface CartProductLineItemInput {
+export interface CartProductLineInput {
   id: string;
   variant_id: string;
   quantity: number;
@@ -311,22 +311,22 @@ export interface CartProductLineItemInput {
   price: PriceRef;
 }
 
-export interface CartBookingLineAddOnInput {
+export interface CartBookingLineSupplementInput {
   from: Duration;
   booking_service_id: string;
   booking_offering_id?: string | null;
-  resource: CartBookingLineAddOnResource;
+  resource: CartBookingLineSupplementResource;
   record_id?: string | null;
-  add_ons: CartBookingLineAddOnInput[];
+  supplements: CartBookingLineSupplementInput[];
 }
 
-export interface CartBookingLineItemInput {
+export interface CartBookingLineInput {
   id: string;
   booking_offering_id: string;
   location_id: string;
   resource: CartBookingLineResource;
   requested_interval: TimeRange;
-  add_ons: CartBookingLineAddOnInput[];
+  supplements: CartBookingLineSupplementInput[];
   capacity_units: number;
   record_id?: string | null;
   price: PriceRef;
@@ -334,7 +334,7 @@ export interface CartBookingLineItemInput {
   allow_overbook?: boolean;
 }
 
-export interface CartSubscriptionLineItemInput {
+export interface CartSubscriptionLineInput {
   id: string;
   offering_id: string;
   plan_id: string;
@@ -348,13 +348,13 @@ export interface CartSubscriptionLineItemInput {
   price: PriceRef;
 }
 
-export type CartLineItemInput =
-  | ({ type: "product" } & CartProductLineItemInput)
-  | ({ type: "booking" } & CartBookingLineItemInput)
-  | ({ type: "subscription" } & CartSubscriptionLineItemInput);
+export type CartLineInput =
+  | ({ type: "product" } & CartProductLineInput)
+  | ({ type: "booking" } & CartBookingLineInput)
+  | ({ type: "subscription" } & CartSubscriptionLineInput);
 
 export interface CartSubscriptionDeliveries {
-  cart_line_item_id: string;
+  cart_line_id: string;
   deliveries: CartSubscriptionDelivery[];
 }
 
@@ -365,7 +365,7 @@ export interface SubscriptionDeliveryChoice {
 }
 
 export interface SubscriptionDeliveryChoices {
-  cart_line_item_id: string;
+  cart_line_id: string;
   deliveries: SubscriptionDeliveryChoice[];
 }
 
@@ -387,7 +387,7 @@ export interface SubscriptionDeliveryOffer {
 }
 
 export interface SubscriptionDeliveryOffers {
-  cart_line_item_id: string;
+  cart_line_id: string;
   occurrence: SubscriptionOccurrence;
   deliveries: SubscriptionDeliveryOffer[];
 }
@@ -418,7 +418,7 @@ export interface QuoteShippingChoice {
 }
 
 export interface QuoteProductLine {
-  line_item_id: string;
+  line_id: string;
   product_id: string;
   product: ProductReference;
   variant_id: string;
@@ -434,7 +434,7 @@ export interface QuoteProductLine {
   totals: QuoteLineTotals;
 }
 
-export interface QuoteBookingPlanAddOn {
+export interface QuoteBookingPlanSupplement {
   resource_demand: BookingResourceDemand;
   from: Duration;
   booking_offering_id: string;
@@ -444,7 +444,7 @@ export interface QuoteBookingPlanAddOn {
   resource_key: string;
   interval: TimeRange;
   capacity_intervals: TimeRange[];
-  add_ons: QuoteBookingPlanAddOn[];
+  supplements: QuoteBookingPlanSupplement[];
 }
 
 export interface QuoteBookingPlan {
@@ -454,7 +454,7 @@ export interface QuoteBookingPlan {
   timezone: string;
   interval: TimeRange;
   capacity_intervals: TimeRange[];
-  add_ons: QuoteBookingPlanAddOn[];
+  supplements: QuoteBookingPlanSupplement[];
 }
 
 export type QuoteBookingAvailability =
@@ -462,26 +462,26 @@ export type QuoteBookingAvailability =
   | { type: "history"; plan: QuoteBookingPlan }
   | { type: "unavailable"; code: string };
 
-export interface QuoteBookingAddOn {
+export interface QuoteBookingSupplement {
   document_item: DocumentItem;
   money: QuoteMoney;
   from: Duration;
   booking_service_id: string;
   booking_offering_id: string;
-  resource: CartBookingLineAddOnResource;
+  resource: CartBookingLineSupplementResource;
   record_id: string | null;
-  price: BookingAddOnPrice;
-  add_ons: QuoteBookingAddOn[];
+  price: BookingSupplementPrice;
+  supplements: QuoteBookingSupplement[];
 }
 
 export interface QuoteBookingLine {
-  line_item_id: string;
+  line_id: string;
   booking_offering_id: string;
   booking_service_id: string;
   location_id: string;
   resource: CartBookingLineResource;
   requested_interval: TimeRange;
-  add_ons: QuoteBookingAddOn[];
+  supplements: QuoteBookingSupplement[];
   capacity_units: number;
   record_id: string | null;
   service_key: string;
@@ -539,7 +539,7 @@ export type QuoteSubscriptionFee =
   | { type: "fee"; document_item: DocumentItem; money: QuoteMoney; totals: QuoteLineTotals };
 
 export interface QuoteSubscriptionLine {
-  line_item_id: string;
+  line_id: string;
   subscription: SubscriptionSnapshot;
   start: StoredSubscriptionStart;
   occurrence: SubscriptionOccurrence;
@@ -558,12 +558,12 @@ export type QuoteLine =
   | ({ type: "subscription" } & QuoteSubscriptionLine);
 
 export interface QuoteDeliveryItem {
-  line_item: CartPhysicalLineRef;
+  line: CartPhysicalLineRef;
   units: UnitSpan[];
 }
 
 export interface QuoteDeliveryRental {
-  cart_line_item_id: string;
+  cart_line_id: string;
   access_rule_id: string;
 }
 
@@ -584,12 +584,12 @@ export interface UnavailableShippingRate {
 }
 
 export interface QuoteDelivery {
-  delivery_group_id: string;
+  delivery_id: string;
   destination: OrderDeliveryDestination;
   shipping_profile_id: string;
   items: QuoteDeliveryItem[];
   rental_items: QuoteDeliveryRental[];
-  timing: OrderDeliveryTiming;
+  timing: DeliveryTiming;
   offers: QuoteShippingOffer[];
   unavailable: UnavailableShippingRate[];
   shipping: CartShipping;
@@ -599,35 +599,35 @@ export interface QuoteDelivery {
 }
 
 export type QuoteBlocker =
-  | { type: "units_without_delivery"; line_item: CartPhysicalLineRef; quantity: number }
+  | { type: "units_without_delivery"; line: CartPhysicalLineRef; quantity: number }
   | { type: "billing_address_required" }
-  | { type: "shipping_required"; delivery_group_id: string }
-  | { type: "booking_unavailable"; line_item_id: string; code: string }
-  | { type: "booking_session"; line_item_id: string; code: string }
-  | { type: "tax_unavailable"; line_item_id: string; code: string }
-  | { type: "delivery_unavailable"; delivery_group_id: string; code: string }
-  | { type: "subscription_delivery_required"; line_item_id: string; access_rule_id: string }
-  | { type: "subscription_shipping_required"; line_item_id: string; delivery_id: string }
-  | { type: "subscription_delivery_fee_varies"; line_item_id: string; delivery_id: string }
-  | { type: "subscription_minimum_conflict"; line_item_id: string }
-  | { type: "purchase_limit"; line_item_id: string; code: "SUBSCRIPTION.PURCHASE_LIMIT_EXCEEDED" }
-  | { type: "subscription_change_scheduled"; line_item_id: string }
-  | { type: "subscription_change_refused"; line_item_id: string; code: string }
-  | { type: "record_condition_refused"; line_item_id: string; code: string }
-  | { type: "record_required"; line_item_id: string; collection_id: string }
-  | { type: "record_invalid"; line_item_id: string; code: string }
+  | { type: "shipping_required"; delivery_id: string }
+  | { type: "booking_unavailable"; line_id: string; code: string }
+  | { type: "booking_session"; line_id: string; code: string }
+  | { type: "tax_unavailable"; line_id: string; code: string }
+  | { type: "delivery_unavailable"; delivery_id: string; code: string }
+  | { type: "subscription_delivery_required"; line_id: string; access_rule_id: string }
+  | { type: "subscription_shipping_required"; line_id: string; delivery_id: string }
+  | { type: "subscription_delivery_fee_varies"; line_id: string; delivery_id: string }
+  | { type: "subscription_minimum_conflict"; line_id: string }
+  | { type: "purchase_limit"; line_id: string; code: "SUBSCRIPTION.PURCHASE_LIMIT_EXCEEDED" }
+  | { type: "subscription_change_scheduled"; line_id: string }
+  | { type: "subscription_change_refused"; line_id: string; code: string }
+  | { type: "record_condition_refused"; line_id: string; code: string }
+  | { type: "record_required"; line_id: string; collection_id: string }
+  | { type: "record_invalid"; line_id: string; code: string }
   | { type: "payment_unavailable"; code: string }
   | { type: "purchase_order_number_required" }
   | {
       type: "shipping_rate_unavailable";
-      delivery_group_id: string;
+      delivery_id: string;
       shipping_method_id: string;
       shipping_rate_id: string;
       code: string;
     }
   | {
       type: "subscription_shipping_rate_unavailable";
-      line_item_id: string;
+      line_id: string;
       delivery_id: string;
       shipping_method_id: string;
       shipping_rate_id: string;
@@ -635,14 +635,14 @@ export type QuoteBlocker =
     }
   | { type: "place_of_sale_required" }
   | { type: "place_of_sale_not_active"; location_id: string }
-  | { type: "place_of_sale_jurisdiction"; line_item_id: string }
-  | { type: "delivery_place_of_sale_jurisdiction"; delivery_group_id: string }
-  | { type: "document_unavailable"; line_item_id: string; code: string }
-  | { type: "subscription_document_unavailable"; line_item_id: string; access_rule_id: string; code: string }
-  | { type: "delivery_document_unavailable"; delivery_group_id: string; code: string }
+  | { type: "place_of_sale_jurisdiction"; line_id: string }
+  | { type: "delivery_place_of_sale_jurisdiction"; delivery_id: string }
+  | { type: "document_unavailable"; line_id: string; code: string }
+  | { type: "subscription_document_unavailable"; line_id: string; access_rule_id: string; code: string }
+  | { type: "delivery_document_unavailable"; delivery_id: string; code: string }
   | { type: "documents_unavailable"; code: string }
   | { type: "fiscal_buyer_tax_id_required" }
-  | { type: "insufficient_stock"; line_item_id: string; available_quantity: number };
+  | { type: "insufficient_stock"; line_id: string; available_quantity: number };
 
 export interface QuoteTotals {
   subtotal: number;
@@ -688,7 +688,7 @@ export interface CartQuote {
 }
 
 export interface ClientQuoteSubscriptionLine {
-  line_item_id: string;
+  line_id: string;
   subscription: SubscriptionSelfSnapshot;
   start: ClientSubscriptionStart;
   occurrence: SubscriptionOccurrence;
@@ -832,8 +832,8 @@ export interface CreateCartParams {
   market_id: string;
   place_of_sale?: PlaceOfSale;
   fields?: Field[];
-  line_items?: CartLineItemInput[];
-  delivery_groups?: CartDeliveryGroup[];
+  lines?: CartLineInput[];
+  deliveries?: CartDelivery[];
   billing_address?: PostalAddress | null;
   promotion_codes?: string[];
 }
@@ -847,8 +847,8 @@ export interface UpdateCartParams {
   market_id?: string;
   place_of_sale?: PlaceOfSale;
   fields?: Field[];
-  line_items?: CartLineItemInput[];
-  delivery_groups?: CartDeliveryGroup[];
+  lines?: CartLineInput[];
+  deliveries?: CartDelivery[];
   billing_address?: PostalAddress | null;
   promotion_codes?: string[];
 }
@@ -884,28 +884,28 @@ export interface AddCartProductParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  product: CartProductLineItemInput;
+  product: CartProductLineInput;
 }
 
 export interface AddCartBookingParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  booking: CartBookingLineItemInput;
+  booking: CartBookingLineInput;
 }
 
 export interface AddCartSubscriptionParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  subscription: CartSubscriptionLineItemInput;
+  subscription: CartSubscriptionLineInput;
 }
 
 export interface RemoveCartItemParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  line_item_id: string;
+  line_id: string;
 }
 
 export interface ClearCartParams {
@@ -953,8 +953,8 @@ export interface QuotePurchaseParams {
   sales_channel_id: string;
   market_id: string;
   place_of_sale?: PlaceOfSale;
-  line_items: CartLineItemInput[];
-  delivery_groups: CartDeliveryGroup[];
+  lines: CartLineInput[];
+  deliveries: CartDelivery[];
   billing_address: PostalAddress | null;
   promotion_codes: string[];
 }
@@ -1042,30 +1042,30 @@ export interface ClientUpdateCartParams extends ClientCartTarget {
   market_id?: string;
   place_of_sale?: PlaceOfSale;
   fields?: Field[];
-  line_items?: CartLineItemInput[];
-  delivery_groups?: CartDeliveryGroup[];
+  lines?: CartLineInput[];
+  deliveries?: CartDelivery[];
   billing_address?: PostalAddress | null;
   promotion_codes?: string[];
 }
 
 export interface ClientAddCartProductParams extends ClientCartTarget {
   expected_updated_at: EpochMilliseconds;
-  product: CartProductLineItemInput;
+  product: CartProductLineInput;
 }
 
 export interface ClientAddCartBookingParams extends ClientCartTarget {
   expected_updated_at: EpochMilliseconds;
-  booking: CartBookingLineItemInput;
+  booking: CartBookingLineInput;
 }
 
 export interface ClientAddCartSubscriptionParams extends ClientCartTarget {
   expected_updated_at: EpochMilliseconds;
-  subscription: CartSubscriptionLineItemInput;
+  subscription: CartSubscriptionLineInput;
 }
 
 export interface ClientRemoveCartItemParams extends ClientCartTarget {
   expected_updated_at: EpochMilliseconds;
-  line_item_id: string;
+  line_id: string;
 }
 
 export interface ClientClearCartParams extends ClientCartTarget {
@@ -1126,29 +1126,29 @@ export type FindClientCartOffersParams = (
 };
 
 export function cartProductItems(
-  cart: { line_items: readonly (CartLineItem | ClientCartLineItem)[] } | null,
-): CartProductLineItem[] {
-  return (cart?.line_items ?? [])
+  cart: { lines: readonly (CartLine | ClientCartLine)[] } | null,
+): CartProductLine[] {
+  return (cart?.lines ?? [])
     .filter(
-      (item): item is CartLineItem & { type: "product" } => item.type === "product",
+      (item): item is CartLine & { type: "product" } => item.type === "product",
     )
     .map(({ type: _type, ...item }) => item);
 }
 
 export function cartBookingItems(
-  cart: { line_items: readonly (CartLineItem | ClientCartLineItem)[] } | null,
-): CartBookingLineItem[] {
-  return (cart?.line_items ?? [])
+  cart: { lines: readonly (CartLine | ClientCartLine)[] } | null,
+): CartBookingLine[] {
+  return (cart?.lines ?? [])
     .filter(
-      (item): item is CartLineItem & { type: "booking" } => item.type === "booking",
+      (item): item is CartLine & { type: "booking" } => item.type === "booking",
     )
     .map(({ type: _type, ...item }) => item);
 }
 
-export function cartSubscriptionItems<L extends CartLineItem | ClientCartLineItem>(
-  cart: { line_items: readonly L[] } | null,
+export function cartSubscriptionItems<L extends CartLine | ClientCartLine>(
+  cart: { lines: readonly L[] } | null,
 ): Omit<Extract<L, { type: "subscription" }>, "type">[] {
-  return (cart?.line_items ?? [])
+  return (cart?.lines ?? [])
     .filter((item): item is Extract<L, { type: "subscription" }> => item.type === "subscription")
     .map(({ type: _type, ...item }) => item);
 }

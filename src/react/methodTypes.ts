@@ -67,7 +67,7 @@ export const ARKY_METHODS_WITHOUT_PARAMS = [
   "me.delete",
   "me.export",
   "me.getMe",
-  "me.getTenants",
+  "me.getSpaces",
   "platform.findCurrencies",
   "platform.findWebhookEvents",
   "space.country.find",

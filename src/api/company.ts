@@ -40,24 +40,24 @@ import type {
 } from "../types/company";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { segment, tenantPath, tenantRecordPath } from "./paths";
+import { segment, spacePath, spaceRecordPath } from "./paths";
 
 function taxRegistrationRoutes<T>(apiConfig: ApiConfig, collection: string) {
   return {
     setTax(params: SetCompanyTaxParams, options?: RequestOptions): Promise<T> {
       const { space_id, id, ...body } = params;
-      return apiConfig.httpClient.put<T>(`${tenantRecordPath(space_id, collection, id)}/tax`, body, options);
+      return apiConfig.httpClient.put<T>(`${spaceRecordPath(space_id, collection, id)}/tax`, body, options);
     },
 
     submitTaxRegistration(params: SubmitCompanyTaxRegistrationParams, options?: RequestOptions): Promise<T> {
       const { space_id, id, ...body } = params;
-      return apiConfig.httpClient.post<T>(`${tenantRecordPath(space_id, collection, id)}/tax/registrations`, body, options);
+      return apiConfig.httpClient.post<T>(`${spaceRecordPath(space_id, collection, id)}/tax/registrations`, body, options);
     },
 
     reviewTaxRegistration(params: ReviewCompanyTaxRegistrationParams, options?: RequestOptions): Promise<T> {
       const { space_id, id, ...body } = params;
       return apiConfig.httpClient.post<T>(
-        `${tenantRecordPath(space_id, collection, id)}/tax/registrations/review`,
+        `${spaceRecordPath(space_id, collection, id)}/tax/registrations/review`,
         body,
         options,
       );
@@ -65,7 +65,7 @@ function taxRegistrationRoutes<T>(apiConfig: ApiConfig, collection: string) {
 
     setPurchasing(params: SetCompanyPurchasingParams, options?: RequestOptions): Promise<T> {
       const { space_id, id, ...body } = params;
-      return apiConfig.httpClient.put<T>(`${tenantRecordPath(space_id, collection, id)}/purchasing`, body, options);
+      return apiConfig.httpClient.put<T>(`${spaceRecordPath(space_id, collection, id)}/purchasing`, body, options);
     },
   };
 }
@@ -74,16 +74,16 @@ export const createCompanyApi = (apiConfig: ApiConfig) => ({
   find(params: CompanyFindParams, options?: RequestOptions): Promise<PaginatedResponse<Company>> {
     checkFlatQuery(params);
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<PaginatedResponse<Company>>(tenantPath(space_id, "companies/query"), body, options);
+    return apiConfig.httpClient.post<PaginatedResponse<Company>>(spacePath(space_id, "companies/query"), body, options);
   },
 
   get(params: GetCompanyParams, options?: RequestOptions): Promise<Company> {
-    return apiConfig.httpClient.get<Company>(tenantRecordPath(params.space_id, "companies", params.id), options);
+    return apiConfig.httpClient.get<Company>(spaceRecordPath(params.space_id, "companies", params.id), options);
   },
 
   getAccess(params: ClientGetCompanyAccessParams, options?: RequestOptions): Promise<CompanyUserAccess> {
     return apiConfig.httpClient.get<CompanyUserAccess>(
-      tenantPath(params.space_id, `companies/${segment(params.id)}/access`),
+      spacePath(params.space_id, `companies/${segment(params.id)}/access`),
       options,
     );
   },
@@ -94,7 +94,7 @@ export const createCompanyApi = (apiConfig: ApiConfig) => ({
   ): Promise<PaginatedResponse<ClientCompanyIdentityAccess>> {
     const { space_id, limit, cursor } = params;
     return apiConfig.httpClient.get<PaginatedResponse<ClientCompanyIdentityAccess>>(
-      tenantPath(space_id, "company-identity-access/me"),
+      spacePath(space_id, "company-identity-access/me"),
       { ...options, params: { limit, cursor } },
     );
   },
@@ -104,7 +104,7 @@ export const createCompanyApi = (apiConfig: ApiConfig) => ({
     options?: RequestOptions,
   ): Promise<PaginatedResponse<ClientCompanyLocation>> {
     const { space_id, company_id, limit, cursor } = params;
-    const path = tenantRecordPath(space_id, "companies", requireId(company_id, "company"));
+    const path = spaceRecordPath(space_id, "companies", requireId(company_id, "company"));
     return apiConfig.httpClient.get<PaginatedResponse<ClientCompanyLocation>>(`${path}/locations`, {
       ...options,
       params: { limit, cursor },
@@ -117,7 +117,7 @@ export const createCompanyApi = (apiConfig: ApiConfig) => ({
   ): Promise<PaginatedResponse<AccessDetail>> {
     const { space_id, id, ...query } = params;
     return apiConfig.httpClient.get<PaginatedResponse<AccessDetail>>(
-      tenantPath(space_id, `companies/${segment(id)}/assignable-access`),
+      spacePath(space_id, `companies/${segment(id)}/assignable-access`),
       { ...options, params: query },
     );
   },
@@ -125,25 +125,25 @@ export const createCompanyApi = (apiConfig: ApiConfig) => ({
   create(params: CreateCompanyParams, options?: RequestOptions): Promise<Company> {
     requireId(params.id, "company");
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<Company>(tenantPath(space_id, "companies"), body, options);
+    return apiConfig.httpClient.post<Company>(spacePath(space_id, "companies"), body, options);
   },
 
   update(params: UpdateCompanyParams, options?: RequestOptions): Promise<Company> {
     const { space_id, id, ...body } = params;
-    return apiConfig.httpClient.put<Company>(tenantRecordPath(space_id, "companies", id), body, options);
+    return apiConfig.httpClient.put<Company>(spaceRecordPath(space_id, "companies", id), body, options);
   },
 
   updateForMember(params: ClientUpdateCompanyParams, options?: RequestOptions): Promise<ClientCompany> {
     const { space_id, id, expected_updated_at, legal_name, contact, billing_address } = params;
     return apiConfig.httpClient.put<ClientCompany>(
-      tenantRecordPath(space_id, "companies", id),
+      spaceRecordPath(space_id, "companies", id),
       { expected_updated_at, legal_name, contact, billing_address },
       options,
     );
   },
 
   delete(params: DeleteCompanyParams, options?: RequestOptions): Promise<Company> {
-    return apiConfig.httpClient.delete<Company>(tenantRecordPath(params.space_id, "companies", params.id), {
+    return apiConfig.httpClient.delete<Company>(spaceRecordPath(params.space_id, "companies", params.id), {
       ...options,
       params: { expected_updated_at: params.expected_updated_at },
     });
@@ -153,13 +153,13 @@ export const createCompanyApi = (apiConfig: ApiConfig) => ({
 });
 
 export const createCompanyLocationApi = (apiConfig: ApiConfig) => {
-  const locationPath = (tenantId: string, id: string) => tenantRecordPath(tenantId, "company-locations", id);
+  const locationPath = (spaceId: string, id: string) => spaceRecordPath(spaceId, "company-locations", id);
   return {
     find(params: CompanyLocationFindParams, options?: RequestOptions): Promise<PaginatedResponse<CompanyLocation>> {
       checkFlatQuery(params);
       const { space_id, ...body } = params;
       return apiConfig.httpClient.post<PaginatedResponse<CompanyLocation>>(
-        tenantPath(space_id, "company-locations/query"),
+        spacePath(space_id, "company-locations/query"),
         body,
         options,
       );
@@ -172,13 +172,13 @@ export const createCompanyLocationApi = (apiConfig: ApiConfig) => {
     create(params: CreateCompanyLocationParams, options?: RequestOptions): Promise<CompanyLocation> {
       requireId(params.id, "company location");
       const { space_id, ...body } = params;
-      return apiConfig.httpClient.post<CompanyLocation>(tenantPath(space_id, "company-locations"), body, options);
+      return apiConfig.httpClient.post<CompanyLocation>(spacePath(space_id, "company-locations"), body, options);
     },
 
     createForMember(params: ClientCreateCompanyLocationParams, options?: RequestOptions): Promise<ClientCompanyLocation> {
       requireId(params.id, "company location");
       const { space_id, ...body } = params;
-      return apiConfig.httpClient.post<ClientCompanyLocation>(tenantPath(space_id, "company-locations"), body, options);
+      return apiConfig.httpClient.post<ClientCompanyLocation>(spacePath(space_id, "company-locations"), body, options);
     },
 
     updateForMember(params: ClientUpdateCompanyLocationParams, options?: RequestOptions): Promise<ClientCompanyLocation> {
@@ -215,7 +215,7 @@ export const createCompanyIdentityAccessApi = (apiConfig: ApiConfig) => ({
     checkFlatQuery(params);
     const { space_id, ...body } = params;
     return apiConfig.httpClient.post<PaginatedResponse<CompanyIdentityAccess>>(
-      tenantPath(space_id, "company-identity-access/query"),
+      spacePath(space_id, "company-identity-access/query"),
       body,
       options,
     );
@@ -223,7 +223,7 @@ export const createCompanyIdentityAccessApi = (apiConfig: ApiConfig) => ({
 
   get(params: GetCompanyIdentityAccessParams, options?: RequestOptions): Promise<CompanyIdentityAccess> {
     return apiConfig.httpClient.get<CompanyIdentityAccess>(
-      tenantRecordPath(params.space_id, "company-identity-access", params.id),
+      spaceRecordPath(params.space_id, "company-identity-access", params.id),
       options,
     );
   },
@@ -231,13 +231,13 @@ export const createCompanyIdentityAccessApi = (apiConfig: ApiConfig) => ({
   create(params: CreateCompanyIdentityAccessParams, options?: RequestOptions): Promise<CompanyIdentityAccess> {
     requireId(params.id, "company identity access");
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<CompanyIdentityAccess>(tenantPath(space_id, "company-identity-access"), body, options);
+    return apiConfig.httpClient.post<CompanyIdentityAccess>(spacePath(space_id, "company-identity-access"), body, options);
   },
 
   resendInvite(params: ResendCompanyInviteParams, options?: RequestOptions): Promise<CompanyIdentityAccess> {
     const { space_id, id, ...body } = params;
     return apiConfig.httpClient.post<CompanyIdentityAccess>(
-      `${tenantRecordPath(space_id, "company-identity-access", id)}/resend-invite`,
+      `${spaceRecordPath(space_id, "company-identity-access", id)}/resend-invite`,
       body,
       options,
     );
@@ -246,7 +246,7 @@ export const createCompanyIdentityAccessApi = (apiConfig: ApiConfig) => ({
   update(params: UpdateCompanyIdentityAccessParams, options?: RequestOptions): Promise<CompanyIdentityAccess> {
     const { space_id, id, ...body } = params;
     return apiConfig.httpClient.put<CompanyIdentityAccess>(
-      tenantRecordPath(space_id, "company-identity-access", id),
+      spaceRecordPath(space_id, "company-identity-access", id),
       body,
       options,
     );
@@ -254,7 +254,7 @@ export const createCompanyIdentityAccessApi = (apiConfig: ApiConfig) => ({
 
   delete(params: DeleteCompanyIdentityAccessParams, options?: RequestOptions): Promise<DeletedResponse> {
     return apiConfig.httpClient.delete<DeletedResponse>(
-      tenantRecordPath(params.space_id, "company-identity-access", params.id),
+      spaceRecordPath(params.space_id, "company-identity-access", params.id),
       { ...options, params: { expected_updated_at: params.expected_updated_at } },
     );
   },

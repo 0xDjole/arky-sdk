@@ -74,7 +74,7 @@ export interface CheckoutFlowContext {
       order: CheckoutFlowClientOrder;
     };
   };
-  tenantId: string;
+  spaceId: string;
   loadSetup(): Promise<unknown>;
   beginCartOperation(): Promise<CartScope>;
   appId(label: string): string;
@@ -156,7 +156,7 @@ const initialLocal: CheckoutLocal = {
 function stepOf(cart: ClientCart | null, quote: ClientCartQuote | null, local: CheckoutLocal): ArkyCheckoutStep {
   if (local.placed) return finished(local) ? "placed" : "paying";
   if (local.pending) return "paying";
-  if (!cart || cart.line_items.length === 0) return "cart";
+  if (!cart || cart.lines.length === 0) return "cart";
   const reviewed = quote !== null && quote.cart_id === cart.id ? quote : null;
   if (reviewed?.blockers.some((blocker) => blockerStep(blocker) === "cart")) return "cart";
   if (!reviewed || (local.contact_email === null && local.contact_phone === null)) return "details";
@@ -196,11 +196,11 @@ const cartFailures: Record<CartError["code"], ArkyCheckoutErrorCode> = {
 };
 
 function destinationOf(cart: ClientCart): CartDeliveryDestination | null {
-  return cart.delivery_groups[0]?.destination ?? null;
+  return cart.deliveries[0]?.destination ?? null;
 }
 
 export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore) {
-  const { client, tenantId } = context;
+  const { client, spaceId } = context;
   const local = atom<CheckoutLocal>({ ...initialLocal });
 
   function invalidate(): void {
@@ -289,7 +289,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
   async function quote(operation: CartScope): Promise<ClientCartQuote | null> {
     operation.assertCurrent();
     const current = cart.cart.get();
-    if (!current || current.line_items.length === 0) {
+    if (!current || current.lines.length === 0) {
       cart.quote_result.set(null);
       return null;
     }
@@ -304,14 +304,14 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
   }
 
   function orderToken(orderId: string) {
-    return { order_token: client.commerce.order.retainedToken({ space_id: tenantId, order_id: orderId }) };
+    return { order_token: client.commerce.order.retainedToken({ space_id: spaceId, order_id: orderId }) };
   }
 
   async function readPayment(operation: CartScope, placed: ArkyPlacedCheckout): Promise<Payment | null> {
     operation.assertCurrent();
     if (placed.payment_id === null) return null;
     const payment = await client.commerce.order.getPayment(
-      { space_id: tenantId, order_id: placed.order_id, payment_id: placed.payment_id },
+      { space_id: spaceId, order_id: placed.order_id, payment_id: placed.payment_id },
       orderToken(placed.order_id),
     );
     operation.assertCurrent();
@@ -488,19 +488,19 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
       return step(async (operation) => {
         const current = cart.cart.get();
         const reviewed = cart.quote_result.get();
-        const delivery = reviewed?.deliveries.find((item) => item.delivery_group_id === params.delivery_group_id);
+        const delivery = reviewed?.deliveries.find((item) => item.delivery_id === params.delivery_id);
         if (
           !current ||
           !reviewed ||
           reviewed.cart_id !== current.id ||
           !delivery?.offers.some((offer) => offer.shipping_rate_id === params.shipping_rate_id) ||
-          !current.delivery_groups.some((group) => group.id === params.delivery_group_id)
+          !current.deliveries.some((group) => group.id === params.delivery_id)
         ) {
           throw new CheckoutFlowError("not_ready", "Choose one of the quoted offers for that delivery");
         }
-        await cart.setDeliveryGroups({
-          delivery_groups: current.delivery_groups.map((group) =>
-            group.id === params.delivery_group_id
+        await cart.setDeliveries({
+          deliveries: current.deliveries.map((group) =>
+            group.id === params.delivery_id
               ? { ...group, shipping: { type: "selected", shipping_rate_id: params.shipping_rate_id } }
               : group,
           ),
@@ -680,7 +680,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
         const placed = local.get().placed;
         if (!placed) throw new CheckoutFlowError("not_ready", "No placed order waits for its payment");
         const action = await client.commerce.order.resumePayment(
-          { space_id: tenantId, order_id: placed.order_id },
+          { space_id: spaceId, order_id: placed.order_id },
           orderToken(placed.order_id),
         );
         operation.assertCurrent();
@@ -707,10 +707,10 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
 
     openOrder(params: ArkyOpenOrderParams): Promise<{ state: ArkyCheckoutState; url: string }> {
       return step(async (operation) => {
-        const opened = await client.commerce.order.fromLink({ space_id: tenantId, id: params.order_id, url: params.url });
+        const opened = await client.commerce.order.fromLink({ space_id: spaceId, id: params.order_id, url: params.url });
         operation.assertCurrent();
         const payments = await client.commerce.order.findPayments(
-          { space_id: tenantId, order_id: opened.order.id },
+          { space_id: spaceId, order_id: opened.order.id },
           { order_token: opened.order_token },
         );
         operation.assertCurrent();

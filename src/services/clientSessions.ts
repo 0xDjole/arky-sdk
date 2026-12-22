@@ -1,6 +1,6 @@
 import { isRecord } from "../utils/record";
 import { isEpochMilliseconds } from "../utils/time";
-import { requireTenantId } from "../utils/tenantTarget";
+import { requireSpaceId } from "../utils/spaceTarget";
 import { isCanonicalId } from "../utils/ids";
 import type { TokenSet } from "../types/httpClient";
 import type { OwnIdentity } from "../types/user";
@@ -25,13 +25,13 @@ export function identityScope(value: unknown): IdentityScope | undefined {
   if (value === undefined) return undefined;
   if (isRecord(value) && Object.keys(value).length === 1 && Object.prototype.hasOwnProperty.call(value, "type")) {
     const type = value.type;
-    if (type === "network" || type === "tenant") return { type };
+    if (type === "network" || type === "space") return { type };
   }
-  throw new TypeError("An identity scope must contain only a network or tenant type");
+  throw new TypeError("An identity scope must contain only a network or space type");
 }
 
 export function sessionContext(value: ClientSessionContext): ClientSessionContext {
-  return { space_id: requireTenantId(value.space_id), identity_scope: identityScope(value.identity_scope) };
+  return { space_id: requireSpaceId(value.space_id), identity_scope: identityScope(value.identity_scope) };
 }
 
 export function clientSessionStorageKey(apiUrl: string, context?: ClientSessionContext): string {

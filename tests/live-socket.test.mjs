@@ -124,12 +124,12 @@ function createFakeDocument(initialState = "visible") {
 
 test("buildLiveSocketUrl, liveTopicKey and isIndexCursorConflict preserve exact wire shapes", () => {
   assert.equal(
-    buildLiveSocketUrl("https://api.example.test///?ignored=1#hash", ids.tenant),
-    `wss://api.example.test/v1/tenants/${ids.tenant}/live`,
+    buildLiveSocketUrl("https://api.example.test///?ignored=1#hash", ids.space),
+    `wss://api.example.test/v1/spaces/${ids.space}/live`,
   );
   assert.equal(
     buildLiveSocketUrl("http://localhost:8080/prefix/", ids.network),
-    `ws://localhost:8080/prefix/v1/tenants/${ids.network}/live`,
+    `ws://localhost:8080/prefix/v1/spaces/${ids.network}/live`,
   );
   assert.equal(liveTopicKey({ type: "product", id: "p1" }), "product:p1");
   assert.equal(liveTopicKey({ type: "booking_service", id: "s1" }), "booking_service:s1");
@@ -177,7 +177,7 @@ test("LiveSocketMultiplexer shares one socket per (apiUrl, space_id), batches to
 
   const unsubA = mux.subscribe(
     {
-      space_id: ids.tenant,
+      space_id: ids.space,
       topics: [{ type: "product", id: ids.product }, { type: "index", index: "orders" }],
       onEvent: (event) => eventsA.push(event),
     },
@@ -185,11 +185,11 @@ test("LiveSocketMultiplexer shares one socket per (apiUrl, space_id), batches to
   );
 
   assert.equal(sockets.length, 1);
-  assert.equal(sockets[0].url, `wss://api.example.test/v1/tenants/${ids.tenant}/live`);
+  assert.equal(sockets[0].url, `wss://api.example.test/v1/spaces/${ids.space}/live`);
   assert.deepEqual(statusesA, ["connecting"]);
 
   const unsubB = mux.subscribe({
-    space_id: ids.tenant,
+    space_id: ids.space,
     topics: [{ type: "product", id: ids.product }, { type: "order", id: ids.order }],
     onEvent: (event) => eventsB.push(event),
   });
@@ -225,12 +225,12 @@ test("LiveSocketMultiplexer shares one socket per (apiUrl, space_id), batches to
   assert.equal(sockets[0].closedCalls.length, 0);
 
   const unsubC = mux.subscribe({
-    space_id: ids.tenant,
+    space_id: ids.space,
     topics: [{ type: "cart", id: ids.cart }, { type: "collection", id: ids.form }],
     onEvent: () => {},
   });
   const unsubD = mux.subscribe({
-    space_id: ids.tenant,
+    space_id: ids.space,
     topics: [{ type: "record", id: ids.submission }],
     onEvent: () => {},
   });
@@ -287,7 +287,7 @@ test("LiveSocketMultiplexer enforces 128-topic cap, isolates refused topics, deb
     const overflowEvents = [];
 
     const u1 = mux.subscribe({
-      space_id: ids.tenant,
+      space_id: ids.space,
       topics: [{ type: "product", id: "p1" }, { type: "order", id: "o1" }],
       onEvent: (event) => {
         if (event.type === "refused") refusedEvents.push(event);
@@ -295,7 +295,7 @@ test("LiveSocketMultiplexer enforces 128-topic cap, isolates refused topics, deb
       },
     });
     const u2 = mux.subscribe({
-      space_id: ids.tenant,
+      space_id: ids.space,
       topics: [{ type: "cart", id: "c1" }, { type: "record", id: "r1" }],
       onEvent: (event) => overflowEvents.push(event),
     });
@@ -360,7 +360,7 @@ test("LiveSocketMultiplexer reconnects with backoff, replays topics and emits re
   const statuses = [];
   const unsub = mux.subscribe(
     {
-      space_id: ids.tenant,
+      space_id: ids.space,
       topics: [{ type: "indexes" }],
       onEvent: (event) => events.push(event),
     },
@@ -445,7 +445,7 @@ test("arky.live.subscribe and store.live.subscribe wire client auth and explicit
 
     const storeDirectUnsub = store.live.subscribe([{ type: "indexes" }], () => {});
     assert.equal(sockets.length, 1);
-    assert.equal(sockets[0].url, `wss://api.example.test/v1/tenants/${ids.tenant}/live`);
+    assert.equal(sockets[0].url, `wss://api.example.test/v1/spaces/${ids.space}/live`);
     sockets[0].emitOpen();
     assert.deepEqual(sockets[0].sent[0], { type: "auth", token: accessToken });
     client.setActAs(ids.member);
@@ -458,31 +458,31 @@ test("arky.live.subscribe and store.live.subscribe wire client auth and explicit
     function Probe() {
       const hooks = useArky();
       results.record = hooks.content.record.get.useQuery({
-        space_id: ids.tenant,
+        space_id: ids.space,
         id: ids.submission,
       });
       results.catalog = hooks.commerce.catalog.find.useInfiniteQuery({
-        space_id: ids.tenant,
+        space_id: ids.space,
         index: "storefront",
       });
       results.memberships = hooks.me.findMemberships.useQuery({
         index: "my-memberships",
       });
       results.product = hooks.commerce.product.get.useQuery({
-        space_id: ids.tenant,
+        space_id: ids.space,
         id: ids.product,
       });
       useLive(
-        ids.tenant,
+        ids.space,
         [
           { type: "record", id: ids.submission },
           { type: "index", index: "storefront" },
           { type: "product", id: ids.product },
         ],
         [
-          hooks.content.record.get.key({ space_id: ids.tenant, id: ids.submission }),
-          hooks.commerce.catalog.find.infiniteKey({ space_id: ids.tenant, index: "storefront" }),
-          hooks.commerce.product.get.key({ space_id: ids.tenant, id: ids.product }),
+          hooks.content.record.get.key({ space_id: ids.space, id: ids.submission }),
+          hooks.commerce.catalog.find.infiniteKey({ space_id: ids.space, index: "storefront" }),
+          hooks.commerce.product.get.key({ space_id: ids.space, id: ids.product }),
         ],
       );
       return null;
@@ -499,12 +499,12 @@ test("arky.live.subscribe and store.live.subscribe wire client auth and explicit
     assert.equal(results.memberships.data?.items?.length, 1);
     assert.equal(results.catalog.data?.pages?.length, 1);
 
-    const tenantSockets = sockets.filter((s) => s.url === `wss://api.example.test/v1/tenants/${ids.tenant}/live`);
-    const networkSockets = sockets.filter((s) => s.url === `wss://api.example.test/v1/tenants/${ids.network}/live`);
+    const spaceSockets = sockets.filter((s) => s.url === `wss://api.example.test/v1/spaces/${ids.space}/live`);
+    const networkSockets = sockets.filter((s) => s.url === `wss://api.example.test/v1/spaces/${ids.network}/live`);
     assert.equal(networkSockets.length, 0);
-    assert.ok(tenantSockets.length >= 1);
+    assert.ok(spaceSockets.length >= 1);
 
-    const activeSocket = tenantSockets.at(-1);
+    const activeSocket = spaceSockets.at(-1);
     activeSocket.emitOpen();
     activeSocket.emitMessage({ type: "ready" });
     await delay(50);
@@ -570,12 +570,12 @@ test("LiveSocketMultiplexer refreshes auth on 4001 close, isolates separate clie
   });
 
   const unsubA = muxA.subscribe({
-    space_id: ids.tenant,
+    space_id: ids.space,
     topics: [{ type: "indexes" }, { type: "order", id: ids.order }],
     onEvent: () => {},
   });
   const unsubB = muxB.subscribe({
-    space_id: ids.tenant,
+    space_id: ids.space,
     topics: [{ type: "indexes" }],
     onEvent: () => {},
   });
@@ -663,7 +663,7 @@ test("LiveSocketMultiplexer emits resync on fast reconnects via online event, 40
     const statuses = [];
     const unsub = mux.subscribe(
       {
-        space_id: ids.tenant,
+        space_id: ids.space,
         topics: [{ type: "indexes" }],
         onEvent: (event) => events.push(event),
       },

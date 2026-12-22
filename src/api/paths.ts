@@ -1,15 +1,15 @@
-import { requireTenantId } from "../utils/tenantTarget";
+import { requireSpaceId } from "../utils/spaceTarget";
 
 export function segment(value: string): string {
   return encodeURIComponent(value);
 }
 
-export function tenantPath(spaceId: string, path = ""): string {
-  const cleanId = requireTenantId(spaceId);
-  if (!path) return `/v1/tenants/${cleanId}`;
-  return `/v1/tenants/${cleanId}/${path}`;
+export function spacePath(spaceId: string, path = ""): string {
+  const cleanId = requireSpaceId(spaceId);
+  if (!path) return `/v1/spaces/${cleanId}`;
+  return `/v1/spaces/${cleanId}/${path}`;
 }
 
-export function tenantRecordPath(spaceId: string, collection: string, id: string): string {
-  return `${tenantPath(spaceId, collection)}/${segment(id)}`;
+export function spaceRecordPath(spaceId: string, collection: string, id: string): string {
+  return `${spacePath(spaceId, collection)}/${segment(id)}`;
 }

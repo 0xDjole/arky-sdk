@@ -58,7 +58,7 @@ function installBrowserState(
 test("durable requests persist the immutable request and reuse it after a module remount", async () => {
   const { storage } = installBrowserState();
   const firstModule = await importDurableRequests();
-  const storageKey = "arky:order-refund:tenant-1:order-1";
+  const storageKey = "arky:order-refund:space-1:order-1";
   const request = { order_id: "order-1", refund_id: "refund-1", amount: 1250 };
 
   const first = await firstModule.withDurableRequestLock(
@@ -348,7 +348,7 @@ test("Web Locks contention rejects concurrently, while missing Web Locks fall ba
 test("the exact saved Fulfillment request survives a changed selection and can be resumed", async () => {
   const { storage } = installBrowserState();
   const operations = await importDurableRequests();
-  const storageKey = "arky:fulfillment:tenant-1:order-1";
+  const storageKey = "arky:fulfillment:space-1:order-1";
   const originalRequest = {
     fulfillment_id: "6ba7b810-9dad-41d1-80b4-00c04fd430c8",
     fulfillment_job_id: "6ba7b813-9dad-41d1-80b4-00c04fd430c8",
@@ -458,7 +458,7 @@ test("a_403_keeps_the_kept_request", async (context) => {
     const client = createArky({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
     await client.commerce.cart.retainCheckout({ space_id: storefrontIdentity.spaceId, ...checkoutRequest() });
     await assert.rejects(client.commerce.cart.recoverCheckout({ space_id: storefrontIdentity.spaceId }), (error) => error.statusCode === status && error.code === code);
-    assert.deepEqual(accepts, [`/v1/tenants/${storefrontIdentity.spaceId}/carts/accept`], String(status));
+    assert.deepEqual(accepts, [`/v1/spaces/${storefrontIdentity.spaceId}/carts/accept`], String(status));
     assert.equal(storage.getItem(keptKey) !== null, keeps, String(status));
     if (keeps) assert.deepEqual(await client.commerce.cart.pendingCheckout({ space_id: storefrontIdentity.spaceId }), checkoutRequest(), String(status));
     context.mock.restoreAll();

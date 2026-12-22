@@ -2,26 +2,26 @@ import type { Days, EpochMilliseconds } from "./time";
 import type { SortDirection } from "./common";
 import type { EmailContent, PhoneContent } from "./notification";
 
-export type BroadcastSubscriptionTarget =
+export type MessageBroadcastSubscriptionTarget =
   | { type: "access_offering"; offering_id: string }
   | { type: "access"; access_id: string };
 
-export type BroadcastCondition =
+export type MessageBroadcastCondition =
   | { type: "ordered_product"; product_id: string }
   | { type: "booked_service"; booking_service_id: string }
   | { type: "ordered_within"; within: Days; timezone: string }
   | { type: "not_ordered_within"; within: Days; timezone: string };
 
-export type BroadcastAudience =
+export type MessageBroadcastAudience =
   | {
       type: "subscribers";
-      include: BroadcastSubscriptionTarget[];
-      exclude: BroadcastSubscriptionTarget[];
-      conditions: BroadcastCondition[];
+      include: MessageBroadcastSubscriptionTarget[];
+      exclude: MessageBroadcastSubscriptionTarget[];
+      conditions: MessageBroadcastCondition[];
     }
-  | { type: "identities"; conditions: BroadcastCondition[] };
+  | { type: "identities"; conditions: MessageBroadcastCondition[] };
 
-export interface BroadcastEmail {
+export interface MessageBroadcastEmail {
   sender_provider_id: string;
   from_name: string;
   reply_to_provider_id: string;
@@ -29,36 +29,36 @@ export interface BroadcastEmail {
   content: Record<string, EmailContent>;
 }
 
-export type BroadcastStatus =
+export type MessageBroadcastStatus =
   | { type: "draft" }
   | { type: "scheduled"; send_at: EpochMilliseconds }
   | { type: "sending"; started_at: EpochMilliseconds }
   | { type: "sent"; started_at: EpochMilliseconds; recipient_count: number };
 
-export type BroadcastStatusName = BroadcastStatus["type"];
+export type MessageBroadcastStatusName = MessageBroadcastStatus["type"];
 
-export type BroadcastTypeName = "email" | "phone";
+export type MessageBroadcastTypeName = "email" | "phone";
 
-export type BroadcastType =
-  | ({ type: "email" } & BroadcastEmail)
+export type MessageBroadcastType =
+  | ({ type: "email" } & MessageBroadcastEmail)
   | { type: "phone"; default_language: string; content: Record<string, PhoneContent> };
 
-export type BroadcastTypeRequest =
-  | { type: "email"; email: BroadcastEmail; audience: BroadcastAudience }
-  | { type: "phone"; default_language: string; content: Record<string, PhoneContent>; audience: BroadcastAudience };
+export type MessageBroadcastTypeRequest =
+  | { type: "email"; email: MessageBroadcastEmail; audience: MessageBroadcastAudience }
+  | { type: "phone"; default_language: string; content: Record<string, PhoneContent>; audience: MessageBroadcastAudience };
 
-export interface Broadcast {
+export interface MessageBroadcast {
   id: string;
   space_id: string;
   key: string;
-  audience: BroadcastAudience;
-  status: BroadcastStatus;
-  type: BroadcastType;
+  audience: MessageBroadcastAudience;
+  status: MessageBroadcastStatus;
+  type: MessageBroadcastType;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export type BroadcastSummaryType =
+export type MessageBroadcastSummaryType =
   | {
       type: "email";
       sender_provider_id: string;
@@ -67,27 +67,27 @@ export type BroadcastSummaryType =
     }
   | { type: "phone" };
 
-export interface BroadcastSummary {
+export interface MessageBroadcastSummary {
   id: string;
   space_id: string;
   key: string;
-  audience: BroadcastAudience;
-  status: BroadcastStatus;
-  type: BroadcastSummaryType;
+  audience: MessageBroadcastAudience;
+  status: MessageBroadcastStatus;
+  type: MessageBroadcastSummaryType;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export type BroadcastPreview =
+export type MessageBroadcastPreview =
   | { type: "email"; language: string; subject: string; html: string; text: string }
   | { type: "phone"; language: string; content: PhoneContent };
 
 export interface FindBroadcastsBySearchParams {
   space_id: string;
   ids?: never;
-  type?: BroadcastTypeName;
+  type?: MessageBroadcastTypeName;
   query?: string;
-  status?: BroadcastStatusName;
+  status?: MessageBroadcastStatusName;
   sort_field?: "created_at" | "updated_at";
   sort_direction?: SortDirection;
   limit?: number;
@@ -108,7 +108,7 @@ export interface FindBroadcastsByIdsParams {
 
 export type FindBroadcastsParams = FindBroadcastsBySearchParams | FindBroadcastsByIdsParams;
 
-export interface BroadcastFindParams extends Omit<FindBroadcastsBySearchParams, "ids"> {
+export interface MessageBroadcastFindParams extends Omit<FindBroadcastsBySearchParams, "ids"> {
   index: string;
   ids?: string[];
 }
@@ -122,21 +122,21 @@ export interface GetBroadcastFieldsParams {
   space_id: string;
 }
 
-export interface BroadcastWordingFields {
+export interface MessageBroadcastWordingFields {
   allowed_fields: string[];
   list_fields: string[];
 }
 
-export interface BroadcastFields {
-  email: BroadcastWordingFields;
-  phone: BroadcastWordingFields;
+export interface MessageBroadcastFields {
+  email: MessageBroadcastWordingFields;
+  phone: MessageBroadcastWordingFields;
 }
 
 export interface CreateBroadcastParams {
   space_id: string;
   id: string;
   key: string;
-  type: BroadcastTypeRequest;
+  type: MessageBroadcastTypeRequest;
 }
 
 export interface UpdateBroadcastParams {
@@ -144,7 +144,7 @@ export interface UpdateBroadcastParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
-  type?: BroadcastTypeRequest;
+  type?: MessageBroadcastTypeRequest;
 }
 
 export interface DeleteBroadcastParams {
@@ -185,10 +185,10 @@ export interface SendBroadcastTestParams {
   language: string;
 }
 
-export type BroadcastUnsubscribeResult = "unsubscribed";
+export type MessageBroadcastUnsubscribeResult = "unsubscribed";
 
-export interface BroadcastUnsubscribeResponse {
-  result: BroadcastUnsubscribeResult;
+export interface MessageBroadcastUnsubscribeResponse {
+  result: MessageBroadcastUnsubscribeResult;
 }
 
 export interface UnsubscribeBroadcastParams {

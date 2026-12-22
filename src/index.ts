@@ -4,7 +4,7 @@ import type { LiveSubscribeOptions, LiveSubscribeParams } from "./types/live";
 import { defaultCreateId, requireId } from "./utils/ids";
 import { isDefiniteRefusal } from "./utils/durableRequest";
 import { createOrderToken, isOrderToken } from "./utils/orderToken";
-import { requireTenantId } from "./utils/tenantTarget";
+import { requireSpaceId } from "./utils/spaceTarget";
 import { DEFAULT_API_URL } from "./constants";
 import { bindRequestLifetime, createRequestAuthority, sessionChanged } from "./services/requestAuthority";
 import { exclusive } from "./services/sessionLock";
@@ -148,7 +148,7 @@ import type {
 import type {
   ClientConversation,
   ClientGetConversationParams,
-  Conversation,
+  InboxConversation,
   GetConversationParams,
   MarkConversationReadParams,
 } from "./types/support";
@@ -191,7 +191,7 @@ import {
   createEmailAddressApi,
   createIncomingMailApi,
   createOutgoingMessageApi,
-  createTenantMessageRuleApi,
+  createSpaceMessageRuleApi,
 } from "./api/notification";
 import { createOrderApi } from "./api/order";
 import { createInvoiceApi, createInvoiceNumbersApi } from "./api/invoice";
@@ -201,7 +201,7 @@ import { createPaymentApi } from "./api/payment";
 import { createPaymentMethodApi } from "./api/paymentMethod";
 import { createPaymentOptionApi } from "./api/paymentOption";
 import { createPhoneNumberApi } from "./api/phoneNumber";
-import { createNetworkTenantApi, createStandardTenantApi } from "./api/networkTenant";
+import { createNetworkSpaceApi, createStandardSpaceApi } from "./api/networkSpace";
 import { createPlatformApi } from "./api/platform";
 import { createCatalogApi, createPriceApi } from "./api/price";
 import { createProductApi, createProductVariantApi } from "./api/product";
@@ -212,10 +212,10 @@ import { createAccessOfferingApi } from "./api/accessOffering";
 import { createSalesChannelApi } from "./api/salesChannel";
 import { createShippingMethodApi } from "./api/shippingMethod";
 import { createShippingProfileApi } from "./api/shippingProfile";
-import { createTenantSimulatorApi } from "./api/simulator";
+import { createSpaceSimulatorApi } from "./api/simulator";
 import { createSubscriptionApi } from "./api/subscription";
-import { createAuditLogApi, createTenantApi } from "./api/tenant";
-import { createProviderApi } from "./api/tenantProvider";
+import { createAuditLogApi, createSpaceApi } from "./api/space";
+import { createProviderApi } from "./api/spaceProvider";
 import {
   createAccessApi,
   createAccessGrantApi,
@@ -228,8 +228,8 @@ import { createSupportApi } from "./api/support";
 import { createTranscriptionApi, createWrittenTextApi } from "./api/transcription";
 import { createTaxCategoryApi } from "./api/taxCategory";
 import { createZoneApi } from "./api/zone";
-import { createTenantDelegatesApi } from "./api/delegates";
-import { segment, tenantPath } from "./api/paths";
+import { createSpaceDelegatesApi } from "./api/delegates";
+import { segment, spacePath } from "./api/paths";
 
 export * from "./types";
 export { LiveSocketMultiplexer, buildLiveSocketUrl, liveTopicKey, isIndexCursorConflict };
@@ -434,8 +434,8 @@ function createArkyCore(
   let storageUnavailable = !apiToken && defaultSessionStorage.type === "refused";
   const canCreateVisitorSession = typeof window !== "undefined" || Boolean(explicitSessionStorage);
   let binding = config.sessionContext === undefined ? undefined : sessionContext(config.sessionContext);
-  if (parent && binding?.identity_scope?.type === "tenant") {
-    throw new TypeError("A private tenant sign-in cannot carry a parent session");
+  if (parent && binding?.identity_scope?.type === "space") {
+    throw new TypeError("A private space sign-in cannot carry a parent session");
   }
   let storageKey = clientSessionStorageKey(apiUrl, binding);
   let memorySession: StoredSession | null = null;
@@ -598,7 +598,7 @@ function createArkyCore(
   }
 
   function bindSession(spaceId: string, requested?: IdentityScope): IdentityScope | undefined {
-    const space = requireTenantId(spaceId);
+    const space = requireSpaceId(spaceId);
     const scope = identityScope(requested);
     if (!binding) {
       binding = { space_id: space, identity_scope: scope };
@@ -666,7 +666,7 @@ function createArkyCore(
     forcedHeaders: config.forcedHeaders,
     authStorage,
     assertTarget(path) {
-      const space = /^\/v1\/tenants\/([^/]+)/.exec(path)?.[1];
+      const space = /^\/v1\/spaces\/([^/]+)/.exec(path)?.[1];
       if (space) scopeFor(space);
     },
     ...credentialRenewal,
@@ -870,13 +870,13 @@ function createArkyCore(
     if (explicitSessionId !== undefined) {
       const sessionId = requireId(explicitSessionId, "sign-in session");
       return {
-        space_id: requireTenantId(spaceId),
+        space_id: requireSpaceId(spaceId),
         session_id: sessionId,
         signed_in_with: pendingChannels.get(sessionId),
       };
     }
     const lifetime = authority.current();
-    if (!pendingSignIn || pendingSignIn.lifetime !== lifetime || pendingSignIn.space_id !== requireTenantId(spaceId)) {
+    if (!pendingSignIn || pendingSignIn.lifetime !== lifetime || pendingSignIn.space_id !== requireSpaceId(spaceId)) {
       throw new ArkyError("no_session", "Request a sign-in code first");
     }
     return {
@@ -929,7 +929,7 @@ function createArkyCore(
     refuseApiToken("Opening an anonymous session");
     refuseParentCarried("Opening an anonymous session");
     requireVisitorSessionCapability();
-    const spaceId = requireTenantId(params.space_id);
+    const spaceId = requireSpaceId(params.space_id);
     const scope = bindSession(spaceId, params.identity_scope);
     const lifetime = authority.current();
     if (anonymousPromise) {
@@ -940,7 +940,7 @@ function createArkyCore(
     }
     const promise = publicHttpClient
       .post<AnonymousSession>(
-        tenantPath(spaceId, "auth/anonymous"),
+        spacePath(spaceId, "auth/anonymous"),
         {
           identity_scope: scope,
           action: params.action,
@@ -966,7 +966,7 @@ function createArkyCore(
 
   async function ensureVisitorSession(spaceId: string, action: AnonymousAction): Promise<void> {
     refuseApiToken("Opening a visitor session");
-    const targetSpaceId = requireTenantId(spaceId);
+    const targetSpaceId = requireSpaceId(spaceId);
     if (authorizationToken()) {
       scopeFor(targetSpaceId);
       return;
@@ -989,7 +989,7 @@ function createArkyCore(
   ): Promise<SignInCodeSent> {
     refuseApiToken("Signing in");
     refuseParentCarried("Signing in");
-    const spaceId = requireTenantId(params.space_id);
+    const spaceId = requireSpaceId(params.space_id);
     const hasExplicitSessionId = "session_id" in params;
     const usesPending = params.session_id === undefined;
     const explicitSessionId = hasExplicitSessionId ? requireId(params.session_id, "sign-in session") : undefined;
@@ -1028,7 +1028,7 @@ function createArkyCore(
     const invitation =
       "invitation" in params && params.invitation !== undefined
         ? {
-            space_id: requireTenantId(params.invitation.space_id),
+            space_id: requireSpaceId(params.invitation.space_id),
             id: requireId(params.invitation.id, "invitation"),
           }
         : undefined;
@@ -1036,7 +1036,7 @@ function createArkyCore(
     try {
       const transport = usesPending && storedSession()?.type === "anonymous" ? httpClient : publicHttpClient;
       result = await transport.post<SignInCodeSent>(
-        tenantPath(spaceId, "auth/code"),
+        spacePath(spaceId, "auth/code"),
         {
           session_id: sessionId,
           channel: pending.channel,
@@ -1072,7 +1072,7 @@ function createArkyCore(
     const expectedPending = pendingSignIn;
     try {
       const result = await httpClient.post<SignInStep>(
-        tenantPath(request.space_id, "auth/verify"),
+        spacePath(request.space_id, "auth/verify"),
         { session_id: request.session_id, code: params.code },
         options,
       );
@@ -1104,7 +1104,7 @@ function createArkyCore(
     const lifetime = authority.current();
     const expectedPending = pendingSignIn;
     const token = await httpClient.post<AuthToken>(
-      tenantPath(request.space_id, "auth/pin"),
+      spacePath(request.space_id, "auth/pin"),
       { session_id: request.session_id, pin: params.pin },
       options,
     );
@@ -1269,7 +1269,7 @@ function createArkyCore(
 
   function signInRequestForNewsletter(spaceId: string): { space_id: string; session_id: string; signed_in_with: ProvedChannel } {
     const lifetime = authority.current();
-    if (!pendingSignIn || pendingSignIn.lifetime !== lifetime || pendingSignIn.space_id !== requireTenantId(spaceId)) {
+    if (!pendingSignIn || pendingSignIn.lifetime !== lifetime || pendingSignIn.space_id !== requireSpaceId(spaceId)) {
       throw new ArkyError("no_session", "Request a sign-in code first");
     }
     return {
@@ -1279,15 +1279,15 @@ function createArkyCore(
     };
   }
 
-  const tenantApi = createTenantApi(apiConfig);
+  const spaceApi = createSpaceApi(apiConfig);
 
   async function setup(params: GetSpaceSetupParams, requestOptions?: RequestOptions): Promise<SpaceSetup> {
-    const spaceId = requireTenantId(params.space_id);
+    const spaceId = requireSpaceId(params.space_id);
     const lifetime = authority.current();
     const credential = authorizationToken();
     const cached = setupValues.get(spaceId);
     if (cached && cached.credential === credential) return cached.setup;
-    const path = tenantPath(spaceId, "setup");
+    const path = spacePath(spaceId, "setup");
     let request = setupRequests.get(spaceId);
     if (!request || request.credential !== credential || request.read.abandoned) {
       const nextRequest: SetupRead = {
@@ -1672,11 +1672,11 @@ function createArkyCore(
       },
 
       space: {
-        ...tenantApi,
+        ...spaceApi,
         setup,
-        standardTenants: createStandardTenantApi(apiConfig),
-        networkTenant: createNetworkTenantApi(apiConfig),
-        delegates: createTenantDelegatesApi(httpClient),
+        standardSpaces: createStandardSpaceApi(apiConfig),
+        networkSpace: createNetworkSpaceApi(apiConfig),
+        delegates: createSpaceDelegatesApi(httpClient),
         country: createCountryApi(apiConfig),
         location: createLocationApi(apiConfig),
         market: createMarketApi(apiConfig),
@@ -1688,7 +1688,7 @@ function createArkyCore(
         shippingMethod: createShippingMethodApi(apiConfig),
         provider: createProviderApi(apiConfig),
         phoneNumber: createPhoneNumberApi(apiConfig),
-        simulator: createTenantSimulatorApi(apiConfig),
+        simulator: createSpaceSimulatorApi(apiConfig),
         invoiceNumbers: createInvoiceNumbersApi(apiConfig),
         fiscalDevice: createFiscalDeviceApi(apiConfig),
         auditLog: createAuditLogApi(apiConfig),
@@ -1709,7 +1709,7 @@ function createArkyCore(
           params: P,
           options?: RequestOptions,
         ): Promise<LoadedContentFor<Extract<P, LoadContentParams>>> {
-          const spaceId = requireTenantId(params.space_id);
+          const spaceId = requireSpaceId(params.space_id);
           const { space_id: _spaceId, locale, ...contentParams } = params;
           const requestedLocale = locale ?? options?.locale;
           const targetLocale = typeof requestedLocale === "string" ? requestedLocale.trim() : "";
@@ -1719,7 +1719,7 @@ function createArkyCore(
           >;
         },
         async loadRecords(params: LoadSpaceContentRecordsParams, options?: RequestOptions) {
-          const spaceId = requireTenantId(params.space_id);
+          const spaceId = requireSpaceId(params.space_id);
           const requestedLocale = params.locale ?? options?.locale;
           const targetLocale = typeof requestedLocale === "string" ? requestedLocale.trim() : "";
           if (!targetLocale) throw new TypeError("Pass a language or locale when loading records");
@@ -1747,7 +1747,7 @@ function createArkyCore(
           params: { space_id: string; fields: Field[]; locale?: string },
           options?: RequestOptions,
         ): Promise<ResolvedContentFields> {
-          const spaceId = requireTenantId(params.space_id);
+          const spaceId = requireSpaceId(params.space_id);
           const requestedLocale = params.locale ?? options?.locale;
           const targetLocale = typeof requestedLocale === "string" ? requestedLocale.trim() : "";
           if (!targetLocale) throw new TypeError("Pass a language or locale when resolving content fields");
@@ -1806,7 +1806,7 @@ function createArkyCore(
       support: supportApi,
 
       notification: {
-        messageRule: createTenantMessageRuleApi(apiConfig),
+        messageRule: createSpaceMessageRuleApi(apiConfig),
         outgoingMessage: createOutgoingMessageApi(apiConfig),
         emailAddress: createEmailAddressApi(apiConfig),
         incomingMail: createIncomingMailApi(apiConfig),
@@ -1960,11 +1960,11 @@ type ArkySupportApi = Omit<ArkySurface<ReturnType<typeof createArkyCore>["suppor
   > & {
     get: {
       (params: ClientGetConversationParams, options?: AdminRequestOptions): Promise<ClientConversation>;
-      (params: GetConversationParams, options?: AdminRequestOptions): Promise<Conversation>;
+      (params: GetConversationParams, options?: AdminRequestOptions): Promise<InboxConversation>;
     };
     markRead: {
       (params: { space_id: string; id: string; sequence: number }, options?: AdminRequestOptions): Promise<ClientConversation>;
-      (params: MarkConversationReadParams, options?: AdminRequestOptions): Promise<Conversation>;
+      (params: MarkConversationReadParams, options?: AdminRequestOptions): Promise<InboxConversation>;
     };
   };
 };
@@ -2001,14 +2001,14 @@ export function getSpaceSetup(
   params: GetSpaceSetupParams & { apiUrl?: string },
   options?: RequestOptions,
 ): Promise<SpaceSetup> {
-  return unauthenticatedHttp(params.apiUrl).get<SpaceSetup>(tenantPath(params.space_id, "setup"), options);
+  return unauthenticatedHttp(params.apiUrl).get<SpaceSetup>(spacePath(params.space_id, "setup"), options);
 }
 
 export function getSpaceListing(
   params: GetSpaceListingParams & { apiUrl?: string },
   options?: RequestOptions,
 ): Promise<SpaceListing> {
-  return unauthenticatedHttp(params.apiUrl).get<SpaceListing>(tenantPath(params.space_id, "listing"), options);
+  return unauthenticatedHttp(params.apiUrl).get<SpaceListing>(spacePath(params.space_id, "listing"), options);
 }
 
 export function getChildSpaceByKey(
@@ -2018,7 +2018,7 @@ export function getChildSpaceByKey(
   const key = params.key.trim();
   if (!key) throw new TypeError("Reading a child space by key needs its key");
   return unauthenticatedHttp(params.apiUrl).get<SpaceListing>(
-    tenantPath(params.space_id, `children/by-key/${segment(key)}`),
+    spacePath(params.space_id, `children/by-key/${segment(key)}`),
     options,
   );
 }

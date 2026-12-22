@@ -16,7 +16,7 @@ import {
 
 const tokenA = `arky_access_${"a".repeat(43)}`;
 const tokenB = `arky_access_${"b".repeat(43)}`;
-const anonymousPath = `/v1/tenants/${ids.tenant}/auth/anonymous`;
+const anonymousPath = `/v1/spaces/${ids.space}/auth/anonymous`;
 
 function storedAnonymous(token = tokenA, identityId = ids.user, sessionId = ids.session) {
   return JSON.stringify({
@@ -29,11 +29,11 @@ function sessionValues(storage) {
   return storage.keys("arky_identity_session:").map((key) => JSON.parse(storage.getItem(key)));
 }
 
-test("storefront initialization requires canonical tenant and sales-channel ids without making a request", (context) => {
+test("storefront initialization requires canonical space and sales-channel ids without making a request", (context) => {
   const calls = recordFetch(context, () => {
     throw new Error("No request during initialization");
   });
-  for (const identity of [{}, { spaceId: "tenant", salesChannelId: ids.channel }, { spaceId: ids.tenant, salesChannelId: "web" }]) {
+  for (const identity of [{}, { spaceId: "space", salesChannelId: ids.channel }, { spaceId: ids.space, salesChannelId: "web" }]) {
     assert.throws(() => initialize(identity, { ...idFactories, apiUrl }), TypeError);
   }
   assert.equal(calls.length, 0);
@@ -42,11 +42,11 @@ test("storefront initialization requires canonical tenant and sales-channel ids 
 test("requests send no x-arky routing headers, and a caller can't send its own Authorization", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
   const client = createArky({ ...idFactories, apiUrl, sessionStorage: new SessionStorage(storedAnonymous()) });
-  await client.content.record.get({ space_id: ids.tenant, id: ids.picked }, { headers: { Authorization: "Bearer forged" } });
+  await client.content.record.get({ space_id: ids.space, id: ids.picked }, { headers: { Authorization: "Bearer forged" } });
   const sent = calls[0].headers;
-  assert.equal(calls[0].path, `/v1/tenants/${ids.tenant}/records/${ids.picked}`);
+  assert.equal(calls[0].path, `/v1/spaces/${ids.space}/collection-records/${ids.picked}`);
   assert.equal(sent.get("authorization"), `Bearer ${tokenA}`);
-  assert.equal(sent.get("x-arky-tenant-id"), null);
+  assert.equal(sent.get("x-arky-space-id"), null);
   assert.equal(sent.get("x-arky-sales-channel-id"), null);
   assert.equal(sent.get("x-arky-locale"), null);
   assert.equal(sent.get("x-arky-market"), null);
@@ -66,10 +66,10 @@ test("public reads open no session, and concurrent first stateful calls share on
   });
   const storage = new SessionStorage();
   const client = createArky({ ...idFactories, apiUrl, sessionStorage: storage });
-  await client.content.record.get({ space_id: ids.tenant, id: ids.picked });
+  await client.content.record.get({ space_id: ids.space, id: ids.picked });
   assert.equal(client.hasSession, false);
-  const first = client.auth.ensureSession(ids.tenant, { type: "checkout" });
-  const second = client.auth.ensureSession(ids.tenant, { type: "checkout" });
+  const first = client.auth.ensureSession(ids.space, { type: "checkout" });
+  const second = client.auth.ensureSession(ids.space, { type: "checkout" });
   release();
   await Promise.all([first, second]);
   assert.deepEqual(calls.filter((call) => call.path === anonymousPath).map((call) => call.body), [{ action: { type: "checkout" } }]);
@@ -82,8 +82,8 @@ test("chat sends the visitor challenge only when opening its session", async (co
   const storage = new SessionStorage();
   const client = createArky({ ...idFactories, apiUrl, sessionStorage: storage });
   const action = { type: "start_conversation" };
-  await client.auth.openAnonymous({ space_id: ids.tenant, action, challenge_token: "proof-for-chat" });
-  await client.auth.ensureSession(ids.tenant, action);
+  await client.auth.openAnonymous({ space_id: ids.space, action, challenge_token: "proof-for-chat" });
+  await client.auth.ensureSession(ids.space, action);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].path, anonymousPath);
   assert.deepEqual(calls[0].body, { action, challenge_token: "proof-for-chat" });
@@ -93,22 +93,22 @@ test("chat sends the visitor challenge only when opening its session", async (co
 test("server-side rendering allows public reads but needs request-local storage for a session", async (context) => {
   recordFetch(context, () => ({ items: [], cursor: null }));
   const serverClient = createArky({ ...idFactories, apiUrl });
-  await serverClient.content.record.get({ space_id: ids.tenant, id: ids.picked });
-  await assert.rejects(async () => serverClient.auth.ensureSession(ids.tenant, { type: "checkout" }), /request-local sessionStorage adapter/);
-  await assert.rejects(async () => serverClient.auth.requestCode({ space_id: ids.tenant, channel: { type: "email", email: "a@example.test", language: "bs" } }), /request-local sessionStorage adapter/);
+  await serverClient.content.record.get({ space_id: ids.space, id: ids.picked });
+  await assert.rejects(async () => serverClient.auth.ensureSession(ids.space, { type: "checkout" }), /request-local sessionStorage adapter/);
+  await assert.rejects(async () => serverClient.auth.requestCode({ space_id: ids.space, channel: { type: "email", email: "a@example.test", language: "bs" } }), /request-local sessionStorage adapter/);
 });
 
-test("session storage is keyed by API URL, tenant and scope", (context) => {
+test("session storage is keyed by API URL, space and scope", (context) => {
   recordFetch(context, () => {
     throw new Error("No request");
   });
   const storage = new SessionStorage();
   for (const endpoint of [apiUrl, "https://other.example.test"]) {
-    const client = createArky({ ...idFactories, apiUrl: endpoint, sessionStorage: storage, sessionContext: { space_id: ids.tenant } });
+    const client = createArky({ ...idFactories, apiUrl: endpoint, sessionStorage: storage, sessionContext: { space_id: ids.space } });
     assert.equal(client.session, null);
-    const key = `arky_identity_session:v10:${encodeURIComponent(endpoint)}:${ids.tenant}:auto`;
+    const key = `arky_identity_session:v10:${encodeURIComponent(endpoint)}:${ids.space}:auto`;
     storage.setItem(key, storedAnonymous());
-    assert.equal(createArky({ ...idFactories, apiUrl: endpoint, sessionStorage: storage, sessionContext: { space_id: ids.tenant } }).session.id, ids.session);
+    assert.equal(createArky({ ...idFactories, apiUrl: endpoint, sessionStorage: storage, sessionContext: { space_id: ids.space } }).session.id, ids.session);
   }
   assert.equal(storage.keys("arky_identity_session:v10:").length, 2);
 });
@@ -128,23 +128,23 @@ test("a stored record with another version or a malformed token is dropped at st
 
 test("a late 401 cannot replay the first account’s request under a new session", async (context) => {
   const storage = new SessionStorage(storedAnonymous(tokenA));
-  const client = createArky({ ...idFactories, apiUrl, sessionStorage: storage, sessionContext: { space_id: ids.tenant } });
+  const client = createArky({ ...idFactories, apiUrl, sessionStorage: storage, sessionContext: { space_id: ids.space } });
   let swapped = false;
   const calls = recordFetch(context, (call) => {
     if (!swapped) {
       swapped = true;
       storage.setItem(
-        `arky_identity_session:v10:${encodeURIComponent(apiUrl)}:${ids.tenant}:auto`,
+        `arky_identity_session:v10:${encodeURIComponent(apiUrl)}:${ids.space}:auto`,
         storedAnonymous(tokenB, ids.otherUser, ids.otherSession),
       );
       return errorResponse(401, "GENERAL.UNAUTHENTICATED", "Expired");
     }
     return {};
   });
-  await assert.rejects(client.space.setup({ space_id: ids.tenant }), { code: "session_changed" });
+  await assert.rejects(client.space.setup({ space_id: ids.space }), { code: "session_changed" });
   assert.deepEqual(calls.map((call) => call.headers.get("authorization")), [`Bearer ${tokenA}`]);
   assert.equal(client.session.id, ids.otherSession);
-  await client.space.setup({ space_id: ids.tenant });
+  await client.space.setup({ space_id: ids.space });
   assert.deepEqual(calls.map((call) => call.headers.get("authorization")), [`Bearer ${tokenA}`, `Bearer ${tokenB}`]);
 });
 

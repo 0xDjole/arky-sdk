@@ -4,27 +4,27 @@ import test from "node:test";
 import { createArky } from "../dist/index.js";
 import { accessToken, authToken, errorResponse, ids, recordFetch, serverSession, signedInUser } from "./helpers/arky-fixtures.mjs";
 
-const baseUrl = "https://tenant-admin-sign-in.test";
-const tenantId = "8ccad9a6-502e-440b-8373-b0fbaf36154c";
+const baseUrl = "https://space-admin-sign-in.test";
+const spaceId = "8ccad9a6-502e-440b-8373-b0fbaf36154c";
 const sessionId = "6f1d3b85-2c47-4e90-a8b3-5d7f9e1c3a62";
 const otherSessionId = "9a2c4e61-8b3d-4f07-b5e9-1c6d8f0a2b74";
 const channel = { type: "email", email: "owner@example.test", language: "bs" };
 
-test("a sign-in code is asked for at the tenant's auth route under the app's sign-in session id", async (context) => {
+test("a sign-in code is asked for at the space's auth route under the app's sign-in session id", async (context) => {
   const calls = recordFetch(context, (call) => ({ session_id: call.body.session_id, code_expires_at: 900 }));
   const auth = createArky({ apiUrl: baseUrl }).auth;
   assert.deepEqual(
-    await auth.requestCode({ space_id: tenantId, session_id: sessionId, channel }),
+    await auth.requestCode({ space_id: spaceId, session_id: sessionId, channel }),
     { session_id: sessionId, code_expires_at: 900 },
   );
   await auth.requestCode({ space_id: ids.network, session_id: otherSessionId, channel });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/tenants/${tenantId}/auth/code`, { session_id: sessionId, channel }],
-    ["POST", `/v1/tenants/${ids.network}/auth/code`, { session_id: otherSessionId, channel }],
+    ["POST", `/v1/spaces/${spaceId}/auth/code`, { session_id: sessionId, channel }],
+    ["POST", `/v1/spaces/${ids.network}/auth/code`, { session_id: otherSessionId, channel }],
   ]);
   await assert.rejects(
-    async () => auth.requestCode({ space_id: "tenant", session_id: sessionId, channel }),
-    { name: "TypeError", message: "A Tenant target must be an explicit canonical UUID-v4" },
+    async () => auth.requestCode({ space_id: "space", session_id: sessionId, channel }),
+    { name: "TypeError", message: "A Space target must be an explicit canonical UUID-v4" },
   );
   assert.equal(calls.length, 2);
 });
@@ -32,17 +32,17 @@ test("a sign-in code is asked for at the tenant's auth route under the app's sig
 test("staff code retries bind the granting space and access grant at the sign-in space", async (context) => {
   const calls = recordFetch(context, (call) => ({ session_id: call.body.session_id, code_expires_at: 900 }));
   const auth = createArky({ apiUrl: baseUrl }).auth;
-  const invitation = { space_id: tenantId, id: ids.accessGrant };
+  const invitation = { space_id: spaceId, id: ids.accessGrant };
   const request = { space_id: ids.network, session_id: sessionId, channel, invitation };
   await auth.requestCode(request);
   await auth.requestCode(request);
   await auth.requestCode({ space_id: ids.network, session_id: otherSessionId, channel });
   assert.deepEqual(calls.map(({ path, body }) => [path, body]), [
-    [`/v1/tenants/${ids.network}/auth/code`, { session_id: sessionId, channel, invitation }],
-    [`/v1/tenants/${ids.network}/auth/code`, { session_id: sessionId, channel, invitation }],
-    [`/v1/tenants/${ids.network}/auth/code`, { session_id: otherSessionId, channel }],
+    [`/v1/spaces/${ids.network}/auth/code`, { session_id: sessionId, channel, invitation }],
+    [`/v1/spaces/${ids.network}/auth/code`, { session_id: sessionId, channel, invitation }],
+    [`/v1/spaces/${ids.network}/auth/code`, { session_id: otherSessionId, channel }],
   ]);
-  for (const invalid of [{ ...invitation, space_id: "bad" }, { ...invitation, id: "bad" }, { space_id: tenantId }, { id: ids.accessGrant }]) {
+  for (const invalid of [{ ...invitation, space_id: "bad" }, { ...invitation, id: "bad" }, { space_id: spaceId }, { id: ids.accessGrant }]) {
     await assert.rejects(auth.requestCode({ ...request, invitation: invalid }), TypeError);
   }
   assert.equal(calls.length, 3);
@@ -52,7 +52,7 @@ test("a code request without the app's canonical sign-in session id is refused b
   const calls = recordFetch(context, (call) => ({ session_id: call.body.session_id, code_expires_at: 900 }));
   const auth = createArky({ apiUrl: baseUrl }).auth;
   for (const session_id of [undefined, "pending", sessionId.toUpperCase(), "00000000-0000-1000-8000-000000000000"]) {
-    await assert.rejects(async () => auth.requestCode({ space_id: tenantId, session_id, channel }), {
+    await assert.rejects(async () => auth.requestCode({ space_id: spaceId, session_id, channel }), {
       name: "TypeError",
       message: "The sign-in session id must be a canonical UUID v4 picked by the app",
     });
@@ -70,16 +70,16 @@ test("a verified code that needs the PIN keeps nobody signed in until the PIN si
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
   const admin = createArky({ apiUrl: baseUrl });
-  await admin.auth.requestCode({ space_id: tenantId, session_id: sessionId, channel });
-  const step = await admin.auth.verify({ space_id: tenantId, session_id: sessionId, code: "123456" });
+  await admin.auth.requestCode({ space_id: spaceId, session_id: sessionId, channel });
+  const step = await admin.auth.verify({ space_id: spaceId, session_id: sessionId, code: "123456" });
   assert.equal(step.type, "pin_needed");
   assert.equal(admin.session, null);
-  const token = await admin.auth.enterPin({ space_id: tenantId, session_id: sessionId, pin: "4821" });
+  const token = await admin.auth.enterPin({ space_id: spaceId, session_id: sessionId, pin: "4821" });
   assert.equal(token.id, sessionId);
   assert.deepEqual(admin.session, { type: "signed_in", id: sessionId, identity_id: ids.member, identity: null, signed_in_with: { type: "email", email: channel.email } });
   assert.deepEqual(calls.slice(1).map(({ path, body }) => [path, body]), [
-    [`/v1/tenants/${tenantId}/auth/verify`, { session_id: sessionId, code: "123456" }],
-    [`/v1/tenants/${tenantId}/auth/pin`, { session_id: sessionId, pin: "4821" }],
+    [`/v1/spaces/${spaceId}/auth/verify`, { session_id: sessionId, code: "123456" }],
+    [`/v1/spaces/${spaceId}/auth/pin`, { session_id: sessionId, pin: "4821" }],
     ["/v1/identities/me", null],
   ]);
 });
@@ -93,14 +93,14 @@ test("a person without a PIN chooses one at the same PIN route, whose answer is 
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
   const admin = createArky({ apiUrl: baseUrl });
-  const step = await admin.auth.verify({ space_id: tenantId, session_id: sessionId, code: "123456" });
+  const step = await admin.auth.verify({ space_id: spaceId, session_id: sessionId, code: "123456" });
   assert.deepEqual(step.pin, { type: "choose" });
   assert.equal(admin.session, null);
-  assert.deepEqual(await admin.auth.enterPin({ space_id: tenantId, session_id: sessionId, pin: "4821" }), authToken(ids.member, sessionId));
+  assert.deepEqual(await admin.auth.enterPin({ space_id: spaceId, session_id: sessionId, pin: "4821" }), authToken(ids.member, sessionId));
   assert.equal(admin.session.id, sessionId);
   assert.deepEqual(calls.map(({ path, body }) => [path, body]), [
-    [`/v1/tenants/${tenantId}/auth/verify`, { session_id: sessionId, code: "123456" }],
-    [`/v1/tenants/${tenantId}/auth/pin`, { session_id: sessionId, pin: "4821" }],
+    [`/v1/spaces/${spaceId}/auth/verify`, { session_id: sessionId, code: "123456" }],
+    [`/v1/spaces/${spaceId}/auth/pin`, { session_id: sessionId, pin: "4821" }],
     ["/v1/identities/me", null],
   ]);
 });
@@ -113,29 +113,29 @@ test("a PIN answer that names another session is refused and signs nobody in", a
     return authToken(ids.member, otherSessionId);
   });
   const admin = createArky({ apiUrl: baseUrl });
-  await admin.auth.verify({ space_id: tenantId, session_id: sessionId, code: "123456" });
-  await assert.rejects(admin.auth.enterPin({ space_id: tenantId, session_id: sessionId, pin: "4821" }), (error) => error.code === "answer_mismatch");
+  await admin.auth.verify({ space_id: spaceId, session_id: sessionId, code: "123456" });
+  await assert.rejects(admin.auth.enterPin({ space_id: spaceId, session_id: sessionId, pin: "4821" }), (error) => error.code === "answer_mismatch");
   assert.equal(admin.session, null);
 });
 
-test("opening one's own store sends the sign-in at the Network tenant, names the caller as owner and answers the store", async (context) => {
-  const tenant = { id: tenantId, key: "northwind", type: { type: "standard", network_tenant_id: ids.network, identity_id: ids.member, domains: [] } };
-  const calls = recordFetch(context, (call) => call.path.endsWith("/auth/verify") ? { type: "signed_in", token: authToken(ids.member, call.body.session_id) } : call.path === "/v1/identities/me" ? signedInUser(ids.member) : tenant);
+test("opening one's own store sends the sign-in at the Network space, names the caller as owner and answers the store", async (context) => {
+  const space = { id: spaceId, key: "northwind", type: { type: "standard", network_space_id: ids.network, identity_id: ids.member, domains: [] } };
+  const calls = recordFetch(context, (call) => call.path.endsWith("/auth/verify") ? { type: "signed_in", token: authToken(ids.member, call.body.session_id) } : call.path === "/v1/identities/me" ? signedInUser(ids.member) : space);
   const admin = createArky({ apiUrl: baseUrl });
   await admin.auth.verify({ space_id: ids.network, session_id: sessionId, code: "123456" });
   const params = {
-    id: tenantId,
-    type: { type: "standard", network_tenant_id: ids.network, owner: { type: "caller" } },
+    id: spaceId,
+    type: { type: "standard", network_space_id: ids.network, owner: { type: "caller" } },
     key: "northwind",
     market: { id: ids.market, key: "ba", currency: "bam", tax_mode: "inclusive", seller: marketSeller() },
     sales_channel: { id: ids.channel, key: "web" },
   };
-  assert.deepEqual(await admin.space.create(params), tenant);
+  assert.deepEqual(await admin.space.create(params), space);
   assert.deepEqual(calls.filter((call) => call.path !== "/v1/identities/me").map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/tenants/${ids.network}/auth/verify`, { session_id: sessionId, code: "123456" }],
-    ["POST", "/v1/tenants", params],
+    ["POST", `/v1/spaces/${ids.network}/auth/verify`, { session_id: sessionId, code: "123456" }],
+    ["POST", "/v1/spaces", params],
   ]);
-  assert.equal(calls.find((call) => call.path === "/v1/tenants").headers.get("authorization"), `Bearer ${accessToken}`);
+  assert.equal(calls.find((call) => call.path === "/v1/spaces").headers.get("authorization"), `Bearer ${accessToken}`);
   assert.equal(admin.session.id, sessionId);
   await assert.rejects(async () => admin.space.create({ ...params, id: "northwind" }), TypeError);
   assert.equal(calls.filter((call) => call.path !== "/v1/identities/me").length, 2);
@@ -146,7 +146,7 @@ test("a refused code request keeps the Server's code", async (context) => {
   for (const code of ["SIGN_IN.UNAVAILABLE", "SIGN_IN.CODE_RECENT", "SIGN_IN.NOT_ALLOWED", "IDENTITY_CHANNEL.LIMIT"]) {
     recordFetch(context, () => errorResponse(409, code, "Refused"));
     await assert.rejects(
-      createArky({ apiUrl: baseUrl }).auth.requestCode({ space_id: tenantId, session_id: sessionId, channel }),
+      createArky({ apiUrl: baseUrl }).auth.requestCode({ space_id: spaceId, session_id: sessionId, channel }),
       (error) => error.code === code && error.statusCode === 409,
     );
     context.mock.restoreAll();
@@ -157,14 +157,14 @@ test("a wrong code keeps the Server's refusal and signs nobody in", async (conte
   recordFetch(context, () => errorResponse(409, "SIGN_IN.CODE_INVALID", "The code is wrong"));
   const admin = createArky({ apiUrl: baseUrl });
   await assert.rejects(
-    admin.auth.verify({ space_id: tenantId, session_id: sessionId, code: "000000" }),
+    admin.auth.verify({ space_id: spaceId, session_id: sessionId, code: "000000" }),
     (error) => error.code === "SIGN_IN.CODE_INVALID" && error.statusCode === 409,
   );
   assert.equal(admin.session, null);
 });
 
 test("the signed-in session reads itself, takes its PIN, changes it and proves channels at the shared auth routes", async (context) => {
-  const scope = { type: "tenant", space_id: tenantId };
+  const scope = { type: "space", space_id: spaceId };
   const session = { ...serverSession(ids.member, sessionId, { type: "email", email: channel.email }), scope };
   const me = signedInUser(ids.member);
   const codeSent = { channel: { type: "email", email: "new@example.test" }, code_expires_at: 900 };
@@ -175,7 +175,7 @@ test("the signed-in session reads itself, takes its PIN, changes it and proves c
     return session;
   });
   const admin = createArky({ apiUrl: baseUrl });
-  await admin.auth.verify({ space_id: tenantId, session_id: sessionId, code: "123456" });
+  await admin.auth.verify({ space_id: spaceId, session_id: sessionId, code: "123456" });
   const auth = admin.auth;
   assert.deepEqual(await auth.getSession(), session);
   assert.deepEqual(await auth.enterSessionPin({ pin: "4821" }), session);

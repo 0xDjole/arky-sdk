@@ -11,16 +11,16 @@ import type {
   RevokePaymentMethodParams,
 } from "../types/payment";
 import { requireId } from "../utils/ids";
-import { tenantPath, tenantRecordPath } from "./paths";
+import { spacePath, spaceRecordPath } from "./paths";
 
 const collection = "payment-methods";
 
 export const createPaymentMethodApi = (apiConfig: ApiConfig) => {
-  const methodPath = (spaceId: string, id: string) => tenantRecordPath(spaceId, collection, id);
+  const methodPath = (spaceId: string, id: string) => spaceRecordPath(spaceId, collection, id);
 
   return {
     find(params: FindPaymentMethodsParams, options?: RequestOptions): Promise<PaginatedResponse<PaymentMethod>> {
-      return apiConfig.httpClient.get<PaginatedResponse<PaymentMethod>>(tenantPath(params.space_id, collection), {
+      return apiConfig.httpClient.get<PaginatedResponse<PaymentMethod>>(spacePath(params.space_id, collection), {
         ...options,
         params: {
           identity_id: params.identity_id,
@@ -40,7 +40,7 @@ export const createPaymentMethodApi = (apiConfig: ApiConfig) => {
     requestSetup(params: RequestPaymentMethodSetupParams, options?: RequestOptions): Promise<PaymentMethod> {
       requireId(params.id, "payment method");
       return apiConfig.httpClient.post<PaymentMethod>(
-        tenantPath(params.space_id, `${collection}/setup`),
+        spacePath(params.space_id, `${collection}/setup`),
         {
           id: params.id,
           party: params.party,

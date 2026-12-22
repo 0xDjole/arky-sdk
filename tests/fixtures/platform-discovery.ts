@@ -1,25 +1,25 @@
-import type { createArky, FeatureType, MonthFeatureType, DayFeatureType, FindTenantsParams, FindTestTenantsByLiveTenantsParams, PaginatedResponse, Space, TenantSearchStatus, TenantSearchType, AccessRule, PlanFeatures, PlanLimit, WebhookEventMetadata, WebhookEventScopeField } from "arky-sdk";
+import type { createArky, FeatureType, MonthFeatureType, DayFeatureType, FindSpacesParams, FindTestSpacesByLiveSpacesParams, PaginatedResponse, Space, SpaceSearchStatus, SpaceSearchType, AccessRule, PlanFeatures, PlanLimit, WebhookEventMetadata, WebhookEventScopeField } from "arky-sdk";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type Arky = ReturnType<typeof createArky>;
 
-export const tenants: FindTenantsParams = { query: "workspace", limit: 1, cursor: null, sort_field: "key", sort_direction: "desc" };
+export const spaces: FindSpacesParams = { query: "workspace", limit: 1, cursor: null, sort_field: "key", sort_direction: "desc" };
 
 export type PlatformDiscoveryContracts = [
-  Assert<Equal<NonNullable<FindTenantsParams["sort_field"]>, "key">>,
-  Assert<Equal<NonNullable<FindTenantsParams["query"]>, string>>,
-  Assert<Equal<NonNullable<FindTenantsParams["type"]>, TenantSearchType>>,
-  Assert<Equal<TenantSearchType, "isolated_network" | "shared_network" | "hybrid_network" | "standard" | "standard_test">>,
-  Assert<Equal<NonNullable<FindTenantsParams["status"]>, TenantSearchStatus>>,
-  Assert<Equal<TenantSearchStatus, "active" | "suspended" | "archived" | "deleting">>,
-  Assert<Equal<Parameters<Arky["space"]["testTenants"]["findByLiveTenants"]>[0], FindTestTenantsByLiveTenantsParams>>,
-  Assert<Equal<FindTestTenantsByLiveTenantsParams, { live_tenant_ids: string[]; limit?: number; cursor?: string | null }>>,
-  Assert<Equal<Awaited<ReturnType<Arky["space"]["testTenants"]["findByLiveTenants"]>>, PaginatedResponse<Space>>>,
+  Assert<Equal<NonNullable<FindSpacesParams["sort_field"]>, "key">>,
+  Assert<Equal<NonNullable<FindSpacesParams["query"]>, string>>,
+  Assert<Equal<NonNullable<FindSpacesParams["type"]>, SpaceSearchType>>,
+  Assert<Equal<SpaceSearchType, "isolated_network" | "shared_network" | "hybrid_network" | "standard" | "standard_test">>,
+  Assert<Equal<NonNullable<FindSpacesParams["status"]>, SpaceSearchStatus>>,
+  Assert<Equal<SpaceSearchStatus, "active" | "suspended" | "archived" | "deleting">>,
+  Assert<Equal<Parameters<Arky["space"]["testSpaces"]["findByLiveSpaces"]>[0], FindTestSpacesByLiveSpacesParams>>,
+  Assert<Equal<FindTestSpacesByLiveSpacesParams, { live_space_ids: string[]; limit?: number; cursor?: string | null }>>,
+  Assert<Equal<Awaited<ReturnType<Arky["space"]["testSpaces"]["findByLiveSpaces"]>>, PaginatedResponse<Space>>>,
   Assert<Missing<Arky["space"], "find">>,
-  Assert<Missing<Arky["space"]["networkTenant"], "query">>,
-  Assert<Equal<Extract<AccessRule, { type: "tenant_features" }>["features"], PlanFeatures>>,
+  Assert<Missing<Arky["space"]["networkSpace"], "query">>,
+  Assert<Equal<Extract<AccessRule, { type: "space_features" }>["features"], PlanFeatures>>,
   Assert<Equal<PlanFeatures, Record<FeatureType | MonthFeatureType | DayFeatureType, PlanLimit>>>,
   Assert<Equal<Awaited<ReturnType<Arky["platform"]["findWebhookEvents"]>>, WebhookEventMetadata[]>>,
   Assert<Equal<Awaited<ReturnType<Arky["platform"]["findCurrencies"]>>, string[]>>,

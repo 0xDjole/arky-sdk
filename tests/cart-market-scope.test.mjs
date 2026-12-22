@@ -15,7 +15,7 @@ import {
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
 
-const clientBase = `/v1/tenants/${ids.tenant}`;
+const clientBase = `/v1/spaces/${ids.space}`;
 const user = { type: "identity" };
 const germany = "1f0a4c7e-8b32-4d59-a6e1-3c9d7b5f2e80";
 const austria = "7d2e9b41-6c05-4a38-9f7e-5b1c8d3a6f92";
@@ -113,7 +113,7 @@ test("a reorder builds its cart in the passed market", async (context) => {
     return { cart: { type: "created", cart: cartRecord({ id: call.body.id, market_id: call.body.market_id }), recovery_token: "token" }, left_out: [] };
   });
   const client = createArky({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
-  await client.commerce.cart.reorder({ space_id: ids.tenant, sales_channel_id: ids.channel, id: ids.otherCart, order_id: ids.order, buyer: user, market_id: germany });
+  await client.commerce.cart.reorder({ space_id: ids.space, sales_channel_id: ids.channel, id: ids.otherCart, order_id: ids.order, buyer: user, market_id: germany });
   assert.deepEqual(calls.at(-1).query, { sales_channel_id: ids.channel, market_id: germany });
   assert.deepEqual(calls.at(-1).body, { id: ids.otherCart, order_id: ids.order, buyer: user, market_id: germany });
 });
@@ -141,20 +141,20 @@ test("a cart update names the market it moves to and carries the reference of ea
   const calls = recordFetch(context, () => cartRecord());
   const client = createArky({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
   await client.commerce.cart.update({
-    space_id: ids.tenant,
+    space_id: ids.space,
     id: ids.cart,
     expected_updated_at: 2,
     market_id: austria,
-    line_items: [{ type: "product", id: ids.line, variant_id: ids.variant, quantity: 1, price }],
+    lines: [{ type: "product", id: ids.line, variant_id: ids.variant, quantity: 1, price }],
   });
   assert.deepEqual(calls[0].body, {
     expected_updated_at: 2,
     market_id: austria,
-    line_items: [{ type: "product", id: ids.line, variant_id: ids.variant, quantity: 1, price }],
+    lines: [{ type: "product", id: ids.line, variant_id: ids.variant, quantity: 1, price }],
   });
 });
 
-test("the tenant makes its cart in the current market through the same read", async (context) => {
+test("the space makes its cart in the current market through the same read", async (context) => {
   const calls = marketServer(context);
   const arky = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "en", market: "de", sessionStorage: visitorStorage() });
   const scope = { buyer: user };
@@ -182,7 +182,7 @@ test("a_market_change_while_the_anonymous_session_opens_reuses_it", async (conte
     markStarted = resolve;
   });
   const calls = recordFetch(context, async (call) => {
-    if (call.path !== `/v1/tenants/${ids.tenant}/auth/anonymous`) throw new Error(`Unexpected request ${call.path}`);
+    if (call.path !== `/v1/spaces/${ids.space}/auth/anonymous`) throw new Error(`Unexpected request ${call.path}`);
     markStarted();
     await held;
     return visitorSession(ids.user, ids.session);
@@ -196,7 +196,7 @@ test("a_market_change_while_the_anonymous_session_opens_reuses_it", async (conte
   const [answered, reused] = await Promise.all([first, second]);
   assert.equal(reused.id, answered.id);
   assert.equal(api.getMarket(), "at");
-  assert.deepEqual(calls.map((call) => [call.path, call.headers.get("authorization")]), [[`/v1/tenants/${ids.tenant}/auth/anonymous`, null]]);
+  assert.deepEqual(calls.map((call) => [call.path, call.headers.get("authorization")]), [[`/v1/spaces/${ids.space}/auth/anonymous`, null]]);
 });
 
 test("a client cart names its place of sale only when the page names one, on create, reorder and update", async (context) => {
@@ -208,10 +208,10 @@ test("a client cart names its place of sale only when the page names one, on cre
     return cartRecord({ updated_at: 1_700_000_000_002, place_of_sale: call.body.place_of_sale ?? { type: "none" } });
   });
   const api = createArky({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
-  await api.commerce.cart.create({ space_id: ids.tenant, sales_channel_id: ids.channel, id: ids.cart, buyer: user, market_id: germany, place_of_sale: place });
-  await api.commerce.cart.create({ space_id: ids.tenant, sales_channel_id: ids.channel, id: ids.otherCart, buyer: user, market_id: germany });
-  await api.commerce.cart.reorder({ space_id: ids.tenant, sales_channel_id: ids.channel, id: ids.thirdCart, order_id: ids.order, buyer: user, market_id: germany, place_of_sale: { type: "none" } });
-  await api.commerce.cart.update({ space_id: ids.tenant, id: ids.cart, expected_updated_at: 1_700_000_000_001, place_of_sale: place });
+  await api.commerce.cart.create({ space_id: ids.space, sales_channel_id: ids.channel, id: ids.cart, buyer: user, market_id: germany, place_of_sale: place });
+  await api.commerce.cart.create({ space_id: ids.space, sales_channel_id: ids.channel, id: ids.otherCart, buyer: user, market_id: germany });
+  await api.commerce.cart.reorder({ space_id: ids.space, sales_channel_id: ids.channel, id: ids.thirdCart, order_id: ids.order, buyer: user, market_id: germany, place_of_sale: { type: "none" } });
+  await api.commerce.cart.update({ space_id: ids.space, id: ids.cart, expected_updated_at: 1_700_000_000_001, place_of_sale: place });
   const writes = calls.filter((call) => call.method !== "GET");
   assert.deepEqual(writes.map((call) => [call.method, call.path]), [
     ["POST", `${clientBase}/carts`],

@@ -1,7 +1,7 @@
 import type { EpochMilliseconds } from "./time";
 import type { CommerceParty, PlaceOfSale, When } from "./common";
 import type { RecordAssignment } from "./content";
-import type { SpaceType } from "./tenant";
+import type { SpaceType } from "./space";
 import type { AccessPlanRef, AccessOfferingOwnership, EntitlementDelivery } from "./accessOffering";
 import type { AccessCondition, AccessRule } from "./permission";
 import type {
@@ -38,7 +38,7 @@ export interface AccessDetail extends Access {
 
 export type AccessSource =
   | { type: "standard_grant" }
-  | { type: "tenant_grant" }
+  | { type: "space_grant" }
   | { type: "identity_access" };
 
 export interface AccessEntry {
@@ -49,12 +49,12 @@ export interface AccessEntry {
   rules: AccessRule[];
 }
 
-export interface TenantAccess {
+export interface SpaceAccess {
   owner: boolean;
   access_definitions: AccessEntry[];
 }
 
-export type TenantAccessLocations = { type: "all" } | { type: "at_locations"; location_ids: string[] };
+export type SpaceAccessLocations = { type: "all" } | { type: "at_locations"; location_ids: string[] };
 
 export type IdentityAccessStatus =
   | { type: "invited_identity"; identity_id: string }
@@ -81,7 +81,7 @@ export type DefaultGrantParty =
   | { type: "company" }
   | { type: "platform_self" };
 
-export type GrantSubject =
+export type AccessGrantSubject =
   | { type: "party"; party: CommerceParty }
   | { type: "company_catalog"; company_id: string; locations: CompanyGrantLocations };
 
@@ -89,7 +89,7 @@ export type CompanyIdentityScope = { type: "same_space" } | { type: "other_space
 export type RenewalLimit = { type: "unlimited" } | { type: "remaining"; count: number };
 
 interface DirectAssignment {
-  subject: GrantSubject;
+  subject: AccessGrantSubject;
   target: SubscriptionTarget;
   access_id: string;
   by_identity_id: string;
@@ -101,7 +101,7 @@ interface DirectAssignment {
 }
 
 interface PurchasedGrant {
-  subject: GrantSubject;
+  subject: AccessGrantSubject;
   target: SubscriptionTarget;
   offering_id: string;
   ownership: AccessOfferingOwnership;
@@ -117,7 +117,7 @@ export type CheckoutTool =
 
 export type AccessGrantType =
   | { type: "default"; parties: DefaultGrantParty[]; access_ids: string[] }
-  | { type: "tenant"; access_ids: string[]; status: AccessGrantStatus }
+  | { type: "space"; access_ids: string[]; status: AccessGrantStatus }
   | { type: "delegate"; access_ids: string[]; identity_id: string; status: AccessGrantStatus }
   | { type: "agent"; step_id: string; access_ids: string[]; checkout_tools: CheckoutTool[] }
   | { type: "company"; access_ids: string[]; company_id: string; identity_scope: CompanyIdentityScope; locations: CompanyGrantLocations; status: AccessGrantStatus }
@@ -168,7 +168,7 @@ export type IdentityAccessInvite =
 
 export type IdentityAccessEditableStatus = { type: "active" } | { type: "disabled" };
 
-export interface TenantIdentityAccess {
+export interface SpaceIdentityAccess {
   id: string;
   space_id: string;
   access_ids: string[];
@@ -177,10 +177,10 @@ export interface TenantIdentityAccess {
   updated_at: EpochMilliseconds;
 }
 
-export interface TenantIdentityAccessWithTenant extends TenantIdentityAccess {
-  tenant_key: string;
-  tenant_type: SpaceType;
-  access: TenantAccess;
+export interface SpaceIdentityAccessWithSpace extends SpaceIdentityAccess {
+  space_key: string;
+  space_type: SpaceType;
+  access: SpaceAccess;
 }
 
 export interface DefaultAccessGrant {
@@ -224,9 +224,9 @@ export interface ListedIdentity {
   records: RecordAssignment[];
 }
 
-export interface ListedTenantIdentityAccess {
+export interface ListedSpaceIdentityAccess {
   user: ListedIdentity | null;
-  identity_access: TenantIdentityAccess;
+  identity_access: SpaceIdentityAccess;
 }
 
 export interface IdentityProfile {
@@ -234,20 +234,20 @@ export interface IdentityProfile {
   records: RecordAssignment[];
 }
 
-export interface FindTenantIdentityDirectoryParams {
+export interface FindSpaceIdentityDirectoryParams {
   space_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface FindTenantIdentitySessionsParams {
+export interface FindSpaceIdentitySessionsParams {
   space_id: string;
   id: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface RevokeTenantIdentitySessionParams {
+export interface RevokeSpaceIdentitySessionParams {
   space_id: string;
   id: string;
   session_id: string;
@@ -302,7 +302,7 @@ export interface GetAccessGrantParams {
 
 export interface DirectIssuance {
   timezone?: string;
-  target_tenant_id?: string;
+  target_space_id?: string;
   choices?: SubscriptionProductChoice[];
   minimum_amount?: number;
 }
@@ -390,40 +390,40 @@ export interface FindParentAccessParams {
   cursor?: string | null;
 }
 
-export interface InviteTenantIdentityAccessParams {
+export interface InviteSpaceIdentityAccessParams {
   space_id: string;
   id: string;
   invite: IdentityAccessInvite;
   access_ids: string[];
 }
 
-export interface ResendTenantIdentityAccessInviteParams {
+export interface ResendSpaceIdentityAccessInviteParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface DeleteTenantIdentityAccessParams {
+export interface DeleteSpaceIdentityAccessParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface UpdateTenantIdentityAccessParams {
+export interface UpdateSpaceIdentityAccessParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   access_ids: string[];
 }
 
-export interface ChangeTenantIdentityAccessStatusParams {
+export interface ChangeSpaceIdentityAccessStatusParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   status: IdentityAccessEditableStatus;
 }
 
-export interface AcceptTenantInviteParams {
+export interface AcceptSpaceInviteParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
@@ -431,7 +431,7 @@ export interface AcceptTenantInviteParams {
 
 export type IdentityAccessSearchStatus = "active" | "disabled" | "invited";
 
-export interface GetOwnTenantIdentityAccessParams {
+export interface GetOwnSpaceIdentityAccessParams {
   space_id: string;
 }
 
@@ -448,7 +448,7 @@ export interface GetPlatformIdentityStatusParams {
   identity_id: string;
 }
 
-export type OwnMembership = TenantIdentityAccessWithTenant;
+export type OwnMembership = SpaceIdentityAccessWithSpace;
 
 export interface AccessFindParams {
   space_id: string;

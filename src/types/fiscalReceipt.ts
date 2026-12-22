@@ -2,10 +2,10 @@ import type { EpochMilliseconds } from "./time";
 import type { PostalAddress, ProviderEffectError, ProviderOperationClaim, TaxRate, UnitSpan } from "./common";
 
 export type FiscalTarget =
-  | { type: "product"; line_item_id: string; span: UnitSpan }
-  | { type: "booking"; line_item_id: string }
-  | { type: "subscription"; line_item_id: string }
-  | { type: "delivery"; delivery_group_id: string };
+  | { type: "product"; line_id: string; span: UnitSpan }
+  | { type: "booking"; line_id: string }
+  | { type: "subscription"; line_id: string }
+  | { type: "delivery"; delivery_id: string };
 
 export type FiscalAdvanceChain = { type: "goods" } | { type: "target"; target: FiscalTarget };
 
@@ -189,7 +189,7 @@ export interface FiscalReceiptDetail extends FiscalReceipt {
   deliverable: boolean;
 }
 
-export interface FindTenantFiscalReceiptsParams {
+export interface FindSpaceFiscalReceiptsParams {
   space_id: string;
   order_ids?: never;
   open?: boolean;
@@ -209,7 +209,7 @@ export interface FindFiscalReceiptsByOrdersParams {
   cursor?: string | null;
 }
 
-export type FindFiscalReceiptsParams = FindTenantFiscalReceiptsParams | FindFiscalReceiptsByOrdersParams;
+export type FindFiscalReceiptsParams = FindSpaceFiscalReceiptsParams | FindFiscalReceiptsByOrdersParams;
 
 export interface FiscalReceiptFindParams {
   space_id: string;

@@ -40,7 +40,7 @@ function freeAccessOffering(overrides = {}) {
   const { prices, ...rest } = overrides;
   return {
     id: ids.accessOffering,
-    space_id: ids.tenant,
+    space_id: ids.space,
     key: "newsletter",
     fields: [],
     ownership: "exclusive",
@@ -81,17 +81,17 @@ function accessPrice(overrides = {}, amount = 0) {
   };
 }
 
-const clientBase = `/v1/tenants/${ids.tenant}`;
+const clientBase = `/v1/spaces/${ids.space}`;
 const groupPath = `${clientBase}/access-offerings/catalog/${ids.accessOffering}`;
 
 function client(sessionStorage, createId = idSequence(factoryId(1), factoryId(2), ids.order)) {
   return initialize(storefrontIdentity, { ...idFactories, createId, createOrderToken: () => orderToken, apiUrl, locale: "en", market: "bih", sessionStorage });
 }
 
-function quotedJoin(line_item_id, plan_id = ids.plan) {
+function quotedJoin(line_id, plan_id = ids.plan) {
   return {
     type: "subscription",
-    line_item_id,
+    line_id,
     subscription: { plan_id, offering_id: ids.accessOffering, access_id: ids.access, billing: { type: "never" } },
   };
 }
@@ -103,13 +103,13 @@ function joinServer(context, { loseAccept = false, accessOffering = freeAccessOf
     if (call.path === groupPath) return accessOffering;
     if (call.path === `${clientBase}/carts`) {
       cart ??= cartRecord({ id: call.body.id });
-      return cart.line_items.length ? { type: "existing", cart } : { type: "created", cart, recovery_token: "token" };
+      return cart.lines.length ? { type: "existing", cart } : { type: "created", cart, recovery_token: "token" };
     }
     if (call.path.endsWith("/subscription-items")) {
-      cart = { ...cart, updated_at: cart.updated_at + 1, line_items: [{ type: "subscription", ...call.body.subscription, deliveries: [] }] };
+      cart = { ...cart, updated_at: cart.updated_at + 1, lines: [{ type: "subscription", ...call.body.subscription, deliveries: [] }] };
       return cart;
     }
-    if (call.path.endsWith("/quote")) return quoteRecord({ cart_id: cart.id, totals: { subtotal: 0, delivery: 0, discount: 0, tax: 0, total: 0 }, lines: [quotedJoin(cart.line_items[0].id, quotedPlan ?? cart.line_items[0].plan_id)] });
+    if (call.path.endsWith("/quote")) return quoteRecord({ cart_id: cart.id, totals: { subtotal: 0, delivery: 0, discount: 0, tax: 0, total: 0 }, lines: [quotedJoin(cart.lines[0].id, quotedPlan ?? cart.lines[0].plan_id)] });
     if (call.path === `${clientBase}/carts/accept`) {
       if (lose) {
         lose = false;
@@ -183,10 +183,10 @@ test("a sign-up kept for another market is dropped, so a retry there never repla
   await assert.rejects(api.commerce.subscription.joinFree({ offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), /Lost response/);
   context.mock.restoreAll();
   const marketCalls = recordFetch(context, (call) => {
-    if (call.path.startsWith(`${clientBase}/markets/by-key/`)) return { id: ids.otherTenant, key: "at", currency: "eur", tax_mode: "inclusive", payment_option_ids: [] };
-    if (call.path === groupPath) return freeAccessOffering({ prices: [accessPrice({ market_id: ids.otherTenant })] });
+    if (call.path.startsWith(`${clientBase}/markets/by-key/`)) return { id: ids.otherSpace, key: "at", currency: "eur", tax_mode: "inclusive", payment_option_ids: [] };
+    if (call.path === groupPath) return freeAccessOffering({ prices: [accessPrice({ market_id: ids.otherSpace })] });
     if (call.path === `${clientBase}/carts`) return { type: "created", cart: cartRecord({ id: call.body.id, market_id: call.body.market_id }), recovery_token: "token" };
-    if (call.path.endsWith("/subscription-items")) return cartRecord({ id: factoryId(3), market_id: ids.otherTenant, line_items: [{ type: "subscription", ...call.body.subscription, deliveries: [] }] });
+    if (call.path.endsWith("/subscription-items")) return cartRecord({ id: factoryId(3), market_id: ids.otherSpace, lines: [{ type: "subscription", ...call.body.subscription, deliveries: [] }] });
     if (call.path.endsWith("/quote")) return quoteRecord({ cart_id: factoryId(3), totals: { subtotal: 0, delivery: 0, discount: 0, tax: 0, total: 0 }, lines: [quotedJoin(factoryId(4))] });
     if (call.path === `${clientBase}/carts/accept`) return placedAcceptance({ order_id: call.body.order_id });
     if (call.path === `${clientBase}/orders/${ids.otherOrder}`) return placedOrder({ id: ids.otherOrder, source: { type: "client", cart_id: factoryId(3) } });
@@ -195,8 +195,8 @@ test("a sign-up kept for another market is dropped, so a retry there never repla
   api.setContext({ market: "at" });
   assert.deepEqual(await api.commerce.subscription.joinFree({ offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), { type: "joined", order_id: ids.otherOrder });
   const create = marketCalls.find((call) => call.path === `${clientBase}/carts`);
-  assert.deepEqual(create.query, { sales_channel_id: ids.channel, market_id: ids.otherTenant });
-  assert.deepEqual(create.body, { id: factoryId(3), buyer: { type: "identity" }, market_id: ids.otherTenant });
+  assert.deepEqual(create.query, { sales_channel_id: ids.channel, market_id: ids.otherSpace });
+  assert.deepEqual(create.body, { id: factoryId(3), buyer: { type: "identity" }, market_id: ids.otherSpace });
   assert.equal(calls.filter((call) => call.path === `${clientBase}/carts`).at(-1).body.market_id, ids.market);
 });
 
@@ -279,7 +279,7 @@ test("a free sign-up picks the access's zero-amount never price and refuses a pr
   }
 });
 
-const authBase = `/v1/tenants/${ids.tenant}/auth`;
+const authBase = `/v1/spaces/${ids.space}/auth`;
 const phone = { type: "phone", number: "+38761222333", language: "bs", since: 1_700_000_000_000, last_used_at: 1_700_000_000_000 };
 
 function signedInWith(signedIn, channels) {
@@ -331,7 +331,7 @@ test("newsletter.join verifies the code, checks the address and joins in the cal
     if (call.path === "/v1/identities/me") return signedInUser(ids.user, verifiedEmail);
     if (call.path === groupPath) return freeAccessOffering();
     if (call.path === `${clientBase}/carts`) return { type: "created", cart: cartRecord({ id: call.body.id }), recovery_token: "token" };
-    if (call.path.endsWith("/subscription-items")) return cartRecord({ id: factoryId(1), updated_at: 2, line_items: [{ type: "subscription", ...call.body.subscription, deliveries: [] }] });
+    if (call.path.endsWith("/subscription-items")) return cartRecord({ id: factoryId(1), updated_at: 2, lines: [{ type: "subscription", ...call.body.subscription, deliveries: [] }] });
     if (call.path.endsWith("/quote")) return quoteRecord({ cart_id: factoryId(1), totals: { subtotal: 0, delivery: 0, discount: 0, tax: 0, total: 0 }, lines: [quotedJoin(factoryId(2))] });
     if (call.path === `${clientBase}/carts/accept`) {
       joined = true;

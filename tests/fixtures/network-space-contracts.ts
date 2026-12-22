@@ -1,0 +1,242 @@
+import type {
+  ApiToken,
+  ApiTokenExpiry,
+  ApiTokenStandardSpaces,
+  ArkyClient,
+  ArkyStoreConfig,
+  CalendarDate,
+  CalendarMonth,
+  CarriedSignIn,
+  ClientTarget,
+  CreateApiTokenParams,
+  CreateArkyConfig,
+  CreateDefaultAccessGrantParams,
+  CreateNetworkSpaceOwner,
+  CreateNetworkSpaceParams,
+  CreateNetworkSpaceResend,
+  CreateSpaceOwner,
+  CreateSpaceParams,
+  CreateSpaceType,
+  DayFeatureType,
+  EpochMilliseconds,
+  FeatureType,
+  FindSpaceChildrenParams,
+  GetStandardSpaceParams,
+  GetStandardSpacesUsageParams,
+  Identity,
+  IdentityBooking,
+  MonthFeatureType,
+  NetworkSpaceDomain,
+  NetworkSpaceDomainStatus,
+  NetworkSpaceStatus,
+  MessageType,
+  ParentSession,
+  PlanFeatures,
+  PlanLimit,
+  ResumeSpaceParams,
+  SetDomainSubdomainsParams,
+  Space,
+  SpaceListing,
+  SpaceType,
+  StandardSubdomains,
+  StandardSpace,
+  StandardSpaceCounts,
+  StandardSpaceMonthUsage,
+  StandardSpaceStatus,
+  StandardSpaceUsage,
+  StandardSpaceUsageField,
+  StandardSpacesUsage,
+  SuspendSpaceParams,
+  SpaceDomain,
+  SpacePlan,
+  SpaceSearchStatus,
+  SpaceUsageAllowance,
+  SpaceUsageSummary,
+  TestSpaceStatus,
+  UsageByLogin,
+  When,
+  createArky,
+  initialize,
+} from "arky-sdk";
+
+type Assert<T extends true> = T;
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
+type Arky = ReturnType<typeof createArky>;
+
+export type NetworkSpaceContracts = [
+  Assert<Equal<Parameters<typeof createArky>, [config?: CreateArkyConfig]>>,
+  Assert<Equal<Parameters<typeof initialize>, [ClientTarget, ArkyStoreConfig]>>,
+  Assert<Equal<ClientTarget, { spaceId: string; salesChannelId: string }>>,
+  Assert<Equal<CreateArkyConfig["parentSession"], ParentSession | undefined>>,
+  Assert<Equal<ParentSession, { readonly carrier: ArkyClient["carrier"] }>>,
+  Assert<Equal<CarriedSignIn, { id: string; identity_id: string }>>,
+  Assert<Equal<Arky["carrier"]["signedIn"], CarriedSignIn | null>>,
+  Assert<Missing<CreateArkyConfig, "networkIdentity">>,
+  Assert<Equal<Space["type"], SpaceType>>,
+  Assert<Equal<keyof Space, "id" | "key" | "type" | "created_at" | "updated_at">>,
+  Assert<Missing<Space, "status" | "seller" | "invoicing" | "fulfillment">>,
+  Assert<
+    Equal<
+      SpaceType,
+      | { type: "isolated_network"; identity_id: string; status: NetworkSpaceStatus; domains: NetworkSpaceDomain[] }
+      | { type: "shared_network"; identity_id: string; status: NetworkSpaceStatus; domains: NetworkSpaceDomain[] }
+      | { type: "hybrid_network"; identity_id: string; status: NetworkSpaceStatus; domains: NetworkSpaceDomain[] }
+      | {
+          type: "standard";
+          network_space_id: string;
+          identity_id: string;
+          status: StandardSpaceStatus;
+          domains: SpaceDomain[];
+        }
+      | {
+          type: "standard_test";
+          network_space_id: string;
+          standard_space_id: string;
+          status: TestSpaceStatus;
+        }
+    >
+  >,
+  Assert<Equal<NetworkSpaceDomain, { domain: string; status: NetworkSpaceDomainStatus }>>,
+  Assert<
+    Equal<
+      NetworkSpaceDomainStatus,
+      { type: "pending"; txt_token: string } | { type: "active"; verified_at: EpochMilliseconds; subdomains: StandardSubdomains }
+    >
+  >,
+  Assert<Equal<StandardSubdomains, { type: "off" } | { type: "enabled"; reserved_keys: string[] }>>,
+  Assert<Missing<Space, "network_id" | "owner_identity_id" | "mode" | "domains">>,
+  Assert<Equal<NetworkSpaceStatus, { type: "active" } | { type: "deleting" }>>,
+  Assert<
+    Equal<
+      StandardSpaceStatus,
+      | { type: "active" }
+      | { type: "suspended"; reason: string; at: EpochMilliseconds }
+      | { type: "archived"; at: EpochMilliseconds }
+      | { type: "deleting" }
+    >
+  >,
+  Assert<Equal<TestSpaceStatus, { type: "active" } | { type: "deleting" }>>,
+  Assert<Equal<keyof SuspendSpaceParams, "space_id" | "expected_updated_at" | "reason">>,
+  Assert<Equal<keyof ResumeSpaceParams, "space_id" | "expected_updated_at">>,
+  Assert<Equal<Parameters<Arky["space"]["suspend"]>[0], SuspendSpaceParams>>,
+  Assert<Equal<Parameters<Arky["space"]["resume"]>[0], ResumeSpaceParams>>,
+  Assert<Equal<Awaited<ReturnType<Arky["space"]["suspend"]>>, Space>>,
+  Assert<Equal<Awaited<ReturnType<Arky["space"]["resume"]>>, Space>>,
+  Assert<Missing<Extract<SpaceType, { type: "standard" }>, "seller" | "invoicing" | "fulfillment" | "records">>,
+  Assert<Equal<CreateSpaceParams["type"], CreateSpaceType>>,
+  Assert<
+    Equal<
+      CreateSpaceType,
+      { type: "standard"; network_space_id: string; owner: CreateSpaceOwner; initial_plan?: import("arky-sdk").InitialPlan } | { type: "standard_test"; standard_space_id: string }
+    >
+  >,
+  Assert<Equal<CreateSpaceOwner, { type: "caller" } | { type: "email"; email: string; language: string } | { type: "phone"; number: string; language: string }>>,
+  Assert<Missing<CreateSpaceParams, "agreement" | "name" | "languages" | "timezone" | "location_id" | "location_address">>,
+  Assert<Missing<Arky["space"], "open" | "subscription" | "agreement" | "apiKey" | "networkAccess" | "networkCategory" | "replaceStandardAccesss" | "setStandardSpaceRecords" | "seller" | "invoicing" | "wipe">>,
+  Assert<Equal<keyof Arky["space"]["networkSpace"], "create" | "changeType" | "find">>,
+  Assert<Equal<Parameters<Arky["space"]["networkSpace"]["changeType"]>[0], import("arky-sdk").ChangeNetworkTypeParams>>,
+  Assert<Equal<Awaited<ReturnType<Arky["space"]["networkSpace"]["changeType"]>>, Space>>,
+  Assert<Equal<Parameters<Arky["space"]["networkSpace"]["create"]>[0], CreateNetworkSpaceParams>>,
+  Assert<Equal<Awaited<ReturnType<Arky["space"]["networkSpace"]["create"]>>, Space>>,
+  Assert<Equal<CreateNetworkSpaceParams["owner"], CreateNetworkSpaceOwner>>,
+  Assert<Equal<CreateNetworkSpaceOwner, { type: "email"; email: string; language: string } | { type: "phone"; number: string; language: string }>>,
+  Assert<Equal<CreateNetworkSpaceParams["resend"], CreateNetworkSpaceResend>>,
+  Assert<Equal<keyof CreateNetworkSpaceResend, "id" | "api_key" | "webhook_secret" | "sender_provider_id" | "from_address" | "from_name" | "sign_in_rule_id">>,
+  Assert<Parameters<Arky["defaultAccessGrant"]["create"]>[0] extends CreateDefaultAccessGrantParams ? true : false>,
+  Assert<Equal<Parameters<Arky["space"]["domains"]["setSubdomains"]>[0], SetDomainSubdomainsParams>>,
+  Assert<Equal<SetDomainSubdomainsParams["subdomains"], StandardSubdomains>>,
+  Assert<Equal<Exclude<keyof StandardSpace, keyof Space>, "owner_email" | "city" | "counts" | "usage" | "plan_grant">>,
+  Assert<Equal<StandardSpace["usage"], StandardSpaceUsage>>,
+  Assert<Equal<StandardSpace["plan_grant"], SpacePlan | null>>,
+  Assert<
+    Equal<
+      StandardSpaceUsage,
+      {
+        month: CalendarMonth;
+        agent_seconds: number;
+        ai_spend_nanodollars: number;
+        model_input_tokens: number;
+        model_cached_input_tokens: number;
+        model_output_tokens: number;
+        embedding_tokens: number;
+        transcriptions: number;
+        call_seconds: number;
+        sms: number;
+        viber_messages: number;
+        whatsapp_messages: number;
+        emails: number;
+      }
+    >
+  >,
+  Assert<Equal<StandardSpaceUsageField, Exclude<keyof StandardSpaceUsage, "month">>>,
+  Assert<Equal<StandardSpace["city"], string | null>>,
+  Assert<Equal<StandardSpaceCounts, { members: number; users: number }>>,
+  Assert<Equal<keyof Arky["space"]["standardSpaces"], "get" | "getUsage" | "find">>,
+  Assert<Equal<keyof GetStandardSpaceParams, "space_id" | "standard_space_id" | "month">>,
+  Assert<Equal<Awaited<ReturnType<Arky["space"]["standardSpaces"]["get"]>>, StandardSpace>>,
+  Assert<Equal<GetStandardSpacesUsageParams, { space_id: string; month: CalendarMonth; ids: string[] }>>,
+  Assert<Equal<Awaited<ReturnType<Arky["space"]["standardSpaces"]["getUsage"]>>, StandardSpacesUsage>>,
+  Assert<Equal<keyof StandardSpacesUsage, "network_space_id" | "month" | "spaces">>,
+  Assert<Equal<StandardSpacesUsage["spaces"], StandardSpaceMonthUsage[]>>,
+  Assert<
+    Equal<
+      StandardSpaceMonthUsage,
+      {
+        space_id: string;
+        sms_by_login: UsageByLogin;
+        viber_messages_by_login: UsageByLogin;
+        whatsapp_messages_by_login: UsageByLogin;
+        emails_by_login: UsageByLogin;
+        call_seconds_by_login: UsageByLogin;
+        agent_seconds_by_login: UsageByLogin;
+        ai_spend_nanodollars_by_login: UsageByLogin;
+        model_input_tokens_by_login: UsageByLogin;
+        model_cached_input_tokens_by_login: UsageByLogin;
+        model_output_tokens_by_login: UsageByLogin;
+        embedding_tokens_by_login: UsageByLogin;
+        transcriptions_by_login: UsageByLogin;
+        day: CalendarDate;
+        phone_messages_day: number;
+      }
+    >
+  >,
+  Assert<Equal<UsageByLogin, { own: number; parent: number }>>,
+  Assert<Equal<SpacePlan, { grant_id: string; access_id: string; end: When; features: PlanFeatures }>>,
+  Assert<Equal<Awaited<ReturnType<Arky["space"]["plan"]["get"]>>, SpacePlan | null>>,
+  Assert<Equal<Awaited<ReturnType<Arky["space"]["usage"]["get"]>>, SpaceUsageSummary>>,
+  Assert<Equal<SpaceUsageAllowance, { type: "limited"; limit: number } | { type: "unlimited" } | { type: "none" }>>,
+  Assert<Equal<PlanLimit, { type: "unlimited" } | { type: "max"; count: number }>>,
+  Assert<Equal<PlanFeatures, Record<FeatureType | MonthFeatureType | DayFeatureType, PlanLimit>>>,
+  Assert<Equal<Extract<FeatureType, "test_spaces">, "test_spaces">>,
+  Assert<Equal<Extract<FeatureType, "team_seats">, "team_seats">>,
+  Assert<Equal<Extract<FeatureType, "members">, never>>,
+  Assert<Equal<Extract<FeatureType, `${string}_month`>, never>>,
+  Assert<
+    Equal<
+      MonthFeatureType,
+      "agent_seconds_month" | "ai_spend_nanodollars_month" | "transcriptions_month" | "call_seconds_month" | "sms_month" | "viber_messages_month" | "whatsapp_messages_month" | "emails_month"
+    >
+  >,
+  Assert<Equal<DayFeatureType, "phone_messages_day">>,
+  Assert<Equal<Extract<FeatureType, "inboxes" | "desks">, "inboxes">>,
+  Assert<Equal<Extract<FeatureType, "space_locations" | "member_calendars">, "space_locations">>,
+  Assert<Equal<Extract<FeatureType, "templates" | "email_and_phone_rules">, "email_and_phone_rules">>,
+  Assert<Missing<Identity, "access" | "email" | "test_spaces" | "type" | "blocks">>,
+  Assert<Equal<Identity["space_id"], string>>,
+  Assert<Equal<ApiToken["space_id"], string>>,
+  Assert<Equal<ApiToken["standard_spaces"], ApiTokenStandardSpaces>>,
+  Assert<Equal<ApiTokenStandardSpaces, { type: "none" } | { type: "all" } | { type: "ids"; space_ids: string[] }>>,
+  Assert<Equal<ApiToken["expiry"], ApiTokenExpiry>>,
+  Assert<Missing<ApiToken, "permissions">>,
+  Assert<Missing<CreateApiTokenParams, "permissions">>,
+  Assert<Missing<Arky, "delegates" | "network">>,
+  Assert<Missing<Arky["platform"], "administrator" | "networkProviderEvent" | "networkSmsPost" | "stripeBillingEvent" | "spacePlanCharge" | "resendEvent">>,
+  Assert<Equal<Extract<MessageType, { type: `network_${string}` }>, never>>,
+  Assert<Equal<Parameters<Arky["space"]["children"]>[0], FindSpaceChildrenParams>>,
+  Assert<Equal<FindSpaceChildrenParams, { space_id: string; ids: string[] }>>,
+  Assert<Equal<Awaited<ReturnType<Arky["space"]["children"]>>, SpaceListing[]>>,
+  Assert<Equal<SpaceListing["network_space_id"], string | null>>,
+  Assert<Missing<SpaceListing, "network_id">>,
+  Assert<Equal<keyof IdentityBooking, "space_id" | "space_status" | "order_id" | "order_line_id" | "interval" | "status">>,
+];

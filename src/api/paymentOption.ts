@@ -12,14 +12,14 @@ import type {
 } from "../types/payment";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { segment, tenantPath, tenantRecordPath } from "./paths";
+import { segment, spacePath, spaceRecordPath } from "./paths";
 
 const collection = "payment-options";
 
 export const createPaymentOptionApi = (apiConfig: ApiConfig) => {
   const createCard = (route: string, params: CreateCardPaymentOptionParams, options?: RequestOptions) => {
     requireId(params.id, "payment option");
-    return apiConfig.httpClient.post<PaymentOption>(tenantPath(params.space_id, `${collection}/${route}`), {
+    return apiConfig.httpClient.post<PaymentOption>(spacePath(params.space_id, `${collection}/${route}`), {
       provider_id: params.provider_id,
       id: params.id,
       key: params.key,
@@ -34,26 +34,26 @@ export const createPaymentOptionApi = (apiConfig: ApiConfig) => {
       checkFlatQuery(params);
       const { space_id, ...body } = params;
       return apiConfig.httpClient.post<PaginatedResponse<PaymentOption>>(
-        tenantPath(space_id, `${collection}/query`),
+        spacePath(space_id, `${collection}/query`),
         body,
         options,
       );
     },
 
     get(params: GetPaymentOptionParams, options?: RequestOptions): Promise<PaymentOption> {
-      return apiConfig.httpClient.get<PaymentOption>(tenantRecordPath(params.space_id, collection, params.id), options);
+      return apiConfig.httpClient.get<PaymentOption>(spaceRecordPath(params.space_id, collection, params.id), options);
     },
 
     getByKey(params: GetPaymentOptionByKeyParams, options?: RequestOptions): Promise<PaymentOption> {
       return apiConfig.httpClient.get<PaymentOption>(
-        tenantPath(params.space_id, `${collection}/key/${segment(params.key)}`),
+        spacePath(params.space_id, `${collection}/key/${segment(params.key)}`),
         options,
       );
     },
 
     create(params: CreatePaymentOptionParams, options?: RequestOptions): Promise<PaymentOption> {
       requireId(params.id, "payment option");
-      return apiConfig.httpClient.post<PaymentOption>(tenantPath(params.space_id, collection), {
+      return apiConfig.httpClient.post<PaymentOption>(spacePath(params.space_id, collection), {
         id: params.id,
         key: params.key,
         fields: params.fields,
@@ -70,16 +70,16 @@ export const createPaymentOptionApi = (apiConfig: ApiConfig) => {
       return createCard("monri", params, options);
     },
 
-    createArkyStripe(params: CreateCardPaymentOptionParams, options?: RequestOptions): Promise<PaymentOption> {
-      return createCard("arky-stripe", params, options);
+    createSimulatedStripe(params: CreateCardPaymentOptionParams, options?: RequestOptions): Promise<PaymentOption> {
+      return createCard("simulated-stripe", params, options);
     },
 
-    createArkyMonri(params: CreateCardPaymentOptionParams, options?: RequestOptions): Promise<PaymentOption> {
-      return createCard("arky-monri", params, options);
+    createSimulatedMonri(params: CreateCardPaymentOptionParams, options?: RequestOptions): Promise<PaymentOption> {
+      return createCard("simulated-monri", params, options);
     },
 
     update(params: UpdatePaymentOptionParams, options?: RequestOptions): Promise<PaymentOption> {
-      return apiConfig.httpClient.put<PaymentOption>(tenantRecordPath(params.space_id, collection, params.id), {
+      return apiConfig.httpClient.put<PaymentOption>(spaceRecordPath(params.space_id, collection, params.id), {
         expected_updated_at: params.expected_updated_at,
         fields: params.fields,
         status: params.status,

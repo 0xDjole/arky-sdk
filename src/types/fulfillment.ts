@@ -3,7 +3,7 @@ import type { Field } from "./field";
 import type { CommerceParty, EmailContact, Money, PlaceOfSale, PostalAddress, SortDirection, UnitSpan } from "./common";
 import type { FiscalJurisdiction } from "./market";
 import type { InventoryRequirement } from "./product";
-import type { OrderDeliveryTiming } from "./order";
+import type { DeliveryTiming } from "./order";
 import type { GrantUnit, MinimumScope } from "./accessOffering";
 
 export interface FulfillmentUnitSpan {
@@ -12,7 +12,7 @@ export interface FulfillmentUnitSpan {
 }
 
 export type FulfillmentJobLineSource =
-  | { type: "order_product"; order_product_line_item_id: string; order_unit_spans: UnitSpan[] }
+  | { type: "order_product"; order_line_id: string; order_unit_spans: UnitSpan[] }
   | { type: "rental_issue"; rental_id: string; terms_id: string; quantity: number };
 
 export interface FulfillmentJobLine {
@@ -35,8 +35,8 @@ export type FulfillmentJobType =
   | {
       type: "order_delivery";
       order_id: string;
-      order_delivery_group_id: string;
-      timing: OrderDeliveryTiming;
+      order_delivery_id: string;
+      timing: DeliveryTiming;
       lines: FulfillmentJobLine[];
     }
   | { type: "rental_replacement"; replacement: RentalIssueReplacement; line: FulfillmentJobLine };
@@ -58,7 +58,7 @@ export type FulfillmentHoldReason =
   | { type: "awaiting_payment" }
   | { type: "awaiting_location_choice" }
   | { type: "out_of_stock" }
-  | { type: "tenant"; note: string }
+  | { type: "space"; note: string }
   | { type: "handed_back"; note: string };
 
 export interface FulfillmentHold {
@@ -333,10 +333,10 @@ export type UserFulfillmentJobStatus =
 
 export interface UserOrderFulfillment {
   fulfillment_job_id: string;
-  order_delivery_group_id: string;
+  order_delivery_id: string;
   method: UserFulfillmentMethod;
   status: UserFulfillmentJobStatus;
-  timing: OrderDeliveryTiming;
+  timing: DeliveryTiming;
   shipments: UserOrderShipment[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;

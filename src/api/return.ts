@@ -1,7 +1,7 @@
 import type { ApiConfig } from "../services/clientTypes";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
-import type { OrderReduction } from "../types/orderReduction";
+import type { OrderCredit } from "../types/orderCredit";
 import type {
   ActOnReturnParams,
   CancelReturnParams,
@@ -21,7 +21,7 @@ import type {
 } from "../types/return";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { segment, tenantPath, tenantRecordPath } from "./paths";
+import { segment, spacePath, spaceRecordPath } from "./paths";
 
 export interface FindAdminRentalReturnOptionsParams {
   space_id: string;
@@ -31,12 +31,12 @@ export interface FindAdminRentalReturnOptionsParams {
 }
 
 export const createReturnApi = (apiConfig: ApiConfig) => {
-  const returnPath = (tenantId: string, id: string) => tenantRecordPath(tenantId, "returns", id);
+  const returnPath = (spaceId: string, id: string) => spaceRecordPath(spaceId, "returns", id);
   return {
     find(params: ReturnFindParams, options?: RequestOptions): Promise<PaginatedResponse<Return>> {
       checkFlatQuery(params);
       const { space_id, ...body } = params;
-      return apiConfig.httpClient.post<PaginatedResponse<Return>>(tenantPath(space_id, "returns/query"), body, options);
+      return apiConfig.httpClient.post<PaginatedResponse<Return>>(spacePath(space_id, "returns/query"), body, options);
     },
 
     get(params: GetReturnParams, options?: RequestOptions): Promise<ReturnDetail> {
@@ -46,7 +46,7 @@ export const createReturnApi = (apiConfig: ApiConfig) => {
     async create(params: CreateReturnParams, options?: RequestOptions): Promise<Return> {
       requireId(params.id, "return");
       const { space_id, ...body } = params;
-      return apiConfig.httpClient.post<Return>(tenantPath(space_id, "returns"), body, options);
+      return apiConfig.httpClient.post<Return>(spacePath(space_id, "returns"), body, options);
     },
 
     cancel(params: CancelReturnParams, options?: RequestOptions): Promise<Return> {
@@ -81,7 +81,7 @@ export const createReturnApi = (apiConfig: ApiConfig) => {
 
     getOrderOptions(params: GetOrderReturnOptionsParams, options?: RequestOptions): Promise<OrderReturnOptions> {
       return apiConfig.httpClient.get<OrderReturnOptions>(
-        `${tenantRecordPath(params.space_id, "orders", params.order_id)}/return-options`,
+        `${spaceRecordPath(params.space_id, "orders", params.order_id)}/return-options`,
         options,
       );
     },
@@ -92,7 +92,7 @@ export const createReturnApi = (apiConfig: ApiConfig) => {
     ): Promise<PaginatedResponse<RentalReturnUnitOption>> {
       const { space_id, rental_id, ...query } = params;
       return apiConfig.httpClient.get<PaginatedResponse<RentalReturnUnitOption>>(
-        `${tenantRecordPath(space_id, "rentals", rental_id)}/return-options`,
+        `${spaceRecordPath(space_id, "rentals", rental_id)}/return-options`,
         { ...options, params: query },
       );
     },
@@ -110,10 +110,10 @@ export const createReturnApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    reduction(params: ReduceReturnParams, options?: RequestOptions): Promise<OrderReduction> {
+    credit(params: ReduceReturnParams, options?: RequestOptions): Promise<OrderCredit> {
       requireId(params.id, "credit");
-      return apiConfig.httpClient.post<OrderReduction>(
-        `${returnPath(params.space_id, params.return_id)}/reduction`,
+      return apiConfig.httpClient.post<OrderCredit>(
+        `${returnPath(params.space_id, params.return_id)}/credit`,
         { id: params.id, expected_updated_at: params.expected_updated_at, ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}) },
         options,
       );

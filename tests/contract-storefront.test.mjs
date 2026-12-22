@@ -19,7 +19,7 @@ import {
   visitorToken,
 } from "./helpers/arky-fixtures.mjs";
 
-const tenantBase = `/v1/tenants/${ids.tenant}`;
+const spaceBase = `/v1/spaces/${ids.space}`;
 
 const productLine = {
   type: "product",
@@ -35,7 +35,7 @@ const scope = { buyer: { type: "identity" } };
 function checkoutCart() {
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "ita", locale: "it", sessionStorage: visitorStorage() });
   const cart = store.commerce.cart(scope);
-  cart.cart.set(cartRecord({ line_items: [productLine] }));
+  cart.cart.set(cartRecord({ lines: [productLine] }));
   cart.quote_result.set(quoteRecord());
   return cart;
 }
@@ -44,7 +44,7 @@ function cardPayment() {
   return { type: "payment_option", payment_option_id: ids.paymentOption, return_url: "https://shop.example.test/checkout/complete", save_payment_method: { type: "dont_save" } };
 }
 
-test("initialize exposes the unified store facade without tenant switching or removed discovery methods", () => {
+test("initialize exposes the unified store facade without space switching or removed discovery methods", () => {
   const rootStore = initialize(storefrontIdentity, { ...idFactories, locale: "it" });
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, locale: "it", market: "ita" });
   for (const facade of [rootStore, store]) {
@@ -111,7 +111,7 @@ test("initialize exposes the unified store facade without tenant switching or re
       assert.equal(typeof facade.delegates[call], "function", call);
     }
     assert.equal(typeof facade.setActAs, "function");
-    for (const removed of ["identify", "useTenantKey", "guardian", "updateChannel", "addContact", "verifyContact", "removeLogin"]) assert.equal(removed in facade.auth, false, removed);
+    for (const removed of ["identify", "useSpaceKey", "guardian", "updateChannel", "addContact", "verifyContact", "removeLogin"]) assert.equal(removed in facade.auth, false, removed);
     assert.equal(typeof facade.setContext, "function");
     assert.equal(typeof facade.commerce.checkoutFlow, "function");
     assert.equal(typeof facade.commerce.bookingCalendar, "function");
@@ -119,9 +119,9 @@ test("initialize exposes the unified store facade without tenant switching or re
     assert.equal(typeof facade.newsletter.join, "function");
     assert.equal(typeof facade.newsletter.requestCode, "function");
     for (const removed of [
-      "getTenantId", "forTenant", "marketForLocale", "audiences", "packages", "package_members", "cms", "crm",
+      "getSpaceId", "forSpace", "marketForLocale", "audiences", "packages", "package_members", "cms", "crm",
       "subscription_plans", "subscription_offerings", "setSalesChannel", "getSalesChannel", "sales_channel_key", "withContext",
-      "setMarket", "setLocale", "utils", "ensureSession", "tenant",
+      "setMarket", "setLocale", "utils", "ensureSession", "space",
     ]) {
       assert.equal(removed in facade, false, removed);
     }
@@ -161,8 +161,8 @@ test("store.commerce.catalog.find forwards straight to /catalog-items/query with
   const result = await store.commerce.catalog.find({ index: "storefront-eu", types: ["product"], cursor: "stale-token", limit: 12 });
   assert.deepEqual(result, page);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
-    ["POST", `${tenantBase}/catalog-items/query`, { index: "storefront-eu", types: ["product"], cursor: "stale-token", limit: 12 }],
-    ["POST", `${tenantBase}/catalog-items/query`, { index: "storefront-eu", types: ["product"], cursor: null, limit: 12 }],
+    ["POST", `${spaceBase}/catalog-items/query`, { index: "storefront-eu", types: ["product"], cursor: "stale-token", limit: 12 }],
+    ["POST", `${spaceBase}/catalog-items/query`, { index: "storefront-eu", types: ["product"], cursor: null, limit: 12 }],
   ]);
   for (const call of calls) {
     assert.equal("sales_channel_id" in call.body, false);
@@ -179,7 +179,7 @@ test("market and locale stay independent, a market change clears the cart view, 
   assert.equal(store.getLocale(), "en");
   assert.equal(store.getMarket(), "ita");
   const cart = store.commerce.cart(scope);
-  cart.cart.set(cartRecord({ line_items: [productLine] }));
+  cart.cart.set(cartRecord({ lines: [productLine] }));
   store.setContext({ market: "ita", locale: "bs" });
   assert.equal(store.getLocale(), "bs");
   assert.equal(cart.cart.get().id, ids.cart);
@@ -189,8 +189,8 @@ test("market and locale stay independent, a market change clears the cart view, 
   for (const removed of ["setSalesChannel", "getSalesChannel"]) assert.equal(removed in store, false, removed);
 });
 
-test("checkout from the space sends the reviewed cart through unified /v1/tenants/{space_id} routes with visitor authorization and no routing headers", async (context) => {
-  const calls = recordFetch(context, (call) => call.path === `${tenantBase}/carts/accept` ? placedAcceptance() : placedOrder());
+test("checkout from the space sends the reviewed cart through unified /v1/spaces/{space_id} routes with visitor authorization and no routing headers", async (context) => {
+  const calls = recordFetch(context, (call) => call.path === `${spaceBase}/carts/accept` ? placedAcceptance() : placedOrder());
   const cart = checkoutCart();
   await assert.rejects(cart.checkout({ order_id: "order-1", order_token: "arky_ot_" + "A".repeat(43), contact_email: null, payment: cardPayment() }), /needs the app's order id/);
   await assert.rejects(cart.checkout({ order_id: ids.order, contact_email: null, payment: cardPayment() }), /both its order_id and order_token/);
@@ -201,7 +201,7 @@ test("checkout from the space sends the reviewed cart through unified /v1/tenant
   const answer = await cart.checkout({ order_id: ids.order, order_token: "arky_ot_" + "A".repeat(43), contact_email: contact, payment: cardPayment() });
   assert.deepEqual(answer, placedAcceptance());
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [
-    ["POST", `${tenantBase}/carts/accept`],
+    ["POST", `${spaceBase}/carts/accept`],
   ]);
   assert.deepEqual(calls[0].body, {
     order_id: ids.order,
@@ -214,7 +214,7 @@ test("checkout from the space sends the reviewed cart through unified /v1/tenant
   });
   for (const call of calls) {
     assert.equal(call.headers.get("authorization"), `Bearer ${visitorToken}`);
-    assert.equal(call.headers.get("x-arky-tenant-id"), null);
+    assert.equal(call.headers.get("x-arky-space-id"), null);
     assert.equal(call.headers.get("x-arky-sales-channel-id"), null);
     assert.equal(call.headers.get("x-arky-locale"), null);
     assert.equal(call.headers.get("x-arky-market"), null);
@@ -227,13 +227,13 @@ test("checkout from the space sends the reviewed cart through unified /v1/tenant
 });
 
 test("checkout from the space sends the contact names only when the page gives them", async (context) => {
-  const calls = recordFetch(context, (call) => call.path === `${tenantBase}/carts/accept` ? placedAcceptance({ order_id: call.body.order_id }) : placedOrder({ id: call.path.split("/").at(-1) }));
+  const calls = recordFetch(context, (call) => call.path === `${spaceBase}/carts/accept` ? placedAcceptance({ order_id: call.body.order_id }) : placedOrder({ id: call.path.split("/").at(-1) }));
   const contact = { email: "buyer@example.test", language: "it" };
   const named = checkoutCart();
   await named.checkout({ order_id: ids.order, order_token: "arky_ot_" + "A".repeat(43), contact_email: contact, contact_name: { type: "name", first_name: "Ana", last_name: "Horvat" }, payment: cardPayment() });
   const unnamed = checkoutCart();
   await unnamed.checkout({ order_id: ids.otherOrder, order_token: "arky_ot_" + "C".repeat(42) + "A", contact_email: contact, payment: cardPayment() });
-  const accepts = calls.filter((call) => call.path === `${tenantBase}/carts/accept`);
+  const accepts = calls.filter((call) => call.path === `${spaceBase}/carts/accept`);
   assert.equal(accepts.length, 2);
   assert.deepEqual(accepts[0].body.contact_name, { type: "name", first_name: "Ana", last_name: "Horvat" });
   assert.equal("contact_name" in accepts[1].body, false);
@@ -241,7 +241,7 @@ test("checkout from the space sends the contact names only when the page gives t
 });
 
 test("a free checkout needs no payment option and still clears the stale cart state", async (context) => {
-  recordFetch(context, (call) => call.path === `${tenantBase}/carts/accept` ? placedAcceptance({ number: "1000" }) : placedOrder({ number: "1000" }));
+  recordFetch(context, (call) => call.path === `${spaceBase}/carts/accept` ? placedAcceptance({ number: "1000" }) : placedOrder({ number: "1000" }));
   const cart = checkoutCart();
   cart.quote_result.set(quoteRecord({ totals: { subtotal: 0, delivery: 0, discount: 0, tax: 0, total: 0 } }));
   const answer = await cart.checkout({ order_id: ids.order, order_token: "arky_ot_" + "A".repeat(43), contact_email: null, payment: { type: "free" } });
@@ -269,7 +269,7 @@ test("checkout refuses before posting without a reviewed, ready quote for this c
 test("outside a browser a lost checkout keeps no recovery state, and the retry sends the same app-picked order id", async (context) => {
   let accepts = 0;
   const calls = recordFetch(context, (call) => {
-    if (call.path !== `${tenantBase}/carts/accept`) return placedOrder();
+    if (call.path !== `${spaceBase}/carts/accept`) return placedOrder();
     accepts += 1;
     if (accepts === 1) throw new TypeError("response connection was lost");
     return placedAcceptance();
@@ -280,8 +280,8 @@ test("outside a browser a lost checkout keeps no recovery state, and the retry s
   assert.equal(await cart.pendingCheckout(), null);
   assert.deepEqual(await cart.checkout(input), placedAcceptance());
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body?.order_id ?? null]), [
-    ["POST", `${tenantBase}/carts/accept`, ids.order],
-    ["POST", `${tenantBase}/carts/accept`, ids.order],
+    ["POST", `${spaceBase}/carts/accept`, ids.order],
+    ["POST", `${spaceBase}/carts/accept`, ids.order],
   ]);
 });
 
@@ -296,7 +296,7 @@ test("a refused checkout is propagated once and leaves the cart in place", async
 
 test("a card checkout hands back the embedded Stripe action without navigating", async (context) => {
   const action = { type: "stripe_embedded_checkout", publishable_key: "pk_test_order", client_secret: "cs_order_secret_exact", expires_at: 1_800_000_000_000, runs_on: { type: "provider" } };
-  recordFetch(context, (call) => call.path === `${tenantBase}/carts/accept` ? placedAcceptance({ payment_id: ids.payment, payment_action: action }) : placedOrder());
+  recordFetch(context, (call) => call.path === `${spaceBase}/carts/accept` ? placedAcceptance({ payment_id: ids.payment, payment_action: action }) : placedOrder());
   const cart = checkoutCart();
   const answer = await cart.checkout({ order_id: ids.order, order_token: "arky_ot_" + "A".repeat(43), contact_email: null, payment: cardPayment() });
   assert.deepEqual(answer.payment_action, action);
@@ -311,9 +311,9 @@ test("payment resume asks the placed order for its payment action, and payments 
   await store.commerce.order.getPayment({ order_id: ids.order, payment_id: ids.payment });
   assert.deepEqual(await store.commerce.order.findPayments({ order_id: ids.order }), []);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
-    ["POST", `${tenantBase}/orders/${ids.order}/payment-action`, null],
-    ["GET", `${tenantBase}/orders/${ids.order}/payments/${ids.payment}`, null],
-    ["GET", `${tenantBase}/orders/${ids.order}/payments`, null],
+    ["POST", `${spaceBase}/orders/${ids.order}/payment-action`, null],
+    ["GET", `${spaceBase}/orders/${ids.order}/payments/${ids.payment}`, null],
+    ["GET", `${spaceBase}/orders/${ids.order}/payments`, null],
   ]);
   assert.ok(calls.every((call) => call.headers.get("authorization") === `Bearer ${visitorToken}`));
   assert.equal("checkout" in createArky({ ...fixedIdFactories, apiUrl }).commerce, false);
@@ -325,10 +325,10 @@ test("payment resume carries the client's own return page, and a saved-card conf
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
   const arky = createArky({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   assert.deepEqual(await store.commerce.order.resumePayment({ order_id: ids.order, return_url: "https://shop.example.test/orders/paid" }), action);
-  assert.deepEqual(await arky.commerce.order.resumePayment({ space_id: ids.tenant, order_id: ids.order, return_url: "https://admin.example.test/back" }), action);
+  assert.deepEqual(await arky.commerce.order.resumePayment({ space_id: ids.space, order_id: ids.order, return_url: "https://admin.example.test/back" }), action);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
-    ["POST", `${tenantBase}/orders/${ids.order}/payment-action`, { return_url: "https://shop.example.test/orders/paid" }],
-    ["POST", `${tenantBase}/orders/${ids.order}/payment-action`, { return_url: "https://admin.example.test/back" }],
+    ["POST", `${spaceBase}/orders/${ids.order}/payment-action`, { return_url: "https://shop.example.test/orders/paid" }],
+    ["POST", `${spaceBase}/orders/${ids.order}/payment-action`, { return_url: "https://admin.example.test/back" }],
   ]);
 });
 
@@ -343,7 +343,7 @@ test("a client assigns several experiments in one call and reads each result by 
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
   assert.deepEqual(await store.experiments.useMany({ keys: ["hero", "pricing"] }), answer);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.body]), [
-    ["POST", `${tenantBase}/experiments/use`, {}, { keys: ["hero", "pricing"] }],
+    ["POST", `${spaceBase}/experiments/use`, {}, { keys: ["hero", "pricing"] }],
   ]);
   assert.equal(calls[0].headers.get("authorization"), `Bearer ${visitorToken}`);
 });
@@ -355,8 +355,8 @@ test("reporting the same display retries its chosen identity, variant and origin
   await store.experiments.recordExposure(shown);
   await store.experiments.recordExposure(shown);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
-    ["POST", `${tenantBase}/experiments/exposures`, shown],
-    ["POST", `${tenantBase}/experiments/exposures`, shown],
+    ["POST", `${spaceBase}/experiments/exposures`, shown],
+    ["POST", `${spaceBase}/experiments/exposures`, shown],
   ]);
 });
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createArky } from '../dist/index.js';
 
-const TENANT_ID = '9c2e5b74-1f38-4a6d-8b05-3e7f0a9d6c12';
+const SPACE_ID = '9c2e5b74-1f38-4a6d-8b05-3e7f0a9d6c12';
 const RECORD_ID = '2b6d8f10-4c3e-4a57-9d21-7e5f3a1c8b64';
 const FIRST_ID = '5a7c9e1b-3d2f-4b68-8a0c-6e4d2f8b1a37';
 const SECOND_ID = '8e0a2c4f-6b1d-4e93-b7f5-1d3c5e7a9b20';
@@ -20,12 +20,12 @@ test('Identity query retains combined predicates, native ordering and empty-page
     filters: [{ type: 'text', key: 'size', values: ['large'] }, { type: 'absent', key: 'allergies' }],
     delegate_identity_id: SECOND_ID,
     record_ids: [RECORD_ID] };
-  const first = await client.identities.find({ space_id: TENANT_ID, index: 'identities', ...filters });
+  const first = await client.identities.find({ space_id: SPACE_ID, index: 'identities', ...filters });
   assert.deepEqual(first, { items: [], cursor: 'user:+/=' });
-  assert.deepEqual(await client.identities.find({ space_id: TENANT_ID, index: 'identities', ...filters, cursor: first.cursor }), { items: [], cursor: null });
+  assert.deepEqual(await client.identities.find({ space_id: SPACE_ID, index: 'identities', ...filters, cursor: first.cursor }), { items: [], cursor: null });
   assert.equal(calls[1].body.cursor, first.cursor);
   for (const call of calls) {
-    assert.equal(call.url.pathname, `/v1/tenants/${TENANT_ID}/identities/query`);
+    assert.equal(call.url.pathname, `/v1/spaces/${SPACE_ID}/identities/query`);
     assert.equal(call.method, 'POST');
     assert.equal(call.body.index, 'identities');
     for (const [key, value] of Object.entries(filters)) {
@@ -47,8 +47,8 @@ test('Identity query sends field filters and delegate id inside params', async c
     { type: 'date', key: `record.${RECORD_ID}.birth_date`, operation: 'equals', value: '1990-05-01' },
     { type: 'absent', key: `record.${RECORD_ID}.allergies` },
   ];
-  assert.deepEqual(await client.identities.find({ space_id: TENANT_ID, index: 'identities', filters, delegate_identity_id: FIRST_ID, record_ids: [RECORD_ID] }), { items: [], cursor: null });
-  assert.equal(request.pathname, `/v1/tenants/${TENANT_ID}/identities/query`);
+  assert.deepEqual(await client.identities.find({ space_id: SPACE_ID, index: 'identities', filters, delegate_identity_id: FIRST_ID, record_ids: [RECORD_ID] }), { items: [], cursor: null });
+  assert.equal(request.pathname, `/v1/spaces/${SPACE_ID}/identities/query`);
   assert.deepEqual(body, { index: 'identities', filters, delegate_identity_id: FIRST_ID, record_ids: [RECORD_ID] });
 });
 
@@ -57,7 +57,7 @@ test('Identity exact-ID batches query via POST /identities/query preserving id o
   let body;
   const user = id => ({
     id,
-    space_id: TENANT_ID,
+    space_id: SPACE_ID,
     key: id,
     addresses: [],
     records: [],
@@ -76,8 +76,8 @@ test('Identity exact-ID batches query via POST /identities/query preserving id o
     return new Response(JSON.stringify(response), { headers: { 'content-type': 'application/json' } });
   });
   const client = createArky({ apiUrl: 'https://users.test', apiToken: 'arky_api_ttttttttttttttttttttttttttttttttttttttttttA' });
-  assert.deepEqual(await client.identities.find({ space_id: TENANT_ID, index: 'identities', ids: [SECOND_ID, FIRST_ID] }), response);
-  assert.equal(request.pathname, `/v1/tenants/${TENANT_ID}/identities/query`);
+  assert.deepEqual(await client.identities.find({ space_id: SPACE_ID, index: 'identities', ids: [SECOND_ID, FIRST_ID] }), response);
+  assert.equal(request.pathname, `/v1/spaces/${SPACE_ID}/identities/query`);
   assert.deepEqual(body, { index: 'identities', ids: [SECOND_ID, FIRST_ID] });
 });
 
@@ -96,7 +96,7 @@ test('A list row names each of its identity channels as a verified or unverified
     items: [{
       user: {
         id: FIRST_ID,
-        space_id: TENANT_ID,
+        space_id: SPACE_ID,
         key: FIRST_ID,
         addresses: [],
         records: [],
@@ -118,10 +118,10 @@ test('A list row names each of its identity channels as a verified or unverified
   context.mock.method(globalThis, 'fetch', async () =>
     new Response(JSON.stringify(response), { headers: { 'content-type': 'application/json' } }));
   const client = createArky({ apiUrl: 'https://users.test', apiToken: 'arky_api_ttttttttttttttttttttttttttttttttttttttttttA' });
-  const page = await client.identities.find({ space_id: TENANT_ID, index: 'identities' });
+  const page = await client.identities.find({ space_id: SPACE_ID, index: 'identities' });
   assert.deepEqual(page.items[0].contacts, contacts);
   assert.deepEqual(page.items[0].user.channels, channels);
-  assert.equal(page.items[0].user.space_id, TENANT_ID);
+  assert.equal(page.items[0].user.space_id, SPACE_ID);
   assert.equal('type' in page.items[0].user, false);
   assert.equal('blocks' in page.items[0].user, false);
   assert.equal('identity' in page.items[0], false);

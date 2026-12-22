@@ -5,10 +5,10 @@ import type { ApiErrorResponse } from "./apiError";
 import type { ContentRecord, MediaImageSize, PrivateFileLink, RecordAssignment } from "./content";
 import type { FieldQuery } from "./field";
 import type { OrderBookingItem, OrderBookingLineStatus } from "./order";
-import type { CallRecordingLink, Conversation, ConversationMediaLink, ConversationMessage } from "./support";
+import type { CallRecordingLink, InboxConversation, InboxConversationMediaLink, InboxConversationMessage } from "./support";
 import type { PermissionAction } from "./permission";
 import type { ChallengeChannel, ProvedChannel, RecoveryAction } from "./session";
-import type { StandardTenantStatus } from "./tenant";
+import type { StandardSpaceStatus } from "./space";
 import type { CompanyGrantLocations, IdentityAccessStatus } from "./access";
 
 export type IdentityAddressType = "saved" | "default_shipping" | "default_billing" | "default_shipping_and_billing";
@@ -101,7 +101,7 @@ export interface IdentitySearchSnapshot {
 
 export type OwnIdentity = Identity;
 
-export type SuppressionTypeName =
+export type MessageSuppressionTypeName =
   | "email_unsubscribe"
   | "email_block"
   | "email_hard_bounce"
@@ -117,12 +117,12 @@ export type PhoneSuppressionSource =
       evidence: { key: string; owner_space_id: string; provider_id: string; route_hash: string; immutable_hash: string };
     };
 
-export type SuppressionType =
+export type MessageSuppressionType =
   | { type: "email_unsubscribe_client"; email: string; session_id: string }
   | { type: "email_unsubscribe_link"; email: string; broadcast_id: string }
-  | { type: "email_unsubscribe_tenant"; email: string; note: string }
+  | { type: "email_unsubscribe_space"; email: string; note: string }
   | { type: "email_unsubscribe_released_client"; email: string; session_id: string }
-  | { type: "email_unsubscribe_released_tenant"; email: string; note: string }
+  | { type: "email_unsubscribe_released_space"; email: string; note: string }
   | { type: "email_block"; email: string; note: string }
   | { type: "email_block_released"; email: string; note: string }
   | { type: "email_hard_bounce"; email: string }
@@ -136,12 +136,12 @@ export type SuppressionType =
   | { type: "phone_opt_out"; number: string; source: PhoneSuppressionSource }
   | { type: "phone_opt_out_released"; number: string; source: PhoneSuppressionSource; note: string };
 
-export type SuppressionStatusName = "active" | "released";
+export type MessageSuppressionStatusName = "active" | "released";
 
-export interface Suppression {
+export interface MessageSuppression {
   id: string;
   space_id: string;
-  type: SuppressionType;
+  type: MessageSuppressionType;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -176,13 +176,13 @@ export interface MergeIdentityParams {
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface BlockTenantIdentityParams {
+export interface BlockSpaceIdentityParams {
   space_id: string;
   identity_id: string;
   reason: string;
 }
 
-export interface UnblockTenantIdentityParams {
+export interface UnblockSpaceIdentityParams {
   space_id: string;
   identity_id: string;
 }
@@ -227,9 +227,9 @@ export interface IdentityRecoveryCompleted {
 
 export interface IdentityBooking {
   space_id: string;
-  tenant_status: StandardTenantStatus;
+  space_status: StandardSpaceStatus;
   order_id: string;
-  order_booking_line_item_id: string;
+  order_line_id: string;
   interval: TimeRange;
   status: OrderBookingLineStatus;
 }
@@ -394,13 +394,13 @@ export interface RevokeAllIdentitySessionsParams {
 export interface FindSuppressionsParams {
   space_id: string;
   query?: string;
-  type?: SuppressionTypeName;
-  status?: SuppressionStatusName;
+  type?: MessageSuppressionTypeName;
+  status?: MessageSuppressionStatusName;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface SuppressionFindParams extends FindSuppressionsParams {
+export interface MessageSuppressionFindParams extends FindSuppressionsParams {
   index: string;
 }
 
@@ -525,7 +525,7 @@ export interface IdentityExportRecord {
 export interface IdentityExportAttachment {
   conversation_message_id: string;
   media_id: string;
-  link: ConversationMediaLink;
+  link: InboxConversationMediaLink;
 }
 
 export interface IdentityExportRecording {
@@ -534,8 +534,8 @@ export interface IdentityExportRecording {
 }
 
 export interface IdentityExportConversation {
-  conversation: Conversation;
-  messages: ConversationMessage[];
+  conversation: InboxConversation;
+  messages: InboxConversationMessage[];
   attachments: IdentityExportAttachment[];
   recordings: IdentityExportRecording[];
 }

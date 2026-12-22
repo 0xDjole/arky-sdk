@@ -4,12 +4,12 @@ export type AuditActor =
   | { type: "session"; identity_id: string; session_id: string; ip: AuditClientIp }
   | { type: "api_token"; identity_id: string; api_token_id: string; ip: AuditClientIp }
   | { type: "agent"; step_id: string; conversation_message_id: string }
-  | { type: "arky" };
+  | { type: "platform" };
 export type AuditGrantTarget = { type: "grant" } | { type: "identity"; identity_id: string };
 import type { CheckoutMode } from "./permission";
 
 export type AuditSubjectType =
-  | "tenant"
+  | "space"
   | "search_index"
   | "promotion_code"
   | "promotion"
@@ -26,7 +26,7 @@ export type AuditSubjectType =
   | "company_access_grant"
   | "subscription"
   | "company"
-  | "tenant_access_grant"
+  | "space_access_grant"
   | "agent_access_grant"
   | "default_access_grant"
   | "api_token"
@@ -39,8 +39,8 @@ export type AuditSubjectType =
   | "identity"
   | "cart"
   | "order"
-  | "order_product_line_item"
-  | "order_booking_line_item"
+  | "order_product_line"
+  | "order_booking_line"
   | "payment"
   | "refund"
   | "fulfillment"
@@ -67,7 +67,7 @@ export type AuditSubjectType =
   | "tax_category"
   | "shipping_profile"
   | "shipping_method"
-  | "order_reduction"
+  | "order_credit"
   | "invoice"
   | "count"
   | "payment_method"
@@ -131,9 +131,9 @@ export type AuditLogType =
   | { type: "default_access_grant_created"; grant_id: string }
   | { type: "default_access_grant_updated"; grant_id: string }
   | { type: "default_access_grant_deleted"; grant_id: string }
-  | { type: "tenant_access_grant_created"; grant_id: string; target: AuditGrantTarget }
-  | { type: "tenant_access_grant_updated"; grant_id: string; target: AuditGrantTarget }
-  | { type: "tenant_access_grant_deleted"; grant_id: string; target: AuditGrantTarget }
+  | { type: "space_access_grant_created"; grant_id: string; target: AuditGrantTarget }
+  | { type: "space_access_grant_updated"; grant_id: string; target: AuditGrantTarget }
+  | { type: "space_access_grant_deleted"; grant_id: string; target: AuditGrantTarget }
   | { type: "agent_access_grant_created"; grant_id: string; step_id: string; inbox_id: string }
   | { type: "agent_access_grant_updated"; grant_id: string; step_id: string; inbox_id: string }
   | { type: "agent_access_grant_deleted"; grant_id: string; step_id: string; inbox_id: string }
@@ -213,17 +213,17 @@ export type AuditLogType =
   | { type: "refund_created"; order_id: string; payment_id: string; refund_id: string }
   | { type: "order_cancelled"; order_id: string }
   | { type: "order_receipt_resend_requested"; order_id: string }
-  | { type: "order_product_line_item_updated"; order_id: string; order_product_line_item_id: string }
-  | { type: "order_product_line_item_cancelled"; order_id: string; order_product_line_item_id: string }
-  | { type: "order_booking_line_item_created"; order_id: string; order_booking_line_item_id: string }
-  | { type: "order_booking_line_item_updated"; order_id: string; order_booking_line_item_id: string }
-  | { type: "order_booking_line_item_upcoming"; order_id: string; order_booking_line_item_id: string }
-  | { type: "order_booking_line_item_attended"; order_id: string; order_booking_line_item_id: string }
-  | { type: "order_booking_line_item_waiting"; order_id: string; order_booking_line_item_id: string }
-  | { type: "order_booking_line_item_in_progress"; order_id: string; order_booking_line_item_id: string }
-  | { type: "order_booking_line_item_no_show"; order_id: string; order_booking_line_item_id: string }
-  | { type: "order_booking_line_item_cancelled"; order_id: string; order_booking_line_item_id: string }
-  | { type: "order_booking_line_item_reminder_requested"; order_id: string; order_booking_line_item_id: string; message_rule_id: string }
+  | { type: "order_product_line_updated"; order_id: string; order_line_id: string }
+  | { type: "order_product_line_cancelled"; order_id: string; order_line_id: string }
+  | { type: "order_booking_line_created"; order_id: string; order_line_id: string }
+  | { type: "order_booking_line_updated"; order_id: string; order_line_id: string }
+  | { type: "order_booking_line_upcoming"; order_id: string; order_line_id: string }
+  | { type: "order_booking_line_attended"; order_id: string; order_line_id: string }
+  | { type: "order_booking_line_waiting"; order_id: string; order_line_id: string }
+  | { type: "order_booking_line_in_progress"; order_id: string; order_line_id: string }
+  | { type: "order_booking_line_no_show"; order_id: string; order_line_id: string }
+  | { type: "order_booking_line_cancelled"; order_id: string; order_line_id: string }
+  | { type: "order_booking_line_reminder_requested"; order_id: string; order_line_id: string; message_rule_id: string }
   | { type: "payment_created"; payment_id: string }
   | { type: "payment_updated"; payment_id: string }
   | { type: "payment_paid"; payment_id: string }
@@ -273,9 +273,9 @@ export type AuditLogType =
   | { type: "broadcast_deleted"; broadcast_id: string }
   | { type: "payment_option_created"; payment_option_id: string }
   | { type: "payment_option_updated"; payment_option_id: string }
-  | { type: "tenant_created" }
-  | { type: "tenant_updated" }
-  | { type: "tenant_deleted" }
+  | { type: "space_created" }
+  | { type: "space_updated" }
+  | { type: "space_deleted" }
   | { type: "location_created"; location_id: string }
   | { type: "location_updated"; location_id: string }
   | { type: "location_deleted"; location_id: string }
@@ -323,8 +323,8 @@ export type AuditLogType =
   | { type: "shipping_method_created"; shipping_method_id: string }
   | { type: "shipping_method_updated"; shipping_method_id: string }
   | { type: "shipping_method_deleted"; shipping_method_id: string }
-  | { type: "order_reduction_created"; order_id: string; order_reduction_id: string }
-  | { type: "order_reduction_voided"; order_id: string; order_reduction_id: string; reason: string }
+  | { type: "order_credit_created"; order_id: string; order_credit_id: string }
+  | { type: "order_credit_voided"; order_id: string; order_credit_id: string; reason: string }
   | { type: "invoice_issued"; order_id: string }
   | { type: "invoice_reissued"; order_id: string; invoice_id: string; reversal_id: string; replacement_invoice_id: string }
   | { type: "outside_invoice_attached"; order_id: string }
@@ -345,7 +345,7 @@ export type AuditLogType =
   | { type: "incoming_work_retried"; job_id: string; provider_id: string }
   | { type: "incoming_payment_dismiss_requested"; space_id: string }
   | { type: "incoming_payment_dismissed"; job_id: string; payment_option_id: string }
-  | { type: "tenant_open_dispute_acknowledged"; payment_id: string }
+  | { type: "space_open_dispute_acknowledged"; payment_id: string }
   | { type: "search_index_created"; index_id: string }
   | { type: "search_index_updated"; index_id: string }
   | { type: "search_index_deleted"; index_id: string }

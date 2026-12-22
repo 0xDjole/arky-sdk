@@ -62,7 +62,7 @@ export interface CartLinkPreviewLine {
 }
 
 export interface CartLinkPreview {
-  tenant_key: string;
+  space_key: string;
   lines: CartLinkPreviewLine[];
   total: number;
   currency: Currency;
@@ -96,7 +96,7 @@ export interface CartConfirmationProof {
 export interface IdentityCartConfirmation {
   id: string;
   space_id: string;
-  tenant_key: string;
+  space_key: string;
   cart_id: string;
   phone: string | null;
   email: string | null;

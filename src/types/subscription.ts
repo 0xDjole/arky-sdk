@@ -1,4 +1,4 @@
-import type { PlanFeatures } from "./tenant";
+import type { PlanFeatures } from "./space";
 import type { EpochMilliseconds } from "./time";
 import type {
   CommerceParty,
@@ -32,7 +32,7 @@ import type {
 
 export type SwitchSettlementStatus =
   | { type: "reserved" }
-  | { type: "applied"; source_reduction_line_item_id: string }
+  | { type: "applied"; source_order_credit_line_id: string }
   | { type: "released" };
 
 export interface SwitchSettlement {
@@ -114,16 +114,16 @@ export interface MinimumDescriptor {
 
 export type UsageSource = { type: "own" } | { type: "continued"; origin_grant_item_id: string };
 
-export type GrantItemType =
+export type AccessGrantItemType =
   | { type: "get_product"; variant_id: string; quantity: number; delivery: EntitlementDelivery; allocation_weight: number }
   | { type: "rent_product"; variant_id: string; quantity: number; allocation_weight: number; tax_category_id: string }
   | { type: "booking_sessions"; booking_service_ids: string[]; sessions: number; reset: ItemReset; usage: UsageSource }
   | { type: "product_allowance"; variants: MeasuredVariant[]; amount: number; unit: GrantUnit; reset: ItemReset; usage: UsageSource }
   | { type: "purchase_limit"; variants: MeasuredVariant[]; amount: number; unit: GrantUnit; reset: ItemReset; usage: UsageSource }
   | ({ type: "purchase_minimum" } & MinimumDescriptor)
-  | { type: "tenant_features"; features: PlanFeatures };
+  | { type: "space_features"; features: PlanFeatures };
 
-export type GrantItemStatus =
+export type AccessGrantItemStatus =
   | { type: "scheduled"; terms_id: string }
   | { type: "active" }
   | { type: "ended"; at: EpochMilliseconds };
@@ -131,13 +131,13 @@ export type GrantItemStatus =
 export interface AccessGrantItem {
   access_rule_id: string;
   terms: { terms_id: string; position: number }[];
-  status: GrantItemStatus;
+  status: AccessGrantItemStatus;
   id: string;
   space_id: string;
   grant_id: string;
   effective_at: EpochMilliseconds;
   valid_until: When;
-  type: GrantItemType;
+  type: AccessGrantItemType;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -145,7 +145,7 @@ export interface AccessGrantItem {
 export interface GrantItemUsage {
   grant_item_id: string;
   window: UsageWindow;
-  order_subscription_line_item_id: string | null;
+  subscription_order_line_id: string | null;
   reserved: number;
   used: number;
 }
@@ -168,7 +168,7 @@ export type SubscriptionStatus =
 
 export type SubscriptionTarget =
   | { type: "self_subject" }
-  | { type: "tenant"; target_tenant_id: string };
+  | { type: "space"; target_space_id: string };
 
 export type SubscriptionTermsSchedule =
   | { type: "never"; effective_at: EpochMilliseconds; timezone: string }
@@ -180,7 +180,7 @@ export type SubscriptionTermsSchedule =
       anchor_occurrence_index: number;
     };
 
-export type RuleChoice = { access_rule_id: string } & Exclude<GrantItemType, { type: "tenant_features" }>;
+export type RuleChoice = { access_rule_id: string } & Exclude<AccessGrantItemType, { type: "space_features" }>;
 
 export interface SubscriptionDeliveryTerms {
   id: string;
@@ -210,13 +210,13 @@ export interface SubscriptionPricedTerms {
   purchase_order: PurchaseOrder;
 }
 
-export type SubscriptionTermsOrigin =
+export type AccessGrantOrigin =
   | { type: "assigned"; assigned: SubscriptionAssignedTerms }
   | { type: "priced"; priced: SubscriptionPricedTerms };
 
 export interface SubscriptionContract {
   access_id: string;
-  origin: SubscriptionTermsOrigin;
+  origin: AccessGrantOrigin;
   billing: AccessBilling;
   stay: SubscriptionStay;
   fee_tax: SubscriptionFeeTax;
@@ -240,7 +240,7 @@ export type SubscriptionSchedule =
 export interface SubscriptionTerms {
   id: string;
   access_id: string;
-  origin: SubscriptionTermsOrigin;
+  origin: AccessGrantOrigin;
   schedule: SubscriptionSchedule;
   fee_tax: SubscriptionFeeTax;
 }
@@ -400,7 +400,7 @@ export interface FindSubscriptionsParams {
   company_location_id?: string;
   offering_id?: string;
   access_id?: string;
-  target_tenant_id?: string;
+  target_space_id?: string;
   renewal_type?: "never" | "every";
   status?: SubscriptionStatusName;
   limit?: number;
@@ -547,7 +547,7 @@ export interface SubscriptionFindParams {
   company_location_id?: string;
   offering_id?: string;
   access_id?: string;
-  target_tenant_id?: string;
+  target_space_id?: string;
   renewal_type?: "every" | "never";
   status?: SubscriptionStatusName;
   limit?: number;

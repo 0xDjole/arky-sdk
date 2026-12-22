@@ -29,7 +29,7 @@ export type FulfillmentSourceContract = [
   Assert<Equal<FulfillmentJobLineSource["type"], "order_product" | "rental_issue">>,
   Assert<Equal<keyof RentalIssue, "type" | "rental_id" | "terms_id" | "quantity">>,
   Assert<Equal<RentalIssue["quantity"], number>>,
-  Assert<Equal<keyof OrderProduct, "type" | "order_product_line_item_id" | "order_unit_spans">>,
+  Assert<Equal<keyof OrderProduct, "type" | "order_line_id" | "order_unit_spans">>,
   Assert<Missing<RentalIssue, "replacement" | "terms_revision_id" | "order_id" | "revision_id">>,
   Assert<Equal<Replacement["replacement"], RentalIssueReplacement>>,
   Assert<Equal<keyof RentalIssueReplacement, "predecessor_inventory_unit_id" | "predecessor_fulfillment_job_line_id" | "predecessor_fulfillment_unit_index" | "overlap_authorized">>,
@@ -62,6 +62,6 @@ export type FulfillmentSourceContract = [
 ];
 
 function sourceIdentity(source: FulfillmentJobLineSource): string {
-  return source.type === "rental_issue" ? source.rental_id : source.order_product_line_item_id;
+  return source.type === "rental_issue" ? source.rental_id : source.order_line_id;
 }
 void sourceIdentity;

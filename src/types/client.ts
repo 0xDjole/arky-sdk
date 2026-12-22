@@ -51,7 +51,7 @@ export interface SpaceListingMarket {
 
 export interface SpaceListing {
   space_id: string;
-  network_tenant_id: string | null;
+  network_space_id: string | null;
   key: string;
   locations: SpaceListingLocation[];
   sales_channels: SpaceListingSalesChannel[];

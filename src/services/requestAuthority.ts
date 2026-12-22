@@ -51,10 +51,10 @@ const lifetime = Symbol.for("arky.requestLifetime");
 export function bindRequestLifetime<T extends object>(
   client: T,
   current: () => AbortSignal,
-  boundToTenant?: () => boolean,
+  boundToSpace?: () => boolean,
 ): T {
   Object.defineProperty(client, lifetime, {
-    value: (boundOnly = false) => boundOnly && !boundToTenant?.() ? undefined : current(),
+    value: (boundOnly = false) => boundOnly && !boundToSpace?.() ? undefined : current(),
   });
   return client;
 }

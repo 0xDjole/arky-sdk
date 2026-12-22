@@ -2,20 +2,20 @@ import { atom, computed, map, type ReadableAtom } from "nanostores";
 import type { RequestOptions } from "../types/api";
 import type {
   ClientCart,
-  CartBookingLineAddOn,
-  CartBookingLineAddOnInput,
+  CartBookingLineSupplement,
+  CartBookingLineSupplementInput,
   CartBuyer,
   CartDeliveryDestination,
-  CartDeliveryGroup,
-  CartLineItemInput,
-  CartProductLineItem,
+  CartDelivery,
+  CartLineInput,
+  CartProductLine,
   ClientCartQuote,
   ClientCheckoutAcceptance,
   SubscriptionDeliveryOffers,
   ClientQuoteLine,
   QuotePromotionCode,
   ClientCheckoutCartInput,
-  ClientCartLineItem,
+  ClientCartLine,
   ClientSubscriptionStart,
 } from "../types/cart";
 import type { SubscriptionStart } from "../types/subscription";
@@ -48,7 +48,7 @@ import type {
   ArkySelectShippingMethodParams,
   ArkySetBillingAddressParams,
   ArkySetBuyerParams,
-  ArkySetDeliveryGroupsParams,
+  ArkySetDeliveriesParams,
   ArkySetFutureDeliveriesParams,
   ArkySetPlaceOfSaleParams,
   ArkySetProductQuantityParams,
@@ -65,7 +65,7 @@ export interface CartScope {
 
 export interface CartStoreContext {
   client: ArkyClient;
-  tenantId: string;
+  spaceId: string;
   salesChannelId: string;
   marketId(): string | undefined;
   locale: ReadableAtom<string>;
@@ -93,7 +93,7 @@ function storeContextOnly(options?: RequestOptions): RequestOptions | undefined 
 }
 
 function quoteBody(
-  tenantId: string,
+  spaceId: string,
   id: string,
   language: string,
   params: ArkyCartQuoteParams,
@@ -102,7 +102,7 @@ function quoteBody(
     throw new TypeError("A store cart quote takes { contact_email, contact_phone }; request options come second");
   }
   return {
-    space_id: tenantId,
+    space_id: spaceId,
     id,
     language,
     ...(params.contact_email !== undefined ? { contact_email: params.contact_email } : {}),
@@ -115,14 +115,14 @@ function subscriptionStartInput(start: ClientSubscriptionStart): SubscriptionSta
   return start;
 }
 
-function addOnInputs(addOns: readonly CartBookingLineAddOn[]): CartBookingLineAddOnInput[] {
-  return addOns.filter((addOn) => addOn.selected).map((addOn) => ({
-    booking_service_id: addOn.booking_service_id,
-    from: addOn.from,
-    booking_offering_id: addOn.booking_offering_id,
-    resource: addOn.resource.type === "resource" ? { type: "resource", booking_resource_id: addOn.resource.booking_resource_id } : { type: "any" },
-    record_id: addOn.record_id,
-    add_ons: addOnInputs(addOn.add_ons),
+function supplementInputs(supplements: readonly CartBookingLineSupplement[]): CartBookingLineSupplementInput[] {
+  return supplements.filter((supplement) => supplement.selected).map((supplement) => ({
+    booking_service_id: supplement.booking_service_id,
+    from: supplement.from,
+    booking_offering_id: supplement.booking_offering_id,
+    resource: supplement.resource.type === "resource" ? { type: "resource", booking_resource_id: supplement.resource.booking_resource_id } : { type: "any" },
+    record_id: supplement.record_id,
+    supplements: supplementInputs(supplement.supplements),
   }));
 }
 
@@ -134,7 +134,7 @@ function buyerFitsScope(buyer: CartBuyer, scope: CartBuyer | undefined): boolean
   return cartBuyerKey(buyer) === cartBuyerKey(scope);
 }
 
-function cartLineInput(line: ClientCartLineItem): CartLineItemInput {
+function cartLineInput(line: ClientCartLine): CartLineInput {
   switch (line.type) {
     case "product":
       return {
@@ -153,7 +153,7 @@ function cartLineInput(line: ClientCartLineItem): CartLineItemInput {
         location_id: line.location_id,
         resource: copyBookingLineResource(line.resource),
         requested_interval: { from: line.requested_interval.from, to: line.requested_interval.to },
-        add_ons: addOnInputs(line.add_ons),
+        supplements: supplementInputs(line.supplements),
         capacity_units: line.capacity_units,
         record_id: line.record_id,
         price: line.price,
@@ -196,47 +196,47 @@ export function buyerParty(buyer: CartBuyer | undefined): CompanyPartyQuery {
   }
 }
 
-export function deliveryGroupsFor(
+export function deliveriesFor(
   cart: ClientCart,
   profileByLine: ReadonlyMap<string, string>,
   destination: CartDeliveryDestination,
   appId: () => string,
-): CartDeliveryGroup[] {
-  const holdsProducts = (group: CartDeliveryGroup) => group.items.some((item) => item.line_item.type === "product");
-  if (cart.delivery_groups.some((group) => holdsProducts(group) && group.items.some((item) => item.line_item.type !== "product"))) {
-    throw new CartError("not_ready", "A delivery mixes product lines with subscription deliveries; set it with setDeliveryGroups");
+): CartDelivery[] {
+  const holdsProducts = (group: CartDelivery) => group.items.some((item) => item.line.type === "product");
+  if (cart.deliveries.some((group) => holdsProducts(group) && group.items.some((item) => item.line.type !== "product"))) {
+    throw new CartError("not_ready", "A delivery mixes product lines with subscription deliveries; set it with setDeliveries");
   }
-  const lines = new Map<string, CartProductLineItem[]>();
-  for (const line of cart.line_items) {
+  const lines = new Map<string, CartProductLine[]>();
+  for (const line of cart.lines) {
     if (line.type !== "product") continue;
     const profile = profileByLine.get(line.id);
     if (!profile) continue;
     lines.set(profile, [...(lines.get(profile) ?? []), line]);
   }
   const used = new Set<string>();
-  const groups: CartDeliveryGroup[] = [];
+  const groups: CartDelivery[] = [];
   for (const profileLines of lines.values()) {
     const ids = new Set(profileLines.map((line) => line.id));
-    const previous = cart.delivery_groups.find(
+    const previous = cart.deliveries.find(
       (group) =>
         !used.has(group.id) &&
-        group.items.some((item) => item.line_item.type === "product" && ids.has(item.line_item.line_item_id)),
+        group.items.some((item) => item.line.type === "product" && ids.has(item.line.line_id)),
     );
     if (previous) used.add(previous.id);
     const sameDestination = previous !== undefined && fingerprint(previous.destination) === fingerprint(destination);
     groups.push({
       id: previous?.id ?? appId(),
-      items: profileLines.map((line) => ({ line_item: { type: "product", line_item_id: line.id }, quantity: line.quantity })),
+      items: profileLines.map((line) => ({ line: { type: "product", line_id: line.id }, quantity: line.quantity })),
       destination,
       shipping: sameDestination ? previous.shipping : { type: "unselected" },
       timing: previous?.timing ?? { type: "asap" },
     });
   }
-  return [...groups, ...cart.delivery_groups.filter((group) => !holdsProducts(group))];
+  return [...groups, ...cart.deliveries.filter((group) => !holdsProducts(group))];
 }
 
 export function createCartStore(context: CartStoreContext, scope: ArkyCartScope) {
-  const { client, tenantId, salesChannelId } = context;
+  const { client, spaceId, salesChannelId } = context;
   const cart = atom<ClientCart | null>(null);
   const quote = atom<ClientCartQuote | null>(null);
   const cart_status = map<ArkyCartStatus>({ ...idleStatus });
@@ -319,7 +319,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
 
   function currentScope(marketId: string | undefined) {
     return {
-      space_id: tenantId,
+      space_id: spaceId,
       sales_channel_id: salesChannelId,
       ...(marketId !== undefined ? { market_id: marketId } : {}),
       ...scope,
@@ -361,7 +361,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
       const language = context.locale.get() || undefined;
       if (started.marketId === undefined) throw new CartError("not_ready", "A cart names its market; set the store's market first");
       const created = await client.commerce.cart.create({
-        space_id: tenantId,
+        space_id: spaceId,
         sales_channel_id: salesChannelId,
         market_id: started.marketId,
         ...(language !== undefined ? { language } : {}),
@@ -390,7 +390,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
   function version(current: ClientCart) {
     const marketId = context.marketId();
     return {
-      space_id: tenantId,
+      space_id: spaceId,
       id: current.id,
       expected_updated_at: current.updated_at,
       ...(marketId !== undefined ? { market_id: marketId } : {}),
@@ -420,44 +420,44 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
 
   function removeItem(params: ArkyRemoveItemParams): Promise<ClientCart> {
     return runCartWrite((current) =>
-      client.commerce.cart.removeItem({ ...version(current), line_item_id: params.line_item_id }),
+      client.commerce.cart.removeItem({ ...version(current), line_id: params.line_id }),
     );
   }
 
   function setProductQuantity(params: ArkySetProductQuantityParams): Promise<ClientCart> {
-    const { line_item_id: lineItemId, quantity } = params;
+    const { line_id: lineId, quantity } = params;
     return runCartWrite((current) => {
       if (!Number.isInteger(quantity) || quantity < 1) throw new TypeError("A cart quantity is a whole number of at least 1");
-      if (!current.line_items.some((line) => line.type === "product" && line.id === lineItemId)) {
+      if (!current.lines.some((line) => line.type === "product" && line.id === lineId)) {
         throw new CartError("not_ready", "The cart has no such product line");
       }
-      const lineItems = current.line_items.map((line) => {
+      const lines = current.lines.map((line) => {
         const input = cartLineInput(line);
-        return input.type === "product" && input.id === lineItemId ? { ...input, quantity } : input;
+        return input.type === "product" && input.id === lineId ? { ...input, quantity } : input;
       });
-      const holders = current.delivery_groups.flatMap((group) =>
-        group.items.filter((item) => item.line_item.type === "product" && item.line_item.line_item_id === lineItemId),
+      const holders = current.deliveries.flatMap((group) =>
+        group.items.filter((item) => item.line.type === "product" && item.line.line_id === lineId),
       );
-      const deliveryGroups =
+      const deliveries =
         holders.length === 1
-          ? current.delivery_groups.map((group) => ({
+          ? current.deliveries.map((group) => ({
               ...group,
               items: group.items.map((item) =>
-                item.line_item.type === "product" && item.line_item.line_item_id === lineItemId ? { ...item, quantity } : item,
+                item.line.type === "product" && item.line.line_id === lineId ? { ...item, quantity } : item,
               ),
             }))
           : undefined;
       return client.commerce.cart.update({
         ...version(current),
-        line_items: lineItems,
-        ...(deliveryGroups ? { delivery_groups: deliveryGroups } : {}),
+        lines: lines,
+        ...(deliveries ? { deliveries: deliveries } : {}),
       });
     });
   }
 
-  function setDeliveryGroups(params: ArkySetDeliveryGroupsParams): Promise<ClientCart> {
+  function setDeliveries(params: ArkySetDeliveriesParams): Promise<ClientCart> {
     return runCartWrite((current) =>
-      client.commerce.cart.update({ ...version(current), delivery_groups: params.delivery_groups }),
+      client.commerce.cart.update({ ...version(current), deliveries: params.deliveries }),
     );
   }
 
@@ -466,7 +466,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     for (const line of lines) {
       if (line.type !== "product" || line.snapshot.fulfillment.type !== "physical") continue;
       if (line.shipping_profile_id === null) throw new CartError("not_ready", "A shipped variant no longer ships; reload the cart");
-      profileByLine.set(line.line_item_id, line.shipping_profile_id);
+      profileByLine.set(line.line_id, line.shipping_profile_id);
     }
     return profileByLine;
   }
@@ -477,18 +477,18 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     const current = requireCart();
     const language = context.requireLocale();
     const quoted = await client.commerce.cart.quote(
-      quoteBody(tenantId, current.id, language, quoteParams),
+      quoteBody(spaceId, current.id, language, quoteParams),
       storeContextOnly(options),
     );
     started.assertCurrent();
     if (quoted.cart_id !== current.id) throw new CartError("answer_mismatch", "The quote answered another cart");
     const profileByLine = shippingProfiles(quoted.lines);
-    const groups = deliveryGroupsFor(current, profileByLine, destination, () => context.appId("delivery group"));
+    const groups = deliveriesFor(current, profileByLine, destination, () => context.appId("delivery"));
     return runCartWrite((latest) => {
       if (latest.id !== current.id || latest.updated_at !== current.updated_at) {
         throw new CartError("context_changed", "The cart changed while its deliveries were prepared; ship it again");
       }
-      return client.commerce.cart.update({ ...version(latest), delivery_groups: groups });
+      return client.commerce.cart.update({ ...version(latest), deliveries: groups });
     });
   }
 
@@ -535,7 +535,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     const current = requireCart();
     const language = context.requireLocale();
     const result = await client.commerce.cart.quoteFutureDeliveries(
-      { space_id: tenantId, id: current.id, language, subscriptions: params.subscriptions },
+      { space_id: spaceId, id: current.id, language, subscriptions: params.subscriptions },
       storeContextOnly(options),
     );
     started.assertCurrent();
@@ -555,7 +555,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     cart_status.setKey("quote_error", null);
     try {
       const value = await client.commerce.cart.quote(
-        quoteBody(tenantId, current.id, language, params),
+        quoteBody(spaceId, current.id, language, params),
         storeContextOnly(options),
       );
       started.assertCurrent();
@@ -584,7 +584,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     }
     const language = context.locale.get() || undefined;
     return {
-      space_id: tenantId,
+      space_id: spaceId,
       ...(params.order_id !== undefined && params.order_token !== undefined
         ? { order_id: params.order_id, order_token: params.order_token }
         : {}),
@@ -607,7 +607,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     const current = requireCart();
     const result = await client.commerce.cart.precheck(
       {
-        space_id: tenantId,
+        space_id: spaceId,
         id: current.id,
         ...(started.marketId !== undefined ? { market_id: started.marketId } : {}),
         phone: params.phone,
@@ -627,7 +627,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     const language = context.requireLocale();
     const result = await client.commerce.cart.review(
       {
-        space_id: tenantId,
+        space_id: spaceId,
         id: current.id,
         ...(started.marketId !== undefined ? { market_id: started.marketId } : {}),
         expected_updated_at: current.updated_at,
@@ -651,7 +651,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     const language = context.requireLocale();
     const result = await client.commerce.cart.issueChallenge(
       {
-        space_id: tenantId,
+        space_id: spaceId,
         id: current.id,
         ...(started.marketId !== undefined ? { market_id: started.marketId } : {}),
         confirmation_id: params.confirmation_id,
@@ -670,7 +670,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     const current = requireCart();
     const result = await client.commerce.cart.proveCode(
       {
-        space_id: tenantId,
+        space_id: spaceId,
         id: current.id,
         ...(started.marketId !== undefined ? { market_id: started.marketId } : {}),
         confirmation_id: params.confirmation_id,
@@ -737,7 +737,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     context.assertMarket();
     const marketId = context.marketId();
     return client.commerce.cart.pendingCheckout({
-      space_id: tenantId,
+      space_id: spaceId,
       ...(marketId !== undefined ? { market_id: marketId } : {}),
       scope,
     });
@@ -746,7 +746,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
   function recoverCheckout(): Promise<ClientCheckoutAcceptance | null> {
     return runCheckout(async (started) => {
       const kept = {
-        space_id: tenantId,
+        space_id: spaceId,
         ...(started.marketId !== undefined ? { market_id: started.marketId } : {}),
         scope,
       };
@@ -777,7 +777,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     addSubscription,
     removeItem,
     setProductQuantity,
-    setDeliveryGroups,
+    setDeliveries,
     shipTo,
     setBillingAddress,
     setBuyer,

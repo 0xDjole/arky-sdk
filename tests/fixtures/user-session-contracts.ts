@@ -18,7 +18,7 @@ const signedIn: AuthToken = {
   created_at: epochMilliseconds(1), updated_at: epochMilliseconds(1),
 };
 const record: Session = {
-  id: 'session', space_id: 'tenant',
+  id: 'session', space_id: 'space',
   state: { type: 'anonymous', identity_id: 'user', last_seen_at: epochMilliseconds(5) },
   user_agent: null, status: { type: 'superseded', at: epochMilliseconds(5) },
   created_at: epochMilliseconds(1), updated_at: epochMilliseconds(5),
@@ -41,7 +41,7 @@ export type UserSessionContracts = [
   Assert<Equal<SignInCodeSent, { session_id: string; code_expires_at: EpochMilliseconds }>>,
   Assert<Equal<ChannelCodeSent, { channel: ProvedChannel; code_expires_at: EpochMilliseconds }>>,
   Assert<Equal<Parameters<ArkyClient['auth']['openAnonymous']>, [params: { space_id: string; identity_scope?: IdentityScope; action: AnonymousAction; challenge_token?: string }, options?: AdminRequestOptions]>>,
-  Assert<Equal<IdentityScope, { type: 'network' } | { type: 'tenant' }>>,
+  Assert<Equal<IdentityScope, { type: 'network' } | { type: 'space' }>>,
   Assert<Missing<ArkyClient['auth'], 'captureEmail'>>,
   Assert<Missing<Session, 'superseded_at'>>,
   Assert<Missing<Session, 'revoked_at'>>,
@@ -59,7 +59,7 @@ export type UserSessionContracts = [
 ];
 
 const refreshedAway: Session = {
-  id: 'session', space_id: 'tenant',
+  id: 'session', space_id: 'space',
   state: {
     type: 'signed_in', identity_id: 'user', signed_in_with: { type: 'email', email: 'ana@example.test' }, pin: { type: 'not_verified' },
     access_expires_at: epochMilliseconds(10), refresh_expires_at: epochMilliseconds(20), authenticated_at: epochMilliseconds(1), last_seen_at: epochMilliseconds(5), push: { type: 'none' },

@@ -59,7 +59,7 @@ export interface FreeJoinDeps {
 
 interface FreeJoinRequest {
   cart_id: string;
-  line_item_id: string;
+  line_id: string;
   order_id: string;
   order_token: string;
   market_id: string;
@@ -80,7 +80,7 @@ function savedJoin(request: DurableRequest): FreeJoinRequest {
     Object.keys(fields).length !== (fields.minimum_amount === undefined ? 9 : 10) ||
     (fields.minimum_amount !== undefined && (typeof fields.minimum_amount !== "number" || !Number.isSafeInteger(fields.minimum_amount) || fields.minimum_amount <= 0)) ||
     !isCanonicalId(fields.cart_id) ||
-    !isCanonicalId(fields.line_item_id) ||
+    !isCanonicalId(fields.line_id) ||
     !isCanonicalId(fields.order_id) ||
     !isOrderToken(fields.order_token) ||
     !isCanonicalId(fields.market_id) ||
@@ -93,7 +93,7 @@ function savedJoin(request: DurableRequest): FreeJoinRequest {
   }
   return {
     cart_id: fields.cart_id,
-    line_item_id: fields.line_item_id,
+    line_id: fields.line_id,
     order_id: fields.order_id,
     order_token: fields.order_token,
     market_id: fields.market_id,
@@ -159,13 +159,13 @@ async function place(
     throw new SubscriptionJoinError("sign_up_expired", "The saved sign-up expired; join again");
   }
   if (recheck) await recheck();
-  if (!cart.line_items.some((line) => line.id === request.line_item_id)) {
+  if (!cart.lines.some((line) => line.id === request.line_id)) {
     cart = await deps.addSubscriptionLine(
       {
         id: cart.id,
         expected_updated_at: cart.updated_at,
         subscription: {
-          id: request.line_item_id,
+          id: request.line_id,
           offering_id: request.offering_id,
           access_id: request.access_id,
           plan_id: request.plan_id,
@@ -180,10 +180,10 @@ async function place(
       options,
     );
   }
-  const line = cart.line_items[0];
+  const line = cart.lines[0];
   if (
-    cart.id !== request.cart_id || cart.line_items.length !== 1 ||
-    line?.type !== "subscription" || line.id !== request.line_item_id ||
+    cart.id !== request.cart_id || cart.lines.length !== 1 ||
+    line?.type !== "subscription" || line.id !== request.line_id ||
     line.offering_id !== request.offering_id || line.access_id !== request.access_id ||
     (line.minimum_amount ?? undefined) !== request.minimum_amount ||
     line.plan_id !== request.plan_id || line.price.price_id !== request.price_id ||
@@ -195,7 +195,7 @@ async function place(
   const quoted = quote.lines[0];
   if (
     quote.cart_id !== cart.id || !quote.ready || quote.totals.total !== 0 || quote.lines.length !== 1 ||
-    quoted?.type !== "subscription" || quoted.line_item_id !== request.line_item_id ||
+    quoted?.type !== "subscription" || quoted.line_id !== request.line_id ||
     quoted.subscription.plan_id !== request.plan_id || quoted.subscription.access_id !== request.access_id ||
     quoted.subscription.offering_id !== request.offering_id || quoted.subscription.billing.type !== "never"
   ) {
@@ -277,7 +277,7 @@ export async function joinFreeSubscription(
       const request: FreeJoinRequest = {
         ...await selectPlan(planId),
         cart_id: deps.appId("cart"),
-        line_item_id: deps.appId("cart line"),
+        line_id: deps.appId("cart line"),
         order_id: deps.appId("order"),
         order_token: deps.appOrderToken(),
         market_id: marketId,

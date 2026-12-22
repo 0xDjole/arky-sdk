@@ -14,7 +14,7 @@ import type {
   PermissionStartConversationFilter,
   PermissionLocationFilter,
 } from "./permissionFilter";
-import type { PlanFeatures } from "./tenant";
+import type { PlanFeatures } from "./space";
 import type {
   CatalogChannels,
   CatalogLevel,
@@ -57,10 +57,10 @@ export type AccessRule =
   | { type: "read_indexes"; keys: string[] }
   | { type: "settings"; action: PermissionAction }
   | { type: "audit_logs" }
-  | { type: "network_tenants"; action: PermissionAction }
-  | { type: "create_tenant" }
-  | { type: "standard_tenants"; action: PermissionAction }
-  | { type: "standard_tenant_access_grants"; action: PermissionAction; filters: PermissionStandardAccessFilter[] }
+  | { type: "network_spaces"; action: PermissionAction }
+  | { type: "create_space" }
+  | { type: "standard_spaces"; action: PermissionAction }
+  | { type: "standard_space_access_grants"; action: PermissionAction; filters: PermissionStandardAccessFilter[] }
   | { type: "verification_activity" }
   | { type: "usage_billing" }
   | { type: "parent_identities"; action: PermissionAction; filters: PermissionParentIdentityFilter[] }
@@ -110,7 +110,7 @@ export type AccessRule =
   | { type: "product_allowance"; id: string; variant_ids: string[]; amount: number; unit: GrantUnit; reset: ItemReset }
   | { type: "purchase_limit"; id: string; variant_ids: string[]; amount: number; unit: GrantUnit; reset: ItemReset }
   | { type: "purchase_minimum"; id: string; amount: MinimumAmount; unit: GrantUnit; counts: MinimumCounts; scope: MinimumScope }
-  | { type: "tenant_features"; features: PlanFeatures }
+  | { type: "space_features"; features: PlanFeatures }
   | { type: "orders"; action: PermissionAction }
   | { type: "payments"; action: PermissionAction }
   | { type: "fulfillment"; action: PermissionAction; filters: PermissionLocationFilter[] }

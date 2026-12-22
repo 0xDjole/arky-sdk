@@ -23,7 +23,7 @@ const missingSessionFactory = /createSessionId/;
 const firstSignInId = "0c4b8e21-7d36-4a95-b1f8-5e2a9c7d3b60";
 const secondSignInId = "5d1f9a73-2e48-4c06-8b3d-7a6c0e9f1b24";
 const rotatedAccess = `arky_access_${"n".repeat(43)}`;
-const authBase = `/v1/tenants/${ids.tenant}/auth`;
+const authBase = `/v1/spaces/${ids.space}/auth`;
 const mePath = "/v1/identities/me";
 const channel = { type: "email", email: "user@example.test", language: "en" };
 
@@ -33,19 +33,19 @@ test("default Web Crypto factories generate canonical ids while un-polyfilled ru
   const store = initialize(storefrontIdentity, { apiUrl, sessionStorage: new SessionStorage() });
   assert.equal(client.session, null);
   assert.equal(store.session.get(), null);
-  const first = await client.auth.requestCode({ space_id: ids.tenant, channel });
+  const first = await client.auth.requestCode({ space_id: ids.space, channel });
   const second = await store.auth.requestCode({ channel });
   assert.match(first.session_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.match(second.session_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.equal(calls.length, 2);
-  await assert.rejects(createArky({ ...idFactories, createSessionId: () => "bad" }).auth.requestCode({ space_id: ids.tenant, channel }), {
+  await assert.rejects(createArky({ ...idFactories, createSessionId: () => "bad" }).auth.requestCode({ space_id: ids.space, channel }), {
     name: "TypeError",
   });
   const previousCrypto = Object.getOwnPropertyDescriptor(globalThis, "crypto");
   Object.defineProperty(globalThis, "crypto", { value: undefined, configurable: true, writable: true });
   try {
     await assert.rejects(
-      createArky({ apiUrl, sessionStorage: new SessionStorage() }).auth.requestCode({ space_id: ids.tenant, channel }),
+      createArky({ apiUrl, sessionStorage: new SessionStorage() }).auth.requestCode({ space_id: ids.space, channel }),
       TypeError,
     );
     await assert.rejects(
@@ -78,12 +78,12 @@ test("a code request picks its sign-in session id from createSessionId, a wrong 
     createSessionId: () => picked.shift(),
   });
 
-  await client.auth.requestCode({ space_id: ids.tenant, channel });
-  await assert.rejects(client.auth.verify({ space_id: ids.tenant, code: "111111" }), /Lost response/);
-  await assert.rejects(client.auth.verify({ space_id: ids.tenant, code: "111111" }), (error) => error.code === "SIGN_IN.CODE_INVALID");
-  await assert.rejects(client.auth.verify({ space_id: ids.tenant, code: "111112" }), (error) => error.code === "SIGN_IN.CODE_INVALID");
-  await client.auth.requestCode({ space_id: ids.tenant, channel });
-  const verified = await client.auth.verify({ space_id: ids.tenant, code: "222222" });
+  await client.auth.requestCode({ space_id: ids.space, channel });
+  await assert.rejects(client.auth.verify({ space_id: ids.space, code: "111111" }), /Lost response/);
+  await assert.rejects(client.auth.verify({ space_id: ids.space, code: "111111" }), (error) => error.code === "SIGN_IN.CODE_INVALID");
+  await assert.rejects(client.auth.verify({ space_id: ids.space, code: "111112" }), (error) => error.code === "SIGN_IN.CODE_INVALID");
+  await client.auth.requestCode({ space_id: ids.space, channel });
+  const verified = await client.auth.verify({ space_id: ids.space, code: "222222" });
   assert.equal(verified.type, "signed_in");
   assert.equal(picked.length, 0);
   assert.deepEqual(
@@ -115,9 +115,9 @@ test("too many wrong codes end the sign-in, so checking another code needs a new
     ...idFactories,
     createSessionId: () => firstSignInId,
   });
-  await client.auth.requestCode({ space_id: ids.tenant, channel });
-  await assert.rejects(client.auth.verify({ space_id: ids.tenant, code: "111111" }), (error) => error.code === "SIGN_IN.ATTEMPTS_EXHAUSTED");
-  await assert.rejects(client.auth.verify({ space_id: ids.tenant, code: "111111" }), (error) => error.code === "no_session");
+  await client.auth.requestCode({ space_id: ids.space, channel });
+  await assert.rejects(client.auth.verify({ space_id: ids.space, code: "111111" }), (error) => error.code === "SIGN_IN.ATTEMPTS_EXHAUSTED");
+  await assert.rejects(client.auth.verify({ space_id: ids.space, code: "111111" }), (error) => error.code === "no_session");
   assert.equal(calls.filter((call) => call.path === `${authBase}/verify`).length, 1);
   assert.equal(client.isAuthenticated, false);
 });

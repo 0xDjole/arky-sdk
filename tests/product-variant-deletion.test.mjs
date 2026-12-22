@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createArky } from "../dist/index.js";
 
-const SELECTED_TENANT_ID = "1b9f4c7e-5a28-4d36-9e0b-7f3c2a8d6e51";
+const SELECTED_SPACE_ID = "1b9f4c7e-5a28-4d36-9e0b-7f3c2a8d6e51";
 
 test("variant query forwards combined parent, exact SKU, lifecycle and ordering with empty-page continuation", async () => {
   const original = globalThis.fetch;
@@ -14,20 +14,20 @@ test("variant query forwards combined parent, exact SKU, lifecycle and ordering 
   try {
     const arky = createArky({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
     const input = { product_id: "product", sku: "a".repeat(255), status: "archived", sort_field: "updated_at", sort_direction: "asc", limit: 200, cursor: "previous" };
-    assert.deepEqual(await arky.commerce.productVariant.find({ space_id: SELECTED_TENANT_ID, index: "product_variants", ...input }), { items: [], cursor: "continue-after-stale" });
+    assert.deepEqual(await arky.commerce.productVariant.find({ space_id: SELECTED_SPACE_ID, index: "product_variants", ...input }), { items: [], cursor: "continue-after-stale" });
     assert.equal(calls.length, 1);
     assert.equal(calls[0].init.method, "POST");
-    assert.equal(calls[0].url.pathname, `/v1/tenants/${SELECTED_TENANT_ID}/product-variants/query`);
+    assert.equal(calls[0].url.pathname, `/v1/spaces/${SELECTED_SPACE_ID}/product-variants/query`);
     assert.deepEqual(calls[0].body, { index: "product_variants", ...input });
   } finally { globalThis.fetch = original; }
 });
 
 test("variant deletion preserves the version and distinguishes accepted deletion from absence", async () => {
   const original = globalThis.fetch;
-  const tenantId = "9d5fab61-155c-45a9-b350-ed604548b0bc";
+  const spaceId = "9d5fab61-155c-45a9-b350-ed604548b0bc";
   const id = "5b572371-c4fe-4a59-88c5-a8e704724b13";
   const expected = 1789822000000;
-  const value = { id, space_id: tenantId, product_id: "467f22db-ff1f-4559-8558-2f27aa1a5aed", sku: { type: "none" },
+  const value = { id, space_id: spaceId, product_id: "467f22db-ff1f-4559-8558-2f27aa1a5aed", sku: { type: "none" },
     barcode: { type: "none" }, fields: [], document_item: { type: "none" }, position: 0, fulfillment: { type: "none" }, tax_category_id: "standard",
     status: { type: "deleting" }, created_at: expected - 1000, updated_at: expected + 1 };
   const calls = [];
@@ -38,7 +38,7 @@ test("variant deletion preserves the version and distinguishes accepted deletion
   };
   try {
     const api = createArky({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce.productVariant;
-    const params = { space_id: tenantId, id, expected_updated_at: expected };
+    const params = { space_id: spaceId, id, expected_updated_at: expected };
     assert.deepEqual(await api.delete(params), value);
     assert.deepEqual(await api.delete(params), value);
     status = 404;
@@ -46,7 +46,7 @@ test("variant deletion preserves the version and distinguishes accepted deletion
     assert.equal(calls.length, 3);
     for (const { url, init } of calls) {
       assert.equal(init.method, "DELETE");
-      assert.equal(url.pathname, `/v1/tenants/${tenantId}/product-variants/${id}`);
+      assert.equal(url.pathname, `/v1/spaces/${spaceId}/product-variants/${id}`);
       assert.equal(url.searchParams.get("expected_updated_at"), String(expected));
       assert.equal(url.searchParams.has("space_id"), false);
       assert.equal(init.body, undefined);

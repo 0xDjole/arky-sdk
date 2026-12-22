@@ -1,6 +1,6 @@
 import type { EpochMilliseconds } from "./time";
 import type { ProviderEffectError } from "./common";
-import type { ProviderStatus } from "./tenantProvider";
+import type { ProviderStatus } from "./spaceProvider";
 
 export type PhoneNumberSetup =
   | { type: "waiting" }

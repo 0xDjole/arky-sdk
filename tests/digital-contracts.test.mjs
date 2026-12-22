@@ -5,18 +5,18 @@ import test from "node:test";
 import { createArky, initialize } from "../dist/index.js";
 import { apiUrl as baseUrl, clientIdentity, fixedIdFactories, ids, jsonResponse, recordFetch, visitorStorage, visitorToken } from "./helpers/arky-fixtures.mjs";
 
-const tenantId = ids.tenant;
-const clientBase = `/v1/tenants/${tenantId}`;
+const spaceId = ids.space;
+const clientBase = `/v1/spaces/${spaceId}`;
 const mediaId = "0198f8f7-2f25-4a14-86bb-64efc56e1a11";
 
 test("digital goods are products: catalog.find queries the catalog index and reads a product by slug in the same context", async (context) => {
   const calls = recordFetch(context, (call) => call.path === `${clientBase}/catalog-items/query` ? { items: [], cursor: "opaque-next" } : { id: ids.product });
   const client = createArky({ ...fixedIdFactories, apiUrl: baseUrl });
-  const scope = { space_id: tenantId, sales_channel_id: ids.channel, market_id: ids.market };
+  const scope = { space_id: spaceId, sales_channel_id: ids.channel, market_id: ids.market };
   const buyer = { company_location_id: "8f9a5793-561f-4655-8f6b-42f5d6ded327" };
   assert.deepEqual(
     await client.commerce.catalog.find({
-      space_id: tenantId,
+      space_id: spaceId,
       index: "storefront",
       ...buyer,
       include_price: true,
@@ -48,25 +48,25 @@ test("digital goods are products: catalog.find queries the catalog index and rea
 
 test("Admin digital variants carry their private media ids, and a digital file is uploaded as private media under the app's id as multipart", async (context) => {
   const variant = {
-    id: ids.variant, space_id: tenantId, product_id: ids.product, sku: { type: "none" }, position: 0, barcode: { type: "none" }, fields: [], document_item: { type: "none" },
+    id: ids.variant, space_id: spaceId, product_id: ids.product, sku: { type: "none" }, position: 0, barcode: { type: "none" }, fields: [], document_item: { type: "none" },
     fulfillment: { type: "digital", media_ids: [mediaId] }, tax_category_id: ids.paymentOption,
     status: { type: "active" }, created_at: 1, updated_at: 1,
   };
   const media = {
-    id: mediaId, space_id: tenantId, file_name: "guide.pdf",
+    id: mediaId, space_id: spaceId, file_name: "guide.pdf",
     type: { type: "private", identity_id: ids.member, content: { type: "pdf", original: { size_bytes: 9, sha256: "b".repeat(64) } } },
     status: { type: "active" }, created_at: 3, updated_at: 3,
   };
   const responses = [variant, media];
   const calls = recordFetch(context, () => responses.shift());
   const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  const { space_id: _tenant, status: _status, created_at: _created, updated_at: _updated, ...create } = variant;
-  assert.deepEqual(await admin.commerce.productVariant.create({ space_id: tenantId, ...create }), variant);
-  const uploaded = await admin.media.create({ space_id: tenantId, id: mediaId, type: "private", file: new File(["protected"], "guide.pdf", { type: "application/pdf" }), alt: { en: "Guide" } });
+  const { space_id: _space, status: _status, created_at: _created, updated_at: _updated, ...create } = variant;
+  assert.deepEqual(await admin.commerce.productVariant.create({ space_id: spaceId, ...create }), variant);
+  const uploaded = await admin.media.create({ space_id: spaceId, id: mediaId, type: "private", file: new File(["protected"], "guide.pdf", { type: "application/pdf" }), alt: { en: "Guide" } });
   assert.deepEqual(uploaded, media);
   assert.deepEqual(calls.map((call) => [call.path, call.method]), [
-    [`/v1/tenants/${tenantId}/product-variants`, "POST"],
-    [`/v1/tenants/${tenantId}/media/${mediaId}`, "PUT"],
+    [`/v1/spaces/${spaceId}/product-variants`, "POST"],
+    [`/v1/spaces/${spaceId}/media/${mediaId}`, "PUT"],
   ]);
   assert.deepEqual(calls[0].body, create);
   assert.deepEqual(calls[0].body.fulfillment, { type: "digital", media_ids: [mediaId] });
@@ -79,8 +79,8 @@ test("Admin digital variants carry their private media ids, and a digital file i
   assert.equal(uploadedFile.type, "application/pdf");
   assert.equal(calls[1].headers.get("authorization"), "Bearer arky_api_ttttttttttttttttttttttttttttttttttttttttttA");
   assert.equal(calls[1].headers.get("content-type"), null);
-  await assert.rejects(async () => admin.media.create({ space_id: tenantId, id: "media-1", type: "private", file: new File(["x"], "x.pdf") }), TypeError);
-  await assert.rejects(async () => admin.media.create({ space_id: tenantId, type: "private", file: new File(["x"], "x.pdf") }), TypeError);
+  await assert.rejects(async () => admin.media.create({ space_id: spaceId, id: "media-1", type: "private", file: new File(["x"], "x.pdf") }), TypeError);
+  await assert.rejects(async () => admin.media.create({ space_id: spaceId, type: "private", file: new File(["x"], "x.pdf") }), TypeError);
   assert.equal(calls.length, 2);
   for (const removed of ["digital", "digitalAsset"]) assert.equal(removed in admin.commerce, false, removed);
 });
@@ -88,19 +88,19 @@ test("Admin digital variants carry their private media ids, and a digital file i
 test("a digital variant's files are read through the variant, each opening a short-lived link, and the product is read by key", async (context) => {
   const file = { id: mediaId, file_name: "guide.txt", content: { type: "binary", mime_type: "text/plain", original: { size_bytes: 9, sha256: "a".repeat(64) } }, created_at: 1 };
   const link = { url: "https://files.example.test/guide", expires_at: 300_001 };
-  const product = { id: ids.product, space_id: tenantId, key: "protected-guide", slugs: {}, blocks: [], records: [], status: { type: "draft" }, created_at: 1, updated_at: 1 };
+  const product = { id: ids.product, space_id: spaceId, key: "protected-guide", slugs: {}, blocks: [], records: [], status: { type: "draft" }, created_at: 1, updated_at: 1 };
   const replies = [{ items: [file] }, link, product];
   const calls = recordFetch(context, () => replies.shift());
   const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  assert.deepEqual(await admin.commerce.productVariant.findFiles({ space_id: tenantId, id: ids.variant }), { items: [file] });
-  assert.deepEqual(await admin.commerce.productVariant.getFile({ space_id: tenantId, id: ids.variant, media_id: mediaId }), link);
-  assert.deepEqual(await admin.commerce.product.getByKey({ space_id: tenantId, key: product.key }), product);
+  assert.deepEqual(await admin.commerce.productVariant.findFiles({ space_id: spaceId, id: ids.variant }), { items: [file] });
+  assert.deepEqual(await admin.commerce.productVariant.getFile({ space_id: spaceId, id: ids.variant, media_id: mediaId }), link);
+  assert.deepEqual(await admin.commerce.product.getByKey({ space_id: spaceId, key: product.key }), product);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query]), [
-    ["GET", `/v1/tenants/${tenantId}/product-variants/${ids.variant}/files`, {}],
-    ["GET", `/v1/tenants/${tenantId}/product-variants/${ids.variant}/files/${mediaId}`, {}],
-    ["GET", `/v1/tenants/${tenantId}/products/by-key/${product.key}`, {}],
+    ["GET", `/v1/spaces/${spaceId}/product-variants/${ids.variant}/files`, {}],
+    ["GET", `/v1/spaces/${spaceId}/product-variants/${ids.variant}/files/${mediaId}`, {}],
+    ["GET", `/v1/spaces/${spaceId}/products/by-key/${product.key}`, {}],
   ]);
-  await assert.rejects(async () => admin.commerce.productVariant.getFile({ space_id: tenantId, id: ids.variant, media_id: "guide" }), TypeError);
+  await assert.rejects(async () => admin.commerce.productVariant.getFile({ space_id: spaceId, id: ids.variant, media_id: "guide" }), TypeError);
   assert.equal(calls.length, 3);
 });
 
@@ -114,10 +114,10 @@ test("the digital library keeps empty-page continuation and names a location alo
   ];
   const calls = recordFetch(context, () => responses.shift());
   const client = createArky({ ...fixedIdFactories, apiUrl: baseUrl, sessionStorage: visitorStorage() });
-  const location = { space_id: tenantId, company_location_id: ids.companyLocation };
-  const first = await client.commerce.library.findGrants({ space_id: tenantId, index: "digital_library_grants", company_location_id: ids.companyLocation, limit: 1 });
+  const location = { space_id: spaceId, company_location_id: ids.companyLocation };
+  const first = await client.commerce.library.findGrants({ space_id: spaceId, index: "digital_library_grants", company_location_id: ids.companyLocation, limit: 1 });
   assert.deepEqual(first, { items: [], cursor: "opaque-grant-position" });
-  await client.commerce.library.findGrants({ space_id: tenantId, index: "digital_library_grants", company_location_id: ids.companyLocation, limit: 1, cursor: first.cursor });
+  await client.commerce.library.findGrants({ space_id: spaceId, index: "digital_library_grants", company_location_id: ids.companyLocation, limit: 1, cursor: first.cursor });
   const product = await client.commerce.library.getProduct({ ...location, product_id: "product/encoded", limit: 10 });
   assert.equal(product.presentation, null);
   assert.equal(product.assets.cursor, "protected-file-position");
@@ -146,7 +146,7 @@ test("the digital library keeps empty-page continuation and names a location alo
   assert.equal(calls[3].query.cursor, "protected-file-position");
   assert.equal(calls[4].path, `${clientBase}/digital-products/product%2Fencoded/assets/media%2Fencoded/download`);
   assert.equal(calls[4].query.reference, "protected-reference");
-  for (const absent of ["order_id", "line_item_id", "product_id", "media_id"]) assert.equal(absent in calls[4].query, false, absent);
+  for (const absent of ["order_id", "line_id", "product_id", "media_id"]) assert.equal(absent in calls[4].query, false, absent);
 });
 
 test("a company's library reads and downloads name the company alone", async (context) => {
@@ -154,8 +154,8 @@ test("a company's library reads and downloads name the company alone", async (co
     ? { url: "https://files.example.test/protected", expires_at: 10000, file_name: "guide.pdf", mime_type: "application/pdf" }
     : { items: [], cursor: null });
   const client = createArky({ ...fixedIdFactories, apiUrl: baseUrl, sessionStorage: visitorStorage() });
-  const company = { space_id: tenantId, company_id: ids.company };
-  await client.commerce.library.findGrants({ space_id: tenantId, index: "digital_library_grants", company_id: ids.company, limit: 5 });
+  const company = { space_id: spaceId, company_id: ids.company };
+  await client.commerce.library.findGrants({ space_id: spaceId, index: "digital_library_grants", company_id: ids.company, limit: 5 });
   await client.commerce.library.findAssets({ ...company, product_id: ids.product, limit: 5 });
   await client.commerce.library.download({ ...company, product_id: ids.product, media_id: mediaId, reference: "r" });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.body]), [
@@ -168,7 +168,7 @@ test("a company's library reads and downloads name the company alone", async (co
 test("library downloads never go to the retired library path", async (context) => {
   const calls = recordFetch(context, () => ({ url: "https://files.example.test/protected", expires_at: 10000, file_name: "guide.pdf", mime_type: "application/pdf" }));
   const client = createArky({ ...fixedIdFactories, apiUrl: baseUrl, sessionStorage: visitorStorage() });
-  await client.commerce.library.download({ space_id: tenantId, product_id: ids.product, media_id: mediaId, reference: "r" });
+  await client.commerce.library.download({ space_id: spaceId, product_id: ids.product, media_id: mediaId, reference: "r" });
   assert.equal(calls[0].path, `${clientBase}/digital-products/${ids.product}/assets/${mediaId}/download`);
   assert.equal(calls[0].path.startsWith(`${clientBase}/library`), false);
   assert.deepEqual(calls[0].query, { reference: "r" });

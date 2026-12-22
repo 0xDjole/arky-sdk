@@ -4,7 +4,7 @@ import { createArky, initialize } from "../dist/index.js";
 import { fixedIdFactories, ids, recordFetch, signedInStorage, storefrontIdentity } from "./helpers/arky-fixtures.mjs";
 
 const baseUrl = "https://api.subscriptions.test";
-const tenantId = ids.tenant;
+const spaceId = ids.space;
 const salesChannelId = ids.channel;
 const marketId = ids.market;
 const subscriptionId = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
@@ -28,7 +28,7 @@ const buyerPolicy = {
 const operatorPolicy = { ...buyerPolicy, actor: "operator", usage: "fresh" };
 const sampleSubscription = {
   id: subscriptionId,
-  space_id: tenantId,
+  space_id: spaceId,
   offering_id: offeringId,
   access_id: accessId,
   subject: { type: "identity", identity_id: identityId },
@@ -91,10 +91,10 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
   });
 
   const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  await admin.commerce.subscription.find({ space_id: tenantId, index: "subscriptions", offering_id: offeringId, status: "active" });
-  await admin.commerce.subscription.get({ space_id: tenantId, id: subscriptionId });
+  await admin.commerce.subscription.find({ space_id: spaceId, index: "subscriptions", offering_id: offeringId, status: "active" });
+  await admin.commerce.subscription.get({ space_id: spaceId, id: subscriptionId });
   await admin.commerce.subscription.assign({
-    space_id: tenantId,
+    space_id: spaceId,
     id: subscriptionId,
     offering_id: offeringId,
     plan_id: planId,
@@ -105,35 +105,35 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
     timezone: "UTC",
   });
   await admin.commerce.subscription.cancel({
-    space_id: tenantId,
+    space_id: spaceId,
     id: subscriptionId,
     expected_updated_at: 10,
     horizon: { type: "immediate" },
   });
   await admin.commerce.subscription.scheduleEnd({
-    space_id: tenantId,
+    space_id: spaceId,
     id: subscriptionId,
     expected_updated_at: 10,
     end_at: 2_000_000,
   });
   await admin.commerce.subscription.pause({
-    space_id: tenantId,
+    space_id: spaceId,
     id: subscriptionId,
     expected_updated_at: 10,
     reason: "travel",
     resumes: { type: "at", at: 3_000_000 },
   });
-  await admin.commerce.subscription.resume({ space_id: tenantId, id: subscriptionId, expected_updated_at: 10 });
-  await admin.commerce.subscription.skipNext({ space_id: tenantId, id: subscriptionId, expected_updated_at: 10, occurrence_index: 1 });
+  await admin.commerce.subscription.resume({ space_id: spaceId, id: subscriptionId, expected_updated_at: 10 });
+  await admin.commerce.subscription.skipNext({ space_id: spaceId, id: subscriptionId, expected_updated_at: 10, occurrence_index: 1 });
   await admin.commerce.subscription.selectPaymentMethod({
-    space_id: tenantId,
+    space_id: spaceId,
     id: subscriptionId,
     expected_updated_at: 10,
     payment_method_id: paymentMethodId,
   });
   await admin.commerce.subscription.reviewSwitch({
     policy: operatorPolicy,
-    space_id: tenantId,
+    space_id: spaceId,
     id: subscriptionId,
     expected_updated_at: 10,
     access_id: accessId,
@@ -141,17 +141,17 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
   });
   await admin.commerce.subscription.switch({
     policy: operatorPolicy,
-    space_id: tenantId,
+    space_id: spaceId,
     id: subscriptionId,
     expected_updated_at: 10,
     target_access_id: accessId,
     price_id: priceId,
   });
-  assert.deepEqual(await admin.commerce.subscription.reviewTerms({ space_id: tenantId, id: subscriptionId, ...termsBody }), sampleChange);
-  assert.deepEqual(await admin.commerce.subscription.changeTerms({ space_id: tenantId, id: subscriptionId, ...termsBody }), sampleChange);
+  assert.deepEqual(await admin.commerce.subscription.reviewTerms({ space_id: spaceId, id: subscriptionId, ...termsBody }), sampleChange);
+  assert.deepEqual(await admin.commerce.subscription.changeTerms({ space_id: spaceId, id: subscriptionId, ...termsBody }), sampleChange);
   assert.deepEqual(
     await admin.commerce.subscription.withdrawTerms({
-      space_id: tenantId,
+      space_id: spaceId,
       id: subscriptionId,
       expected_updated_at: 10,
       reason: "Stays monthly.",
@@ -159,30 +159,30 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
     }),
     sampleChange,
   );
-  await admin.commerce.subscription.revoke({ space_id: tenantId, id: subscriptionId, expected_updated_at: 10, reason: "fraud" });
-  await admin.commerce.subscription.findHistory({ space_id: tenantId, id: subscriptionId, limit: 5 });
-  await admin.commerce.subscription.findOrders({ space_id: tenantId, id: subscriptionId, limit: 5 });
+  await admin.commerce.subscription.revoke({ space_id: spaceId, id: subscriptionId, expected_updated_at: 10, reason: "fraud" });
+  await admin.commerce.subscription.findHistory({ space_id: spaceId, id: subscriptionId, limit: 5 });
+  await admin.commerce.subscription.findOrders({ space_id: spaceId, id: subscriptionId, limit: 5 });
 
   assert.deepEqual(
     calls.map((c) => `${c.method} ${c.url.pathname}`),
     [
-      `POST /v1/tenants/${tenantId}/subscriptions/query`,
-      `GET /v1/tenants/${tenantId}/subscriptions/${subscriptionId}`,
-      `POST /v1/tenants/${tenantId}/subscriptions/assign`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/cancel`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/schedule-end`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/pause`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/resume`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/skip-next`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/payment-method`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/switch/review`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/switch`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/review-terms`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/change-terms`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/withdraw-terms`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/revoke`,
-      `GET /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/history`,
-      `GET /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/orders`,
+      `POST /v1/spaces/${spaceId}/subscriptions/query`,
+      `GET /v1/spaces/${spaceId}/subscriptions/${subscriptionId}`,
+      `POST /v1/spaces/${spaceId}/subscriptions/assign`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/cancel`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/schedule-end`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/pause`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/resume`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/skip-next`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/payment-method`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/switch/review`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/switch`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/review-terms`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/change-terms`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/withdraw-terms`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/revoke`,
+      `GET /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/history`,
+      `GET /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/orders`,
     ],
   );
   assert.equal(calls[2].body.plan_id, planId);
@@ -207,12 +207,12 @@ test("admin reviews and confirms the exact cancellation refund", async (context)
   const review = { settlement: "refund_unused", effective_at: 1000, refund };
   const calls = recordFetch(context, (call) => call.path.endsWith("/cancel/review") ? review : sampleSubscription);
   const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  const base = { space_id: tenantId, id: subscriptionId };
+  const base = { space_id: spaceId, id: subscriptionId };
   const body = { expected_updated_at: 10, horizon: { type: "immediate" }, settlement: "refund_unused" };
   const result = await admin.commerce.subscription.reviewCancellation({ ...base, ...body });
   assert.deepEqual(result, review);
   await admin.commerce.subscription.cancel({ ...base, ...body, expected_refund: result.refund });
-  const path = `/v1/tenants/${tenantId}/subscriptions/${subscriptionId}/cancel`;
+  const path = `/v1/spaces/${spaceId}/subscriptions/${subscriptionId}/cancel`;
   assert.deepEqual(calls.map(({ method, url, body }) => [method, url.pathname, body]), [
     ["POST", `${path}/review`, body],
     ["POST", path, { ...body, expected_refund: refund }],
@@ -240,11 +240,11 @@ test("client subscription lifecycle ensures session and calls client routes clea
     sessionStorage: signedInStorage(identityId),
   });
 
-  await client.commerce.subscription.find({ space_id: tenantId, index: "subscriptions" });
-  await client.commerce.subscription.get({ space_id: tenantId, id: subscriptionId });
+  await client.commerce.subscription.find({ space_id: spaceId, index: "subscriptions" });
+  await client.commerce.subscription.get({ space_id: spaceId, id: subscriptionId });
   assert.equal(typeof client.commerce.subscription.reviewCancellation, "function");
   await client.commerce.subscription.cancel({
-    space_id: tenantId, id: subscriptionId, expected_updated_at: 10, horizon: { type: "period_end" },
+    space_id: spaceId, id: subscriptionId, expected_updated_at: 10, horizon: { type: "period_end" },
     settlement: "refund_full", expected_refund: { currency: "eur", amount: 1250 },
   });
   assert.deepEqual(calls[2].body, {
@@ -254,23 +254,23 @@ test("client subscription lifecycle ensures session and calls client routes clea
     expected_refund: { currency: "eur", amount: 1250 },
   });
   await client.commerce.subscription.pause({
-    space_id: tenantId,
+    space_id: spaceId,
     id: subscriptionId,
     expected_updated_at: 10,
     reason: "travel",
     resumes: { type: "at", at: 3_000_000 },
   });
-  await client.commerce.subscription.resume({ space_id: tenantId, id: subscriptionId, expected_updated_at: 10 });
-  await client.commerce.subscription.skipNext({ space_id: tenantId, id: subscriptionId, expected_updated_at: 10, occurrence_index: 1 });
+  await client.commerce.subscription.resume({ space_id: spaceId, id: subscriptionId, expected_updated_at: 10 });
+  await client.commerce.subscription.skipNext({ space_id: spaceId, id: subscriptionId, expected_updated_at: 10, occurrence_index: 1 });
   await client.commerce.subscription.selectPaymentMethod({
-    space_id: tenantId,
+    space_id: spaceId,
     id: subscriptionId,
     expected_updated_at: 10,
     payment_method_id: paymentMethodId,
   });
   await client.commerce.subscription.reviewSwitch({
     policy: buyerPolicy,
-    space_id: tenantId,
+    space_id: spaceId,
     id: subscriptionId,
     expected_updated_at: 10,
     access_id: accessId,
@@ -278,28 +278,28 @@ test("client subscription lifecycle ensures session and calls client routes clea
   });
   await client.commerce.subscription.switch({
     policy: buyerPolicy,
-    space_id: tenantId,
+    space_id: spaceId,
     id: subscriptionId,
     expected_updated_at: 10,
     target_access_id: accessId,
     price_id: priceId,
   });
-  assert.deepEqual(await client.commerce.subscription.reviewTerms({ space_id: tenantId, id: subscriptionId, ...ownTermsBody }), sampleChange);
-  assert.deepEqual(await client.commerce.subscription.changeTerms({ space_id: tenantId, id: subscriptionId, ...ownTermsBody }), sampleChange);
+  assert.deepEqual(await client.commerce.subscription.reviewTerms({ space_id: spaceId, id: subscriptionId, ...ownTermsBody }), sampleChange);
+  assert.deepEqual(await client.commerce.subscription.changeTerms({ space_id: spaceId, id: subscriptionId, ...ownTermsBody }), sampleChange);
   assert.deepEqual(
     await client.commerce.subscription.withdrawTerms({
-      space_id: tenantId,
+      space_id: spaceId,
       id: subscriptionId,
       expected_updated_at: 10,
       reason: "Stays monthly.",
     }),
     sampleChange,
   );
-  await client.commerce.subscription.findHistory({ space_id: tenantId, id: subscriptionId });
-  await client.commerce.subscription.findOrders({ space_id: tenantId, id: subscriptionId });
+  await client.commerce.subscription.findHistory({ space_id: spaceId, id: subscriptionId });
+  await client.commerce.subscription.findOrders({ space_id: spaceId, id: subscriptionId });
   await client.commerce.subscription.getSwitchDeliveryOptions({
     policy: buyerPolicy,
-    space_id: tenantId,
+    space_id: spaceId,
     id: subscriptionId,
     delivery_id: deliveryId,
     expected_updated_at: 10,
@@ -312,21 +312,21 @@ test("client subscription lifecycle ensures session and calls client routes clea
   assert.deepEqual(
     calls.map((c) => `${c.method} ${c.url.pathname}`),
     [
-      `POST /v1/tenants/${tenantId}/subscriptions/query`,
-      `GET /v1/tenants/${tenantId}/subscriptions/${subscriptionId}`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/cancel`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/pause`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/resume`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/skip-next`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/payment-method`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/switch/review`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/switch`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/review-terms`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/change-terms`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/withdraw-terms`,
-      `GET /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/history`,
-      `GET /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/orders`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/switch-delivery-options/${deliveryId}`,
+      `POST /v1/spaces/${spaceId}/subscriptions/query`,
+      `GET /v1/spaces/${spaceId}/subscriptions/${subscriptionId}`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/cancel`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/pause`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/resume`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/skip-next`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/payment-method`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/switch/review`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/switch`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/review-terms`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/change-terms`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/withdraw-terms`,
+      `GET /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/history`,
+      `GET /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/orders`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/switch-delivery-options/${deliveryId}`,
     ],
   );
   assert.deepEqual(calls.find((c) => c.url.pathname.endsWith("/payment-method")).body, {
@@ -347,7 +347,7 @@ test("client subscription lifecycle ensures session and calls client routes clea
   assert.ok(salesChannelId && marketId);
 });
 
-test("the store's own terms actions call the client routes of the store's tenant", async (context) => {
+test("the store's own terms actions call the client routes of the store's space", async (context) => {
   const calls = recordFetch(context, () => sampleChange);
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl: baseUrl, sessionStorage: signedInStorage(identityId) });
   assert.equal(typeof store.commerce.subscription.joinFree, "function");
@@ -360,9 +360,9 @@ test("the store's own terms actions call the client routes of the store's tenant
   assert.deepEqual(
     calls.map((c) => `${c.method} ${c.url.pathname}`),
     [
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/review-terms`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/change-terms`,
-      `POST /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/withdraw-terms`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/review-terms`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/change-terms`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/withdraw-terms`,
     ],
   );
   assert.deepEqual(calls[0].body, ownTermsBody);
@@ -388,7 +388,7 @@ test("the client and the store read one terms revision by id with the current na
   assert.equal("reviewCancellation" in store.commerce.subscription, false);
 
   assert.deepEqual(
-    await client.commerce.subscription.getTerms({ space_id: tenantId, id: subscriptionId, terms_id: termsId }),
+    await client.commerce.subscription.getTerms({ space_id: spaceId, id: subscriptionId, terms_id: termsId }),
     termsDetail,
   );
   assert.deepEqual(await store.commerce.subscription.getTerms({ id: subscriptionId, terms_id: termsId }), termsDetail);
@@ -396,8 +396,8 @@ test("the client and the store read one terms revision by id with the current na
   assert.deepEqual(
     calls.map((c) => `${c.method} ${c.url.pathname}`),
     [
-      `GET /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/terms/${termsId}`,
-      `GET /v1/tenants/${tenantId}/subscriptions/${subscriptionId}/terms/${termsId}`,
+      `GET /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/terms/${termsId}`,
+      `GET /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/terms/${termsId}`,
     ],
   );
 });

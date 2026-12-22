@@ -209,7 +209,7 @@ test("httpClient.postStream handles auth, actAs, and 401 token refresh inside su
   client.setActAs(ids.member);
   const events = [];
   const reply = await client.support.conversation.streamMessage({
-    space_id: ids.tenant,
+    space_id: ids.space,
     conversation_id: ids.cart,
     id: ids.line,
     text: "Hi",
@@ -220,9 +220,9 @@ test("httpClient.postStream handles auth, actAs, and 401 token refresh inside su
   assert.equal(events[0].event, "delta");
   assert.equal(events[1].event, "done");
   assert.deepEqual(seen, [
-    { method: "POST", path: `/v1/tenants/${ids.tenant}/conversations/${ids.cart}/messages/stream`, auth: `Bearer ${accessToken}`, actAs: ids.member, accept: "text/event-stream" },
+    { method: "POST", path: `/v1/spaces/${ids.space}/inbox-conversations/${ids.cart}/messages/stream`, auth: `Bearer ${accessToken}`, actAs: ids.member, accept: "text/event-stream" },
     { method: "POST", path: "/v1/auth/refresh", auth: null, actAs: null, accept: "application/json" },
-    { method: "POST", path: `/v1/tenants/${ids.tenant}/conversations/${ids.cart}/messages/stream`, auth: `Bearer ${refreshed}`, actAs: ids.member, accept: "text/event-stream" },
+    { method: "POST", path: `/v1/spaces/${ids.space}/inbox-conversations/${ids.cart}/messages/stream`, auth: `Bearer ${refreshed}`, actAs: ids.member, accept: "text/event-stream" },
   ]);
 });
 
@@ -237,11 +237,11 @@ test("parent-carried client keeps durable write flows without opening visitor se
   });
   const network = createArky({ apiUrl, ...fixedIdFactories, sessionStorage: signedInStorage() });
   const clinic = createArky({ apiUrl, ...fixedIdFactories, parentSession: { carrier: network.carrier } });
-  const rec = await clinic.content.record.create({ space_id: ids.tenant, collection_id: ids.form, fields: [] });
+  const rec = await clinic.content.record.create({ space_id: ids.space, collection_id: ids.form, fields: [] });
   assert.ok(rec.id);
-  const conv = await clinic.support.conversation.start({ space_id: ids.tenant, inbox_key: "chat", language: "en", text: "Hello" });
+  const conv = await clinic.support.conversation.start({ space_id: ids.space, inbox_key: "chat", language: "en", text: "Hello" });
   assert.ok(conv.conversation.id);
-  await clinic.actions.track({ space_id: ids.tenant, key: "search", data: { q: "x" } });
+  await clinic.actions.track({ space_id: ids.space, key: "search", data: { q: "x" } });
   assert.equal(calls.some((call) => call.path.endsWith("/auth/anonymous")), false);
   assert.equal(calls.length, 3);
 });
@@ -279,7 +279,7 @@ test("LiveSocketMultiplexer supports LiveSubscribeInput per-topic tokens and ful
   });
   const refused = [];
   const u1 = mux.subscribe({
-    space_id: ids.tenant,
+    space_id: ids.space,
     topics: [{ topic: { type: "cart", id: ids.cart }, token: "tok-old" }],
     onEvent: (event) => {
       if (event.type === "refused") refused.push(event);
@@ -295,7 +295,7 @@ test("LiveSocketMultiplexer supports LiveSubscribeInput per-topic tokens and ful
   assert.equal(refused.length, 1);
 
   const u2 = mux.subscribe({
-    space_id: ids.tenant,
+    space_id: ids.space,
     topics: [{ topic: { type: "cart", id: ids.cart }, token: "tok-new" }],
     onEvent: () => {},
   });
@@ -317,7 +317,7 @@ test("LiveSocketMultiplexer supports LiveSubscribeInput per-topic tokens and ful
 
 test("initialize exposes reactive catalog_access, preferredCatalogTier, content.resolveFields, and bounded scope caches", async (context) => {
   const accessA = {
-    space_id: ids.tenant,
+    space_id: ids.space,
     market_id: ids.market,
     sales_channel_id: ids.channel,
     tiers: [
@@ -326,7 +326,7 @@ test("initialize exposes reactive catalog_access, preferredCatalogTier, content.
       { tier: "see-tier", item_type: "booking_service", level: { type: "see_prices" } },
     ],
   };
-  const mediaItem = { id: ids.picked, space_id: ids.tenant, mime_type: "image/png", resolutions: {} };
+  const mediaItem = { id: ids.picked, space_id: ids.space, mime_type: "image/png", resolutions: {} };
   const calls = recordFetch(context, (call) => {
     if (call.path.endsWith("/markets/by-key/hrv")) return marketRecord("hrv");
     if (call.path.endsWith("/catalog-access")) return accessA;
@@ -464,7 +464,7 @@ test("checkoutFlow wires multi-channel confirmation continuation, B2B on_account
   const confirmationId = "6b2d8f14-3a97-4c5e-b1f0-9d7e2a4c6b38";
   const challengeId = "7b2d8f14-3a97-4c5e-b1f0-9d7e2a4c6b38";
   const companyBuyer = { type: "company", company_id: ids.company, purchase_order: { type: "none" } };
-  const cartData = cartRecord({ buyer: companyBuyer, line_items: [{ type: "product", id: ids.line, variant_id: ids.variant, quantity: 1, record_id: null, price: { price_id: ids.price } }] });
+  const cartData = cartRecord({ buyer: companyBuyer, lines: [{ type: "product", id: ids.line, variant_id: ids.variant, quantity: 1, record_id: null, price: { price_id: ids.price } }] });
   const continuedConfirmation = {
     id: confirmationId,
     mode: { type: "confirm_phone_and_email" },
@@ -522,7 +522,7 @@ test("checkoutFlow wires multi-channel confirmation continuation, B2B on_account
   assert.ok(longEmail.length < 254);
   await assert.rejects(
     store.arky.commerce.cart.checkout({
-      space_id: ids.tenant,
+      space_id: ids.space,
       ...checkoutRequest({ contact_email: { email: longEmail, language: "en" } }),
     }),
     TypeError,
@@ -543,56 +543,56 @@ test("new 0.34.0 operator, subscription, me.cartConfirmations, provider, deletio
   const api = adminClient();
   const meClient = createArky({ apiUrl, ...fixedIdFactories, sessionStorage: signedInStorage() });
 
-  await api.commerce.subscription.transferMinimum({ space_id: ids.tenant, from_grant_id: ids.accessGrant, to_grant_id: ids.plan, quantity: 10, reason: "Move" });
-  await api.commerce.subscription.getCalendar({ space_id: ids.tenant, id: ids.accessGrant });
-  await api.commerce.subscription.findChanges({ space_id: ids.tenant, id: ids.accessGrant });
-  await api.commerce.subscription.getDeliveryOptions({ space_id: ids.tenant, id: ids.accessGrant, delivery_id: ids.line, expected_updated_at: 1, terms_id: ids.plan, language: "en", quantity: 1, billing_address: null, purchase_order: { type: "none" } });
+  await api.commerce.subscription.transferMinimum({ space_id: ids.space, from_grant_id: ids.accessGrant, to_grant_id: ids.plan, quantity: 10, reason: "Move" });
+  await api.commerce.subscription.getCalendar({ space_id: ids.space, id: ids.accessGrant });
+  await api.commerce.subscription.findChanges({ space_id: ids.space, id: ids.accessGrant });
+  await api.commerce.subscription.getDeliveryOptions({ space_id: ids.space, id: ids.accessGrant, delivery_id: ids.line, expected_updated_at: 1, terms_id: ids.plan, language: "en", quantity: 1, billing_address: null, purchase_order: { type: "none" } });
 
   await meClient.me.cartConfirmations.find({ language: "en" });
   await meClient.me.cartConfirmations.accept({ id: ids.cart, order_id: ids.order, order_token: factoryOrderToken, expected_updated_at: 1, presentation_digest: "d".repeat(64), language: "en", payment: { type: "free" } });
   await meClient.me.cartConfirmations.decline({ id: ids.cart });
 
-  await api.commerce.payment.find({ space_id: ids.tenant, index: "payments", has_open_dispute: true, has_unknown_refund: false });
-  await api.commerce.payment.cancel({ space_id: ids.tenant, payment_id: ids.payment, expected_updated_at: 2, reason: "Abandoned" });
-  await api.commerce.payment.dismissIncoming({ space_id: ids.tenant, job_id: "job-1", payment_option_id: ids.paymentOption, expected_budget_started_at: 100, reason: "Unmatched incoming event" });
-  await api.commerce.payment.resolveRefund({ space_id: ids.tenant, payment_id: ids.payment, refund_id: ids.line, expected_updated_at: 3, outcome: { type: "stripe_refund", stripe_refund_id: "re_123" } });
+  await api.commerce.payment.find({ space_id: ids.space, index: "payments", has_open_dispute: true, has_unknown_refund: false });
+  await api.commerce.payment.cancel({ space_id: ids.space, payment_id: ids.payment, expected_updated_at: 2, reason: "Abandoned" });
+  await api.commerce.payment.dismissIncoming({ space_id: ids.space, job_id: "job-1", payment_option_id: ids.paymentOption, expected_budget_started_at: 100, reason: "Unmatched incoming event" });
+  await api.commerce.payment.resolveRefund({ space_id: ids.space, payment_id: ids.payment, refund_id: ids.line, expected_updated_at: 3, outcome: { type: "stripe_refund", stripe_refund_id: "re_123" } });
 
-  await api.space.provider.replaceElevenLabsKey({ space_id: ids.tenant, id: ids.picked, expected_updated_at: 5, api_key: "xi_new" });
-  await api.space.requestDeletion({ id: ids.tenant, confirmation: "shop", expected_updated_at: 6, acknowledge_open_disputes: true });
+  await api.space.provider.replaceElevenLabsKey({ space_id: ids.space, id: ids.picked, expected_updated_at: 5, api_key: "xi_new" });
+  await api.space.requestDeletion({ id: ids.space, confirmation: "shop", expected_updated_at: 6, acknowledge_open_disputes: true });
 
-  await api.identities.startRecovery({ space_id: ids.tenant, id: ids.picked, identity_id: ids.user, action: { type: "clear_pin" }, channel: { type: "email", email: "recover@example.test", language: "en" }, identity_scope: { type: "tenant" } });
-  await api.support.conversation.createInvite({ space_id: ids.tenant, conversation_id: ids.cart, id: ids.line, role: "identity", target: { type: "identity", identity_id: ids.user }, identity_scope: { type: "network" } });
-  await api.support.conversation.redeemInvite({ space_id: ids.tenant, token: "arky_cinv_abc", identity_scope: { type: "tenant" } });
-  await api.support.conversation.reply({ space_id: ids.tenant, conversation_id: ids.cart, id: ids.otherLine, newest_message_sequence: 1, text: "Internal", delivery: "email", visible_in_chat: false });
+  await api.identities.startRecovery({ space_id: ids.space, id: ids.picked, identity_id: ids.user, action: { type: "clear_pin" }, channel: { type: "email", email: "recover@example.test", language: "en" }, identity_scope: { type: "space" } });
+  await api.support.conversation.createInvite({ space_id: ids.space, conversation_id: ids.cart, id: ids.line, role: "identity", target: { type: "identity", identity_id: ids.user }, identity_scope: { type: "network" } });
+  await api.support.conversation.redeemInvite({ space_id: ids.space, token: "arky_cinv_abc", identity_scope: { type: "space" } });
+  await api.support.conversation.reply({ space_id: ids.space, conversation_id: ids.cart, id: ids.otherLine, newest_message_sequence: 1, text: "Internal", delivery: "email", visible_in_chat: false });
 
   assert.deepEqual(
     calls.map((call) => [call.method, call.path]),
     [
-      ["POST", `/v1/tenants/${ids.tenant}/subscriptions/transfer-minimum`],
-      ["GET", `/v1/tenants/${ids.tenant}/subscriptions/${ids.accessGrant}/calendar`],
-      ["GET", `/v1/tenants/${ids.tenant}/subscriptions/${ids.accessGrant}/changes`],
-      ["POST", `/v1/tenants/${ids.tenant}/subscriptions/${ids.accessGrant}/delivery-options/${ids.line}`],
+      ["POST", `/v1/spaces/${ids.space}/subscriptions/transfer-minimum`],
+      ["GET", `/v1/spaces/${ids.space}/subscriptions/${ids.accessGrant}/calendar`],
+      ["GET", `/v1/spaces/${ids.space}/subscriptions/${ids.accessGrant}/changes`],
+      ["POST", `/v1/spaces/${ids.space}/subscriptions/${ids.accessGrant}/delivery-options/${ids.line}`],
       ["GET", "/v1/identities/me/cart-confirmations"],
       ["POST", `/v1/identities/me/cart-confirmations/${ids.cart}/accept`],
       ["POST", `/v1/identities/me/cart-confirmations/${ids.cart}/decline`],
-      ["POST", `/v1/tenants/${ids.tenant}/payments/query`],
-      ["POST", `/v1/tenants/${ids.tenant}/payments/${ids.payment}/cancel`],
-      ["POST", `/v1/tenants/${ids.tenant}/incoming-payments/dismiss`],
-      ["POST", `/v1/tenants/${ids.tenant}/payments/${ids.payment}/refunds/${ids.line}/resolve`],
-      ["POST", `/v1/tenants/${ids.tenant}/tenant-providers/elevenlabs/${ids.picked}/replace-api-key`],
-      ["POST", `/v1/tenants/${ids.tenant}/deletion`],
-      ["POST", `/v1/tenants/${ids.tenant}/identities/${ids.user}/recovery`],
-      ["POST", `/v1/tenants/${ids.tenant}/conversations/${ids.cart}/invites`],
-      ["POST", `/v1/tenants/${ids.tenant}/conversations/invites/redeem`],
-      ["POST", `/v1/tenants/${ids.tenant}/conversations/${ids.cart}/messages`],
+      ["POST", `/v1/spaces/${ids.space}/payments/query`],
+      ["POST", `/v1/spaces/${ids.space}/payments/${ids.payment}/cancel`],
+      ["POST", `/v1/spaces/${ids.space}/incoming-payments/dismiss`],
+      ["POST", `/v1/spaces/${ids.space}/payments/${ids.payment}/refunds/${ids.line}/resolve`],
+      ["POST", `/v1/spaces/${ids.space}/space-providers/elevenlabs/${ids.picked}/replace-api-key`],
+      ["POST", `/v1/spaces/${ids.space}/deletion`],
+      ["POST", `/v1/spaces/${ids.space}/identities/${ids.user}/recovery`],
+      ["POST", `/v1/spaces/${ids.space}/inbox-conversations/${ids.cart}/invites`],
+      ["POST", `/v1/spaces/${ids.space}/inbox-conversations/invites/redeem`],
+      ["POST", `/v1/spaces/${ids.space}/inbox-conversations/${ids.cart}/messages`],
     ],
   );
   assert.equal(calls[7].body.has_open_dispute, true);
   assert.equal(calls[7].body.has_unknown_refund, false);
   assert.deepEqual(calls[10].body.outcome, { type: "stripe_refund", stripe_refund_id: "re_123" });
   assert.equal(calls[12].body.acknowledge_open_disputes, true);
-  assert.deepEqual(calls[13].body.identity_scope, { type: "tenant" });
+  assert.deepEqual(calls[13].body.identity_scope, { type: "space" });
   assert.deepEqual(calls[14].body.identity_scope, { type: "network" });
-  assert.deepEqual(calls[15].body.identity_scope, { type: "tenant" });
+  assert.deepEqual(calls[15].body.identity_scope, { type: "space" });
   assert.equal(calls[16].body.visible_in_chat, false);
 });

@@ -1,7 +1,7 @@
 import { requireId } from "./ids";
 import { isPlainObject, isRecord } from "./record";
 import { checkRecordQueries } from "./recordQuery";
-import { requireTenantId } from "./tenantTarget";
+import { requireSpaceId } from "./spaceTarget";
 
 export function checkKeys(value: unknown, allowed: readonly string[]): asserts value is Record<string, unknown> {
   if (!isRecord(value) || Object.keys(value).some((key) => !allowed.includes(key))) {
@@ -277,7 +277,7 @@ function checkCatalogPriceBasis(basis: unknown): void {
 export function checkCatalogQuery(request: unknown): Record<string, unknown> {
   if (!isPlainObject(request)) throw new TypeError("Catalog query request must be a plain object");
   checkFlatQuery(request);
-  requireTenantId(request.space_id);
+  requireSpaceId(request.space_id);
   checkKeys(request, allowedCatalogQueryParams);
   const { space_id: _spaceId, ...params } = request;
   if (params.company_id !== undefined) requireId(params.company_id, "company");

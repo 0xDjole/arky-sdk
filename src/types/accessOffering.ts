@@ -113,7 +113,7 @@ export type CatalogChannels =
 
 export type AccessOfferingErrorCode =
   | "ACCESS.PERMISSION_NOT_SUBSCRIBABLE"
-  | "ACCESS.TENANT_FEATURES_NETWORK_ONLY"
+  | "ACCESS.SPACE_FEATURES_NETWORK_ONLY"
   | "ACCESS_GRANT.DIRECT_CATALOG_ONLY";
 
 export interface FindAccessOfferingsParams {
@@ -206,7 +206,7 @@ export type CancellationSettlement = "no_refund" | "refund_unused" | "refund_ful
 
 export type MigrationBenefit = Extract<
   AccessRule,
-  { type: "get_product" | "rent_product" | "booking_sessions" | "product_allowance" | "purchase_limit" | "purchase_minimum" | "tenant_features" }
+  { type: "get_product" | "rent_product" | "booking_sessions" | "product_allowance" | "purchase_limit" | "purchase_minimum" | "space_features" }
 >;
 
 export type MigrationChange =

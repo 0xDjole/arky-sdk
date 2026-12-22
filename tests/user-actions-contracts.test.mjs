@@ -30,7 +30,7 @@ test("Admin queries the typed action timeline and identities through the unified
   const actions = [
     {
       id: "a1d5c3e7-2b94-4f60-8e1a-7c3d9b5f2a46",
-      space_id: ids.tenant,
+      space_id: ids.space,
       identity_id: ids.user,
       origin: { type: "storefront", session_id: ids.session },
       type: { type: "custom", key: "product.view", data: { path: "/products/example" } },
@@ -38,17 +38,17 @@ test("Admin queries the typed action timeline and identities through the unified
     },
     {
       id: "c8e2a6f4-1d37-4b95-a0c8-3e5f7d9b1c62",
-      space_id: ids.tenant,
+      space_id: ids.space,
       identity_id: ids.user,
-      origin: { type: "arky" },
+      origin: { type: "platform" },
       type: { type: "order_placed", order_id: ids.order },
       occurred_at: 2,
     },
     {
       id: "e4b7d1a9-3c52-4f86-b0d3-8a6c2e9f5b17",
-      space_id: ids.tenant,
+      space_id: ids.space,
       identity_id: ids.user,
-      origin: { type: "arky" },
+      origin: { type: "platform" },
       type: { type: "subscription_switched", from_access_id: ids.access, to_access_id: ids.plan },
       occurred_at: 3,
     },
@@ -57,20 +57,20 @@ test("Admin queries the typed action timeline and identities through the unified
     ? { items: actions, cursor: null }
     : { items: [], cursor: null });
   const admin = createArky({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  const found = await admin.actions.find({ space_id: ids.tenant, index: "actions", identity_id: ids.user, limit: 20 });
-  await admin.identities.find({ space_id: ids.tenant, index: "identities", has_user_action: true });
+  const found = await admin.actions.find({ space_id: ids.space, index: "actions", identity_id: ids.user, limit: 20 });
+  await admin.identities.find({ space_id: ids.space, index: "identities", has_user_action: true });
   assert.deepEqual(found, { items: actions, cursor: null });
   assert.deepEqual(found.items.map((action) => action.type.type), ["custom", "order_placed", "subscription_switched"]);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
-    ["POST", `/v1/tenants/${ids.tenant}/actions/query`, { index: "actions", identity_id: ids.user, limit: 20 }],
-    ["POST", `/v1/tenants/${ids.tenant}/identities/query`, { index: "identities", has_user_action: true }],
+    ["POST", `/v1/spaces/${ids.space}/actions/query`, { index: "actions", identity_id: ids.user, limit: 20 }],
+    ["POST", `/v1/spaces/${ids.space}/identities/query`, { index: "identities", has_user_action: true }],
   ]);
 });
 
-test("Admin lists the tenant's action keys and reads action analytics for up to sixteen keys", async (context) => {
+test("Admin lists the space's action keys and reads action analytics for up to sixteen keys", async (context) => {
   const keys = { built_in: ["order_placed"], custom: ["product.view"], cursor: "next" };
   const analytics = {
-    space_id: ids.tenant,
+    space_id: ids.space,
     from: "2026-12-01",
     to: "2026-12-05",
     page_views: { total: 3, days: [{ day: "2026-12-01", value: 3 }], months: [] },
@@ -78,11 +78,11 @@ test("Admin lists the tenant's action keys and reads action analytics for up to 
   };
   const calls = recordFetch(context, (call) => (call.path.endsWith("/actions/keys") ? keys : analytics));
   const admin = createArky({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  assert.deepEqual(await admin.actions.findKeys({ space_id: ids.tenant, limit: 50, cursor: "start" }), keys);
-  assert.deepEqual(await admin.actions.getAnalytics({ space_id: ids.tenant, from: "2026-12-01", to: "2026-12-05", keys: ["product.view", "order_placed"] }), analytics);
+  assert.deepEqual(await admin.actions.findKeys({ space_id: ids.space, limit: 50, cursor: "start" }), keys);
+  assert.deepEqual(await admin.actions.getAnalytics({ space_id: ids.space, from: "2026-12-01", to: "2026-12-05", keys: ["product.view", "order_placed"] }), analytics);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query]), [
-    ["GET", `/v1/tenants/${ids.tenant}/actions/keys`, { limit: "50", cursor: "start" }],
-    ["GET", `/v1/tenants/${ids.tenant}/analytics/actions`, { from: "2026-12-01", to: "2026-12-05", keys: JSON.stringify(["product.view", "order_placed"]) }],
+    ["GET", `/v1/spaces/${ids.space}/actions/keys`, { limit: "50", cursor: "start" }],
+    ["GET", `/v1/spaces/${ids.space}/analytics/actions`, { from: "2026-12-01", to: "2026-12-05", keys: JSON.stringify(["product.view", "order_placed"]) }],
   ]);
 });
 
@@ -129,12 +129,12 @@ test("initialized storefront tracks an action with the visitor session and only 
   await store.actions.track({ key: "product.view", data: { path: "/products/example" } });
   await store.actions.track({ key: "search" });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
-    ["POST", `/v1/tenants/${ids.tenant}/actions/track`, { id: actionId, key: "product.view", data: { path: "/products/example" } }],
-    ["POST", `/v1/tenants/${ids.tenant}/actions/track`, { id: actionId, key: "search" }],
+    ["POST", `/v1/spaces/${ids.space}/actions/track`, { id: actionId, key: "product.view", data: { path: "/products/example" } }],
+    ["POST", `/v1/spaces/${ids.space}/actions/track`, { id: actionId, key: "search" }],
   ]);
   for (const call of calls) {
     assert.equal(call.headers.get("authorization"), `Bearer ${visitorToken}`);
-    assert.equal(call.headers.get("x-arky-tenant-id"), null);
+    assert.equal(call.headers.get("x-arky-space-id"), null);
     assert.equal(call.headers.get("x-arky-sales-channel-id"), null);
   }
 });
@@ -143,8 +143,8 @@ test("the client action tracker forwards no caller user or session field", async
   browser();
   const calls = recordFetch(context, () => new Response(null, { status: 204 }));
   const client = createArky({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  await client.actions.track({ space_id: ids.otherTenant, key: "share", data: { channel: "email" }, identity_id: ids.otherUser });
-  assert.equal(calls[0].path, `/v1/tenants/${ids.otherTenant}/actions/track`);
+  await client.actions.track({ space_id: ids.otherSpace, key: "share", data: { channel: "email" }, identity_id: ids.otherUser });
+  assert.equal(calls[0].path, `/v1/spaces/${ids.otherSpace}/actions/track`);
   assert.deepEqual(calls[0].body, { id: actionId, key: "share", data: { channel: "email" } });
 });
 

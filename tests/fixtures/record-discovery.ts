@@ -5,7 +5,7 @@ import {
   type FindCollectionRecordPageParams,
   type GetRecordByKeyParams,
   type RecordQueryParams,
-  type RecordStatus,
+  type CollectionRecordStatus,
 } from "arky-sdk";
 
 type Assert<T extends true> = T;
@@ -59,7 +59,7 @@ type Arky = ReturnType<typeof createArky>;
 export type RecordDiscoveryContracts = [
   Assert<Equal<GetRecordByKeyParams, { space_id: string; collection_id: string; key: string }>>,
   Assert<Equal<keyof FindCollectionRecordPageParams, "space_id" | "id" | "identity_id" | "status" | "limit" | "cursor">>,
-  Assert<Equal<FindCollectionRecordPageParams["status"], RecordStatus["type"] | undefined>>,
+  Assert<Equal<FindCollectionRecordPageParams["status"], CollectionRecordStatus["type"] | undefined>>,
   Assert<Equal<{ space_id: string; id: string; identity_id: string; status: "draft" } extends FindCollectionRecordPageParams ? true : false, false>>,
   Assert<Equal<keyof Arky["content"]["record"], "find" | "get" | "getByKey" | "create" | "import" | "update" | "delete" | "print" | "fileLink">>,
   Assert<Missing<Arky["content"]["record"], "query">>,

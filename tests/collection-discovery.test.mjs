@@ -3,7 +3,7 @@ import test from "node:test";
 import { createArky } from "../dist/index.js";
 import { fixedIdFactories } from "./helpers/arky-fixtures.mjs";
 
-const TENANT_ID = "7a3f9e21-5c84-4d06-b2e9-0f1d6c8a4b73";
+const SPACE_ID = "7a3f9e21-5c84-4d06-b2e9-0f1d6c8a4b73";
 const COLLECTION_ID = "2c4e6a8b-0d1f-4a3c-9e5b-7d9f1b3d5e6a";
 const RECORD_ID = "3d5f7b9c-1e2a-4b4d-8f6c-8e0a2c4e6f7b";
 const storefrontIdentity = { spaceId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" };
@@ -14,20 +14,20 @@ function admin() {
 
 test("Collection query retains native filters and empty-page continuation while collection.find is removed", async (context) => {
   const calls = [];
-  const collection = { id: COLLECTION_ID, space_id: TENANT_ID, key: "guides", schema: [], fields: [], status: { type: "archived" }, created_at: 1, updated_at: 2, access: "write" };
+  const collection = { id: COLLECTION_ID, space_id: SPACE_ID, key: "guides", schema: [], fields: [], status: { type: "archived" }, created_at: 1, updated_at: 2, access: "write" };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ url: new URL(url), method: init.method, body: init.body ? JSON.parse(String(init.body)) : null });
     return new Response(JSON.stringify(calls.length === 1 ? { items: [], cursor: "next:+/=" } : { items: [collection], cursor: null }), { headers: { "content-type": "application/json" } });
   });
   const arky = admin();
   const filters = { ids: [COLLECTION_ID, "second"], key: "guides", query: "guide", status: "archived", sort_field: "key", sort_direction: "asc", limit: 1, created_at_from: 0, created_at_to: 2 };
-  const first = await arky.content.collection.find({ space_id: TENANT_ID, index: "collections", ...filters });
+  const first = await arky.content.collection.find({ space_id: SPACE_ID, index: "collections", ...filters });
   assert.deepEqual(first, { items: [], cursor: "next:+/=" });
-  assert.deepEqual(await arky.content.collection.find({ space_id: TENANT_ID, index: "collections", ...filters, cursor: first.cursor }), { items: [collection], cursor: null });
+  assert.deepEqual(await arky.content.collection.find({ space_id: SPACE_ID, index: "collections", ...filters, cursor: first.cursor }), { items: [collection], cursor: null });
   assert.equal(calls.length, 2);
   for (const call of calls) {
     assert.equal(call.method, "POST");
-    assert.equal(call.url.pathname, `/v1/tenants/${TENANT_ID}/collections/query`);
+    assert.equal(call.url.pathname, `/v1/spaces/${SPACE_ID}/collections/query`);
     assert.equal(call.body.index, "collections");
   }
   assert.equal(calls[0].body.cursor, undefined);
@@ -37,25 +37,25 @@ test("Collection query retains native filters and empty-page continuation while 
 test("Collection writes carry the app-picked id, typed schema and tagged editorial status with the version", async (context) => {
   const calls = [];
   const schema = [{ id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d", key: "heading", type: { type: "localized_text", required: true } }];
-  const collection = { id: COLLECTION_ID, space_id: TENANT_ID, key: "guides", schema, fields: [], status: { type: "active" }, created_at: 1, updated_at: 1, access: "write" };
+  const collection = { id: COLLECTION_ID, space_id: SPACE_ID, key: "guides", schema, fields: [], status: { type: "active" }, created_at: 1, updated_at: 1, access: "write" };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     const body = init.body ? JSON.parse(init.body) : undefined;
     calls.push({ url: new URL(url), method: init.method, body });
     return new Response(JSON.stringify({ ...collection, ...body }), { headers: { "content-type": "application/json" } });
   });
   const api = admin().content.collection;
-  assert.deepEqual(await api.create({ space_id: TENANT_ID, id: COLLECTION_ID, key: "guides", schema, fields: [] }), collection);
-  const updated = await api.update({ space_id: TENANT_ID, id: COLLECTION_ID, expected_updated_at: 1, status: { type: "archived" } });
+  assert.deepEqual(await api.create({ space_id: SPACE_ID, id: COLLECTION_ID, key: "guides", schema, fields: [] }), collection);
+  const updated = await api.update({ space_id: SPACE_ID, id: COLLECTION_ID, expected_updated_at: 1, status: { type: "archived" } });
   assert.deepEqual(updated.status, { type: "archived" });
-  await api.getByKey({ space_id: TENANT_ID, key: "guides/all" });
-  await api.get({ space_id: TENANT_ID, id: COLLECTION_ID });
+  await api.getByKey({ space_id: SPACE_ID, key: "guides/all" });
+  await api.get({ space_id: SPACE_ID, id: COLLECTION_ID });
   assert.deepEqual(calls.map(({ method, url, body }) => [method, url.pathname, body]), [
-    ["POST", `/v1/tenants/${TENANT_ID}/collections`, { id: COLLECTION_ID, key: "guides", schema, fields: [] }],
-    ["PUT", `/v1/tenants/${TENANT_ID}/collections/${COLLECTION_ID}`, { expected_updated_at: 1, status: { type: "archived" } }],
-    ["GET", `/v1/tenants/${TENANT_ID}/collections/by-key/guides%2Fall`, undefined],
-    ["GET", `/v1/tenants/${TENANT_ID}/collections/${COLLECTION_ID}`, undefined],
+    ["POST", `/v1/spaces/${SPACE_ID}/collections`, { id: COLLECTION_ID, key: "guides", schema, fields: [] }],
+    ["PUT", `/v1/spaces/${SPACE_ID}/collections/${COLLECTION_ID}`, { expected_updated_at: 1, status: { type: "archived" } }],
+    ["GET", `/v1/spaces/${SPACE_ID}/collections/by-key/guides%2Fall`, undefined],
+    ["GET", `/v1/spaces/${SPACE_ID}/collections/${COLLECTION_ID}`, undefined],
   ]);
-  await assert.rejects(async () => api.create({ space_id: TENANT_ID, id: "guides", key: "guides", schema, fields: [] }), TypeError);
+  await assert.rejects(async () => api.create({ space_id: SPACE_ID, id: "guides", key: "guides", schema, fields: [] }), TypeError);
   await assert.rejects(async () => api.getByKey({ key: "guides" }), TypeError);
   assert.equal(calls.length, 4);
 });
@@ -63,7 +63,7 @@ test("Collection writes carry the app-picked id, typed schema and tagged editori
 test("Collection embeddings can only be configured on a named search index", async (context) => {
   const fetch = context.mock.method(globalThis, "fetch", () => assert.fail("unexpected collection request"));
   const api = admin().content.collection;
-  const target = { space_id: TENANT_ID, id: COLLECTION_ID };
+  const target = { space_id: SPACE_ID, id: COLLECTION_ID };
   for (const embedding of [null, { type: "none" }, { type: "enabled", provider_id: RECORD_ID, field_keys: ["title"] }]) {
     await assert.rejects(async () => api.create({ ...target, key: "guides", schema: [], fields: [], embedding }), /named search index/);
     await assert.rejects(async () => api.update({ ...target, expected_updated_at: 1, embedding }), /named search index/);
@@ -84,15 +84,15 @@ test("a deleting collection's cleanup is a live read that answers each state wit
     return new Response(JSON.stringify(states[calls.length - 1]), { headers: { "content-type": "application/json" } });
   });
   const api = admin().content.collection;
-  for (const state of states) assert.deepEqual(await api.getCleanup({ space_id: TENANT_ID, id: COLLECTION_ID }), state);
-  assert.deepEqual(calls.map(({ method, url, body }) => [method, url.pathname, url.search, body]), Array(3).fill(["GET", `/v1/tenants/${TENANT_ID}/collections/${COLLECTION_ID}/cleanup`, "", undefined]));
+  for (const state of states) assert.deepEqual(await api.getCleanup({ space_id: SPACE_ID, id: COLLECTION_ID }), state);
+  assert.deepEqual(calls.map(({ method, url, body }) => [method, url.pathname, url.search, body]), Array(3).fill(["GET", `/v1/spaces/${SPACE_ID}/collections/${COLLECTION_ID}/cleanup`, "", undefined]));
   await assert.rejects(async () => api.getCleanup({ id: COLLECTION_ID }), TypeError);
   assert.equal(calls.length, 3);
 });
 
 test("a cleanup read of a live collection comes back as the Server's not-deleting refusal", async (context) => {
   context.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({ message: "The collection isn't being deleted", error: "COLLECTION.NOT_DELETING", status_code: 409, validation_errors: [] }), { status: 409, headers: { "content-type": "application/json" } }));
-  await assert.rejects(admin().content.collection.getCleanup({ space_id: TENANT_ID, id: COLLECTION_ID }), (error) => error.statusCode === 409 && error.code === "COLLECTION.NOT_DELETING");
+  await assert.rejects(admin().content.collection.getCleanup({ space_id: SPACE_ID, id: COLLECTION_ID }), (error) => error.statusCode === 409 && error.code === "COLLECTION.NOT_DELETING");
 });
 
 test("Record query preserves Field predicates, native ordering and opaque continuations while record.find is removed", async (context) => {
@@ -112,7 +112,7 @@ test("Record query preserves Field predicates, native ordering and opaque contin
   await arky.content.record.find({ space_id: storefrontIdentity.spaceId, index: "records", ...filters, cursor: page.cursor });
   assert.equal(calls.length, 2);
   assert.equal(calls[0].method, "POST");
-  assert.equal(calls[0].url.pathname, `/v1/tenants/${storefrontIdentity.spaceId}/collections/${COLLECTION_ID}/records/query`);
+  assert.equal(calls[0].url.pathname, `/v1/spaces/${storefrontIdentity.spaceId}/collections/${COLLECTION_ID}/records/query`);
   const { collection_id: _cid, ...flatFilters } = filters;
   assert.deepEqual(calls[0].body, { index: "records", ...flatFilters });
   assert.equal(calls[1].body.cursor, "record:+/=");
@@ -120,7 +120,7 @@ test("Record query preserves Field predicates, native ordering and opaque contin
 
 test("a record is read by its key within its collection without x-arky routing headers or slug routes", async (context) => {
   const calls = [];
-  const record = { id: RECORD_ID, space_id: TENANT_ID, collection_id: COLLECTION_ID, key: "guide", fields: [], schema: [], created_at: 1, updated_at: 1 };
+  const record = { id: RECORD_ID, space_id: SPACE_ID, collection_id: COLLECTION_ID, key: "guide", fields: [], schema: [], created_at: 1, updated_at: 1 };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ url: new URL(url), headers: new Headers(init.headers) });
     return new Response(JSON.stringify(record), { headers: { "content-type": "application/json" } });
@@ -128,14 +128,14 @@ test("a record is read by its key within its collection without x-arky routing h
   const client = admin();
   assert.equal("getBySlug" in client.content.record, false);
   assert.deepEqual(await client.content.record.getByKey({ space_id: storefrontIdentity.spaceId, collection_id: COLLECTION_ID, key: "guide" }), record);
-  assert.deepEqual(await client.content.record.getByKey({ space_id: TENANT_ID, collection_id: COLLECTION_ID, key: "guide" }), record);
+  assert.deepEqual(await client.content.record.getByKey({ space_id: SPACE_ID, collection_id: COLLECTION_ID, key: "guide" }), record);
   assert.deepEqual(calls.map(({ url }) => [url.pathname, Object.fromEntries(url.searchParams)]), [
-    [`/v1/tenants/${storefrontIdentity.spaceId}/records/by-key/guide`, { collection_id: COLLECTION_ID }],
-    [`/v1/tenants/${TENANT_ID}/records/by-key/guide`, { collection_id: COLLECTION_ID }],
+    [`/v1/spaces/${storefrontIdentity.spaceId}/collection-records/by-key/guide`, { collection_id: COLLECTION_ID }],
+    [`/v1/spaces/${SPACE_ID}/collection-records/by-key/guide`, { collection_id: COLLECTION_ID }],
   ]);
   for (const call of calls) {
     assert.equal(call.headers.has("x-arky-locale"), false);
-    assert.equal(call.headers.has("x-arky-tenant-id"), false);
+    assert.equal(call.headers.has("x-arky-space-id"), false);
   }
   for (const collection_id of [undefined, "guides"]) {
     await assert.rejects(async () => client.content.record.getByKey({ space_id: storefrontIdentity.spaceId, collection_id, key: "guide" }), TypeError);
@@ -147,23 +147,23 @@ test("Record writes use the app-picked id, send the required key, Field[] and th
   const calls = [];
   const fields = [{ id: "b1b1b1b1-0000-4000-8000-000000000001", key: "heading", type: { type: "localized_text", value: { en: "guide" } } }];
   const schema = [{ id: "b1b1b1b1-0000-4000-8000-000000000002", key: "diameter", label: { en: "Diameter" }, type: { type: "number", required: true, min: null, max: null } }];
-  const record = { id: RECORD_ID, collection_id: COLLECTION_ID, space_id: TENANT_ID, key: "guide", fields, schema, status: { type: "draft" }, created_at: 1, updated_at: 1, validation_errors: [], access: "write" };
+  const record = { id: RECORD_ID, collection_id: COLLECTION_ID, space_id: SPACE_ID, key: "guide", fields, schema, status: { type: "draft" }, created_at: 1, updated_at: 1, validation_errors: [], access: "write" };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ url: new URL(url), method: init.method, body: init.body ? JSON.parse(init.body) : undefined });
     if (init.method === "DELETE") return new Response(JSON.stringify({ deleted: true }), { headers: { "content-type": "application/json" } });
     return new Response(JSON.stringify(init.method === "GET" ? { items: [record], cursor: null } : record), { headers: { "content-type": "application/json" } });
   });
   const api = admin().content.record;
-  await api.create({ space_id: TENANT_ID, id: RECORD_ID, collection_id: COLLECTION_ID, key: "guide", fields, schema });
+  await api.create({ space_id: SPACE_ID, id: RECORD_ID, collection_id: COLLECTION_ID, key: "guide", fields, schema });
   assert.deepEqual(calls[0].body, { id: RECORD_ID, collection_id: COLLECTION_ID, key: "guide", fields, schema });
-  assert.deepEqual((await api.update({ space_id: TENANT_ID, id: RECORD_ID, expected_updated_at: 1, status: { type: "draft" } })).status, { type: "draft" });
-  assert.equal(calls[1].url.pathname, `/v1/tenants/${TENANT_ID}/records/${RECORD_ID}`);
+  assert.deepEqual((await api.update({ space_id: SPACE_ID, id: RECORD_ID, expected_updated_at: 1, status: { type: "draft" } })).status, { type: "draft" });
+  assert.equal(calls[1].url.pathname, `/v1/spaces/${SPACE_ID}/collection-records/${RECORD_ID}`);
   assert.deepEqual(calls[1].body, { expected_updated_at: 1, status: { type: "draft" } });
-  assert.deepEqual(await admin().content.collection.findRecords({ space_id: TENANT_ID, id: COLLECTION_ID, limit: 10 }), { items: [record], cursor: null });
-  assert.equal(calls[2].url.pathname, `/v1/tenants/${TENANT_ID}/collections/${COLLECTION_ID}/records`);
+  assert.deepEqual(await admin().content.collection.findRecords({ space_id: SPACE_ID, id: COLLECTION_ID, limit: 10 }), { items: [record], cursor: null });
+  assert.equal(calls[2].url.pathname, `/v1/spaces/${SPACE_ID}/collections/${COLLECTION_ID}/records`);
   assert.equal(calls[2].url.searchParams.get("limit"), "10");
-  assert.deepEqual(await api.delete({ space_id: TENANT_ID, id: RECORD_ID, expected_updated_at: 2 }), { deleted: true });
+  assert.deepEqual(await api.delete({ space_id: SPACE_ID, id: RECORD_ID, expected_updated_at: 2 }), { deleted: true });
   assert.equal(calls[3].url.search, "?expected_updated_at=2");
-  await assert.rejects(async () => api.create({ space_id: TENANT_ID, id: "guide", collection_id: COLLECTION_ID, fields: [] }), TypeError);
+  await assert.rejects(async () => api.create({ space_id: SPACE_ID, id: "guide", collection_id: COLLECTION_ID, fields: [] }), TypeError);
   assert.equal(calls.length, 4);
 });

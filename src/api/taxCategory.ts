@@ -8,10 +8,10 @@ import type {
   TaxCategoryFindParams,
   UpdateTaxCategoryParams,
 } from "../types/tax";
-import type { TenantRecordByKeyParams, TenantRecordParams } from "../types/market";
+import type { SpaceRecordByKeyParams, SpaceRecordParams } from "../types/market";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { segment, tenantPath, tenantRecordPath } from "./paths";
+import { segment, spacePath, spaceRecordPath } from "./paths";
 
 const collection = "tax-categories";
 
@@ -20,33 +20,33 @@ export const createTaxCategoryApi = (apiConfig: ApiConfig) => ({
     checkFlatQuery(params);
     const { space_id, ...body } = params;
     return apiConfig.httpClient.post<PaginatedResponse<TaxCategory>>(
-      tenantPath(space_id, `${collection}/query`),
+      spacePath(space_id, `${collection}/query`),
       body,
       options,
     );
   },
 
-  get(params: TenantRecordParams, options?: RequestOptions): Promise<TaxCategory> {
-    return apiConfig.httpClient.get<TaxCategory>(tenantRecordPath(params.space_id, collection, params.id), options);
+  get(params: SpaceRecordParams, options?: RequestOptions): Promise<TaxCategory> {
+    return apiConfig.httpClient.get<TaxCategory>(spaceRecordPath(params.space_id, collection, params.id), options);
   },
 
-  getByKey(params: TenantRecordByKeyParams, options?: RequestOptions): Promise<TaxCategory> {
-    return apiConfig.httpClient.get<TaxCategory>(tenantPath(params.space_id, `${collection}/by-key/${segment(params.key)}`), options);
+  getByKey(params: SpaceRecordByKeyParams, options?: RequestOptions): Promise<TaxCategory> {
+    return apiConfig.httpClient.get<TaxCategory>(spacePath(params.space_id, `${collection}/by-key/${segment(params.key)}`), options);
   },
 
   create(params: CreateTaxCategoryParams, options?: RequestOptions): Promise<TaxCategory> {
     requireId(params.id, "tax category");
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<TaxCategory>(tenantPath(space_id, collection), body, options);
+    return apiConfig.httpClient.post<TaxCategory>(spacePath(space_id, collection), body, options);
   },
 
   update(params: UpdateTaxCategoryParams, options?: RequestOptions): Promise<TaxCategory> {
     const { space_id, id, ...body } = params;
-    return apiConfig.httpClient.put<TaxCategory>(tenantRecordPath(space_id, collection, id), body, options);
+    return apiConfig.httpClient.put<TaxCategory>(spaceRecordPath(space_id, collection, id), body, options);
   },
 
   delete(params: DeleteTaxCategoryParams, options?: RequestOptions): Promise<DeletedResponse> {
-    return apiConfig.httpClient.delete<DeletedResponse>(tenantRecordPath(params.space_id, collection, params.id), {
+    return apiConfig.httpClient.delete<DeletedResponse>(spaceRecordPath(params.space_id, collection, params.id), {
       ...options,
       params: { expected_updated_at: params.expected_updated_at },
     });

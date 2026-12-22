@@ -33,7 +33,7 @@ type StripeCheckout = Extract<CheckoutPaymentAction, { type: "stripe_embedded_ch
 type CardConfirmation = Extract<CheckoutPaymentAction, { type: "stripe_card_confirmation" }>;
 
 export type StripeConnectionContracts = [
-  Assert<Missing<Options, "stripe" | "arkyStripe">>,
+  Assert<Missing<Options, "stripe" | "simulatedStripe">>,
   Assert<Equal<Parameters<ProviderApi["connectStripe"]>[0], ConnectStripeProviderParams>>,
   Assert<Equal<ConnectStripeProviderParams, { space_id: string; id: string; restricted_key: string; publishable_key: string }>>,
   Assert<Equal<Awaited<ReturnType<ProviderApi["connectStripe"]>>, Provider>>,
@@ -93,5 +93,5 @@ export const option: CreateCardPaymentOptionParams = {
   key: "stripe",
   fields: [],
   status: "active",
-  saved_card_terms: { en: "The Tenant's exact saved-card wording." },
+  saved_card_terms: { en: "The Space's exact saved-card wording." },
 };

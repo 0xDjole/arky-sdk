@@ -16,7 +16,7 @@ import type {
   RecordPaymentsParams,
   RecordRefundReceiptParams,
   RecordedPayments,
-  RefundReceiptInput,
+  PaymentRefundReceiptInput,
   ResolvePaymentChargeParams,
   ResolvePaymentHoldParams,
   ResolvePaymentRefundParams,
@@ -25,26 +25,26 @@ import type {
 } from "../types/payment";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { segment, tenantPath, tenantRecordPath } from "./paths";
+import { segment, spacePath, spaceRecordPath } from "./paths";
 
 const collection = "payments";
 
-const refundReceiptBody = (receipt: RefundReceiptInput): RefundReceiptInput =>
+const refundReceiptBody = (receipt: PaymentRefundReceiptInput): PaymentRefundReceiptInput =>
   receipt.type === "sent"
     ? { type: receipt.type, reference: receipt.reference, method: receipt.method }
     : { type: receipt.type, reference: receipt.reference };
 
 export const createPaymentApi = (apiConfig: ApiConfig) => {
-  const paymentPath = (tenantId: string, id: string) => tenantRecordPath(tenantId, collection, id);
-  const refundPath = (tenantId: string, paymentId: string, refundId: string) =>
-    `${paymentPath(tenantId, paymentId)}/refunds/${segment(refundId)}`;
+  const paymentPath = (spaceId: string, id: string) => spaceRecordPath(spaceId, collection, id);
+  const refundPath = (spaceId: string, paymentId: string, refundId: string) =>
+    `${paymentPath(spaceId, paymentId)}/refunds/${segment(refundId)}`;
 
   return {
     find(params: PaymentFindParams, options?: RequestOptions): Promise<PaginatedResponse<Payment>> {
       checkFlatQuery(params);
       const { space_id, ...body } = params;
       return apiConfig.httpClient.post<PaginatedResponse<Payment>>(
-        tenantPath(space_id, `${collection}/query`),
+        spacePath(space_id, `${collection}/query`),
         body,
         options,
       );
@@ -52,7 +52,7 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
 
     findIncoming(params: FindIncomingPaymentsParams, options?: RequestOptions): Promise<PaginatedResponse<ExhaustedPayment>> {
       const { space_id, cursor } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<ExhaustedPayment>>(tenantPath(space_id, "incoming-payments"), {
+      return apiConfig.httpClient.get<PaginatedResponse<ExhaustedPayment>>(spacePath(space_id, "incoming-payments"), {
         ...options,
         params: { cursor },
       });
@@ -61,7 +61,7 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
     retryIncoming(params: RetryIncomingPaymentParams, options?: RequestOptions): Promise<{ success: boolean }> {
       const { space_id, cursor, job_id, payment_option_id, expected_budget_started_at } = params;
       return apiConfig.httpClient.post<{ success: boolean }>(
-        tenantPath(space_id, "incoming-payments/retry"),
+        spacePath(space_id, "incoming-payments/retry"),
         { cursor, job_id, payment_option_id, expected_budget_started_at },
         options,
       );
@@ -70,7 +70,7 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
     dismissIncoming(params: DismissIncomingPaymentParams, options?: RequestOptions): Promise<{ success: boolean }> {
       const { space_id, cursor, job_id, payment_option_id, expected_budget_started_at } = params;
       return apiConfig.httpClient.post<{ success: boolean }>(
-        tenantPath(space_id, "incoming-payments/dismiss"),
+        spacePath(space_id, "incoming-payments/dismiss"),
         { cursor, job_id, payment_option_id, expected_budget_started_at },
         options,
       );
@@ -83,7 +83,7 @@ export const createPaymentApi = (apiConfig: ApiConfig) => {
     record(params: RecordPaymentsParams, options?: RequestOptions): Promise<RecordedPayments> {
       for (const payment of params.payments) requireId(payment.id, "payment");
       return apiConfig.httpClient.post<RecordedPayments>(
-        `${tenantRecordPath(params.space_id, "orders", params.order_id)}/payments`,
+        `${spaceRecordPath(params.space_id, "orders", params.order_id)}/payments`,
         {
           fiscal_device_id: params.fiscal_device_id,
           payments: params.payments.map((payment) => ({

@@ -27,7 +27,7 @@ import type {
 import type { CollectionFindParams, RecordFindParams } from "../types/lookup";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { segment, tenantPath, tenantRecordPath } from "./paths";
+import { segment, spacePath, spaceRecordPath } from "./paths";
 
 function checkCollectionWrite(params: CreateCollectionParams | UpdateCollectionParams) {
   if ("embedding" in params) throw new TypeError("Configure embeddings on a named search index");
@@ -38,22 +38,22 @@ export const createCollectionApi = (apiConfig: ApiConfig) => ({
     checkFlatQuery(params);
     const { space_id, ...body } = params;
     return apiConfig.httpClient.post<PaginatedResponse<Collection>>(
-      tenantPath(space_id, "collections/query"),
+      spacePath(space_id, "collections/query"),
       body,
       options,
     );
   },
 
   get(params: GetCollectionParams, options?: RequestOptions): Promise<Collection> {
-    return apiConfig.httpClient.get<Collection>(tenantRecordPath(params.space_id, "collections", params.id), options);
+    return apiConfig.httpClient.get<Collection>(spaceRecordPath(params.space_id, "collections", params.id), options);
   },
 
   getByKey(params: GetCollectionByKeyParams, options?: RequestOptions): Promise<Collection> {
-    return apiConfig.httpClient.get<Collection>(tenantPath(params.space_id, `collections/by-key/${segment(params.key)}`), options);
+    return apiConfig.httpClient.get<Collection>(spacePath(params.space_id, `collections/by-key/${segment(params.key)}`), options);
   },
 
   findRecords(params: FindCollectionRecordPageParams, options?: RequestOptions): Promise<PaginatedResponse<ContentRecord>> {
-    return apiConfig.httpClient.get<PaginatedResponse<ContentRecord>>(`${tenantRecordPath(params.space_id, "collections", params.id)}/records`, {
+    return apiConfig.httpClient.get<PaginatedResponse<ContentRecord>>(`${spaceRecordPath(params.space_id, "collections", params.id)}/records`, {
       ...options,
       params: { identity_id: params.identity_id, status: params.status, limit: params.limit, cursor: params.cursor },
     });
@@ -63,17 +63,17 @@ export const createCollectionApi = (apiConfig: ApiConfig) => ({
     requireId(params.id, "collection");
     checkCollectionWrite(params);
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<Collection>(tenantPath(space_id, "collections"), body, options);
+    return apiConfig.httpClient.post<Collection>(spacePath(space_id, "collections"), body, options);
   },
 
   update(params: UpdateCollectionParams, options?: RequestOptions): Promise<Collection> {
     checkCollectionWrite(params);
     const { space_id, id, ...body } = params;
-    return apiConfig.httpClient.put<Collection>(tenantRecordPath(space_id, "collections", id), body, options);
+    return apiConfig.httpClient.put<Collection>(spaceRecordPath(space_id, "collections", id), body, options);
   },
 
   delete(params: DeleteCollectionParams, options?: RequestOptions): Promise<Collection> {
-    return apiConfig.httpClient.delete<Collection>(tenantRecordPath(params.space_id, "collections", params.id), {
+    return apiConfig.httpClient.delete<Collection>(spaceRecordPath(params.space_id, "collections", params.id), {
       ...options,
       params: { expected_updated_at: params.expected_updated_at },
     });
@@ -81,7 +81,7 @@ export const createCollectionApi = (apiConfig: ApiConfig) => ({
 
   getCleanup(params: GetCollectionCleanupParams, options?: RequestOptions): Promise<CollectionCleanup> {
     return apiConfig.httpClient.get<CollectionCleanup>(
-      `${tenantRecordPath(params.space_id, "collections", params.id)}/cleanup`,
+      `${spaceRecordPath(params.space_id, "collections", params.id)}/cleanup`,
       options,
     );
   },
@@ -93,18 +93,18 @@ export const createRecordApi = (apiConfig: ApiConfig, writeContext?: ClientWrite
     const { space_id, collection_id, ...body } = params;
     const collectionId = requireId(collection_id, "collection");
     return apiConfig.httpClient.post<PaginatedResponse<ContentRecord>>(
-      tenantPath(space_id, `collections/${segment(collectionId)}/records/query`),
+      spacePath(space_id, `collections/${segment(collectionId)}/records/query`),
       body,
       options,
     );
   },
 
   get(params: GetRecordParams, options?: RequestOptions): Promise<ContentRecord> {
-    return apiConfig.httpClient.get<ContentRecord>(tenantRecordPath(params.space_id, "records", params.id), options);
+    return apiConfig.httpClient.get<ContentRecord>(spaceRecordPath(params.space_id, "records", params.id), options);
   },
 
   getByKey(params: GetRecordByKeyParams, options?: RequestOptions): Promise<ContentRecord> {
-    return apiConfig.httpClient.get<ContentRecord>(tenantPath(params.space_id, `records/by-key/${segment(params.key)}`), {
+    return apiConfig.httpClient.get<ContentRecord>(spacePath(params.space_id, `records/by-key/${segment(params.key)}`), {
       ...options,
       params: { collection_id: requireId(params.collection_id, "collection") },
     });
@@ -114,7 +114,7 @@ export const createRecordApi = (apiConfig: ApiConfig, writeContext?: ClientWrite
     await writeContext?.prepareSession?.(params.space_id);
     const { space_id, ...rest } = params;
     const post = (id: string) =>
-      apiConfig.httpClient.post<ContentRecord>(tenantPath(space_id, "records"), { ...rest, id }, options);
+      apiConfig.httpClient.post<ContentRecord>(spacePath(space_id, "records"), { ...rest, id }, options);
     if (params.id !== undefined) {
       requireId(params.id, "record");
       return post(params.id);
@@ -143,28 +143,28 @@ export const createRecordApi = (apiConfig: ApiConfig, writeContext?: ClientWrite
   import(params: ImportRecordsParams, options?: RequestOptions): Promise<ImportRecordsResult> {
     for (const row of params.rows) requireId(row.id, "record");
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<ImportRecordsResult>(tenantPath(space_id, "records/import"), body, options);
+    return apiConfig.httpClient.post<ImportRecordsResult>(spacePath(space_id, "records/import"), body, options);
   },
 
   update(params: UpdateRecordParams, options?: RequestOptions): Promise<ContentRecord> {
     const { space_id, id, ...body } = params;
-    return apiConfig.httpClient.put<ContentRecord>(tenantRecordPath(space_id, "records", id), body, options);
+    return apiConfig.httpClient.put<ContentRecord>(spaceRecordPath(space_id, "records", id), body, options);
   },
 
   delete(params: DeleteRecordParams, options?: RequestOptions): Promise<DeletedResponse> {
-    return apiConfig.httpClient.delete<DeletedResponse>(tenantRecordPath(params.space_id, "records", params.id), {
+    return apiConfig.httpClient.delete<DeletedResponse>(spaceRecordPath(params.space_id, "records", params.id), {
       ...options,
       params: { expected_updated_at: params.expected_updated_at },
     });
   },
 
   print(params: PrintRecordParams, options?: RequestOptions): Promise<ContentRecord> {
-    return apiConfig.httpClient.post<ContentRecord>(`${tenantRecordPath(params.space_id, "records", params.id)}/print`, undefined, options);
+    return apiConfig.httpClient.post<ContentRecord>(`${spaceRecordPath(params.space_id, "records", params.id)}/print`, undefined, options);
   },
 
   fileLink(params: RecordFileLinkParams, options?: RequestOptions): Promise<PrivateFileLink> {
     return apiConfig.httpClient.get<PrivateFileLink>(
-      `${tenantRecordPath(params.space_id, "records", params.id)}/files/${segment(requireId(params.media_id, "media"))}`,
+      `${spaceRecordPath(params.space_id, "records", params.id)}/files/${segment(requireId(params.media_id, "media"))}`,
       { ...options, params: { variant: params.variant } },
     );
   },

@@ -9,7 +9,7 @@ import type {
 } from "../types/inventory";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { tenantPath, tenantRecordPath } from "./paths";
+import { spacePath, spaceRecordPath } from "./paths";
 
 const collection = "inventory-movements";
 
@@ -18,7 +18,7 @@ export const createInventoryMovementApi = (apiConfig: ApiConfig) => ({
     checkFlatQuery(params);
     const { space_id, ...body } = params;
     return apiConfig.httpClient.post<PaginatedResponse<InventoryMovement>>(
-      tenantPath(space_id, `${collection}/query`),
+      spacePath(space_id, `${collection}/query`),
       body,
       options,
     );
@@ -27,10 +27,10 @@ export const createInventoryMovementApi = (apiConfig: ApiConfig) => ({
   record(params: RecordInventoryMovementParams, options?: RequestOptions): Promise<InventoryMovement> {
     requireId(params.action_id, "action");
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<InventoryMovement>(tenantPath(space_id, collection), body, options);
+    return apiConfig.httpClient.post<InventoryMovement>(spacePath(space_id, collection), body, options);
   },
 
   get(params: GetInventoryMovementParams, options?: RequestOptions): Promise<InventoryMovement> {
-    return apiConfig.httpClient.get<InventoryMovement>(tenantRecordPath(params.space_id, collection, params.id), options);
+    return apiConfig.httpClient.get<InventoryMovement>(spaceRecordPath(params.space_id, collection, params.id), options);
   },
 });

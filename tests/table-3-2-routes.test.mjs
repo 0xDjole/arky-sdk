@@ -25,84 +25,84 @@ test("every Table 3.2 entity-owned .find and me.find* route posts flat JSON to i
     sessionStorage: signedInStorage(),
   });
 
-  const tenantRoutes = [
-    ["catalog-items/query", () => admin.commerce.catalog.find({ space_id: ids.tenant, index: "storefront", query: "coffee" }), { index: "storefront", query: "coffee" }],
-    ["products/query", () => admin.commerce.product.find({ space_id: ids.tenant, index: "products", query: "mug" }), { index: "products", query: "mug" }],
-    ["product-variants/query", () => admin.commerce.productVariant.find({ space_id: ids.tenant, index: "product_variants", sku: "SKU-1" }), { index: "product_variants", sku: "SKU-1" }],
-    ["booking-services/query", () => admin.commerce.bookingService.find({ space_id: ids.tenant, index: "storefront-services", query: "consult" }), { index: "storefront-services", query: "consult" }],
-    ["booking-resources/query", () => admin.commerce.bookingResource.find({ space_id: ids.tenant, index: "storefront-resources", query: "dr" }), { index: "storefront-resources", query: "dr" }],
-    ["booking-offerings/query", () => admin.commerce.bookingOffering.find({ space_id: ids.tenant, index: "booking_offerings", booking_service_id: ids.product }), { index: "booking_offerings", booking_service_id: ids.product }],
-    ["access-offerings/query", () => admin.commerce.accessOffering.find({ space_id: ids.tenant, index: "access-offerings", limit: 5 }), { index: "access-offerings", limit: 5 }],
-    ["subscriptions/query", () => admin.commerce.subscription.find({ space_id: ids.tenant, index: "subscriptions", status: "active" }), { index: "subscriptions", status: "active" }],
-    ["carts/query", () => admin.commerce.cart.find({ space_id: ids.tenant, index: "carts", limit: 10 }), { index: "carts", limit: 10 }],
-    ["orders/query", () => admin.commerce.order.find({ space_id: ids.tenant, index: "orders", limit: 5 }), { index: "orders", limit: 5 }],
-    ["orders/booking-items/query", () => admin.commerce.order.findBookingItems({ space_id: ids.tenant, index: "order_booking_lines", limit: 5 }), { index: "order_booking_lines", limit: 5 }],
-    ["returns/query", () => admin.commerce.return.find({ space_id: ids.tenant, index: "returns", status: "open" }), { index: "returns", status: "open" }],
-    ["rentals/query", () => admin.commerce.rental.find({ space_id: ids.tenant, index: "rentals", status: "active" }), { index: "rentals", status: "active" }],
-    ["payments/query", () => admin.commerce.payment.find({ space_id: ids.tenant, index: "payments", limit: 5 }), { index: "payments", limit: 5 }],
-    ["promotions/query", () => admin.commerce.promotion.find({ space_id: ids.tenant, index: "promotions", status: "active" }), { index: "promotions", status: "active" }],
-    ["promotion-codes/query", () => admin.commerce.promotionCode.find({ space_id: ids.tenant, index: "promotion_codes", limit: 5 }), { index: "promotion_codes", limit: 5 }],
-    ["inventory-items/query", () => admin.commerce.inventoryItem.find({ space_id: ids.tenant, index: "inventory_items", limit: 5 }), { index: "inventory_items", limit: 5 }],
-    ["inventory-levels/query", () => admin.commerce.inventoryLevel.find({ space_id: ids.tenant, index: "inventory_levels", limit: 5 }), { index: "inventory_levels", limit: 5 }],
-    ["inventory-movements/query", () => admin.commerce.inventoryMovement.find({ space_id: ids.tenant, index: "inventory_movements", limit: 5 }), { index: "inventory_movements", limit: 5 }],
-    ["inventory-units/query", () => admin.commerce.inventoryUnit.find({ space_id: ids.tenant, index: "inventory_units", limit: 5 }), { index: "inventory_units", limit: 5 }],
-    ["fulfillments/query", () => admin.commerce.fulfillment.find({ space_id: ids.tenant, index: "fulfillments", limit: 5 }), { index: "fulfillments", limit: 5 }],
-    ["fulfillment-jobs/query", () => admin.commerce.fulfillmentJob.find({ space_id: ids.tenant, index: "fulfillment_jobs", limit: 5 }), { index: "fulfillment_jobs", limit: 5 }],
-    ["digital-library-grants/query", () => admin.commerce.library.findGrants({ space_id: ids.tenant, index: "digital_library_grants", limit: 5 }), { index: "digital_library_grants", limit: 5 }],
-    ["digital-library-assets/query", () => admin.commerce.library.findAssets({ space_id: ids.tenant, index: "digital_library_assets", limit: 5 }), { index: "digital_library_assets", limit: 5 }],
-    ["fiscal-receipts/query", () => admin.commerce.order.fiscalReceipt.find({ space_id: ids.tenant, index: "fiscal_receipts", limit: 5 }), { index: "fiscal_receipts", limit: 5 }],
-    ["collections/query", () => admin.content.collection.find({ space_id: ids.tenant, index: "collections", limit: 5 }), { index: "collections", limit: 5 }],
-    [`collections/${COLLECTION_ID}/records/query`, () => admin.content.record.find({ space_id: ids.tenant, collection_id: COLLECTION_ID, index: "records", limit: 5 }), { index: "records", limit: 5 }],
-    ["layouts/query", () => admin.layout.find({ space_id: ids.tenant, index: "layouts", limit: 5 }), { index: "layouts", limit: 5 }],
-    ["media/query", () => admin.media.find({ space_id: ids.tenant, index: "media", limit: 5 }), { index: "media", limit: 5 }],
-    ["experiments/query", () => admin.experiments.find({ space_id: ids.tenant, index: "experiments", limit: 5 }), { index: "experiments", limit: 5 }],
-    ["actions/query", () => admin.actions.find({ space_id: ids.tenant, index: "actions", limit: 5 }), { index: "actions", limit: 5 }],
-    ["companies/query", () => admin.companies.find({ space_id: ids.tenant, index: "companies", limit: 5 }), { index: "companies", limit: 5 }],
-    ["company-locations/query", () => admin.companies.location.find({ space_id: ids.tenant, index: "company-locations", limit: 5 }), { index: "company-locations", limit: 5 }],
-    ["company-identity-access/query", () => admin.companies.identityAccess.find({ space_id: ids.tenant, index: "company-identity-access", limit: 5 }), { index: "company-identity-access", limit: 5 }],
-    ["identities/query", () => admin.identities.find({ space_id: ids.tenant, index: "identities", limit: 5 }), { index: "identities", limit: 5 }],
-    ["identity-records/query", () => admin.identities.findRecords({ space_id: ids.tenant, index: "identity-records", limit: 5 }), { index: "identity-records", limit: 5 }],
-    ["suppressions/query", () => admin.identities.suppression.find({ space_id: ids.tenant, index: "suppressions", limit: 5 }), { index: "suppressions", limit: 5 }],
-    ["inboxes/query", () => admin.support.inbox.find({ space_id: ids.tenant, index: "inboxes", limit: 5 }), { index: "inboxes", limit: 5 }],
-    ["conversations/query", () => admin.support.conversation.find({ space_id: ids.tenant, index: "conversations", limit: 5 }), { index: "conversations", limit: 5 }],
-    ["calls/query", () => admin.support.call.find({ space_id: ids.tenant, index: "calls", limit: 5 }), { index: "calls", limit: 5 }],
-    ["broadcasts/query", () => admin.broadcast.find({ space_id: ids.tenant, index: "broadcasts", limit: 5 }), { index: "broadcasts", limit: 5 }],
-    ["outgoing-deliveries/query", () => admin.notification.outgoingMessage.find({ space_id: ids.tenant, index: "outgoing-deliveries", limit: 5 }), { index: "outgoing-deliveries", limit: 5 }],
-    ["message-rules/query", () => admin.notification.messageRule.find({ space_id: ids.tenant, index: "message_rules", limit: 5 }), { index: "message_rules", limit: 5 }],
-    ["children/query", () => admin.space.findChildren({ space_id: ids.tenant, index: "children", limit: 5 }), { index: "children", limit: 5 }],
-    ["locations/query", () => admin.space.location.find({ space_id: ids.tenant, index: "locations", limit: 5 }), { index: "locations", limit: 5 }],
-    ["markets/query", () => admin.space.market.find({ space_id: ids.tenant, index: "markets", limit: 5 }), { index: "markets", limit: 5 }],
-    ["zones/query", () => admin.space.zone.find({ space_id: ids.tenant, index: "zones", limit: 5 }), { index: "zones", limit: 5 }],
-    ["shipping-methods/query", () => admin.space.shippingMethod.find({ space_id: ids.tenant, index: "shipping_methods", limit: 5 }), { index: "shipping_methods", limit: 5 }],
-    ["shipping-profiles/query", () => admin.space.shippingProfile.find({ space_id: ids.tenant, index: "shipping_profiles", limit: 5 }), { index: "shipping_profiles", limit: 5 }],
-    ["tax-categories/query", () => admin.space.taxCategory.find({ space_id: ids.tenant, index: "tax_categories", limit: 5 }), { index: "tax_categories", limit: 5 }],
-    ["sales-channels/query", () => admin.space.salesChannel.find({ space_id: ids.tenant, index: "sales-channels", limit: 5 }), { index: "sales-channels", limit: 5 }],
-    ["payment-options/query", () => admin.space.paymentOption.find({ space_id: ids.tenant, index: "payment_options", limit: 5 }), { index: "payment_options", limit: 5 }],
-    ["fiscal-devices/query", () => admin.space.fiscalDevice.find({ space_id: ids.tenant, index: "fiscal_devices", limit: 5 }), { index: "fiscal_devices", limit: 5 }],
-    ["access/query", () => admin.access.find({ space_id: ids.tenant, index: "access", limit: 5 }), { index: "access", limit: 5 }],
-    ["default-access-grants/query", () => admin.defaultAccessGrant.find({ space_id: ids.tenant, index: "default_access_grants", limit: 5 }), { index: "default_access_grants", limit: 5 }],
-    ["access-grants/query", () => admin.accessGrant.find({ space_id: ids.tenant, index: "access_grants", limit: 5 }), { index: "access_grants", limit: 5 }],
-    ["audit-logs/query", () => admin.space.auditLog.find({ space_id: ids.tenant, index: "audit_logs", limit: 5 }), { index: "audit_logs", limit: 5 }],
-    ["network-tenants/query", () => admin.space.networkTenant.find({ space_id: ids.tenant, index: "network_tenants", limit: 5 }), { index: "network_tenants", limit: 5 }],
-    ["standard-tenants/query", () => admin.space.standardTenants.find({ space_id: ids.tenant, index: "standard_tenants", limit: 5 }), { index: "standard_tenants", limit: 5 }],
-    ["platform/spaces/query", () => admin.platform.findSpaces({ space_id: ids.tenant, index: "platform_spaces", limit: 5 }), { index: "platform_spaces", limit: 5 }],
-    ["platform/identities/query", () => admin.platform.findIdentities({ space_id: ids.tenant, index: "platform_identities", limit: 5 }), { index: "platform_identities", limit: 5 }],
+  const spaceRoutes = [
+    ["catalog-items/query", () => admin.commerce.catalog.find({ space_id: ids.space, index: "storefront", query: "coffee" }), { index: "storefront", query: "coffee" }],
+    ["products/query", () => admin.commerce.product.find({ space_id: ids.space, index: "products", query: "mug" }), { index: "products", query: "mug" }],
+    ["product-variants/query", () => admin.commerce.productVariant.find({ space_id: ids.space, index: "product_variants", sku: "SKU-1" }), { index: "product_variants", sku: "SKU-1" }],
+    ["booking-services/query", () => admin.commerce.bookingService.find({ space_id: ids.space, index: "storefront-services", query: "consult" }), { index: "storefront-services", query: "consult" }],
+    ["booking-resources/query", () => admin.commerce.bookingResource.find({ space_id: ids.space, index: "storefront-resources", query: "dr" }), { index: "storefront-resources", query: "dr" }],
+    ["booking-offerings/query", () => admin.commerce.bookingOffering.find({ space_id: ids.space, index: "booking_offerings", booking_service_id: ids.product }), { index: "booking_offerings", booking_service_id: ids.product }],
+    ["access-offerings/query", () => admin.commerce.accessOffering.find({ space_id: ids.space, index: "access-offerings", limit: 5 }), { index: "access-offerings", limit: 5 }],
+    ["subscriptions/query", () => admin.commerce.subscription.find({ space_id: ids.space, index: "subscriptions", status: "active" }), { index: "subscriptions", status: "active" }],
+    ["carts/query", () => admin.commerce.cart.find({ space_id: ids.space, index: "carts", limit: 10 }), { index: "carts", limit: 10 }],
+    ["orders/query", () => admin.commerce.order.find({ space_id: ids.space, index: "orders", limit: 5 }), { index: "orders", limit: 5 }],
+    ["orders/booking-items/query", () => admin.commerce.order.findBookingItems({ space_id: ids.space, index: "order_booking_lines", limit: 5 }), { index: "order_booking_lines", limit: 5 }],
+    ["returns/query", () => admin.commerce.return.find({ space_id: ids.space, index: "returns", status: "open" }), { index: "returns", status: "open" }],
+    ["rentals/query", () => admin.commerce.rental.find({ space_id: ids.space, index: "rentals", status: "active" }), { index: "rentals", status: "active" }],
+    ["payments/query", () => admin.commerce.payment.find({ space_id: ids.space, index: "payments", limit: 5 }), { index: "payments", limit: 5 }],
+    ["promotions/query", () => admin.commerce.promotion.find({ space_id: ids.space, index: "promotions", status: "active" }), { index: "promotions", status: "active" }],
+    ["promotion-codes/query", () => admin.commerce.promotionCode.find({ space_id: ids.space, index: "promotion_codes", limit: 5 }), { index: "promotion_codes", limit: 5 }],
+    ["inventory-items/query", () => admin.commerce.inventoryItem.find({ space_id: ids.space, index: "inventory_items", limit: 5 }), { index: "inventory_items", limit: 5 }],
+    ["inventory-levels/query", () => admin.commerce.inventoryLevel.find({ space_id: ids.space, index: "inventory_levels", limit: 5 }), { index: "inventory_levels", limit: 5 }],
+    ["inventory-movements/query", () => admin.commerce.inventoryMovement.find({ space_id: ids.space, index: "inventory_movements", limit: 5 }), { index: "inventory_movements", limit: 5 }],
+    ["inventory-units/query", () => admin.commerce.inventoryUnit.find({ space_id: ids.space, index: "inventory_units", limit: 5 }), { index: "inventory_units", limit: 5 }],
+    ["fulfillments/query", () => admin.commerce.fulfillment.find({ space_id: ids.space, index: "fulfillments", limit: 5 }), { index: "fulfillments", limit: 5 }],
+    ["fulfillment-jobs/query", () => admin.commerce.fulfillmentJob.find({ space_id: ids.space, index: "fulfillment_jobs", limit: 5 }), { index: "fulfillment_jobs", limit: 5 }],
+    ["digital-library-grants/query", () => admin.commerce.library.findGrants({ space_id: ids.space, index: "digital_library_grants", limit: 5 }), { index: "digital_library_grants", limit: 5 }],
+    ["digital-library-assets/query", () => admin.commerce.library.findAssets({ space_id: ids.space, index: "digital_library_assets", limit: 5 }), { index: "digital_library_assets", limit: 5 }],
+    ["fiscal-receipts/query", () => admin.commerce.order.fiscalReceipt.find({ space_id: ids.space, index: "fiscal_receipts", limit: 5 }), { index: "fiscal_receipts", limit: 5 }],
+    ["collections/query", () => admin.content.collection.find({ space_id: ids.space, index: "collections", limit: 5 }), { index: "collections", limit: 5 }],
+    [`collections/${COLLECTION_ID}/records/query`, () => admin.content.record.find({ space_id: ids.space, collection_id: COLLECTION_ID, index: "records", limit: 5 }), { index: "records", limit: 5 }],
+    ["layouts/query", () => admin.layout.find({ space_id: ids.space, index: "layouts", limit: 5 }), { index: "layouts", limit: 5 }],
+    ["media/query", () => admin.media.find({ space_id: ids.space, index: "media", limit: 5 }), { index: "media", limit: 5 }],
+    ["experiments/query", () => admin.experiments.find({ space_id: ids.space, index: "experiments", limit: 5 }), { index: "experiments", limit: 5 }],
+    ["actions/query", () => admin.actions.find({ space_id: ids.space, index: "actions", limit: 5 }), { index: "actions", limit: 5 }],
+    ["companies/query", () => admin.companies.find({ space_id: ids.space, index: "companies", limit: 5 }), { index: "companies", limit: 5 }],
+    ["company-locations/query", () => admin.companies.location.find({ space_id: ids.space, index: "company-locations", limit: 5 }), { index: "company-locations", limit: 5 }],
+    ["company-identity-access/query", () => admin.companies.identityAccess.find({ space_id: ids.space, index: "company-identity-access", limit: 5 }), { index: "company-identity-access", limit: 5 }],
+    ["identities/query", () => admin.identities.find({ space_id: ids.space, index: "identities", limit: 5 }), { index: "identities", limit: 5 }],
+    ["identity-records/query", () => admin.identities.findRecords({ space_id: ids.space, index: "identity-records", limit: 5 }), { index: "identity-records", limit: 5 }],
+    ["suppressions/query", () => admin.identities.suppression.find({ space_id: ids.space, index: "suppressions", limit: 5 }), { index: "suppressions", limit: 5 }],
+    ["inboxes/query", () => admin.support.inbox.find({ space_id: ids.space, index: "inboxes", limit: 5 }), { index: "inboxes", limit: 5 }],
+    ["conversations/query", () => admin.support.conversation.find({ space_id: ids.space, index: "conversations", limit: 5 }), { index: "conversations", limit: 5 }],
+    ["calls/query", () => admin.support.call.find({ space_id: ids.space, index: "calls", limit: 5 }), { index: "calls", limit: 5 }],
+    ["broadcasts/query", () => admin.broadcast.find({ space_id: ids.space, index: "broadcasts", limit: 5 }), { index: "broadcasts", limit: 5 }],
+    ["outgoing-deliveries/query", () => admin.notification.outgoingMessage.find({ space_id: ids.space, index: "outgoing-deliveries", limit: 5 }), { index: "outgoing-deliveries", limit: 5 }],
+    ["message-rules/query", () => admin.notification.messageRule.find({ space_id: ids.space, index: "message_rules", limit: 5 }), { index: "message_rules", limit: 5 }],
+    ["children/query", () => admin.space.findChildren({ space_id: ids.space, index: "children", limit: 5 }), { index: "children", limit: 5 }],
+    ["locations/query", () => admin.space.location.find({ space_id: ids.space, index: "locations", limit: 5 }), { index: "locations", limit: 5 }],
+    ["markets/query", () => admin.space.market.find({ space_id: ids.space, index: "markets", limit: 5 }), { index: "markets", limit: 5 }],
+    ["zones/query", () => admin.space.zone.find({ space_id: ids.space, index: "zones", limit: 5 }), { index: "zones", limit: 5 }],
+    ["shipping-methods/query", () => admin.space.shippingMethod.find({ space_id: ids.space, index: "shipping_methods", limit: 5 }), { index: "shipping_methods", limit: 5 }],
+    ["shipping-profiles/query", () => admin.space.shippingProfile.find({ space_id: ids.space, index: "shipping_profiles", limit: 5 }), { index: "shipping_profiles", limit: 5 }],
+    ["tax-categories/query", () => admin.space.taxCategory.find({ space_id: ids.space, index: "tax_categories", limit: 5 }), { index: "tax_categories", limit: 5 }],
+    ["sales-channels/query", () => admin.space.salesChannel.find({ space_id: ids.space, index: "sales-channels", limit: 5 }), { index: "sales-channels", limit: 5 }],
+    ["payment-options/query", () => admin.space.paymentOption.find({ space_id: ids.space, index: "payment_options", limit: 5 }), { index: "payment_options", limit: 5 }],
+    ["fiscal-devices/query", () => admin.space.fiscalDevice.find({ space_id: ids.space, index: "fiscal_devices", limit: 5 }), { index: "fiscal_devices", limit: 5 }],
+    ["access/query", () => admin.access.find({ space_id: ids.space, index: "access", limit: 5 }), { index: "access", limit: 5 }],
+    ["default-access-grants/query", () => admin.defaultAccessGrant.find({ space_id: ids.space, index: "default_access_grants", limit: 5 }), { index: "default_access_grants", limit: 5 }],
+    ["access-grants/query", () => admin.accessGrant.find({ space_id: ids.space, index: "access_grants", limit: 5 }), { index: "access_grants", limit: 5 }],
+    ["audit-logs/query", () => admin.space.auditLog.find({ space_id: ids.space, index: "audit_logs", limit: 5 }), { index: "audit_logs", limit: 5 }],
+    ["network-spaces/query", () => admin.space.networkSpace.find({ space_id: ids.space, index: "network_spaces", limit: 5 }), { index: "network_spaces", limit: 5 }],
+    ["standard-spaces/query", () => admin.space.standardSpaces.find({ space_id: ids.space, index: "standard_spaces", limit: 5 }), { index: "standard_spaces", limit: 5 }],
+    ["platform/spaces/query", () => admin.platform.findSpaces({ space_id: ids.space, index: "platform_spaces", limit: 5 }), { index: "platform_spaces", limit: 5 }],
+    ["platform/identities/query", () => admin.platform.findIdentities({ space_id: ids.space, index: "platform_identities", limit: 5 }), { index: "platform_identities", limit: 5 }],
   ];
 
-  for (const [suffix, invoke, expectedBody] of tenantRoutes) {
+  for (const [suffix, invoke, expectedBody] of spaceRoutes) {
     const before = calls.length;
     await invoke();
     const call = calls[before];
     assert.equal(call.method, "POST", suffix);
-    assert.equal(call.path, `/v1/tenants/${ids.tenant}/${suffix}`, suffix);
+    assert.equal(call.path, `/v1/spaces/${ids.space}/${suffix}`, suffix);
     assert.deepEqual(call.body, expectedBody, suffix);
     assert.equal("space_id" in call.body, false, suffix);
     assert.equal("params" in call.body, false, suffix);
   }
 
   const meRoutes = [
-    ["/v1/identities/me/bookings/query", () => member.me.findBookings({ space_id: ids.tenant, index: "my-bookings", limit: 5 }), { space_id: ids.tenant, index: "my-bookings", limit: 5 }],
-    ["/v1/identities/me/records/query", () => member.me.findRecords({ space_id: ids.tenant, index: "my-records", collection_id: COLLECTION_ID, limit: 5 }), { space_id: ids.tenant, index: "my-records", collection_id: COLLECTION_ID, limit: 5 }],
+    ["/v1/identities/me/bookings/query", () => member.me.findBookings({ space_id: ids.space, index: "my-bookings", limit: 5 }), { space_id: ids.space, index: "my-bookings", limit: 5 }],
+    ["/v1/identities/me/records/query", () => member.me.findRecords({ space_id: ids.space, index: "my-records", collection_id: COLLECTION_ID, limit: 5 }), { space_id: ids.space, index: "my-records", collection_id: COLLECTION_ID, limit: 5 }],
     ["/v1/identities/me/memberships/query", () => member.me.findMemberships({ index: "my-memberships", limit: 5 }), { index: "my-memberships", limit: 5 }],
     ["/v1/identities/me/spaces/query", () => member.me.findSpaces({ index: "my-spaces", limit: 5 }), { index: "my-spaces", limit: 5 }],
   ];
@@ -143,7 +143,7 @@ test("every Table 3.2 entity-owned .find and me.find* route posts flat JSON to i
     await invoke();
     const call = calls[before];
     assert.equal(call.method, "POST", `store.${suffix}`);
-    assert.equal(call.path, `/v1/tenants/${ids.tenant}/${suffix}`);
+    assert.equal(call.path, `/v1/spaces/${ids.space}/${suffix}`);
     assert.deepEqual(call.body, expectedBody);
   }
 
@@ -168,8 +168,8 @@ test("Cerebras providers, step-embedded Agent config and WebRTC call routes send
   };
   const calls = recordFetch(context, (call) => {
     if (call.path.endsWith("/calls/webrtc")) return webrtcCall;
-    if (call.path.endsWith("/inboxes")) return { id: inboxId, space_id: ids.tenant, key: "intake-inbox", channels: [], created_at: 1, updated_at: 1 };
-    return { id: providerId, space_id: ids.tenant, type: { type: "cerebras" } };
+    if (call.path.endsWith("/inboxes")) return { id: inboxId, space_id: ids.space, key: "intake-inbox", channels: [], created_at: 1, updated_at: 1 };
+    return { id: providerId, space_id: ids.space, type: { type: "cerebras" } };
   });
 
   const admin = createArky({
@@ -177,16 +177,16 @@ test("Cerebras providers, step-embedded Agent config and WebRTC call routes send
     apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA",
   });
   await admin.space.provider.connectCerebras({
-    space_id: ids.tenant,
+    space_id: ids.space,
     id: providerId,
     api_key: "csk-test",
   });
-  await admin.space.provider.connectArkyCerebras({
-    space_id: ids.tenant,
+  await admin.space.provider.connectSimulatedCerebras({
+    space_id: ids.space,
     id: providerId,
   });
   await admin.space.provider.replaceCerebrasKey({
-    space_id: ids.tenant,
+    space_id: ids.space,
     id: providerId,
     expected_updated_at: 5,
     api_key: "csk-next",
@@ -238,13 +238,13 @@ test("Cerebras providers, step-embedded Agent config and WebRTC call routes send
               hand_over_step_key: "team",
             },
           },
-          { key: "team", type: { type: "tenant" } },
+          { key: "team", type: { type: "space" } },
         ],
       },
     ],
   };
   await admin.support.inbox.create({
-    space_id: ids.tenant,
+    space_id: ids.space,
     ...inboxBody,
   });
 
@@ -261,18 +261,18 @@ test("Cerebras providers, step-embedded Agent config and WebRTC call routes send
   assert.equal("custom_llm_token" in started, false);
   assert.deepEqual(
     await admin.support.call.startWebrtc({
-      space_id: ids.tenant,
+      space_id: ids.space,
       inbox_key: "voice_desk",
     }),
     webrtcCall,
   );
 
   assert.deepEqual(calls.map((c) => [c.method, c.path, c.body]), [
-    ["POST", `/v1/tenants/${ids.tenant}/tenant-providers/cerebras`, { id: providerId, api_key: "csk-test" }],
-    ["POST", `/v1/tenants/${ids.tenant}/tenant-providers/arky-cerebras`, { id: providerId }],
-    ["POST", `/v1/tenants/${ids.tenant}/tenant-providers/cerebras/${providerId}/replace-api-key`, { expected_updated_at: 5, api_key: "csk-next" }],
-    ["POST", `/v1/tenants/${ids.tenant}/inboxes`, inboxBody],
-    ["POST", `/v1/tenants/${ids.tenant}/calls/webrtc`, { inbox_key: "voice_desk", language: "en" }],
-    ["POST", `/v1/tenants/${ids.tenant}/calls/webrtc`, { inbox_key: "voice_desk" }],
+    ["POST", `/v1/spaces/${ids.space}/space-providers/cerebras`, { id: providerId, api_key: "csk-test" }],
+    ["POST", `/v1/spaces/${ids.space}/space-providers/simulated-cerebras`, { id: providerId }],
+    ["POST", `/v1/spaces/${ids.space}/space-providers/cerebras/${providerId}/replace-api-key`, { expected_updated_at: 5, api_key: "csk-next" }],
+    ["POST", `/v1/spaces/${ids.space}/inboxes`, inboxBody],
+    ["POST", `/v1/spaces/${ids.space}/calls/webrtc`, { inbox_key: "voice_desk", language: "en" }],
+    ["POST", `/v1/spaces/${ids.space}/calls/webrtc`, { inbox_key: "voice_desk" }],
   ]);
 });

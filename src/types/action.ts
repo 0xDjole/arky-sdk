@@ -2,15 +2,15 @@ import type { CalendarDate, CalendarMonth, EpochMilliseconds } from "./time";
 
 export type ActionOrigin =
   | { type: "client"; session_id: string }
-  | { type: "tenant" }
-  | { type: "arky" };
+  | { type: "space" }
+  | { type: "platform" };
 
 export type ActionType =
   | { type: "custom"; key: string; data: Record<string, unknown> }
   | { type: "cart_item_added"; cart_id: string }
   | { type: "cart_item_removed"; cart_id: string }
   | { type: "order_placed"; order_id: string }
-  | { type: "booking_placed"; order_id: string; order_booking_line_item_id: string; booking_service_id: string }
+  | { type: "booking_placed"; order_id: string; order_line_id: string; booking_service_id: string }
   | { type: "record_created"; collection_id: string; record_id: string }
   | { type: "support_conversation_started"; conversation_id: string }
   | { type: "support_conversation_escalated"; conversation_id: string }

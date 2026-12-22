@@ -46,7 +46,7 @@ import type {
 } from "../types/product";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { segment, tenantPath, tenantRecordPath } from "./paths";
+import { segment, spacePath, spaceRecordPath } from "./paths";
 
 const collection = "prices";
 
@@ -71,7 +71,7 @@ export function catalogQuery(params: CatalogReadOptions) {
 export const createPriceApi = (apiConfig: ApiConfig) => ({
   find(params: FindPricesParams, options?: RequestOptions): Promise<PaginatedResponse<Price>> {
     const { space_id, tier, market_id, parent, limit, cursor } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<Price>>(tenantPath(space_id, collection), {
+    return apiConfig.httpClient.get<PaginatedResponse<Price>>(spacePath(space_id, collection), {
       ...options,
       params: {
         ...(tier !== undefined ? { tier } : {}),
@@ -84,14 +84,14 @@ export const createPriceApi = (apiConfig: ApiConfig) => ({
   },
 
   get(params: GetPriceParams, options?: RequestOptions): Promise<Price> {
-    return apiConfig.httpClient.get<Price>(tenantRecordPath(params.space_id, collection, params.id), options);
+    return apiConfig.httpClient.get<Price>(spaceRecordPath(params.space_id, collection, params.id), options);
   },
 
   create(params: CreatePriceParams, options?: RequestOptions): Promise<Price> {
     requireId(params.id, "price");
     const { space_id, changes, ...body } = params;
     return apiConfig.httpClient.post<Price>(
-      tenantPath(space_id, collection),
+      spacePath(space_id, collection),
       { ...body, changes: changes ?? [] },
       options,
     );
@@ -100,7 +100,7 @@ export const createPriceApi = (apiConfig: ApiConfig) => ({
   update(params: UpdatePriceParams, options?: RequestOptions): Promise<Price> {
     const { space_id, id, changes, ...body } = params;
     return apiConfig.httpClient.put<Price>(
-      tenantRecordPath(space_id, collection, id),
+      spaceRecordPath(space_id, collection, id),
       { ...body, changes: changes ?? [] },
       options,
     );
@@ -108,7 +108,7 @@ export const createPriceApi = (apiConfig: ApiConfig) => ({
 
   delete(params: DeletePriceParams, options?: RequestOptions): Promise<DeletedResponse> {
     return apiConfig.httpClient.delete<DeletedResponse>(
-      tenantRecordPath(params.space_id, collection, params.id),
+      spaceRecordPath(params.space_id, collection, params.id),
       options,
     );
   },
@@ -120,7 +120,7 @@ export const createPriceApi = (apiConfig: ApiConfig) => ({
       return { ...operation, changes: operation.changes ?? [] };
     });
     return apiConfig.httpClient.post<PriceBatchItemResult[]>(
-      tenantPath(space_id, `${collection}/batch`),
+      spacePath(space_id, `${collection}/batch`),
       { operations: normalized },
       options,
     );
@@ -129,7 +129,7 @@ export const createPriceApi = (apiConfig: ApiConfig) => ({
   copy(params: CopyPricesParams, options?: RequestOptions): Promise<PriceCopyResult> {
     const { space_id, ...body } = params;
     return apiConfig.httpClient.post<PriceCopyResult>(
-      tenantPath(space_id, `${collection}/copy`),
+      spacePath(space_id, `${collection}/copy`),
       body,
       options,
     );
@@ -141,11 +141,11 @@ export function createCatalogApi(httpClient: HttpClient) {
     find(params: CatalogFindParams, options?: RequestOptions): Promise<PaginatedResponse<CatalogItem>> {
       checkFlatQuery(params);
       const { space_id, ...body } = params;
-      return httpClient.post<PaginatedResponse<CatalogItem>>(tenantPath(space_id, "catalog-items/query"), body, options);
+      return httpClient.post<PaginatedResponse<CatalogItem>>(spacePath(space_id, "catalog-items/query"), body, options);
     },
 
     getAccess(params: GetCatalogAccessParams, options?: RequestOptions): Promise<CatalogAccess> {
-      return httpClient.get<CatalogAccess>(tenantPath(params.space_id, "catalog-access"), {
+      return httpClient.get<CatalogAccess>(spacePath(params.space_id, "catalog-access"), {
         ...options,
         params: {
           sales_channel_id: requireId(params.sales_channel_id, "sales channel"),
@@ -159,7 +159,7 @@ export function createCatalogApi(httpClient: HttpClient) {
     getProduct(params: GetClientProductParams, options?: RequestOptions): Promise<ClientProduct> {
       const identifier = "id" in params ? params.id : params.slug;
       if (!identifier) throw new TypeError("A product read needs its id or its slug; a key is read with getProductByKey");
-      return httpClient.get<ClientProduct>(tenantRecordPath(params.space_id, "catalog-items/products", identifier), {
+      return httpClient.get<ClientProduct>(spaceRecordPath(params.space_id, "catalog-items/products", identifier), {
         ...options,
         params: catalogContextQuery(params),
       });
@@ -167,13 +167,13 @@ export function createCatalogApi(httpClient: HttpClient) {
 
     getProductByKey(params: GetClientProductByKeyParams, options?: RequestOptions): Promise<ClientProduct> {
       return httpClient.get<ClientProduct>(
-        tenantPath(params.space_id, `catalog-items/products/by-key/${segment(params.key)}`),
+        spacePath(params.space_id, `catalog-items/products/by-key/${segment(params.key)}`),
         { ...options, params: catalogContextQuery(params) },
       );
     },
 
     findProductsByIds(params: FindClientProductsByIdsParams, options?: RequestOptions): Promise<PaginatedResponse<ClientProduct>> {
-      return httpClient.get<PaginatedResponse<ClientProduct>>(tenantPath(params.space_id, "catalog-items/products"), {
+      return httpClient.get<PaginatedResponse<ClientProduct>>(spacePath(params.space_id, "catalog-items/products"), {
         ...options,
         params: { ids: params.ids, ...catalogContextQuery(params) },
       });
@@ -184,7 +184,7 @@ export function createCatalogApi(httpClient: HttpClient) {
       options?: RequestOptions,
     ): Promise<PaginatedResponse<ClientProductVariant>> {
       return httpClient.get<PaginatedResponse<ClientProductVariant>>(
-        `${tenantRecordPath(params.space_id, "catalog-items/products", params.product_id)}/variants`,
+        `${spaceRecordPath(params.space_id, "catalog-items/products", params.product_id)}/variants`,
         {
           ...options,
           params: {
@@ -201,7 +201,7 @@ export function createCatalogApi(httpClient: HttpClient) {
       options?: RequestOptions,
     ): Promise<PaginatedResponse<ClientProductVariant>> {
       return httpClient.get<PaginatedResponse<ClientProductVariant>>(
-        tenantPath(params.space_id, "catalog-items/product-variants"),
+        spacePath(params.space_id, "catalog-items/product-variants"),
         { ...options, params: { ids: params.ids, ...catalogQuery(params) } },
       );
     },
@@ -211,14 +211,14 @@ export function createCatalogApi(httpClient: HttpClient) {
       options?: RequestOptions,
     ): Promise<ClientProductVariant> {
       return httpClient.get<ClientProductVariant>(
-        tenantRecordPath(params.space_id, "catalog-items/product-variants", params.id),
+        spaceRecordPath(params.space_id, "catalog-items/product-variants", params.id),
         { ...options, params: catalogQuery(params) },
       );
     },
 
     getProductVariant(params: GetClientProductVariantParams, options?: RequestOptions): Promise<ClientProductVariant> {
       return httpClient.get<ClientProductVariant>(
-        `${tenantRecordPath(params.space_id, "catalog-items/products", params.product_id)}/variants/${segment(params.id)}`,
+        `${spaceRecordPath(params.space_id, "catalog-items/products", params.product_id)}/variants/${segment(params.id)}`,
         { ...options, params: catalogQuery(params) },
       );
     },
@@ -229,7 +229,7 @@ export function createCatalogApi(httpClient: HttpClient) {
         throw new TypeError("A booking service read needs its id or its slug; a key is read with getBookingServiceByKey");
       }
       return httpClient.get<ClientBookingService>(
-        tenantRecordPath(params.space_id, "catalog-items/booking-services", identifier),
+        spaceRecordPath(params.space_id, "catalog-items/booking-services", identifier),
         { ...options, params: catalogContextQuery(params) },
       );
     },
@@ -239,7 +239,7 @@ export function createCatalogApi(httpClient: HttpClient) {
       options?: RequestOptions,
     ): Promise<ClientBookingService> {
       return httpClient.get<ClientBookingService>(
-        tenantPath(params.space_id, `catalog-items/booking-services/by-key/${segment(params.key)}`),
+        spacePath(params.space_id, `catalog-items/booking-services/by-key/${segment(params.key)}`),
         { ...options, params: catalogContextQuery(params) },
       );
     },
@@ -249,14 +249,14 @@ export function createCatalogApi(httpClient: HttpClient) {
       options?: RequestOptions,
     ): Promise<PaginatedResponse<ClientBookingService>> {
       return httpClient.get<PaginatedResponse<ClientBookingService>>(
-        tenantPath(params.space_id, "catalog-items/booking-services"),
+        spacePath(params.space_id, "catalog-items/booking-services"),
         { ...options, params: { ids: params.ids, ...catalogQuery(params) } },
       );
     },
 
     getBookingServiceAvailability(params: GetClientAvailabilityParams, options?: RequestOptions): Promise<AvailabilityResponse> {
       return httpClient.get<AvailabilityResponse>(
-        tenantPath(params.space_id, "catalog-items/booking-services/availability"),
+        spacePath(params.space_id, "catalog-items/booking-services/availability"),
         {
           ...options,
           params: {
@@ -279,7 +279,7 @@ export function createCatalogApi(httpClient: HttpClient) {
       options?: RequestOptions,
     ): Promise<PaginatedResponse<ClientBookingOffering>> {
       return httpClient.get<PaginatedResponse<ClientBookingOffering>>(
-        `${tenantRecordPath(params.space_id, "catalog-items/booking-services", params.booking_service_id)}/offerings`,
+        `${spaceRecordPath(params.space_id, "catalog-items/booking-services", params.booking_service_id)}/offerings`,
         {
           ...options,
           params: {
@@ -293,7 +293,7 @@ export function createCatalogApi(httpClient: HttpClient) {
 
     getBookingOffering(params: GetClientBookingOfferingParams, options?: RequestOptions): Promise<ClientBookingOffering> {
       return httpClient.get<ClientBookingOffering>(
-        tenantRecordPath(params.space_id, "catalog-items/booking-offerings", params.id),
+        spaceRecordPath(params.space_id, "catalog-items/booking-offerings", params.id),
         { ...options, params: catalogQuery(params) },
       );
     },
@@ -303,14 +303,14 @@ export function createCatalogApi(httpClient: HttpClient) {
       options?: RequestOptions,
     ): Promise<PaginatedResponse<ClientBookingOffering>> {
       return httpClient.get<PaginatedResponse<ClientBookingOffering>>(
-        tenantPath(params.space_id, "catalog-items/booking-offerings"),
+        spacePath(params.space_id, "catalog-items/booking-offerings"),
         { ...options, params: { ids: params.ids, ...catalogQuery(params) } },
       );
     },
 
     getBookingResource(params: GetClientBookingResourceParams, options?: RequestOptions): Promise<ClientBookingResource> {
       return httpClient.get<ClientBookingResource>(
-        tenantRecordPath(params.space_id, "catalog-items/booking-resources", params.id),
+        spaceRecordPath(params.space_id, "catalog-items/booking-resources", params.id),
         {
           ...options,
           params: { ...catalogContextQuery(params), offering_id: params.offering_id },
@@ -323,7 +323,7 @@ export function createCatalogApi(httpClient: HttpClient) {
       options?: RequestOptions,
     ): Promise<PaginatedResponse<ClientBookingResource>> {
       return httpClient.get<PaginatedResponse<ClientBookingResource>>(
-        tenantPath(params.space_id, "catalog-items/booking-resources"),
+        spacePath(params.space_id, "catalog-items/booking-resources"),
         {
           ...options,
           params: { ids: params.ids, offering_id: params.offering_id, ...catalogContextQuery(params) },

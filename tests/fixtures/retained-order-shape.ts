@@ -52,7 +52,7 @@ export const typedRetainedOrder: Order = {
   place_of_sale: { type: "none" },
   tax_mode: "exclusive",
   collection: { type: "payment_option", payment_option_id: "5b8c1e47-3d29-4a6f-9c15-7e0d2f4a8b31" },
-  line_items: [
+  lines: [
     {
       type: "product",
       id: "3e956b8d-efc3-42e6-a5c1-9fb38ea840fa",
@@ -89,7 +89,7 @@ export const typedRetainedOrder: Order = {
       identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
       interval: { from: bookingFrom, to: bookingTo },
       capacity_intervals: [{ from: bookingFrom, to: bookingTo }],
-      add_ons: [],
+      supplements: [],
       capacity_units: 1,
       record_id: null,
       snapshot: {
@@ -151,7 +151,7 @@ export const typedRetainedOrder: Order = {
       access: { id: "7b2a6c90-1e45-4f80-9a12-3d5c7e9b0a12", key: "consultation-plan" },
     },
   ],
-  delivery_groups: [],
+  deliveries: [],
   currency: "usd",
   promotions: [{ promotion_id: "promotion", promotion_key: "spring", activation: { type: "code", promotion_code_id: "code", code: "SPRING" } }],
   billing_address: { type: "address", address: billingAddress },
@@ -165,11 +165,11 @@ export const typedRetainedOrder: Order = {
     discount: 100,
     tax: 0,
     total: 2900,
-    line_items: [
-      { line_item_id: "3e956b8d-efc3-42e6-a5c1-9fb38ea840fa", subtotal: 1000, discount: 100, tax: 0, total: 900 },
-      { line_item_id: "19f4bc18-4259-46b8-b5ef-3579d1dac971", subtotal: 2000, discount: 0, tax: 0, total: 2000 },
+    lines: [
+      { line_id: "3e956b8d-efc3-42e6-a5c1-9fb38ea840fa", subtotal: 1000, discount: 100, tax: 0, total: 900 },
+      { line_id: "19f4bc18-4259-46b8-b5ef-3579d1dac971", subtotal: 2000, discount: 0, tax: 0, total: 2000 },
     ],
-    delivery_groups: [],
+    deliveries: [],
   },
 };
 
@@ -178,7 +178,7 @@ export const typedCompanyLocationOrder: Order = {
   id: "c7d4b584-c4c3-4bfd-9c16-9d2c359e10d9",
   number: "1002",
   source: {
-    type: "tenant",
+    type: "space",
     cart_id: "9f1b6e23-e2ea-4ab9-a1b7-eaaf550ddf41",
     identity: { type: "existing_confirmed" },
   },

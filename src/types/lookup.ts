@@ -51,8 +51,8 @@ export type ListSource =
   | "experiments"
   | "layouts"
   | "own_records"
-  | "standard_tenants"
-  | "network_tenants";
+  | "standard_spaces"
+  | "network_spaces";
 
 export type IndexDefinition =
   | { type: "collection_search" }
@@ -79,7 +79,7 @@ export type IndexDefinition =
   | { type: "staff_record_search"; collection_id: string; embedding?: EmbeddingConfig }
   | { type: "product_lookup"; fields: ProductLookupField[]; unique: boolean }
   | {
-      type: "network_tenant_search";
+      type: "network_space_search";
       approved_space_ids?: string[];
       collection_ids?: string[];
       required_record_ids?: string[];
@@ -130,8 +130,8 @@ export type IndexDefinition =
     }
   | { type: "platform_identity_search" }
   | { type: "platform_space_search" }
-  | { type: "staff_tenant_search" }
-  | { type: "member_tenant_search" }
+  | { type: "staff_space_search" }
+  | { type: "member_space_search" }
   | { type: "space_identity_access_search" }
   | { type: "member_space_grant_search" }
   | { type: "own_membership_search" }
@@ -257,8 +257,8 @@ export type IndexTarget =
   | "platform_identities"
   | "identity_access"
   | "default_access_grants"
-  | "standard_tenants"
-  | "network_tenants";
+  | "standard_spaces"
+  | "network_spaces";
 
 export interface CreateIndexParams {
   space_id: string;
@@ -409,7 +409,7 @@ export interface BookingResourceQueryParams {
   cursor?: string | null;
 }
 
-export interface NetworkTenantQueryParams {
+export interface NetworkSpaceQueryParams {
   query?: string;
   mode?: "keyword" | "semantic" | "hybrid";
   records?: RecordQuery[];

@@ -1,5 +1,5 @@
 import { requireId } from "../utils/ids";
-import { segment, tenantPath } from "./paths";
+import { segment, spacePath } from "./paths";
 import type { RequestOptions } from "../types/api";
 import type { DeletedResponse, PaginatedResponse } from "../types/common";
 import type { HttpClient } from "../types/httpClient";
@@ -17,7 +17,7 @@ import type {
   ListedIdentityDelegate,
   ResendDelegateInviteParams,
   SetDelegateStatusParams,
-  TenantDelegateParams,
+  SpaceDelegateParams,
   VerifyDelegateHandoverChannelParams,
 } from "../types/delegate";
 import type { ChannelCodeSent } from "../types/session";
@@ -124,78 +124,78 @@ export function createDelegatesApi(httpClient: HttpClient, base: string) {
   return delegatesAt(httpClient, base);
 }
 
-function tenantDelegates(httpClient: HttpClient, tenantId: string) {
-  return delegatesAt(httpClient, tenantPath(tenantId, "delegates"));
+function spaceDelegates(httpClient: HttpClient, spaceId: string) {
+  return delegatesAt(httpClient, spacePath(spaceId, "delegates"));
 }
 
-export function createTenantDelegatesApi(httpClient: HttpClient) {
+export function createSpaceDelegatesApi(httpClient: HttpClient) {
   return {
     createIdentity(
-      params: TenantDelegateParams<CreateDelegateIdentityParams>,
+      params: SpaceDelegateParams<CreateDelegateIdentityParams>,
       options?: RequestOptions,
     ): Promise<DelegateIdentityCreated> {
-      return tenantDelegates(httpClient, params.space_id).createIdentity(params, options);
+      return spaceDelegates(httpClient, params.space_id).createIdentity(params, options);
     },
 
     find(
-      params: TenantDelegateParams<FindDelegatesParams>,
+      params: SpaceDelegateParams<FindDelegatesParams>,
       options?: RequestOptions,
     ): Promise<PaginatedResponse<ListedIdentityDelegate>> {
-      return tenantDelegates(httpClient, params.space_id).find(params, options);
+      return spaceDelegates(httpClient, params.space_id).find(params, options);
     },
 
     get(
-      params: TenantDelegateParams<GetIdentityDelegatesParams>,
+      params: SpaceDelegateParams<GetIdentityDelegatesParams>,
       options?: RequestOptions,
     ): Promise<PaginatedResponse<ListedIdentityDelegate>> {
-      return tenantDelegates(httpClient, params.space_id).get(params, options);
+      return spaceDelegates(httpClient, params.space_id).get(params, options);
     },
 
-    invite(params: TenantDelegateParams<InviteDelegateParams>, options?: RequestOptions): Promise<IdentityDelegate> {
-      return tenantDelegates(httpClient, params.space_id).invite(params, options);
+    invite(params: SpaceDelegateParams<InviteDelegateParams>, options?: RequestOptions): Promise<IdentityDelegate> {
+      return spaceDelegates(httpClient, params.space_id).invite(params, options);
     },
 
     findInvites(
-      params: TenantDelegateParams<FindDelegateInvitesParams>,
+      params: SpaceDelegateParams<FindDelegateInvitesParams>,
       options?: RequestOptions,
     ): Promise<PaginatedResponse<ListedIdentityDelegate>> {
-      return tenantDelegates(httpClient, params.space_id).findInvites(params, options);
+      return spaceDelegates(httpClient, params.space_id).findInvites(params, options);
     },
 
     acceptInvite(
-      params: TenantDelegateParams<AcceptDelegateInviteParams>,
+      params: SpaceDelegateParams<AcceptDelegateInviteParams>,
       options?: RequestOptions,
     ): Promise<IdentityDelegate> {
-      return tenantDelegates(httpClient, params.space_id).acceptInvite(params, options);
+      return spaceDelegates(httpClient, params.space_id).acceptInvite(params, options);
     },
 
     resendInvite(
-      params: TenantDelegateParams<ResendDelegateInviteParams>,
+      params: SpaceDelegateParams<ResendDelegateInviteParams>,
       options?: RequestOptions,
     ): Promise<IdentityDelegate> {
-      return tenantDelegates(httpClient, params.space_id).resendInvite(params, options);
+      return spaceDelegates(httpClient, params.space_id).resendInvite(params, options);
     },
 
-    setStatus(params: TenantDelegateParams<SetDelegateStatusParams>, options?: RequestOptions): Promise<IdentityDelegate> {
-      return tenantDelegates(httpClient, params.space_id).setStatus(params, options);
+    setStatus(params: SpaceDelegateParams<SetDelegateStatusParams>, options?: RequestOptions): Promise<IdentityDelegate> {
+      return spaceDelegates(httpClient, params.space_id).setStatus(params, options);
     },
 
-    delete(params: TenantDelegateParams<DeleteDelegateParams>, options?: RequestOptions): Promise<DeletedResponse> {
-      return tenantDelegates(httpClient, params.space_id).delete(params, options);
+    delete(params: SpaceDelegateParams<DeleteDelegateParams>, options?: RequestOptions): Promise<DeletedResponse> {
+      return spaceDelegates(httpClient, params.space_id).delete(params, options);
     },
 
     handoverChannel(
-      params: TenantDelegateParams<HandoverDelegateChannelParams>,
+      params: SpaceDelegateParams<HandoverDelegateChannelParams>,
       options?: RequestOptions,
     ): Promise<ChannelCodeSent> {
-      return tenantDelegates(httpClient, params.space_id).handoverChannel(params, options);
+      return spaceDelegates(httpClient, params.space_id).handoverChannel(params, options);
     },
 
     verifyHandoverChannel(
-      params: TenantDelegateParams<VerifyDelegateHandoverChannelParams>,
+      params: SpaceDelegateParams<VerifyDelegateHandoverChannelParams>,
       options?: RequestOptions,
     ): Promise<Identity> {
-      return tenantDelegates(httpClient, params.space_id).verifyHandoverChannel(params, options);
+      return spaceDelegates(httpClient, params.space_id).verifyHandoverChannel(params, options);
     },
   };
 }

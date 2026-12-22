@@ -4,8 +4,8 @@ export const accessToken = `arky_access_${"t".repeat(43)}`;
 export const refreshToken = `arky_refresh_${"r".repeat(43)}`;
 
 export const ids = {
-  tenant: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19",
-  otherTenant: "b8e1d4a7-2c95-4f36-9d08-6a3c7e1f0b52",
+  space: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19",
+  otherSpace: "b8e1d4a7-2c95-4f36-9d08-6a3c7e1f0b52",
   user: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58",
   otherUser: "3a7d9c15-6e24-4b80-9f1c-8d5e2a6b0c47",
   session: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63",
@@ -44,8 +44,8 @@ export const ids = {
   picked: "5c0e7a92-3b14-4d68-9f2a-1e7c4b9d0a36",
 };
 
-export const clientIdentity = { spaceId: ids.tenant, salesChannelId: ids.channel };
-export const otherClientIdentity = { spaceId: ids.otherTenant, salesChannelId: ids.otherChannel };
+export const clientIdentity = { spaceId: ids.space, salesChannelId: ids.channel };
+export const otherClientIdentity = { spaceId: ids.otherSpace, salesChannelId: ids.otherChannel };
 export const storefrontIdentity = clientIdentity;
 export const otherStorefrontIdentity = otherClientIdentity;
 
@@ -116,7 +116,7 @@ export function recordFetch(context, respond, { answerMarkets = true } = {}) {
   context.mock.method(globalThis, "fetch", async (input, init = {}) => {
     const url = new URL(String(input));
     const headers = new Headers(init.headers);
-    if (answerMarkets && url.pathname.startsWith("/v1/tenants/") && url.pathname.includes("/markets/by-key/")) {
+    if (answerMarkets && url.pathname.startsWith("/v1/spaces/") && url.pathname.includes("/markets/by-key/")) {
       return jsonResponse(marketRecord(decodeURIComponent(url.pathname.split("/").at(-1))));
     }
     const call = {
@@ -139,7 +139,7 @@ export function recordFetch(context, respond, { answerMarkets = true } = {}) {
 export function userRecord(id = ids.user, overrides = {}) {
   return {
     id,
-    space_id: ids.tenant,
+    space_id: ids.space,
     key: id,
     status: { type: "active" },
     channels: [],
@@ -184,7 +184,7 @@ export function authToken(identityId = ids.user, sessionId = ids.session, overri
 export function serverSession(identityId = ids.user, sessionId = ids.session, signedInWith = null) {
   return {
     id: sessionId,
-    scope: { type: "tenant", space_id: ids.tenant },
+    scope: { type: "space", space_id: ids.space },
     state: signedInWith
       ? {
           type: "signed_in",
@@ -260,7 +260,7 @@ export function signedInStorage(identityId = ids.user, sessionId = ids.session) 
 export function cartRecord(overrides = {}) {
   return {
     id: ids.cart,
-    space_id: ids.tenant,
+    space_id: ids.space,
     identity_id: ids.user,
     buyer: { type: "identity" },
     sales_channel_id: ids.channel,
@@ -268,8 +268,8 @@ export function cartRecord(overrides = {}) {
     status: { type: "active" },
     origin: { type: "client", session_id: ids.session },
     fields: [],
-    line_items: [],
-    delivery_groups: [],
+    lines: [],
+    deliveries: [],
     billing_address: { type: "none" },
     promotion_code_ids: [],
     offer: { type: "none" },
@@ -282,7 +282,7 @@ export function cartRecord(overrides = {}) {
 export function quoteRecord(overrides = {}) {
   return {
     cart_id: ids.cart,
-    space_id: ids.tenant,
+    space_id: ids.space,
     identity_id: ids.user,
     buyer: { type: "identity" },
     market_id: ids.market,
@@ -325,7 +325,7 @@ export function placedOrder(overrides = {}) {
   return {
     id: ids.order,
     number: "1001",
-    space_id: ids.tenant,
+    space_id: ids.space,
     source: { type: "client", cart_id: ids.cart },
     identity_id: ids.user,
     status: "confirmed",

@@ -13,7 +13,7 @@ import type {
 import { requireId } from "../utils/ids";
 import { checkText } from "../utils/indexQuery";
 import { isPlainObject } from "../utils/record";
-import { tenantPath, tenantRecordPath } from "./paths";
+import { spacePath, spaceRecordPath } from "./paths";
 
 export const createIndexRegistryApi = (httpClient: HttpClient) => ({
   create(params: CreateIndexParams, options?: RequestOptions): Promise<IndexView> {
@@ -22,7 +22,7 @@ export const createIndexRegistryApi = (httpClient: HttpClient) => ({
     }
     checkText(params.key);
     return httpClient.post<IndexView>(
-      tenantPath(params.space_id, "indexes"),
+      spacePath(params.space_id, "indexes"),
       {
         id: requireId(params.id, "index"),
         key: params.key,
@@ -34,26 +34,26 @@ export const createIndexRegistryApi = (httpClient: HttpClient) => ({
   },
 
   find(params: FindIndexesParams, options?: RequestOptions): Promise<PaginatedResponse<IndexView>> {
-    return httpClient.get<PaginatedResponse<IndexView>>(tenantPath(params.space_id, "indexes"), {
+    return httpClient.get<PaginatedResponse<IndexView>>(spacePath(params.space_id, "indexes"), {
       ...options,
       params: { status: params.status, limit: params.limit, cursor: params.cursor },
     });
   },
 
   get(params: GetIndexParams, options?: RequestOptions): Promise<IndexView> {
-    return httpClient.get<IndexView>(tenantRecordPath(params.space_id, "indexes", requireId(params.id, "index")), options);
+    return httpClient.get<IndexView>(spaceRecordPath(params.space_id, "indexes", requireId(params.id, "index")), options);
   },
 
   delete(params: DeleteIndexParams, options?: RequestOptions): Promise<DeletedResponse> {
     return httpClient.delete<DeletedResponse>(
-      tenantRecordPath(params.space_id, "indexes", requireId(params.id, "index")),
+      spaceRecordPath(params.space_id, "indexes", requireId(params.id, "index")),
       options,
     );
   },
 
   available(params: AvailableIndexesParams, options?: RequestOptions): Promise<AvailableIndex[]> {
     checkText(params.target);
-    return httpClient.get<AvailableIndex[]>(tenantPath(params.space_id, "indexes/available"), {
+    return httpClient.get<AvailableIndex[]>(spacePath(params.space_id, "indexes/available"), {
       ...options,
       params: {
         target: params.target,

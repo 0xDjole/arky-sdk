@@ -7,12 +7,12 @@ import type {
   UnblockPlatformIdentityParams,
 } from "../types/access";
 import type { PlatformIdentitiesFindParams, PlatformSpacesFindParams } from "../types/lookup";
-import type { Space } from "../types/tenant";
+import type { Space } from "../types/space";
 import type { IdentityRead, IdentityStatusReview } from "../types/user";
 import type { WebhookEventMetadata } from "../types/webhook";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { segment, tenantPath } from "./paths";
+import { segment, spacePath } from "./paths";
 
 export const createPlatformApi = (apiConfig: ApiConfig) => ({
   findCurrencies(options?: RequestOptions): Promise<string[]> {
@@ -27,7 +27,7 @@ export const createPlatformApi = (apiConfig: ApiConfig) => ({
     checkFlatQuery(params);
     const { space_id, ...body } = params;
     return apiConfig.httpClient.post<PaginatedResponse<Space>>(
-      tenantPath(space_id, "platform/spaces/query"),
+      spacePath(space_id, "platform/spaces/query"),
       body,
       options,
     );
@@ -40,7 +40,7 @@ export const createPlatformApi = (apiConfig: ApiConfig) => ({
     checkFlatQuery(params);
     const { space_id, ...body } = params;
     return apiConfig.httpClient.post<PaginatedResponse<IdentityRead>>(
-      tenantPath(space_id, "platform/identities/query"),
+      spacePath(space_id, "platform/identities/query"),
       body,
       options,
     );

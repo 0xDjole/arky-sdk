@@ -39,19 +39,19 @@ import type {
 } from "../types/subscription";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { segment, tenantPath, tenantRecordPath } from "./paths";
+import { segment, spacePath, spaceRecordPath } from "./paths";
 
 const collection = "subscriptions";
 
 export const createSubscriptionApi = (apiConfig: ApiConfig) => {
-  const pathFor = (tenantId: string, id: string) => tenantRecordPath(tenantId, collection, id);
+  const pathFor = (spaceId: string, id: string) => spaceRecordPath(spaceId, collection, id);
 
   return {
     find(params: SubscriptionFindParams, options?: RequestOptions): Promise<PaginatedResponse<Subscription>> {
       checkFlatQuery(params);
       const { space_id, ...body } = params;
       return apiConfig.httpClient.post<PaginatedResponse<Subscription>>(
-        tenantPath(space_id, `${collection}/query`),
+        spacePath(space_id, `${collection}/query`),
         body,
         options,
       );
@@ -64,7 +64,7 @@ export const createSubscriptionApi = (apiConfig: ApiConfig) => {
     assign(params: AssignSubscriptionParams, options?: RequestOptions): Promise<Subscription> {
       requireId(params.id, "subscription");
       const { space_id, ...body } = params;
-      return apiConfig.httpClient.post<Subscription>(tenantPath(space_id, `${collection}/assign`), body, options);
+      return apiConfig.httpClient.post<Subscription>(spacePath(space_id, `${collection}/assign`), body, options);
     },
 
     reviewCancellation(
@@ -171,7 +171,7 @@ export const createSubscriptionApi = (apiConfig: ApiConfig) => {
     ): Promise<SubscriptionMinimumTransfer> {
       const { space_id, from_grant_id, to_grant_id, quantity, reason } = params;
       return apiConfig.httpClient.post<SubscriptionMinimumTransfer>(
-        tenantPath(space_id, `${collection}/transfer-minimum`),
+        spacePath(space_id, `${collection}/transfer-minimum`),
         {
           from_grant_id: requireId(from_grant_id, "subscription"),
           to_grant_id: requireId(to_grant_id, "subscription"),

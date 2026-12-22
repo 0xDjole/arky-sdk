@@ -26,12 +26,12 @@ import type {
 } from "../types/accessOffering";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { segment, tenantPath, tenantRecordPath } from "./paths";
+import { segment, spacePath, spaceRecordPath } from "./paths";
 
 const collection = "access-offerings";
 
 function migrationPath(scope: GetAccessPlanParams, action: "preview" | "start" | "pause" | "resume" | "stop") {
-  const path = tenantRecordPath(scope.space_id, collection, requireId(scope.offering_id, "access offering"));
+  const path = spaceRecordPath(scope.space_id, collection, requireId(scope.offering_id, "access offering"));
   return path + "/plans/" + segment(requireId(scope.id, "access plan")) + "/migration/" + action;
 }
 
@@ -43,7 +43,7 @@ export const createAccessOfferingApi = (apiConfig: ApiConfig) => ({
     ): Promise<PaginatedResponse<ClientAccessOffering>> {
       const { space_id, company_id, company_location_id, limit, cursor, market_id, language } = params;
       return apiConfig.httpClient.get<PaginatedResponse<ClientAccessOffering>>(
-        tenantPath(space_id, `${collection}/catalog`),
+        spacePath(space_id, `${collection}/catalog`),
         {
           ...options,
           params: {
@@ -62,7 +62,7 @@ export const createAccessOfferingApi = (apiConfig: ApiConfig) => ({
     get(params: GetClientAccessOfferingParams, options?: RequestOptions): Promise<ClientAccessOffering> {
       const { space_id, id, company_id, company_location_id, market_id, language } = params;
       return apiConfig.httpClient.get<ClientAccessOffering>(
-        tenantRecordPath(space_id, `${collection}/catalog`, id),
+        spaceRecordPath(space_id, `${collection}/catalog`, id),
         {
           ...options,
           params: {
@@ -79,7 +79,7 @@ export const createAccessOfferingApi = (apiConfig: ApiConfig) => ({
     getByKey(params: GetClientAccessOfferingByKeyParams, options?: RequestOptions): Promise<ClientAccessOffering> {
       const { space_id, key, company_id, company_location_id, market_id, language } = params;
       return apiConfig.httpClient.get<ClientAccessOffering>(
-        tenantPath(space_id, `${collection}/catalog/by-key/${segment(key)}`),
+        spacePath(space_id, `${collection}/catalog/by-key/${segment(key)}`),
         {
           ...options,
           params: {
@@ -98,20 +98,20 @@ export const createAccessOfferingApi = (apiConfig: ApiConfig) => ({
     checkFlatQuery(params);
     const { space_id, ...body } = params;
     return apiConfig.httpClient.post<PaginatedResponse<AccessOffering>>(
-      tenantPath(space_id, `${collection}/query`),
+      spacePath(space_id, `${collection}/query`),
       body,
       options,
     );
   },
 
   getPlan(params: GetAccessPlanParams, options?: RequestOptions): Promise<AccessPlan> {
-    const path = tenantRecordPath(params.space_id, collection, requireId(params.offering_id, "access offering"));
+    const path = spaceRecordPath(params.space_id, collection, requireId(params.offering_id, "access offering"));
     return apiConfig.httpClient.get<AccessPlan>(path + "/plans/" + segment(requireId(params.id, "access plan")), options);
   },
 
   findPlans(params: FindAccessPlansParams, options?: RequestOptions): Promise<PaginatedResponse<AccessPlan>> {
     const { space_id, offering_id, ...query } = params;
-    const path = tenantRecordPath(space_id, collection, requireId(offering_id, "access offering"));
+    const path = spaceRecordPath(space_id, collection, requireId(offering_id, "access offering"));
     return apiConfig.httpClient.get<PaginatedResponse<AccessPlan>>(path + "/plans", {
       ...options,
       params: query,
@@ -122,13 +122,13 @@ export const createAccessOfferingApi = (apiConfig: ApiConfig) => ({
     const { space_id, offering_id, ...body } = params;
     requireId(body.id, "access plan");
     requireId(body.access_id, "access");
-    const path = tenantRecordPath(space_id, collection, requireId(offering_id, "access offering"));
+    const path = spaceRecordPath(space_id, collection, requireId(offering_id, "access offering"));
     return apiConfig.httpClient.post<AccessPlan>(path + "/plans", body, options);
   },
 
   updatePlan(params: UpdateAccessPlanParams, options?: RequestOptions): Promise<AccessPlan> {
     const { space_id, offering_id, id, ...body } = params;
-    const path = tenantRecordPath(space_id, collection, requireId(offering_id, "access offering"));
+    const path = spaceRecordPath(space_id, collection, requireId(offering_id, "access offering"));
     return apiConfig.httpClient.put<AccessPlan>(path + "/plans/" + segment(requireId(id, "access plan")), body, options);
   },
 
@@ -158,12 +158,12 @@ export const createAccessOfferingApi = (apiConfig: ApiConfig) => ({
   },
 
   get(params: GetAccessOfferingParams, options?: RequestOptions): Promise<AccessOfferingDetail> {
-    return apiConfig.httpClient.get<AccessOfferingDetail>(tenantRecordPath(params.space_id, collection, params.id), options);
+    return apiConfig.httpClient.get<AccessOfferingDetail>(spaceRecordPath(params.space_id, collection, params.id), options);
   },
 
   getByKey(params: GetAccessOfferingByKeyParams, options?: RequestOptions): Promise<AccessOfferingDetail> {
     return apiConfig.httpClient.get<AccessOfferingDetail>(
-      tenantPath(params.space_id, `${collection}/by-key/${segment(params.key)}`),
+      spacePath(params.space_id, `${collection}/by-key/${segment(params.key)}`),
       options,
     );
   },
@@ -171,16 +171,16 @@ export const createAccessOfferingApi = (apiConfig: ApiConfig) => ({
   create(params: CreateAccessOfferingParams, options?: RequestOptions): Promise<AccessOffering> {
     requireId(params.id, "access offering");
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<AccessOffering>(tenantPath(space_id, collection), body, options);
+    return apiConfig.httpClient.post<AccessOffering>(spacePath(space_id, collection), body, options);
   },
 
   update(params: UpdateAccessOfferingParams, options?: RequestOptions): Promise<AccessOffering> {
     const { space_id, id, ...body } = params;
-    return apiConfig.httpClient.put<AccessOffering>(tenantRecordPath(space_id, collection, id), body, options);
+    return apiConfig.httpClient.put<AccessOffering>(spaceRecordPath(space_id, collection, id), body, options);
   },
 
   delete(params: DeleteAccessOfferingParams, options?: RequestOptions): Promise<DeletedResponse> {
-    return apiConfig.httpClient.delete<DeletedResponse>(tenantRecordPath(params.space_id, collection, params.id), {
+    return apiConfig.httpClient.delete<DeletedResponse>(spaceRecordPath(params.space_id, collection, params.id), {
       ...options,
       params: { expected_updated_at: params.expected_updated_at },
     });

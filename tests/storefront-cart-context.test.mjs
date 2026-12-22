@@ -53,14 +53,14 @@ const scope = { buyer: userBuyer };
 function storeWithCart(options = {}) {
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "en", market: "market-a", sessionStorage: visitorStorage(), ...options });
   const cart = store.commerce.cart(scope);
-  cart.cart.set(cartRecord({ line_items: [productLine] }));
+  cart.cart.set(cartRecord({ lines: [productLine] }));
   return { store, cart };
 }
 
-test("the tenant saves delivery groups exactly as given, with the loaded cart's id and version, and never makes up another group", async (context) => {
+test("the space saves deliveries exactly as given, with the loaded cart's id and version, and never makes up another group", async (context) => {
   const group = {
     id: "8b79e7c7-7e98-4962-a245-7836a7774054",
-    items: [{ line_item: { type: "product", line_item_id: ids.line }, quantity: 1 }],
+    items: [{ line: { type: "product", line_id: ids.line }, quantity: 1 }],
     destination: { type: "pickup", location_id: "location-a" },
     shipping: { type: "selected", shipping_rate_id: "rate-a" },
     timing: { type: "window", from: 1_800_000_000_000, to: 1_800_003_600_000 },
@@ -68,17 +68,17 @@ test("the tenant saves delivery groups exactly as given, with the loaded cart's 
   let version = 1_700_000_000_001;
   const calls = recordFetch(context, (call) => {
     version += 1;
-    return cartRecord({ line_items: [productLine], delivery_groups: call.body.delivery_groups ?? [], updated_at: version });
+    return cartRecord({ lines: [productLine], deliveries: call.body.deliveries ?? [], updated_at: version });
   });
   const { store, cart } = storeWithCart();
-  await cart.setDeliveryGroups({ delivery_groups: [group] });
-  assert.deepEqual(cart.cart.get().delivery_groups, [group]);
-  await cart.setDeliveryGroups({ delivery_groups: [] });
+  await cart.setDeliveries({ deliveries: [group] });
+  assert.deepEqual(cart.cart.get().deliveries, [group]);
+  await cart.setDeliveries({ deliveries: [] });
   await cart.setBillingAddress({ billing_address: null });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["PUT", `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`, { expected_updated_at: 1_700_000_000_001, market_id: ids.market, delivery_groups: [group] }],
-    ["PUT", `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`, { expected_updated_at: 1_700_000_000_002, market_id: ids.market, delivery_groups: [] }],
-    ["PUT", `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`, { expected_updated_at: 1_700_000_000_003, market_id: ids.market, billing_address: null }],
+    ["PUT", `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`, { expected_updated_at: 1_700_000_000_001, market_id: ids.market, deliveries: [group] }],
+    ["PUT", `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`, { expected_updated_at: 1_700_000_000_002, market_id: ids.market, deliveries: [] }],
+    ["PUT", `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/${ids.cart}`, { expected_updated_at: 1_700_000_000_003, market_id: ids.market, billing_address: null }],
   ]);
 });
 
@@ -92,7 +92,7 @@ test("promotion codes come from the reviewed quote with each code's state, drop 
     { promotion_code_id: "stopped-code", code: "WELCOME5", promotion_id: "stopped-promotion", state: "stopped" },
     { promotion_code_id: "idle-code", code: "SHIPFREE", promotion_id: "idle-promotion", state: "not_applied" },
   ];
-  const calls = recordFetch(context, (call) => call.path.endsWith("/quote") ? quoteRecord({ promotions, promotion_codes }) : cartRecord({ line_items: [productLine], updated_at: 1_700_000_000_002 }));
+  const calls = recordFetch(context, (call) => call.path.endsWith("/quote") ? quoteRecord({ promotions, promotion_codes }) : cartRecord({ lines: [productLine], updated_at: 1_700_000_000_002 }));
   const { store, cart } = storeWithCart();
   assert.deepEqual(cart.promotion_codes.get(), []);
   await cart.quote();
@@ -125,7 +125,7 @@ test("a market change clears the selected cart view, and a late read for the old
   const calls = recordFetch(context, async (call) => {
     if (call.path.endsWith("/markets/by-key/market-a")) return marketRecord("market-a");
     if (call.path.endsWith("/markets/by-key/market-b")) return { ...marketRecord("market-b"), id: otherMarketId };
-    if (call.path === `/v1/tenants/${ids.tenant}/carts`) {
+    if (call.path === `/v1/spaces/${ids.space}/carts`) {
       const id = call.body.id;
       return { type: "created", cart: cartRecord({ id, market_id: call.body.market_id }), recovery_token: `token-${id}` };
     }
@@ -159,18 +159,18 @@ test("a market change clears the selected cart view, and a late read for the old
   assert.equal(otherMarket.cart.get().id, ids.otherCart);
   assert.equal(otherMarket.status.get().loading, false);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body?.market_id ?? null, call.headers.has("x-arky-market")]), [
-    ["GET", `/v1/tenants/${ids.tenant}/markets/by-key/market-a`, null, false],
-    ["POST", `/v1/tenants/${ids.tenant}/carts`, ids.market, false],
-    ["GET", `/v1/tenants/${ids.tenant}/markets/by-key/market-b`, null, false],
-    ["POST", `/v1/tenants/${ids.tenant}/carts`, otherMarketId, false],
-    ["GET", `/v1/tenants/${ids.tenant}/markets/by-key/market-a`, null, false],
-    ["GET", `/v1/tenants/${ids.tenant}/carts/${ids.cart}`, null, false],
-    ["GET", `/v1/tenants/${ids.tenant}/markets/by-key/market-b`, null, false],
-    ["GET", `/v1/tenants/${ids.tenant}/carts/${ids.otherCart}`, null, false],
+    ["GET", `/v1/spaces/${ids.space}/markets/by-key/market-a`, null, false],
+    ["POST", `/v1/spaces/${ids.space}/carts`, ids.market, false],
+    ["GET", `/v1/spaces/${ids.space}/markets/by-key/market-b`, null, false],
+    ["POST", `/v1/spaces/${ids.space}/carts`, otherMarketId, false],
+    ["GET", `/v1/spaces/${ids.space}/markets/by-key/market-a`, null, false],
+    ["GET", `/v1/spaces/${ids.space}/carts/${ids.cart}`, null, false],
+    ["GET", `/v1/spaces/${ids.space}/markets/by-key/market-b`, null, false],
+    ["GET", `/v1/spaces/${ids.space}/carts/${ids.otherCart}`, null, false],
   ]);
 });
 
-test("the market changes while a cart has items, the view clears, and the tenant has no sales channel to switch", () => {
+test("the market changes while a cart has items, the view clears, and the space has no sales channel to switch", () => {
   const { store, cart } = storeWithCart();
   for (const removed of ["setSalesChannel", "getSalesChannel", "sales_channel_key"]) assert.equal(removed in store, false, removed);
   store.setContext({ market: "market-b" });
@@ -183,7 +183,7 @@ for (const change of ["buyer", "language"]) {
   test(`a quote finishing after a ${change} change can't become the reviewed quote`, async (context) => {
     const quote = gate();
     const calls = recordFetch(context, async (call) => {
-      if (call.path === `/v1/tenants/${ids.tenant}/auth/anonymous`) return otherBuyer();
+      if (call.path === `/v1/spaces/${ids.space}/auth/anonymous`) return otherBuyer();
       quote.enter();
       await quote.waiting;
       return quoteRecord();
@@ -216,16 +216,16 @@ test("a buyer or market change leaves an unresolved checkout request byte for by
   installGlobal(context, "localStorage", durable);
   installGlobal(context, "navigator", { locks: new ExclusiveLockManager() });
   const calls = recordFetch(context, (call) => {
-    if (call.path === `/v1/tenants/${ids.tenant}/auth/anonymous`) return otherBuyer();
-    assert.equal(call.path, "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
+    if (call.path === `/v1/spaces/${ids.space}/auth/anonymous`) return otherBuyer();
+    assert.equal(call.path, "/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts/accept");
     throw new TypeError("response lost");
   });
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "en", market: "market-a", sessionStorage: visitorStorage() });
   const scoped = store.commerce.cart(scope);
   const request = checkoutRequest();
-  await store.arky.commerce.cart.retainCheckout({ space_id: ids.tenant, ...request, scope });
-  await assert.rejects(store.arky.commerce.cart.recoverCheckout({ space_id: ids.tenant, scope }), /response lost/);
-  const pending = await store.arky.commerce.cart.pendingCheckout({ space_id: ids.tenant, scope });
+  await store.arky.commerce.cart.retainCheckout({ space_id: ids.space, ...request, scope });
+  await assert.rejects(store.arky.commerce.cart.recoverCheckout({ space_id: ids.space, scope }), /response lost/);
+  const pending = await store.arky.commerce.cart.pendingCheckout({ space_id: ids.space, scope });
   assert.deepEqual(pending, request);
   const key = `arky:cart-checkout:v6:${encodeURIComponent(`client:${storefrontIdentity.spaceId}`)}:${encodeURIComponent("identity|")}`;
   const retained = durable.getItem(key);
@@ -252,7 +252,7 @@ test("initialized cart and confirmation calls send StorefrontScope query params 
     if (call.path.includes("/carts/links/")) return {};
     if (call.path.endsWith("/carts/accept")) return placedAcceptance();
     if (call.path.includes("/orders/")) return placedOrder();
-    return cartRecord({ line_items: [productLine], updated_at: 1_700_000_000_002 });
+    return cartRecord({ lines: [productLine], updated_at: 1_700_000_000_002 });
   });
   const store = initialize(storefrontIdentity, {
     ...fixedIdFactories,
@@ -262,12 +262,12 @@ test("initialized cart and confirmation calls send StorefrontScope query params 
     sessionStorage: visitorStorage(),
   });
   const cart = store.commerce.cart(scope);
-  cart.cart.set(cartRecord({ line_items: [productLine] }));
+  cart.cart.set(cartRecord({ lines: [productLine] }));
   await cart.setBillingAddress({ billing_address: null });
   await cart.quote({ contact_email: "ana@example.test" });
-  await store.arky.commerce.cart.precheck({ space_id: ids.tenant, id: ids.cart, market_id: ids.market, phone: null, email: "ana@example.test" });
+  await store.arky.commerce.cart.precheck({ space_id: ids.space, id: ids.cart, market_id: ids.market, phone: null, email: "ana@example.test" });
   await store.arky.commerce.cart.review({
-    space_id: ids.tenant,
+    space_id: ids.space,
     id: ids.cart,
     market_id: ids.market,
     expected_updated_at: 1_700_000_000_002,
@@ -277,7 +277,7 @@ test("initialized cart and confirmation calls send StorefrontScope query params 
     email: "ana@example.test",
   });
   await store.arky.commerce.cart.issueChallenge({
-    space_id: ids.tenant,
+    space_id: ids.space,
     id: ids.cart,
     market_id: ids.market,
     confirmation_id: confirmationId,
@@ -285,7 +285,7 @@ test("initialized cart and confirmation calls send StorefrontScope query params 
     language: "en",
   });
   await store.arky.commerce.cart.proveCode({
-    space_id: ids.tenant,
+    space_id: ids.space,
     id: ids.cart,
     market_id: ids.market,
     confirmation_id: confirmationId,
@@ -293,7 +293,7 @@ test("initialized cart and confirmation calls send StorefrontScope query params 
     continuation: null,
   });
   await store.arky.commerce.cart.acceptLink({
-    space_id: ids.tenant,
+    space_id: ids.space,
     token: "link-token",
     sales_channel_id: ids.channel,
     market_id: ids.market,
@@ -306,7 +306,7 @@ test("initialized cart and confirmation calls send StorefrontScope query params 
     payment: { type: "free" },
   });
   await store.arky.commerce.cart.checkout({
-    space_id: ids.tenant,
+    space_id: ids.space,
     ...checkoutRequest(),
     order_id: ids.order,
     order_token: factoryOrderToken,

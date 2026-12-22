@@ -9,13 +9,13 @@ import type {
   SetLocationFiscalParams,
   Location,
   LocationFindParams,
-  TenantRecordByKeyParams,
-  TenantRecordParams,
+  SpaceRecordByKeyParams,
+  SpaceRecordParams,
   UpdateLocationParams,
 } from "../types/market";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { segment, tenantPath, tenantRecordPath } from "./paths";
+import { segment, spacePath, spaceRecordPath } from "./paths";
 
 export const createCountryApi = (apiConfig: Pick<ApiConfig, "httpClient">) => ({
   find(options?: RequestOptions): Promise<PaginatedResponse<LocationCountry>> {
@@ -32,19 +32,19 @@ export const createLocationApi = (apiConfig: ApiConfig) => ({
     checkFlatQuery(params);
     const { space_id, ...body } = params;
     return apiConfig.httpClient.post<PaginatedResponse<Location>>(
-      tenantPath(space_id, "locations/query"),
+      spacePath(space_id, "locations/query"),
       body,
       options,
     );
   },
 
-  get(params: TenantRecordParams, options?: RequestOptions): Promise<Location> {
-    return apiConfig.httpClient.get<Location>(tenantRecordPath(params.space_id, "locations", params.id), options);
+  get(params: SpaceRecordParams, options?: RequestOptions): Promise<Location> {
+    return apiConfig.httpClient.get<Location>(spaceRecordPath(params.space_id, "locations", params.id), options);
   },
 
-  getByKey(params: TenantRecordByKeyParams, options?: RequestOptions): Promise<Location> {
+  getByKey(params: SpaceRecordByKeyParams, options?: RequestOptions): Promise<Location> {
     return apiConfig.httpClient.get<Location>(
-      tenantPath(params.space_id, `locations/by-key/${segment(params.key)}`),
+      spacePath(params.space_id, `locations/by-key/${segment(params.key)}`),
       options,
     );
   },
@@ -52,24 +52,24 @@ export const createLocationApi = (apiConfig: ApiConfig) => ({
   create(params: CreateLocationParams, options?: RequestOptions): Promise<Location> {
     requireId(params.id, "location");
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<Location>(tenantPath(space_id, "locations"), body, options);
+    return apiConfig.httpClient.post<Location>(spacePath(space_id, "locations"), body, options);
   },
 
   update(params: UpdateLocationParams, options?: RequestOptions): Promise<Location> {
     const { space_id, id, ...body } = params;
-    return apiConfig.httpClient.put<Location>(tenantRecordPath(space_id, "locations", id), body, options);
+    return apiConfig.httpClient.put<Location>(spaceRecordPath(space_id, "locations", id), body, options);
   },
 
   setFiscal(params: SetLocationFiscalParams, options?: RequestOptions): Promise<Location> {
     return apiConfig.httpClient.put<Location>(
-      `${tenantRecordPath(params.space_id, "locations", params.id)}/fiscal`,
+      `${spaceRecordPath(params.space_id, "locations", params.id)}/fiscal`,
       { expected_updated_at: params.expected_updated_at, fiscal: params.fiscal },
       options,
     );
   },
 
   delete(params: DeleteLocationParams, options?: RequestOptions): Promise<Location> {
-    return apiConfig.httpClient.delete<Location>(tenantRecordPath(params.space_id, "locations", params.id), {
+    return apiConfig.httpClient.delete<Location>(spaceRecordPath(params.space_id, "locations", params.id), {
       ...options,
       params: { expected_updated_at: params.expected_updated_at },
     });

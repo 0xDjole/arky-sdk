@@ -9,7 +9,7 @@ const actor = { type: "session", identity_id: ids.member, session_id: ids.sessio
 const eur = (amount) => ({ amount, currency: "eur" });
 
 function payment(id, amount, type) {
-  return { id, space_id: ids.tenant, order_id: ids.order, payment_option_id: ids.paymentOption, payment_option_key: "desk", money: eur(amount), type, holds: [], status: "paid", created_at: 1, updated_at: 1 };
+  return { id, space_id: ids.space, order_id: ids.order, payment_option_id: ids.paymentOption, payment_option_key: "desk", money: eur(amount), type, holds: [], status: "paid", created_at: 1, updated_at: 1 };
 }
 
 const stripe = payment(ids.payment, 5000, {

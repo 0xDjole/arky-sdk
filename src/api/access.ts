@@ -23,7 +23,7 @@ import type {
   GetAccessParams,
   GetDefaultAccessGrantParams,
   IdentityDirectAccessGrant,
-  ListedTenantIdentityAccess,
+  ListedSpaceIdentityAccess,
   UpdateAccessParams,
   UpdateCompanyDirectAccessGrantParams,
   UpdateDefaultAccessGrantParams,
@@ -31,7 +31,7 @@ import type {
 } from "../types/access";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { segment, tenantPath, tenantRecordPath } from "./paths";
+import { segment, spacePath, spaceRecordPath } from "./paths";
 
 function requireGrantParties(params: CreateDefaultAccessGrantParams | UpdateDefaultAccessGrantParams, required: boolean) {
   if ("party" in params || "conditions" in params || "scope" in params) {
@@ -66,16 +66,16 @@ export const createAccessApi = (apiConfig: ApiConfig) => ({
   find(params: AccessFindParams, options?: RequestOptions): Promise<PaginatedResponse<AccessDetail>> {
     checkFlatQuery(params);
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<PaginatedResponse<AccessDetail>>(tenantPath(space_id, "access/query"), body, options);
+    return apiConfig.httpClient.post<PaginatedResponse<AccessDetail>>(spacePath(space_id, "access/query"), body, options);
   },
 
   get(params: GetAccessParams, options?: RequestOptions): Promise<AccessDetail> {
-    return apiConfig.httpClient.get<AccessDetail>(tenantRecordPath(params.space_id, "access", params.id), options);
+    return apiConfig.httpClient.get<AccessDetail>(spaceRecordPath(params.space_id, "access", params.id), options);
   },
 
   getByKey(params: GetAccessByKeyParams, options?: RequestOptions): Promise<AccessDetail> {
     return apiConfig.httpClient.get<AccessDetail>(
-      tenantPath(params.space_id, `access/by-key/${segment(params.key)}`),
+      spacePath(params.space_id, `access/by-key/${segment(params.key)}`),
       options,
     );
   },
@@ -84,17 +84,17 @@ export const createAccessApi = (apiConfig: ApiConfig) => ({
     requireId(params.id, "access");
     checkAccessConditions(params);
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<AccessDetail>(tenantPath(space_id, "access"), body, options);
+    return apiConfig.httpClient.post<AccessDetail>(spacePath(space_id, "access"), body, options);
   },
 
   update(params: UpdateAccessParams, options?: RequestOptions): Promise<AccessDetail> {
     checkAccessConditions(params);
     const { space_id, id, ...body } = params;
-    return apiConfig.httpClient.put<AccessDetail>(tenantRecordPath(space_id, "access", id), body, options);
+    return apiConfig.httpClient.put<AccessDetail>(spaceRecordPath(space_id, "access", id), body, options);
   },
 
   delete(params: DeleteAccessParams, options?: RequestOptions): Promise<{ deleted: true }> {
-    return apiConfig.httpClient.delete<{ deleted: true }>(tenantRecordPath(params.space_id, "access", params.id), {
+    return apiConfig.httpClient.delete<{ deleted: true }>(spaceRecordPath(params.space_id, "access", params.id), {
       ...options,
       params: { expected_updated_at: params.expected_updated_at },
     });
@@ -104,7 +104,7 @@ export const createAccessApi = (apiConfig: ApiConfig) => ({
 export const createParentAccessApi = (apiConfig: ApiConfig) => ({
   find(params: FindParentAccessParams, options?: RequestOptions): Promise<PaginatedResponse<AccessDetail>> {
     const { space_id, ...query } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<AccessDetail>>(tenantPath(space_id, "parent-access"), {
+    return apiConfig.httpClient.get<PaginatedResponse<AccessDetail>>(spacePath(space_id, "parent-access"), {
       ...options,
       params: query,
     });
@@ -116,40 +116,40 @@ export const createDefaultAccessGrantApi = (apiConfig: ApiConfig) => ({
     checkFlatQuery(params);
     const { space_id, ...body } = params;
     return apiConfig.httpClient.post<PaginatedResponse<DefaultAccessGrant>>(
-      tenantPath(space_id, "default-access-grants/query"),
+      spacePath(space_id, "default-access-grants/query"),
       body,
       options,
     );
   },
 
   get(params: GetDefaultAccessGrantParams, options?: RequestOptions): Promise<DefaultAccessGrant> {
-    return apiConfig.httpClient.get<DefaultAccessGrant>(tenantRecordPath(params.space_id, "default-access-grants", params.id), options);
+    return apiConfig.httpClient.get<DefaultAccessGrant>(spaceRecordPath(params.space_id, "default-access-grants", params.id), options);
   },
 
   create(params: CreateDefaultAccessGrantParams, options?: RequestOptions): Promise<DefaultAccessGrant> {
     requireId(params.id, "default access grant");
     requireGrantParties(params, true);
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<DefaultAccessGrant>(tenantPath(space_id, "default-access-grants"), body, options);
+    return apiConfig.httpClient.post<DefaultAccessGrant>(spacePath(space_id, "default-access-grants"), body, options);
   },
 
   update(params: UpdateDefaultAccessGrantParams, options?: RequestOptions): Promise<DefaultAccessGrant> {
     requireGrantParties(params, false);
     const { space_id, id, ...body } = params;
-    return apiConfig.httpClient.patch<DefaultAccessGrant>(tenantRecordPath(space_id, "default-access-grants", id), body, options);
+    return apiConfig.httpClient.patch<DefaultAccessGrant>(spaceRecordPath(space_id, "default-access-grants", id), body, options);
   },
 
   delete(params: DeleteDefaultAccessGrantParams, options?: RequestOptions): Promise<void> {
-    return apiConfig.httpClient.delete<void>(tenantRecordPath(params.space_id, "default-access-grants", params.id), options);
+    return apiConfig.httpClient.delete<void>(spaceRecordPath(params.space_id, "default-access-grants", params.id), options);
   },
 });
 
 export const createAccessGrantApi = (apiConfig: ApiConfig) => ({
-  find(params: AccessGrantFindParams, options?: RequestOptions): Promise<PaginatedResponse<ListedTenantIdentityAccess>> {
+  find(params: AccessGrantFindParams, options?: RequestOptions): Promise<PaginatedResponse<ListedSpaceIdentityAccess>> {
     checkFlatQuery(params);
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<PaginatedResponse<ListedTenantIdentityAccess>>(
-      tenantPath(space_id, "access-grants/query"),
+    return apiConfig.httpClient.post<PaginatedResponse<ListedSpaceIdentityAccess>>(
+      spacePath(space_id, "access-grants/query"),
       body,
       options,
     );
@@ -161,14 +161,14 @@ export const createAccessGrantApi = (apiConfig: ApiConfig) => ({
   ): Promise<PaginatedResponse<IdentityDirectAccessGrant>> {
     const { space_id, ...query } = params;
     return apiConfig.httpClient.get<PaginatedResponse<IdentityDirectAccessGrant>>(
-      tenantPath(space_id, "access-grants/identity-direct"),
+      spacePath(space_id, "access-grants/identity-direct"),
       { ...options, params: query },
     );
   },
 
   getIdentityDirect(params: GetAccessGrantParams, options?: RequestOptions): Promise<IdentityDirectAccessGrant> {
     return apiConfig.httpClient.get<IdentityDirectAccessGrant>(
-      tenantRecordPath(params.space_id, "access-grants/identity-direct", params.id),
+      spaceRecordPath(params.space_id, "access-grants/identity-direct", params.id),
       options,
     );
   },
@@ -180,7 +180,7 @@ export const createAccessGrantApi = (apiConfig: ApiConfig) => ({
     requireId(params.id, "access grant");
     const { space_id, ...body } = params;
     return apiConfig.httpClient.post<IdentityDirectAccessGrant>(
-      tenantPath(space_id, "access-grants/identity-direct"),
+      spacePath(space_id, "access-grants/identity-direct"),
       body,
       options,
     );
@@ -192,7 +192,7 @@ export const createAccessGrantApi = (apiConfig: ApiConfig) => ({
   ): Promise<IdentityDirectAccessGrant> {
     const { space_id, id, ...body } = params;
     return apiConfig.httpClient.put<IdentityDirectAccessGrant>(
-      tenantRecordPath(space_id, "access-grants/identity-direct", id),
+      spaceRecordPath(space_id, "access-grants/identity-direct", id),
       body,
       options,
     );
@@ -200,7 +200,7 @@ export const createAccessGrantApi = (apiConfig: ApiConfig) => ({
 
   deleteIdentityDirect(params: DeleteAccessGrantParams, options?: RequestOptions): Promise<{ deleted: true }> {
     return apiConfig.httpClient.delete<{ deleted: true }>(
-      tenantRecordPath(params.space_id, "access-grants/identity-direct", params.id),
+      spaceRecordPath(params.space_id, "access-grants/identity-direct", params.id),
       { ...options, params: { expected_updated_at: params.expected_updated_at } },
     );
   },
@@ -211,14 +211,14 @@ export const createAccessGrantApi = (apiConfig: ApiConfig) => ({
   ): Promise<PaginatedResponse<CompanyDirectAccessGrant>> {
     const { space_id, ...query } = params;
     return apiConfig.httpClient.get<PaginatedResponse<CompanyDirectAccessGrant>>(
-      tenantPath(space_id, "access-grants/company-direct"),
+      spacePath(space_id, "access-grants/company-direct"),
       { ...options, params: query },
     );
   },
 
   getCompanyDirect(params: GetAccessGrantParams, options?: RequestOptions): Promise<CompanyDirectAccessGrant> {
     return apiConfig.httpClient.get<CompanyDirectAccessGrant>(
-      tenantRecordPath(params.space_id, "access-grants/company-direct", params.id),
+      spaceRecordPath(params.space_id, "access-grants/company-direct", params.id),
       options,
     );
   },
@@ -230,7 +230,7 @@ export const createAccessGrantApi = (apiConfig: ApiConfig) => ({
     requireId(params.id, "access grant");
     const { space_id, ...body } = params;
     return apiConfig.httpClient.post<CompanyDirectAccessGrant>(
-      tenantPath(space_id, "access-grants/company-direct"),
+      spacePath(space_id, "access-grants/company-direct"),
       body,
       options,
     );
@@ -242,7 +242,7 @@ export const createAccessGrantApi = (apiConfig: ApiConfig) => ({
   ): Promise<CompanyDirectAccessGrant> {
     const { space_id, id, ...body } = params;
     return apiConfig.httpClient.put<CompanyDirectAccessGrant>(
-      tenantRecordPath(space_id, "access-grants/company-direct", id),
+      spaceRecordPath(space_id, "access-grants/company-direct", id),
       body,
       options,
     );
@@ -250,7 +250,7 @@ export const createAccessGrantApi = (apiConfig: ApiConfig) => ({
 
   deleteCompanyDirect(params: DeleteAccessGrantParams, options?: RequestOptions): Promise<{ deleted: true }> {
     return apiConfig.httpClient.delete<{ deleted: true }>(
-      tenantRecordPath(params.space_id, "access-grants/company-direct", params.id),
+      spaceRecordPath(params.space_id, "access-grants/company-direct", params.id),
       { ...options, params: { expected_updated_at: params.expected_updated_at } },
     );
   },

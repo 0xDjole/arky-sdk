@@ -17,7 +17,7 @@ export type SellerBankAccount =
 export type SellerInvoicing =
   | { type: "none" }
   | { type: "outside" }
-  | { type: "arky"; bank_account: SellerBankAccount; invoice_footer: OptionalText };
+  | { type: "platform"; bank_account: SellerBankAccount; invoice_footer: OptionalText };
 
 export interface MarketSeller {
   name: string;
@@ -108,12 +108,12 @@ export interface Location {
   updated_at: EpochMilliseconds;
 }
 
-export interface TenantRecordParams {
+export interface SpaceRecordParams {
   space_id: string;
   id: string;
 }
 
-export interface TenantRecordByKeyParams {
+export interface SpaceRecordByKeyParams {
   space_id: string;
   key: string;
 }

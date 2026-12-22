@@ -113,7 +113,7 @@ export type AccessOfferingContracts = [
   Assert<Equal<RawSubscriptionGrant["terms"], AccessGrantSubscriptionTermsState>>,
   Assert<Equal<Extract<AccessGrantSubscriptionTermsState, { type: "pending_switch" }>["pending_card"], SubscriptionPaymentMethod>>,
   Assert<Equal<keyof Extract<SubscriptionTermsState, { type: "pending_switch" }>, "type" | "current" | "next">>,
-  Assert<Equal<AccessGrantType["type"], "default" | "tenant" | "delegate" | "agent" | "company" | "direct" | "assigned_plan" | "one_time" | "recurring" | "ended">>,
+  Assert<Equal<AccessGrantType["type"], "default" | "space" | "delegate" | "agent" | "company" | "direct" | "assigned_plan" | "one_time" | "recurring" | "ended">>,
   Assert<Equal<keyof AccessGrant, "id" | "space_id" | "type" | "created_at" | "updated_at">>,
   Assert<Equal<keyof CreateIdentityDirectAccessGrantParams, "issuance" | "space_id" | "id" | "access_id" | "identity_id" | "valid_until">>,
   Assert<Equal<keyof UpdateCompanyDirectAccessGrantParams, "issuance" | "space_id" | "id" | "expected_updated_at" | "locations" | "access_id" | "valid_until">>,

@@ -41,7 +41,7 @@ import type {
   Payment,
   Money,
   EpochMilliseconds,
-  OrderDeliveryTiming,
+  DeliveryTiming,
   UserOrderFulfillment,
 } from "arky-sdk";
 import type { Fulfillment as PublicFulfillment, PaginatedResponse } from "arky-sdk/types";
@@ -98,8 +98,8 @@ export type FulfillmentJobContract = [
   Assert<Equal<FulfillmentJob["place_of_sale"], { type: "none" } | { type: "location"; location_id: string; jurisdiction: import("arky-sdk").FiscalJurisdiction | null }>>,
   Assert<Equal<FulfillmentJobContact, { email: EmailContact | null; first_name: string | null; last_name: string | null; phone: string | null; buyer: FulfillmentJobBuyer }>>,
   Assert<Equal<FulfillmentJobBuyer, { type: "identity"; identity_id: string } | { type: "company"; company_id: string; company_name: string } | { type: "company_location"; company_id: string; company_name: string; company_location_id: string; company_location_name: string }>>,
-  Assert<Equal<Extract<FulfillmentJob["type"], { type: "order_delivery" }>["timing"], OrderDeliveryTiming>>,
-  Assert<Equal<UserOrderFulfillment["timing"], OrderDeliveryTiming>>,
+  Assert<Equal<Extract<FulfillmentJob["type"], { type: "order_delivery" }>["timing"], DeliveryTiming>>,
+  Assert<Equal<UserOrderFulfillment["timing"], DeliveryTiming>>,
   Assert<Equal<UserOrderFulfillment["shipments"][number]["trackings"], Tracking[]>>,
   Assert<Equal<keyof UserOrderFulfillment["shipments"][number], "fulfillment_id" | "status" | "trackings" | "preparation_started_at" | "updated_at">>,
   Assert<Equal<Extract<FulfillmentJob["type"], { type: "order_delivery" }>["lines"], FulfillmentJobLine[]>>,

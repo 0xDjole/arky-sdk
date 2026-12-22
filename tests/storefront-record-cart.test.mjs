@@ -20,7 +20,7 @@ const scope = { buyer: userBuyer };
 
 const contactCollection = {
   id: ids.form,
-  space_id: ids.tenant,
+  space_id: ids.space,
   key: "contact-form",
   schema: [
     { key: "name", label: { it: "Nome" }, type: { type: "text" }, min: 1, max: 100 },
@@ -34,14 +34,14 @@ const contactCollection = {
   updated_at: 1,
 };
 
-const clientBase = `/v1/tenants/${storefrontIdentity.spaceId}`;
+const clientBase = `/v1/spaces/${storefrontIdentity.spaceId}`;
 
 function storedSessionOf(storage) {
   const [key] = storage.keys("arky_identity_session:v10:");
   return key ? JSON.parse(storage.getItem(key)) : null;
 }
 
-test("the tenant loads its setup and confirms the selected market before it exposes currency and payment options", async (context) => {
+test("the space loads its setup and confirms the selected market before it exposes currency and payment options", async (context) => {
   const setupRecord = { key: "bottega", payment_options: [], sign_in: [] };
   const market = { id: ids.market, key: "ita", currency: "eur", tax_mode: "exclusive", payment_option_ids: [ids.paymentOption] };
   let marketKey = "ita";
@@ -50,12 +50,12 @@ test("the tenant loads its setup and confirms the selected market before it expo
     if (call.path === `${clientBase}/markets/by-key/ita`) return { ...market, key: marketKey };
     throw new Error(`Unexpected setup request: ${call.method} ${call.path}`);
   }, { answerMarkets: false });
-  const tenant = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "ita", locale: "it", sessionStorage: visitorStorage() });
-  assert.deepEqual(await tenant.space.load(), setupRecord);
-  assert.deepEqual(tenant.market.get(), market);
-  assert.equal(tenant.currency.get(), "eur");
-  assert.equal("allowed_payment_option_ids" in tenant, false);
-  assert.deepEqual(tenant.setup.get(), setupRecord);
+  const space = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "ita", locale: "it", sessionStorage: visitorStorage() });
+  assert.deepEqual(await space.space.load(), setupRecord);
+  assert.deepEqual(space.market.get(), market);
+  assert.equal(space.currency.get(), "eur");
+  assert.equal("allowed_payment_option_ids" in space, false);
+  assert.deepEqual(space.setup.get(), setupRecord);
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
     ["GET", `${clientBase}/setup`],
     ["GET", `${clientBase}/markets/by-key/ita`],
@@ -63,7 +63,7 @@ test("the tenant loads its setup and confirms the selected market before it expo
   for (const call of calls) {
     assert.equal(call.headers.get("x-arky-market"), null);
     assert.equal(call.headers.get("x-arky-locale"), null);
-    assert.equal(call.headers.get("x-arky-tenant-id"), null);
+    assert.equal(call.headers.get("x-arky-space-id"), null);
     assert.equal(call.headers.get("x-arky-sales-channel-id"), null);
   }
   marketKey = "deu";
@@ -77,9 +77,9 @@ test("the tenant loads its setup and confirms the selected market before it expo
 test("a fresh visitor's first cart load sends nothing, and a create opens the anonymous session once and selects the new cart", async (context) => {
   const storage = new SessionStorage();
   const line = { type: "product", id: ids.line, variant_id: ids.variant, quantity: 2, record_id: ids.submission, price: { price_id: ids.price } };
-  const cart = cartRecord({ line_items: [line] });
+  const cart = cartRecord({ lines: [line] });
   const calls = recordFetch(context, (call) => {
-    if (call.path === `/v1/tenants/${ids.tenant}/auth/anonymous`) return visitorSession();
+    if (call.path === `/v1/spaces/${ids.space}/auth/anonymous`) return visitorSession();
     if (call.method === "POST" && call.path === `${clientBase}/carts`) return { type: "created", cart, recovery_token: "cart-recovery-token" };
     if (call.method === "GET" && call.path === `${clientBase}/carts/${ids.cart}`) return cart;
     throw new Error(`Unexpected cart request: ${call.method} ${call.path}`);
@@ -102,7 +102,7 @@ test("a fresh visitor's first cart load sends nothing, and a create opens the an
   assert.equal((await reloadedCart.load()).id, ids.cart);
   assert.deepEqual(reloadedCart.cart.get(), cart);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/tenants/${ids.tenant}/auth/anonymous`, { action: { type: "checkout" } }],
+    ["POST", `/v1/spaces/${ids.space}/auth/anonymous`, { action: { type: "checkout" } }],
     ["POST", `${clientBase}/carts`, { id: ids.cart, buyer: userBuyer, market_id: ids.market }],
     ["GET", `${clientBase}/carts/${ids.cart}`, null],
   ]);
@@ -133,12 +133,12 @@ test("a cart operation that starts with a session still refuses when the store c
     }
     throw new Error(`Unexpected cart request: ${call.method} ${call.path}`);
   });
-  const tenant = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "ita", sessionStorage: visitorStorage() });
-  const cart = tenant.commerce.cart(scope);
+  const space = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "ita", sessionStorage: visitorStorage() });
+  const cart = space.commerce.cart(scope);
   await cart.create({ id: ids.cart });
   const loading = cart.load();
   await new Promise((resolve) => setImmediate(resolve));
-  tenant.setContext({ market: "deu" });
+  space.setContext({ market: "deu" });
   releaseRead();
   await assert.rejects(loading, (error) => error.name === "CartError" && error.code === "context_changed" && /changed during the cart operation/.test(error.message));
   assert.equal(cart.cart.get(), null);
@@ -146,7 +146,7 @@ test("a cart operation that starts with a session still refuses when the store c
 
 test("content.record.create reads the collection anonymously, opens the create_record anonymous session and sends JSON with no routing headers", async (context) => {
   const storage = new SessionStorage();
-  const tenant = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "it", market: "ita", sessionStorage: storage });
+  const space = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "it", market: "ita", sessionStorage: storage });
   const fields = [
     { id: "6f8b3e1a-7c4d-4902-b8e5-1a9d3c7e5f20", key: "name", type: { type: "text", value: "Jane" } },
     { id: "9e1a4c2d-8f3b-4a65-9c12-4d7e8b0a3f15", key: "age", type: { type: "number", value: 32 } },
@@ -154,11 +154,11 @@ test("content.record.create reads the collection anonymously, opens the create_r
   ];
   const calls = recordFetch(context, (call) => {
     if (call.method === "GET" && call.path === `${clientBase}/collections/by-key/contact-form`) return contactCollection;
-    if (call.path === `/v1/tenants/${ids.tenant}/auth/anonymous`) return visitorSession();
+    if (call.path === `/v1/spaces/${ids.space}/auth/anonymous`) return visitorSession();
     if (call.path === `${clientBase}/records`) {
       return {
         id: call.body.id,
-        space_id: ids.tenant,
+        space_id: ids.space,
         collection_id: ids.form,
         key: call.body.key,
         fields: call.body.fields,
@@ -170,9 +170,9 @@ test("content.record.create reads the collection anonymously, opens the create_r
     }
     throw new Error(`Unexpected record request: ${call.method} ${call.path}`);
   });
-  const collection = await tenant.content.collection.getByKey({ key: "contact-form" });
+  const collection = await space.content.collection.getByKey({ key: "contact-form" });
   assert.equal(collection.challenge.type, "turnstile");
-  const created = await tenant.content.record.create({
+  const created = await space.content.record.create({
     id: ids.submission,
     collection_id: collection.id,
     key: ids.submission,
@@ -183,7 +183,7 @@ test("content.record.create reads the collection anonymously, opens the create_r
   assert.equal(created.id, ids.submission);
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
     ["GET", `${clientBase}/collections/by-key/contact-form`],
-    ["POST", `/v1/tenants/${ids.tenant}/auth/anonymous`],
+    ["POST", `/v1/spaces/${ids.space}/auth/anonymous`],
     ["POST", `${clientBase}/records`],
   ]);
   assert.equal(calls[0].headers.get("authorization"), null);

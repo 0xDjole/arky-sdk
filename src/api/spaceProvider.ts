@@ -7,15 +7,15 @@ import type {
   ConnectAnthropicProviderParams,
   ConnectCerebrasProviderParams,
   ConnectDeepSeekProviderParams,
-  ConnectArkyAnthropicProviderParams,
-  ConnectArkyCerebrasProviderParams,
-  ConnectArkyDeepSeekProviderParams,
-  ConnectArkyInstagramProviderParams,
-  ConnectArkyOpenAiProviderParams,
-  ConnectArkyPushProviderParams,
-  ConnectArkyTurnstileProviderParams,
-  ConnectArkyViberProviderParams,
-  ConnectArkyWhatsAppProviderParams,
+  ConnectSimulatedAnthropicProviderParams,
+  ConnectSimulatedCerebrasProviderParams,
+  ConnectSimulatedDeepSeekProviderParams,
+  ConnectSimulatedInstagramProviderParams,
+  ConnectSimulatedOpenAiProviderParams,
+  ConnectSimulatedPushProviderParams,
+  ConnectSimulatedTurnstileProviderParams,
+  ConnectSimulatedViberProviderParams,
+  ConnectSimulatedWhatsAppProviderParams,
   ConnectInstagramProviderParams,
   ConnectOpenAiProviderParams,
   ConnectPushProviderParams,
@@ -32,13 +32,13 @@ import type {
   ReplaceViberKeysParams,
   ReplaceWhatsAppKeysParams,
   CheckStripeSetupParams,
-  ConnectArkyCroatiaCisProviderParams,
-  ConnectArkyElevenLabsProviderParams,
-  ConnectArkyMonriProviderParams,
-  ConnectArkyOfsCloudProviderParams,
-  ConnectArkyResendProviderParams,
-  ConnectArkyStripeProviderParams,
-  ConnectArkyTwilioProviderParams,
+  ConnectSimulatedCroatiaCisProviderParams,
+  ConnectSimulatedElevenLabsProviderParams,
+  ConnectSimulatedMonriProviderParams,
+  ConnectSimulatedOfsCloudProviderParams,
+  ConnectSimulatedResendProviderParams,
+  ConnectSimulatedStripeProviderParams,
+  ConnectSimulatedTwilioProviderParams,
   ConnectCroatiaCisProviderParams,
   ConnectElevenLabsProviderParams,
   ConnectMonriProviderParams,
@@ -50,7 +50,7 @@ import type {
   ConnectTwilioProviderParams,
   DeleteProviderParams,
   FindResendDomainsParams,
-  FindTenantParentLoginsParams,
+  FindSpaceParentLoginsParams,
   FindProviderLoginsParams,
   FindProvidersParams,
   GetProviderParams,
@@ -65,28 +65,28 @@ import type {
   ResendSetup,
   SaveStripeWebhookSecretParams,
   SetProviderStatusParams,
-  SetUpTenantElevenLabsAgainParams,
-  TenantParentLogin,
+  SetUpSpaceElevenLabsAgainParams,
+  SpaceParentLogin,
   SetResendStandardAddressesParams,
   Provider,
   ProviderLogin,
-} from "../types/tenantProvider";
+} from "../types/spaceProvider";
 import { requireId } from "../utils/ids";
-import { segment, tenantPath, tenantRecordPath } from "./paths";
+import { segment, spacePath, spaceRecordPath } from "./paths";
 
-const collection = "tenant-providers";
+const collection = "space-providers";
 
 export const createProviderApi = (apiConfig: ApiConfig) => {
-  const resendPath = (tenantId: string, id: string, verb: string) =>
-    tenantPath(tenantId, `${collection}/resend/${segment(id)}/${verb}`);
+  const resendPath = (spaceId: string, id: string, verb: string) =>
+    spacePath(spaceId, `${collection}/resend/${segment(id)}/${verb}`);
 
-  const stripePath = (tenantId: string, id: string, verb: string) =>
-    tenantPath(tenantId, `${collection}/stripe/${segment(id)}/${verb}`);
+  const stripePath = (spaceId: string, id: string, verb: string) =>
+    spacePath(spaceId, `${collection}/stripe/${segment(id)}/${verb}`);
 
   return {
     find(params: FindProvidersParams, options?: RequestOptions): Promise<PaginatedResponse<Provider>> {
       const { space_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<Provider>>(tenantPath(space_id, collection), {
+      return apiConfig.httpClient.get<PaginatedResponse<Provider>>(spacePath(space_id, collection), {
         ...options,
         params: query,
       });
@@ -94,48 +94,48 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
 
     findLogins(params: FindProviderLoginsParams, options?: RequestOptions): Promise<PaginatedResponse<ProviderLogin>> {
       const { space_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<ProviderLogin>>(tenantPath(space_id, `${collection}/logins`), {
+      return apiConfig.httpClient.get<PaginatedResponse<ProviderLogin>>(spacePath(space_id, `${collection}/logins`), {
         ...options,
         params: query,
       });
     },
 
-    findParentLogins(params: FindTenantParentLoginsParams, options?: RequestOptions): Promise<PaginatedResponse<TenantParentLogin>> {
-      return apiConfig.httpClient.get<PaginatedResponse<TenantParentLogin>>(tenantPath(params.space_id, "parent-logins"), options);
+    findParentLogins(params: FindSpaceParentLoginsParams, options?: RequestOptions): Promise<PaginatedResponse<SpaceParentLogin>> {
+      return apiConfig.httpClient.get<PaginatedResponse<SpaceParentLogin>>(spacePath(params.space_id, "parent-logins"), options);
     },
 
     get(params: GetProviderParams, options?: RequestOptions): Promise<Provider> {
-      return apiConfig.httpClient.get<Provider>(tenantRecordPath(params.space_id, collection, params.id), options);
+      return apiConfig.httpClient.get<Provider>(spaceRecordPath(params.space_id, collection, params.id), options);
     },
 
     setStatus(params: SetProviderStatusParams, options?: RequestOptions): Promise<Provider> {
       return apiConfig.httpClient.put<Provider>(
-        `${tenantRecordPath(params.space_id, collection, params.id)}/status`,
+        `${spaceRecordPath(params.space_id, collection, params.id)}/status`,
         { expected_updated_at: params.expected_updated_at, status: params.status },
         options,
       );
     },
 
     delete(params: DeleteProviderParams, options?: RequestOptions): Promise<DeletedResponse> {
-      return apiConfig.httpClient.delete<DeletedResponse>(tenantRecordPath(params.space_id, collection, params.id), {
+      return apiConfig.httpClient.delete<DeletedResponse>(spaceRecordPath(params.space_id, collection, params.id), {
         ...options,
         params: { expected_updated_at: params.expected_updated_at },
       });
     },
 
     connectResend(params: ConnectResendProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/resend`),
+        spacePath(params.space_id, `${collection}/resend`),
         { id: params.id, api_key: params.api_key, webhook_secret: params.webhook_secret },
         options,
       );
     },
 
-    connectArkyResend(params: ConnectArkyResendProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+    connectSimulatedResend(params: ConnectSimulatedResendProviderParams, options?: RequestOptions): Promise<Provider> {
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, "tenant-providers/arky-resend"),
+        spacePath(params.space_id, "space-providers/simulated-resend"),
         { id: params.id, domains: params.domains },
         options,
       );
@@ -166,62 +166,62 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
     },
 
     connectTwilio(params: ConnectTwilioProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/twilio`),
+        spacePath(params.space_id, `${collection}/twilio`),
         { id: params.id, account_sid: params.account_sid, auth_token: params.auth_token },
         options,
       );
     },
 
-    connectArkyTwilio(params: ConnectArkyTwilioProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+    connectSimulatedTwilio(params: ConnectSimulatedTwilioProviderParams, options?: RequestOptions): Promise<Provider> {
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/arky-twilio`),
+        spacePath(params.space_id, `${collection}/simulated-twilio`),
         { id: params.id },
         options,
       );
     },
 
     connectSmsNumber(params: ConnectSmsNumberProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/sms-number`),
+        spacePath(params.space_id, `${collection}/sms-number`),
         { id: params.id, provider_id: requireId(params.provider_id, "Twilio login"), number: params.number },
         options,
       );
     },
 
     connectSmsName(params: ConnectSmsNameProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/sms-name`),
+        spacePath(params.space_id, `${collection}/sms-name`),
         { id: params.id, provider_id: requireId(params.provider_id, "Twilio login"), name: params.name },
         options,
       );
     },
 
     connectElevenLabs(params: ConnectElevenLabsProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/elevenlabs`),
+        spacePath(params.space_id, `${collection}/elevenlabs`),
         { id: params.id, api_key: params.api_key, region: params.region },
         options,
       );
     },
 
-    connectArkyElevenLabs(params: ConnectArkyElevenLabsProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+    connectSimulatedElevenLabs(params: ConnectSimulatedElevenLabsProviderParams, options?: RequestOptions): Promise<Provider> {
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/arky-elevenlabs`),
+        spacePath(params.space_id, `${collection}/simulated-elevenlabs`),
         { id: params.id },
         options,
       );
     },
 
-    setUpElevenLabsAgain(params: SetUpTenantElevenLabsAgainParams, options?: RequestOptions): Promise<Provider> {
+    setUpElevenLabsAgain(params: SetUpSpaceElevenLabsAgainParams, options?: RequestOptions): Promise<Provider> {
       return apiConfig.httpClient.post<Provider>(
-        `${tenantRecordPath(params.space_id, collection, params.id)}/elevenlabs-setup`,
+        `${spaceRecordPath(params.space_id, collection, params.id)}/elevenlabs-setup`,
         { expected_updated_at: params.expected_updated_at },
         options,
       );
@@ -229,7 +229,7 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
 
     replaceElevenLabsKey(params: ReplaceElevenLabsKeyParams, options?: RequestOptions): Promise<Provider> {
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/elevenlabs/${segment(requireId(params.id, "tenant provider"))}/replace-api-key`),
+        spacePath(params.space_id, `${collection}/elevenlabs/${segment(requireId(params.id, "space provider"))}/replace-api-key`),
         { expected_updated_at: params.expected_updated_at, api_key: params.api_key },
         options,
       );
@@ -237,7 +237,7 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
 
     replaceTwilioAuthToken(params: ReplaceTwilioAuthTokenParams, options?: RequestOptions): Promise<Provider> {
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/twilio/${segment(params.id)}/replace-auth-token`),
+        spacePath(params.space_id, `${collection}/twilio/${segment(params.id)}/replace-auth-token`),
         { expected_updated_at: params.expected_updated_at, auth_token: params.auth_token },
         options,
       );
@@ -245,18 +245,18 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
 
 
     connectStripe(params: ConnectStripeProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/stripe`),
+        spacePath(params.space_id, `${collection}/stripe`),
         { id: params.id, restricted_key: params.restricted_key, publishable_key: params.publishable_key },
         options,
       );
     },
 
     connectMonri(params: ConnectMonriProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/monri`),
+        spacePath(params.space_id, `${collection}/monri`),
         {
           id: params.id,
           environment: params.environment,
@@ -267,19 +267,19 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    connectArkyStripe(params: ConnectArkyStripeProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+    connectSimulatedStripe(params: ConnectSimulatedStripeProviderParams, options?: RequestOptions): Promise<Provider> {
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, "tenant-providers/arky-stripe"),
+        spacePath(params.space_id, "space-providers/simulated-stripe"),
         { id: params.id },
         options,
       );
     },
 
-    connectArkyMonri(params: ConnectArkyMonriProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+    connectSimulatedMonri(params: ConnectSimulatedMonriProviderParams, options?: RequestOptions): Promise<Provider> {
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, "tenant-providers/arky-monri"),
+        spacePath(params.space_id, "space-providers/simulated-monri"),
         { id: params.id },
         options,
       );
@@ -323,16 +323,16 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
 
     replaceMonriMerchantKey(params: ReplaceMonriMerchantKeyParams, options?: RequestOptions): Promise<Provider> {
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/monri/${segment(params.id)}/replace-merchant-key`),
+        spacePath(params.space_id, `${collection}/monri/${segment(params.id)}/replace-merchant-key`),
         { expected_updated_at: params.expected_updated_at, merchant_key: params.merchant_key },
         options,
       );
     },
 
     connectCroatiaCis(params: ConnectCroatiaCisProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/croatia-cis`),
+        spacePath(params.space_id, `${collection}/croatia-cis`),
         { id: params.id, certificate_p12: params.certificate_p12, password: params.password },
         options,
       );
@@ -340,7 +340,7 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
 
     replaceCroatiaCisCertificate(params: ReplaceCroatiaCisCertificateParams, options?: RequestOptions): Promise<Provider> {
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/croatia-cis/${segment(params.id)}/replace-certificate`),
+        spacePath(params.space_id, `${collection}/croatia-cis/${segment(params.id)}/replace-certificate`),
         {
           expected_updated_at: params.expected_updated_at,
           certificate_p12: params.certificate_p12,
@@ -350,37 +350,37 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    connectArkyCroatiaCis(params: ConnectArkyCroatiaCisProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+    connectSimulatedCroatiaCis(params: ConnectSimulatedCroatiaCisProviderParams, options?: RequestOptions): Promise<Provider> {
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/arky-croatia-cis`),
+        spacePath(params.space_id, `${collection}/simulated-croatia-cis`),
         { id: params.id },
         options,
       );
     },
 
     connectOfsCloud(params: ConnectOfsCloudProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/ofs-cloud`),
+        spacePath(params.space_id, `${collection}/ofs-cloud`),
         { id: params.id, api_key: params.api_key },
         options,
       );
     },
 
-    connectArkyOfsCloud(params: ConnectArkyOfsCloudProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+    connectSimulatedOfsCloud(params: ConnectSimulatedOfsCloudProviderParams, options?: RequestOptions): Promise<Provider> {
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/arky-ofs-cloud`),
+        spacePath(params.space_id, `${collection}/simulated-ofs-cloud`),
         { id: params.id },
         options,
       );
     },
 
     connectAnthropic(params: ConnectAnthropicProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/anthropic`),
+        spacePath(params.space_id, `${collection}/anthropic`),
         { id: params.id, api_key: params.api_key },
         options,
       );
@@ -388,25 +388,25 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
 
     replaceAnthropicKey(params: ReplaceAnthropicKeyParams, options?: RequestOptions): Promise<Provider> {
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/anthropic/${segment(params.id)}/replace-api-key`),
+        spacePath(params.space_id, `${collection}/anthropic/${segment(params.id)}/replace-api-key`),
         { expected_updated_at: params.expected_updated_at, api_key: params.api_key },
         options,
       );
     },
 
-    connectArkyAnthropic(params: ConnectArkyAnthropicProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+    connectSimulatedAnthropic(params: ConnectSimulatedAnthropicProviderParams, options?: RequestOptions): Promise<Provider> {
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/arky-anthropic`),
+        spacePath(params.space_id, `${collection}/simulated-anthropic`),
         { id: params.id },
         options,
       );
     },
 
     connectDeepSeek(params: ConnectDeepSeekProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/deepseek`),
+        spacePath(params.space_id, `${collection}/deepseek`),
         { id: params.id, api_key: params.api_key },
         options,
       );
@@ -414,25 +414,25 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
 
     replaceDeepSeekKey(params: ReplaceDeepSeekKeyParams, options?: RequestOptions): Promise<Provider> {
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/deepseek/${segment(params.id)}/replace-api-key`),
+        spacePath(params.space_id, `${collection}/deepseek/${segment(params.id)}/replace-api-key`),
         { expected_updated_at: params.expected_updated_at, api_key: params.api_key },
         options,
       );
     },
 
-    connectArkyDeepSeek(params: ConnectArkyDeepSeekProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+    connectSimulatedDeepSeek(params: ConnectSimulatedDeepSeekProviderParams, options?: RequestOptions): Promise<Provider> {
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/arky-deepseek`),
+        spacePath(params.space_id, `${collection}/simulated-deepseek`),
         { id: params.id },
         options,
       );
     },
 
     connectWhatsApp(params: ConnectWhatsAppProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/whatsapp`),
+        spacePath(params.space_id, `${collection}/whatsapp`),
         {
           id: params.id,
           phone_number_id: params.phone_number_id,
@@ -443,19 +443,19 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    connectArkyWhatsApp(params: ConnectArkyWhatsAppProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+    connectSimulatedWhatsApp(params: ConnectSimulatedWhatsAppProviderParams, options?: RequestOptions): Promise<Provider> {
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/arky-whatsapp`),
+        spacePath(params.space_id, `${collection}/simulated-whatsapp`),
         { id: params.id },
         options,
       );
     },
 
     connectViber(params: ConnectViberProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/viber`),
+        spacePath(params.space_id, `${collection}/viber`),
         {
           id: params.id,
           sender: params.sender,
@@ -466,28 +466,28 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    connectArkyViber(params: ConnectArkyViberProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+    connectSimulatedViber(params: ConnectSimulatedViberProviderParams, options?: RequestOptions): Promise<Provider> {
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/arky-viber`),
+        spacePath(params.space_id, `${collection}/simulated-viber`),
         { id: params.id },
         options,
       );
     },
 
     connectPush(params: ConnectPushProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/push`),
+        spacePath(params.space_id, `${collection}/push`),
         { id: params.id, app_key: params.app_key, credentials: params.credentials },
         options,
       );
     },
 
-    connectArkyPush(params: ConnectArkyPushProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+    connectSimulatedPush(params: ConnectSimulatedPushProviderParams, options?: RequestOptions): Promise<Provider> {
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/arky-push`),
+        spacePath(params.space_id, `${collection}/simulated-push`),
         { id: params.id, app_key: params.app_key },
         options,
       );
@@ -495,25 +495,25 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
 
     replacePushKeys(params: ReplacePushKeysParams, options?: RequestOptions): Promise<Provider> {
       return apiConfig.httpClient.put<Provider>(
-        tenantPath(params.space_id, `${collection}/${segment(requireId(params.id, "tenant provider"))}/push-keys`),
+        spacePath(params.space_id, `${collection}/${segment(requireId(params.id, "space provider"))}/push-keys`),
         { expected_updated_at: params.expected_updated_at, credentials: params.credentials },
         options,
       );
     },
 
     connectTurnstile(params: ConnectTurnstileProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/turnstile`),
+        spacePath(params.space_id, `${collection}/turnstile`),
         { id: params.id, site_key: params.site_key, secret_key: params.secret_key },
         options,
       );
     },
 
-    connectArkyTurnstile(params: ConnectArkyTurnstileProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+    connectSimulatedTurnstile(params: ConnectSimulatedTurnstileProviderParams, options?: RequestOptions): Promise<Provider> {
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/arky-turnstile`),
+        spacePath(params.space_id, `${collection}/simulated-turnstile`),
         { id: params.id },
         options,
       );
@@ -521,7 +521,7 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
 
     replaceWhatsAppKeys(params: ReplaceWhatsAppKeysParams, options?: RequestOptions): Promise<Provider> {
       return apiConfig.httpClient.put<Provider>(
-        tenantPath(params.space_id, `${collection}/${segment(requireId(params.id, "tenant provider"))}/whatsapp-keys`),
+        spacePath(params.space_id, `${collection}/${segment(requireId(params.id, "space provider"))}/whatsapp-keys`),
         {
           expected_updated_at: params.expected_updated_at,
           access_token: params.access_token,
@@ -533,7 +533,7 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
 
     replaceViberKeys(params: ReplaceViberKeysParams, options?: RequestOptions): Promise<Provider> {
       return apiConfig.httpClient.put<Provider>(
-        tenantPath(params.space_id, `${collection}/${segment(requireId(params.id, "tenant provider"))}/viber-keys`),
+        spacePath(params.space_id, `${collection}/${segment(requireId(params.id, "space provider"))}/viber-keys`),
         { expected_updated_at: params.expected_updated_at, api_key: params.api_key, webhook_secret: params.webhook_secret },
         options,
       );
@@ -541,25 +541,25 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
 
     replaceTurnstileKey(params: ReplaceTurnstileKeyParams, options?: RequestOptions): Promise<Provider> {
       return apiConfig.httpClient.put<Provider>(
-        tenantPath(params.space_id, `${collection}/${segment(requireId(params.id, "tenant provider"))}/turnstile-key`),
+        spacePath(params.space_id, `${collection}/${segment(requireId(params.id, "space provider"))}/turnstile-key`),
         { expected_updated_at: params.expected_updated_at, secret_key: params.secret_key },
         options,
       );
     },
 
     connectOpenAi(params: ConnectOpenAiProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/openai`),
+        spacePath(params.space_id, `${collection}/openai`),
         { id: params.id, api_key: params.api_key },
         options,
       );
     },
 
-    connectArkyOpenAi(params: ConnectArkyOpenAiProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+    connectSimulatedOpenAi(params: ConnectSimulatedOpenAiProviderParams, options?: RequestOptions): Promise<Provider> {
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/arky-openai`),
+        spacePath(params.space_id, `${collection}/simulated-openai`),
         { id: params.id },
         options,
       );
@@ -567,25 +567,25 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
 
     replaceOpenAiKey(params: ReplaceOpenAiKeyParams, options?: RequestOptions): Promise<Provider> {
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/openai/${segment(requireId(params.id, "tenant provider"))}/replace-api-key`),
+        spacePath(params.space_id, `${collection}/openai/${segment(requireId(params.id, "space provider"))}/replace-api-key`),
         { expected_updated_at: params.expected_updated_at, api_key: params.api_key },
         options,
       );
     },
 
     connectCerebras(params: ConnectCerebrasProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/cerebras`),
+        spacePath(params.space_id, `${collection}/cerebras`),
         { id: params.id, api_key: params.api_key },
         options,
       );
     },
 
-    connectArkyCerebras(params: ConnectArkyCerebrasProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+    connectSimulatedCerebras(params: ConnectSimulatedCerebrasProviderParams, options?: RequestOptions): Promise<Provider> {
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/arky-cerebras`),
+        spacePath(params.space_id, `${collection}/simulated-cerebras`),
         { id: params.id },
         options,
       );
@@ -593,16 +593,16 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
 
     replaceCerebrasKey(params: ReplaceCerebrasKeyParams, options?: RequestOptions): Promise<Provider> {
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/cerebras/${segment(requireId(params.id, "tenant provider"))}/replace-api-key`),
+        spacePath(params.space_id, `${collection}/cerebras/${segment(requireId(params.id, "space provider"))}/replace-api-key`),
         { expected_updated_at: params.expected_updated_at, api_key: params.api_key },
         options,
       );
     },
 
     connectInstagram(params: ConnectInstagramProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/instagram`),
+        spacePath(params.space_id, `${collection}/instagram`),
         {
           id: params.id,
           account_id: params.account_id,
@@ -613,10 +613,10 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    connectArkyInstagram(params: ConnectArkyInstagramProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "tenant provider");
+    connectSimulatedInstagram(params: ConnectSimulatedInstagramProviderParams, options?: RequestOptions): Promise<Provider> {
+      requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
-        tenantPath(params.space_id, `${collection}/arky-instagram`),
+        spacePath(params.space_id, `${collection}/simulated-instagram`),
         { id: params.id },
         options,
       );
@@ -624,7 +624,7 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
 
     replaceInstagramKeys(params: ReplaceInstagramKeysParams, options?: RequestOptions): Promise<Provider> {
       return apiConfig.httpClient.put<Provider>(
-        tenantPath(params.space_id, `${collection}/${segment(requireId(params.id, "tenant provider"))}/instagram-keys`),
+        spacePath(params.space_id, `${collection}/${segment(requireId(params.id, "space provider"))}/instagram-keys`),
         {
           expected_updated_at: params.expected_updated_at,
           access_token: params.access_token,

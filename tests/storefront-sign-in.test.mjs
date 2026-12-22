@@ -17,7 +17,7 @@ import {
 } from "./helpers/arky-fixtures.mjs";
 
 const apiUrl = "https://storefront-sign-in.test";
-const authBase = `/v1/tenants/${ids.tenant}/auth`;
+const authBase = `/v1/spaces/${ids.space}/auth`;
 const mePath = "/v1/identities/me";
 const channel = { type: "email", email: signedInEmail, language: "en" };
 
@@ -31,8 +31,8 @@ test("a visitor's anonymous session is opened once, for the action that needs it
   );
   const client = clientFor();
   assert.equal(client.hasSession, false);
-  await client.auth.ensureSession(ids.tenant, { type: "submit_form" });
-  await client.auth.ensureSession(ids.tenant, { type: "checkout" });
+  await client.auth.ensureSession(ids.space, { type: "submit_form" });
+  await client.auth.ensureSession(ids.space, { type: "checkout" });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `${authBase}/anonymous`, { action: { type: "submit_form" } }],
   ]);
@@ -50,14 +50,14 @@ test("only a bound anonymous visitor accompanies a storefront sign-in code reque
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
   const client = clientFor();
-  await client.auth.ensureSession(ids.tenant, { type: "checkout" });
+  await client.auth.ensureSession(ids.space, { type: "checkout" });
   await client.auth.requestCode({ space_id: ids.network, session_id: ids.session, channel });
   assert.equal(calls.at(-1).headers.get("authorization"), null);
-  await client.auth.requestCode({ space_id: ids.tenant, channel });
+  await client.auth.requestCode({ space_id: ids.space, channel });
   assert.equal(calls.at(-1).headers.get("authorization"), `Bearer ${visitorToken}`);
-  await client.auth.verify({ space_id: ids.tenant, code: "123456" });
+  await client.auth.verify({ space_id: ids.space, code: "123456" });
   assert.equal(client.session.identity_id, ids.user);
-  await client.auth.requestCode({ space_id: ids.tenant, channel });
+  await client.auth.requestCode({ space_id: ids.space, channel });
   assert.equal(calls.at(-1).headers.get("authorization"), null);
 });
 
@@ -72,11 +72,11 @@ test("a sign-in sends the code under the session id the app picks, then the PIN,
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
   const client = clientFor();
-  assert.deepEqual(await client.auth.requestCode({ space_id: ids.tenant, channel }), { session_id: ids.otherSession, code_expires_at: 900 });
-  const step = await client.auth.verify({ space_id: ids.tenant, code: "123456" });
+  assert.deepEqual(await client.auth.requestCode({ space_id: ids.space, channel }), { session_id: ids.otherSession, code_expires_at: 900 });
+  const step = await client.auth.verify({ space_id: ids.space, code: "123456" });
   assert.deepEqual(step.pin, { type: "choose" });
   assert.equal(client.isAuthenticated, false);
-  const token = await client.auth.enterPin({ space_id: ids.tenant, pin: "4821" });
+  const token = await client.auth.enterPin({ space_id: ids.space, pin: "4821" });
   assert.equal(token.id, ids.otherSession);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `${authBase}/code`, { session_id: ids.otherSession, channel }],
@@ -97,9 +97,9 @@ test("asking again for the same phone resends under the pending sign-in id, and 
   );
   const sessionIds = [ids.otherSession, ids.session];
   const client = createArky({ apiUrl, sessionStorage: new SessionStorage(), ...idFactories, createSessionId: () => sessionIds.shift() });
-  await client.auth.requestCode({ space_id: ids.tenant, channel: phone });
-  await client.auth.requestCode({ space_id: ids.tenant, channel: phone });
-  assert.deepEqual(await client.auth.requestCode({ space_id: ids.tenant, channel: phone, sms_only: true }), { session_id: ids.session, code_expires_at: 900 });
+  await client.auth.requestCode({ space_id: ids.space, channel: phone });
+  await client.auth.requestCode({ space_id: ids.space, channel: phone });
+  assert.deepEqual(await client.auth.requestCode({ space_id: ids.space, channel: phone, sms_only: true }), { session_id: ids.session, code_expires_at: 900 });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `${authBase}/code`, { session_id: ids.otherSession, channel: phone }],
     ["POST", `${authBase}/code`, { session_id: ids.otherSession, channel: phone }],
@@ -115,8 +115,8 @@ test("a code that signs in without a PIN keeps the session at once", async (cont
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
   const client = clientFor();
-  await client.auth.requestCode({ space_id: ids.tenant, channel });
-  const step = await client.auth.verify({ space_id: ids.tenant, code: "123456" });
+  await client.auth.requestCode({ space_id: ids.space, channel });
+  const step = await client.auth.verify({ space_id: ids.space, code: "123456" });
   assert.equal(step.type, "signed_in");
   assert.equal(client.session.type, "signed_in");
   assert.equal(client.session.id, ids.otherSession);
@@ -131,9 +131,9 @@ test("a PIN answer that names another session is refused and signs nobody in", a
     return authToken(ids.user, ids.session);
   });
   const client = clientFor();
-  await client.auth.requestCode({ space_id: ids.tenant, channel });
-  await client.auth.verify({ space_id: ids.tenant, code: "123456" });
-  await assert.rejects(client.auth.enterPin({ space_id: ids.tenant, pin: "4821" }), (error) => error.code === "answer_mismatch");
+  await client.auth.requestCode({ space_id: ids.space, channel });
+  await client.auth.verify({ space_id: ids.space, code: "123456" });
+  await assert.rejects(client.auth.enterPin({ space_id: ids.space, pin: "4821" }), (error) => error.code === "answer_mismatch");
   assert.equal(client.isAuthenticated, false);
 });
 

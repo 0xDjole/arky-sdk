@@ -15,7 +15,7 @@ import {
   visitorToken,
 } from "./helpers/arky-fixtures.mjs";
 
-const clientBase = `/v1/tenants/${ids.tenant}`;
+const clientBase = `/v1/spaces/${ids.space}`;
 
 function client() {
   return createArky({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
@@ -52,12 +52,12 @@ test("stateless client sends zero routing headers and does not expose getLocale 
   for (const removed of ["getLocale", "getMarket", "setLocale", "setMarket"]) {
     assert.equal(removed in api, false, removed);
   }
-  await api.commerce.catalog.find({ space_id: ids.tenant, index: "storefront", limit: 1 });
-  await api.content.record.find({ space_id: ids.tenant, collection_id: ids.form, index: "records", limit: 1 });
+  await api.commerce.catalog.find({ space_id: ids.space, index: "storefront", limit: 1 });
+  await api.content.record.find({ space_id: ids.space, collection_id: ids.form, index: "records", limit: 1 });
   for (const call of calls) {
     assert.equal(call.headers.get("x-arky-locale"), null);
     assert.equal(call.headers.get("x-arky-market"), null);
-    assert.equal(call.headers.get("x-arky-tenant-id"), null);
+    assert.equal(call.headers.get("x-arky-space-id"), null);
     assert.equal(call.headers.get("x-arky-sales-channel-id"), null);
   }
   assert.equal(calls.some((call) => call.path.endsWith("/user/identify")), false);
@@ -66,7 +66,7 @@ test("stateless client sends zero routing headers and does not expose getLocale 
 test("per-call locale and market options are refused by Admin and emit no routing headers on client", async (context) => {
   const calls = recordFetch(context, () => cartRecord());
   const api = client();
-  const cart = await api.commerce.cart.get({ space_id: ids.tenant, id: ids.cart }, { locale: "it" });
+  const cart = await api.commerce.cart.get({ space_id: ids.space, id: ids.cart }, { locale: "it" });
   assert.equal(cart.id, ids.cart);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].path, `${clientBase}/carts/${ids.cart}`);
@@ -80,7 +80,7 @@ test("per-call locale and market options are refused by Admin and emit no routin
 test("the initialized client preserves getLocale and getMarket and uses per-call locale on content.load", async (context) => {
   const page = {
     id: ids.form,
-    space_id: ids.tenant,
+    space_id: ids.space,
     collection_id: ids.form,
     key: "home",
     fields: [{ id: ids.line, key: "title", type: { type: "localized_text", value: { en: "Home", it: "Casa" } } }],

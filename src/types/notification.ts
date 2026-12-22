@@ -1,7 +1,7 @@
 import type { Days, Duration, EpochMilliseconds } from "./time";
 import type { WebhookEvent } from "./webhook";
 
-export type OutgoingMessageType =
+export type MessageType =
   | { type: "identity_code_email"; message_rule_id: string; sender_provider_id: string }
   | {
       type: "identity_code_phone";
@@ -20,7 +20,7 @@ export type OutgoingMessageType =
       next: OutgoingPhoneLogin[];
     }
   | {
-      type: "tenant_identity_access_invite_phone";
+      type: "space_identity_access_invite_phone";
       message_rule_id: string;
       identity_id: string;
       language: string;
@@ -35,7 +35,7 @@ export type OutgoingMessageType =
       tried: OutgoingPhoneTried[];
       next: OutgoingPhoneLogin[];
     }
-  | { type: "tenant_identity_access_invite_email"; message_rule_id: string; sender_provider_id: string }
+  | { type: "space_identity_access_invite_email"; message_rule_id: string; sender_provider_id: string }
   | { type: "identity_pin_locked_email"; message_rule_id: string; sender_provider_id: string }
   | { type: "event_email"; message_rule_id: string; sender_provider_id: string; event_id: string }
   | {
@@ -52,14 +52,14 @@ export type OutgoingMessageType =
       message_rule_id: string;
       sender_provider_id: string;
       order_id: string;
-      order_booking_line_item_id: string;
+      order_line_id: string;
       starts_at: EpochMilliseconds;
     }
   | {
       type: "order_booking_item_reminder_phone";
       message_rule_id: string;
       order_id: string;
-      order_booking_line_item_id: string;
+      order_line_id: string;
       starts_at: EpochMilliseconds;
       identity_id: string;
       language: string;
@@ -71,13 +71,13 @@ export type OutgoingMessageType =
       message_rule_id: string;
       sender_provider_id: string;
       order_id: string;
-      order_booking_line_item_id: string;
+      order_line_id: string;
     }
   | {
       type: "order_booking_item_recall_phone";
       message_rule_id: string;
       order_id: string;
-      order_booking_line_item_id: string;
+      order_line_id: string;
       identity_id: string;
       language: string;
       tried: OutgoingPhoneTried[];
@@ -88,13 +88,13 @@ export type OutgoingMessageType =
       message_rule_id: string;
       sender_provider_id: string;
       order_id: string;
-      order_booking_line_item_id: string;
+      order_line_id: string;
     }
   | {
       type: "order_booking_item_after_visit_phone";
       message_rule_id: string;
       order_id: string;
-      order_booking_line_item_id: string;
+      order_line_id: string;
       identity_id: string;
       language: string;
       tried: OutgoingPhoneTried[];
@@ -138,7 +138,7 @@ export type OutgoingMessageType =
       type: "order_booking_item_reminder_push";
       message_rule_id: string;
       order_id: string;
-      order_booking_line_item_id: string;
+      order_line_id: string;
       starts_at: EpochMilliseconds;
       identity_id: string;
       subject_identity_id: string;
@@ -149,14 +149,14 @@ export type OutgoingMessageType =
       language: string;
     };
 
-export type OutgoingMessageTypeName = OutgoingMessageType["type"];
+export type MessageTypeName = MessageType["type"];
 
 export interface OutgoingEmailRecovery {
   retry_until: EpochMilliseconds;
   acceptance_uncertain: boolean;
 }
 
-export type PhoneAttribution = { type: "own" } | { type: "parent"; standard_tenant_id: string };
+export type PhoneAttribution = { type: "own" } | { type: "parent"; standard_space_id: string };
 
 export type OutgoingPhoneLogin =
   | { type: "viber"; provider_id: string; attribution: PhoneAttribution }
@@ -179,7 +179,7 @@ export type PhoneNotSentReason =
   | { type: "no_text" }
   | { type: "render_failed" }
   | { type: "sender_unavailable" }
-  | { type: "tenant_unavailable" }
+  | { type: "space_unavailable" }
   | { type: "expired" }
   | { type: "order_history_limit" }
   | { type: "parent_login_not_in_plan" }
@@ -192,7 +192,7 @@ export type PushNotSentReason =
   | { type: "no_text" }
   | { type: "push_stopped" }
   | { type: "login_unavailable" }
-  | { type: "tenant_unavailable" }
+  | { type: "space_unavailable" }
   | { type: "target_gone" }
   | { type: "no_answer" }
   | { type: "provider_rejected"; code: string };
@@ -207,12 +207,12 @@ export type PushNoticeType =
 
 export type WebhookUnacknowledgedReason =
   | { type: "webhook_unavailable" }
-  | { type: "tenant_closing" }
-  | { type: "tenant_unavailable" }
+  | { type: "space_closing" }
+  | { type: "space_unavailable" }
   | { type: "refused"; message: string }
   | { type: "no_acknowledgement"; last_reason: string };
 
-export type OutgoingMessageStatus =
+export type MessageStatus =
   | { type: "waiting" }
   | { type: "sending"; attempt: number; until: EpochMilliseconds; recovery: OutgoingEmailRecovery }
   | { type: "retrying"; attempt: number; next_at: EpochMilliseconds; reason: string; recovery: OutgoingEmailRecovery }
@@ -264,7 +264,7 @@ export type EmailDeliveryState = { type: "pending" } | EmailDeliveryReport;
 export type EmailComplaint = { type: "none" } | { type: "complained"; at: EpochMilliseconds };
 
 export type EmailNotSentReason =
-  | { type: "sender_cannot_send" | "sender_name_too_long" | "recipient_suppressed" | "tenant_closing" | "tenant_unavailable" }
+  | { type: "sender_cannot_send" | "sender_name_too_long" | "recipient_suppressed" | "space_closing" | "space_unavailable" }
   | { type: "send_before_passed" | "no_recipient" | "retries_exhausted" | "resend_daily_quota_used_up" | "resend_monthly_quota_used_up" }
   | { type: "order_history_limit" | "parent_login_not_in_plan" | "month_limit_exceeded" }
   | { type: "render_failed" | "provider_refused" | "provider_call_not_started"; detail: string };
@@ -282,30 +282,30 @@ export interface EmailPreview extends EmailPreviewSummary {
   text: string;
 }
 
-export interface OutgoingMessageSummary {
+export interface MessageSummary {
   id: string;
   space_id: string;
-  type: OutgoingMessageType;
+  type: MessageType;
   to: string | null;
   delivery_report: EmailDeliveryReport | null;
   complained_at: EpochMilliseconds | null;
   preview: EmailPreviewSummary | null;
   send_before: EpochMilliseconds | null;
-  status: OutgoingMessageStatus;
+  status: MessageStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface OutgoingMessage {
+export interface Message {
   id: string;
   space_id: string;
-  type: OutgoingMessageType;
+  type: MessageType;
   to: string | null;
   delivery_report: EmailDeliveryReport | null;
   complained_at: EpochMilliseconds | null;
   preview: EmailPreview | null;
   send_before: EpochMilliseconds | null;
-  status: OutgoingMessageStatus;
+  status: MessageStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -371,8 +371,8 @@ export type MessageRuleType =
   | { type: "identity_channel_changed_phone"; phone: MessageRulePhone }
   | { type: "identity_pin_locked_email"; email: MessageRuleEmail }
   | { type: "identity_pin_locked_phone"; phone: MessageRulePhone }
-  | { type: "tenant_identity_access_invite_email"; email: MessageRuleEmail }
-  | { type: "tenant_identity_access_invite_phone"; phone: MessageRulePhone }
+  | { type: "space_identity_access_invite_email"; email: MessageRuleEmail }
+  | { type: "space_identity_access_invite_phone"; phone: MessageRulePhone }
   | { type: "identity_access_invite_email"; email: MessageRuleEmail }
   | { type: "identity_access_invite_phone"; phone: MessageRulePhone }
   | { type: "identity_access_changed_email"; email: MessageRuleEmail }
@@ -667,20 +667,20 @@ export type MessageRulePreview =
 export type MessageRuleRefusalCode =
   | "MESSAGE_RULE.ALERT_RECIPIENT_COUNT"
   | "MESSAGE_RULE.ALERT_RECIPIENT_DUPLICATE"
-  | "MESSAGE_RULE.ALERT_RECIPIENT_TENANT_ADDRESS"
+  | "MESSAGE_RULE.ALERT_RECIPIENT_SPACE_ADDRESS"
   | "MESSAGE_RULE.ASSIGNED_IDENTITY"
   | "MESSAGE_RULE.COUNT_LIMIT"
   | "MESSAGE_RULE.DATE_PATTERN"
   | "MESSAGE_RULE.LANGUAGE_LIMIT"
   | "MESSAGE_RULE.LANGUAGE_MISSING"
   | "MESSAGE_RULE.LIMIT"
-  | "MESSAGE_RULE.MEDIA_NOT_IN_TENANT"
+  | "MESSAGE_RULE.MEDIA_NOT_IN_SPACE"
   | "MESSAGE_RULE.MISSING"
   | "MESSAGE_RULE.NOT_ACTIVE"
   | "MESSAGE_RULE.ORDER_CREATED_MISSING"
   | "MESSAGE_RULE.PHONE_CHANNELS_NONE"
   | "MESSAGE_RULE.REMINDER_MISSING"
-  | "MESSAGE_RULE.TENANT_CLOSING"
+  | "MESSAGE_RULE.SPACE_CLOSING"
   | "MESSAGE_RULE.TYPE_CHANGED"
   | "MESSAGE_RULE.KEY_TAKEN"
   | "MESSAGE_RULE.TYPE_TAKEN"
@@ -754,11 +754,11 @@ interface FindOutgoingMessagesFilters {
 }
 
 export type FindOutgoingMessagesParams =
-  | (FindOutgoingMessagesFilters & { type?: OutgoingMessageTypeName; order_id?: never })
+  | (FindOutgoingMessagesFilters & { type?: MessageTypeName; order_id?: never })
   | (FindOutgoingMessagesFilters & { type: "order_created_resend_email"; order_id: string });
 
-export type OutgoingMessageFindParams =
-  | (FindOutgoingMessagesFilters & { index: string; type?: OutgoingMessageTypeName; order_id?: never })
+export type MessageFindParams =
+  | (FindOutgoingMessagesFilters & { index: string; type?: MessageTypeName; order_id?: never })
   | (FindOutgoingMessagesFilters & { index: string; type: "order_created_resend_email"; order_id: string });
 
 export interface GetOutgoingMessageParams {
@@ -766,27 +766,27 @@ export interface GetOutgoingMessageParams {
   id: string;
 }
 
-export interface FindTenantMessageRulesParams {
+export interface FindSpaceMessageRulesParams {
   space_id: string;
   type?: MessageRuleTypeName;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface MessageRuleFindParams extends FindTenantMessageRulesParams {
+export interface MessageRuleFindParams extends FindSpaceMessageRulesParams {
   index: string;
 }
 
-export interface FindTenantMessageRuleStartersParams {
+export interface FindSpaceMessageRuleStartersParams {
   space_id: string;
 }
 
-export interface GetTenantMessageRuleParams {
+export interface GetSpaceMessageRuleParams {
   space_id: string;
   id: string;
 }
 
-export interface CreateTenantMessageRuleParams {
+export interface CreateSpaceMessageRuleParams {
   space_id: string;
   id: string;
   key: string;
@@ -794,7 +794,7 @@ export interface CreateTenantMessageRuleParams {
   status: MessageRuleSwitch;
 }
 
-export interface UpdateTenantMessageRuleParams {
+export interface UpdateSpaceMessageRuleParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
@@ -803,20 +803,20 @@ export interface UpdateTenantMessageRuleParams {
   status: MessageRuleSwitch;
 }
 
-export interface DeleteTenantMessageRuleParams {
+export interface DeleteSpaceMessageRuleParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface PreviewTenantMessageRuleParams {
+export interface PreviewSpaceMessageRuleParams {
   space_id: string;
   id: string;
   language: string;
   wording: MessageRuleWording;
 }
 
-export interface TestTenantMessageRuleParams {
+export interface TestSpaceMessageRuleParams {
   space_id: string;
   message_rule_id: string;
   id: string;

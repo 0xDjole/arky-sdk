@@ -8,8 +8,8 @@ import { ARKY_METHOD_TYPES, createArkyReact } from "../dist/react.js";
 import { apiUrl, errorResponse, factoryId, fixedIdFactories, ids, recordFetch, signedInStorage, storefrontIdentity } from "./helpers/arky-fixtures.mjs";
 
 const admin = () => createArky({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-const space_id = ids.tenant;
-const base = `/v1/tenants/${space_id}`;
+const space_id = ids.space;
+const base = `/v1/spaces/${space_id}`;
 
 test("staff create, inspect and delete unified lookup and search indexes by exact ID", async (context) => {
   const { index } = admin();
@@ -101,7 +101,7 @@ test("staff create, inspect and delete unified lookup and search indexes by exac
   );
 });
 
-test("entity .find sends flat lookup tuples, search filters and cursors in POST /v1/tenants/{space_id}/<entity>/query", async (context) => {
+test("entity .find sends flat lookup tuples, search filters and cursors in POST /v1/spaces/{space_id}/<entity>/query", async (context) => {
   const client = admin();
   const collection_id = factoryId(9);
   const page = { items: [{ id: factoryId(1) }], cursor: "opaque:/+==" };

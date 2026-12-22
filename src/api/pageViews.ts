@@ -2,10 +2,10 @@ import type { ApiConfig } from "../services/clientTypes";
 import { ArkyError } from "../types/apiError";
 import type { SendPageViewParams } from "../types/pageView";
 import { requireId } from "../utils/ids";
-import { tenantPath } from "./paths";
+import { spacePath } from "./paths";
 
 export function pageViewPath(spaceId: string): string {
-  return tenantPath(spaceId, "page-views");
+  return spacePath(spaceId, "page-views");
 }
 
 export const createPageViewsApi = (apiConfig: Pick<ApiConfig, "baseUrl">) => ({

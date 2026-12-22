@@ -1,6 +1,6 @@
 import { createCartApi } from "../api/cart";
 import { createAccessOfferingApi } from "../api/accessOffering";
-import { tenantPath, tenantRecordPath } from "../api/paths";
+import { spacePath, spaceRecordPath } from "../api/paths";
 import type { ApiConfig, ClientFlowContext } from "./clientTypes";
 import {
   cartCheckoutPresentationChanged,
@@ -21,7 +21,7 @@ import type {
   AddCartProductParams,
   AddCartSubscriptionParams,
   Cart,
-  CartLineItemInput,
+  CartLineInput,
   CartQuote,
   CheckoutAcceptance,
   CheckoutCartParams,
@@ -104,7 +104,7 @@ import {
 } from "../utils/orderToken";
 import { stripUndefinedQuery } from "../utils/queryParams";
 import { isRecord } from "../utils/record";
-import { requireTenantId } from "../utils/tenantTarget";
+import { requireSpaceId } from "../utils/spaceTarget";
 
 export const COMMON_ACTION_KEYS = [
   "product.view",
@@ -213,15 +213,15 @@ function clientCartSubscription(
 function isStaffCreateCartParams(params: CreateCartParams | ClientCreateCartParams): params is CreateCartParams {
   return (
     ("identity_id" in params && params.identity_id !== undefined) ||
-    "line_items" in params ||
+    "lines" in params ||
     "fields" in params ||
-    "delivery_groups" in params ||
+    "deliveries" in params ||
     "billing_address" in params ||
     "promotion_codes" in params
   );
 }
 
-function isStaffCartLine(line: CartLineItemInput): boolean {
+function isStaffCartLine(line: CartLineInput): boolean {
   return (
     ("allow_overbook" in line && line.allow_overbook !== undefined) ||
     (line.type === "subscription" && line.start.type === "amend")
@@ -229,7 +229,7 @@ function isStaffCartLine(line: CartLineItemInput): boolean {
 }
 
 function isStaffUpdateCartParams(params: UpdateCartParams | ClientUpdateCartParams): params is UpdateCartParams {
-  return Array.isArray(params.line_items) && params.line_items.some(isStaffCartLine);
+  return Array.isArray(params.lines) && params.lines.some(isStaffCartLine);
 }
 
 export function createOrderTokenHelpers(
@@ -237,7 +237,7 @@ export function createOrderTokenHelpers(
   visitor: Pick<VisitorSessionDeps, "storage" | "ensureVisitorSession">,
 ) {
   function checkoutScope(spaceId: string): string {
-    return `client:${requireTenantId(spaceId)}`;
+    return `client:${requireSpaceId(spaceId)}`;
   }
 
   async function orderTokenSession(spaceId: string, options?: RequestOptions): Promise<void> {
@@ -246,7 +246,7 @@ export function createOrderTokenHelpers(
   }
 
   async function fromLink(params: OrderFromLinkParams, options?: RequestOptions): Promise<OrderFromLink> {
-    const spaceId = requireTenantId(params.space_id);
+    const spaceId = requireSpaceId(params.space_id);
     requireId(params.id, "order");
     if (availableLocalStorage() === null) {
       throw new TypeError("order.fromLink keeps the order token in localStorage; call it in the browser");
@@ -255,7 +255,7 @@ export function createOrderTokenHelpers(
     const link = new URL(params.url);
     const fragment = new URLSearchParams(link.hash.slice(1));
     const tokens = fragment.getAll("order_token");
-    const orderUrl = tenantRecordPath(spaceId, "orders", params.id);
+    const orderUrl = spaceRecordPath(spaceId, "orders", params.id);
     if (tokens.length > 0) {
       const [token] = tokens;
       if (tokens.length !== 1 || !isOrderToken(token)) {
@@ -299,11 +299,11 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
   const channelBySpace = new Map<string, string>();
   const selections = new Map<string, ReturnType<typeof createCartSelection>>();
 
-  const cartPath = (spaceId: string, id: string) => tenantRecordPath(spaceId, "carts", id);
-  const orderPath = (spaceId: string, id: string) => tenantRecordPath(spaceId, "orders", id);
+  const cartPath = (spaceId: string, id: string) => spaceRecordPath(spaceId, "carts", id);
+  const orderPath = (spaceId: string, id: string) => spaceRecordPath(spaceId, "orders", id);
 
   function checkoutScope(spaceId: string): string {
-    return `client:${requireTenantId(spaceId)}`;
+    return `client:${requireSpaceId(spaceId)}`;
   }
 
   function keptCheckoutScopes(spaceId: string): string[] {
@@ -332,7 +332,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
   }
 
   function rememberCart(spaceId: string, cart: ClientCart, salesChannelId?: string): void {
-    const cleanSpaceId = requireTenantId(spaceId);
+    const cleanSpaceId = requireSpaceId(spaceId);
     if (salesChannelId) channelsByCart.set(`${cleanSpaceId}:${cart.id}`, salesChannelId);
     const cleanChannelId = salesChannelId ?? cart.sales_channel_id;
     if (cleanChannelId) rememberChannel(cleanSpaceId, cleanChannelId);
@@ -341,7 +341,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
   }
 
   function selectionFor(spaceId: string, explicitMarketId?: string | null) {
-    const cleanSpaceId = requireTenantId(spaceId);
+    const cleanSpaceId = requireSpaceId(spaceId);
     const market = explicitMarketId ?? storeCartScopes.get(cartApi)?.marketId() ?? null;
     const cacheKey = `${cleanSpaceId}:${market ?? ""}`;
     const existing = selections.get(cacheKey);
@@ -372,7 +372,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
           const salesChannelId = bound?.spaceId === cleanSpaceId ? bound.salesChannelId : channelBySpace.get(cleanSpaceId);
           if (!salesChannelId) throw new CartError("not_ready", "A cart needs a sales channel");
           const created = await httpClient.post<ClientCreatedCart>(
-            tenantPath(cleanSpaceId, "carts"),
+            spacePath(cleanSpaceId, "carts"),
             {
               id: params.id,
               buyer: params.buyer,
@@ -398,7 +398,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
           const salesChannelId = bound?.spaceId === cleanSpaceId ? bound.salesChannelId : channelBySpace.get(cleanSpaceId);
           if (!salesChannelId) throw new CartError("not_ready", "A reorder needs a sales channel");
           const reordered = await httpClient.post<ClientReorderedCart>(
-            tenantPath(cleanSpaceId, "carts/reorder"),
+            spacePath(cleanSpaceId, "carts/reorder"),
             {
               id: params.id,
               order_id: params.order_id,
@@ -477,7 +477,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     await visitor.ensureVisitorSession(target.space_id, { type: "checkout" });
     const run = async () => {
       const answer = await call(withCartOptions<T>(target, options, scopeOverride));
-      if (isRecord(answer) && "line_items" in answer) {
+      if (isRecord(answer) && "lines" in answer) {
         rememberCart(target.space_id, answer as unknown as ClientCart);
       }
       return answer;
@@ -490,14 +490,14 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     spaceId: string,
     query: { sales_channel_id?: string; market_id?: string; language?: string },
   ): CartCheckoutTransport<CartCheckoutRequest> {
-    const cleanSpaceId = requireTenantId(spaceId);
+    const cleanSpaceId = requireSpaceId(spaceId);
     const scope = checkoutScope(cleanSpaceId);
     return {
       async post(request, options) {
         try {
           const { language, ...body } = request;
           const accepted = await httpClient.post<ClientCheckoutAcceptance>(
-            tenantPath(cleanSpaceId, "carts/accept"),
+            spacePath(cleanSpaceId, "carts/accept"),
             body,
             mergeQuery(
               cartTokenOptions(options, selectionToken(cleanSpaceId, request.cart_id)),
@@ -537,7 +537,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
         const slot = cartScopeKey({ buyer: params.buyer }, params.market_id ?? null);
         return withCartMutation(keptCheckoutScopes(spaceId), { type: "new_cart", slot }, async () => {
           const created = await httpClient.post<ClientCreatedCart>(
-            tenantPath(spaceId, "carts"),
+            spacePath(spaceId, "carts"),
             {
               id: params.id,
               buyer: params.buyer,
@@ -601,7 +601,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
   function isStaffCartOperation(spaceId: string, cartId: string, params: object): boolean {
     if (storeCartScopes.has(cartApi) || !(visitor.isAuthenticated?.() ?? false)) return false;
     if ("token" in params || "origin" in params || "identity_id" in params) return false;
-    const cleanSpaceId = requireTenantId(spaceId);
+    const cleanSpaceId = requireSpaceId(spaceId);
     if (selectionToken(cleanSpaceId, cartId) !== undefined) return false;
     if (channelsByCart.has(`${cleanSpaceId}:${cartId}`) || marketsByCart.has(`${cleanSpaceId}:${cartId}`)) {
       return false;
@@ -882,7 +882,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
       }
     }
     const { space_id, token: _token, scope, ...rest } = params as ClientCheckoutCartRequest;
-    requireTenantId(space_id);
+    requireSpaceId(space_id);
     if (
       ("order_id" in rest && rest.order_id === undefined) ||
       ("order_token" in rest && rest.order_token === undefined) ||
@@ -969,7 +969,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
       if (cursor != null) checkText(cursor);
       const binding = storeCartScopes.get(cartApi);
       const store = binding?.spaceId === space_id ? binding : undefined;
-      return httpClient.get<PaginatedResponse<ClientCart>>(tenantPath(space_id, "carts/offers"), {
+      return httpClient.get<PaginatedResponse<ClientCart>>(spacePath(space_id, "carts/offers"), {
         ...cartTokenOptions(options, null),
         params: stripUndefinedQuery({
           company_id, company_location_id, limit, cursor,
@@ -992,7 +992,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     async getCurrent(params: ClientGetCurrentCartParams, options?: RequestOptions): Promise<ClientCart | null> {
       if (visitor.isApiToken) {
         const { space_id, ...query } = params;
-        return httpClient.get<ClientCart | null>(tenantPath(space_id, "carts/current"), { ...options, params: query });
+        return httpClient.get<ClientCart | null>(spacePath(space_id, "carts/current"), { ...options, params: query });
       }
       if (!visitor.hasSession()) return null;
       const cleanChannelId = requireId(params.sales_channel_id, "sales channel");
@@ -1012,7 +1012,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     async reorder(params: ClientReorderParams, options?: RequestOptions): Promise<ClientReorderedCart> {
       if (visitor.isApiToken) {
         const { space_id, ...body } = params;
-        return httpClient.post<ClientReorderedCart>(tenantPath(space_id, "carts/reorder"), body, options);
+        return httpClient.post<ClientReorderedCart>(spacePath(space_id, "carts/reorder"), body, options);
       }
       const cleanChannelId = requireId(params.sales_channel_id, "sales channel");
       rememberChannel(params.space_id, cleanChannelId);
@@ -1035,7 +1035,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
 
     async retainCheckout(params: ClientCheckoutCartRequest): Promise<CartCheckoutRequest> {
       const { space_id, token: _token, scope, ...rest } = params as ClientCheckoutCartRequest;
-      requireTenantId(space_id);
+      requireSpaceId(space_id);
       if (
         ("order_id" in rest && rest.order_id === undefined) ||
         ("order_token" in rest && rest.order_token === undefined) ||

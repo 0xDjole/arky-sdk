@@ -20,11 +20,11 @@ import type {
   ClientConversationReply,
   ClientFindConversationsParams,
   ClientGetConversationParams,
-  Conversation,
+  InboxConversation,
   ConversationInvite,
-  ConversationMediaLink,
-  ConversationMessage,
-  ConversationReply,
+  InboxConversationMediaLink,
+  InboxConversationMessage,
+  InboxConversationReply,
   CreateConversationInviteParams,
   CreateConversationInviteReply,
   CreateInboxParams,
@@ -73,7 +73,7 @@ import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
 import { isValidKey } from "../utils/keyValidation";
 import { isRecord } from "../utils/record";
-import { segment, tenantPath, tenantRecordPath } from "./paths";
+import { segment, spacePath, spaceRecordPath } from "./paths";
 
 function messageWithFiles(part: string, message: Record<string, unknown>, files: File[] | undefined): Record<string, unknown> | FormData {
   if (files === undefined || files.length === 0) return message;
@@ -194,22 +194,22 @@ async function streamConversationMessage(
 
 export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWriteContext) {
   const { httpClient } = apiConfig;
-  const basePath = (tenantId: string) => tenantPath(tenantId, "conversations");
-  const conversationPath = (tenantId: string, id: string) => tenantRecordPath(tenantId, "conversations", id);
-  const proposalPath = (tenantId: string, conversationId: string, messageId: string, proposalId: string) =>
-    `${conversationPath(tenantId, conversationId)}/messages/${segment(messageId)}/proposals/${segment(proposalId)}`;
+  const basePath = (spaceId: string) => spacePath(spaceId, "conversations");
+  const conversationPath = (spaceId: string, id: string) => spaceRecordPath(spaceId, "conversations", id);
+  const proposalPath = (spaceId: string, conversationId: string, messageId: string, proposalId: string) =>
+    `${conversationPath(spaceId, conversationId)}/messages/${segment(messageId)}/proposals/${segment(proposalId)}`;
 
   function getConversation(
     params: ClientGetConversationParams,
     options?: RequestOptions,
   ): Promise<ClientConversation>;
-  function getConversation(params: GetConversationParams, options?: RequestOptions): Promise<Conversation>;
+  function getConversation(params: GetConversationParams, options?: RequestOptions): Promise<InboxConversation>;
   function getConversation(
     params: GetConversationParams | ClientGetConversationParams,
     options?: RequestOptions,
-  ): Promise<Conversation | ClientConversation> {
+  ): Promise<InboxConversation | ClientConversation> {
     const conversationId = "conversation_id" in params ? params.conversation_id : params.id;
-    return apiConfig.httpClient.get<Conversation | ClientConversation>(
+    return apiConfig.httpClient.get<InboxConversation | ClientConversation>(
       conversationPath(params.space_id, conversationId),
       options,
     );
@@ -222,13 +222,13 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
   function markConversationRead(
     params: MarkConversationReadParams,
     options?: RequestOptions,
-  ): Promise<Conversation>;
+  ): Promise<InboxConversation>;
   function markConversationRead(
     params: MarkConversationReadParams | MarkClientConversationReadParams | { space_id: string; id: string; sequence: number },
     options?: RequestOptions,
-  ): Promise<Conversation | ClientConversation> {
+  ): Promise<InboxConversation | ClientConversation> {
     const conversationId = "conversation_id" in params ? params.conversation_id : params.id;
-    return apiConfig.httpClient.post<Conversation | ClientConversation>(
+    return apiConfig.httpClient.post<InboxConversation | ClientConversation>(
       `${conversationPath(params.space_id, conversationId)}/read`,
       { sequence: params.sequence },
       options,
@@ -240,38 +240,38 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       find(params: FindInboxesParams, options?: RequestOptions): Promise<PaginatedResponse<Inbox>> {
         checkFlatQuery(params);
         const { space_id, ...body } = params;
-        return apiConfig.httpClient.post<PaginatedResponse<Inbox>>(tenantPath(space_id, "inboxes/query"), body, options);
+        return apiConfig.httpClient.post<PaginatedResponse<Inbox>>(spacePath(space_id, "inboxes/query"), body, options);
       },
 
       get(params: GetInboxParams, options?: RequestOptions): Promise<Inbox> {
-        return apiConfig.httpClient.get<Inbox>(tenantRecordPath(params.space_id, "inboxes", params.id), options);
+        return apiConfig.httpClient.get<Inbox>(spaceRecordPath(params.space_id, "inboxes", params.id), options);
       },
 
       create(params: CreateInboxParams, options?: RequestOptions): Promise<Inbox> {
         requireId(params.id, "inbox");
         const { space_id, ...body } = params;
-        return apiConfig.httpClient.post<Inbox>(tenantPath(space_id, "inboxes"), body, options);
+        return apiConfig.httpClient.post<Inbox>(spacePath(space_id, "inboxes"), body, options);
       },
 
       update(params: UpdateInboxParams, options?: RequestOptions): Promise<Inbox> {
         const { space_id, id, ...body } = params;
-        return apiConfig.httpClient.put<Inbox>(tenantRecordPath(space_id, "inboxes", id), body, options);
+        return apiConfig.httpClient.put<Inbox>(spaceRecordPath(space_id, "inboxes", id), body, options);
       },
 
       delete(params: DeleteInboxParams, options?: RequestOptions): Promise<{ deleted: boolean }> {
         return apiConfig.httpClient.delete<{ deleted: boolean }>(
-          tenantRecordPath(params.space_id, "inboxes", params.id),
+          spaceRecordPath(params.space_id, "inboxes", params.id),
           { ...options, params: { expected_updated_at: params.expected_updated_at } },
         );
       },
     },
 
     conversation: {
-      find(params: FindConversationsParams, options?: RequestOptions): Promise<PaginatedResponse<Conversation>> {
+      find(params: FindConversationsParams, options?: RequestOptions): Promise<PaginatedResponse<InboxConversation>> {
         checkFlatQuery(params);
         const { space_id, ...body } = params;
-        return apiConfig.httpClient.post<PaginatedResponse<Conversation>>(
-          tenantPath(space_id, "conversations/query"),
+        return apiConfig.httpClient.post<PaginatedResponse<InboxConversation>>(
+          spacePath(space_id, "conversations/query"),
           body,
           options,
         );
@@ -281,7 +281,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         checkFlatQuery(params);
         const { space_id, ...body } = params;
         return httpClient.post<PaginatedResponse<ClientConversation>>(
-          tenantPath(space_id, "conversations/query"),
+          spacePath(space_id, "conversations/query"),
           body,
           options,
         );
@@ -317,11 +317,11 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         });
       },
 
-      startEmail(params: StartEmailConversationParams, options?: RequestOptions): Promise<ConversationReply> {
+      startEmail(params: StartEmailConversationParams, options?: RequestOptions): Promise<InboxConversationReply> {
         requireId(params.id, "conversation");
         requireId(params.message_id, "conversation message");
         const { space_id, ...body } = params;
-        return apiConfig.httpClient.post<ConversationReply>(tenantPath(space_id, "conversations"), body, options);
+        return apiConfig.httpClient.post<InboxConversationReply>(spacePath(space_id, "conversations"), body, options);
       },
 
       get: getConversation,
@@ -329,9 +329,9 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       findMessages(
         params: FindConversationMessagesParams,
         options?: RequestOptions,
-      ): Promise<PaginatedResponse<ConversationMessage>> {
+      ): Promise<PaginatedResponse<InboxConversationMessage>> {
         const { space_id, conversation_id, ...query } = params;
-        return apiConfig.httpClient.get<PaginatedResponse<ConversationMessage>>(
+        return apiConfig.httpClient.get<PaginatedResponse<InboxConversationMessage>>(
           `${conversationPath(space_id, conversation_id)}/messages`,
           { ...options, params: query },
         );
@@ -348,8 +348,8 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         );
       },
 
-      getMessage(params: GetConversationMessageParams, options?: RequestOptions): Promise<ConversationMessage> {
-        return apiConfig.httpClient.get<ConversationMessage>(
+      getMessage(params: GetConversationMessageParams, options?: RequestOptions): Promise<InboxConversationMessage> {
+        return apiConfig.httpClient.get<InboxConversationMessage>(
           `${conversationPath(params.space_id, params.conversation_id)}/messages/${segment(params.message_id)}`,
           options,
         );
@@ -358,28 +358,28 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       getMessageMediaLink(
         params: GetConversationMediaLinkParams,
         options?: RequestOptions,
-      ): Promise<ConversationMediaLink> {
-        return apiConfig.httpClient.get<ConversationMediaLink>(
+      ): Promise<InboxConversationMediaLink> {
+        return apiConfig.httpClient.get<InboxConversationMediaLink>(
           `${conversationPath(params.space_id, params.conversation_id)}/messages/${segment(params.message_id)}/media/${segment(requireId(params.media_id, "media"))}`,
           options,
         );
       },
 
-      startChat(params: StartChatConversationParams, options?: RequestOptions): Promise<ConversationReply> {
+      startChat(params: StartChatConversationParams, options?: RequestOptions): Promise<InboxConversationReply> {
         requireId(params.id, "conversation");
         requireId(params.message_id, "conversation message");
         const { space_id, files, ...body } = params;
-        return apiConfig.httpClient.post<ConversationReply>(
-          tenantPath(space_id, "conversations/chats"),
+        return apiConfig.httpClient.post<InboxConversationReply>(
+          spacePath(space_id, "conversations/chats"),
           messageWithFiles("chat", body, files),
           options,
         );
       },
 
-      reply(params: ReplyConversationParams, options?: RequestOptions): Promise<ConversationReply> {
+      reply(params: ReplyConversationParams, options?: RequestOptions): Promise<InboxConversationReply> {
         requireId(params.id, "conversation message");
         const { space_id, conversation_id, files, ...body } = params;
-        return apiConfig.httpClient.post<ConversationReply>(
+        return apiConfig.httpClient.post<InboxConversationReply>(
           `${conversationPath(space_id, conversation_id)}/messages`,
           messageWithFiles("reply", body, files),
           options,
@@ -475,35 +475,35 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       changeChatVisibility(
         params: ChangeConversationChatVisibilityParams,
         options?: RequestOptions,
-      ): Promise<ConversationMessage> {
+      ): Promise<InboxConversationMessage> {
         if (typeof params.visible_in_chat !== "boolean") throw new TypeError("Chat visibility needs an explicit choice");
-        return apiConfig.httpClient.post<ConversationMessage>(
+        return apiConfig.httpClient.post<InboxConversationMessage>(
           `${conversationPath(params.space_id, params.conversation_id)}/messages/${segment(params.message_id)}/chat-visibility`,
           { expected_updated_at: params.expected_updated_at, visible_in_chat: params.visible_in_chat },
           options,
         );
       },
 
-      selectReplyEmail(params: SelectConversationReplyEmailParams, options?: RequestOptions): Promise<Conversation> {
-        return apiConfig.httpClient.post<Conversation>(
+      selectReplyEmail(params: SelectConversationReplyEmailParams, options?: RequestOptions): Promise<InboxConversation> {
+        return apiConfig.httpClient.post<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/reply-email`,
           { expected_message_rule_id: params.expected_message_rule_id, message_rule_id: params.message_rule_id },
           options,
         );
       },
 
-      updateDetails(params: UpdateConversationDetailsParams, options?: RequestOptions): Promise<Conversation> {
+      updateDetails(params: UpdateConversationDetailsParams, options?: RequestOptions): Promise<InboxConversation> {
         const { space_id, conversation_id, ...body } = params;
-        return apiConfig.httpClient.put<Conversation>(
+        return apiConfig.httpClient.put<InboxConversation>(
           conversationPath(space_id, conversation_id),
           body,
           options,
         );
       },
 
-      sendSms(params: SendConversationSmsParams, options?: RequestOptions): Promise<ConversationReply> {
+      sendSms(params: SendConversationSmsParams, options?: RequestOptions): Promise<InboxConversationReply> {
         requireId(params.id, "conversation message");
-        return apiConfig.httpClient.post<ConversationReply>(
+        return apiConfig.httpClient.post<InboxConversationReply>(
           `${conversationPath(params.space_id, params.conversation_id)}/sms`,
           {
             id: params.id,
@@ -515,33 +515,33 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         );
       },
 
-      snooze(params: SnoozeConversationParams, options?: RequestOptions): Promise<Conversation> {
-        return apiConfig.httpClient.post<Conversation>(
+      snooze(params: SnoozeConversationParams, options?: RequestOptions): Promise<InboxConversation> {
+        return apiConfig.httpClient.post<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/snooze`,
           { until: params.until },
           options,
         );
       },
 
-      sendIdentityPhoneMessage(params: SendIdentityPhoneMessageParams, options?: RequestOptions): Promise<ConversationReply> {
+      sendIdentityPhoneMessage(params: SendIdentityPhoneMessageParams, options?: RequestOptions): Promise<InboxConversationReply> {
         requireId(params.id, "conversation message");
-        return apiConfig.httpClient.post<ConversationReply>(
-          `${tenantRecordPath(params.space_id, "identities", params.identity_id)}/sms`,
+        return apiConfig.httpClient.post<InboxConversationReply>(
+          `${spaceRecordPath(params.space_id, "identities", params.identity_id)}/sms`,
           { id: params.id, inbox_id: params.inbox_id, text: params.text, resolve: params.resolve ?? false },
           options,
         );
       },
 
-      reopen(params: ReopenConversationParams, options?: RequestOptions): Promise<Conversation> {
-        return apiConfig.httpClient.post<Conversation>(
+      reopen(params: ReopenConversationParams, options?: RequestOptions): Promise<InboxConversation> {
+        return apiConfig.httpClient.post<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/reopen`,
           { newest_message_sequence: params.newest_message_sequence },
           options,
         );
       },
 
-      resolve(params: ResolveConversationParams, options?: RequestOptions): Promise<Conversation> {
-        return apiConfig.httpClient.post<Conversation>(
+      resolve(params: ResolveConversationParams, options?: RequestOptions): Promise<InboxConversation> {
+        return apiConfig.httpClient.post<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/resolve`,
           { newest_message_sequence: params.newest_message_sequence },
           options,
@@ -550,36 +550,36 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
 
       markRead: markConversationRead,
 
-      markUnread(params: MarkConversationReadParams, options?: RequestOptions): Promise<Conversation> {
-        return apiConfig.httpClient.post<Conversation>(
+      markUnread(params: MarkConversationReadParams, options?: RequestOptions): Promise<InboxConversation> {
+        return apiConfig.httpClient.post<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/unread`,
           { sequence: params.sequence },
           options,
         );
       },
 
-      assign(params: AssignConversationParams, options?: RequestOptions): Promise<Conversation> {
+      assign(params: AssignConversationParams, options?: RequestOptions): Promise<InboxConversation> {
         const { space_id, conversation_id, ...body } = params;
-        return apiConfig.httpClient.post<Conversation>(`${conversationPath(space_id, conversation_id)}/assign`, body, options);
+        return apiConfig.httpClient.post<InboxConversation>(`${conversationPath(space_id, conversation_id)}/assign`, body, options);
       },
 
-      addParticipant(params: AddConversationParticipantParams, options?: RequestOptions): Promise<Conversation> {
-        return apiConfig.httpClient.post<Conversation>(
+      addParticipant(params: AddConversationParticipantParams, options?: RequestOptions): Promise<InboxConversation> {
+        return apiConfig.httpClient.post<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/participants`,
           { participant: params.participant },
           options,
         );
       },
 
-      removeParticipant(params: RemoveConversationParticipantParams, options?: RequestOptions): Promise<Conversation> {
-        return apiConfig.httpClient.delete<Conversation>(
+      removeParticipant(params: RemoveConversationParticipantParams, options?: RequestOptions): Promise<InboxConversation> {
+        return apiConfig.httpClient.delete<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/participants/${segment(params.participant_id)}`,
           options,
         );
       },
 
-      handBack(params: HandBackConversationParams, options?: RequestOptions): Promise<Conversation> {
-        return apiConfig.httpClient.post<Conversation>(
+      handBack(params: HandBackConversationParams, options?: RequestOptions): Promise<InboxConversation> {
+        return apiConfig.httpClient.post<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/hand-back`,
           { step_id: params.step_id },
           options,
@@ -625,7 +625,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       ): Promise<RedeemConversationInviteReply> {
         await writeContext?.prepareSession?.(params.space_id);
         return httpClient.post<RedeemConversationInviteReply>(
-          tenantPath(params.space_id, "conversations/invites/redeem"),
+          spacePath(params.space_id, "conversations/invites/redeem"),
           {
             token: params.token,
             ...(params.pin !== undefined ? { pin: params.pin } : {}),
@@ -638,7 +638,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
 
     incomingPhone: {
       find(params: FindPendingPhoneParams, options?: RequestOptions): Promise<PaginatedResponse<PendingPhone>> {
-        return apiConfig.httpClient.get<PaginatedResponse<PendingPhone>>(tenantPath(params.space_id, "incoming-phone"), {
+        return apiConfig.httpClient.get<PaginatedResponse<PendingPhone>>(spacePath(params.space_id, "incoming-phone"), {
           ...options,
           params: { cursor: params.cursor },
         });
@@ -646,7 +646,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
 
       retry(params: RetryIncomingPhoneParams, options?: RequestOptions): Promise<{ success: boolean }> {
         return apiConfig.httpClient.post<{ success: boolean }>(
-          tenantPath(params.space_id, "incoming-phone/retry"),
+          spacePath(params.space_id, "incoming-phone/retry"),
           {
             job_id: params.job_id,
             provider_id: params.provider_id,
@@ -663,7 +663,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         checkFlatQuery(params);
         const { space_id, ...body } = params;
         return apiConfig.httpClient.post<PaginatedResponse<CallListItem>>(
-          tenantPath(space_id, "calls/query"),
+          spacePath(space_id, "calls/query"),
           body,
           options,
         );
@@ -675,7 +675,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         }
         await writeContext?.prepareSession?.(params.space_id);
         return httpClient.post<WebRtcCall>(
-          tenantPath(params.space_id, "calls/webrtc"),
+          spacePath(params.space_id, "calls/webrtc"),
           {
             inbox_key: params.inbox_key,
             ...(params.language !== undefined ? { language: params.language } : {}),
@@ -684,8 +684,8 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         );
       },
 
-      get(params: GetCallParams, options?: RequestOptions): Promise<ConversationMessage> {
-        return apiConfig.httpClient.get<ConversationMessage>(
+      get(params: GetCallParams, options?: RequestOptions): Promise<InboxConversationMessage> {
+        return apiConfig.httpClient.get<InboxConversationMessage>(
           `${conversationPath(params.space_id, params.conversation_id)}/messages/${segment(params.message_id)}/call`,
           options,
         );
@@ -699,7 +699,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       },
 
       blockedCleanup(params: FindBlockedCallCleanupParams, options?: RequestOptions): Promise<PaginatedResponse<BlockedCallCleanup>> {
-        return apiConfig.httpClient.get<PaginatedResponse<BlockedCallCleanup>>(tenantPath(params.space_id, "calls/cleanup"), {
+        return apiConfig.httpClient.get<PaginatedResponse<BlockedCallCleanup>>(spacePath(params.space_id, "calls/cleanup"), {
           ...options,
           params: { cursor: params.cursor },
         });
@@ -707,7 +707,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
 
       retryCleanup(params: RetryCallCleanupParams, options?: RequestOptions): Promise<{ retried: boolean }> {
         return apiConfig.httpClient.post<{ retried: boolean }>(
-          tenantPath(params.space_id, "calls/cleanup/retry"),
+          spacePath(params.space_id, "calls/cleanup/retry"),
           {
             job_id: params.job_id,
             expected_budget_started_at: params.expected_budget_started_at,

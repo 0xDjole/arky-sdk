@@ -14,11 +14,11 @@ import {
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
 
-const clientBase = `/v1/tenants/${ids.tenant}`;
+const clientBase = `/v1/spaces/${ids.space}`;
 const mePath = "/v1/identities/me";
-const authBase = `/v1/tenants/${ids.tenant}/auth`;
+const authBase = `/v1/spaces/${ids.space}/auth`;
 const userBuyer = { type: "identity" };
-const scopeBase = { space_id: ids.tenant, sales_channel_id: ids.channel, market_id: ids.market };
+const scopeBase = { space_id: ids.space, sales_channel_id: ids.channel, market_id: ids.market };
 const locationA = { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } };
 const locationB = { ...locationA, company_location_id: ids.otherCompanyLocation };
 const companyBuyer = { type: "company", company_id: ids.company, purchase_order: { type: "none" } };
@@ -81,7 +81,7 @@ test("creation selects the app's cart and a reload reads the same cart with its 
 test("current without a selection answers null and never creates a cart", async (context) => {
   const calls = recordFetch(context, () => { throw new Error("no request expected"); });
   assert.equal(await client(visitorStorage()).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }), null);
-  assert.equal(await client(visitorStorage()).commerce.cart.getCurrent({ space_id: ids.tenant, sales_channel_id: ids.channel }), null);
+  assert.equal(await client(visitorStorage()).commerce.cart.getCurrent({ space_id: ids.space, sales_channel_id: ids.channel }), null);
   assert.equal(calls.length, 0);
 });
 
@@ -139,12 +139,12 @@ test("each company location, the company, the location choice and the user buyer
   assert.equal(storage.keys(tokenPrefix).length, 5);
 });
 
-test("the selection belongs to the market and the tenant and sales channel it was made in", async (context) => {
+test("the selection belongs to the market and the space and sales channel it was made in", async (context) => {
   const storage = visitorStorage();
   const store = carts();
   const calls = recordFetch(context, (call) => store.respond(call));
   await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
-  assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, market_id: ids.otherTenant, buyer: userBuyer }), null);
+  assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, market_id: ids.otherSpace, buyer: userBuyer }), null);
   assert.equal(await client(storage).commerce.cart.getCurrent({ space_id: otherStorefrontIdentity.spaceId, sales_channel_id: otherStorefrontIdentity.salesChannelId, market_id: ids.market, buyer: userBuyer }), null);
   assert.equal(calls.length, 1);
   assert.equal((await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer })).id, ids.cart);
@@ -190,7 +190,7 @@ test("a_cart_of_another_market_is_released", async (context) => {
   const store = carts();
   const calls = recordFetch(context, (call) => store.respond(call));
   await client(storage).commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
-  store.records.set(ids.cart, { ...store.records.get(ids.cart), market_id: ids.otherTenant });
+  store.records.set(ids.cart, { ...store.records.get(ids.cart), market_id: ids.otherSpace });
   assert.equal(await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }), null);
   assert.deepEqual(storage.keys(selectionPrefix), []);
   assert.deepEqual(storage.keys(tokenPrefix), []);
@@ -316,7 +316,7 @@ test("caller-supplied query params and cart credentials never reach the URL and 
     headers: { "X-Arky-Cart-Token": "caller-cannot-override", "x-arky-cart-token": "caller-cannot-override" },
   };
   await client(storage).commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }, options);
-  await client(storage).commerce.cart.get({ space_id: ids.tenant, id: ids.cart }, options);
+  await client(storage).commerce.cart.get({ space_id: ids.space, id: ids.cart }, options);
   for (const call of calls.slice(1)) {
     assert.equal(call.path, `${clientBase}/carts/${ids.cart}`);
     assert.deepEqual(call.query, {});
@@ -364,10 +364,10 @@ test("a visitor who signs in as an existing user lands on the cart the server me
   const storage = visitorStorage(ids.user, ids.session);
   const guestLine = { type: "product", id: ids.line, variant_id: ids.variant, quantity: 1, record_id: null, price: { price_id: ids.price } };
   const store = carts();
-  const target = cartRecord({ id: ids.otherCart, identity_id: ids.otherUser, line_items: [guestLine] });
+  const target = cartRecord({ id: ids.otherCart, identity_id: ids.otherUser, lines: [guestLine] });
   const calls = recordFetch(context, (call) => {
     if (call.path === `${clientBase}/carts/${ids.cart}/product-items`) {
-      const cart = { ...store.records.get(ids.cart), line_items: [guestLine], updated_at: 2 };
+      const cart = { ...store.records.get(ids.cart), lines: [guestLine], updated_at: 2 };
       store.records.set(ids.cart, cart);
       return cart;
     }
@@ -383,9 +383,9 @@ test("a visitor who signs in as an existing user lands on the cart the server me
   });
   const arky = client(storage);
   await arky.commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
-  await arky.commerce.cart.addProduct({ space_id: ids.tenant, id: ids.cart, expected_updated_at: 1, product: { id: ids.line, variant_id: ids.variant, quantity: 1, price: { price_id: ids.price } } });
-  await arky.auth.requestCode({ space_id: ids.tenant, channel: { type: "email", email: "buyer@example.test", language: "en" } });
-  await arky.auth.verify({ space_id: ids.tenant, code: "123456" });
+  await arky.commerce.cart.addProduct({ space_id: ids.space, id: ids.cart, expected_updated_at: 1, product: { id: ids.line, variant_id: ids.variant, quantity: 1, price: { price_id: ids.price } } });
+  await arky.auth.requestCode({ space_id: ids.space, channel: { type: "email", email: "buyer@example.test", language: "en" } });
+  await arky.auth.verify({ space_id: ids.space, code: "123456" });
   assert.equal(arky.session.identity_id, ids.otherUser);
   const signInLinks = storage.keys("arky:cart-sign-in:v1:");
   assert.equal(signInLinks.length, 1);
@@ -436,8 +436,8 @@ test("an explicit new cart after sign-in is kept instead of being replaced by a 
   });
   const arky = client(storage);
   await arky.commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
-  await arky.auth.requestCode({ space_id: ids.tenant, channel: { type: "email", email: "buyer@example.test", language: "en" } });
-  await arky.auth.verify({ space_id: ids.tenant, code: "123456" });
+  await arky.auth.requestCode({ space_id: ids.space, channel: { type: "email", email: "buyer@example.test", language: "en" } });
+  await arky.auth.verify({ space_id: ids.space, code: "123456" });
   await arky.commerce.cart.create({ ...scopeBase, id: ids.thirdCart, buyer: userBuyer });
   const before = calls.length;
   assert.equal((await arky.commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer })).id, ids.thirdCart);
@@ -460,8 +460,8 @@ test("a merged guest cart is never followed into a cart the signed-in user does 
   });
   const arky = client(storage);
   await arky.commerce.cart.create({ ...scopeBase, id: ids.cart, buyer: userBuyer });
-  await arky.auth.requestCode({ space_id: ids.tenant, channel: { type: "email", email: "buyer@example.test", language: "en" } });
-  await arky.auth.verify({ space_id: ids.tenant, code: "123456" });
+  await arky.auth.requestCode({ space_id: ids.space, channel: { type: "email", email: "buyer@example.test", language: "en" } });
+  await arky.auth.verify({ space_id: ids.space, code: "123456" });
   assert.equal(await arky.commerce.cart.getCurrent({ ...scopeBase, buyer: userBuyer }), null);
   assert.deepEqual(storage.keys(selectionPrefix), []);
   assert.deepEqual(storage.keys(tokenPrefix), []);
@@ -470,7 +470,7 @@ test("a merged guest cart is never followed into a cart the signed-in user does 
 test("a reordered cart becomes its selection and survives a reload", async (context) => {
   const storage = visitorStorage();
   const reordered = cartRecord({ id: ids.otherCart, origin: { type: "reorder", session_id: ids.session, order_id: ids.order } });
-  const leftOut = [{ order_line_item_id: ids.line, variant_id: ids.variant, quantity: 1 }];
+  const leftOut = [{ order_line_id: ids.line, variant_id: ids.variant, quantity: 1 }];
   const calls = recordFetch(context, (call) => {
     if (call.path === `${clientBase}/carts/reorder`) return { cart: created(reordered, "reorder-token"), left_out: leftOut };
     return reordered;
@@ -491,7 +491,7 @@ test("a reorder that answers another cart or another user's cart is never select
   for (const [cart, message] of [
     [cartRecord({ id: ids.thirdCart }), /reorder returned a different cart/],
     [cartRecord({ id: ids.otherCart, identity_id: ids.otherUser }), /does not belong/],
-    [cartRecord({ id: ids.otherCart, market_id: ids.tenant }), /different market/],
+    [cartRecord({ id: ids.otherCart, market_id: ids.space }), /different market/],
   ]) {
     const storage = visitorStorage();
     recordFetch(context, () => ({ cart: created(cart), left_out: [] }));

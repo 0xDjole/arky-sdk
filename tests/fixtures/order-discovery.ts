@@ -1,7 +1,7 @@
 import type { createArky } from "arky-sdk";
 import type {
   EpochMilliseconds,
-  Invoice,
+  OrderInvoice,
   Order,
   OrderBookingItemFullRow,
   OrderBookingItemRow,
@@ -33,7 +33,7 @@ export type OrderDiscoveryContracts = [
   Assert<Missing<ArkyOrders, "query" | "queryBookingLines">>,
   Assert<Equal<OrderBookingItemRow, OrderBookingItemFullRow | OrderBookingItemTakenRow>>,
   Assert<Equal<OrderBookingItemRow["type"], "full" | "taken">>,
-  Assert<Equal<Extract<OrderBookingItemRow, { type: "full" }>["live_invoice"], Invoice | null>>,
+  Assert<Equal<Extract<OrderBookingItemRow, { type: "full" }>["live_invoice"], OrderInvoice | null>>,
   Assert<Equal<Extract<OrderBookingItemRow, { type: "full" }>["booking_line_count"], number>>,
   Assert<Equal<keyof OrderBookingItemTakenRow, "type" | "space_id" | "location_id" | "interval" | "resources">>,
   Assert<Equal<OrderBookingItemTakenRow["resources"], OrderBookingItemTakenResource[]>>,
@@ -52,7 +52,7 @@ export type OrderDiscoveryContracts = [
   Assert<Equal<Order["delivery_step"], OrderDeliveryStep | undefined>>,
   Assert<OptionalField<Order, "delivery_step">>,
   Assert<OptionalField<Order, "access">>,
-  Assert<Equal<OrderSourceFilter, "client" | "reorder" | "tenant" | "agent_call" | "agent_chat" | "renewal">>,
+  Assert<Equal<OrderSourceFilter, "client" | "reorder" | "space" | "agent_call" | "agent_chat" | "renewal">>,
   Assert<Equal<OrderItemStatusFilter, "pending" | "confirmed" | "cancelled">>,
   Assert<Equal<OrderBookingStatusFilter, "pending" | "confirmed" | "waiting" | "in_progress" | "attended" | "no_show" | "cancelled">>,
 ];

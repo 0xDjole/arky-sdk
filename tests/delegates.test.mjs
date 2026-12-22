@@ -17,8 +17,8 @@ const sessionId = "6f1d3b85-2c47-4e90-a8b3-5d7f9e1c3a62";
 const childId = "2d7b4f90-1c63-4e85-9a07-5f3e8b1d6c24";
 const delegateId = "8b1e5d73-4a29-4f06-b3c8-7e2d9a0f5c41";
 const accessId = "4c9e2a71-6b35-4d08-8f1e-3a7d5c9b2e60";
-const networkBase = `/v1/tenants/${ids.network}/delegates`;
-const tenantBase = `/v1/tenants/${ids.tenant}/delegates`;
+const networkBase = `/v1/spaces/${ids.network}/delegates`;
+const spaceBase = `/v1/spaces/${ids.space}/delegates`;
 const mePath = "/v1/identities/me";
 
 class MemoryStorage {
@@ -50,8 +50,8 @@ function delegateRow(overrides = {}) {
 
 async function signedInNetwork(context, respond) {
   const calls = recordFetch(context, (call) => {
-    if (call.path === `/v1/tenants/${ids.network}/auth/code`) return { session_id: call.body.session_id, code_expires_at: 900 };
-    if (call.path === `/v1/tenants/${ids.network}/auth/verify`) return { type: "signed_in", token: authToken(ids.user, call.body.session_id) };
+    if (call.path === `/v1/spaces/${ids.network}/auth/code`) return { session_id: call.body.session_id, code_expires_at: 900 };
+    if (call.path === `/v1/spaces/${ids.network}/auth/verify`) return { type: "signed_in", token: authToken(ids.user, call.body.session_id) };
     if (call.path === mePath && call.headers.get("x-arky-act-as") === null) return signedInUser(ids.user);
     return respond(call);
   });
@@ -61,7 +61,7 @@ async function signedInNetwork(context, respond) {
   return { client, calls };
 }
 
-test("a parent signed in at the Network tenant makes a child, invites a caregiver and manages delegates at the Network tenant's delegate routes", async (context) => {
+test("a parent signed in at the Network space makes a child, invites a caregiver and manages delegates at the Network space's delegate routes", async (context) => {
   const records = [];
   const { client, calls } = await signedInNetwork(context, (call) => {
     if (call.path === `${networkBase}/identities`) return { identity: userRecord(childId), delegate: delegateRow() };
@@ -151,12 +151,12 @@ test("an API token client reaches the space delegates routes and never acts for 
   const admin = createArky({ apiUrl, apiToken: token });
   const invite = { type: "phone", number: "+38761444555", language: "bs" };
   await admin.space.delegates.invite({ space_id: ids.network, identity_id: childId, id: delegateId, invite, access_ids: [accessId] });
-  await admin.space.delegates.get({ space_id: ids.tenant, identity_id: childId });
-  await admin.space.delegates.resendInvite({ space_id: ids.tenant, id: delegateId, expected_updated_at: 4 });
+  await admin.space.delegates.get({ space_id: ids.space, identity_id: childId });
+  await admin.space.delegates.resendInvite({ space_id: ids.space, id: delegateId, expected_updated_at: 4 });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `${networkBase}/identities/${childId}`, { id: delegateId, invite, access_ids: [accessId] }],
-    ["GET", `${tenantBase}/identities/${childId}`, null],
-    ["POST", `${tenantBase}/${delegateId}/invitation`, { expected_updated_at: 4 }],
+    ["GET", `${spaceBase}/identities/${childId}`, null],
+    ["POST", `${spaceBase}/${delegateId}/invitation`, { expected_updated_at: 4 }],
   ]);
   assert.ok(calls.every((call) => call.headers.get("x-arky-act-as") === null));
   assert.equal("delegates" in admin, false);
@@ -169,24 +169,24 @@ test("an API token client reaches the space delegates routes and never acts for 
 
 test("a client acting for a child gets the child back from a contact choice and keeps the parent's own session identity", async (context) => {
   const childMe = userRecord(childId);
-  const unsubscribePath = `/v1/tenants/${ids.tenant}/identities/me/contacts/unsubscribe`;
+  const unsubscribePath = `/v1/spaces/${ids.space}/identities/me/contacts/unsubscribe`;
   const channel = { type: "email", email: "child@example.test" };
   const calls = recordFetch(context, (call) => {
     if (call.path === unsubscribePath && call.headers.get("x-arky-act-as") === childId) return childMe;
     if (call.path === mePath && call.headers.get("x-arky-act-as") === null) return signedInUser(ids.user);
-    if (call.path === `${tenantBase}/identities`) return { identity: userRecord(childId), delegate: delegateRow() };
+    if (call.path === `${spaceBase}/identities`) return { identity: userRecord(childId), delegate: delegateRow() };
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
   const client = createArky({ apiUrl, sessionStorage: signedInStorage(), ...idFactories });
-  await client.space.delegates.createIdentity({ space_id: ids.tenant, id: childId, addresses: [] });
+  await client.space.delegates.createIdentity({ space_id: ids.space, id: childId, addresses: [] });
   client.setActAs(childId);
-  const read = await client.me.unsubscribe({ space_id: ids.tenant, channel });
+  const read = await client.me.unsubscribe({ space_id: ids.space, channel });
   assert.equal(read.id, childId);
   assert.equal(client.session.identity.id, ids.user);
   client.setActAs(null);
   assert.equal((await client.me.getMe()).id, ids.user);
   assert.deepEqual(calls.map((call) => [call.path, call.headers.get("x-arky-act-as")]), [
-    [`${tenantBase}/identities`, null],
+    [`${spaceBase}/identities`, null],
     [unsubscribePath, childId],
     [mePath, null],
   ]);

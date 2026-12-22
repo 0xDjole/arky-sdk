@@ -13,20 +13,20 @@ import type {
 } from "../types/fiscalReceipt";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { tenantPath, tenantRecordPath } from "./paths";
+import { spacePath, spaceRecordPath } from "./paths";
 
 const collection = "fiscal-receipts";
 
 export const createFiscalReceiptApi = (apiConfig: ApiConfig) => {
-  const receiptPath = (tenantId: string, fiscalReceiptId: string) =>
-    tenantRecordPath(tenantId, collection, fiscalReceiptId);
+  const receiptPath = (spaceId: string, fiscalReceiptId: string) =>
+    spaceRecordPath(spaceId, collection, fiscalReceiptId);
 
   return {
     find(params: FiscalReceiptFindParams, options?: RequestOptions): Promise<PaginatedResponse<FiscalReceiptDetail>> {
       checkFlatQuery(params);
       const { space_id, ...body } = params;
       return apiConfig.httpClient.post<PaginatedResponse<FiscalReceiptDetail>>(
-        tenantPath(space_id, `${collection}/query`),
+        spacePath(space_id, `${collection}/query`),
         body,
         options,
       );
@@ -72,7 +72,7 @@ export const createFiscalReceiptApi = (apiConfig: ApiConfig) => {
 
     issue(params: IssueFiscalReceiptsParams, options?: RequestOptions): Promise<FiscalReceiptDetail[]> {
       return apiConfig.httpClient.post<FiscalReceiptDetail[]>(
-        `${tenantRecordPath(params.space_id, "orders", params.order_id)}/${collection}/issue`,
+        `${spaceRecordPath(params.space_id, "orders", params.order_id)}/${collection}/issue`,
         { fiscal_device_id: params.fiscal_device_id, cashier_name: params.cashier_name },
         options,
       );

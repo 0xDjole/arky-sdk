@@ -3,7 +3,7 @@ import test from "node:test";
 import { createArky, initialize } from "../dist/index.js";
 import { apiUrl, fixedIdFactories, idFactories, ids, storefrontIdentity, recordFetch } from "./helpers/arky-fixtures.mjs";
 
-const clientBase = `/v1/tenants/${storefrontIdentity.spaceId}`;
+const clientBase = `/v1/spaces/${storefrontIdentity.spaceId}`;
 const channelScope = { space_id: storefrontIdentity.spaceId, sales_channel_id: storefrontIdentity.salesChannelId, market_id: ids.market };
 
 function clientApi() {
@@ -32,7 +32,7 @@ test("a product variant read keeps the buyer context, encoded ids, and Storefron
   assert.equal(calls[0].query.company_location_id, ids.companyLocation);
   assert.equal(calls[0].query.include_price, "true");
   assert.equal("space_id" in calls[0].query, false);
-  assert.equal(calls[0].headers.get("x-arky-tenant-id"), null);
+  assert.equal(calls[0].headers.get("x-arky-space-id"), null);
   assert.equal(calls[0].headers.get("x-arky-sales-channel-id"), null);
 });
 
@@ -46,7 +46,7 @@ test("every client browse read sends the named tier, and only priced reads name 
   });
   const client = clientApi();
   const scope = { ...channelScope, tier: "default", company_id: "company" };
-  await client.commerce.catalog.find({ space_id: ids.tenant, index: "storefront", company_id: "company", types: ["product"], limit: 10 });
+  await client.commerce.catalog.find({ space_id: ids.space, index: "storefront", company_id: "company", types: ["product"], limit: 10 });
   await client.commerce.catalog.getProduct({ id: "product", ...scope });
   await client.commerce.catalog.getProductVariant({ product_id: "product", id: "variant", ...scope });
   await client.commerce.catalog.getBookingService({ id: "service", ...scope });

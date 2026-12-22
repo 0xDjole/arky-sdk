@@ -12,7 +12,7 @@ import type { ClientSession } from "../services/clientSessions";
 import { isValidKey } from "../utils/keyValidation";
 import { createOrderToken, isOrderToken } from "../utils/orderToken";
 import { defaultCreateId, requireId } from "../utils/ids";
-import { requireTenantId } from "../utils/tenantTarget";
+import { requireSpaceId } from "../utils/spaceTarget";
 import {
   createArky,
   type ArkyClient,
@@ -198,9 +198,9 @@ import type {
 } from "../types/support";
 import type { TrackActionParams } from "../types/action";
 import type { SendPageViewParams } from "../types/pageView";
-import type { TenantRecordByKeyParams, TenantRecordParams } from "../types/market";
+import type { SpaceRecordByKeyParams, SpaceRecordParams } from "../types/market";
 import type { FindSpaceChildrenParams, GetSpaceChildByKeyParams } from "../types/client";
-import type { SpaceChildrenFindParams } from "../types/tenant";
+import type { SpaceChildrenFindParams } from "../types/space";
 import type { OwnChannelParams } from "../types/user";
 import { cartScopeKey } from "../services/cartSelection";
 import { createBookingCalendar, type BookingCalendar } from "./bookingCalendar";
@@ -252,7 +252,7 @@ async function withCursorReset<TParams extends { cursor?: string | null }, TItem
 }
 
 function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
-  const spaceId = requireTenantId(target?.spaceId);
+  const spaceId = requireSpaceId(target?.spaceId);
   const salesChannelId = requireId(target?.salesChannelId, "sales channel");
   const client = createArky({
     ...config,
@@ -581,7 +581,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
     const { store, invalidate } = createCartStore(
       {
         client: client as unknown as ArkyClient,
-        tenantId: spaceId,
+        spaceId: spaceId,
         salesChannelId,
         marketId: currentMarketId,
         locale,
@@ -603,7 +603,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
     const { flow, invalidate } = createCheckoutFlow(
       {
         client: client as unknown as CheckoutFlowContext["client"],
-        tenantId: spaceId,
+        spaceId: spaceId,
         loadSetup,
         beginCartOperation: marketContext(marketKey).beginCartOperation,
         appId,
@@ -621,7 +621,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
     const { calendar, invalidate, relabel } = createBookingCalendar(
       {
         client: client as unknown as ArkyClient,
-        tenantId: spaceId,
+        spaceId: spaceId,
         salesChannelId,
         marketId: currentMarketId,
         ensureMarketId,
@@ -722,17 +722,17 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
         location: {
           find: (params: Omit<LocationFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<Location>> =>
             withCursorReset(params, (next) => client.space.location.find({ space_id: spaceId, ...next }, options)),
-          get: (params: WithoutSpace<TenantRecordParams>, options?: RequestOptions) =>
+          get: (params: WithoutSpace<SpaceRecordParams>, options?: RequestOptions) =>
             client.space.location.get({ space_id: spaceId, ...params }, options),
-          getByKey: (params: WithoutSpace<TenantRecordByKeyParams>, options?: RequestOptions) =>
+          getByKey: (params: WithoutSpace<SpaceRecordByKeyParams>, options?: RequestOptions) =>
             client.space.location.getByKey({ space_id: spaceId, ...params }, options),
         },
         market: {
           find: (params: Omit<MarketFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<Market>> =>
             withCursorReset(params, (next) => client.space.market.find({ space_id: spaceId, ...next }, options)),
-          get: (params: WithoutSpace<TenantRecordParams>, options?: RequestOptions): Promise<Market | PublicMarket> =>
+          get: (params: WithoutSpace<SpaceRecordParams>, options?: RequestOptions): Promise<Market | PublicMarket> =>
             client.space.market.get({ space_id: spaceId, ...params }, options),
-          getByKey: (params: WithoutSpace<TenantRecordByKeyParams>, options?: RequestOptions): Promise<Market | PublicMarket> =>
+          getByKey: (params: WithoutSpace<SpaceRecordByKeyParams>, options?: RequestOptions): Promise<Market | PublicMarket> =>
             client.space.market.getByKey({ space_id: spaceId, ...params }, options),
           getCurrent: () => {
             const key = market_key.get();

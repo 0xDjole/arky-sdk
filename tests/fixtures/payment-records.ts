@@ -18,8 +18,8 @@ import type {
   RecordedRefundStatus,
   RecordedMethod,
   RecordedPaymentStatus,
-  RefundRequest,
-  RefundApplication,
+  PaymentRefundRequest,
+  PaymentRefundApplication,
   StripeCheckoutStatus,
   StripeCardPaymentStatus,
   StripeDispute,
@@ -61,10 +61,10 @@ const refund: MonriRefund = {
     cashier: { type: "none" },
     reason: "buyer_request",
     application: {
-      type: "commercial_reduction",
+      type: "commercial_credit",
       allocations: [
         {
-          reduction_line_item_id: "allocation",
+          order_credit_line_id: "allocation",
           amount: 4000,
         },
       ],
@@ -221,7 +221,7 @@ export type PaymentRecordContracts = [
     >
   >,
   Assert<
-    Equal<RefundApplication["type"], "commercial_reduction" | "excess_collection">
+    Equal<PaymentRefundApplication["type"], "commercial_credit" | "excess_collection">
   >,
   Assert<Equal<StripeDashboardRefundSource["type"], "unallocated" | "allocated">>,
   Assert<Equal<StripeDashboardRefundStatus["type"], "unknown" | "pending" | "succeeded" | "returned" | "failed" | "cancelled" | "confirmed_made" | "confirmed_not_made">>,
@@ -279,8 +279,8 @@ export type PaymentRecordContracts = [
     >
   >,
   Assert<Missing<RecordedRefundReturned, "method">>,
-  Assert<Equal<RefundRequest["notify_buyer"], boolean>>,
-  Assert<Equal<RefundRequest["cashier"], { type: "none" } | { type: "named"; name: string; tax_id?: string | null }>>,
+  Assert<Equal<PaymentRefundRequest["notify_buyer"], boolean>>,
+  Assert<Equal<PaymentRefundRequest["cashier"], { type: "none" } | { type: "named"; name: string; tax_id?: string | null }>>,
   Assert<
     Equal<
       StripeCardPaymentStatus["type"],

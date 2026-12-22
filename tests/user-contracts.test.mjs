@@ -15,12 +15,12 @@ import {
 } from "./helpers/arky-fixtures.mjs";
 
 const baseUrl = "https://user-contracts.test";
-const tenantId = ids.tenant;
+const spaceId = ids.space;
 const identityId = ids.user;
-const base = `/v1/tenants/${tenantId}/identities/${identityId}`;
+const base = `/v1/spaces/${spaceId}/identities/${identityId}`;
 const mePath = "/v1/identities/me";
 const mediaId = "2d7c4e91-5b38-4a06-8f2e-9c1b3d5a7e60";
-const contactsPath = `/v1/tenants/${tenantId}/identities/me/contacts`;
+const contactsPath = `/v1/spaces/${spaceId}/identities/me/contacts`;
 const signedInSession = serverSession(identityId, ids.session, { type: "email", email: signedInEmail });
 
 function admin() {
@@ -33,11 +33,11 @@ function clientFor(sessionStorage) {
 
 test("Admin can filter by verification independently of a contact search and page with the returned cursor", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
-  await admin().identities.find({ space_id: tenantId, index: "identities", query: "ana@example.test", type: "anonymous", has_contact: true, limit: 10, cursor: "next" });
-  await admin().identities.find({ space_id: tenantId, index: "identities", query: "+38761222333", type: "verified" });
+  await admin().identities.find({ space_id: spaceId, index: "identities", query: "ana@example.test", type: "anonymous", has_contact: true, limit: 10, cursor: "next" });
+  await admin().identities.find({ space_id: spaceId, index: "identities", query: "+38761222333", type: "verified" });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/tenants/${tenantId}/identities/query`, { index: "identities", query: "ana@example.test", type: "anonymous", has_contact: true, limit: 10, cursor: "next" }],
-    ["POST", `/v1/tenants/${tenantId}/identities/query`, { index: "identities", query: "+38761222333", type: "verified" }],
+    ["POST", `/v1/spaces/${spaceId}/identities/query`, { index: "identities", query: "ana@example.test", type: "anonymous", has_contact: true, limit: 10, cursor: "next" }],
+    ["POST", `/v1/spaces/${spaceId}/identities/query`, { index: "identities", query: "+38761222333", type: "verified" }],
   ]);
 });
 
@@ -46,22 +46,22 @@ test("Admin identity commands create under the app's id, update and merge by ver
   const identities = admin().identities;
   const addresses = [{ id: ids.picked, type: "saved", address: { name: "Ana", company: null, street1: "Main 1", street2: null, city: "Sarajevo", state: null, postal_code: "71000", country: "BA", phone: null, email: null } }];
   const channels = [{ type: "phone", number: "+38761222333", language: "bs" }, { type: "email", email: "ana@example.test", language: "en" }];
-  await identities.create({ space_id: tenantId, id: identityId, channels });
-  await identities.update({ space_id: tenantId, id: identityId, expected_updated_at: 2, addresses });
-  await identities.addChannel({ space_id: tenantId, identity_id: identityId, expected_updated_at: 3, channel: { type: "phone", number: "+38761222333", language: "bs" } });
-  await identities.removeChannel({ space_id: tenantId, identity_id: identityId, expected_updated_at: 5, channel: { type: "phone", number: "+38761222333" } });
-  await identities.erase({ space_id: tenantId, id: identityId, expected_updated_at: 6 });
-  await identities.merge({ space_id: tenantId, id: identityId, source_identity_id: ids.otherUser, expected_updated_at: 7 });
+  await identities.create({ space_id: spaceId, id: identityId, channels });
+  await identities.update({ space_id: spaceId, id: identityId, expected_updated_at: 2, addresses });
+  await identities.addChannel({ space_id: spaceId, identity_id: identityId, expected_updated_at: 3, channel: { type: "phone", number: "+38761222333", language: "bs" } });
+  await identities.removeChannel({ space_id: spaceId, identity_id: identityId, expected_updated_at: 5, channel: { type: "phone", number: "+38761222333" } });
+  await identities.erase({ space_id: spaceId, id: identityId, expected_updated_at: 6 });
+  await identities.merge({ space_id: spaceId, id: identityId, source_identity_id: ids.otherUser, expected_updated_at: 7 });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/tenants/${tenantId}/identities`, { id: identityId, channels }],
+    ["POST", `/v1/spaces/${spaceId}/identities`, { id: identityId, channels }],
     ["PATCH", base, { expected_updated_at: 2, addresses }],
     ["POST", `${base}/channels`, { expected_updated_at: 3, contact: { type: "phone", number: "+38761222333", language: "bs" } }],
     ["POST", `${base}/channels/remove`, { expected_updated_at: 5, address: { type: "phone", number: "+38761222333" } }],
     ["POST", `${base}/erase`, { expected_updated_at: 6 }],
     ["POST", `${base}/merge`, { source_identity_id: ids.otherUser, expected_updated_at: 7 }],
   ]);
-  await assert.rejects(async () => identities.create({ space_id: tenantId, id: "ana", channels }), TypeError);
-  await assert.rejects(async () => identities.merge({ space_id: tenantId, id: identityId, source_identity_id: "other", expected_updated_at: 7 }), TypeError);
+  await assert.rejects(async () => identities.create({ space_id: spaceId, id: "ana", channels }), TypeError);
+  await assert.rejects(async () => identities.merge({ space_id: spaceId, id: identityId, source_identity_id: "other", expected_updated_at: 7 }), TypeError);
   assert.equal(calls.length, 6);
   for (const removed of ["updateChannel", "addGuardian", "inviteContact", "addContact", "findInvites"]) assert.equal(removed in identities, false, removed);
 });
@@ -186,8 +186,8 @@ test("a visitor cannot change channels, and a signed-in user unsubscribes and re
   const calls = recordFetch(context, () => signedInUser(identityId));
   await assert.rejects(clientFor(visitorStorage()).auth.channel.requestCode({ channel: { type: "email", email: "a@example.test", language: "bs" } }), (error) => error.code === "no_session");
   const client = clientFor(signedInStorage());
-  await client.me.unsubscribe({ space_id: tenantId, channel: { type: "email", email: signedInEmail } });
-  await client.me.resubscribe({ space_id: tenantId, channel: { type: "email", email: signedInEmail } });
+  await client.me.unsubscribe({ space_id: spaceId, channel: { type: "email", email: signedInEmail } });
+  await client.me.resubscribe({ space_id: spaceId, channel: { type: "email", email: signedInEmail } });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `${contactsPath}/unsubscribe`, { address: { type: "email", email: signedInEmail } }],
     ["POST", `${contactsPath}/resubscribe`, { address: { type: "email", email: signedInEmail } }],

@@ -8,8 +8,8 @@ export type * from "./content";
 export type * from "./lookup";
 export type * from "./layout";
 export { LAYOUT_FLOORS, LAYOUT_MODELS, LAYOUT_ROOM_STYLES, LAYOUT_WALL_FINISHES } from "./layout";
-export type * from "./tenant";
-export type * from "./tenantProvider";
+export type * from "./space";
+export type * from "./spaceProvider";
 export type * from "./phoneNumber";
 export type * from "./auditLog";
 export type * from "./simulator";
@@ -55,19 +55,19 @@ export {
 } from "./cart";
 export type * from "./order";
 export {
-  orderLineItemsOfType,
+  orderLinesOfType,
   orderProductItems,
   orderBookingItems,
   orderSubscriptionItems,
   orderRentalItems,
 } from "./order";
-export type * from "./orderReduction";
+export type * from "./orderCredit";
 export type * from "./invoice";
 export type * from "./payment";
 export type * from "./experiment";
 export type * from "./action";
 export type * from "./pageView";
-export type * from "./tenantCount";
+export type * from "./spaceCount";
 export { TYPED_ACTION_KEYS } from "./action";
 export type * from "./client";
 export type { MonriBuyerDetails, MonriCheckoutErrorCode } from "./monriCheckout";

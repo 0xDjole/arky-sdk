@@ -51,7 +51,7 @@ export type PaymentMethodContracts = [
   Assert<Equal<MonriCardPayment["payment_method"], CardPaymentBinding>>,
   Assert<Equal<CardPaymentBinding, { payment_method_id: string; accepted_at: EpochMilliseconds }>>,
   Assert<Missing<StripeCardPayment, "payment_method_id">>,
-  Assert<Equal<RefundReason, "buyer_request" | "duplicate" | "fraudulent" | "tenant_closure" | "other">>,
+  Assert<Equal<RefundReason, "buyer_request" | "duplicate" | "fraudulent" | "space_closure" | "other">>,
   Assert<Equal<PaymentMethodType["type"], "stripe" | "monri">>,
   Assert<Equal<Extract<StripeCardStatus, { type: "ready" }>["details"], CardDetails>>,
   Assert<Equal<Extract<MonriCardStatus, { type: "ready" }>["details"], CardDetails>>,

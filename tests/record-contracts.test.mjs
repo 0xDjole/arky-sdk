@@ -21,7 +21,7 @@ const collectionId = "65b1c04a-e82f-42d6-9173-54fd2e29a860";
 const recordId = "c247b1d6-90a4-42b8-8651-a39d4d5eabf0";
 const mediaId = "7c814c0e-f20d-4479-a5e8-681fbab490c5";
 const apiToken = `arky_api_${"a".repeat(42)}A`;
-const recordsPath = `/v1/tenants/${ids.tenant}/records`;
+const recordsPath = `/v1/spaces/${ids.space}/collection-records`;
 
 function admin() {
   return createArky({ apiUrl, apiToken });
@@ -30,7 +30,7 @@ function admin() {
 function chart(overrides = {}) {
   return {
     id: recordId,
-    space_id: ids.tenant,
+    space_id: ids.space,
     collection_id: collectionId,
     key: recordId,
     fields: [{ id: ids.line, key: "patient", type: { type: "identity", identity_id: ids.user } }],
@@ -49,10 +49,10 @@ test("a record that names a person is written and read through the one record fa
   const api = admin().content.record;
   const fields = chart().fields;
   const key = recordId;
-  await api.create({ space_id: ids.tenant, id: recordId, collection_id: collectionId, key, fields, schema: [], status: { type: "draft" } });
-  await api.get({ space_id: ids.tenant, id: recordId });
-  await api.update({ space_id: ids.tenant, id: recordId, expected_updated_at: 6, fields, status: { type: "active" } });
-  await api.delete({ space_id: ids.tenant, id: recordId, expected_updated_at: 7 });
+  await api.create({ space_id: ids.space, id: recordId, collection_id: collectionId, key, fields, schema: [], status: { type: "draft" } });
+  await api.get({ space_id: ids.space, id: recordId });
+  await api.update({ space_id: ids.space, id: recordId, expected_updated_at: 6, fields, status: { type: "active" } });
+  await api.delete({ space_id: ids.space, id: recordId, expected_updated_at: 7 });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", recordsPath, {}, { id: recordId, collection_id: collectionId, key, fields, schema: [], status: { type: "draft" } }],
     ["GET", `${recordsPath}/${recordId}`, {}, null],
@@ -81,11 +81,11 @@ test("a record import sends app-picked rows for one collection in one call and a
   };
   const calls = recordFetch(context, () => result);
   const api = admin().content.record;
-  assert.deepEqual(await api.import({ space_id: ids.tenant, collection_id: collectionId, rows }), result);
+  assert.deepEqual(await api.import({ space_id: ids.space, collection_id: collectionId, rows }), result);
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `${recordsPath}/import`, {}, { collection_id: collectionId, rows }],
   ]);
-  await assert.rejects(async () => api.import({ space_id: ids.tenant, collection_id: collectionId, rows: [{ ...rows[1], id: "chart-2" }] }), TypeError);
+  await assert.rejects(async () => api.import({ space_id: ids.space, collection_id: collectionId, rows: [{ ...rows[1], id: "chart-2" }] }), TypeError);
   assert.equal(calls.length, 1);
 });
 
@@ -96,9 +96,9 @@ test("a record is finished on create or update, withdrawn and finished again wit
   const api = admin().content.record;
   const fields = chart().fields;
   const key = recordId;
-  assert.deepEqual((await api.create({ space_id: ids.tenant, id: recordId, collection_id: collectionId, key, fields, schema: [], status: { type: "final" } })).status, finished.status);
-  assert.deepEqual((await api.update({ space_id: ids.tenant, id: recordId, expected_updated_at: 10, status: { type: "withdrawn" } })).status, withdrawn.status);
-  assert.deepEqual((await api.update({ space_id: ids.tenant, id: recordId, expected_updated_at: 20, status: { type: "final" } })).status, finished.status);
+  assert.deepEqual((await api.create({ space_id: ids.space, id: recordId, collection_id: collectionId, key, fields, schema: [], status: { type: "final" } })).status, finished.status);
+  assert.deepEqual((await api.update({ space_id: ids.space, id: recordId, expected_updated_at: 10, status: { type: "withdrawn" } })).status, withdrawn.status);
+  assert.deepEqual((await api.update({ space_id: ids.space, id: recordId, expected_updated_at: 20, status: { type: "final" } })).status, finished.status);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", recordsPath, { id: recordId, collection_id: collectionId, key, fields, schema: [], status: { type: "final" } }],
     ["PUT", `${recordsPath}/${recordId}`, { expected_updated_at: 10, status: { type: "withdrawn" } }],
@@ -120,22 +120,22 @@ test("a pick names its record by id and carries the answers to that record's sch
       { id: "0d2f4b6a-8c1e-4a3b-9d5f-7e9a1c3b5d74", key: "origin", type: { type: "geo_location", value: { lat: 43.8563, lon: 18.4131 } } },
     ],
   }];
-  await api.commerce.product.update({ space_id: ids.tenant, id: productId, expected_updated_at: 1, records });
-  await api.identities.update({ space_id: ids.tenant, id: ids.user, expected_updated_at: 2, records });
+  await api.commerce.product.update({ space_id: ids.space, id: productId, expected_updated_at: 1, records });
+  await api.identities.update({ space_id: ids.space, id: ids.user, expected_updated_at: 2, records });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["PUT", `/v1/tenants/${ids.tenant}/products/${productId}`, { expected_updated_at: 1, records }],
-    ["PATCH", `/v1/tenants/${ids.tenant}/identities/${ids.user}`, { expected_updated_at: 2, records }],
+    ["PUT", `/v1/spaces/${ids.space}/products/${productId}`, { expected_updated_at: 1, records }],
+    ["PATCH", `/v1/spaces/${ids.space}/identities/${ids.user}`, { expected_updated_at: 2, records }],
   ]);
 });
 
 test("a collection's records are a page of that collection: all of them, one status, or one person's", async (context) => {
   const calls = recordFetch(context, (_call, count) => ({ items: [chart()], cursor: count === 1 ? "person:+/=" : null }));
   const collection = admin().content.collection;
-  const page = await collection.findRecords({ space_id: ids.tenant, id: collectionId, identity_id: ids.user, limit: 2 });
-  await collection.findRecords({ space_id: ids.tenant, id: collectionId, identity_id: ids.user, limit: 2, cursor: page.cursor });
-  await collection.findRecords({ space_id: ids.tenant, id: collectionId, status: "draft" });
-  await collection.findRecords({ space_id: ids.tenant, id: collectionId });
-  const path = `/v1/tenants/${ids.tenant}/collections/${collectionId}/records`;
+  const page = await collection.findRecords({ space_id: ids.space, id: collectionId, identity_id: ids.user, limit: 2 });
+  await collection.findRecords({ space_id: ids.space, id: collectionId, identity_id: ids.user, limit: 2, cursor: page.cursor });
+  await collection.findRecords({ space_id: ids.space, id: collectionId, status: "draft" });
+  await collection.findRecords({ space_id: ids.space, id: collectionId });
+  const path = `/v1/spaces/${ids.space}/collections/${collectionId}/records`;
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", path, { identity_id: ids.user, limit: "2" }],
     ["GET", path, { identity_id: ids.user, limit: "2", cursor: "person:+/=" }],
@@ -148,36 +148,36 @@ test("staff print a record through its own call with no body, and read one file 
   const link = { url: "https://private.example.test/object?signature=limited", expires_at: 1_900_000_300_000 };
   const calls = recordFetch(context, (call) => call.path.endsWith("/print") ? chart() : link);
   const api = admin().content.record;
-  assert.deepEqual(await api.print({ space_id: ids.tenant, id: recordId }), chart());
-  assert.deepEqual(await api.fileLink({ space_id: ids.tenant, id: recordId, media_id: mediaId, variant: "original" }), link);
-  await api.fileLink({ space_id: ids.tenant, id: recordId, media_id: mediaId, variant: "thumbnail" });
+  assert.deepEqual(await api.print({ space_id: ids.space, id: recordId }), chart());
+  assert.deepEqual(await api.fileLink({ space_id: ids.space, id: recordId, media_id: mediaId, variant: "original" }), link);
+  await api.fileLink({ space_id: ids.space, id: recordId, media_id: mediaId, variant: "thumbnail" });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `${recordsPath}/${recordId}/print`, {}, null],
     ["GET", `${recordsPath}/${recordId}/files/${mediaId}`, { variant: "original" }, null],
     ["GET", `${recordsPath}/${recordId}/files/${mediaId}`, { variant: "thumbnail" }, null],
   ]);
   for (const media_id of [undefined, "scan", mediaId.toUpperCase()]) {
-    await assert.rejects(async () => api.fileLink({ space_id: ids.tenant, id: recordId, media_id, variant: "original" }), TypeError);
+    await assert.rejects(async () => api.fileLink({ space_id: ids.space, id: recordId, media_id, variant: "original" }), TypeError);
   }
   assert.equal(calls.length, 3);
 });
 
 test("a signed-in person creates and reads a file of a record the site opens to them, with their own session", async (context) => {
   const link = { url: "https://private.example.test/user?signature=limited", expires_at: 1_900_000_300_000 };
-  const record = { id: recordId, space_id: ids.tenant, collection_id: collectionId, key: recordId, fields: chart().fields, schema: [], created_at: 1, updated_at: 1 };
+  const record = { id: recordId, space_id: ids.space, collection_id: collectionId, key: recordId, fields: chart().fields, schema: [], created_at: 1, updated_at: 1 };
   const calls = recordFetch(context, (call) => call.path.includes("/files/") ? link : record);
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: signedInStorage() });
   assert.deepEqual(await store.content.record.create({ id: recordId, collection_id: collectionId, key: recordId, fields: chart().fields, language: "en" }), record);
   assert.deepEqual(await store.content.record.get({ id: recordId }), record);
   assert.deepEqual(await store.content.record.fileLink({ id: recordId, media_id: mediaId, variant: "small" }), link);
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
-    ["POST", `/v1/tenants/${ids.tenant}/records`, {}],
-    ["GET", `/v1/tenants/${ids.tenant}/records/${recordId}`, {}],
-    ["GET", `/v1/tenants/${ids.tenant}/records/${recordId}/files/${mediaId}`, { variant: "small" }],
+    ["POST", `/v1/spaces/${ids.space}/collection-records`, {}],
+    ["GET", `/v1/spaces/${ids.space}/collection-records/${recordId}`, {}],
+    ["GET", `/v1/spaces/${ids.space}/collection-records/${recordId}/files/${mediaId}`, { variant: "small" }],
   ]);
   for (const call of calls) {
     assert.equal(call.headers.get("authorization"), `Bearer ${accessToken}`);
-    assert.equal(call.headers.get("x-arky-tenant-id"), null);
+    assert.equal(call.headers.get("x-arky-space-id"), null);
     assert.equal(call.headers.get("x-arky-sales-channel-id"), null);
   }
 });
@@ -185,17 +185,17 @@ test("a signed-in person creates and reads a file of a record the site opens to 
 test("a record the site does not open answers the Server's 404, and nothing else is tried", async (context) => {
   const calls = recordFetch(context, () => errorResponse(404, "RECORD.NOT_FOUND", "Record not found"));
   const client = createArky({ ...fixedIdFactories, apiUrl, sessionStorage: new SessionStorage() });
-  await assert.rejects(client.content.record.get({ space_id: ids.tenant, id: recordId }), { code: "RECORD.NOT_FOUND", statusCode: 404 });
-  await assert.rejects(client.content.record.fileLink({ space_id: ids.tenant, id: recordId, media_id: mediaId, variant: "original" }), { code: "RECORD.NOT_FOUND", statusCode: 404 });
+  await assert.rejects(client.content.record.get({ space_id: ids.space, id: recordId }), { code: "RECORD.NOT_FOUND", statusCode: 404 });
+  await assert.rejects(client.content.record.fileLink({ space_id: ids.space, id: recordId, media_id: mediaId, variant: "original" }), { code: "RECORD.NOT_FOUND", statusCode: 404 });
   assert.deepEqual(calls.map((call) => call.path), [
-    `/v1/tenants/${ids.tenant}/records/${recordId}`,
-    `/v1/tenants/${ids.tenant}/records/${recordId}/files/${mediaId}`,
+    `/v1/spaces/${ids.space}/collection-records/${recordId}`,
+    `/v1/spaces/${ids.space}/collection-records/${recordId}/files/${mediaId}`,
   ]);
   assert.ok(calls.every((call) => !call.headers.has("authorization")));
   assert.equal(client.hasSession, false);
 });
 
-test("the tenant's audit log is read via space.auditLog.find by record, collection or member", async (context) => {
+test("the space's audit log is read via space.auditLog.find by record, collection or member", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: "next" }));
   const client = admin();
   for (const params of [
@@ -203,8 +203,8 @@ test("the tenant's audit log is read via space.auditLog.find by record, collecti
     { subject_type: "collection", subject_id: collectionId, limit: 100, cursor: "kept" },
     { identity_id: ids.member, limit: 100, cursor: "kept" },
   ]) {
-    assert.deepEqual(await client.space.auditLog.find({ space_id: ids.tenant, index: "audit_logs", ...params }), { items: [], cursor: "next" });
-    assert.equal(calls.at(-1).path, `/v1/tenants/${ids.tenant}/audit-logs/query`);
+    assert.deepEqual(await client.space.auditLog.find({ space_id: ids.space, index: "audit_logs", ...params }), { items: [], cursor: "next" });
+    assert.equal(calls.at(-1).path, `/v1/spaces/${ids.space}/audit-logs/query`);
     assert.deepEqual(calls.at(-1).body, { index: "audit_logs", ...params });
   }
 });
@@ -212,20 +212,20 @@ test("the tenant's audit log is read via space.auditLog.find by record, collecti
 test("client media.create opens a visitor session before PUT, falling back to start_conversation if create_record is disallowed", async (context) => {
   const uploadedMedia = {
     id: mediaId,
-    space_id: ids.tenant,
+    space_id: ids.space,
     file_name: "upload.pdf",
     type: { type: "private", identity_id: ids.user, content: { type: "pdf", original: { size_bytes: 4, sha256: "a".repeat(64) } } },
     status: { type: "active" },
     created_at: 1,
     updated_at: 1,
   };
-  const anonymousPath = `/v1/tenants/${ids.tenant}/auth/anonymous`;
-  const mediaPath = `/v1/tenants/${ids.tenant}/media/${mediaId}`;
+  const anonymousPath = `/v1/spaces/${ids.space}/auth/anonymous`;
+  const mediaPath = `/v1/spaces/${ids.space}/media/${mediaId}`;
 
   const directCalls = recordFetch(context, (call) => call.path === anonymousPath ? visitorSession(ids.user, ids.session) : uploadedMedia);
   const directClient = createArky({ ...fixedIdFactories, apiUrl, sessionStorage: new SessionStorage() });
   const file = new File(["data"], "upload.pdf", { type: "application/pdf" });
-  assert.deepEqual(await directClient.media.create({ space_id: ids.tenant, id: mediaId, type: "private", file }), uploadedMedia);
+  assert.deepEqual(await directClient.media.create({ space_id: ids.space, id: mediaId, type: "private", file }), uploadedMedia);
   assert.deepEqual(directCalls.map((call) => [call.method, call.path, call.body instanceof FormData ? "FormData" : call.body]), [
     ["POST", anonymousPath, { action: { type: "create_record" } }],
     ["PUT", mediaPath, "FormData"],
@@ -242,7 +242,7 @@ test("client media.create opens a visitor session before PUT, falling back to st
     return uploadedMedia;
   });
   const chatClient = createArky({ ...fixedIdFactories, apiUrl, sessionStorage: new SessionStorage() });
-  assert.deepEqual(await chatClient.media.create({ space_id: ids.tenant, id: mediaId, type: "private", file }), uploadedMedia);
+  assert.deepEqual(await chatClient.media.create({ space_id: ids.space, id: mediaId, type: "private", file }), uploadedMedia);
   assert.deepEqual(chatCalls.map((call) => [call.method, call.path, call.body instanceof FormData ? "FormData" : call.body]), [
     ["POST", anonymousPath, { action: { type: "create_record" } }],
     ["POST", anonymousPath, { action: { type: "start_conversation" } }],
@@ -252,7 +252,7 @@ test("client media.create opens a visitor session before PUT, falling back to st
 
   const signedInCalls = recordFetch(context, () => uploadedMedia);
   const signedInClient = createArky({ ...fixedIdFactories, apiUrl, sessionStorage: signedInStorage() });
-  assert.deepEqual(await signedInClient.media.create({ space_id: ids.tenant, id: mediaId, type: "private", file }), uploadedMedia);
+  assert.deepEqual(await signedInClient.media.create({ space_id: ids.space, id: mediaId, type: "private", file }), uploadedMedia);
   assert.deepEqual(signedInCalls.map((call) => [call.method, call.path]), [["PUT", mediaPath]]);
   assert.equal(signedInCalls[0].headers.get("authorization"), `Bearer ${accessToken}`);
 });

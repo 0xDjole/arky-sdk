@@ -5,14 +5,14 @@ import type { ClientContext, CreateArkyConfig } from "../index";
 import type { ArkyErrorInfo } from "../types/apiError";
 import type {
   ClientCart,
-  CartBookingLineAddOnInput,
-  CartBookingLineItemInput,
+  CartBookingLineSupplementInput,
+  CartBookingLineInput,
   CartBuyer,
   CartDeliveryDestination,
-  CartDeliveryGroup,
+  CartDelivery,
   CartSubscriptionDeliveries,
-  CartSubscriptionLineItemInput,
-  CartProductLineItemInput,
+  CartSubscriptionLineInput,
+  CartProductLineInput,
   ClientCartQuote,
   CheckoutPaymentChoice,
   SubscriptionDeliveryChoices,
@@ -49,23 +49,23 @@ export interface ArkyCartCreateParams {
   place_of_sale?: PlaceOfSale;
 }
 
-export type ArkyAddProductParams = Omit<CartProductLineItemInput, "id"> & { id?: string };
+export type ArkyAddProductParams = Omit<CartProductLineInput, "id"> & { id?: string };
 
-export type ArkyAddBookingParams = Omit<CartBookingLineItemInput, "id"> & { id?: string };
+export type ArkyAddBookingParams = Omit<CartBookingLineInput, "id"> & { id?: string };
 
-export type ArkyAddSubscriptionParams = Omit<CartSubscriptionLineItemInput, "id"> & { id?: string };
+export type ArkyAddSubscriptionParams = Omit<CartSubscriptionLineInput, "id"> & { id?: string };
 
 export interface ArkyRemoveItemParams {
-  line_item_id: string;
+  line_id: string;
 }
 
 export interface ArkySetProductQuantityParams {
-  line_item_id: string;
+  line_id: string;
   quantity: number;
 }
 
-export interface ArkySetDeliveryGroupsParams {
-  delivery_groups: CartDeliveryGroup[];
+export interface ArkySetDeliveriesParams {
+  deliveries: CartDelivery[];
 }
 
 export interface ArkyShipToParams {
@@ -196,7 +196,7 @@ export interface ArkyCheckoutShipToParams {
 }
 
 export interface ArkySelectShippingParams {
-  delivery_group_id: string;
+  delivery_id: string;
   shipping_rate_id: string;
 }
 
@@ -309,5 +309,5 @@ export interface ArkyAddSlotToCartParams {
   capacity_units?: number;
   record_id?: string | null;
   session?: BookingLineSession;
-  add_ons?: CartBookingLineAddOnInput[];
+  supplements?: CartBookingLineSupplementInput[];
 }

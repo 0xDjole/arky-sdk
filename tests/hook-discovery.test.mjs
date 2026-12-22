@@ -3,7 +3,7 @@ import test from "node:test";
 import { createArky, WEBHOOK_UNIT_EVENT_TYPES } from "../dist/index.js";
 import { recordFetch } from "./helpers/arky-fixtures.mjs";
 
-const TENANT_ID = "e7b39c05-4a18-4d62-9f3e-8c1a5b2d7f90";
+const SPACE_ID = "e7b39c05-4a18-4d62-9f3e-8c1a5b2d7f90";
 const hookId = "1c7e3a95-6b28-4d40-8f13-9a2e5c0d7b64";
 const testId = "5d9b1f37-2a84-4c60-b3e7-8f1a6c4d0e29";
 
@@ -17,14 +17,14 @@ test("webhook rules are queried via notification.messageRule.find and keep the e
   assert.equal("buildHook" in client.space, false);
   assert.equal("webhook" in client.space, false);
   const api = client.notification.messageRule;
-  const params = { space_id: TENANT_ID, index: "message_rules", type: "webhook", limit: 1 };
+  const params = { space_id: SPACE_ID, index: "message_rules", type: "webhook", limit: 1 };
   const page = await api.find(params);
   assert.deepEqual(page, { items: [], cursor: "opaque:+/=" });
   assert.deepEqual(await api.find({ ...params, cursor: page.cursor }), page);
   assert.equal(calls.length, 2);
   for (const [index, call] of calls.entries()) {
     assert.equal(call.method, "POST");
-    assert.equal(call.path, `/v1/tenants/${TENANT_ID}/message-rules/query`);
+    assert.equal(call.path, `/v1/spaces/${SPACE_ID}/message-rules/query`);
     assert.deepEqual(call.body, { index: "message_rules", type: "webhook", limit: 1, ...(index === 1 ? { cursor: "opaque:+/=" } : {}) });
   }
 });
@@ -38,20 +38,20 @@ test("webhook rules keep scoped event types, carry the app-picked id and the ver
     { type: "subscription.renewed" },
   ];
   const type = { type: "webhook", events, url: "https://receiver.test", headers: {}, secret: "secret" };
-  const created = await api.create({ space_id: TENANT_ID, id: hookId, key: "receiver", type, status: "active" });
+  const created = await api.create({ space_id: SPACE_ID, id: hookId, key: "receiver", type, status: "active" });
   assert.deepEqual(created.type.events, events);
-  await api.update({ space_id: TENANT_ID, id: hookId, expected_updated_at: 2, key: "receiver", type, status: "paused" });
-  await api.delete({ space_id: TENANT_ID, id: hookId, expected_updated_at: 3 });
-  await api.test({ space_id: TENANT_ID, message_rule_id: hookId, id: testId, language: "en", wording: "main" });
-  const base = `/v1/tenants/${TENANT_ID}/message-rules`;
+  await api.update({ space_id: SPACE_ID, id: hookId, expected_updated_at: 2, key: "receiver", type, status: "paused" });
+  await api.delete({ space_id: SPACE_ID, id: hookId, expected_updated_at: 3 });
+  await api.test({ space_id: SPACE_ID, message_rule_id: hookId, id: testId, language: "en", wording: "main" });
+  const base = `/v1/spaces/${SPACE_ID}/message-rules`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", base, {}, { id: hookId, key: "receiver", type, status: "active" }],
     ["PUT", `${base}/${hookId}`, {}, { expected_updated_at: 2, key: "receiver", type, status: "paused" }],
     ["DELETE", `${base}/${hookId}`, { expected_updated_at: "3" }, null],
     ["POST", `${base}/${hookId}/test`, {}, { id: testId, language: "en", wording: "main" }],
   ]);
-  await assert.rejects(async () => api.create({ space_id: TENANT_ID, id: "hook", key: "receiver", type, status: "active" }), TypeError);
-  await assert.rejects(async () => api.test({ space_id: TENANT_ID, message_rule_id: hookId, id: "test", language: "en", wording: "main" }), {
+  await assert.rejects(async () => api.create({ space_id: SPACE_ID, id: "hook", key: "receiver", type, status: "active" }), TypeError);
+  await assert.rejects(async () => api.test({ space_id: SPACE_ID, message_rule_id: hookId, id: "test", language: "en", wording: "main" }), {
     name: "TypeError",
     message: "The test message id must be a canonical UUID v4 picked by the app",
   });
@@ -81,7 +81,7 @@ test("the webhook event list carries the ten subscription events and access_offe
   for (const added of ["refund.created", "refund.failed", "fulfillment.dispatched", "order_booking_item.attended", "product_variant.created", "inventory_level.updated", "promotion.created", "company_location.created"]) {
     assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(added), added);
   }
-  for (const retired of ["order.refunded", "fulfillment.sent", "order_booking_item.completed", "package.created", "package_item_price.deleted", "package_member.renewed", "tenant.created", "member.updated", "category.created", "category.updated", "category.deleted"]) {
+  for (const retired of ["order.refunded", "fulfillment.sent", "order_booking_item.completed", "package.created", "package_item_price.deleted", "package_member.renewed", "space.created", "member.updated", "category.created", "category.updated", "category.deleted"]) {
     assert.equal(WEBHOOK_UNIT_EVENT_TYPES.includes(retired), false, retired);
   }
 });
@@ -101,7 +101,7 @@ test("the webhook event list carries the conversation, access_offering, access, 
     assert.deepEqual(WEBHOOK_UNIT_EVENT_TYPES.slice(start, start + events.length), events, anchor);
   };
   after("product_variant.deleted", added.slice(6, 9));
-  after("tenant.updated", [...added.slice(3, 6), "access.created", "access.updated", "access.deleted"]);
+  after("space.updated", [...added.slice(3, 6), "access.created", "access.updated", "access.deleted"]);
   after("booking_service.deleted", added.slice(9, 12));
   assert.equal(WEBHOOK_UNIT_EVENT_TYPES.filter((event) => event === "access_offering.created").length, 1);
   for (const filtered of ["form_submission.created", "form_submission.stage_changed", "form_submission.deleted", "collection.created", "entry.updated"]) {

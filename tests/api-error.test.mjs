@@ -104,14 +104,14 @@ test("a changed checkout presentation is an ArkyApiError that carries the new qu
   recordFetch(context, () =>
     jsonResponse({ message: "Review", error: "COMMERCE.PRESENTATION_CHANGED", status_code: 409, validation_errors: [], quote }, 409),
   );
-  const error = await client().commerce.cart.checkout({ space_id: ids.tenant, language: "en", ...checkoutRequest() }).catch((caught) => caught);
+  const error = await client().commerce.cart.checkout({ space_id: ids.space, language: "en", ...checkoutRequest() }).catch((caught) => caught);
   assert.ok(error instanceof CartPresentationChangedError);
   assert.ok(error instanceof ArkyApiError);
   assert.equal(error.name, "CartPresentationChangedError");
   assert.equal(error.code, "COMMERCE.PRESENTATION_CHANGED");
   assert.equal(error.statusCode, 409);
   assert.deepEqual(error.quote, quote);
-  assert.equal(error.url, `${apiUrl}/v1/tenants/${ids.tenant}/carts/accept?language=en`);
+  assert.equal(error.url, `${apiUrl}/v1/spaces/${ids.space}/carts/accept?language=en`);
   assert.equal(isDefiniteRefusal(error), true);
   assert.equal(new ArkyApiError({ message: "x", code: "GENERAL.CONFLICT", statusCode: 409 }) instanceof CartPresentationChangedError, false);
 });

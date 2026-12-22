@@ -2,48 +2,48 @@ import type { TaxLine } from "./order";
 import type { EpochMilliseconds } from "./time";
 import type { Currency, SortDirection, UnitSpan } from "./common";
 
-export type OrderReductionSource =
+export type OrderCreditSource =
   | { type: "cancellation" }
   | { type: "return"; return_id: string }
   | { type: "merchant"; reason: string }
-  | { type: "booking_add_on_removed"; line_item_id: string }
-  | { type: "arky" };
+  | { type: "booking_supplement_removed"; line_id: string }
+  | { type: "platform" };
 
-export type ReductionTarget =
-  | { type: "product"; line_item_id: string; span: UnitSpan }
-  | { type: "booking"; line_item_id: string }
-  | { type: "rental"; line_item_id: string }
-  | { type: "subscription"; line_item_id: string }
-  | { type: "delivery"; delivery_group_id: string };
+export type CreditTarget =
+  | { type: "product"; line_id: string; span: UnitSpan }
+  | { type: "booking"; line_id: string }
+  | { type: "rental"; line_id: string }
+  | { type: "subscription"; line_id: string }
+  | { type: "delivery"; delivery_id: string };
 
-export type OrderReductionAmount =
+export type OrderCreditAmount =
   | { type: "remaining" }
   | { type: "part"; subtotal_reduction: number };
 
-export interface OrderReductionLeft {
-  target: ReductionTarget;
+export interface OrderCreditLeft {
+  target: CreditTarget;
   subtotal: number;
   total: number;
 }
 
 export interface OrderRefundAllocationMaximum {
-  order_reduction_id: string;
-  reduction_line_item_id: string;
-  target: ReductionTarget;
+  order_credit_id: string;
+  order_credit_line_id: string;
+  target: CreditTarget;
   maximum: number;
 }
 
 export type OrderMoneyLeft =
   | {
       type: "shown";
-      reduction_left: OrderReductionLeft[];
+      credit_left: OrderCreditLeft[];
       refund_allocation_maximums: OrderRefundAllocationMaximum[];
     }
   | { type: "not_shown" };
 
-export interface OrderReductionRequestTarget {
-  target: ReductionTarget;
-  amount: OrderReductionAmount;
+export interface OrderCreditRequestTarget {
+  target: CreditTarget;
+  amount: OrderCreditAmount;
 }
 
 export interface DiscountReversal {
@@ -57,60 +57,60 @@ export interface TaxReversal {
   amount: number;
 }
 
-export interface ReductionMoney {
+export interface CreditMoney {
   subtotal_reduction: number;
   discount_reversals: DiscountReversal[];
   tax_reversals: TaxReversal[];
 }
 
-export interface OrderReductionLine {
+export interface OrderCreditLine {
   id: string;
-  target: ReductionTarget;
-  money: ReductionMoney;
+  target: CreditTarget;
+  money: CreditMoney;
 }
 
-export type OrderReductionStatus =
+export type OrderCreditStatus =
   | { type: "active" }
   | { type: "voided"; voided_at: EpochMilliseconds; reason: string };
 
-export interface OrderReduction {
+export interface OrderCredit {
   id: string;
   space_id: string;
   order_id: string;
-  source: OrderReductionSource;
-  allocations?: OrderReductionLine[];
-  status: OrderReductionStatus;
+  source: OrderCreditSource;
+  allocations?: OrderCreditLine[];
+  status: OrderCreditStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
   currency: Currency;
   total: number;
 }
 
-export interface CreateOrderReductionParams {
+export interface CreateOrderCreditParams {
   space_id: string;
   order_id: string;
   id: string;
-  targets: OrderReductionRequestTarget[];
+  targets: OrderCreditRequestTarget[];
   reason: string;
   fiscal_device_id: string | null;
   cashier_name?: string | null;
 }
 
-export interface GetOrderReductionParams {
+export interface GetOrderCreditParams {
   space_id: string;
   order_id: string;
-  reduction_id: string;
+  order_credit_id: string;
 }
 
-export interface VoidOrderReductionParams {
+export interface VoidOrderCreditParams {
   reason: string;
   space_id: string;
   order_id: string;
-  reduction_id: string;
+  order_credit_id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface FindOrderReductionsParams {
+export interface FindOrderCreditsParams {
   space_id: string;
   order_id?: string;
   updated_at_from?: EpochMilliseconds;

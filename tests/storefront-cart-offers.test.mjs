@@ -5,7 +5,7 @@ import { accessToken, apiUrl, errorResponse, fixedIdFactories, ids, storefrontId
 
 const companyId = "818c5383-222b-4151-b4e0-59d173b0b74c";
 const locationId = "ec210872-363d-4823-ae6c-f7cde628d7e1";
-const clientBase = `/v1/tenants/${storefrontIdentity.spaceId}`;
+const clientBase = `/v1/spaces/${storefrontIdentity.spaceId}`;
 
 function signedIn(options = {}) {
   const storage = signedInStorage();
@@ -30,7 +30,7 @@ test("offer query sends company location or company id with its continuation, an
       Authorization: "Bearer forged-user",
       "X-Arky-Cart-Token": "private-recovery-token",
     },
-    params: { space_id: "forged-tenant", identity_id: "forged-user", market_id: "forged-market", cart_token: "private-query-token" },
+    params: { space_id: "forged-space", identity_id: "forged-user", market_id: "forged-market", cart_token: "private-query-token" },
     onSuccess: () => { successCalls += 1; },
   };
   const params = { company_location_id: locationId };
@@ -52,7 +52,7 @@ test("offer query sends company location or company id with its continuation, an
     assert.equal(call.method, "GET");
     assert.equal(call.path, `${clientBase}/carts/offers`);
     assert.equal(call.signal, controller.signal);
-    assert.equal(call.headers.get("x-arky-tenant-id"), null);
+    assert.equal(call.headers.get("x-arky-space-id"), null);
     assert.equal(call.headers.get("x-arky-sales-channel-id"), null);
     assert.equal(call.headers.get("x-arky-market"), null);
     assert.equal(call.headers.get("x-arky-locale"), null);
@@ -111,17 +111,17 @@ test("a store lists its own company offers in its active language and channel", 
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "bs", market: "market-a", sessionStorage: signedInStorage() });
   const cart = store.arky.commerce.cart;
-  await cart.findOffers({ space_id: ids.tenant, company_id: ids.company, limit: 10, cursor: null });
+  await cart.findOffers({ space_id: ids.space, company_id: ids.company, limit: 10, cursor: null });
   assert.deepEqual(calls.at(-1).query, { company_id: ids.company, limit: "10", sales_channel_id: ids.channel, language: "bs" });
-  await assert.rejects(cart.findOffers({ space_id: ids.otherTenant, company_id: ids.company }), { code: "context_changed" });
+  await assert.rejects(cart.findOffers({ space_id: ids.otherSpace, company_id: ids.company }), { code: "context_changed" });
   assert.equal(calls.length, 1);
 });
 
 test("staff cart discovery still requires an index and uses its own query", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
   const { client } = signedIn();
-  await assert.rejects(async () => client.commerce.cart.find({ space_id: ids.tenant, index: "" }), TypeError);
-  await client.commerce.cart.find({ space_id: ids.tenant, index: "carts", has_offer: true });
+  await assert.rejects(async () => client.commerce.cart.find({ space_id: ids.space, index: "" }), TypeError);
+  await client.commerce.cart.find({ space_id: ids.space, index: "carts", has_offer: true });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", clientBase + "/carts/query", { index: "carts", has_offer: true }],
   ]);

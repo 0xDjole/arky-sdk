@@ -75,14 +75,14 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
 
     const canCarryOrderToken =
       !path.endsWith("/query") &&
-      /^\/v1\/tenants\/[^/]+\/(orders|returns|invoices|fiscal-receipts)(\/|$)|^\/v1\/tenants\/[^/]+\/carts\/(links\/|accept$)/.test(
+      /^\/v1\/spaces\/[^/]+\/(orders|returns|invoices|fiscal-receipts)(\/|$)|^\/v1\/spaces\/[^/]+\/carts\/(links\/|accept$)/.test(
         path,
       );
     const normalizedOptions =
       canCarryOrderToken && options?.order_token !== undefined
         ? (orderTokenOptions(options as unknown as Parameters<typeof orderTokenOptions>[0]) as TransportOptions<T>)
         : options;
-    const canCarryCartToken = !path.endsWith("/query") && /^\/v1\/tenants\/[^/]+\/carts(\/|$)/.test(path);
+    const canCarryCartToken = !path.endsWith("/query") && /^\/v1\/spaces\/[^/]+\/carts(\/|$)/.test(path);
     const multipart = typeof FormData !== "undefined" && body instanceof FormData;
     const headers: Record<string, string> = {
       Accept: answer === "html" ? "text/html" : answer === "stream" ? "text/event-stream" : "application/json",

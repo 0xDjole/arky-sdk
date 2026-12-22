@@ -56,7 +56,7 @@ function slotTimes(from, to, timeZone) {
 function bookingService() {
   return {
     id: serviceId,
-    space_id: ids.tenant,
+    space_id: ids.space,
     key: "apartment",
     slugs: { en: "apartment" },
     fields: [],
@@ -76,13 +76,13 @@ function bookingService() {
 function offeringChoice(bookingOfferingId = offeringId, priceId = ids.price, bookingServiceId = serviceId) {
   return {
     id: bookingOfferingId,
-    space_id: ids.tenant,
+    space_id: ids.space,
     booking_service_id: bookingServiceId,
     resources: { type: "ids", booking_resource_ids: [resourceId] },
     times: [],
     locations: { type: "all" },
     hours: { type: "all" },
-    add_ons: [],
+    supplements: [],
     status: { type: "active" },
     created_at: 1,
     updated_at: 1,
@@ -132,7 +132,7 @@ function bookingLine(bookingOfferingId, to) {
     location_id: locationId,
     resource: { type: "any" },
     requested_interval: { from: to - 60 * 60 * 1_000, to },
-    add_ons: [],
+    supplements: [],
     capacity_units: 1,
     record_id: null,
     price: { price_id: ids.price },
@@ -142,12 +142,12 @@ function bookingLine(bookingOfferingId, to) {
 function calendarServer(context, { pages = [[stayEntry()]], choices = [offeringChoice()], lines = [] } = {}) {
   let cart = null;
   return recordFetch(context, (call) => {
-    if (call.path === `/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/catalog-items/booking-services/${serviceId}`) return bookingService();
-    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/catalog-items/booking-offerings") {
+    if (call.path === `/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/catalog-items/booking-services/${serviceId}`) return bookingService();
+    if (call.path === "/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/catalog-items/booking-offerings") {
       const wanted = new Set(JSON.parse(call.query.ids));
       return { items: choices.filter((choice) => wanted.has(choice.id)), cursor: null };
     }
-    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/catalog-items/booking-services/availability") {
+    if (call.path === "/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/catalog-items/booking-services/availability") {
       const from = Number(call.query.from);
       const to = Number(call.query.to);
       const index = call.query.cursor ? Number(call.query.cursor.split("-").at(-1)) : 0;
@@ -159,12 +159,12 @@ function calendarServer(context, { pages = [[stayEntry()]], choices = [offeringC
       };
     }
     if (call.path === "/v1/auth/logout") return true;
-    if (call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") {
-      cart = cartRecord({ id: call.body.id, line_items: lines });
+    if (call.path === "/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts") {
+      cart = cartRecord({ id: call.body.id, lines: lines });
       return { type: "created", cart, recovery_token: "token" };
     }
     if (call.path.endsWith("/booking-items")) {
-      cart = { ...cart, updated_at: cart.updated_at + 1, line_items: [...cart.line_items, { type: "booking", ...call.body.booking }] };
+      cart = { ...cart, updated_at: cart.updated_at + 1, lines: [...cart.lines, { type: "booking", ...call.body.booking }] };
       return cart;
     }
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
@@ -176,7 +176,7 @@ function calendarStore(createId = idSequence(factoryId(1), factoryId(2))) {
 }
 
 function availabilityReads(calls) {
-  return calls.filter((call) => call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/catalog-items/booking-services/availability");
+  return calls.filter((call) => call.path === "/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/catalog-items/booking-services/availability");
 }
 
 function monthRange(monthIndex) {
@@ -219,14 +219,14 @@ test("addToCart creates the cart of the calendar's buyer and tier and takes the 
   assert.equal(store.commerce.cart(scope).cart.get().id, factoryId(1));
   assert.equal(store.commerce.cart(scope).booking_items.get().length, 1);
   assert.equal(store.commerce.checkoutFlow(scope).cart.booking_items.get().length, 1);
-  const create = calls.find((call) => call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts");
+  const create = calls.find((call) => call.path === "/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts");
   assert.deepEqual(create.query, { sales_channel_id: ids.channel, market_id: ids.market, language: "en" });
   assert.deepEqual(create.body, { id: factoryId(1), buyer: user, market_id: ids.market });
   const add = calls.find((call) => call.path.endsWith("/booking-items"));
   assert.equal(add.body.booking.id, factoryId(2));
   assert.equal(add.body.booking.location_id, locationId);
   assert.deepEqual(add.body.booking.resource, { type: "any" });
-  assert.deepEqual(add.body.booking.add_ons, []);
+  assert.deepEqual(add.body.booking.supplements, []);
   assert.deepEqual(add.body.booking.requested_interval, { from: slot.from, to: slot.to });
   assert.deepEqual(add.body.booking.price, { price_id: ids.price });
   assert.equal(calendar.state.get().selected_slot, null);
@@ -240,7 +240,7 @@ test("a slot of another booking service is refused before anything is sent", asy
   const other = { ...slot, booking_service_id: ids.product };
   assert.throws(() => calendar.selectSlot({ slot: other }), TypeError);
   await assert.rejects(calendar.addToCart({ slot: other }), TypeError);
-  assert.equal(calls.some((call) => call.path === "/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts"), false);
+  assert.equal(calls.some((call) => call.path === "/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts"), false);
   calendar.selectFirstAvailableDate();
   assert.equal(calendar.state.get().selected_date, day(10));
 });
@@ -292,7 +292,7 @@ test("every offering is read, up to 20 a page, following the cursor while a page
     fields: [{ id: `${laterResourceId.slice(0, 8)}-name`, key: "name", type: { type: "text", value: `Room ${laterResourceId.slice(0, 4)}` } }],
     timezone: "UTC",
   });
-  assert.equal(calls.some((call) => call.path.startsWith("/v1/tenants/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/booking-resources")), false, "the rows carry each resource's key and fields, so no resource is read");
+  assert.equal(calls.some((call) => call.path.startsWith("/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/booking-resources")), false, "the rows carry each resource's key and fields, so no resource is read");
   assert.deepEqual(state.days.filter((cell) => cell.available).map((cell) => cell.iso), [day(12), day(14)]);
   calendar.selectDate({ date: day(14) });
   assert.deepEqual(calendar.state.get().slots.map((slot) => slot.booking_offering_id), [laterOfferingId]);

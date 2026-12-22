@@ -35,7 +35,7 @@ import {
 
 export interface BookingCalendarContext {
   client: ArkyClient;
-  tenantId: string;
+  spaceId: string;
   salesChannelId: string;
   marketId(): string | undefined;
   ensureMarketId(): Promise<string | undefined>;
@@ -121,13 +121,13 @@ function slotAvailability(
 }
 
 export function createBookingCalendar(context: BookingCalendarContext, cart: CartStore) {
-  const { client, tenantId, salesChannelId, locale } = context;
+  const { client, spaceId, salesChannelId, locale } = context;
   const scope = cart.scope;
   const catalogContext = (): CatalogContext => {
     const marketId = context.marketId();
     const language = locale.get() || undefined;
     return {
-      space_id: tenantId,
+      space_id: spaceId,
       sales_channel_id: salesChannelId,
       ...(marketId !== undefined ? { market_id: marketId } : {}),
       ...(scope.tier !== undefined ? { tier: scope.tier } : {}),
@@ -369,7 +369,7 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
     month_label,
 
     async select(params: ArkySelectBookingServiceParams): Promise<ArkyBookingCalendarState> {
-      const locationId = requireId(params.location_id, "tenant location");
+      const locationId = requireId(params.location_id, "space location");
       const selection = ++selectionRevision;
       availabilityRevision += 1;
       patch({
@@ -484,7 +484,7 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
           ? { type: "resource", booking_resource_id: slot.booking_resource_id }
           : { type: "any" },
         requested_interval: { from: slot.from, to: slot.to },
-        add_ons: params.add_ons ?? [],
+        supplements: params.supplements ?? [],
         capacity_units: params.capacity_units ?? 1,
         record_id: params.record_id ?? null,
         price: slot.price_ref,

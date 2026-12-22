@@ -4,7 +4,7 @@ import { createArky, initialize } from "../dist/index.js";
 import { fixedIdFactories, ids, recordFetch, storefrontIdentity } from "./helpers/arky-fixtures.mjs";
 
 const baseUrl = "https://api.price-catalog.test";
-const tenantId = "8ccad9a6-502e-440b-8373-b0fbaf36154c";
+const spaceId = "8ccad9a6-502e-440b-8373-b0fbaf36154c";
 const salesChannelId = "4d2e8f10-6b37-4a95-9c12-7e3a5b0d8f14";
 const marketId = "9c1d5e83-4a27-4f60-b8e2-6d3a0f7c1b94";
 const targetMarketId = "0f4e8b26-7a13-4c95-b2e8-6f1a3d9c5e71";
@@ -16,7 +16,7 @@ const offeringId = "4d5e6f7a-8b9c-4d0e-1f2a-3b4c5d6e7f80";
 test("admin commerce price CRUD, batch, and copy hit exact routes", async (context) => {
   const price = {
     id: priceId,
-    space_id: tenantId,
+    space_id: spaceId,
     tier: "retail",
     market_id: marketId,
     target: { type: "product_variant", product_id: productId, variant_id: variantId },
@@ -40,14 +40,14 @@ test("admin commerce price CRUD, batch, and copy hit exact routes", async (conte
   const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 
   await admin.commerce.price.find({
-    space_id: tenantId,
+    space_id: spaceId,
     tier: "retail",
     market_id: marketId,
     parent: { type: "product", product_id: productId },
   });
-  await admin.commerce.price.get({ space_id: tenantId, id: priceId });
+  await admin.commerce.price.get({ space_id: spaceId, id: priceId });
   await admin.commerce.price.create({
-    space_id: tenantId,
+    space_id: spaceId,
     id: priceId,
     tier: "retail",
     market_id: marketId,
@@ -60,7 +60,7 @@ test("admin commerce price CRUD, batch, and copy hit exact routes", async (conte
     position: 0,
   });
   await admin.commerce.price.update({
-    space_id: tenantId,
+    space_id: spaceId,
     id: priceId,
     expected_updated_at: 2,
     amount: 2700,
@@ -71,35 +71,35 @@ test("admin commerce price CRUD, batch, and copy hit exact routes", async (conte
     position: 0,
   });
   await admin.commerce.price.batch({
-    space_id: tenantId,
+    space_id: spaceId,
     operations: [{ type: "delete", id: priceId }],
   });
   await admin.commerce.price.copy({
-    space_id: tenantId,
+    space_id: spaceId,
     source_market_id: marketId,
     source_tier: "retail",
     target_market_id: targetMarketId,
     target_tier: "wholesale",
   });
-  await admin.commerce.price.delete({ space_id: tenantId, id: priceId });
+  await admin.commerce.price.delete({ space_id: spaceId, id: priceId });
 
-  assert.equal(calls[0].url.pathname, `/v1/tenants/${tenantId}/prices`);
+  assert.equal(calls[0].url.pathname, `/v1/spaces/${spaceId}/prices`);
   assert.deepEqual(Object.fromEntries(calls[0].url.searchParams), {
     tier: "retail",
     market_id: marketId,
     parent: JSON.stringify({ type: "product", product_id: productId }),
   });
-  assert.equal(calls[1].url.pathname, `/v1/tenants/${tenantId}/prices/${priceId}`);
+  assert.equal(calls[1].url.pathname, `/v1/spaces/${spaceId}/prices/${priceId}`);
   assert.equal(calls[2].method, "POST");
-  assert.equal(calls[2].url.pathname, `/v1/tenants/${tenantId}/prices`);
+  assert.equal(calls[2].url.pathname, `/v1/spaces/${spaceId}/prices`);
   assert.deepEqual(calls[2].body.changes, []);
   assert.equal(calls[3].method, "PUT");
   assert.equal("tier" in calls[3].body, false);
   assert.equal("market_id" in calls[3].body, false);
   assert.equal("target" in calls[3].body, false);
   assert.deepEqual(calls[3].body.changes, []);
-  assert.equal(calls[4].url.pathname, `/v1/tenants/${tenantId}/prices/batch`);
-  assert.equal(calls[5].url.pathname, `/v1/tenants/${tenantId}/prices/copy`);
+  assert.equal(calls[4].url.pathname, `/v1/spaces/${spaceId}/prices/batch`);
+  assert.equal(calls[5].url.pathname, `/v1/spaces/${spaceId}/prices/copy`);
   assert.equal(calls[5].body.source_tier, "retail");
   assert.equal(calls[5].body.target_tier, "wholesale");
   assert.equal(calls[6].method, "DELETE");
@@ -108,14 +108,14 @@ test("admin commerce price CRUD, batch, and copy hit exact routes", async (conte
 
 test("client commerce catalog endpoints forward query scope cleanly without headers", async (context) => {
   const access = {
-    space_id: tenantId,
+    space_id: spaceId,
     market_id: marketId,
     sales_channel_id: salesChannelId,
     tiers: [{ tier: "retail", level: { type: "buy", mode: { type: "instant" } }, targets: { type: "all" } }],
   };
   const item = {
     id: productId,
-    space_id: tenantId,
+    space_id: spaceId,
     market_id: marketId,
     tier: "retail",
     type: "product",
@@ -136,25 +136,25 @@ test("client commerce catalog endpoints forward query scope cleanly without head
   }];
   const client = createArky({ apiUrl: baseUrl, ...fixedIdFactories });
   await client.commerce.catalog.getAccess({
-    space_id: tenantId,
+    space_id: spaceId,
     sales_channel_id: salesChannelId,
     market_id: marketId,
   });
   await client.commerce.catalog.find({
-    space_id: tenantId,
+    space_id: spaceId,
     index: "storefront",
     include_price: true,
     types: ["product"],
     records,
   });
 
-  assert.equal(calls[0].url.pathname, `/v1/tenants/${tenantId}/catalog-access`);
+  assert.equal(calls[0].url.pathname, `/v1/spaces/${spaceId}/catalog-access`);
   assert.deepEqual(Object.fromEntries(calls[0].url.searchParams), {
     sales_channel_id: salesChannelId,
     market_id: marketId,
   });
   assert.equal(calls[1].method, "POST");
-  assert.equal(calls[1].url.pathname, `/v1/tenants/${tenantId}/catalog-items/query`);
+  assert.equal(calls[1].url.pathname, `/v1/spaces/${spaceId}/catalog-items/query`);
   assert.deepEqual(calls[1].body, {
     index: "storefront",
     include_price: true,
@@ -166,13 +166,13 @@ test("client commerce catalog endpoints forward query scope cleanly without head
   assert.equal("getItemByParent" in client.commerce.catalog, false);
   assert.equal("findPrices" in client.commerce.catalog, false);
   for (const call of calls) {
-    assert.equal(call.headers.has("x-arky-tenant-id"), false);
+    assert.equal(call.headers.has("x-arky-space-id"), false);
     assert.equal(call.headers.has("x-arky-sales-channel-id"), false);
     assert.equal(call.headers.has("x-arky-market"), false);
   }
 });
 
-test("client and store catalog.find forward params straight to POST /v1/tenants/{space_id}/catalog-items/query with zero scope injection", async (context) => {
+test("client and store catalog.find forward params straight to POST /v1/spaces/{space_id}/catalog-items/query with zero scope injection", async (context) => {
   const recordId = "66cdf635-85b5-44a3-ae67-e3f5678e7f15";
   const bookingServiceId = "77cdf635-85b5-44a3-ae67-e3f5678e7f16";
   const bookingResourceId = "88cdf635-85b5-44a3-ae67-e3f5678e7f17";
@@ -180,7 +180,7 @@ test("client and store catalog.find forward params straight to POST /v1/tenants/
   const item = {
     level: { type: "buy", mode: { type: "instant" } },
     id: productId,
-    space_id: tenantId,
+    space_id: spaceId,
     market_id: marketId,
     tier: "retail",
     type: "product",
@@ -196,7 +196,7 @@ test("client and store catalog.find forward params straight to POST /v1/tenants/
     },
   };
   const calls = recordFetch(context, (call) => {
-    if (call.method === "GET" && call.path === `/v1/tenants/${ids.tenant}/setup`) {
+    if (call.method === "GET" && call.path === `/v1/spaces/${ids.space}/setup`) {
       return { key: "shop", payment_options: [], sign_in: [] };
     }
     return { items: [item], cursor: "next:/+==" };
@@ -226,12 +226,12 @@ test("client and store catalog.find forward params straight to POST /v1/tenants/
     cursor: null,
   };
   const clientPage = await client.commerce.catalog.find(
-    { space_id: tenantId, index: "catalog-main", ...fullBody },
+    { space_id: spaceId, index: "catalog-main", ...fullBody },
     { headers: { "X-Trace-Id": "catalog-query" } },
   );
   assert.equal(clientPage.items[0].price_summary.matching_min_amount, 1400);
   assert.equal(calls[0].method, "POST");
-  assert.equal(calls[0].path, `/v1/tenants/${tenantId}/catalog-items/query`);
+  assert.equal(calls[0].path, `/v1/spaces/${spaceId}/catalog-items/query`);
   assert.equal(calls[0].headers.get("X-Trace-Id"), "catalog-query");
   assert.deepEqual(calls[0].body, { index: "catalog-main", ...fullBody });
 
@@ -240,7 +240,7 @@ test("client and store catalog.find forward params straight to POST /v1/tenants/
     query: "blue silk",
     cursor: clientPage.cursor,
   };
-  await client.commerce.catalog.find({ space_id: tenantId, index: "catalog-main", ...rankedParams });
+  await client.commerce.catalog.find({ space_id: spaceId, index: "catalog-main", ...rankedParams });
   assert.deepEqual(calls[1].body, { index: "catalog-main", ...rankedParams });
 
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl: baseUrl, market: "ita", locale: "it" });
@@ -249,7 +249,7 @@ test("client and store catalog.find forward params straight to POST /v1/tenants/
     { headers: { "X-Store-Trace": "before-setup" } },
   );
   assert.equal(calls[2].method, "POST");
-  assert.equal(calls[2].path, `/v1/tenants/${ids.tenant}/catalog-items/query`);
+  assert.equal(calls[2].path, `/v1/spaces/${ids.space}/catalog-items/query`);
   assert.equal(calls[2].headers.get("X-Store-Trace"), "before-setup");
   assert.deepEqual(calls[2].body, {
     index: "catalog-main",
@@ -286,8 +286,8 @@ test("arky catalog.find and store catalog.find reject malformed payloads and inv
     [],
     new Date(),
     { space_id: "not-uuid", index: "catalog" },
-    { space_id: tenantId, index: "" },
-    { space_id: tenantId, index: " catalog " },
+    { space_id: spaceId, index: "" },
+    { space_id: spaceId, index: " catalog " },
   ]) {
     await assert.rejects(async () => client.commerce.catalog.find(invalid), TypeError);
   }
@@ -298,7 +298,7 @@ test("arky catalog.find and store catalog.find reject malformed payloads and inv
     { cursor: " next " },
   ];
   for (const params of invalidParams) {
-    await assert.rejects(async () => client.commerce.catalog.find({ space_id: tenantId, index: "catalog", ...params }), TypeError);
+    await assert.rejects(async () => client.commerce.catalog.find({ space_id: spaceId, index: "catalog", ...params }), TypeError);
   }
 
   for (const invalid of [

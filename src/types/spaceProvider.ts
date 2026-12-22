@@ -16,7 +16,7 @@ export interface SetResendStandardAddressesParams {
 
 export type StripeSecretKeyType = "standard" | "restricted";
 
-export interface TenantStripeLogin {
+export interface SpaceStripeLogin {
   account_id: string;
   livemode: boolean;
   publishable_key: string;
@@ -33,7 +33,7 @@ export type ElevenLabsSetup =
   | { type: "ready"; agent_id: string; at: EpochMilliseconds }
   | { type: "failed"; error: ProviderEffectError; at: EpochMilliseconds };
 
-export type ArkyElevenLabsSetup =
+export type SimulatedElevenLabsSetup =
   | { type: "waiting" }
   | { type: "ready"; agent_id: string; at: EpochMilliseconds }
   | { type: "failed"; error: ProviderEffectError; at: EpochMilliseconds };
@@ -55,40 +55,40 @@ export type PushConnection =
 export type ProviderType =
   | { type: "resend"; webhook_id: string; standard_addresses: StandardAddresses }
   | { type: "resend_address"; provider_id: string; email: string; delegated: boolean }
-  | ({ type: "stripe" } & TenantStripeLogin)
+  | ({ type: "stripe" } & SpaceStripeLogin)
   | { type: "monri"; environment: MonriEnvironment }
-  | { type: "arky_resend" }
-  | ({ type: "arky_stripe" } & TenantStripeLogin)
-  | { type: "arky_monri"; environment: MonriEnvironment }
+  | { type: "simulated_resend" }
+  | ({ type: "simulated_stripe" } & SpaceStripeLogin)
+  | { type: "simulated_monri"; environment: MonriEnvironment }
   | { type: "twilio"; account_sid: string }
-  | { type: "arky_twilio"; account_sid: string }
+  | { type: "simulated_twilio"; account_sid: string }
   | { type: "phone_number"; provider_id: string; number: string; setup: PhoneNumberSetup }
   | { type: "sms_number"; provider_id: string; number: string }
   | { type: "sms_name"; provider_id: string; name: string }
   | { type: "eleven_labs"; region: ElevenLabsRegion; setup: ElevenLabsSetup }
-  | { type: "arky_eleven_labs"; setup: ArkyElevenLabsSetup }
+  | { type: "simulated_eleven_labs"; setup: SimulatedElevenLabsSetup }
   | { type: "croatia_cis"; certificate: CroatiaCertificate }
-  | { type: "arky_croatia_cis"; certificate: CroatiaCertificate }
+  | { type: "simulated_croatia_cis"; certificate: CroatiaCertificate }
   | { type: "ofs_cloud" }
-  | { type: "arky_ofs_cloud" }
+  | { type: "simulated_ofs_cloud" }
   | { type: "anthropic" }
-  | { type: "arky_anthropic" }
+  | { type: "simulated_anthropic" }
   | { type: "deepseek" }
-  | { type: "arky_deepseek" }
+  | { type: "simulated_deepseek" }
   | { type: "open_ai" }
-  | { type: "arky_open_ai" }
+  | { type: "simulated_open_ai" }
   | { type: "cerebras" }
-  | { type: "arky_cerebras" }
+  | { type: "simulated_cerebras" }
   | { type: "whats_app"; phone_number_id: string; callback_url: string; verify_token: string }
-  | { type: "arky_whats_app" }
+  | { type: "simulated_whats_app" }
   | { type: "viber"; sender: string }
-  | { type: "arky_viber" }
+  | { type: "simulated_viber" }
   | { type: "instagram"; account_id: string; callback_url: string; verify_token: string }
-  | { type: "arky_instagram" }
+  | { type: "simulated_instagram" }
   | { type: "push"; app_key: string; connection: PushConnection }
-  | { type: "arky_push"; app_key: string }
+  | { type: "simulated_push"; app_key: string }
   | { type: "turnstile"; site_key: string }
-  | { type: "arky_turnstile"; site_key: string };
+  | { type: "simulated_turnstile"; site_key: string };
 
 export interface Provider {
   id: string;
@@ -107,7 +107,7 @@ export interface ProviderLogin {
   status: ProviderStatus;
 }
 
-export type TenantParentLoginType =
+export type SpaceParentLoginType =
   | "resend"
   | "twilio"
   | "whats_app"
@@ -121,9 +121,9 @@ export type TenantParentLoginType =
   | "turnstile"
   | "push";
 
-export interface TenantParentLogin {
+export interface SpaceParentLogin {
   id: string;
-  type: TenantParentLoginType;
+  type: SpaceParentLoginType;
   status: ProviderStatus;
 }
 
@@ -133,7 +133,7 @@ export interface FindProviderLoginsParams {
   cursor?: string | null;
 }
 
-export interface FindTenantParentLoginsParams {
+export interface FindSpaceParentLoginsParams {
   space_id: string;
 }
 
@@ -210,7 +210,7 @@ export interface ConnectResendProviderParams {
   webhook_secret: string;
 }
 
-export interface ConnectArkyResendProviderParams {
+export interface ConnectSimulatedResendProviderParams {
   space_id: string;
   id: string;
   domains: string[];
@@ -231,7 +231,7 @@ export interface ConnectTwilioProviderParams {
   auth_token: string;
 }
 
-export interface ConnectArkyTwilioProviderParams {
+export interface ConnectSimulatedTwilioProviderParams {
   space_id: string;
   id: string;
 }
@@ -257,12 +257,12 @@ export interface ConnectElevenLabsProviderParams {
   region: ElevenLabsRegion;
 }
 
-export interface ConnectArkyElevenLabsProviderParams {
+export interface ConnectSimulatedElevenLabsProviderParams {
   space_id: string;
   id: string;
 }
 
-export interface SetUpTenantElevenLabsAgainParams {
+export interface SetUpSpaceElevenLabsAgainParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
@@ -290,12 +290,12 @@ export interface ConnectMonriProviderParams {
   authenticity_token: string;
 }
 
-export interface ConnectArkyStripeProviderParams {
+export interface ConnectSimulatedStripeProviderParams {
   space_id: string;
   id: string;
 }
 
-export interface ConnectArkyMonriProviderParams {
+export interface ConnectSimulatedMonriProviderParams {
   space_id: string;
   id: string;
 }
@@ -349,7 +349,7 @@ export interface ReplaceCroatiaCisCertificateParams {
   password: string;
 }
 
-export interface ConnectArkyCroatiaCisProviderParams {
+export interface ConnectSimulatedCroatiaCisProviderParams {
   space_id: string;
   id: string;
 }
@@ -360,7 +360,7 @@ export interface ConnectOfsCloudProviderParams {
   api_key: string;
 }
 
-export interface ConnectArkyOfsCloudProviderParams {
+export interface ConnectSimulatedOfsCloudProviderParams {
   space_id: string;
   id: string;
 }
@@ -371,7 +371,7 @@ export interface ConnectAnthropicProviderParams {
   api_key: string;
 }
 
-export interface ConnectArkyAnthropicProviderParams {
+export interface ConnectSimulatedAnthropicProviderParams {
   space_id: string;
   id: string;
 }
@@ -382,7 +382,7 @@ export interface ConnectDeepSeekProviderParams {
   api_key: string;
 }
 
-export interface ConnectArkyDeepSeekProviderParams {
+export interface ConnectSimulatedDeepSeekProviderParams {
   space_id: string;
   id: string;
 }
@@ -395,7 +395,7 @@ export interface ConnectWhatsAppProviderParams {
   webhook_secret: string;
 }
 
-export interface ConnectArkyWhatsAppProviderParams {
+export interface ConnectSimulatedWhatsAppProviderParams {
   space_id: string;
   id: string;
 }
@@ -408,7 +408,7 @@ export interface ConnectViberProviderParams {
   webhook_secret: string;
 }
 
-export interface ConnectArkyViberProviderParams {
+export interface ConnectSimulatedViberProviderParams {
   space_id: string;
   id: string;
 }
@@ -421,7 +421,7 @@ export interface ConnectInstagramProviderParams {
   webhook_secret: string;
 }
 
-export interface ConnectArkyInstagramProviderParams {
+export interface ConnectSimulatedInstagramProviderParams {
   space_id: string;
   id: string;
 }
@@ -441,7 +441,7 @@ export interface ConnectPushProviderParams {
   credentials: PushCredentials;
 }
 
-export interface ConnectArkyPushProviderParams {
+export interface ConnectSimulatedPushProviderParams {
   space_id: string;
   id: string;
   app_key: string;
@@ -461,7 +461,7 @@ export interface ConnectTurnstileProviderParams {
   secret_key: string;
 }
 
-export interface ConnectArkyTurnstileProviderParams {
+export interface ConnectSimulatedTurnstileProviderParams {
   space_id: string;
   id: string;
 }
@@ -509,7 +509,7 @@ export interface ConnectOpenAiProviderParams {
   api_key: string;
 }
 
-export interface ConnectArkyOpenAiProviderParams {
+export interface ConnectSimulatedOpenAiProviderParams {
   space_id: string;
   id: string;
 }
@@ -527,7 +527,7 @@ export interface ConnectCerebrasProviderParams {
   api_key: string;
 }
 
-export interface ConnectArkyCerebrasProviderParams {
+export interface ConnectSimulatedCerebrasProviderParams {
   space_id: string;
   id: string;
 }

@@ -1,13 +1,13 @@
 import type { MessageCollections, MessageKeys } from "./notification";
-import type { Order, OrderBookingLineItem, OrderProductLineItem, OrderRentalLineItem, OrderSubscriptionLineItem } from "./order";
+import type { Order, OrderBookingLine, OrderProductLine, OrderRentalLine, OrderSubscriptionLine } from "./order";
 
-export type WebhookOrderLineItem =
-  | ({ type: "product" } & Omit<OrderProductLineItem, "product_id">)
-  | ({ type: "booking" } & OrderBookingLineItem)
-  | ({ type: "subscription" } & Omit<OrderSubscriptionLineItem, "access" | "access_offering" | "access_plan">)
-  | ({ type: "rental" } & Omit<OrderRentalLineItem, "product_id">);
+export type WebhookOrderLine =
+  | ({ type: "product" } & Omit<OrderProductLine, "product_id">)
+  | ({ type: "booking" } & OrderBookingLine)
+  | ({ type: "subscription" } & Omit<OrderSubscriptionLine, "access" | "access_offering" | "access_plan">)
+  | ({ type: "rental" } & Omit<OrderRentalLine, "product_id">);
 
-export type WebhookOrder = Omit<Order, "status" | "totals" | "line_items" | "access"> & { line_items: WebhookOrderLineItem[] };
+export type WebhookOrder = Omit<Order, "status" | "totals" | "lines" | "access"> & { lines: WebhookOrderLine[] };
 
 export const WEBHOOK_UNIT_EVENT_TYPES = [
   "conversation.created",
@@ -89,7 +89,7 @@ export const WEBHOOK_UNIT_EVENT_TYPES = [
   "media.created",
   "media.updated",
   "media.deleted",
-  "tenant.updated",
+  "space.updated",
   "access_offering.created",
   "access_offering.updated",
   "access_offering.deleted",
@@ -148,12 +148,12 @@ export interface OrderPaymentFailed {
   amount: number;
 }
 
-export type TenantField = "key" | "domains" | "type" | "status";
+export type SpaceField = "key" | "domains" | "type" | "status";
 
-export interface TenantUpdated {
+export interface SpaceUpdated {
   id: string;
   key: string;
-  changed: TenantField[];
+  changed: SpaceField[];
 }
 
 export interface OrderRefundCreated {

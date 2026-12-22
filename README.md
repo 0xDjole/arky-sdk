@@ -24,8 +24,8 @@ Pin the exact version so the Server, Admin, and storefront apps move together.
 
 Every indexed search across spaces uses entity-owned flat `.find` methods on `createArky` and `initialize`:
 
-- **`arky.index.{create, find, get, delete, available}`**: manage named search indexes under `/v1/tenants/{space_id}/indexes` and discover ready indexes for a screen via `GET /v1/tenants/{space_id}/indexes/available?target=<IndexTarget>&collection_id=<Id?>`.
-- **Entity `.find({ space_id, index, ...filters })`**: query any entity index via `POST /v1/tenants/{space_id}/<entity>/query` with flat `{ index, ...filters }` (`arky.commerce.catalog.find`, `arky.commerce.order.find`, `arky.content.record.find`, etc.).
+- **`arky.index.{create, find, get, delete, available}`**: manage named search indexes under `/v1/spaces/{space_id}/indexes` and discover ready indexes for a screen via `GET /v1/spaces/{space_id}/indexes/available?target=<IndexTarget>&collection_id=<Id?>`.
+- **Entity `.find({ space_id, index, ...filters })`**: query any entity index via `POST /v1/spaces/{space_id}/<entity>/query` with flat `{ index, ...filters }` (`arky.commerce.catalog.find`, `arky.commerce.order.find`, `arky.content.record.find`, etc.).
 - **`arky.me.{findBookings, findRecords, findMemberships, findSpaces}`**: query caller-scoped indexes via `POST /v1/identities/me/{bookings,records,memberships,spaces}/query`.
 - **`store.<entity>.find({ index, ...filters })`**: storefront reads omit `space_id` and automatically retry once from `cursor: null` on a `409` stale-cursor conflict (`isIndexCursorConflict`).
 
@@ -133,8 +133,8 @@ const variant = await store.commerce.productVariant.get({
 });
 ```
 
-- Canonical per-entity storefront reads under `/v1/tenants/{space_id}/catalog-items/...`: `store.commerce.product.{get, getByKey, findByIds}`, `store.commerce.productVariant.{find, findByIds, getById, get}`, `store.commerce.bookingService.{find, findByIds, get, getByKey, getAvailability}`, `store.commerce.bookingOffering.{find, get, findByIds}`, `store.commerce.bookingResource.{find, get, findByIds}`.
-- Priced access offering ladders: `store.commerce.accessOffering.{find, get, getByKey}` (hitting `/v1/tenants/{space_id}/access-offerings/catalog`).
+- Canonical per-entity storefront reads under `/v1/spaces/{space_id}/catalog-items/...`: `store.commerce.product.{get, getByKey, findByIds}`, `store.commerce.productVariant.{find, findByIds, getById, get}`, `store.commerce.bookingService.{find, findByIds, get, getByKey, getAvailability}`, `store.commerce.bookingOffering.{find, get, findByIds}`, `store.commerce.bookingResource.{find, get, findByIds}`.
+- Priced access offering ladders: `store.commerce.accessOffering.{find, get, getByKey}` (hitting `/v1/spaces/{space_id}/access-offerings/catalog`).
 
 ## 3. Cart, Checkout & Bookings
 
@@ -151,8 +151,8 @@ const variant = await store.commerce.productVariant.get({
 ## 5. Auth, Challenges, `me` & Server/Operator Usage
 
 - **Auth & PINs**: `arky.auth.{openAnonymous, ensureSession, requestCode, verify, enterPin, refresh, getSession, enterSessionPin, changePin, push, channel, visitorToken, logout}` alongside `PIN_MIN_DIGITS` (`4`), `PIN_MAX_DIGITS` (`64`), and `isValidPin(pin)`.
-- **Bot challenges**: `mountChallenge(container, challenge, { apiUrl? })`, `isChallengeRefusal(error)`, `challengeSiteKey(challenge)`, `ChallengeUnavailableError`, and `sendWithChallenge` auto-switch production Cloudflare Turnstile vs the tenant simulator.
-- **Account (`arky.me`)**: `arky.me.{findBookings, findRecords, findMemberships, findSpaces, bookingResource, cartConfirmations, getMe, updateProfile, delete, getTenants, getFile, export, setAlertPhone, sessions, tokens, unsubscribe, resubscribe}`.
+- **Bot challenges**: `mountChallenge(container, challenge, { apiUrl? })`, `isChallengeRefusal(error)`, `challengeSiteKey(challenge)`, `ChallengeUnavailableError`, and `sendWithChallenge` auto-switch production Cloudflare Turnstile vs the space simulator.
+- **Account (`arky.me`)**: `arky.me.{findBookings, findRecords, findMemberships, findSpaces, bookingResource, cartConfirmations, getMe, updateProfile, delete, getSpaces, getFile, export, setAlertPhone, sessions, tokens, unsubscribe, resubscribe}`.
 - **API tokens**: `createArky({ apiUrl, apiToken })` runs without browser storage or session callbacks for CLI scripts, agents, and backend workers.
 
 ## 6. React (`arky-sdk/react`)

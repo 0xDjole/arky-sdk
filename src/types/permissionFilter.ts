@@ -19,7 +19,7 @@ export type PermissionParentDelegateGrantFilter =
   | { type: "on_identity"; filters: PermissionParentIdentityFilter[] };
 
 export type PermissionStandardAccessFilter =
-  | { type: "tenants"; space_ids: string[] }
+  | { type: "spaces"; space_ids: string[] }
   | { type: "access_definitions"; access_ids: string[] };
 
 export type PermissionParentIdentityFilter =

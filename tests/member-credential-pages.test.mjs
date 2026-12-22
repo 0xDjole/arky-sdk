@@ -7,8 +7,8 @@ const logoutBaseUrl = "https://logout.test";
 const logoutStorageKey = `arky_identity_session:v10:${encodeURIComponent(logoutBaseUrl)}:unbound:auto`;
 const loginSessionId = "5f3c9a21-7e46-4b08-9d2c-1a6e8b4f0c37";
 const laterSessionId = "8d1b6f47-2a93-4c05-b7e8-4f0a2c9d6e13";
-const loginTenantId = "2b7d4e90-6c15-4a38-8f2e-9d1c5b7a3e64";
-const loginNetworkTenantId = "4e8a1c37-9b25-4d60-a3f7-1c5e9b2d7f48";
+const loginSpaceId = "2b7d4e90-6c15-4a38-8f2e-9d1c5b7a3e64";
+const loginNetworkSpaceId = "4e8a1c37-9b25-4d60-a3f7-1c5e9b2d7f48";
 const loginIdentityId = "0f4c7a29-5e13-4d86-b2a7-6c9e1f3d5b80";
 
 function installWindow(context) {
@@ -103,11 +103,11 @@ test("own credential lists forward bounded pages and preserve tagged statuses wi
 
 test("an API token is made under the app's id with its scope, shown once, revoked and deleted by version", async (context) => {
   const tokenId = "3d8f1b62-7c49-4e05-a1d3-9b6e2f4c8a17";
-  const tenantId = "c7e2a915-4d38-4b60-8f1e-2a5d9c3b7e46";
+  const spaceId = "c7e2a915-4d38-4b60-8f1e-2a5d9c3b7e46";
   const value = `arky_api_${"V".repeat(42)}A`;
   const token = {
     id: tokenId, identity_id: loginIdentityId, name: "CI",
-    token_hint: value.slice(0, 16), space_id: loginNetworkTenantId, standard_tenants: { type: "ids", space_ids: [tenantId] },
+    token_hint: value.slice(0, 16), space_id: loginNetworkSpaceId, standard_spaces: { type: "ids", space_ids: [spaceId] },
     expiry: { type: "never" }, status: { type: "active" }, created_at: 1, updated_at: 1,
   };
   const revoked = { ...token, status: { type: "revoked", at: 2 }, updated_at: 2 };
@@ -121,7 +121,7 @@ test("an API token is made under the app's id with its scope, shown once, revoke
     return new Response(JSON.stringify(answer), { status: 200, headers: { "content-type": "application/json" } });
   });
   const api = createArky({ apiUrl: "https://credentials.test" }).me.token;
-  const request = { id: tokenId, space_id: loginNetworkTenantId, name: "CI", standard_tenants: token.standard_tenants, expiry: { type: "never" } };
+  const request = { id: tokenId, space_id: loginNetworkSpaceId, name: "CI", standard_spaces: token.standard_spaces, expiry: { type: "never" } };
   assert.deepEqual(await api.create(request), { type: "secret_created", token, value });
   assert.deepEqual(await api.create(request), { type: "existing", token });
   assert.deepEqual(await api.revoke({ id: tokenId, expected_updated_at: 1 }), revoked);
@@ -135,12 +135,12 @@ test("an API token is made under the app's id with its scope, shown once, revoke
   for (const invented of [undefined, "ci-token", tokenId.toUpperCase()]) {
     await assert.rejects(async () => api.create({ ...request, id: invented }), { name: "TypeError", message: /id must be a canonical UUID/ });
   }
-  for (const badTenant of [undefined, "network-one", loginNetworkTenantId.toUpperCase()]) {
-    await assert.rejects(async () => api.create({ ...request, space_id: badTenant }), { name: "TypeError", message: /Tenant target must be an explicit canonical UUID/ });
+  for (const badSpace of [undefined, "network-one", loginNetworkSpaceId.toUpperCase()]) {
+    await assert.rejects(async () => api.create({ ...request, space_id: badSpace }), { name: "TypeError", message: /Space target must be an explicit canonical UUID/ });
   }
   assert.equal(calls.length, 4);
   await api.create({ ...request, expiry: { type: "at", expires_at: 1_900_000_000_000 } });
-  assert.deepEqual(calls[4].body, { id: tokenId, space_id: loginNetworkTenantId, name: "CI", standard_tenants: token.standard_tenants, expiry: { type: "at", expires_at: 1_900_000_000_000 } });
+  assert.deepEqual(calls[4].body, { id: tokenId, space_id: loginNetworkSpaceId, name: "CI", standard_spaces: token.standard_spaces, expiry: { type: "at", expires_at: 1_900_000_000_000 } });
   assert.equal("update" in api, false);
 });
 
@@ -160,7 +160,7 @@ test("Admin logout revokes the exact persisted server Session with its current a
   const storage = installWindow(context);
   const calls = recordFetch(context, (call) => call.url.endsWith("/v1/auth/logout") ? [200, true] : call.url.endsWith("/v1/identities/me") ? [404, { message: "Not found", status_code: 404 }] : [200, signedIn(issuedCredentials())]);
   const admin = createArky({ apiUrl: logoutBaseUrl });
-  await admin.auth.verify({ space_id: loginTenantId, session_id: loginSessionId, code: "123456" });
+  await admin.auth.verify({ space_id: loginSpaceId, session_id: loginSessionId, code: "123456" });
   const persisted = JSON.parse(storage.getItem(logoutStorageKey));
   assert.equal(persisted.version, 10);
   assert.equal(persisted.session.token.id, loginSessionId);
@@ -268,7 +268,7 @@ test("ending one of the identity's own sessions answers that session as Arky rev
   const storage = installWindow(context);
   const ended = {
     id: laterSessionId,
-    space_id: loginTenantId,
+    space_id: loginSpaceId,
     state: {
       type: "signed_in",
       identity_id: loginIdentityId,
@@ -300,7 +300,7 @@ test("account deletion returns the accepted deleting identity", async (context) 
   const identity = {
     id: loginIdentityId,
     key: loginIdentityId,
-    space_id: loginNetworkTenantId,
+    space_id: loginNetworkSpaceId,
     addresses: [],
     records: [],
     status: { type: "deleting" },
@@ -311,7 +311,7 @@ test("account deletion returns the accepted deleting identity", async (context) 
   };
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? [202, identity] : [200, signedIn(issuedCredentials())]);
   const admin = createArky({ apiUrl: logoutBaseUrl });
-  await admin.auth.verify({ space_id: loginNetworkTenantId, session_id: loginSessionId, code: "123456" });
+  await admin.auth.verify({ space_id: loginNetworkSpaceId, session_id: loginSessionId, code: "123456" });
   assert.deepEqual(await admin.me.delete(), identity);
   assert.deepEqual(calls.at(-1), { url: `${logoutBaseUrl}/v1/identities/me`, method: "DELETE", authorization: "Bearer access-current", body: undefined });
 });

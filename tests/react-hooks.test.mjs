@@ -10,7 +10,7 @@ import { apiUrl, clientIdentity, factoryOrderToken, fixedIdFactories, ids, recor
 
 const reviewedWriteVerbs = new Set([
   "accept", "activate", "add", "allocate", "allow", "answer", "archive", "assign", "attach", "attend", "batch", "block", "call", "cancel", "change",
-  "checkout", "clear", "close", "complete", "confirm", "connect", "copy", "correct", "create", "reduction", "decline", "delete", "deliver", "detach", "dispute", "end", "enter",
+  "checkout", "clear", "close", "complete", "confirm", "connect", "copy", "correct", "create", "credit", "decline", "delete", "deliver", "detach", "dispute", "end", "enter",
   "ensure", "erase", "execute", "expire", "finish", "forget", "grant", "identify", "import", "invite", "issue", "join", "logout", "make", "mark", "merge",
   "move", "name", "new", "on", "open", "pause", "pay", "print", "receive", "record", "recover", "redeem", "refresh", "register", "reissue", "release", "remove",
   "rename", "reopen", "reorder", "replace", "reply", "report", "request", "reschedule", "resend", "reset", "resize", "resolve", "resubscribe",
@@ -125,9 +125,9 @@ test("every createArky and store method is a read or a write, by its get, find, 
 
 test("keys are arky, the group path, the method and its params, and every group's key is its prefix", () => {
   const { hooks: arky } = hooksFor(tokenArky());
-  const params = { space_id: ids.tenant, target: "identities" };
+  const params = { space_id: ids.space, target: "identities" };
   assert.deepEqual(arky.index.available.key(params), ["arky", "index", "available", params]);
-  assert.deepEqual(arky.index.find.key({ space_id: ids.tenant }), ["arky", "index", "find", { space_id: ids.tenant }]);
+  assert.deepEqual(arky.index.find.key({ space_id: ids.space }), ["arky", "index", "find", { space_id: ids.space }]);
   assert.deepEqual(arky.me.getMe.key(), ["arky", "me", "getMe", undefined]);
   assert.deepEqual(arky.key(), ["arky"]);
   assert.deepEqual(arky.index.key(), ["arky", "index"]);
@@ -141,18 +141,18 @@ test("keys are arky, the group path, the method and its params, and every group'
   assert.deepEqual(arky.identities.update.options().mutationKey, ["arky", "identities", "update"]);
 
   const { hooks: shop } = hooksFor(browserArky());
-  assert.deepEqual(shop.commerce.cart.quote.key({ space_id: ids.tenant, id: ids.cart }), [
-    "arky", "commerce", "cart", "quote", { space_id: ids.tenant, id: ids.cart },
+  assert.deepEqual(shop.commerce.cart.quote.key({ space_id: ids.space, id: ids.cart }), [
+    "arky", "commerce", "cart", "quote", { space_id: ids.space, id: ids.cart },
   ]);
-  assert.deepEqual(shop.space.setup.key({ space_id: ids.tenant }), [
-    "arky", "space", "setup", { space_id: ids.tenant },
+  assert.deepEqual(shop.space.setup.key({ space_id: ids.space }), [
+    "arky", "space", "setup", { space_id: ids.space },
   ]);
   assert.deepEqual(shop.me.key(), ["arky", "me"]);
 });
 
 test("the request options that change the answer join the key, and the others stay out of it", () => {
   const { hooks: shop } = hooksFor(browserArky());
-  const order = { space_id: ids.tenant, id: ids.order };
+  const order = { space_id: ids.space, id: ids.order };
   const label = { "x-request-label": "order page" };
   assert.deepEqual(shop.commerce.order.get.key(order, { order_token: factoryOrderToken, headers: label }), [
     "arky", "commerce", "order", "get", order, { order_token: factoryOrderToken },
@@ -186,11 +186,11 @@ test("an initialized store's read key names its language and market, so changing
   assert.deepEqual(shop.commerce.order.get.key(order), ["arky", "commerce", "order", "get", order, { scope, locale: "hr", market: "bih" }]);
   assert.deepEqual(shop.space.country.find.key(undefined, { market: "hrv" }), ["arky", "space", "country", "find", undefined, { scope, locale: "hr", market: "hrv" }]);
   const { hooks: arky } = hooksFor(tokenArky());
-  assert.deepEqual(arky.index.find.key({ space_id: ids.tenant }), ["arky", "index", "find", { space_id: ids.tenant }]);
+  assert.deepEqual(arky.index.find.key({ space_id: ids.space }), ["arky", "index", "find", { space_id: ids.space }]);
 });
 
 test("a read runs its SDK call under its key with TanStack's abort signal, including entity find and me.findSpaces", async (context) => {
-  const user = { id: ids.user, space_id: ids.tenant, updated_at: 1 };
+  const user = { id: ids.user, space_id: ids.space, updated_at: 1 };
   const quote = { blockers: [] };
   const member = { id: ids.member };
   const page = { items: [], cursor: null };
@@ -199,20 +199,20 @@ test("a read runs its SDK call under its key with TanStack's abort signal, inclu
   );
   const queryClient = new QueryClient();
   const { hooks: arky } = hooksFor(tokenArky(), queryClient);
-  const params = { space_id: ids.tenant, id: ids.user };
+  const params = { space_id: ids.space, id: ids.user };
 
   assert.deepEqual(await queryClient.fetchQuery(arky.identities.get.options(params)), user);
   assert.deepEqual(queryClient.getQueryData(arky.identities.get.key(params)), user);
 
-  const quoteParams = { space_id: ids.tenant, id: ids.cart, language: "en" };
+  const quoteParams = { space_id: ids.space, id: ids.cart, language: "en" };
   assert.deepEqual(await queryClient.fetchQuery(arky.commerce.cart.quote.options(quoteParams)), quote);
   assert.deepEqual(await queryClient.fetchQuery(arky.me.getMe.options()), member);
   assert.deepEqual(queryClient.getQueryData(arky.me.getMe.key()), member);
   assert.deepEqual(await queryClient.fetchQuery(arky.me.findSpaces.options({ index: "my-spaces", limit: 10 })), page);
 
   assert.deepEqual(calls.map((call) => [call.method, call.href, call.body]), [
-    ["GET", `${apiUrl}/v1/tenants/${ids.tenant}/identities/${ids.user}`, null],
-    ["POST", `${apiUrl}/v1/tenants/${ids.tenant}/carts/${ids.cart}/quote`, { language: "en" }],
+    ["GET", `${apiUrl}/v1/spaces/${ids.space}/identities/${ids.user}`, null],
+    ["POST", `${apiUrl}/v1/spaces/${ids.space}/carts/${ids.cart}/quote`, { language: "en" }],
     ["GET", `${apiUrl}/v1/identities/me`, null],
     ["POST", `${apiUrl}/v1/identities/me/spaces/query`, { index: "my-spaces", limit: 10 }],
   ]);
@@ -225,7 +225,7 @@ test("a read sends its request options with the call, also an order token and a 
   const calls = recordFetch(context, (call) => (call.path === "/v1/platform/countries" ? countries : order));
   const queryClient = new QueryClient();
   const { hooks: shop } = hooksFor(visitorArky(), queryClient);
-  const orderParams = { space_id: ids.tenant, id: ids.order };
+  const orderParams = { space_id: ids.space, id: ids.order };
 
   assert.deepEqual(await queryClient.fetchQuery(shop.commerce.order.get.options(orderParams, { request: { order_token: factoryOrderToken } })), order);
   assert.deepEqual(queryClient.getQueryData(shop.commerce.order.get.key(orderParams, { order_token: factoryOrderToken })), order);
@@ -233,7 +233,7 @@ test("a read sends its request options with the call, also an order token and a 
   assert.deepEqual(await queryClient.fetchQuery(shop.space.country.find.options(undefined, { request: { locale: "bs" } })), countries);
 
   assert.deepEqual(calls.map((call) => [call.method, call.href]), [
-    ["GET", `${apiUrl}/v1/tenants/${ids.tenant}/orders/${ids.order}`],
+    ["GET", `${apiUrl}/v1/spaces/${ids.space}/orders/${ids.order}`],
     ["GET", `${apiUrl}/v1/platform/countries`],
   ]);
   assert.equal(calls[0].headers.get("x-arky-order-token"), factoryOrderToken);
@@ -249,17 +249,17 @@ test("a read sends its request options with the call, also an order token and a 
 });
 
 test("a write invalidates its group's prefix and the keys it names, then runs the caller's onSuccess", async (context) => {
-  const updated = { id: ids.user, space_id: ids.tenant, updated_at: 2 };
+  const updated = { id: ids.user, space_id: ids.space, updated_at: 2 };
   const calls = recordFetch(context, () => updated);
   const queryClient = new QueryClient();
   const { hooks: arky, queryClient: provided } = hooksFor(tokenArky(), queryClient);
   assert.equal(provided, queryClient);
-  const space_id = ids.tenant;
+  const space_id = ids.space;
   const keys = {
     user: arky.identities.get.key({ space_id, id: ids.user }),
     suppression: arky.identities.suppression.get.key({ space_id, id: ids.user }),
     order: arky.commerce.order.get.key({ space_id, id: ids.order }),
-    tenant: arky.space.get.key({ id: space_id }),
+    space: arky.space.get.key({ id: space_id }),
   };
   for (const key of Object.values(keys)) queryClient.setQueryData(key, { seeded: true });
   const invalidated = () => Object.fromEntries(Object.entries(keys).map(([name, key]) => [name, queryClient.getQueryState(key).isInvalidated]));
@@ -278,11 +278,11 @@ test("a write invalidates its group's prefix and the keys it names, then runs th
     {
       data: updated,
       received: variables,
-      invalidated: { user: true, suppression: true, order: true, tenant: false },
+      invalidated: { user: true, suppression: true, order: true, space: false },
     },
   ]);
   assert.deepEqual(calls.map((call) => [call.method, call.href, call.body]), [
-    ["PATCH", `${apiUrl}/v1/tenants/${space_id}/identities/${ids.user}`, { expected_updated_at: 1, name: { first_name: "Ana", last_name: "Kovač" } }],
+    ["PATCH", `${apiUrl}/v1/spaces/${space_id}/identities/${ids.user}`, { expected_updated_at: 1, name: { first_name: "Ana", last_name: "Kovač" } }],
   ]);
 });
 
@@ -291,7 +291,7 @@ test("a write in a nested group invalidates only that group's prefix", async (co
   const calls = recordFetch(context, () => access);
   const queryClient = new QueryClient();
   const { hooks: arky } = hooksFor(tokenArky(), queryClient);
-  const space_id = ids.tenant;
+  const space_id = ids.space;
   const spaceKey = arky.space.get.key({ id: space_id });
   const accessKey = arky.access.getByKey.key({ space_id, key: "staff" });
   queryClient.setQueryData(spaceKey, { seeded: true });
@@ -302,7 +302,7 @@ test("a write in a nested group invalidates only that group's prefix", async (co
   assert.equal(queryClient.getQueryState(accessKey).isInvalidated, true);
   assert.equal(queryClient.getQueryState(spaceKey).isInvalidated, false);
   assert.deepEqual(calls.map((call) => [call.method, call.href, call.body]), [
-    ["POST", `${apiUrl}/v1/tenants/${space_id}/access`, { id: ids.picked, key: "staff", rules: [] }],
+    ["POST", `${apiUrl}/v1/spaces/${space_id}/access`, { id: ids.picked, key: "staff", rules: [] }],
   ]);
 });
 
@@ -315,19 +315,19 @@ test("a write sends its request options with the call, also a write without para
   const { hooks: arky } = hooksFor(tokenArky(), queryClient);
   const { hooks: shop } = hooksFor(visitorArky(), queryClient);
   const label = { "x-request-label": "staff page" };
-  const tokenKey = shop.commerce.order.get.key({ space_id: ids.tenant, id: ids.order }, { order_token: factoryOrderToken });
+  const tokenKey = shop.commerce.order.get.key({ space_id: ids.space, id: ids.order }, { order_token: factoryOrderToken });
   queryClient.setQueryData(tokenKey, { seeded: true });
 
-  const variables = { space_id: ids.tenant, id: ids.user, expected_updated_at: 1 };
+  const variables = { space_id: ids.space, id: ids.user, expected_updated_at: 1 };
   await new MutationObserver(queryClient, arky.identities.update.options({ request: { headers: label } })).mutate(variables);
   const resume = new MutationObserver(queryClient, shop.commerce.order.resumePayment.options({ request: { order_token: factoryOrderToken } }));
-  assert.deepEqual(await resume.mutate({ space_id: ids.tenant, order_id: ids.order }), action);
+  assert.deepEqual(await resume.mutate({ space_id: ids.space, order_id: ids.order }), action);
 
   assert.deepEqual(
     calls.map((call) => [call.method, call.href, call.body, call.headers.get("x-request-label"), call.headers.get("x-arky-order-token")]),
     [
-      ["PATCH", `${apiUrl}/v1/tenants/${ids.tenant}/identities/${ids.user}`, { expected_updated_at: 1 }, "staff page", null],
-      ["POST", `${apiUrl}/v1/tenants/${ids.tenant}/orders/${ids.order}/payment-action`, null, null, factoryOrderToken],
+      ["PATCH", `${apiUrl}/v1/spaces/${ids.space}/identities/${ids.user}`, { expected_updated_at: 1 }, "staff page", null],
+      ["POST", `${apiUrl}/v1/spaces/${ids.space}/orders/${ids.order}/payment-action`, null, null, factoryOrderToken],
     ],
   );
   assert.equal(queryClient.getQueryState(tokenKey).isInvalidated, true);
@@ -368,7 +368,7 @@ test("a person signed in at the Network space reads and deletes their own record
   const calls = recordFetch(context, (call) => (call.method === "DELETE" ? deleting : me));
   const queryClient = new QueryClient();
   const { hooks: portal } = hooksFor(networkArky(signedInStorage(ids.member, ids.session)), queryClient);
-  assert.deepEqual(portal.me.getTenants.key(), ["arky", "me", "getTenants", undefined]);
+  assert.deepEqual(portal.me.getSpaces.key(), ["arky", "me", "getSpaces", undefined]);
   assert.deepEqual(portal.me.getMe.key(), ["arky", "me", "getMe", undefined]);
   assert.deepEqual(await queryClient.fetchQuery(portal.me.getMe.options()), me);
   assert.deepEqual(Object.keys(portal.space.delegates.find).sort(), [
@@ -380,7 +380,7 @@ test("a person signed in at the Network space reads and deletes their own record
     ["GET", "/v1/identities/me"],
     ["DELETE", "/v1/identities/me"],
   ]);
-  assert.equal(calls[0].headers.has("x-arky-tenant-id"), false);
+  assert.equal(calls[0].headers.has("x-arky-space-id"), false);
   assert.equal(calls[1].headers.get("authorization"), calls[0].headers.get("authorization"));
 });
 
@@ -405,8 +405,8 @@ test("initialized stores with signed-in session state and identity keys never fa
   const pages = await queryClient.fetchInfiniteQuery(hooks.commerce.order.find.infiniteOptions(req));
   assert.equal(pages.pages.length, 1);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
-    ["POST", `/v1/tenants/${ids.tenant}/orders/query`, req],
-    ["POST", `/v1/tenants/${ids.tenant}/orders/query`, req],
+    ["POST", `/v1/spaces/${ids.space}/orders/query`, req],
+    ["POST", `/v1/spaces/${ids.space}/orders/query`, req],
   ]);
 });
 
@@ -418,7 +418,7 @@ test("infiniteOptions pages cursor-paginated find methods without colliding with
   );
   const queryClient = new QueryClient();
   const { hooks } = hooksFor(tokenArky(), queryClient);
-  const base = { space_id: ids.tenant, index: "orders", limit: 1 };
+  const base = { space_id: ids.space, index: "orders", limit: 1 };
   const single = await queryClient.fetchQuery(hooks.commerce.order.find.options(base));
   const inf = await queryClient.fetchInfiniteQuery(hooks.commerce.order.find.infiniteOptions(base));
   assert.deepEqual(single, { items: [{ id: "o1" }], cursor: "c2" });
@@ -449,27 +449,27 @@ test("a delegation change evicts only that client's reads from a shared query ca
   const client = networkArky(signedInStorage());
   const { hooks, queryClient } = hooksFor(client);
   const other = hooksFor(tokenArky(), queryClient).hooks;
-  recordFetch(context, () => [ids.tenant]);
-  const options = hooks.me.getTenants.options();
+  recordFetch(context, () => [ids.space]);
+  const options = hooks.me.getSpaces.options();
   await queryClient.fetchQuery(options);
-  const unrelated = other.index.find.key({ space_id: ids.tenant });
+  const unrelated = other.index.find.key({ space_id: ids.space });
   queryClient.setQueryData(unrelated, { items: [], cursor: null });
-  assert.deepEqual(queryClient.getQueryData(options.queryKey), [ids.tenant]);
+  assert.deepEqual(queryClient.getQueryData(options.queryKey), [ids.space]);
   client.setActAs(ids.member);
   assert.equal(queryClient.getQueryData(options.queryKey), undefined);
   assert.deepEqual(queryClient.getQueryData(unrelated), { items: [], cursor: null });
 });
 
-test("two stores for one tenant never share a cached page across identity scopes", async (context) => {
+test("two stores for one space never share a cached page across identity scopes", async (context) => {
   const queryClient = new QueryClient();
   const hooks = (type) => hooksFor(initialize(clientIdentity, {
     apiUrl, ...fixedIdFactories, identity_scope: { type }, sessionStorage: signedInStorage(),
   }), queryClient).hooks;
   const shared = hooks("network");
-  const local = hooks("tenant");
+  const local = hooks("space");
   const calls = recordFetch(context, (_, n) => [n === 1 ? "shared" : "private"]);
-  const first = shared.me.getTenants.options(undefined, { staleTime: Infinity });
-  const second = local.me.getTenants.options(undefined, { staleTime: Infinity });
+  const first = shared.me.getSpaces.options(undefined, { staleTime: Infinity });
+  const second = local.me.getSpaces.options(undefined, { staleTime: Infinity });
   assert.notDeepEqual(first.queryKey, second.queryKey);
   assert.deepEqual(await queryClient.fetchQuery(first), ["shared"]);
   assert.deepEqual(await queryClient.fetchQuery(second), ["private"]);

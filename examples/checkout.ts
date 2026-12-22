@@ -31,7 +31,7 @@ for (const delivery of state.quote?.deliveries ?? []) {
   const [offer] = delivery.offers;
   if (offer) {
     state = await checkout.selectShipping({
-      delivery_group_id: delivery.delivery_group_id,
+      delivery_id: delivery.delivery_id,
       shipping_rate_id: offer.shipping_rate_id,
     });
   }

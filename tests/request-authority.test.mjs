@@ -7,10 +7,10 @@ import {
   signedInStorage, signedInUser, storedSignedIn, storefrontIdentity,
 } from "./helpers/arky-fixtures.mjs";
 
-const storageKey = `arky_identity_session:v10:${encodeURIComponent(apiUrl)}:${ids.tenant}:auto`;
+const storageKey = `arky_identity_session:v10:${encodeURIComponent(apiUrl)}:${ids.space}:auto`;
 const expired = () => errorResponse(401, "GENERAL.UNAUTHENTICATED", "Expired");
-const options = (sessionStorage = signedInStorage()) => ({ ...fixedIdFactories, apiUrl, sessionStorage, sessionContext: { space_id: ids.tenant } });
-const setupTarget = { space_id: ids.tenant };
+const options = (sessionStorage = signedInStorage()) => ({ ...fixedIdFactories, apiUrl, sessionStorage, sessionContext: { space_id: ids.space } });
+const setupTarget = { space_id: ids.space };
 const changed = { code: "session_changed" };
 
 test("per-request headers never choose a bearer or a represented identity, including on Admin", async (context) => {
@@ -35,7 +35,7 @@ test("a late successful page is rejected even if a replacement identity has the 
     storage.setItem(storageKey, storedSignedIn(ids.otherUser, ids.session));
     return { items: ["private"], cursor: null };
   });
-  await assert.rejects(client.me.findBookings({ space_id: ids.tenant, index: "my-bookings", limit: 10 }), changed);
+  await assert.rejects(client.me.findBookings({ space_id: ids.space, index: "my-bookings", limit: 10 }), changed);
   assert.equal(calls.length, 1);
   assert.equal(client.actAs, null);
   assert.equal(client.session.identity_id, ids.otherUser);
@@ -52,7 +52,7 @@ test("a delegation change during refresh prevents replay even after returning to
     }
     return expired();
   });
-  await assert.rejects(client.me.findBookings({ space_id: ids.tenant, index: "my-bookings", limit: 10 }), changed);
+  await assert.rejects(client.me.findBookings({ space_id: ids.space, index: "my-bookings", limit: 10 }), changed);
   assert.deepEqual(calls.map(({ path }) => path), ["/v1/identities/me/bookings/query", "/v1/auth/refresh"]);
   assert.equal(client.session.identity_id, ids.user);
 });
@@ -67,7 +67,7 @@ test("a simultaneous refresh of the same actor and session permits exactly one r
     storage.setItem(storageKey, JSON.stringify(next));
     return expired();
   });
-  await assert.rejects(client.me.findBookings({ space_id: ids.tenant, index: "my-bookings", limit: 10 }), { code: "GENERAL.UNAUTHENTICATED" });
+  await assert.rejects(client.me.findBookings({ space_id: ids.space, index: "my-bookings", limit: 10 }), { code: "GENERAL.UNAUTHENTICATED" });
   assert.deepEqual(calls.map(({ headers }) => [headers.get("authorization"), headers.get("x-arky-act-as")]), [
     [`Bearer ${accessToken}`, ids.member], ["Bearer rotated", ids.member],
   ]);
@@ -76,7 +76,7 @@ test("a simultaneous refresh of the same actor and session permits exactly one r
 test("a refresh cannot replace the actor even with the expected session id", async (context) => {
   const client = createArky(options());
   const calls = recordFetch(context, (call) => call.path === "/v1/auth/refresh" ? authToken(ids.otherUser) : expired());
-  await assert.rejects(client.me.findBookings({ space_id: ids.tenant, index: "my-bookings", limit: 10 }), { code: "answer_mismatch" });
+  await assert.rejects(client.me.findBookings({ space_id: ids.space, index: "my-bookings", limit: 10 }), { code: "answer_mismatch" });
   assert.equal(client.session.identity_id, ids.user);
   assert.equal(calls.length, 2);
 });
@@ -118,7 +118,7 @@ test("support streaming rejects a cross-account retry and discards forged delega
     return expired();
   });
   await assert.rejects(client.support.conversation.streamMessage(
-    { space_id: ids.tenant, conversation_id: ids.cart, id: ids.picked, text: "hi" },
+    { space_id: ids.space, conversation_id: ids.cart, id: ids.picked, text: "hi" },
     { headers: { "x-arky-act-as": ids.otherUser, authorization: "Bearer forged" } },
   ), changed);
   assert.equal(calls.length, 1);
@@ -130,7 +130,7 @@ test("read-only POSTs skip write callbacks on both a page and a refusal", async 
   const admin = createArky({ apiUrl, apiToken: `arky_api_${"a".repeat(43)}` });
   const seen = [];
   const callbacks = { onSuccess: () => seen.push("ok"), onError: () => seen.push("refused") };
-  const params = { space_id: ids.tenant, id: ids.cart, language: "en" };
+  const params = { space_id: ids.space, id: ids.cart, language: "en" };
   recordFetch(context, (_, n) => n === 1 ? {} : errorResponse(403, "GENERAL.UNAUTHORIZED"));
   await admin.commerce.cart.quote(params, callbacks);
   await assert.rejects(admin.commerce.cart.quote(params, callbacks), { code: "GENERAL.UNAUTHORIZED" });

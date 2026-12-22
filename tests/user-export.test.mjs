@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createArky } from '../dist/index.js';
 
-const TENANT_ID = '9c2e5b74-1f38-4a6d-8b05-3e7f0a9d6c12';
+const SPACE_ID = '9c2e5b74-1f38-4a6d-8b05-3e7f0a9d6c12';
 const IDENTITY_ID = '4f0c1d2e-8a6b-4c3d-9e5f-6a7b8c9d0e1f';
 
 test('A patient export is one GET on the identity that answers every part and names what was cut', async context => {
@@ -11,7 +11,7 @@ test('A patient export is one GET on the identity that answers every part and na
     identity: {
       id: IDENTITY_ID,
       key: IDENTITY_ID,
-      type: { type: 'tenant', space_id: TENANT_ID, addresses: [], records: [] },
+      type: { type: 'space', space_id: SPACE_ID, addresses: [], records: [] },
       status: { type: 'active' },
       channels: [{ type: 'email', email: 'patient@example.test', language: 'en', since: 1_700_000_000_000, last_used_at: 1_700_000_000_001 }],
       pin: { type: 'none' },
@@ -36,11 +36,11 @@ test('A patient export is one GET on the identity that answers every part and na
     return new Response(JSON.stringify(response), { headers: { 'content-type': 'application/json' } });
   });
   const api = createArky({ apiUrl: 'https://users.test', apiToken: 'arky_api_ttttttttttttttttttttttttttttttttttttttttttA' }).identities;
-  const exported = await api.export({ space_id: TENANT_ID, id: IDENTITY_ID });
+  const exported = await api.export({ space_id: SPACE_ID, id: IDENTITY_ID });
   assert.deepEqual(exported, response);
   assert.equal('logins' in exported, false, 'channels travel on the identity, so the export has no login list');
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].url.pathname, `/v1/tenants/${TENANT_ID}/identities/${IDENTITY_ID}/export`);
+  assert.equal(calls[0].url.pathname, `/v1/spaces/${SPACE_ID}/identities/${IDENTITY_ID}/export`);
   assert.equal(calls[0].method, 'GET');
   assert.equal(calls[0].body, undefined);
   assert.equal([...calls[0].url.searchParams.keys()].length, 0, 'the export takes no query');

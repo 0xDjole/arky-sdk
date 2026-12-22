@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createArky } from "../dist/index.js";
 
-const tenantId = "c8b7fcf9-d026-483a-a549-c6c9bab678e2";
+const spaceId = "c8b7fcf9-d026-483a-a549-c6c9bab678e2";
 const id = "78e6daf8-0253-47ac-956a-75b998f838f0";
 const baseUrl = "https://email-restriction-contract.test";
 const record = {
   id,
-  space_id: tenantId,
+  space_id: spaceId,
   type: { type: "email_block", email: "person@example.com", note: "Operator explanation" },
   created_at: 0,
   updated_at: 1_800_000_000_123,
@@ -28,13 +28,13 @@ test("suppressions are blocked and released by explicit commands with the app's 
     return response(record);
   });
   const restrictions = client();
-  const activation = { space_id: tenantId, id, email: "person@example.com", note: "Operator explanation" };
-  const phoneActivation = { space_id: tenantId, id, number: "+38761000000", note: "Asked by phone" };
+  const activation = { space_id: spaceId, id, email: "person@example.com", note: "Operator explanation" };
+  const phoneActivation = { space_id: spaceId, id, number: "+38761000000", note: "Asked by phone" };
   assert.deepEqual(await restrictions.blockEmail(activation, { headers: { "X-Trace-Id": "restriction-test" } }), record);
   await restrictions.blockEmail(activation);
   await restrictions.recordUnsubscribe({ ...activation, expected_updated_at: 1_800_000_000_123 });
   await restrictions.blockPhone(phoneActivation);
-  const release = { space_id: tenantId, id, expected_updated_at: 1_800_000_000_123, note: "Recipient requested this change" };
+  const release = { space_id: spaceId, id, expected_updated_at: 1_800_000_000_123, note: "Recipient requested this change" };
   await restrictions.unblockEmail(release);
   const override = "a3e9b60e-39cf-4508-8d2a-0b1d63c5f6cd";
   await restrictions.recordResubscribe({ ...release, space_id: override });
@@ -42,16 +42,16 @@ test("suppressions are blocked and released by explicit commands with the app's 
   assert.equal(calls.length, 7);
   assert.deepEqual(calls.map((call) => call.method), Array(7).fill("POST"));
   assert.deepEqual(calls.map((call) => call.url.pathname), [
-    `/v1/tenants/${tenantId}/suppressions/block-email`,
-    `/v1/tenants/${tenantId}/suppressions/block-email`,
-    `/v1/tenants/${tenantId}/suppressions/record-unsubscribe`,
-    `/v1/tenants/${tenantId}/suppressions/block-phone`,
-    `/v1/tenants/${tenantId}/suppressions/${id}/unblock-email`,
-    `/v1/tenants/${override}/suppressions/${id}/record-resubscribe`,
-    `/v1/tenants/${tenantId}/suppressions/${id}/release-phone`,
+    `/v1/spaces/${spaceId}/message-suppressions/block-email`,
+    `/v1/spaces/${spaceId}/message-suppressions/block-email`,
+    `/v1/spaces/${spaceId}/message-suppressions/record-unsubscribe`,
+    `/v1/spaces/${spaceId}/message-suppressions/block-phone`,
+    `/v1/spaces/${spaceId}/message-suppressions/${id}/unblock-email`,
+    `/v1/spaces/${override}/message-suppressions/${id}/record-resubscribe`,
+    `/v1/spaces/${spaceId}/message-suppressions/${id}/release-phone`,
   ]);
-  const { space_id: _tenant, ...activationBody } = activation;
-  const { space_id: _phoneTenant, ...phoneBody } = phoneActivation;
+  const { space_id: _space, ...activationBody } = activation;
+  const { space_id: _phoneSpace, ...phoneBody } = phoneActivation;
   assert.deepEqual(calls[0].body, activationBody);
   assert.deepEqual(calls[1].body, activationBody);
   assert.deepEqual(calls[2].body, { ...activationBody, expected_updated_at: 1_800_000_000_123 });
@@ -96,21 +96,21 @@ test("suppression queries keep their flat types, empty filtered-page cursors and
   });
   const arky = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const restrictions = arky.identities.suppression;
-  const first = await restrictions.find({ space_id: tenantId, index: "suppressions", type: "email_block", status: "active", limit: 50 });
+  const first = await restrictions.find({ space_id: spaceId, index: "suppressions", type: "email_block", status: "active", limit: 50 });
   assert.deepEqual(first, { items: [], cursor: "filtered:+/=" });
-  const second = await restrictions.find({ space_id: tenantId, index: "suppressions", limit: 100, cursor: first.cursor });
+  const second = await restrictions.find({ space_id: spaceId, index: "suppressions", limit: 100, cursor: first.cursor });
   assert.deepEqual(second.items, [record]);
   assert.equal(second.items[0].created_at, 0);
   assert.equal(second.items[0].updated_at, 1_800_000_000_123);
-  const exact = await restrictions.find({ space_id: tenantId, index: "suppressions", query: "person@example.com" });
+  const exact = await restrictions.find({ space_id: spaceId, index: "suppressions", query: "person@example.com" });
   assert.equal(exact.items.length, 2);
   assert.deepEqual(exact.items[1].type, released.type);
-  assert.deepEqual(await restrictions.get({ space_id: tenantId, id }), record);
+  assert.deepEqual(await restrictions.get({ space_id: spaceId, id }), record);
   assert.equal(calls.length, 4);
   assert.deepEqual(calls[0].body, { index: "suppressions", type: "email_block", status: "active", limit: 50 });
   assert.deepEqual(calls[1].body, { index: "suppressions", limit: 100, cursor: "filtered:+/=" });
   assert.deepEqual(calls[2].body, { index: "suppressions", query: "person@example.com" });
-  assert.equal(calls[3].url.pathname, `/v1/tenants/${tenantId}/suppressions/${id}`);
+  assert.equal(calls[3].url.pathname, `/v1/spaces/${spaceId}/message-suppressions/${id}`);
   assert.equal(calls[3].method, "GET");
 });
 
@@ -120,7 +120,7 @@ test("the SDK sends the exact email query parameter without inventing pagination
     calls.push({ url: new URL(url), body: JSON.parse(String(init.body)) });
     return response({ items: [record], cursor: null });
   });
-  await createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).identities.suppression.find({ space_id: tenantId, index: "suppressions", query: "person@example.com" });
+  await createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).identities.suppression.find({ space_id: spaceId, index: "suppressions", query: "person@example.com" });
   assert.deepEqual(calls[0].body, { index: "suppressions", query: "person@example.com" });
 });
 
@@ -131,13 +131,13 @@ test("an email unblock that can't reach every email login keeps the Server's ref
       calls.push({ url: new URL(url), method: init.method, body: JSON.parse(init.body) });
       return new Response(JSON.stringify({ message: "Refused", error: code, status_code: 409, validation_errors: [] }), { status: 409, headers: { "content-type": "application/json" } });
     });
-    await assert.rejects(client().unblockEmail({ space_id: tenantId, id, expected_updated_at: 1_800_000_000_123, note: "Bounce fixed" }), (error) => {
+    await assert.rejects(client().unblockEmail({ space_id: spaceId, id, expected_updated_at: 1_800_000_000_123, note: "Bounce fixed" }), (error) => {
       assert.equal(error.code, code);
       assert.equal(error.statusCode, 409);
       return true;
     });
     assert.deepEqual(calls.map((call) => [call.method, call.url.pathname, call.body]), [
-      ["POST", `/v1/tenants/${tenantId}/suppressions/${id}/unblock-email`, { note: "Bounce fixed", expected_updated_at: 1_800_000_000_123 }],
+      ["POST", `/v1/spaces/${spaceId}/message-suppressions/${id}/unblock-email`, { note: "Bounce fixed", expected_updated_at: 1_800_000_000_123 }],
     ]);
     context.mock.restoreAll();
   }

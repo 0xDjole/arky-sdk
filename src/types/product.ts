@@ -164,7 +164,7 @@ export interface BookingResourceDailyLimitInput {
   bookings: number;
 }
 
-export interface BookingTimeOff {
+export interface BookingResourceTimeOff {
   id: string;
   from: EpochMilliseconds;
   to: EpochMilliseconds;
@@ -195,15 +195,15 @@ export type BookingOfferingLocations =
   | { type: "ids"; location_ids: string[] }
   | { type: "elsewhere"; location_id: string };
 
-export type BookingOfferingAddOnResources =
+export type BookingOfferingSupplementResources =
   | { type: "all" }
   | { type: "record"; record_id: string; parent_key: string }
   | { type: "ids"; booking_resource_ids: string[] };
 
-export interface BookingOfferingAddOn {
+export interface BookingOfferingSupplement {
   required: boolean;
   booking_service_id: string;
-  resources: BookingOfferingAddOnResources;
+  resources: BookingOfferingSupplementResources;
   from: Duration;
 }
 
@@ -225,7 +225,7 @@ export interface BookingOffering {
   times: BookingOfferingTime[];
   locations: BookingOfferingLocations;
   hours: BookingOfferingHours;
-  add_ons: BookingOfferingAddOn[];
+  supplements: BookingOfferingSupplement[];
   status: BookingOfferingStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -253,7 +253,7 @@ export interface BookingResource {
   hard_capacity: boolean;
   hours: BookingResourceHours;
   daily_limits: BookingResourceDailyLimit[];
-  time_off: BookingTimeOff[];
+  time_off: BookingResourceTimeOff[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
   access: PermissionAction;
@@ -345,12 +345,12 @@ export interface BookingSlotPick {
   from: Duration;
   booking_offering_id?: string | null;
   resource: { type: "any" } | { type: "resource"; booking_resource_id: string };
-  add_ons: BookingSlotPick[];
+  supplements: BookingSlotPick[];
 }
 
 export interface BookingSlotSelection {
   booking_offering_id?: string | null;
-  add_ons?: BookingSlotPick[];
+  supplements?: BookingSlotPick[];
   capacity_units?: number;
 }
 
@@ -363,7 +363,7 @@ export interface AvailabilityService {
   from: Duration;
   interval: { from: EpochMilliseconds; to: EpochMilliseconds };
   unit_amount: number;
-  add_ons: AvailabilityService[];
+  supplements: AvailabilityService[];
 }
 
 export interface AvailabilitySlot {
@@ -736,7 +736,7 @@ export interface UpdateBookingResourceParams {
   status?: BookingResourceEditableStatus;
   hours?: BookingResourceHours;
   daily_limits?: BookingResourceDailyLimitInput[];
-  time_off?: BookingTimeOff[];
+  time_off?: BookingResourceTimeOff[];
 }
 
 export interface DeleteBookingResourceParams {
@@ -766,7 +766,7 @@ export interface CreateOwnBookingResourceParams {
   records?: RecordAssignment[];
   timezone: string;
   hours?: BookingResourceHours;
-  time_off?: BookingTimeOff[];
+  time_off?: BookingResourceTimeOff[];
 }
 
 export interface UpdateOwnBookingResourceParams {
@@ -776,7 +776,7 @@ export interface UpdateOwnBookingResourceParams {
   records?: RecordAssignment[];
   timezone?: string;
   hours?: BookingResourceHours;
-  time_off?: BookingTimeOff[];
+  time_off?: BookingResourceTimeOff[];
 }
 
 export interface CreateBookingOfferingParams {
@@ -788,7 +788,7 @@ export interface CreateBookingOfferingParams {
   locations: BookingOfferingLocations;
   hours: BookingOfferingHours;
   resource_demand?: BookingResourceDemand;
-  add_ons?: BookingOfferingAddOn[];
+  supplements?: BookingOfferingSupplement[];
   status: BookingOfferingEditableStatus;
 }
 
@@ -801,7 +801,7 @@ export interface UpdateBookingOfferingParams {
   locations?: BookingOfferingLocations;
   hours?: BookingOfferingHours;
   resource_demand?: BookingResourceDemand;
-  add_ons?: BookingOfferingAddOn[];
+  supplements?: BookingOfferingSupplement[];
   status?: BookingOfferingEditableStatus;
 }
 
@@ -900,8 +900,8 @@ export type GetAvailabilityParams = {
   limit?: number;
   cursor?: string | null;
 } & (
-  | { moving_order_id: string; moving_order_booking_line_item_id: string }
-  | { moving_order_id?: never; moving_order_booking_line_item_id?: never }
+  | { moving_order_id: string; moving_order_line_id: string }
+  | { moving_order_id?: never; moving_order_line_id?: never }
 );
 
 export type GetClientProductParams = CatalogContext & ({ id: string } | { slug: string });
@@ -1055,7 +1055,7 @@ export type LibraryCompanyScope =
 export interface LibraryGrant {
   space_id: string;
   source_id: string;
-  line_item_id: string;
+  line_id: string;
   product_id: string;
   variant_id: string;
   beneficiary: LibraryBeneficiary;
@@ -1066,7 +1066,7 @@ export interface LibraryGrant {
 export interface LibraryAssetCandidate {
   space_id: string;
   source_id: string;
-  line_item_id: string;
+  line_id: string;
   product_id: string;
   variant_id: string;
   media_id: string;

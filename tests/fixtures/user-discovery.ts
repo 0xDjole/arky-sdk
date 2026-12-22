@@ -23,8 +23,8 @@ import type {
   ProvedChannel,
   RecordAssignment,
   PhoneSuppressionSource,
-  SuppressionType,
-  SuppressionTypeName,
+  MessageSuppressionType,
+  MessageSuppressionTypeName,
   UpdateIdentityParams,
 } from "arky-sdk";
 
@@ -87,11 +87,11 @@ export type UserDiscoveryContracts = [
   Assert<Equal<{} extends Pick<CreateIdentityParams, "channels"> ? true : false, true>>,
   Assert<Missing<CreateIdentityParams, "addresses">>,
   Assert<Equal<UpdateIdentityParams["records"], RecordAssignment[] | undefined>>,
-  Assert<Equal<Extract<SuppressionType, { type: "email_unsubscribe_client" }>, { type: "email_unsubscribe_client"; email: string; session_id: string }>>,
-  Assert<Equal<Extract<SuppressionType, { type: "email_unsubscribe_link" }>, { type: "email_unsubscribe_link"; email: string; broadcast_id: string }>>,
-  Assert<Equal<Extract<SuppressionType, { type: "email_unsubscribe_released_tenant" }>, { type: "email_unsubscribe_released_tenant"; email: string; note: string }>>,
-  Assert<Equal<Extract<SuppressionType, { type: "phone_opt_out_released" }>, { type: "phone_opt_out_released"; number: string; source: PhoneSuppressionSource; note: string }>>,
-  Assert<Equal<SuppressionTypeName, "email_unsubscribe" | "email_block" | "email_hard_bounce" | "email_complaint" | "phone_unsubscribe" | "phone_block" | "phone_opt_out">>,
-  Assert<Equal<Extract<SuppressionType, { type: "phone_unsubscribe" }>, { type: "phone_unsubscribe"; number: string; source: PhoneSuppressionSource }>>,
+  Assert<Equal<Extract<MessageSuppressionType, { type: "email_unsubscribe_client" }>, { type: "email_unsubscribe_client"; email: string; session_id: string }>>,
+  Assert<Equal<Extract<MessageSuppressionType, { type: "email_unsubscribe_link" }>, { type: "email_unsubscribe_link"; email: string; broadcast_id: string }>>,
+  Assert<Equal<Extract<MessageSuppressionType, { type: "email_unsubscribe_released_space" }>, { type: "email_unsubscribe_released_space"; email: string; note: string }>>,
+  Assert<Equal<Extract<MessageSuppressionType, { type: "phone_opt_out_released" }>, { type: "phone_opt_out_released"; number: string; source: PhoneSuppressionSource; note: string }>>,
+  Assert<Equal<MessageSuppressionTypeName, "email_unsubscribe" | "email_block" | "email_hard_bounce" | "email_complaint" | "phone_unsubscribe" | "phone_block" | "phone_opt_out">>,
+  Assert<Equal<Extract<MessageSuppressionType, { type: "phone_unsubscribe" }>, { type: "phone_unsubscribe"; number: string; source: PhoneSuppressionSource }>>,
   Assert<Equal<PhoneSuppressionSource["type"], "manual" | "incoming">>,
 ];

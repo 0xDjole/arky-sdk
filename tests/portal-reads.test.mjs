@@ -15,12 +15,12 @@ import {
   visitorToken,
 } from "./helpers/arky-fixtures.mjs";
 
-const queryPath = `/v1/tenants/${ids.tenant}/collections/${ids.form}/records/query`;
+const queryPath = `/v1/spaces/${ids.space}/collections/${ids.form}/records/query`;
 
 function intakeRecord(id, created_at) {
   return {
     id,
-    space_id: ids.tenant,
+    space_id: ids.space,
     collection_id: ids.form,
     key: id,
     schema: [],
@@ -36,9 +36,9 @@ test("a signed-in user pages their own records, newest first, under their own se
   const older = intakeRecord(ids.picked, 5);
   const calls = recordFetch(context, (_call, count) => (count === 1 ? { items: [newer], cursor: "next:+/=" } : { items: [older], cursor: null }));
   const arky = createArky({ ...fixedIdFactories, apiUrl, sessionStorage: signedInStorage() });
-  const first = await arky.content.record.find({ space_id: ids.tenant, collection_id: ids.form, index: "records", limit: 1 });
+  const first = await arky.content.record.find({ space_id: ids.space, collection_id: ids.form, index: "records", limit: 1 });
   assert.deepEqual(first, { items: [newer], cursor: "next:+/=" });
-  assert.deepEqual(await arky.content.record.find({ space_id: ids.tenant, collection_id: ids.form, index: "records", limit: 1, cursor: first.cursor }), { items: [older], cursor: null });
+  assert.deepEqual(await arky.content.record.find({ space_id: ids.space, collection_id: ids.form, index: "records", limit: 1, cursor: first.cursor }), { items: [older], cursor: null });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", queryPath, {}, { index: "records", limit: 1 }],
     ["POST", queryPath, {}, { index: "records", limit: 1, cursor: "next:+/=" }],

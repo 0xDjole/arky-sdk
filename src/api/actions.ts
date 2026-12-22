@@ -14,25 +14,25 @@ import type {
 } from "../types/action";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { tenantPath } from "./paths";
+import { spacePath } from "./paths";
 
 export const createActionsApi = (apiConfig: ApiConfig, writeContext?: ClientWriteContext) => ({
   find(params: ActionFindParams, options?: RequestOptions): Promise<PaginatedResponse<Action>> {
     checkFlatQuery(params);
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<PaginatedResponse<Action>>(tenantPath(space_id, "actions/query"), body, options);
+    return apiConfig.httpClient.post<PaginatedResponse<Action>>(spacePath(space_id, "actions/query"), body, options);
   },
 
   findKeys(params: FindActionKeysParams, options?: RequestOptions): Promise<ActionKeys> {
     const { space_id, ...query } = params;
-    return apiConfig.httpClient.get<ActionKeys>(tenantPath(space_id, "actions/keys"), {
+    return apiConfig.httpClient.get<ActionKeys>(spacePath(space_id, "actions/keys"), {
       ...options,
       params: query,
     });
   },
 
   getAnalytics(params: GetActionAnalyticsParams, options?: RequestOptions): Promise<ActionAnalytics> {
-    return apiConfig.httpClient.get<ActionAnalytics>(tenantPath(params.space_id, "analytics/actions"), {
+    return apiConfig.httpClient.get<ActionAnalytics>(spacePath(params.space_id, "analytics/actions"), {
       ...options,
       params: { from: params.from, to: params.to, keys: JSON.stringify(params.keys) },
     });
@@ -41,7 +41,7 @@ export const createActionsApi = (apiConfig: ApiConfig, writeContext?: ClientWrit
   async track(params: TrackActionParams, options?: RequestOptions): Promise<void> {
     const post = (id: string) =>
       apiConfig.httpClient.post<void>(
-        tenantPath(params.space_id, "actions/track"),
+        spacePath(params.space_id, "actions/track"),
         params.data !== undefined ? { id, key: params.key, data: params.data } : { id, key: params.key },
         options,
       );

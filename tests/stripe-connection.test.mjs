@@ -3,16 +3,16 @@ import test from "node:test";
 import { createArky } from "../dist/index.js";
 import { errorResponse, ids, recordFetch } from "./helpers/arky-fixtures.mjs";
 
-const TENANT_ID = "4c7a2e95-1d38-4b60-8f9e-0a5d3c7b2e14";
-const OTHER_TENANT_ID = "a7c3e1f5-6b28-4d90-9e4a-2f8d0b6c1e73";
-const savedCardTerms = { en: "Save this card for the Tenant's agreed renewals.", bs: "Sačuvaj karticu za prihvaćene obnove." };
+const SPACE_ID = "4c7a2e95-1d38-4b60-8f9e-0a5d3c7b2e14";
+const OTHER_SPACE_ID = "a7c3e1f5-6b28-4d90-9e4a-2f8d0b6c1e73";
+const savedCardTerms = { en: "Save this card for the Space's agreed renewals.", bs: "Sačuvaj karticu za prihvaćene obnove." };
 
 const PROVIDER_ID = "6e1a9c42-3b75-4d08-8f2e-5c9d1a7b3e60";
 
 function stripeLogin(webhook = { type: "not_configured" }) {
   return {
     id: PROVIDER_ID,
-    space_id: TENANT_ID,
+    space_id: SPACE_ID,
     type: { type: "stripe", account_id: "acct_merchant", livemode: false, publishable_key: "pk_test_merchant", secret_key: "restricted", charges_enabled: true, account_checked_at: 2, webhook },
     status: "active",
     created_at: 1,
@@ -23,7 +23,7 @@ function stripeLogin(webhook = { type: "not_configured" }) {
 function stripeOption(webhook = { type: "not_configured" }) {
   return {
     id: ids.paymentOption,
-    space_id: TENANT_ID,
+    space_id: SPACE_ID,
     key: "stripe",
     fields: [],
     status: "active",
@@ -45,22 +45,22 @@ test("Stripe is connected with the merchant's own keys under an app-picked id, e
   const calls = recordFetch(context, (call) => call.path.includes("/payment-options") ? stripeOption() : stripeLogin());
   const api = stripe();
   for (const removed of ["createWebhook", "rotateWebhookSecret"]) assert.equal(removed in api, false, removed);
-  for (const removed of ["stripe", "arkyStripe"]) assert.equal(removed in admin().space.paymentOption, false, removed);
+  for (const removed of ["stripe", "simulatedStripe"]) assert.equal(removed in admin().space.paymentOption, false, removed);
   const id = PROVIDER_ID;
-  await api.connectStripe({ space_id: TENANT_ID, id, restricted_key: "rk_test_merchant", publishable_key: "pk_test_merchant" });
-  await api.saveStripeWebhookSecret({ space_id: TENANT_ID, id, expected_updated_at: 2, signing_secret: "whsec_first", previous_secret_expires_at: null });
-  await api.saveStripeWebhookSecret({ space_id: TENANT_ID, id, expected_updated_at: 3, signing_secret: "whsec_next", previous_secret_expires_at: 1_700_000_000_000 });
-  await api.replaceStripeKeys({ space_id: TENANT_ID, id, expected_updated_at: 4, restricted_key: "rk_test_next", publishable_key: "pk_test_next" });
-  await api.refreshStripe({ space_id: TENANT_ID, id, expected_updated_at: 5 });
-  assert.deepEqual(await admin().space.paymentOption.createStripe({ space_id: TENANT_ID, provider_id: id, id: ids.paymentOption, key: "stripe", fields: [], status: "active", saved_card_terms: savedCardTerms }), stripeOption());
-  const base = `/v1/tenants/${TENANT_ID}/tenant-providers/stripe`;
+  await api.connectStripe({ space_id: SPACE_ID, id, restricted_key: "rk_test_merchant", publishable_key: "pk_test_merchant" });
+  await api.saveStripeWebhookSecret({ space_id: SPACE_ID, id, expected_updated_at: 2, signing_secret: "whsec_first", previous_secret_expires_at: null });
+  await api.saveStripeWebhookSecret({ space_id: SPACE_ID, id, expected_updated_at: 3, signing_secret: "whsec_next", previous_secret_expires_at: 1_700_000_000_000 });
+  await api.replaceStripeKeys({ space_id: SPACE_ID, id, expected_updated_at: 4, restricted_key: "rk_test_next", publishable_key: "pk_test_next" });
+  await api.refreshStripe({ space_id: SPACE_ID, id, expected_updated_at: 5 });
+  assert.deepEqual(await admin().space.paymentOption.createStripe({ space_id: SPACE_ID, provider_id: id, id: ids.paymentOption, key: "stripe", fields: [], status: "active", saved_card_terms: savedCardTerms }), stripeOption());
+  const base = `/v1/spaces/${SPACE_ID}/space-providers/stripe`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", base, { id, restricted_key: "rk_test_merchant", publishable_key: "pk_test_merchant" }],
     ["POST", `${base}/${id}/webhook-secret`, { expected_updated_at: 2, signing_secret: "whsec_first", previous_secret_expires_at: null }],
     ["POST", `${base}/${id}/webhook-secret`, { expected_updated_at: 3, signing_secret: "whsec_next", previous_secret_expires_at: 1_700_000_000_000 }],
     ["POST", `${base}/${id}/replace-keys`, { expected_updated_at: 4, restricted_key: "rk_test_next", publishable_key: "pk_test_next" }],
     ["POST", `${base}/${id}/refresh`, { expected_updated_at: 5 }],
-    ["POST", `/v1/tenants/${TENANT_ID}/payment-options/stripe`, { provider_id: id, id: ids.paymentOption, key: "stripe", fields: [], status: "active", saved_card_terms: savedCardTerms }],
+    ["POST", `/v1/spaces/${SPACE_ID}/payment-options/stripe`, { provider_id: id, id: ids.paymentOption, key: "stripe", fields: [], status: "active", saved_card_terms: savedCardTerms }],
   ]);
 });
 
@@ -81,44 +81,44 @@ test("checking a Stripe login's setup is a live read of the webhook the merchant
     ],
   };
   const calls = recordFetch(context, () => setup);
-  assert.deepEqual(await stripe().checkStripeSetup({ space_id: TENANT_ID, id: PROVIDER_ID }), setup);
-  await stripe().checkStripeSetup({ space_id: TENANT_ID, id: "login/one" });
-  const base = `/v1/tenants/${TENANT_ID}/tenant-providers/stripe`;
+  assert.deepEqual(await stripe().checkStripeSetup({ space_id: SPACE_ID, id: PROVIDER_ID }), setup);
+  await stripe().checkStripeSetup({ space_id: SPACE_ID, id: "login/one" });
+  const base = `/v1/spaces/${SPACE_ID}/space-providers/stripe`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", `${base}/${PROVIDER_ID}/setup`, {}, null],
     ["GET", `${base}/login%2Fone/setup`, {}, null],
   ]);
-  await assert.rejects(async () => stripe().checkStripeSetup({ space_id: "tenant/other", id: PROVIDER_ID }), TypeError);
+  await assert.rejects(async () => stripe().checkStripeSetup({ space_id: "space/other", id: PROVIDER_ID }), TypeError);
   assert.equal(calls.length, 2);
 });
 
-test("Stripe steps keep the explicit tenant they were called with and refuse an invented id or tenant before any request", async (context) => {
+test("Stripe steps keep the explicit space they were called with and refuse an invented id or space before any request", async (context) => {
   const calls = recordFetch(context, () => stripeLogin());
   const client = admin();
-  assert.equal("setTenantId" in client, false);
-  const params = { space_id: TENANT_ID, id: PROVIDER_ID, expected_updated_at: 7, restricted_key: "rk_test_scope", publishable_key: "pk_test_scope" };
+  assert.equal("setSpaceId" in client, false);
+  const params = { space_id: SPACE_ID, id: PROVIDER_ID, expected_updated_at: 7, restricted_key: "rk_test_scope", publishable_key: "pk_test_scope" };
   const pending = client.space.provider.replaceStripeKeys(params);
-  params.space_id = OTHER_TENANT_ID;
+  params.space_id = OTHER_SPACE_ID;
   await pending;
-  assert.equal(calls[0].path, `/v1/tenants/${TENANT_ID}/tenant-providers/stripe/${PROVIDER_ID}/replace-keys`);
-  const connect = { space_id: TENANT_ID, id: PROVIDER_ID, restricted_key: "rk", publishable_key: "pk" };
+  assert.equal(calls[0].path, `/v1/spaces/${SPACE_ID}/space-providers/stripe/${PROVIDER_ID}/replace-keys`);
+  const connect = { space_id: SPACE_ID, id: PROVIDER_ID, restricted_key: "rk", publishable_key: "pk" };
   for (const id of [undefined, "provider/one", PROVIDER_ID.toUpperCase()]) {
     await assert.rejects(async () => client.space.provider.connectStripe({ ...connect, id }), {
       name: "TypeError",
-      message: "The tenant provider id must be a canonical UUID v4 picked by the app",
+      message: "The space provider id must be a canonical UUID v4 picked by the app",
     });
   }
-  const option = { space_id: TENANT_ID, provider_id: PROVIDER_ID, id: ids.paymentOption, key: "stripe", fields: [], status: "active", saved_card_terms: savedCardTerms };
+  const option = { space_id: SPACE_ID, provider_id: PROVIDER_ID, id: ids.paymentOption, key: "stripe", fields: [], status: "active", saved_card_terms: savedCardTerms };
   for (const id of [undefined, "option/one", ids.paymentOption.toUpperCase()]) {
     await assert.rejects(async () => client.space.paymentOption.createStripe({ ...option, id }), {
       name: "TypeError",
       message: "The payment option id must be a canonical UUID v4 picked by the app",
     });
   }
-  for (const space_id of [undefined, "tenant/other"]) {
+  for (const space_id of [undefined, "space/other"]) {
     await assert.rejects(async () => client.space.provider.connectStripe({ ...connect, space_id }), {
       name: "TypeError",
-      message: "A Tenant target must be an explicit canonical UUID-v4",
+      message: "A Space target must be an explicit canonical UUID-v4",
     });
     await assert.rejects(async () => client.space.provider.refreshStripe({ space_id, id: PROVIDER_ID, expected_updated_at: 1 }), TypeError);
   }
@@ -131,16 +131,16 @@ test("editing Stripe wording sends its exact languages and version without chang
   result.type.saved_card_terms = changedTerms;
   const calls = recordFetch(context, () => result);
   const api = admin().space.paymentOption;
-  assert.deepEqual(await api.update({ space_id: TENANT_ID, id: ids.paymentOption, expected_updated_at: 7, fields: [], status: "active", saved_card_terms: changedTerms }), result);
+  assert.deepEqual(await api.update({ space_id: SPACE_ID, id: ids.paymentOption, expected_updated_at: 7, fields: [], status: "active", saved_card_terms: changedTerms }), result);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["PUT", `/v1/tenants/${TENANT_ID}/payment-options/${ids.paymentOption}`, { expected_updated_at: 7, fields: [], status: "active", saved_card_terms: changedTerms }],
+    ["PUT", `/v1/spaces/${SPACE_ID}/payment-options/${ids.paymentOption}`, { expected_updated_at: 7, fields: [], status: "active", saved_card_terms: changedTerms }],
   ]);
   assert.equal(result.type.saved_card_terms.en, undefined);
 });
 
 test("a refused Stripe step propagates the Server's code once without a retry", async (context) => {
   const calls = recordFetch(context, () => errorResponse(409, "PAYMENT_OPTION.STALE", "The payment option changed"));
-  await assert.rejects(stripe().saveStripeWebhookSecret({ space_id: TENANT_ID, id: PROVIDER_ID, expected_updated_at: 2, signing_secret: "whsec_first", previous_secret_expires_at: null }), (error) => {
+  await assert.rejects(stripe().saveStripeWebhookSecret({ space_id: SPACE_ID, id: PROVIDER_ID, expected_updated_at: 2, signing_secret: "whsec_first", previous_secret_expires_at: null }), (error) => {
     assert.equal(error.statusCode, 409);
     assert.equal(error.code, "PAYMENT_OPTION.STALE");
     return true;

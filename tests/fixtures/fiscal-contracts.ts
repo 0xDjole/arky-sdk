@@ -28,7 +28,7 @@ import type {
   FindFiscalDevicesParams,
   FindFiscalReceiptsByOrdersParams,
   FindFiscalReceiptsParams,
-  FindTenantFiscalReceiptsParams,
+  FindSpaceFiscalReceiptsParams,
   RecordedPayments,
   FiscalAgentOutcome,
   PostalAddress,
@@ -55,7 +55,7 @@ const heldDevice: FiscalDeviceReadiness = { type: "not_ready", reason: "counter_
 const heldAfterRestore: FiscalDeviceReadiness = { type: "not_ready", reason: "held_after_restore" };
 const businessBuyer: CroatiaBuyer = { type: "business", oib: "12345678903" };
 const goodsChain: FiscalAdvanceChain = { type: "goods" };
-const visitChain: FiscalAdvanceChain = { type: "target", target: { type: "booking", line_item_id: "7c2e9a41-5b38-4d06-8f1a-3e6b0d9c2a57" } };
+const visitChain: FiscalAdvanceChain = { type: "target", target: { type: "booking", line_id: "7c2e9a41-5b38-4d06-8f1a-3e6b0d9c2a57" } };
 const writtenByHand: FiscalReceiptSettlement = { type: "written_by_hand", hand_number: "17", written_at: 5 as EpochMilliseconds };
 const plainSale: TaxCoreInvoiceRequest = { invoiceType: "Normal", transactionType: "Sale", payment: [], items: [], cashier: "Ana Kovač" };
 const refund: TaxCoreInvoiceRequest = {
@@ -162,11 +162,11 @@ export type FiscalReceiptWireContracts = [
 type ReceiptApi = Arky["commerce"]["order"]["fiscalReceipt"];
 
 export type FiscalReceiptListContracts = [
-  Assert<Equal<FindFiscalReceiptsParams, FindTenantFiscalReceiptsParams | FindFiscalReceiptsByOrdersParams>>,
-  Assert<Equal<keyof FindTenantFiscalReceiptsParams, "space_id" | "order_ids" | "open" | "created_at_from" | "created_at_to" | "limit" | "cursor">>,
+  Assert<Equal<FindFiscalReceiptsParams, FindSpaceFiscalReceiptsParams | FindFiscalReceiptsByOrdersParams>>,
+  Assert<Equal<keyof FindSpaceFiscalReceiptsParams, "space_id" | "order_ids" | "open" | "created_at_from" | "created_at_to" | "limit" | "cursor">>,
   Assert<Equal<keyof FindFiscalReceiptsByOrdersParams, "space_id" | "order_ids" | "open" | "created_at_from" | "created_at_to" | "limit" | "cursor">>,
-  Assert<Equal<FindTenantFiscalReceiptsParams["created_at_from"], EpochMilliseconds | undefined>>,
-  Assert<Equal<FindTenantFiscalReceiptsParams["created_at_to"], EpochMilliseconds | undefined>>,
+  Assert<Equal<FindSpaceFiscalReceiptsParams["created_at_from"], EpochMilliseconds | undefined>>,
+  Assert<Equal<FindSpaceFiscalReceiptsParams["created_at_to"], EpochMilliseconds | undefined>>,
   Assert<Equal<FindFiscalReceiptsByOrdersParams["order_ids"], string[]>>,
   Assert<Accepts<FindFiscalReceiptsParams, { space_id: string; order_ids: string[] }>>,
   Assert<Accepts<FindFiscalReceiptsParams, { space_id: string; open: true; created_at_from: EpochMilliseconds; created_at_to: EpochMilliseconds }>>,

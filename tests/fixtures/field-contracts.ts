@@ -1,4 +1,4 @@
-import type { Field, FieldQuery, LocalizedMarkdown, LocalizedText, IdentityFieldDelete, FieldSchemaType, FieldTypeName } from "arky-sdk";
+import type { Field, FieldQuery, LocalizedMarkdown, LocalizedText, FieldDelete, FieldSchemaType, FieldTypeName } from "arky-sdk";
 import type { Field as PublicField } from "arky-sdk/types";
 import { selectLocalizedText } from "arky-sdk";
 
@@ -23,8 +23,8 @@ export type FieldContracts = [
   AssertTrue<"record" extends FieldTypeName ? true : false>,
   AssertTrue<"digital_product" extends FieldTypeName ? false : true>,
   AssertTrue<Equal<IdentityFieldType, { type: "identity"; identity_id: string }>>,
-  AssertTrue<Equal<Extract<FieldSchemaType, { type: "identity" }>, { type: "identity"; required: boolean; on_delete: IdentityFieldDelete }>>,
-  AssertTrue<Equal<IdentityFieldDelete, { type: "delete_record" } | { type: "clear" } | { type: "keep" }>>,
+  AssertTrue<Equal<Extract<FieldSchemaType, { type: "identity" }>, { type: "identity"; required: boolean; on_delete: FieldDelete }>>,
+  AssertTrue<Equal<FieldDelete, { type: "delete_record" } | { type: "clear" } | { type: "keep" }>>,
   AssertTrue<Equal<Extract<FieldSchemaType, { type: "email" }>, { type: "email"; required: boolean }>>,
   AssertTrue<Equal<Extract<FieldSchemaType, { type: "phone" }>, { type: "phone"; required: boolean }>>,
   AssertTrue<Equal<Extract<FieldQuery, { type: "identity" }>, { type: "identity"; key: string; identity_ids: string[] }>>,

@@ -1,11 +1,11 @@
 import type { AccessRule, AccessRuleTypeName } from "../types/permission";
 import type { PermissionLocationFilter } from "../types/permissionFilter";
-import type { TenantAccess, TenantAccessLocations } from "../types/access";
+import type { SpaceAccess, SpaceAccessLocations } from "../types/access";
 
 const notHeldByAdmin: readonly AccessRuleTypeName[] = [
   "read_indexes",
-  "network_tenants",
-  "create_tenant",
+  "network_spaces",
+  "create_space",
   "create_identity",
   "own_records",
   "catalog",
@@ -15,7 +15,7 @@ const notHeldByAdmin: readonly AccessRuleTypeName[] = [
   "product_allowance",
   "purchase_limit",
   "purchase_minimum",
-  "tenant_features",
+  "space_features",
   "receive_bookings",
   "identities_deny",
   "parent_identities",
@@ -37,7 +37,7 @@ const notHeldByAdmin: readonly AccessRuleTypeName[] = [
   "company_bookings",
 ];
 
-function heldPermissions(access: TenantAccess): AccessRule[] {
+function heldPermissions(access: SpaceAccess): AccessRule[] {
   return access.access_definitions.flatMap((entry) => entry.rules);
 }
 
@@ -50,12 +50,12 @@ function writes(permission: AccessRule): boolean {
   return !("action" in permission) || permission.action === "write";
 }
 
-function heldByAdmin(access: TenantAccess, type: AccessRuleTypeName): boolean {
-  return !notHeldByAdmin.includes(type) && tenantAccessIsAdmin(access);
+function heldByAdmin(access: SpaceAccess, type: AccessRuleTypeName): boolean {
+  return !notHeldByAdmin.includes(type) && spaceAccessIsAdmin(access);
 }
 
 function locationFilterLists(
-  access: TenantAccess,
+  access: SpaceAccess,
   type: "fulfillment" | "inventory",
 ): PermissionLocationFilter[][] {
   return heldPermissions(access).flatMap((permission) =>
@@ -75,18 +75,18 @@ function reachedLocations(filters: PermissionLocationFilter[]): string[] {
   return first.location_ids.filter((id) => rest.every((filter) => filter.location_ids.includes(id)));
 }
 
-export function tenantAccessIsAdmin(access: TenantAccess | null | undefined): boolean {
+export function spaceAccessIsAdmin(access: SpaceAccess | null | undefined): boolean {
   if (!access) return false;
   return access.owner || heldPermissions(access).some((permission) => permission.type === "admin");
 }
 
-export function tenantAccessHolds(access: TenantAccess | null | undefined, type: AccessRuleTypeName): boolean {
+export function spaceAccessHolds(access: SpaceAccess | null | undefined, type: AccessRuleTypeName): boolean {
   if (!access) return false;
   return heldByAdmin(access, type) || heldPermissions(access).some((permission) => permission.type === type);
 }
 
-export function tenantAccessReads(
-  access: TenantAccess | null | undefined,
+export function spaceAccessReads(
+  access: SpaceAccess | null | undefined,
   type: Exclude<AccessRuleTypeName, "identities_deny">,
 ): boolean {
   if (!access) return false;
@@ -96,8 +96,8 @@ export function tenantAccessReads(
   );
 }
 
-export function tenantAccessPermits(
-  access: TenantAccess | null | undefined,
+export function spaceAccessPermits(
+  access: SpaceAccess | null | undefined,
   type: Exclude<AccessRuleTypeName, "identities_deny">,
 ): boolean {
   if (!access) return false;
@@ -109,22 +109,22 @@ export function tenantAccessPermits(
   );
 }
 
-export function tenantAccessCovers(
-  access: TenantAccess | null | undefined,
+export function spaceAccessCovers(
+  access: SpaceAccess | null | undefined,
   type: "fulfillment" | "inventory",
   locationId: string,
 ): boolean {
   if (!access) return false;
-  if (tenantAccessIsAdmin(access)) return true;
+  if (spaceAccessIsAdmin(access)) return true;
   return locationFilterLists(access, type).some((filters) => coversLocation(filters, locationId));
 }
 
-export function tenantAccessLocations(
-  access: TenantAccess | null | undefined,
+export function spaceAccessLocations(
+  access: SpaceAccess | null | undefined,
   type: "fulfillment" | "inventory",
-): TenantAccessLocations | null {
+): SpaceAccessLocations | null {
   if (!access) return null;
-  if (tenantAccessIsAdmin(access)) return { type: "all" };
+  if (spaceAccessIsAdmin(access)) return { type: "all" };
   const lists = locationFilterLists(access, type);
   if (lists.length === 0) return null;
   if (lists.some((filters) => filters.length === 0)) return { type: "all" };

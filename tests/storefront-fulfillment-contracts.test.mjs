@@ -3,13 +3,13 @@ import test from "node:test";
 import { createArky } from "../dist/index.js";
 import { apiUrl, fixedIdFactories, ids, storefrontIdentity, recordFetch, visitorStorage, visitorToken } from "./helpers/arky-fixtures.mjs";
 
-const clientBase = `/v1/tenants/${storefrontIdentity.spaceId}`;
+const clientBase = `/v1/spaces/${storefrontIdentity.spaceId}`;
 const returnId = "6d3b9e14-7a28-4c50-b1f6-2e8a4d9c7b03";
 
 test("a buyer reads their order's fulfillment timeline from one exact route", async (context) => {
   const timeline = [{
     fulfillment_job_id: "job",
-    order_delivery_group_id: "group",
+    order_delivery_id: "group",
     method: { type: "delivery" },
     status: { type: "in_progress" },
     timing: { type: "asap" },
@@ -33,7 +33,7 @@ test("a_user_shipment_carries_trackings", async (context) => {
   ];
   const timeline = [{
     fulfillment_job_id: "job",
-    order_delivery_group_id: "group",
+    order_delivery_id: "group",
     method: { type: "delivery" },
     status: { type: "in_progress" },
     timing: { type: "asap" },
@@ -53,7 +53,7 @@ test("a buyer's return names the drop-off location as decided only when one is c
   const request = {
     space_id: storefrontIdentity.spaceId,
     id: returnId,
-    type: { type: "order", order_id: ids.order, lines: [{ id: "line", order_product_line_item_id: ids.line, unit_spans: [{ first_unit: 0, quantity: 1 }], reason: "damaged", items: [{ inventory_item_id: "stock-item", quantity: 1 }] }] },
+    type: { type: "order", order_id: ids.order, lines: [{ id: "line", order_line_id: ids.line, unit_spans: [{ first_unit: 0, quantity: 1 }], reason: "damaged", items: [{ inventory_item_id: "stock-item", quantity: 1 }] }] },
     destination: { type: "undecided" },
   };
   await client.commerce.return.create(request);
@@ -62,7 +62,7 @@ test("a buyer's return names the drop-off location as decided only when one is c
     ["POST", `${clientBase}/returns`, { type: "undecided" }],
     ["POST", `${clientBase}/returns`, { type: "decided", location_id: "warehouse" }],
   ]);
-  const { space_id: _tenant, ...expectedBody } = request;
+  const { space_id: _space, ...expectedBody } = request;
   assert.equal("destination_location_id" in calls[0].body, false);
   assert.deepEqual(calls[0].body, expectedBody);
 });

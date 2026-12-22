@@ -13,7 +13,7 @@ import type {
   MeFindRecordsParams,
   MeFindSpacesParams,
 } from "../types/lookup";
-import type { Space } from "../types/tenant";
+import type { Space } from "../types/space";
 import type {
   ClientOwnChannelParams,
   GetOwnIdentityFileParams,
@@ -46,8 +46,8 @@ import type {
 import { isOrderToken } from "../utils/orderToken";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { requireTenantId } from "../utils/tenantTarget";
-import { segment, tenantPath } from "./paths";
+import { requireSpaceId } from "../utils/spaceTarget";
+import { segment, spacePath } from "./paths";
 
 const mePath = "/v1/identities/me";
 const tokensPath = `${mePath}/tokens`;
@@ -102,13 +102,13 @@ export function createIdentityMeApi(apiConfig: ApiConfig) {
     bookingResource: createOwnBookingResourceApi(apiConfig.httpClient),
 
     findBookings(params: MeFindBookingsParams, options?: RequestOptions): Promise<PaginatedResponse<IdentityBooking>> {
-      requireTenantId(params.space_id);
+      requireSpaceId(params.space_id);
       checkFlatQuery(params);
       return apiConfig.httpClient.post<PaginatedResponse<IdentityBooking>>(`${mePath}/bookings/query`, params, options);
     },
 
     findRecords(params: MeFindRecordsParams, options?: RequestOptions): Promise<PaginatedResponse<ContentRecord>> {
-      requireTenantId(params.space_id);
+      requireSpaceId(params.space_id);
       checkFlatQuery(params);
       return apiConfig.httpClient.post<PaginatedResponse<ContentRecord>>(`${mePath}/records/query`, params, options);
     },
@@ -127,8 +127,8 @@ export function createIdentityMeApi(apiConfig: ApiConfig) {
       return apiConfig.httpClient.get<OwnIdentity>(mePath, options);
     },
 
-    getTenants(options?: RequestOptions): Promise<string[]> {
-      return apiConfig.httpClient.get<string[]>(`${mePath}/tenants`, options);
+    getSpaces(options?: RequestOptions): Promise<string[]> {
+      return apiConfig.httpClient.get<string[]>(`${mePath}/spaces`, options);
     },
 
     getFile(params: GetOwnIdentityFileParams, options?: RequestOptions): Promise<PrivateFileLink> {
@@ -168,7 +168,7 @@ export function createIdentityMeApi(apiConfig: ApiConfig) {
 
     unsubscribe(params: ClientOwnChannelParams, options?: RequestOptions): Promise<OwnIdentity> {
       return apiConfig.httpClient.post<OwnIdentity>(
-        tenantPath(params.space_id, "identities/me/contacts/unsubscribe"),
+        spacePath(params.space_id, "identities/me/contacts/unsubscribe"),
         { address: params.channel },
         options,
       );
@@ -176,7 +176,7 @@ export function createIdentityMeApi(apiConfig: ApiConfig) {
 
     resubscribe(params: ClientOwnChannelParams, options?: RequestOptions): Promise<OwnIdentity> {
       return apiConfig.httpClient.post<OwnIdentity>(
-        tenantPath(params.space_id, "identities/me/contacts/resubscribe"),
+        spacePath(params.space_id, "identities/me/contacts/resubscribe"),
         { address: params.channel },
         options,
       );
@@ -201,9 +201,9 @@ export function createIdentityMeApi(apiConfig: ApiConfig) {
           tokensPath,
           {
             id: requireId(params.id, "API token"),
-            space_id: requireTenantId(params.space_id),
+            space_id: requireSpaceId(params.space_id),
             name: params.name,
-            standard_tenants: params.standard_tenants,
+            standard_spaces: params.standard_spaces,
             expiry: params.expiry,
           },
           options,

@@ -7,15 +7,15 @@ import { ids, installGlobal, jsonResponse, recordFetch } from "./helpers/arky-fi
 const api_url = "https://api.example.test";
 const simulated = { type: "simulator", api_url };
 const provider = { type: "provider" };
-const stripe = { type: "stripe_embedded_checkout", publishable_key: "pk_test_arky_tenant", client_secret: "cs_arky_7_secret_random7", expires_at: 1_900_000_000_000, runs_on: simulated };
+const stripe = { type: "stripe_embedded_checkout", publishable_key: "pk_test_arky_space", client_secret: "cs_arky_7_secret_random7", expires_at: 1_900_000_000_000, runs_on: simulated };
 const monri = { type: "monri_components", environment: "test", authenticity_token: "arky-authenticity", client_secret: "monri_session_secret_randommonri", save_card: false, runs_on: simulated };
 const setup = {
   method: { type: { type: "stripe", setup: { type: "dedicated" }, status: { type: "requested" } } },
   client_secret: "seti_arky_3_secret_randomseti",
-  publishable_key: "pk_test_arky_tenant",
+  publishable_key: "pk_test_arky_space",
   runs_on: simulated,
 };
-const cardConfirmation = { type: "stripe_card_confirmation", publishable_key: "pk_test_arky", client_secret: "pi_tenant_secret_exact", stripe_payment_method_id: "pm_tenant_card", runs_on: simulated };
+const cardConfirmation = { type: "stripe_card_confirmation", publishable_key: "pk_test_arky", client_secret: "pi_space_secret_exact", stripe_payment_method_id: "pm_space_card", runs_on: simulated };
 const billing = { full_name: "Test Buyer", address: "Test Street 1", city: "Sarajevo", zip: "71000", phone: "+38761123456", country: "BA", email: "buyer@example.test" };
 const simulatorPayments = `${api_url}/v1/simulator/payments`;
 const simulator_texts = { title: "Pagamento di prova", description: "Nessun denaro reale si muove", complete: "Paga", decline: "Rifiuta", expire: "Scade", cancel: "Annulla" };
@@ -122,8 +122,8 @@ test("simulatePayment posts the client secret and outcome to the address the pay
     [simulatorPayments, "POST", { type: "stripe_checkout", client_secret: stripe.client_secret, outcome: "complete" }],
     [simulatorPayments, "POST", { type: "stripe_checkout", client_secret: stripe.client_secret, outcome: "decline" }],
     [simulatorPayments, "POST", { type: "stripe_checkout", client_secret: stripe.client_secret, outcome: "expire" }],
-    [simulatorPayments, "POST", { type: "stripe_payment_intent", client_secret: cardConfirmation.client_secret, outcome: "complete", payment_method: "pm_tenant_card" }],
-    [simulatorPayments, "POST", { type: "stripe_payment_intent", client_secret: cardConfirmation.client_secret, outcome: "decline", payment_method: "pm_tenant_card" }],
+    [simulatorPayments, "POST", { type: "stripe_payment_intent", client_secret: cardConfirmation.client_secret, outcome: "complete", payment_method: "pm_space_card" }],
+    [simulatorPayments, "POST", { type: "stripe_payment_intent", client_secret: cardConfirmation.client_secret, outcome: "decline", payment_method: "pm_space_card" }],
     [simulatorPayments, "POST", { type: "monri", client_secret: monri.client_secret, outcome: "decline" }],
     [simulatorPayments, "POST", { type: "card_setup", client_secret: setup.client_secret, outcome: "cancel" }],
   ]);

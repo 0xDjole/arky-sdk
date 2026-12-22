@@ -48,20 +48,20 @@ import type { Order } from "../types/order";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
 import { stripUndefinedQuery } from "../utils/queryParams";
-import { segment, tenantPath, tenantRecordPath } from "./paths";
+import { segment, spacePath, spaceRecordPath } from "./paths";
 
 const collection = "carts";
 
 export const createCartApi = (apiConfig: ApiConfig) => {
-  const cartPath = (tenantId: string, id: string) => tenantRecordPath(tenantId, collection, id);
-  const action = <T>(tenantId: string, id: string, path: string, body: object, options?: TransportOptions<T>) =>
-    apiConfig.httpClient.post<T>(`${cartPath(tenantId, id)}/${path}`, body, options);
+  const cartPath = (spaceId: string, id: string) => spaceRecordPath(spaceId, collection, id);
+  const action = <T>(spaceId: string, id: string, path: string, body: object, options?: TransportOptions<T>) =>
+    apiConfig.httpClient.post<T>(`${cartPath(spaceId, id)}/${path}`, body, options);
 
   return {
     find(params: CartFindParams, options?: RequestOptions): Promise<PaginatedResponse<Cart>> {
       checkFlatQuery(params);
       const { space_id, ...body } = params;
-      return apiConfig.httpClient.post<PaginatedResponse<Cart>>(tenantPath(space_id, `${collection}/query`), body, options);
+      return apiConfig.httpClient.post<PaginatedResponse<Cart>>(spacePath(space_id, `${collection}/query`), body, options);
     },
 
     get(params: GetCartParams, options?: TransportOptions<Cart>): Promise<Cart> {
@@ -76,7 +76,7 @@ export const createCartApi = (apiConfig: ApiConfig) => {
     create(params: CreateCartParams, options?: TransportOptions<CreatedCart>): Promise<CreatedCart> {
       requireId(params.id, "cart");
       const { space_id, ...body } = params;
-      return apiConfig.httpClient.post<CreatedCart>(tenantPath(space_id, collection), body, options);
+      return apiConfig.httpClient.post<CreatedCart>(spacePath(space_id, collection), body, options);
     },
 
     update(params: UpdateCartParams, options?: TransportOptions<Cart>): Promise<Cart> {
@@ -122,7 +122,7 @@ export const createCartApi = (apiConfig: ApiConfig) => {
         params.space_id,
         params.id,
         "items/remove",
-        { expected_updated_at: params.expected_updated_at, line_item_id: params.line_item_id },
+        { expected_updated_at: params.expected_updated_at, line_id: params.line_id },
         options,
       );
     },
@@ -181,7 +181,7 @@ export const createCartApi = (apiConfig: ApiConfig) => {
 
     quotePurchase(params: QuotePurchaseParams, options?: RequestOptions): Promise<CartQuote> {
       const { space_id, ...body } = params;
-      return apiConfig.httpClient.post<CartQuote>(tenantPath(space_id, "orders/quote"), body, options);
+      return apiConfig.httpClient.post<CartQuote>(spacePath(space_id, "orders/quote"), body, options);
     },
 
     offer: {
@@ -220,7 +220,7 @@ export const createCartApi = (apiConfig: ApiConfig) => {
       requireId(params.order_id, "order");
       if (!isOrderToken(params.order_token)) throw new TypeError("A canonical order token is required");
       const { space_id, ...body } = params;
-      return apiConfig.httpClient.post<CheckoutAcceptance>(tenantPath(space_id, `${collection}/accept`), body, options);
+      return apiConfig.httpClient.post<CheckoutAcceptance>(spacePath(space_id, `${collection}/accept`), body, options);
     },
 
     checkoutOnAccount(params: CheckoutCartOnAccountParams, options?: RequestOptions): Promise<CheckoutAcceptance> {
@@ -228,7 +228,7 @@ export const createCartApi = (apiConfig: ApiConfig) => {
       if (!isOrderToken(params.order_token)) throw new TypeError("A canonical order token is required");
       const { space_id, ...body } = params;
       return apiConfig.httpClient.post<CheckoutAcceptance>(
-        tenantPath(space_id, `${collection}/accept-on-account`),
+        spacePath(space_id, `${collection}/accept-on-account`),
         body,
         options,
       );
@@ -297,7 +297,7 @@ export const createCartApi = (apiConfig: ApiConfig) => {
 
     previewLink(params: ClientPreviewCartLinkParams, options?: TransportOptions<CartLinkPreview>): Promise<CartLinkPreview> {
       return apiConfig.httpClient.get<CartLinkPreview>(
-        tenantPath(params.space_id, `${collection}/links/${segment(params.token)}`),
+        spacePath(params.space_id, `${collection}/links/${segment(params.token)}`),
         {
           ...options,
           params: stripUndefinedQuery({
@@ -314,7 +314,7 @@ export const createCartApi = (apiConfig: ApiConfig) => {
       if (!isOrderToken(params.order_token)) throw new TypeError("A canonical order token is required");
       const { space_id, token } = params;
       return apiConfig.httpClient.post<CartLinkAcceptance>(
-        tenantPath(space_id, `${collection}/links/${segment(token)}/accept`),
+        spacePath(space_id, `${collection}/links/${segment(token)}/accept`),
         {
           continuation: params.continuation,
           order_id: params.order_id,

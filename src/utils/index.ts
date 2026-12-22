@@ -18,7 +18,7 @@ export {
   convertToMinor,
   getCurrencyMinorUnits,
   isCurrency,
-  SUPPORTED_TENANT_CURRENCIES,
+  SUPPORTED_SPACE_CURRENCIES,
 } from "./price";
 
 export {
@@ -73,13 +73,13 @@ export {
   selectFulfillmentMoveUnits,
 } from "./fulfillmentSelection";
 export {
-  tenantAccessCovers,
-  tenantAccessHolds,
-  tenantAccessIsAdmin,
-  tenantAccessLocations,
-  tenantAccessPermits,
-  tenantAccessReads,
-} from "./tenantAccess";
+  spaceAccessCovers,
+  spaceAccessHolds,
+  spaceAccessIsAdmin,
+  spaceAccessLocations,
+  spaceAccessPermits,
+  spaceAccessReads,
+} from "./spaceAccess";
 export { FulfillmentSelectionError } from "../types/fulfillmentSelection";
 export { copyPriceRef } from "./cartInputs";
 export { isCanonicalId, requireId } from "./ids";

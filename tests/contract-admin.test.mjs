@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createArky } from "../dist/index.js";
-import { SUPPORTED_TENANT_CURRENCIES, convertToMajor, convertToMinor, formatMinor, getCurrencyMinorUnits } from "../dist/utils.js";
+import { SUPPORTED_SPACE_CURRENCIES, convertToMajor, convertToMinor, formatMinor, getCurrencyMinorUnits } from "../dist/utils.js";
 import { accessToken, authToken, errorResponse, ids, recordFetch, serverSession, userRecord } from "./helpers/arky-fixtures.mjs";
 
-const TENANT_ID = "4f2a9c61-7e3b-4d85-a0c9-1b6e8d3f5a27";
+const SPACE_ID = "4f2a9c61-7e3b-4d85-a0c9-1b6e8d3f5a27";
 const API = "https://api.example.test";
 
-const expectedTenantCurrencies = [
+const expectedSpaceCurrencies = [
   "usd", "aed", "afn", "all", "amd", "ang", "aoa", "ars", "aud", "awg", "azn", "bam", "bbd", "bdt", "bhd", "bif", "bmd", "bnd", "bob", "brl",
   "bsd", "bwp", "byn", "bzd", "cad", "cdf", "chf", "clp", "cny", "cop", "crc", "cve", "czk", "djf", "dkk", "dop", "dzd", "egp", "etb", "eur",
   "fjd", "fkp", "gbp", "gel", "gip", "gmd", "gnf", "gtq", "gyd", "hkd", "hnl", "htg", "huf", "idr", "ils", "inr", "isk", "jmd", "jod", "jpy",
@@ -46,10 +46,10 @@ const arkySurface = {
   "commerce.inventoryUnit": ["allocate", "correctSerial", "find", "get", "makeAvailable", "move", "receive", "setAside", "unassign", "writeOff"],
   "commerce.library": ["download", "findAssets", "findGrants", "findProducts", "getProduct"],
   "commerce.minimumProgress": ["get"],
-  "commerce.order": ["answerBookingByLink", "answerBookingItem", "cancel", "cancelBookingItem", "cancelBookingSeries", "cancelProductItem", "correctDeliveryAddress", "disputeIdentity", "downloadAsset", "find", "findBookingItems", "findBookingReminders", "findFinancialSummaries", "findFulfillments", "findOrdersPayments", "findPayments", "findProducts", "fromLink", "get", "getFinancialSummary", "getPayment", "rescheduleBookingItem", "rescheduleBookingSeries", "resendReceipt", "resizeBookingItem", "resumePayment", "retainedToken", "revokeAccess", "stepBookingItem", "takeOffBookingAddOn", "update", "updateBookingItem"],
+  "commerce.order": ["answerBookingByLink", "answerBookingItem", "cancel", "cancelBookingItem", "cancelBookingSeries", "cancelProductItem", "correctDeliveryAddress", "disputeIdentity", "downloadAsset", "find", "findBookingItems", "findBookingReminders", "findFinancialSummaries", "findFulfillments", "findOrdersPayments", "findPayments", "findProducts", "fromLink", "get", "getFinancialSummary", "getPayment", "rescheduleBookingItem", "rescheduleBookingSeries", "resendReceipt", "resizeBookingItem", "resumePayment", "retainedToken", "revokeAccess", "stepBookingItem", "takeOffBookingSupplement", "update", "updateBookingItem"],
   "commerce.order.fiscalReceipt": ["copy", "correct", "deliver", "find", "get", "issue", "settle"],
   "commerce.order.invoice": ["attachOutside", "createOutsideCreditNote", "deleteOutsideCreditNote", "detachOutside", "find", "findUnissued", "get", "issue", "reissue"],
-  "commerce.order.reduction": ["create", "find", "get", "void"],
+  "commerce.order.credit": ["create", "find", "get", "void"],
   "commerce.payment": ["allocateRefund", "cancel", "cancelRefund", "createRefund", "dismissIncoming", "find", "findIncoming", "get", "record", "recordMadeRefund", "recordRefundReceipt", "resolveCharge", "resolveHold", "resolveRefund", "retryIncoming", "void"],
   "commerce.paymentMethod": ["cancelSetup", "completeSetup", "find", "get", "requestSetup", "revoke", "startSetup"],
   "commerce.price": ["batch", "copy", "create", "delete", "find", "get", "update"],
@@ -58,7 +58,7 @@ const arkySurface = {
   "commerce.promotion": ["create", "delete", "find", "get", "getByKey", "update"],
   "commerce.promotionCode": ["create", "createBatch", "delete", "find", "get", "getByCode", "update"],
   "commerce.rental": ["execute", "find", "get"],
-  "commerce.return": ["cancel", "create", "execute", "find", "findRentalOptions", "get", "getDestinationOptions", "getInspectionUnit", "getOrderOptions", "reduction", "updateTrackings"],
+  "commerce.return": ["cancel", "create", "execute", "find", "findRentalOptions", "get", "getDestinationOptions", "getInspectionUnit", "getOrderOptions", "credit", "updateTrackings"],
   "commerce.subscription": ["assign", "cancel", "changeTerms", "find", "findChanges", "findHistory", "findOrders", "get", "getCalendar", "getDeliveryOptions", "getSwitchDeliveryOptions", "getTerms", "pause", "resume", "reviewCancellation", "reviewSwitch", "reviewTerms", "revoke", "scheduleEnd", "selectPaymentMethod", "skipNext", "switch", "transferMinimum", "withdrawTerms"],
   companies: ["create", "delete", "find", "findAssignableAccess", "findLocations", "findMemberships", "get", "getAccess", "reviewTaxRegistration", "setPurchasing", "setTax", "submitTaxRegistration", "update", "updateForMember"],
   "companies.identityAccess": ["create", "delete", "find", "get", "resendInvite", "update"],
@@ -74,7 +74,7 @@ const arkySurface = {
   layout: ["create", "delete", "find", "get", "getByKey", "update"],
   "layout.element": ["find", "save"],
   live: ["subscribe"],
-  me: ["delete", "export", "findBookings", "findMemberships", "findRecords", "findSpaces", "getFile", "getMe", "getTenants", "resubscribe", "setAlertPhone", "unsubscribe", "updateProfile"],
+  me: ["delete", "export", "findBookings", "findMemberships", "findRecords", "findSpaces", "getFile", "getMe", "getSpaces", "resubscribe", "setAlertPhone", "unsubscribe", "updateProfile"],
   "me.bookingResource": ["create", "findBookings", "get", "update"],
   "me.cartConfirmations": ["accept", "decline", "find"],
   "me.session": ["find", "revoke"],
@@ -101,11 +101,11 @@ const arkySurface = {
   "space.invoiceNumbers": ["confirm", "find"],
   "space.location": ["create", "delete", "find", "get", "getByKey", "setFiscal", "update"],
   "space.market": ["create", "delete", "find", "get", "getByKey", "update"],
-  "space.networkTenant": ["changeType", "create", "find"],
-  "space.paymentOption": ["create", "createArkyMonri", "createArkyStripe", "createMonri", "createStripe", "find", "get", "getByKey", "update"],
+  "space.networkSpace": ["changeType", "create", "find"],
+  "space.paymentOption": ["create", "createSimulatedMonri", "createSimulatedStripe", "createMonri", "createStripe", "find", "get", "getByKey", "update"],
   "space.phoneNumber": ["create", "delete", "find", "get", "setUpAgain"],
   "space.plan": ["get"],
-  "space.provider": ["checkResendSetup", "checkStripeSetup", "connectAnthropic", "connectArkyAnthropic", "connectArkyCerebras", "connectArkyCroatiaCis", "connectArkyDeepSeek", "connectArkyElevenLabs", "connectArkyInstagram", "connectArkyMonri", "connectArkyOfsCloud", "connectArkyOpenAi", "connectArkyPush", "connectArkyResend", "connectArkyStripe", "connectArkyTurnstile", "connectArkyTwilio", "connectArkyViber", "connectArkyWhatsApp", "connectCerebras", "connectCroatiaCis", "connectDeepSeek", "connectElevenLabs", "connectInstagram", "connectMonri", "connectOfsCloud", "connectOpenAi", "connectPush", "connectResend", "connectSmsName", "connectSmsNumber", "connectStripe", "connectTurnstile", "connectTwilio", "connectViber", "connectWhatsApp", "delete", "find", "findLogins", "findParentLogins", "findResendDomains", "get", "refreshStripe", "replaceAnthropicKey", "replaceCerebrasKey", "replaceCroatiaCisCertificate", "replaceDeepSeekKey", "replaceElevenLabsKey", "replaceInstagramKeys", "replaceMonriMerchantKey", "replaceOpenAiKey", "replacePushKeys", "replaceResendKey", "replaceStripeKeys", "replaceTurnstileKey", "replaceTwilioAuthToken", "replaceViberKeys", "replaceWhatsAppKeys", "saveStripeWebhookSecret", "setResendStandardAddresses", "setStatus", "setUpElevenLabsAgain"],
+  "space.provider": ["checkResendSetup", "checkStripeSetup", "connectAnthropic", "connectSimulatedAnthropic", "connectSimulatedCerebras", "connectSimulatedCroatiaCis", "connectSimulatedDeepSeek", "connectSimulatedElevenLabs", "connectSimulatedInstagram", "connectSimulatedMonri", "connectSimulatedOfsCloud", "connectSimulatedOpenAi", "connectSimulatedPush", "connectSimulatedResend", "connectSimulatedStripe", "connectSimulatedTurnstile", "connectSimulatedTwilio", "connectSimulatedViber", "connectSimulatedWhatsApp", "connectCerebras", "connectCroatiaCis", "connectDeepSeek", "connectElevenLabs", "connectInstagram", "connectMonri", "connectOfsCloud", "connectOpenAi", "connectPush", "connectResend", "connectSmsName", "connectSmsNumber", "connectStripe", "connectTurnstile", "connectTwilio", "connectViber", "connectWhatsApp", "delete", "find", "findLogins", "findParentLogins", "findResendDomains", "get", "refreshStripe", "replaceAnthropicKey", "replaceCerebrasKey", "replaceCroatiaCisCertificate", "replaceDeepSeekKey", "replaceElevenLabsKey", "replaceInstagramKeys", "replaceMonriMerchantKey", "replaceOpenAiKey", "replacePushKeys", "replaceResendKey", "replaceStripeKeys", "replaceTurnstileKey", "replaceTwilioAuthToken", "replaceViberKeys", "replaceWhatsAppKeys", "saveStripeWebhookSecret", "setResendStandardAddresses", "setStatus", "setUpElevenLabsAgain"],
   "space.salesChannel": ["create", "delete", "find", "get", "getByKey", "update"],
   "space.shippingMethod": ["create", "delete", "find", "get", "getByKey", "update"],
   "space.shippingProfile": ["create", "delete", "find", "get", "getByKey", "update"],
@@ -114,9 +114,9 @@ const arkySurface = {
   "space.simulator.payments": ["decline", "expire", "pay"],
   "space.simulator.plannedOutcomes": ["create", "find", "remove"],
   "space.simulator.sms": ["find"],
-  "space.standardTenants": ["find", "get", "getUsage"],
+  "space.standardSpaces": ["find", "get", "getUsage"],
   "space.taxCategory": ["create", "delete", "find", "get", "getByKey", "update"],
-  "space.testTenants": ["find", "findByLiveTenants"],
+  "space.testSpaces": ["find", "findByLiveSpaces"],
   "space.transcription": ["create"],
   "space.usage": ["get"],
   "space.writtenText": ["create"],
@@ -144,9 +144,9 @@ function arky() {
   return createArky({ apiUrl: API, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
-test("tenant currencies and minor units match the Server's currency table, in its order", () => {
-  assert.deepEqual([...SUPPORTED_TENANT_CURRENCIES], expectedTenantCurrencies);
-  for (const currency of expectedTenantCurrencies) {
+test("space currencies and minor units match the Server's currency table, in its order", () => {
+  assert.deepEqual([...SUPPORTED_SPACE_CURRENCIES], expectedSpaceCurrencies);
+  for (const currency of expectedSpaceCurrencies) {
     assert.equal(getCurrencyMinorUnits(currency), minorUnitExceptions[currency] ?? 2, currency);
   }
   assert.equal(convertToMinor(1.234, "kwd"), 1234);
@@ -174,7 +174,7 @@ test("the unified createArky client exposes the exact unified surface", () => {
 
 test("deleted features, split index managers, and discovery list methods are absent from createArky", () => {
   const client = arky();
-  for (const removed of ["setTenantId", "getTenantId", "social", "automations", "mailbox", "mailboxes", "campaign", "campaigns", "leadResearch", "cms", "crm", "user", "eshop", "network", "tenant", "storefront", "delegates", "auditLog"]) {
+  for (const removed of ["setSpaceId", "getSpaceId", "social", "automations", "mailbox", "mailboxes", "campaign", "campaigns", "leadResearch", "cms", "crm", "user", "eshop", "network", "space", "storefront", "delegates", "auditLog"]) {
     assert.equal(removed in client, false, removed);
   }
   for (const removed of [
@@ -206,7 +206,7 @@ test("deleted features, split index managers, and discovery list methods are abs
   for (const removed of ["subscription", "open", "networkCategory", "networkAccess"]) assert.equal(removed in client.space, false, removed);
   assert.equal("digitalAsset" in client.commerce, false);
   assert.equal("requestEmailProof" in client.auth, false);
-  for (const removed of ["networkProviderEvent", "resendEvent", "stripeBillingEvent", "tenantPlanCharge", "admin", "identityIndex", "spaceIndex"]) {
+  for (const removed of ["networkProviderEvent", "resendEvent", "stripeBillingEvent", "spacePlanCharge", "admin", "identityIndex", "spaceIndex"]) {
     assert.equal(removed in client.platform, false, removed);
   }
   assert.equal("member" in client, false);
@@ -223,16 +223,16 @@ test("broadcasts are created under the app-picked id, scheduled, sent and tested
   const content = { en: { subject: "Spring", preheader: null, html: "<p>Spring</p>", text: "Spring" } };
   const emailType = { type: "email", email: { sender_provider_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", from_name: "Shop", reply_to_provider_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", default_language: "en", content }, audience };
   const otherType = { ...emailType, email: { ...emailType.email, from_name: "Shop team" }, audience: offeringAudience };
-  await api.get({ space_id: TENANT_ID, id: broadcastId });
-  await api.create({ space_id: TENANT_ID, id: broadcastId, key: "spring", type: emailType });
-  await api.update({ space_id: TENANT_ID, id: broadcastId, expected_updated_at: 1, type: otherType });
-  await api.preview({ space_id: TENANT_ID, id: broadcastId, language: "en" });
-  await api.test({ space_id: TENANT_ID, id: broadcastId, outgoing_message_id: testId, language: "en" });
-  await api.schedule({ space_id: TENANT_ID, id: broadcastId, expected_updated_at: 2, send_at: 1_900_000_000_000 });
-  await api.unschedule({ space_id: TENANT_ID, id: broadcastId, expected_updated_at: 3 });
-  await api.send({ space_id: TENANT_ID, id: broadcastId, expected_updated_at: 4 });
-  await api.delete({ space_id: TENANT_ID, id: broadcastId, expected_updated_at: 5 });
-  const base = `/v1/tenants/${TENANT_ID}/broadcasts`;
+  await api.get({ space_id: SPACE_ID, id: broadcastId });
+  await api.create({ space_id: SPACE_ID, id: broadcastId, key: "spring", type: emailType });
+  await api.update({ space_id: SPACE_ID, id: broadcastId, expected_updated_at: 1, type: otherType });
+  await api.preview({ space_id: SPACE_ID, id: broadcastId, language: "en" });
+  await api.test({ space_id: SPACE_ID, id: broadcastId, outgoing_message_id: testId, language: "en" });
+  await api.schedule({ space_id: SPACE_ID, id: broadcastId, expected_updated_at: 2, send_at: 1_900_000_000_000 });
+  await api.unschedule({ space_id: SPACE_ID, id: broadcastId, expected_updated_at: 3 });
+  await api.send({ space_id: SPACE_ID, id: broadcastId, expected_updated_at: 4 });
+  await api.delete({ space_id: SPACE_ID, id: broadcastId, expected_updated_at: 5 });
+  const base = `/v1/spaces/${SPACE_ID}/message-broadcasts`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", `${base}/${broadcastId}`, {}, null],
     ["POST", base, {}, { id: broadcastId, key: "spring", type: emailType }],
@@ -244,8 +244,8 @@ test("broadcasts are created under the app-picked id, scheduled, sent and tested
     ["POST", `${base}/${broadcastId}/send`, {}, { expected_updated_at: 4 }],
     ["DELETE", `${base}/${broadcastId}`, { expected_updated_at: "5" }, null],
   ]);
-  await assert.rejects(async () => api.create({ space_id: TENANT_ID, id: "spring", key: "spring", type: emailType }), TypeError);
-  await assert.rejects(async () => api.test({ space_id: TENANT_ID, id: broadcastId, outgoing_message_id: "test-1", language: "en" }), {
+  await assert.rejects(async () => api.create({ space_id: SPACE_ID, id: "spring", key: "spring", type: emailType }), TypeError);
+  await assert.rejects(async () => api.test({ space_id: SPACE_ID, id: broadcastId, outgoing_message_id: "test-1", language: "en" }), {
     name: "TypeError",
     message: "The test email id must be a canonical UUID v4 picked by the app",
   });
@@ -256,27 +256,27 @@ test("sales channels are created under the app-picked id with their markets and 
   const channelId = "8d3f1b75-2a46-4c09-b7e2-5f9a1c3d6e40";
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? { deleted: true } : { id: channelId });
   const api = arky().space.salesChannel;
-  await api.create({ space_id: TENANT_ID, id: channelId, key: "web", market_ids: ["market"], status: { type: "active" } });
-  await api.update({ space_id: TENANT_ID, id: channelId, expected_updated_at: 2, market_ids: [], status: { type: "archived" } });
-  await api.delete({ space_id: TENANT_ID, id: channelId, expected_updated_at: 3 });
+  await api.create({ space_id: SPACE_ID, id: channelId, key: "web", market_ids: ["market"], status: { type: "active" } });
+  await api.update({ space_id: SPACE_ID, id: channelId, expected_updated_at: 2, market_ids: [], status: { type: "archived" } });
+  await api.delete({ space_id: SPACE_ID, id: channelId, expected_updated_at: 3 });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `/v1/tenants/${TENANT_ID}/sales-channels`, {}, { id: channelId, key: "web", market_ids: ["market"], status: { type: "active" } }],
-    ["PUT", `/v1/tenants/${TENANT_ID}/sales-channels/${channelId}`, {}, { expected_updated_at: 2, market_ids: [], status: { type: "archived" } }],
-    ["DELETE", `/v1/tenants/${TENANT_ID}/sales-channels/${channelId}`, { expected_updated_at: "3" }, null],
+    ["POST", `/v1/spaces/${SPACE_ID}/sales-channels`, {}, { id: channelId, key: "web", market_ids: ["market"], status: { type: "active" } }],
+    ["PUT", `/v1/spaces/${SPACE_ID}/sales-channels/${channelId}`, {}, { expected_updated_at: 2, market_ids: [], status: { type: "archived" } }],
+    ["DELETE", `/v1/spaces/${SPACE_ID}/sales-channels/${channelId}`, { expected_updated_at: "3" }, null],
   ]);
-  await assert.rejects(async () => api.create({ space_id: TENANT_ID, id: "web", key: "web", market_ids: [], status: { type: "active" } }), TypeError);
+  await assert.rejects(async () => api.create({ space_id: SPACE_ID, id: "web", key: "web", market_ids: [], status: { type: "active" } }), TypeError);
   assert.equal(calls.length, 3);
 });
 
-test("a sales channel delete that finds no channel, deleted or another tenant's, rejects with the Server's 404", async (context) => {
+test("a sales channel delete that finds no channel, deleted or another space's, rejects with the Server's 404", async (context) => {
   const channelId = "8d3f1b75-2a46-4c09-b7e2-5f9a1c3d6e40";
   const calls = recordFetch(context, () => errorResponse(404, "GENERAL.NOT_FOUND", "Not found"));
   await assert.rejects(
-    arky().space.salesChannel.delete({ space_id: TENANT_ID, id: channelId, expected_updated_at: 3 }),
+    arky().space.salesChannel.delete({ space_id: SPACE_ID, id: channelId, expected_updated_at: 3 }),
     (error) => error.statusCode === 404 && error.code === "GENERAL.NOT_FOUND",
   );
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
-    ["DELETE", `/v1/tenants/${TENANT_ID}/sales-channels/${channelId}`, { expected_updated_at: "3" }],
+    ["DELETE", `/v1/spaces/${SPACE_ID}/sales-channels/${channelId}`, { expected_updated_at: "3" }],
   ]);
 });
 
@@ -290,7 +290,7 @@ test("a signed-in identity proves a new phone with a code and removes a channel 
     return session;
   });
   const signedIn = createArky({ apiUrl: API });
-  await signedIn.auth.verify({ space_id: ids.tenant, session_id: ids.session, code: "123456" });
+  await signedIn.auth.verify({ space_id: ids.space, session_id: ids.session, code: "123456" });
   const api = signedIn.auth.channel;
   assert.deepEqual(await api.requestCode({ channel: { type: "phone", number: "+38761222333", language: "bs" } }), {
     channel: { type: "phone", number: "+38761222333" },
@@ -307,7 +307,7 @@ test("a signed-in identity proves a new phone with a code and removes a channel 
   assert.ok(channelCalls.every((call) => call.headers.get("authorization") === `Bearer ${accessToken}`));
 });
 
-test("entity identities.find posts flat filters directly to /v1/tenants/{space_id}/identities/query with no context envelope", async (context) => {
+test("entity identities.find posts flat filters directly to /v1/spaces/{space_id}/identities/query with no context envelope", async (context) => {
   const page = { items: [], cursor: null };
   const calls = recordFetch(context, () => page);
   assert.deepEqual(
@@ -315,7 +315,7 @@ test("entity identities.find posts flat filters directly to /v1/tenants/{space_i
     page,
   );
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `/v1/tenants/${ids.network}/identities/query`, {}, { index: "identities", query: "ana", limit: 20 }],
+    ["POST", `/v1/spaces/${ids.network}/identities/query`, {}, { index: "identities", query: "ana", limit: 20 }],
   ]);
 });
 
@@ -323,9 +323,9 @@ test("a network type change targets the selected space and uses its observed ver
   const network = { id: ids.network, type: { type: "hybrid_network" } };
   const calls = recordFetch(context, () => network);
   const update = { type: "hybrid_network", expected_updated_at: 1_800_000_000_000 };
-  assert.deepEqual(await arky().space.networkTenant.changeType({ space_id: ids.network, ...update }), network);
+  assert.deepEqual(await arky().space.networkSpace.changeType({ space_id: ids.network, ...update }), network);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["PUT", `/v1/network-tenants/${ids.network}/type`, update],
+    ["PUT", `/v1/network-spaces/${ids.network}/type`, update],
   ]);
 });
 
@@ -336,14 +336,14 @@ test("a desk recovery starts under the app's recovery id with its action and the
   const calls = recordFetch(context, () => started);
   const identity = arky().identities;
   assert.deepEqual(
-    await identity.startRecovery({ space_id: ids.tenant, identity_id: ids.user, id: recoveryId, action: { type: "reset_pin" }, channel }),
+    await identity.startRecovery({ space_id: ids.space, identity_id: ids.user, id: recoveryId, action: { type: "reset_pin" }, channel }),
     started,
   );
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/tenants/${ids.tenant}/identities/${ids.user}/recovery`, { recovery_id: recoveryId, action: { type: "reset_pin" }, channel }],
+    ["POST", `/v1/spaces/${ids.space}/identities/${ids.user}/recovery`, { recovery_id: recoveryId, action: { type: "reset_pin" }, channel }],
   ]);
   await assert.rejects(
-    async () => identity.startRecovery({ space_id: ids.tenant, identity_id: ids.user, id: "recovery", action: { type: "reset_pin" }, channel }),
+    async () => identity.startRecovery({ space_id: ids.space, identity_id: ids.user, id: "recovery", action: { type: "reset_pin" }, channel }),
     TypeError,
   );
   assert.equal(calls.length, 1);
@@ -361,12 +361,12 @@ test("a wrong or spent channel code is refused with the Server's code", async (c
   }
 });
 
-test("platform currencies, events, identity blocks, access byKey, and caller tenant memberships use unified routes", async (context) => {
+test("platform currencies, events, identity blocks, access byKey, and caller space memberships use unified routes", async (context) => {
   const identityId = "2f6a9c13-8b47-4d05-a1e8-7c3b0d5f9e26";
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/platform/currencies") return ["eur"];
     if (call.path === "/v1/platform/events") return [];
-    if (call.path === "/v1/identities/me/tenants") return [ids.tenant];
+    if (call.path === "/v1/identities/me/spaces") return [ids.space];
     if (call.path.includes("/access/by-key/")) return { id: ids.access, key: "owner-indexes", fields: [], conditions: [], rules: [] };
     if (call.path.endsWith("/identity-access/me")) return null;
     return { identity_id: identityId, status: { type: "active" }, updated_at: 1 };
@@ -375,18 +375,18 @@ test("platform currencies, events, identity blocks, access byKey, and caller ten
   const platform = instance.platform;
   assert.deepEqual(await platform.findCurrencies(), ["eur"]);
   assert.deepEqual(await platform.findWebhookEvents(), []);
-  assert.deepEqual(await instance.me.getTenants(), [ids.tenant]);
-  await instance.access.getByKey({ space_id: ids.tenant, key: "owner-indexes" });
-  assert.equal(await instance.space.identityAccess.getOwn({ space_id: ids.tenant }), null);
+  assert.deepEqual(await instance.me.getSpaces(), [ids.space]);
+  await instance.access.getByKey({ space_id: ids.space, key: "owner-indexes" });
+  assert.equal(await instance.space.identityAccess.getOwn({ space_id: ids.space }), null);
   await platform.identity.block({ identity_id: identityId, reason: "Shared login" });
   await platform.identity.getStatus({ identity_id: identityId });
   await platform.identity.unblock({ identity_id: identityId });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", "/v1/platform/currencies", {}, null],
     ["GET", "/v1/platform/events", {}, null],
-    ["GET", "/v1/identities/me/tenants", {}, null],
-    ["GET", `/v1/tenants/${ids.tenant}/access/by-key/owner-indexes`, {}, null],
-    ["GET", `/v1/tenants/${ids.tenant}/identity-access/me`, {}, null],
+    ["GET", "/v1/identities/me/spaces", {}, null],
+    ["GET", `/v1/spaces/${ids.space}/access/by-key/owner-indexes`, {}, null],
+    ["GET", `/v1/spaces/${ids.space}/identity-access/me`, {}, null],
     ["POST", `/v1/identities/${identityId}/block`, {}, { reason: "Shared login" }],
     ["GET", `/v1/identities/${identityId}/status`, {}, null],
     ["POST", `/v1/identities/${identityId}/unblock`, {}, null],

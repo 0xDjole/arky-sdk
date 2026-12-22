@@ -1,6 +1,6 @@
 import type { EpochMilliseconds } from "./time";
 
-export type IdentityScope = { type: "network" } | { type: "tenant" };
+export type IdentityScope = { type: "network" } | { type: "space" };
 
 export type ChallengeChannel =
   | { type: "email"; email: string; language: string }
@@ -148,7 +148,7 @@ export type SignInRefusalCode =
   | "ANONYMOUS_SESSION.NOT_ALLOWED"
   | "IDENTITY_CHANNEL.LIMIT";
 
-export type ApiTokenStandardTenants = { type: "none" } | { type: "all" } | { type: "ids"; space_ids: string[] };
+export type ApiTokenStandardSpaces = { type: "none" } | { type: "all" } | { type: "ids"; space_ids: string[] };
 
 export type ApiTokenExpiry = { type: "never" } | { type: "at"; expires_at: EpochMilliseconds };
 
@@ -157,7 +157,7 @@ export type TokenStatus = { type: "active" } | { type: "revoked"; at: EpochMilli
 export interface ApiToken {
   id: string;
   space_id: string;
-  standard_tenants: ApiTokenStandardTenants;
+  standard_spaces: ApiTokenStandardSpaces;
   identity_id: string;
   name: string;
   token_hint: string;
@@ -177,7 +177,7 @@ export interface CreateApiTokenParams {
   id: string;
   space_id: string;
   name: string;
-  standard_tenants: ApiTokenStandardTenants;
+  standard_spaces: ApiTokenStandardSpaces;
   expiry: ApiTokenExpiry;
 }
 

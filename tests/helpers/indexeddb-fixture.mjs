@@ -3,19 +3,19 @@ function later(task) {
 }
 
 class FakeObjectStoreNames {
-  constructor(tenants) {
-    this.tenants = tenants;
+  constructor(spaces) {
+    this.spaces = spaces;
   }
 
   contains(name) {
-    return this.tenants.has(name);
+    return this.spaces.has(name);
   }
 }
 
 class FakeTransaction {
-  constructor(tenants, tenantName) {
-    this.tenants = tenants;
-    this.tenantName = tenantName;
+  constructor(spaces, spaceName) {
+    this.spaces = spaces;
+    this.spaceName = spaceName;
     this.aborted = false;
     this.oncomplete = null;
     this.onerror = null;
@@ -28,10 +28,10 @@ class FakeTransaction {
   }
 
   objectStore(name) {
-    if (name !== this.tenantName || !this.tenants.has(name)) {
+    if (name !== this.spaceName || !this.spaces.has(name)) {
       throw new Error(`Unknown fake IndexedDB object store ${name}`);
     }
-    const values = this.tenants.get(name);
+    const values = this.spaces.get(name);
     const complete = () => later(() => this.oncomplete?.());
     return {
       get: (key) => {
@@ -85,17 +85,17 @@ class FakeTransaction {
 class FakeDatabaseConnection {
   constructor(database) {
     this.database = database;
-    this.objectStoreNames = new FakeObjectStoreNames(database.tenants);
+    this.objectStoreNames = new FakeObjectStoreNames(database.spaces);
   }
 
   createObjectStore(name) {
-    if (this.database.tenants.has(name)) throw new Error("Object store exists");
-    this.database.tenants.set(name, new Map());
+    if (this.database.spaces.has(name)) throw new Error("Object store exists");
+    this.database.spaces.set(name, new Map());
     return {};
   }
 
   transaction(name) {
-    return new FakeTransaction(this.database.tenants, name);
+    return new FakeTransaction(this.database.spaces, name);
   }
 
   close() {}
@@ -118,11 +118,11 @@ export class MemoryIndexedDbFactory {
     later(() => {
       let database = this.databases.get(name);
       const needsUpgrade = !database || database.version < version;
-      if (!database) database = { version, tenants: new Map() };
+      if (!database) database = { version, spaces: new Map() };
       const connection = new FakeDatabaseConnection(database);
       request.result = connection;
       if (needsUpgrade) {
-        const upgrade = new FakeTransaction(database.tenants, "media-create");
+        const upgrade = new FakeTransaction(database.spaces, "media-create");
         request.transaction = upgrade;
         request.onupgradeneeded?.();
         if (upgrade.aborted) return;
@@ -134,8 +134,8 @@ export class MemoryIndexedDbFactory {
     return request;
   }
 
-  peek(databaseName, tenantName, key) {
-    const value = this.databases.get(databaseName)?.tenants.get(tenantName)?.get(key);
+  peek(databaseName, spaceName, key) {
+    const value = this.databases.get(databaseName)?.spaces.get(spaceName)?.get(key);
     return value === undefined ? null : structuredClone(value);
   }
 }

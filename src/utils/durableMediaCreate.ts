@@ -16,7 +16,7 @@ interface DurableMediaCreate {
 }
 
 interface FileMediaCreatePayload {
-  tenant_id: string;
+  space_id: string;
   media_id: string;
   alt: LocalizedText | null;
   media_type: MediaTypeName;
@@ -29,7 +29,7 @@ interface FileMediaCreatePayload {
 }
 
 interface UrlMediaCreatePayload {
-  tenant_id: string;
+  space_id: string;
   media_id: string;
   alt: LocalizedText | null;
   media_type: MediaTypeName;
@@ -215,14 +215,14 @@ function parsePayload(requestJson: string): MediaCreatePayload {
     throw unavailable("payload is corrupt");
   }
   if (!isRecord(value)) throw unavailable("payload is invalid");
-  if (!isCanonicalId(value.tenant_id) || !isCanonicalId(value.media_id)) {
+  if (!isCanonicalId(value.space_id) || !isCanonicalId(value.media_id)) {
     throw unavailable("payload identity is invalid");
   }
   if (!validAlt(value.alt)) throw unavailable("payload alt text is invalid");
   if (value.media_type !== "public" && value.media_type !== "private") throw unavailable("payload media type is invalid");
   if (
     value.type === "source_url" &&
-    exactKeys(value, ["tenant_id", "media_id", "alt", "media_type", "type", "source_url"]) &&
+    exactKeys(value, ["space_id", "media_id", "alt", "media_type", "type", "source_url"]) &&
     typeof value.source_url === "string" &&
     value.source_url.length > 0
   ) {
@@ -231,7 +231,7 @@ function parsePayload(requestJson: string): MediaCreatePayload {
   if (
     value.type === "file" &&
     exactKeys(value, [
-      "tenant_id",
+      "space_id",
       "media_id",
       "alt",
       "media_type",
@@ -296,7 +296,7 @@ async function decodeDurable(
 ): Promise<{ durable: DurableMediaCreate; payload: MediaCreatePayload }> {
   const durable = durableRecord(value, storageKey);
   const payload = parsePayload(durable.requestJson);
-  if (storageKey !== mediaCreateStorageKey(payload.tenant_id, payload.media_id)) {
+  if (storageKey !== mediaCreateStorageKey(payload.space_id, payload.media_id)) {
     throw unavailable("key does not match its exact media operation");
   }
   if (payload.type === "source_url") {
@@ -315,17 +315,17 @@ async function decodeDurable(
 }
 
 async function payloadFor(
-  tenantId: string,
+  spaceId: string,
   params: CreateMediaParams,
 ): Promise<{ payload: MediaCreatePayload; blob: Blob | null }> {
-  if (!isCanonicalId(tenantId) || !isCanonicalId(params.id)) {
+  if (!isCanonicalId(spaceId) || !isCanonicalId(params.id)) {
     throw unavailable("identity is not a canonical UUID-v4");
   }
   if (params.file) {
     const blob = params.file;
     return {
       payload: {
-        tenant_id: tenantId,
+        space_id: spaceId,
         media_id: params.id,
         alt: params.alt ?? null,
         media_type: params.type,
@@ -341,7 +341,7 @@ async function payloadFor(
   }
   return {
     payload: {
-      tenant_id: tenantId,
+      space_id: spaceId,
       media_id: params.id,
       alt: params.alt ?? null,
       media_type: params.type,
@@ -358,7 +358,7 @@ function paramsFrom(
 ): CreateMediaParams {
   if (payload.type === "source_url") {
     return {
-      space_id: payload.tenant_id,
+      space_id: payload.space_id,
       id: payload.media_id,
       ...(payload.alt !== null ? { alt: payload.alt } : {}),
       type: payload.media_type,
@@ -370,7 +370,7 @@ function paramsFrom(
     throw unavailable("Blob cannot be reconstructed as a File");
   }
   return {
-    space_id: payload.tenant_id,
+    space_id: payload.space_id,
     id: payload.media_id,
     ...(payload.alt !== null ? { alt: payload.alt } : {}),
     type: payload.media_type,
@@ -381,12 +381,12 @@ function paramsFrom(
   };
 }
 
-export function mediaCreateStoragePrefix(tenantId: string): string {
-  return `arky:media-create:v4:${encodeURIComponent(tenantId)}:`;
+export function mediaCreateStoragePrefix(spaceId: string): string {
+  return `arky:media-create:v4:${encodeURIComponent(spaceId)}:`;
 }
 
-export function mediaCreateStorageKey(tenantId: string, mediaId: string): string {
-  return `${mediaCreateStoragePrefix(tenantId)}${encodeURIComponent(mediaId)}`;
+export function mediaCreateStorageKey(spaceId: string, mediaId: string): string {
+  return `${mediaCreateStoragePrefix(spaceId)}${encodeURIComponent(mediaId)}`;
 }
 
 function rawStorageKey(value: unknown): string | null {
@@ -394,17 +394,17 @@ function rawStorageKey(value: unknown): string | null {
 }
 
 export async function readPendingMediaCreate(
-  tenantId: string,
+  spaceId: string,
   mediaId?: string,
 ): Promise<CreateMediaParams | null> {
   if (mediaId !== undefined) {
-    const storageKey = mediaCreateStorageKey(tenantId, mediaId);
+    const storageKey = mediaCreateStorageKey(spaceId, mediaId);
     const value = await readRaw(storageKey);
     if (value === null) return null;
     const decoded = await decodeDurable(value, storageKey);
     return paramsFrom(decoded.durable, decoded.payload);
   }
-  const prefix = mediaCreateStoragePrefix(tenantId);
+  const prefix = mediaCreateStoragePrefix(spaceId);
   const rows = (await readAllRaw()).filter((row) => rawStorageKey(row)?.startsWith(prefix));
   if (rows.length === 0) return null;
   const first = rows[0];
@@ -415,11 +415,11 @@ export async function readPendingMediaCreate(
 }
 
 export async function getOrCreatePendingMediaCreate(
-  tenantId: string,
+  spaceId: string,
   params: CreateMediaParams,
 ): Promise<{ durable: DurableMediaCreate; params: CreateMediaParams }> {
-  const storageKey = mediaCreateStorageKey(tenantId, params.id);
-  const candidate = await payloadFor(tenantId, params);
+  const storageKey = mediaCreateStorageKey(spaceId, params.id);
+  const candidate = await payloadFor(spaceId, params);
   const requestJson = JSON.stringify(candidate.payload);
   const existing = await readRaw(storageKey);
   if (existing !== null) {
@@ -460,16 +460,16 @@ export async function clearPendingMediaCreate(
   }
 }
 
-export async function discardPendingMediaCreate(tenantId: string, mediaId?: string): Promise<void> {
+export async function discardPendingMediaCreate(spaceId: string, mediaId?: string): Promise<void> {
   if (mediaId !== undefined) {
-    const storageKey = mediaCreateStorageKey(tenantId, mediaId);
+    const storageKey = mediaCreateStorageKey(spaceId, mediaId);
     await withDurableRequestLock(storageKey, mediaCreateLabel, async () => {
       await deleteRaw(storageKey);
       if ((await readRaw(storageKey)) !== null) throw unavailable("state was not cleared");
     });
     return;
   }
-  const prefix = mediaCreateStoragePrefix(tenantId);
+  const prefix = mediaCreateStoragePrefix(spaceId);
   const keys = (await readAllRaw())
     .map(rawStorageKey)
     .filter((key): key is string => typeof key === "string" && key.startsWith(prefix));

@@ -21,9 +21,9 @@ import type { BackorderPolicy, BookingResourceDemand } from "./product";
 import type { DeliveryEstimate } from "./shipping";
 import type { AcceptedPrice, PriceRef } from "./price";
 import type { SubscriptionOccurrence, SubscriptionContract, SwitchAdjustment } from "./subscription";
-import type { DocumentItem, Invoice, OutsideCreditNoteDocument, OutsideInvoiceDocument } from "./invoice";
+import type { DocumentItem, OrderInvoice, OutsideCreditNoteDocument, OutsideInvoiceDocument } from "./invoice";
 import type { ReminderResult } from "./notification";
-import type { OrderMoneyLeft, OrderReduction } from "./orderReduction";
+import type { OrderMoneyLeft, OrderCredit } from "./orderCredit";
 import type { ProductVariantMeasure } from "./product";
 import type { Field } from "./field";
 import type { PermissionAction } from "./permission";
@@ -48,7 +48,7 @@ export type OrderCaller = { type: "number"; number: string } | { type: "withheld
 export type OrderSource =
   | { type: "client"; cart_id: string; session_id?: string; acting?: Acting; identity?: OrderIdentity }
   | { type: "reorder"; cart_id: string; session_id?: string; order_id: string; acting?: Acting }
-  | { type: "tenant"; cart_id: string; identity?: OrderIdentity }
+  | { type: "space"; cart_id: string; identity?: OrderIdentity }
   | {
       type: "agent_call";
       cart_id: string;
@@ -113,7 +113,7 @@ export type OrderCollection =
     };
 
 export type OrderCancellationReason =
-  | "tenant_cancelled"
+  | "space_cancelled"
   | "buyer_cancelled"
   | "payment_failed"
   | "expired";
@@ -123,14 +123,14 @@ export type OrderPaymentWait =
   | { type: "renewal" }
   | { type: "manual" };
 
-export type OrderLineItemStatus =
+export type OrderLineStatus =
   | { type: "pending"; wait: OrderPaymentWait }
   | { type: "confirmed" }
   | { type: "cancelled"; reason: OrderCancellationReason };
 
-export type OrderLineItemOrigin =
+export type OrderLineOrigin =
   | { type: "direct" }
-  | { type: "subscription"; order_subscription_line_item_id: string; grant_item_id: string };
+  | { type: "subscription"; subscription_order_line_id: string; grant_item_id: string };
 
 export interface OrderAccessRevocation {
   effective_at: EpochMilliseconds;
@@ -209,7 +209,7 @@ export type DeliveryTaxSource =
   | { type: "buyer_exempt"; tax_category_id: string };
 
 export interface DeliveryTaxPart {
-  line_item_id: string;
+  line_id: string;
   span: UnitSpan;
   discounted_base_amount: number;
   tax: DeliveryTaxSource;
@@ -250,7 +250,7 @@ export interface DeliveryMoney {
 }
 
 export type TaxPlace =
-  | { type: "delivery"; delivery_group_id: string }
+  | { type: "delivery"; delivery_id: string }
   | { type: "billing" };
 
 export interface ProductGrantDraw {
@@ -266,16 +266,16 @@ export interface ProductMoneyRun {
   money: LineMoney;
 }
 
-export interface OrderProductLineItem {
+export interface OrderProductLine {
   id: string;
-  origin: OrderLineItemOrigin;
+  origin: OrderLineOrigin;
   variant_id: string;
   quantity: number;
   cancelled_units: UnitSpan[];
   record_id: string | null;
   snapshot: OrderProductSnapshot;
   document_item: DocumentItem;
-  status: OrderLineItemStatus;
+  status: OrderLineStatus;
   money_runs: ProductMoneyRun[];
   grant_draws: ProductGrantDraw[];
   created_at: EpochMilliseconds;
@@ -292,18 +292,18 @@ export interface OrderBookingSnapshot {
   document_item: DocumentItem;
 }
 
-export type BookingAddOnPrice = { type: "free" } | { type: "listed"; price: PriceRef; amount: number };
+export type BookingSupplementPrice = { type: "free" } | { type: "listed"; price: PriceRef; amount: number };
 
-export type BookingAddOnStatus =
+export type BookingSupplementStatus =
   | { type: "held" }
   | { type: "taken_off"; at: EpochMilliseconds };
 
-export interface BookingAddOn {
-  parent_line_item_id: string;
+export interface BookingSupplement {
+  parent_order_line_id: string;
   money: LineMoney;
   document_item: DocumentItem;
   resource_demand?: BookingResourceDemand;
-  line_item_id: string;
+  line_id: string;
   from: Duration;
   booking_offering_id: string;
   booking_service_id: string;
@@ -312,9 +312,9 @@ export interface BookingAddOn {
   resource_key: string;
   interval: TimeRange;
   capacity_intervals?: TimeRange[];
-  price: BookingAddOnPrice;
+  price: BookingSupplementPrice;
   record_id: string | null;
-  status: BookingAddOnStatus;
+  status: BookingSupplementStatus;
 }
 
 export type OrderBookingChangeType =
@@ -324,8 +324,8 @@ export type OrderBookingChangeType =
       previous_booking_resource_id: string;
       previous_location_id: string;
     }
-  | { type: "add_on"; line_item_id: string; previous_interval: TimeRange; previous_booking_resource_id: string }
-  | { type: "add_on_added"; line_item_id: string }
+  | { type: "supplement"; line_id: string; previous_interval: TimeRange; previous_booking_resource_id: string }
+  | { type: "supplement_added"; line_id: string }
   | { type: "offering_changed"; previous_booking_offering_id: string };
 
 export interface OrderBookingChange {
@@ -337,7 +337,7 @@ export type BookingResponder =
   | { type: "link" }
   | { type: "identity" }
   | { type: "agent"; step_id?: string; conversation_message_id?: string }
-  | { type: "tenant" };
+  | { type: "space" };
 
 export type BookingResponse =
   | { type: "unanswered" }
@@ -373,7 +373,7 @@ export type OrderBookingLineStatus =
   | { type: "confirmed"; attendance: OrderBookingAttendance }
   | { type: "cancelled"; reason: OrderCancellationReason };
 
-export interface OrderBookingLineItem {
+export interface OrderBookingLine {
   resource_demand?: BookingResourceDemand;
   id: string;
   booking_offering_id: string;
@@ -383,7 +383,7 @@ export interface OrderBookingLineItem {
   identity_id?: string;
   interval: TimeRange;
   capacity_intervals: TimeRange[];
-  add_ons: BookingAddOn[];
+  supplements: BookingSupplement[];
   capacity_units: number;
   record_id: string | null;
   snapshot: OrderBookingSnapshot;
@@ -417,7 +417,7 @@ export type OrderBookingLineSession =
       grant_id: string;
       grant_item_id: string;
       window: UsageWindow;
-      order_subscription_line_item_id: string | null;
+      subscription_order_line_id: string | null;
     };
 
 export interface OrderLineAccessOffering {
@@ -440,7 +440,7 @@ export type OrderSubscriptionFee =
   | { type: "none" }
   | { type: "fee"; document_item: DocumentItem; money: LineMoney };
 
-export interface OrderSubscriptionLineItem {
+export interface OrderSubscriptionLine {
   id: string;
   accepted_terms?: SubscriptionContract;
   grant_id: string;
@@ -454,7 +454,7 @@ export interface OrderSubscriptionLineItem {
   occurrence: SubscriptionOccurrence;
   fee: OrderSubscriptionFee;
   revocation: OrderAccessRevocation | null;
-  status: OrderLineItemStatus;
+  status: OrderLineStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
   access_offering: OrderLineAccessOffering;
@@ -462,26 +462,26 @@ export interface OrderSubscriptionLineItem {
   access: OrderLineAccess;
 }
 
-export interface OrderRentalLineItem {
+export interface OrderRentalLine {
   id: string;
   rental_id: string;
-  order_subscription_line_item_id: string;
+  subscription_order_line_id: string;
   snapshot: OrderProductSnapshot;
   quantity: number;
-  status: OrderLineItemStatus;
+  status: OrderLineStatus;
   money: RentalMoney;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
   product_id: string;
 }
 
-export type OrderLineItem =
-  | ({ type: "product" } & OrderProductLineItem)
-  | ({ type: "booking" } & OrderBookingLineItem)
-  | ({ type: "subscription" } & OrderSubscriptionLineItem)
-  | ({ type: "rental" } & OrderRentalLineItem);
+export type OrderLine =
+  | ({ type: "product" } & OrderProductLine)
+  | ({ type: "booking" } & OrderBookingLine)
+  | ({ type: "subscription" } & OrderSubscriptionLine)
+  | ({ type: "rental" } & OrderRentalLine);
 
-export type OrderLineItemType = OrderLineItem["type"];
+export type OrderLineType = OrderLine["type"];
 
 export type OrderDeliveryDestination =
   | { type: "delivery"; address: PostalAddress }
@@ -491,24 +491,24 @@ export type DeliveryPricing =
   | { type: "rate"; shipping_rate_id: string }
   | { type: "subscription_delivery_terms"; delivery_terms_id: string };
 
-export type OrderDeliveryTiming =
+export type DeliveryTiming =
   | { type: "asap" }
   | { type: "window"; from: EpochMilliseconds; to: EpochMilliseconds };
 
-export interface OrderDeliveryRental {
+export interface DeliveryRental {
   rental_id: string;
   newly_shipped_quantity: number;
 }
 
-export interface OrderDeliveryGroup {
+export interface OrderDelivery {
   id: string;
   destination: OrderDeliveryDestination;
   shipping_method_id: string;
   shipping_profile_id: string;
   pricing: DeliveryPricing;
-  timing: OrderDeliveryTiming;
+  timing: DeliveryTiming;
   delivery_estimate: DeliveryEstimate;
-  rentals: OrderDeliveryRental[];
+  rentals: DeliveryRental[];
   money: DeliveryMoney;
   document_item: DocumentItem;
 }
@@ -533,11 +533,11 @@ export interface MoneyTotals {
 }
 
 export interface OrderLineTotals extends MoneyTotals {
-  line_item_id: string;
+  line_id: string;
 }
 
 export interface OrderDeliveryTotals extends MoneyTotals {
-  delivery_group_id: string;
+  delivery_id: string;
 }
 
 export interface OrderTotals {
@@ -546,8 +546,8 @@ export interface OrderTotals {
   discount: number;
   tax: number;
   total: number;
-  line_items: OrderLineTotals[];
-  delivery_groups: OrderDeliveryTotals[];
+  lines: OrderLineTotals[];
+  deliveries: OrderDeliveryTotals[];
 }
 
 export type OrderDeliveryStep = "on_hold" | "scheduled" | "waiting" | "preparing" | "ready" | "sent" | "delivered" | "none";
@@ -566,8 +566,8 @@ export interface Order {
   place_of_sale: PlaceOfSale;
   tax_mode: TaxMode;
   collection: OrderCollection;
-  line_items: OrderLineItem[];
-  delivery_groups: OrderDeliveryGroup[];
+  lines: OrderLine[];
+  deliveries: OrderDelivery[];
   delivery_step?: OrderDeliveryStep;
   currency: Currency;
   promotions: OrderPromotion[];
@@ -578,16 +578,16 @@ export interface Order {
   status: OrderStatus;
   totals: OrderTotals;
   access?: PermissionAction;
-  invoices?: OrderInvoice[];
+  invoices?: OrderInvoiceSummary[];
   receipts?: OrderReceipt[];
-  reductions?: OrderReduction[];
+  credits?: OrderCredit[];
 }
 
 export interface OrderDetail extends Order {
   money_left: OrderMoneyLeft;
 }
 
-export type OrderInvoiceType =
+export type OrderInvoiceSummaryType =
   | { type: "unissued_invoice"; reason: import("./invoice").UnissuedInvoiceReason }
   | { type: "invoice"; number: string; issued_at: EpochMilliseconds }
   | { type: "reversed_invoice"; number: string; issued_at: EpochMilliseconds }
@@ -596,9 +596,9 @@ export type OrderInvoiceType =
   | { type: "outside_invoice"; number: string; document: OutsideInvoiceDocument }
   | { type: "outside_credit_note"; invoice_id: string; number: string; document: OutsideCreditNoteDocument };
 
-export interface OrderInvoice {
+export interface OrderInvoiceSummary {
   id: string;
-  type: OrderInvoiceType;
+  type: OrderInvoiceSummaryType;
   created_at: EpochMilliseconds;
 }
 
@@ -662,7 +662,7 @@ export interface OrderBookingItem {
   order_number: string;
   identity_id: string;
   contact: OrderContact;
-  line: OrderBookingLineItem;
+  line: OrderBookingLine;
 }
 
 export interface OrderBookingItemFullRow extends OrderBookingItem {
@@ -671,7 +671,7 @@ export interface OrderBookingItemFullRow extends OrderBookingItem {
   source: OrderSource;
   sales_channel_id: string;
   booking_line_count: number;
-  live_invoice: Invoice | null;
+  live_invoice: OrderInvoice | null;
   access: PermissionAction;
 }
 
@@ -808,7 +808,7 @@ export interface UpdateOrderParams {
 export interface CorrectOrderDeliveryAddressParams {
   space_id: string;
   order_id: string;
-  delivery_group_id: string;
+  delivery_id: string;
   expected_updated_at: EpochMilliseconds;
   address: PostalAddress;
 }
@@ -837,7 +837,7 @@ export interface RevokeOrderAccessParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  line_item_id: string;
+  line_id: string;
   effective_at: EpochMilliseconds;
   reason: string;
 }
@@ -846,7 +846,7 @@ export interface CancelOrderBookingItemParams {
   space_id: string;
   order_id: string;
   order_booking_item_id: string;
-  reduction_id: string;
+  order_credit_id: string;
   expected_updated_at: EpochMilliseconds;
   notify_user: boolean;
   cashier_name?: string | null;
@@ -871,7 +871,7 @@ export interface ResizeOrderBookingItemParams {
   ends_at: EpochMilliseconds;
 }
 
-export type OrderBookingAddOnOffering = { type: "any" } | { type: "offering"; booking_offering_id: string };
+export type OrderBookingSupplementOffering = { type: "any" } | { type: "offering"; booking_offering_id: string };
 
 export type OrderBookingResourcePick = { type: "any" } | { type: "resource"; booking_resource_id: string };
 
@@ -881,8 +881,8 @@ export type OrderBookingItemUpdate =
   | { type: "branch"; location_id: string }
   | { type: "offering"; booking_offering_id: string }
   | { type: "resource"; booking_resource_id: string }
-  | { type: "add_on"; line_item_id: string; starts_at: EpochMilliseconds; booking_resource_id: string }
-  | { type: "add_add_on"; booking_service_id: string; from: Duration; offering: OrderBookingAddOnOffering; resource: OrderBookingResourcePick };
+  | { type: "supplement"; line_id: string; starts_at: EpochMilliseconds; booking_resource_id: string }
+  | { type: "add_supplement"; booking_service_id: string; from: Duration; offering: OrderBookingSupplementOffering; resource: OrderBookingResourcePick };
 
 export interface UpdateOrderBookingItemParams {
   space_id: string;
@@ -894,12 +894,12 @@ export interface UpdateOrderBookingItemParams {
   allow_overbook?: boolean;
 }
 
-export interface TakeOffOrderBookingAddOnParams {
+export interface TakeOffOrderBookingSupplementParams {
   space_id: string;
   order_id: string;
   order_booking_item_id: string;
-  line_item_id: string;
-  reduction_id: string;
+  line_id: string;
+  order_credit_id: string;
   expected_updated_at: EpochMilliseconds;
   cashier_name?: string | null;
   fiscal_device_id?: string;
@@ -908,8 +908,8 @@ export interface TakeOffOrderBookingAddOnParams {
 export interface CancelOrderProductItemParams {
   space_id: string;
   order_id: string;
-  line_item_id: string;
-  reduction_id: string;
+  line_id: string;
+  order_credit_id: string;
   expected_updated_at: EpochMilliseconds;
   notify_user: boolean;
   units: UnitSpan[];
@@ -1029,7 +1029,7 @@ export interface ClientCancelOrderBookingItemParams {
   space_id: string;
   order_id: string;
   order_booking_item_id: string;
-  reduction_id: string;
+  order_credit_id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
@@ -1088,7 +1088,7 @@ export interface ClientRetainedOrderTokenParams {
 export interface ClientDownloadOrderAssetParams {
   space_id: string;
   order_id: string;
-  line_item_id: string;
+  line_id: string;
   media_id: string;
 }
 
@@ -1105,39 +1105,39 @@ export type BookingResourceScheduleRow =
       order_number: string;
       identity_id: string;
       contact: OrderContact;
-      line: OrderBookingLineItem;
+      line: OrderBookingLine;
     }
   | { type: "busy"; interval: TimeRange };
 
-export function orderLineItemsOfType<
-  L extends OrderLineItem,
-  T extends OrderLineItemType,
->(order: { line_items: readonly L[] } | null, type: T): Extract<L, { type: T }>[] {
-  return (order?.line_items ?? []).filter(
+export function orderLinesOfType<
+  L extends OrderLine,
+  T extends OrderLineType,
+>(order: { lines: readonly L[] } | null, type: T): Extract<L, { type: T }>[] {
+  return (order?.lines ?? []).filter(
     (item): item is Extract<L, { type: T }> => item.type === type,
   );
 }
 
-export function orderProductItems<L extends OrderLineItem>(
-  order: { line_items: readonly L[] } | null,
+export function orderProductItems<L extends OrderLine>(
+  order: { lines: readonly L[] } | null,
 ) {
-  return orderLineItemsOfType(order, "product");
+  return orderLinesOfType(order, "product");
 }
 
-export function orderBookingItems<L extends OrderLineItem>(
-  order: { line_items: readonly L[] } | null,
+export function orderBookingItems<L extends OrderLine>(
+  order: { lines: readonly L[] } | null,
 ) {
-  return orderLineItemsOfType(order, "booking");
+  return orderLinesOfType(order, "booking");
 }
 
-export function orderSubscriptionItems<L extends OrderLineItem>(
-  order: { line_items: readonly L[] } | null,
+export function orderSubscriptionItems<L extends OrderLine>(
+  order: { lines: readonly L[] } | null,
 ) {
-  return orderLineItemsOfType(order, "subscription");
+  return orderLinesOfType(order, "subscription");
 }
 
-export function orderRentalItems<L extends OrderLineItem>(
-  order: { line_items: readonly L[] } | null,
+export function orderRentalItems<L extends OrderLine>(
+  order: { lines: readonly L[] } | null,
 ) {
-  return orderLineItemsOfType(order, "rental");
+  return orderLinesOfType(order, "rental");
 }

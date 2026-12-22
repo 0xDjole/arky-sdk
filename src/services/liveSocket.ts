@@ -82,7 +82,7 @@ export function buildLiveSocketUrl(apiUrl: string, spaceId: string): string {
   parsed.search = "";
   parsed.hash = "";
   const basePath = parsed.pathname.replace(/\/+$/, "");
-  parsed.pathname = `${basePath}/v1/tenants/${encodeURIComponent(spaceId)}/live`;
+  parsed.pathname = `${basePath}/v1/spaces/${encodeURIComponent(spaceId)}/live`;
   return parsed.toString();
 }
 

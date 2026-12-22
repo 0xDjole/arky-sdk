@@ -42,11 +42,11 @@ export type MonriConfigurationContracts = [
 ];
 
 export const login: ConnectMonriProviderParams = {
-  space_id: 'tenant', id: 'provider', environment: 'test',
+  space_id: 'space', id: 'provider', environment: 'test',
   merchant_key: 'submitted-secret', authenticity_token: 'submitted-token',
 };
 export const input: CreateCardPaymentOptionParams = {
-  space_id: 'tenant', provider_id: 'provider', id: 'option', key: 'cards', fields: [], status: 'disabled',
+  space_id: 'space', provider_id: 'provider', id: 'option', key: 'cards', fields: [], status: 'disabled',
   saved_card_terms: { bs: 'Saglasnost za čuvanje kartice i ugovorene obnove.' },
 };
 export const environment: MonriEnvironment = 'live';
@@ -54,4 +54,4 @@ export const config: PaymentOption['type'] = {
   type: 'monri', provider_id: 'provider', provider_status: 'active', provider_updated_at: epochMilliseconds(1),
   environment: 'test', saved_card_terms: {},
 };
-export const filter: import('arky-sdk').FindPaymentOptionsParams = { space_id: 'tenant', type_name: 'monri', limit: 1 };
+export const filter: import('arky-sdk').FindPaymentOptionsParams = { space_id: 'space', type_name: 'monri', limit: 1 };

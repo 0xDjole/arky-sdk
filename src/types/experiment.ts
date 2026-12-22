@@ -114,7 +114,7 @@ export interface RecordExperimentExposureParams {
   variant_key: string;
 }
 
-export interface ExperimentExposure {
+export interface ExperimentAction {
   id: string;
   space_id: string;
   experiment_id: string;

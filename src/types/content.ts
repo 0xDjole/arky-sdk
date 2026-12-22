@@ -43,7 +43,7 @@ export type CollectionCleanup =
   | { type: "stopped_at_record"; record_id: string; blocked_by: CollectionCleanupReference[] }
   | { type: "stopped_at_collection"; blocked_by: CollectionCleanupReference[] };
 
-export type RecordStatus =
+export type CollectionRecordStatus =
   | { type: "active" }
   | { type: "draft" }
   | { type: "scheduled"; publish_at: EpochMilliseconds }
@@ -73,7 +73,7 @@ export interface ContentRecord {
   key: string;
   fields: Field[];
   schema: FieldSchema[];
-  status: RecordStatus;
+  status: CollectionRecordStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
   validation_errors?: { field: string; error: string }[];
@@ -189,7 +189,7 @@ export interface GetCollectionByKeyParams {
 
 export type FindCollectionRecordPageParams =
   | { space_id: string; id: string; identity_id: string; status?: undefined; limit?: number; cursor?: string | null }
-  | { space_id: string; id: string; identity_id?: undefined; status?: RecordStatus["type"]; limit?: number; cursor?: string | null };
+  | { space_id: string; id: string; identity_id?: undefined; status?: CollectionRecordStatus["type"]; limit?: number; cursor?: string | null };
 
 export interface GetCollectionCleanupParams {
   space_id: string;
@@ -225,7 +225,7 @@ export interface DeleteCollectionParams {
 
 export type FindCollectionRecordsParams =
   | { space_id: string; collection_id: string; identity_id: string; status?: undefined; limit?: number; cursor?: string | null }
-  | { space_id: string; collection_id: string; identity_id?: undefined; status?: RecordStatus["type"]; limit?: number; cursor?: string | null };
+  | { space_id: string; collection_id: string; identity_id?: undefined; status?: CollectionRecordStatus["type"]; limit?: number; cursor?: string | null };
 
 
 export interface GetRecordParams {

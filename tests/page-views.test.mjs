@@ -33,7 +33,7 @@ function refuseFetch(context) {
   });
 }
 
-const clientBase = `/v1/tenants/${storefrontIdentity.spaceId}`;
+const clientBase = `/v1/spaces/${storefrontIdentity.spaceId}`;
 const pageViewScope = { space_id: storefrontIdentity.spaceId, sales_channel_id: storefrontIdentity.salesChannelId };
 
 test("a page view is one text beacon with only the sales channel, path and referrer", (context) => {
@@ -129,7 +129,7 @@ test("a page view fails visibly outside a browser and when the browser does not 
   assert.equal(sent.length, 1);
 });
 
-test("the initialized tenant sends page views through the same call and keeps actions for tracked outcomes", async (context) => {
+test("the initialized space sends page views through the same call and keeps actions for tracked outcomes", async (context) => {
   const sent = stubBeacon(context);
   const calls = recordFetch(context, () => new Response(null, { status: 204 }));
   const store = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "en", sessionStorage: visitorStorage() });

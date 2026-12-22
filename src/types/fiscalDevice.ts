@@ -10,7 +10,7 @@ export interface CroatiaCisDevice {
   device_mark: string;
 }
 
-export interface ArkyCroatiaCisDevice {
+export interface SimulatedCroatiaCisDevice {
   provider_id: string;
   premises_mark: string;
   device_mark: string;
@@ -22,7 +22,7 @@ export interface OfsCloudDevice {
   uid: string;
 }
 
-export interface ArkyOfsCloudDevice {
+export interface SimulatedOfsCloudDevice {
   provider_id: string;
   serial_number: string;
   uid: string;
@@ -33,7 +33,7 @@ export interface OfsBoxDevice {
   environment: OfsEnvironment;
 }
 
-export interface ArkyOfsBoxDevice {
+export interface SimulatedOfsBoxDevice {
   uid: string;
 }
 
@@ -41,19 +41,19 @@ export interface FbihPrinterDevice {
   ibfm: string;
 }
 
-export interface ArkyFbihPrinterDevice {
+export interface SimulatedFbihPrinterDevice {
   ibfm: string;
 }
 
 export type FiscalDeviceType =
   | ({ type: "croatia_cis" } & CroatiaCisDevice)
-  | ({ type: "arky_croatia_cis" } & ArkyCroatiaCisDevice)
+  | ({ type: "simulated_croatia_cis" } & SimulatedCroatiaCisDevice)
   | ({ type: "ofs_cloud" } & OfsCloudDevice)
-  | ({ type: "arky_ofs_cloud" } & ArkyOfsCloudDevice)
+  | ({ type: "simulated_ofs_cloud" } & SimulatedOfsCloudDevice)
   | ({ type: "ofs_box" } & OfsBoxDevice)
-  | ({ type: "arky_ofs_box" } & ArkyOfsBoxDevice)
+  | ({ type: "simulated_ofs_box" } & SimulatedOfsBoxDevice)
   | ({ type: "fbih_printer" } & FbihPrinterDevice)
-  | ({ type: "arky_fbih_printer" } & ArkyFbihPrinterDevice)
+  | ({ type: "simulated_fbih_printer" } & SimulatedFbihPrinterDevice)
   | { type: "manual" };
 
 export type FiscalDeviceTypeName = FiscalDeviceType["type"];
@@ -88,13 +88,13 @@ export interface FiscalDevice {
 
 export type CreateFiscalDeviceType =
   | { type: "croatia_cis"; provider_id: string; premises_mark: string; device_mark: string }
-  | { type: "arky_croatia_cis"; provider_id: string; premises_mark: string; device_mark: string }
+  | { type: "simulated_croatia_cis"; provider_id: string; premises_mark: string; device_mark: string }
   | { type: "ofs_cloud"; provider_id: string; serial_number: string }
-  | { type: "arky_ofs_cloud"; provider_id: string; serial_number: string }
+  | { type: "simulated_ofs_cloud"; provider_id: string; serial_number: string }
   | { type: "ofs_box"; uid: string; environment: OfsEnvironment }
-  | { type: "arky_ofs_box"; uid: string }
+  | { type: "simulated_ofs_box"; uid: string }
   | { type: "fbih_printer"; ibfm: string }
-  | { type: "arky_fbih_printer"; ibfm: string }
+  | { type: "simulated_fbih_printer"; ibfm: string }
   | { type: "manual" };
 
 export interface FindFiscalDevicesParams {

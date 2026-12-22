@@ -2,66 +2,66 @@ import type { CalendarDate, CalendarMonth, EpochMilliseconds } from "./time";
 import type { Currency, SortDirection, TaxMode, When } from "./common";
 import type { QueryMode, RecordQuery } from "./content";
 
-export type TenantDomainStatus =
+export type SpaceDomainStatus =
   | { type: "pending"; txt_token: string }
   | { type: "active"; verified_at: EpochMilliseconds };
 
-export interface TenantDomain {
+export interface SpaceDomain {
   domain: string;
-  status: TenantDomainStatus;
+  status: SpaceDomainStatus;
 }
 
 export type StandardSubdomains = { type: "off" } | { type: "enabled"; reserved_keys: string[] };
 
-export type NetworkTenantDomainStatus =
+export type NetworkSpaceDomainStatus =
   | { type: "pending"; txt_token: string }
   | { type: "active"; verified_at: EpochMilliseconds; subdomains: StandardSubdomains };
 
-export interface NetworkTenantDomain {
+export interface NetworkSpaceDomain {
   domain: string;
-  status: NetworkTenantDomainStatus;
+  status: NetworkSpaceDomainStatus;
 }
 
-export type NetworkTenantStatus =
+export type NetworkSpaceStatus =
   | { type: "active" }
   | { type: "deleting" };
 
-export type StandardTenantStatus =
+export type StandardSpaceStatus =
   | { type: "active" }
   | { type: "suspended"; reason: string; at: EpochMilliseconds }
   | { type: "archived"; at: EpochMilliseconds }
   | { type: "deleting" };
 
-export type TestTenantStatus =
+export type TestSpaceStatus =
   | { type: "active" }
   | { type: "deleting" };
 
 export type SpaceType =
-  | { type: "isolated_network"; identity_id: string; status: NetworkTenantStatus; domains: NetworkTenantDomain[] }
-  | { type: "shared_network"; identity_id: string; status: NetworkTenantStatus; domains: NetworkTenantDomain[] }
-  | { type: "hybrid_network"; identity_id: string; status: NetworkTenantStatus; domains: NetworkTenantDomain[] }
+  | { type: "isolated_network"; identity_id: string; status: NetworkSpaceStatus; domains: NetworkSpaceDomain[] }
+  | { type: "shared_network"; identity_id: string; status: NetworkSpaceStatus; domains: NetworkSpaceDomain[] }
+  | { type: "hybrid_network"; identity_id: string; status: NetworkSpaceStatus; domains: NetworkSpaceDomain[] }
   | {
       type: "standard";
-      network_tenant_id: string;
+      network_space_id: string;
       identity_id: string;
-      status: StandardTenantStatus;
-      domains: TenantDomain[];
+      status: StandardSpaceStatus;
+      domains: SpaceDomain[];
     }
   | {
       type: "standard_test";
-      network_tenant_id: string;
-      standard_tenant_id: string;
-      status: TestTenantStatus;
+      network_space_id: string;
+      standard_space_id: string;
+      status: TestSpaceStatus;
     };
 
 export type SpaceTypeName = SpaceType["type"];
 
-export interface AddTenantDomainParams {
+export interface AddSpaceDomainParams {
   space_id: string;
   domain: string;
 }
 
-export interface TenantDomainParams {
+export interface SpaceDomainParams {
   space_id: string;
   domain: string;
 }
@@ -85,7 +85,7 @@ export interface SpaceRead extends Space {
   owner_email?: string;
 }
 
-export type NetworkTenant = Space;
+export type NetworkSpace = Space;
 
 export type PlanLimit = { type: "unlimited" } | { type: "max"; count: number };
 
@@ -102,8 +102,8 @@ export type FeatureType =
   | "webhooks"
   | "inboxes"
   | "broadcasts"
-  | "test_tenants"
-  | "tenant_locations";
+  | "test_spaces"
+  | "space_locations";
 
 export type MonthFeatureType =
   | "agent_seconds_month"
@@ -119,30 +119,30 @@ export type DayFeatureType = "phone_messages_day";
 
 export type PlanFeatures = Record<FeatureType | MonthFeatureType | DayFeatureType, PlanLimit>;
 
-export type TenantUsageAllowance =
+export type SpaceUsageAllowance =
   | { type: "limited"; limit: number }
   | { type: "unlimited" }
   | { type: "none" };
 
-export interface TenantUsageItem {
+export interface SpaceUsageItem {
   feature: FeatureType | MonthFeatureType | DayFeatureType;
   count: number;
-  allowance: TenantUsageAllowance;
+  allowance: SpaceUsageAllowance;
 }
 
-export interface TenantUsageSummary {
+export interface SpaceUsageSummary {
   space_id: string;
-  items: TenantUsageItem[];
+  items: SpaceUsageItem[];
 }
 
-export interface TenantPlan {
+export interface SpacePlan {
   grant_id: string;
   access_id: string;
   end: When;
   features: PlanFeatures;
 }
 
-export type CreateTenantOwner =
+export type CreateSpaceOwner =
   | { type: "caller" }
   | { type: "email"; email: string; language: string }
   | { type: "phone"; number: string; language: string };
@@ -153,11 +153,11 @@ export interface InitialPlan {
   sale?: { language: string; sales_channel_id: string; price_id: string };
 }
 
-export type CreateTenantType =
-  | { type: "standard"; network_tenant_id: string; owner: CreateTenantOwner; initial_plan?: InitialPlan }
-  | { type: "standard_test"; standard_tenant_id: string };
+export type CreateSpaceType =
+  | { type: "standard"; network_space_id: string; owner: CreateSpaceOwner; initial_plan?: InitialPlan }
+  | { type: "standard_test"; standard_space_id: string };
 
-export interface CreateTenantMarketInput {
+export interface CreateSpaceMarketInput {
   id: string;
   key: string;
   currency: Currency;
@@ -165,24 +165,24 @@ export interface CreateTenantMarketInput {
   seller: import("./market").MarketSeller;
 }
 
-export interface CreateTenantSalesChannelInput {
+export interface CreateSpaceSalesChannelInput {
   id: string;
   key: string;
 }
 
-export interface CreateTenantParams {
+export interface CreateSpaceParams {
   id: string;
-  type: CreateTenantType;
+  type: CreateSpaceType;
   key: string;
-  market: CreateTenantMarketInput;
-  sales_channel: CreateTenantSalesChannelInput;
+  market: CreateSpaceMarketInput;
+  sales_channel: CreateSpaceSalesChannelInput;
 }
 
-export type CreateNetworkTenantOwner =
+export type CreateNetworkSpaceOwner =
   | { type: "email"; email: string; language: string }
   | { type: "phone"; number: string; language: string };
 
-export interface CreateNetworkTenantResend {
+export interface CreateNetworkSpaceResend {
   id: string;
   api_key: string;
   webhook_secret: string;
@@ -198,57 +198,57 @@ export interface ChangeNetworkTypeParams {
   type: "hybrid_network" | "shared_network";
 }
 
-export interface CreateNetworkTenantParams {
+export interface CreateNetworkSpaceParams {
   id: string;
   type: "isolated_network" | "shared_network" | "hybrid_network";
   key: string;
-  market: CreateTenantMarketInput;
-  sales_channel: CreateTenantSalesChannelInput;
-  owner: CreateNetworkTenantOwner;
-  resend: CreateNetworkTenantResend;
+  market: CreateSpaceMarketInput;
+  sales_channel: CreateSpaceSalesChannelInput;
+  owner: CreateNetworkSpaceOwner;
+  resend: CreateNetworkSpaceResend;
 }
 
-export interface FindNetworkTenantsParams {
+export interface FindNetworkSpacesParams {
   limit?: number;
   cursor?: string | null;
 }
 
-export interface UpdateTenantParams {
+export interface UpdateSpaceParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
 }
 
 
-export interface ArchiveTenantParams {
+export interface ArchiveSpaceParams {
   space_id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface GetTenantParams {
+export interface GetSpaceParams {
   id: string;
 }
 
-export type TenantSearchType = SpaceTypeName;
+export type SpaceSearchType = SpaceTypeName;
 
-export type TenantSearchStatus = "active" | "suspended" | "archived" | "deleting";
+export type SpaceSearchStatus = "active" | "suspended" | "archived" | "deleting";
 
-export interface FindTenantsParams {
+export interface FindSpacesParams {
   query?: string;
-  type?: TenantSearchType;
-  status?: TenantSearchStatus;
+  type?: SpaceSearchType;
+  status?: SpaceSearchStatus;
   sort_field?: "key";
   sort_direction?: SortDirection;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface StandardTenantCounts {
+export interface StandardSpaceCounts {
   members: number;
   users: number;
 }
 
-export interface StandardTenantUsage {
+export interface StandardSpaceUsage {
   month: CalendarMonth;
   agent_seconds: number;
   ai_spend_nanodollars: number;
@@ -264,22 +264,22 @@ export interface StandardTenantUsage {
   emails: number;
 }
 
-export interface StandardTenant extends Space {
+export interface StandardSpace extends Space {
   owner_email: string;
   city: string | null;
-  counts: StandardTenantCounts;
-  usage: StandardTenantUsage;
-  plan_grant: TenantPlan | null;
+  counts: StandardSpaceCounts;
+  usage: StandardSpaceUsage;
+  plan_grant: SpacePlan | null;
 }
 
-export interface FindStandardTenantsParams {
+export interface FindStandardSpacesParams {
   space_id: string;
   month?: CalendarMonth;
   limit?: number;
   cursor?: string | null;
 }
 
-export type StandardTenantUsageField =
+export type StandardSpaceUsageField =
   | "agent_seconds"
   | "ai_spend_nanodollars"
   | "model_input_tokens"
@@ -293,13 +293,13 @@ export type StandardTenantUsageField =
   | "whatsapp_messages"
   | "emails";
 
-export interface GetStandardTenantParams {
+export interface GetStandardSpaceParams {
   space_id: string;
-  standard_tenant_id: string;
+  standard_space_id: string;
   month?: CalendarMonth;
 }
 
-export interface GetStandardTenantsUsageParams {
+export interface GetStandardSpacesUsageParams {
   space_id: string;
   month: CalendarMonth;
   ids: string[];
@@ -310,7 +310,7 @@ export interface UsageByLogin {
   parent: number;
 }
 
-export interface StandardTenantMonthUsage {
+export interface StandardSpaceMonthUsage {
   space_id: string;
   sms_by_login: UsageByLogin;
   viber_messages_by_login: UsageByLogin;
@@ -328,38 +328,38 @@ export interface StandardTenantMonthUsage {
   phone_messages_day: number;
 }
 
-export interface StandardTenantsUsage {
-  network_tenant_id: string;
+export interface StandardSpacesUsage {
+  network_space_id: string;
   month: CalendarMonth;
-  tenants: StandardTenantMonthUsage[];
+  spaces: StandardSpaceMonthUsage[];
 }
 
-export interface SuspendTenantParams {
+export interface SuspendSpaceParams {
   space_id: string;
   expected_updated_at: EpochMilliseconds;
   reason: string;
 }
 
-export interface ResumeTenantParams {
+export interface ResumeSpaceParams {
   space_id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface RequestTenantDeletionParams {
+export interface RequestSpaceDeletionParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   confirmation: string;
   acknowledge_open_disputes?: boolean;
 }
 
-export interface FindTestTenantsParams { space_id: string; limit?: number; cursor?: string | null }
-export interface FindTestTenantsByLiveTenantsParams { live_tenant_ids: string[]; limit?: number; cursor?: string | null }
+export interface FindTestSpacesParams { space_id: string; limit?: number; cursor?: string | null }
+export interface FindTestSpacesByLiveSpacesParams { live_space_ids: string[]; limit?: number; cursor?: string | null }
 
-export interface GetTenantUsageParams {
+export interface GetSpaceUsageParams {
   space_id: string;
 }
 
-export interface GetTenantPlanParams {
+export interface GetSpacePlanParams {
   space_id: string;
 }
 
@@ -373,24 +373,24 @@ export interface SpaceChildrenFindParams {
   cursor?: string | null;
 }
 
-export interface StandardTenantsFindParams {
+export interface StandardSpacesFindParams {
   space_id: string;
   index: string;
   query?: string;
-  status?: TenantSearchStatus;
+  status?: SpaceSearchStatus;
   limit?: number;
   cursor?: string | null;
   sort_direction?: SortDirection;
-  sort_field?: StandardTenantUsageField;
+  sort_field?: StandardSpaceUsageField;
   month?: CalendarMonth;
 }
 
-export interface NetworkTenantFindParams {
+export interface NetworkSpaceFindParams {
   space_id: string;
   index: string;
   query?: string;
-  type?: TenantSearchType;
-  status?: TenantSearchStatus;
+  type?: SpaceSearchType;
+  status?: SpaceSearchStatus;
   limit?: number;
   cursor?: string | null;
   sort_field?: string;

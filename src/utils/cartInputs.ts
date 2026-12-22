@@ -1,12 +1,12 @@
 import type { RequestOptions, TransportOptions } from "../types/httpClient";
 import type {
-  CartBookingLineAddOnInput,
-  CartBookingLineAddOnResource,
-  CartBookingLineItemInput,
+  CartBookingLineSupplementInput,
+  CartBookingLineSupplementResource,
+  CartBookingLineInput,
   CartBookingLineResource,
-  CartLineItemInput,
-  CartProductLineItemInput,
-  CartSubscriptionLineItemInput,
+  CartLineInput,
+  CartProductLineInput,
+  CartSubscriptionLineInput,
   ClientUpdateCartParams,
 } from "../types/cart";
 import type { BookingLineSession } from "../types/order";
@@ -30,34 +30,34 @@ export function copyBookingLineResource(resource: CartBookingLineResource): Cart
   throw new TypeError('A booking line takes { type: "any" } or { type: "resource", booking_resource_id }');
 }
 
-function copyAddOnResource(resource: CartBookingLineAddOnResource): CartBookingLineAddOnResource {
+function copySupplementResource(resource: CartBookingLineSupplementResource): CartBookingLineSupplementResource {
   if (typeof resource === "object" && resource !== null) {
     if (resource.type === "any") return { type: "any" };
     if (resource.type === "resource") {
       return { type: "resource", booking_resource_id: requireId(resource.booking_resource_id, "booking resource") };
     }
   }
-  throw new TypeError('A booking add-on takes { type: "any" } or { type: "resource", booking_resource_id }');
+  throw new TypeError('A booking supplement takes { type: "any" } or { type: "resource", booking_resource_id }');
 }
 
-export function copyBookingAddOns(addOns: readonly CartBookingLineAddOnInput[]): CartBookingLineAddOnInput[] {
-  if (!Array.isArray(addOns)) throw new TypeError("A booking line names its add_ons as a list, empty when it has none");
+export function copyBookingSupplements(supplements: readonly CartBookingLineSupplementInput[]): CartBookingLineSupplementInput[] {
+  if (!Array.isArray(supplements)) throw new TypeError("A booking line names its supplements as a list, empty when it has none");
   const seen = new Set<string>();
-  return addOns.map((addOn) => {
-    const booking_service_id = requireId(addOn.booking_service_id, "booking service");
-    if (!Number.isSafeInteger(addOn.from) || addOn.from < 0 || addOn.from % 60_000 !== 0) {
+  return supplements.map((supplement) => {
+    const booking_service_id = requireId(supplement.booking_service_id, "booking service");
+    if (!Number.isSafeInteger(supplement.from) || supplement.from < 0 || supplement.from % 60_000 !== 0) {
       throw new TypeError("A booking service starts a whole number of minutes from its parent");
     }
-    const occurrence = [booking_service_id, addOn.from].join("/");
+    const occurrence = [booking_service_id, supplement.from].join("/");
     if (seen.has(occurrence)) throw new TypeError("Select a booked service only once at a given start");
     seen.add(occurrence);
     return {
       booking_service_id,
-      from: addOn.from,
-      ...(addOn.booking_offering_id != null ? { booking_offering_id: requireId(addOn.booking_offering_id, "booking offering") } : {}),
-      resource: copyAddOnResource(addOn.resource),
-      ...(addOn.record_id !== undefined ? { record_id: addOn.record_id } : {}),
-      add_ons: copyBookingAddOns(addOn.add_ons),
+      from: supplement.from,
+      ...(supplement.booking_offering_id != null ? { booking_offering_id: requireId(supplement.booking_offering_id, "booking offering") } : {}),
+      resource: copySupplementResource(supplement.resource),
+      ...(supplement.record_id !== undefined ? { record_id: supplement.record_id } : {}),
+      supplements: copyBookingSupplements(supplement.supplements),
     };
   });
 }
@@ -80,7 +80,7 @@ export function cartTokenOptions(options?: RequestOptions, token?: string | null
   };
 }
 
-export function clientCartProduct(item: CartProductLineItemInput): CartProductLineItemInput {
+export function clientCartProduct(item: CartProductLineInput): CartProductLineInput {
   requireId(item.id, "cart line");
   return {
     id: item.id,
@@ -100,15 +100,15 @@ export function copyBookingLineSession(session: BookingLineSession): BookingLine
   };
 }
 
-export function clientCartBooking(item: CartBookingLineItemInput): CartBookingLineItemInput {
+export function clientCartBooking(item: CartBookingLineInput): CartBookingLineInput {
   requireId(item.id, "cart line");
   return {
     id: item.id,
     booking_offering_id: item.booking_offering_id,
-    location_id: requireId(item.location_id, "tenant location"),
+    location_id: requireId(item.location_id, "space location"),
     resource: copyBookingLineResource(item.resource),
     requested_interval: { from: item.requested_interval.from, to: item.requested_interval.to },
-    add_ons: copyBookingAddOns(item.add_ons),
+    supplements: copyBookingSupplements(item.supplements),
     capacity_units: item.capacity_units,
     price: copyPriceRef(item.price),
     ...(item.record_id !== undefined ? { record_id: item.record_id } : {}),
@@ -116,7 +116,7 @@ export function clientCartBooking(item: CartBookingLineItemInput): CartBookingLi
   };
 }
 
-export function clientCartSubscription(item: CartSubscriptionLineItemInput): CartSubscriptionLineItemInput {
+export function clientCartSubscription(item: CartSubscriptionLineInput): CartSubscriptionLineInput {
   requireId(item.id, "cart line");
   return {
     id: item.id,
@@ -124,8 +124,8 @@ export function clientCartSubscription(item: CartSubscriptionLineItemInput): Car
     plan_id: requireId(item.plan_id, "access plan"),
     access_id: item.access_id,
     target:
-      item.target.type === "tenant"
-        ? { type: "tenant", target_tenant_id: requireId(item.target.target_tenant_id, "target tenant") }
+      item.target.type === "space"
+        ? { type: "space", target_space_id: requireId(item.target.target_space_id, "target space") }
         : { type: "self_subject" },
     quantity: item.quantity,
     ...(item.minimum_amount != null ? { minimum_amount: item.minimum_amount } : {}),
@@ -136,7 +136,7 @@ export function clientCartSubscription(item: CartSubscriptionLineItemInput): Car
   };
 }
 
-export function clientCartLineItems(items: readonly CartLineItemInput[]): CartLineItemInput[] {
+export function clientCartLines(items: readonly CartLineInput[]): CartLineInput[] {
   return items.map((item) => {
     switch (item.type) {
       case "product":
@@ -160,8 +160,8 @@ export function clientCartUpdateBody(
     ...(input.market_id !== undefined ? { market_id: input.market_id } : {}),
     ...(input.place_of_sale !== undefined ? { place_of_sale: input.place_of_sale } : {}),
     ...(input.fields !== undefined ? { fields: input.fields } : {}),
-    ...(input.line_items !== undefined ? { line_items: clientCartLineItems(input.line_items) } : {}),
-    ...(input.delivery_groups !== undefined ? { delivery_groups: input.delivery_groups } : {}),
+    ...(input.lines !== undefined ? { lines: clientCartLines(input.lines) } : {}),
+    ...(input.deliveries !== undefined ? { deliveries: input.deliveries } : {}),
     ...(input.billing_address !== undefined ? { billing_address: input.billing_address } : {}),
     ...(input.promotion_codes !== undefined ? { promotion_codes: input.promotion_codes } : {}),
   };

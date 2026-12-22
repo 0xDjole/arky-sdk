@@ -3,7 +3,7 @@ import test from "node:test";
 import { createArky } from "../dist/index.js";
 import { recordFetch } from "./helpers/arky-fixtures.mjs";
 
-const tenantId = "5c9e1a37-8d24-4f60-b3a5-0e7f2c4d6b18";
+const spaceId = "5c9e1a37-8d24-4f60-b3a5-0e7f2c4d6b18";
 
 test("collections keep each field's languages and network space references", async (context) => {
   const id = "3f9b2d64-8a17-4c05-9e2b-6d1a4c8f0e35";
@@ -18,10 +18,10 @@ test("collections keep each field's languages and network space references", asy
   const canonical = structuredClone(schema);
   canonical[0].type.languages = ["en", "bs-BA", "sr-Latn"];
   const calls = recordFetch(context, () => ({ id, schema: canonical, updated_at: 2 }));
-  const api = createArky({ apiUrl: "https://tenants.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  const read = await api.content.collection.update({ space_id: tenantId, id, expected_updated_at: 1, schema });
+  const api = createArky({ apiUrl: "https://spaces.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  const read = await api.content.collection.update({ space_id: spaceId, id, expected_updated_at: 1, schema });
   assert.deepEqual(read.schema, canonical);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["PUT", `/v1/tenants/${tenantId}/collections/${id}`, { expected_updated_at: 1, schema }],
+    ["PUT", `/v1/spaces/${spaceId}/collections/${id}`, { expected_updated_at: 1, schema }],
   ]);
 });

@@ -10,7 +10,7 @@ import type {
   SortDirection,
 } from "./common";
 import type { CardPaymentBinding } from "./subscription";
-import type { ProviderStatus } from "./tenantProvider";
+import type { ProviderStatus } from "./spaceProvider";
 import type { FiscalReceipt } from "./fiscalReceipt";
 import type { PermissionAction } from "./permission";
 
@@ -78,8 +78,8 @@ export type PaymentOptionType =
   | { type: "manual" }
   | ({ type: "stripe" } & StripeConnection)
   | ({ type: "monri" } & MonriConnection)
-  | ({ type: "arky_stripe" } & StripeConnection)
-  | ({ type: "arky_monri" } & MonriConnection);
+  | ({ type: "simulated_stripe" } & StripeConnection)
+  | ({ type: "simulated_monri" } & MonriConnection);
 
 export type PaymentOptionTypeName = PaymentOptionType["type"];
 
@@ -298,24 +298,24 @@ export type CardReceiptDevice =
   | { type: "device"; fiscal_device_id: string };
 
 export type RefundReason =
-  "buyer_request" | "duplicate" | "fraudulent" | "tenant_closure" | "other";
+  "buyer_request" | "duplicate" | "fraudulent" | "space_closure" | "other";
 
-export interface RefundAllocation {
+export interface PaymentRefundAllocation {
 
-  reduction_line_item_id: string;
+  order_credit_line_id: string;
   amount: number;
 }
 
-export type RefundApplication =
-  | { type: "commercial_reduction"; allocations: RefundAllocation[] }
+export type PaymentRefundApplication =
+  | { type: "commercial_credit"; allocations: PaymentRefundAllocation[] }
   | { type: "excess_collection"; reason: string };
 
 export type FiscalCashier = { type: "none" } | { type: "named"; name: string; tax_id?: string | null };
 
-export interface RefundRequest {
+export interface PaymentRefundRequest {
   cashier: FiscalCashier;
   reason: RefundReason;
-  application: RefundApplication;
+  application: PaymentRefundApplication;
   notify_buyer: boolean;
 }
 
@@ -351,14 +351,14 @@ export interface StripeRefund {
   type: "stripe";
   id: string;
   money: Money;
-  request?: RefundRequest;
+  request?: PaymentRefundRequest;
   status: StripeRefundStatus;
   created_at: EpochMilliseconds;
 }
 
 export type StripeDashboardRefundSource =
   | { type: "unallocated"; reason: string | null }
-  | { type: "allocated"; reason: string | null; application: RefundApplication };
+  | { type: "allocated"; reason: string | null; application: PaymentRefundApplication };
 
 export type StripeDashboardRefundStatus =
   | {
@@ -416,7 +416,7 @@ export interface MonriRefund {
   type: "monri";
   id: string;
   money: Money;
-  request?: RefundRequest;
+  request?: PaymentRefundRequest;
   status: MonriRefundStatus;
   created_at: EpochMilliseconds;
 }
@@ -463,7 +463,7 @@ export interface RecordedRefund {
   type: "recorded";
   id: string;
   money: Money;
-  request?: RefundRequest;
+  request?: PaymentRefundRequest;
   status: RecordedRefundStatus;
   created_at: EpochMilliseconds;
 }
@@ -899,7 +899,7 @@ export interface AllocatePaymentRefundParams {
   payment_id: string;
   refund_id: string;
   expected_updated_at: EpochMilliseconds;
-  application: RefundApplication;
+  application: PaymentRefundApplication;
   cashier_name?: string | null;
 }
 
@@ -909,7 +909,7 @@ export interface CreatePaymentRefundParams {
   id: string;
   money: Money;
   reason: RefundReason;
-  application: RefundApplication;
+  application: PaymentRefundApplication;
   notify_buyer: boolean;
   cashier_name?: string | null;
 }
@@ -920,13 +920,13 @@ export interface RecordMadeRefundParams {
   id: string;
   money: Money;
   reason: RefundReason;
-  application: RefundApplication;
+  application: PaymentRefundApplication;
   notify_buyer: boolean;
   transaction_id: string;
   cashier_name?: string | null;
 }
 
-export type RefundReceiptInput =
+export type PaymentRefundReceiptInput =
   | { type: "sent"; reference: string; method: RecordedRefundMethod }
   | { type: "returned"; reference: string };
 
@@ -935,7 +935,7 @@ export interface RecordRefundReceiptParams {
   payment_id: string;
   refund_id: string;
   expected_updated_at: EpochMilliseconds;
-  receipt: RefundReceiptInput;
+  receipt: PaymentRefundReceiptInput;
 }
 
 export interface CancelPaymentRefundParams {
@@ -945,7 +945,7 @@ export interface CancelPaymentRefundParams {
   expected_updated_at: EpochMilliseconds;
 }
 
-export type RefundResolution =
+export type PaymentRefundResolution =
   | { type: "made"; transaction_id: string }
   | { type: "stripe_refund"; stripe_refund_id: string }
   | { type: "not_made" };
@@ -958,7 +958,7 @@ export interface ResolvePaymentRefundParams {
   payment_id: string;
   refund_id: string;
   expected_updated_at: EpochMilliseconds;
-  outcome: RefundResolution;
+  outcome: PaymentRefundResolution;
 }
 
 export type ChargeResolution =

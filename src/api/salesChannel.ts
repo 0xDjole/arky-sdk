@@ -6,13 +6,13 @@ import type {
   DeleteSalesChannelParams,
   SalesChannel,
   SalesChannelFindParams,
-  TenantRecordByKeyParams,
-  TenantRecordParams,
+  SpaceRecordByKeyParams,
+  SpaceRecordParams,
   UpdateSalesChannelParams,
 } from "../types/market";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { segment, tenantPath, tenantRecordPath } from "./paths";
+import { segment, spacePath, spaceRecordPath } from "./paths";
 
 const collection = "sales-channels";
 
@@ -21,19 +21,19 @@ export const createSalesChannelApi = (apiConfig: ApiConfig) => ({
     checkFlatQuery(params);
     const { space_id, ...body } = params;
     return apiConfig.httpClient.post<PaginatedResponse<SalesChannel>>(
-      tenantPath(space_id, `${collection}/query`),
+      spacePath(space_id, `${collection}/query`),
       body,
       options,
     );
   },
 
-  get(params: TenantRecordParams, options?: RequestOptions): Promise<SalesChannel> {
-    return apiConfig.httpClient.get<SalesChannel>(tenantRecordPath(params.space_id, collection, params.id), options);
+  get(params: SpaceRecordParams, options?: RequestOptions): Promise<SalesChannel> {
+    return apiConfig.httpClient.get<SalesChannel>(spaceRecordPath(params.space_id, collection, params.id), options);
   },
 
-  getByKey(params: TenantRecordByKeyParams, options?: RequestOptions): Promise<SalesChannel> {
+  getByKey(params: SpaceRecordByKeyParams, options?: RequestOptions): Promise<SalesChannel> {
     return apiConfig.httpClient.get<SalesChannel>(
-      tenantPath(params.space_id, `${collection}/by-key/${segment(params.key)}`),
+      spacePath(params.space_id, `${collection}/by-key/${segment(params.key)}`),
       options,
     );
   },
@@ -41,16 +41,16 @@ export const createSalesChannelApi = (apiConfig: ApiConfig) => ({
   create(params: CreateSalesChannelParams, options?: RequestOptions): Promise<SalesChannel> {
     requireId(params.id, "sales channel");
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<SalesChannel>(tenantPath(space_id, collection), body, options);
+    return apiConfig.httpClient.post<SalesChannel>(spacePath(space_id, collection), body, options);
   },
 
   update(params: UpdateSalesChannelParams, options?: RequestOptions): Promise<SalesChannel> {
     const { space_id, id, ...body } = params;
-    return apiConfig.httpClient.put<SalesChannel>(tenantRecordPath(space_id, collection, id), body, options);
+    return apiConfig.httpClient.put<SalesChannel>(spaceRecordPath(space_id, collection, id), body, options);
   },
 
   delete(params: DeleteSalesChannelParams, options?: RequestOptions): Promise<{ deleted: true }> {
-    return apiConfig.httpClient.delete<{ deleted: true }>(tenantRecordPath(params.space_id, collection, params.id), {
+    return apiConfig.httpClient.delete<{ deleted: true }>(spaceRecordPath(params.space_id, collection, params.id), {
       ...options,
       params: { expected_updated_at: params.expected_updated_at },
     });

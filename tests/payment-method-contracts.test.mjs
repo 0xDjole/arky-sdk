@@ -3,7 +3,7 @@ import test from "node:test";
 import { createArky, initialize } from "../dist/index.js";
 import { apiUrl, errorResponse, idFactories, ids, storefrontIdentity, recordFetch, visitorStorage, visitorToken } from "./helpers/arky-fixtures.mjs";
 
-const TENANT_ID = "9e4c7a21-3b58-4f06-8d1a-6c2e0b9f5a37";
+const SPACE_ID = "9e4c7a21-3b58-4f06-8d1a-6c2e0b9f5a37";
 const methodId = "3c7e1a95-4d28-4b60-9f13-8e2a5d0c7b46";
 const language = "bs";
 const terms = "Pristajem da trgovina čuva karticu.\n\nDozvoljavam naplatu prihvaćenih obnova.";
@@ -21,12 +21,12 @@ function surfaceApi(surface) {
 
 function base(surface) {
   return surface === "admin"
-    ? `/v1/tenants/${TENANT_ID}/payment-methods`
-    : `/v1/tenants/${storefrontIdentity.spaceId}/payment-methods`;
+    ? `/v1/spaces/${SPACE_ID}/payment-methods`
+    : `/v1/spaces/${storefrontIdentity.spaceId}/payment-methods`;
 }
 
 function target(surface) {
-  if (surface === "admin") return { space_id: TENANT_ID };
+  if (surface === "admin") return { space_id: SPACE_ID };
   if (surface === "client") return { space_id: storefrontIdentity.spaceId };
   return {};
 }
@@ -48,7 +48,7 @@ for (const surface of ["admin", "client", "initialized"]) {
       assert.deepEqual(call.body, { id: methodId, party: parties[index], payment_option_id: ids.paymentOption, language, terms, accept_storage_and_off_session_use: true });
       if (surface !== "admin") {
         assert.equal(call.headers.get("authorization"), `Bearer ${visitorToken}`);
-        assert.equal(call.headers.get("x-arky-tenant-id"), null);
+        assert.equal(call.headers.get("x-arky-space-id"), null);
         assert.equal(call.headers.get("x-arky-sales-channel-id"), null);
       }
     });
@@ -119,11 +119,11 @@ for (const surface of ["admin", "client", "initialized"]) {
 
 test("client setup exposes each option's own saved-card wording and preserves a missing language", async (context) => {
   const setup = {
-    key: "tenant",
+    key: "space",
     sign_in: [],
     payment_options: [
       { id: ids.paymentOption, key: "cards", fields: [], type: "stripe", saved_card_terms: { bs: terms } },
-      { id: ids.otherPaymentOption, key: "local-cards", fields: [], type: "monri", saved_card_terms: { en: "The tenant's separate Monri wording." } },
+      { id: ids.otherPaymentOption, key: "local-cards", fields: [], type: "monri", saved_card_terms: { en: "The space's separate Monri wording." } },
       { id: "4c7a2e95-1d38-4b60-8f9e-0a5d3c7b2e14", key: "cash", fields: [], type: "cash_on_delivery", saved_card_terms: null },
     ],
   };
@@ -135,7 +135,7 @@ test("client setup exposes each option's own saved-card wording and preserves a 
   assert.equal(read.payment_options[0].saved_card_terms.en, undefined);
   assert.equal(read.payment_options[1].saved_card_terms.bs, undefined);
   assert.equal(read.payment_options[2].saved_card_terms, null);
-  assert.deepEqual(calls.map(({ method, path }) => [method, path]), [["GET", `/v1/tenants/${storefrontIdentity.spaceId}/setup`]]);
+  assert.deepEqual(calls.map(({ method, path }) => [method, path]), [["GET", `/v1/spaces/${storefrontIdentity.spaceId}/setup`]]);
 });
 
 test("a client card list names exactly the user, company or location it lists and never a payment option", async (context) => {
@@ -145,7 +145,7 @@ test("a client card list names exactly the user, company or location it lists an
   await api.find({ space_id, identity_id: ids.user });
   await api.find({ space_id, company_id: ids.company, limit: 10 });
   await api.find({ space_id });
-  const clientBase = `/v1/tenants/${space_id}/payment-methods`;
+  const clientBase = `/v1/spaces/${space_id}/payment-methods`;
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", clientBase, { identity_id: ids.user }],
     ["GET", clientBase, { company_id: ids.company, limit: "10" }],
@@ -156,14 +156,14 @@ test("a client card list names exactly the user, company or location it lists an
 
 test("Admin payment methods may list the cards saved for one payment option", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
-  await surfaceApi("admin").find({ space_id: TENANT_ID, payment_option_id: ids.paymentOption, limit: 20 });
-  assert.deepEqual(calls.map(({ path, query }) => [path, query]), [[`/v1/tenants/${TENANT_ID}/payment-methods`, { payment_option_id: ids.paymentOption, limit: "20" }]]);
+  await surfaceApi("admin").find({ space_id: SPACE_ID, payment_option_id: ids.paymentOption, limit: 20 });
+  assert.deepEqual(calls.map(({ path, query }) => [path, query]), [[`/v1/spaces/${SPACE_ID}/payment-methods`, { payment_option_id: ids.paymentOption, limit: "20" }]]);
 });
 
-test("Admin payment methods refuse a missing tenant before any request", async (context) => {
+test("Admin payment methods refuse a missing space before any request", async (context) => {
   const calls = recordFetch(context, () => ({ id: methodId }));
   const api = surfaceApi("admin");
   await assert.rejects(async () => api.get({ id: methodId }), TypeError);
-  await assert.rejects(async () => api.revoke({ space_id: "tenant", id: methodId, expected_updated_at: 1 }), TypeError);
+  await assert.rejects(async () => api.revoke({ space_id: "space", id: methodId, expected_updated_at: 1 }), TypeError);
   assert.equal(calls.length, 0);
 });

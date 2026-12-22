@@ -42,7 +42,7 @@ export interface ReturnItem {
 
 export interface OrderReturnLine {
   id: string;
-  order_product_line_item_id: string;
+  order_line_id: string;
   unit_spans: UnitSpan[];
   reason: ReturnReason;
   note: string | null;
@@ -62,9 +62,9 @@ export type ReturnType =
   | { type: "rental"; rental_id: string; lines: RentalReturnLine[] };
 
 export type ReturnRequester =
-  | { type: "arky" }
+  | { type: "platform" }
   | { type: "identity"; identity_id: string }
-  | { type: "tenant" };
+  | { type: "space" };
 
 export type ReturnDestination =
   | { type: "undecided" }
@@ -72,7 +72,7 @@ export type ReturnDestination =
 
 export type ReturnCancellation =
   | { type: "identity"; cancelled_at: EpochMilliseconds }
-  | { type: "tenant"; cancelled_at: EpochMilliseconds };
+  | { type: "space"; cancelled_at: EpochMilliseconds };
 
 export type ReturnStatus =
   | { type: "requested"; destination: ReturnDestination }
@@ -112,7 +112,7 @@ export interface ReturnItemRequest {
 
 export interface OrderReturnLineRequest {
   id: string;
-  order_product_line_item_id: string;
+  order_line_id: string;
   unit_spans: UnitSpan[];
   reason: ReturnReason;
   note?: string | null;
@@ -137,7 +137,7 @@ export interface OrderReturnItemOption extends ReturnItemRequest {
 }
 
 export interface OrderReturnLineOption {
-  order_product_line_item_id: string;
+  order_line_id: string;
   unit_spans: UnitSpan[];
   items: OrderReturnItemOption[];
 }

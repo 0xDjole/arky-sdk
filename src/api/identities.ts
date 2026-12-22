@@ -7,7 +7,7 @@ import type { Session } from "../types/session";
 import type { IdentityFindParams, IdentityRecordMatch, IdentityRecordsFindParams } from "../types/lookup";
 import type {
   AddIdentityChannelParams,
-  BlockTenantIdentityParams,
+  BlockSpaceIdentityParams,
   CreateIdentityParams,
   EraseIdentityParams,
   ExportIdentityParams,
@@ -28,25 +28,25 @@ import type {
   RevokeAllIdentitySessionsParams,
   RevokeIdentitySessionParams,
   StartIdentityRecoveryParams,
-  UnblockTenantIdentityParams,
+  UnblockSpaceIdentityParams,
   UpdateIdentityParams,
   VerifyIdentityRecoveryParams,
 } from "../types/user";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { segment, tenantPath, tenantRecordPath } from "./paths";
+import { segment, spacePath, spaceRecordPath } from "./paths";
 
 const collection = "identities";
 
 export const createIdentitiesApi = (apiConfig: ApiConfig) => {
-  const identityPath = (tenantId: string, id: string) => tenantRecordPath(tenantId, collection, id);
+  const identityPath = (spaceId: string, id: string) => spaceRecordPath(spaceId, collection, id);
 
   return {
     find(params: IdentityFindParams, options?: RequestOptions): Promise<PaginatedResponse<IdentitySearchSnapshot>> {
       checkFlatQuery(params);
       const { space_id, ...body } = params;
       return apiConfig.httpClient.post<PaginatedResponse<IdentitySearchSnapshot>>(
-        tenantPath(space_id, `${collection}/query`),
+        spacePath(space_id, `${collection}/query`),
         body,
         options,
       );
@@ -59,7 +59,7 @@ export const createIdentitiesApi = (apiConfig: ApiConfig) => {
       checkFlatQuery(params);
       const { space_id, ...body } = params;
       return apiConfig.httpClient.post<PaginatedResponse<IdentityRecordMatch>>(
-        tenantPath(space_id, "identity-records/query"),
+        spacePath(space_id, "identity-records/query"),
         body,
         options,
       );
@@ -72,7 +72,7 @@ export const createIdentitiesApi = (apiConfig: ApiConfig) => {
     create(params: CreateIdentityParams, options?: RequestOptions): Promise<IdentityRead> {
       requireId(params.id, "identity");
       const { space_id, ...body } = params;
-      return apiConfig.httpClient.post<IdentityRead>(tenantPath(space_id, collection), body, options);
+      return apiConfig.httpClient.post<IdentityRead>(spacePath(space_id, collection), body, options);
     },
 
     update(params: UpdateIdentityParams, options?: RequestOptions): Promise<IdentityRead> {
@@ -96,7 +96,7 @@ export const createIdentitiesApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    block(params: BlockTenantIdentityParams, options?: RequestOptions): Promise<IdentityStatusReview> {
+    block(params: BlockSpaceIdentityParams, options?: RequestOptions): Promise<IdentityStatusReview> {
       return apiConfig.httpClient.post<IdentityStatusReview>(
         `${identityPath(params.space_id, params.identity_id)}/block`,
         { reason: params.reason },
@@ -104,7 +104,7 @@ export const createIdentitiesApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    unblock(params: UnblockTenantIdentityParams, options?: RequestOptions): Promise<IdentityStatusReview> {
+    unblock(params: UnblockSpaceIdentityParams, options?: RequestOptions): Promise<IdentityStatusReview> {
       return apiConfig.httpClient.post<IdentityStatusReview>(
         `${identityPath(params.space_id, params.identity_id)}/unblock`,
         undefined,
@@ -153,13 +153,13 @@ export const createIdentitiesApi = (apiConfig: ApiConfig) => {
 
     import(params: ImportIdentitiesParams, options?: RequestOptions): Promise<ImportIdentitiesResult> {
       const { space_id, ...body } = params;
-      return apiConfig.httpClient.post<ImportIdentitiesResult>(tenantPath(space_id, `${collection}/import`), body, options);
+      return apiConfig.httpClient.post<ImportIdentitiesResult>(spacePath(space_id, `${collection}/import`), body, options);
     },
 
     previewImport(params: ImportIdentitiesParams, options?: RequestOptions): Promise<ImportIdentitiesPreviewResult> {
       const { space_id, ...body } = params;
       return apiConfig.httpClient.post<ImportIdentitiesPreviewResult>(
-        tenantPath(space_id, `${collection}/import/preview`),
+        spacePath(space_id, `${collection}/import/preview`),
         body,
         options,
       );
@@ -194,7 +194,7 @@ export const createIdentitiesApi = (apiConfig: ApiConfig) => {
 export const createIdentityRecoveryApi = (publicHttpClient: HttpClient) => ({
   verify(params: VerifyIdentityRecoveryParams, options?: RequestOptions): Promise<IdentityRecoveryCompleted> {
     return publicHttpClient.post<IdentityRecoveryCompleted>(
-      tenantPath(params.space_id, "auth/recovery/verify"),
+      spacePath(params.space_id, "auth/recovery/verify"),
       { session_id: requireId(params.session_id, "recovery session"), code: params.code },
       options,
     );

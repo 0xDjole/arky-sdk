@@ -3,7 +3,7 @@ import type { HttpClient } from "../types/httpClient";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type { FindUserOrderFulfillmentsParams, UserOrderFulfillment } from "../types/fulfillment";
-import type { OutgoingMessage } from "../types/notification";
+import type { Message } from "../types/notification";
 import type {
   AnswerBookingByLinkParams,
   AnswerOrderBookingItemParams,
@@ -40,39 +40,39 @@ import type {
   ResumeOrderPaymentParams,
   RevokeOrderAccessParams,
   StepOrderBookingItemParams,
-  TakeOffOrderBookingAddOnParams,
+  TakeOffOrderBookingSupplementParams,
   UpdateOrderBookingItemParams,
   UpdateOrderParams,
   VisitStep,
 } from "../types/order";
 import type { DigitalDownload } from "../types/product";
 import type {
-  CreateOrderReductionParams,
-  FindOrderReductionsParams,
-  GetOrderReductionParams,
-  OrderReduction,
-  VoidOrderReductionParams,
-} from "../types/orderReduction";
+  CreateOrderCreditParams,
+  FindOrderCreditsParams,
+  GetOrderCreditParams,
+  OrderCredit,
+  VoidOrderCreditParams,
+} from "../types/orderCredit";
 import type { CheckoutPaymentAction, OrderPayments, Payment } from "../types/payment";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { segment, tenantPath, tenantRecordPath } from "./paths";
+import { segment, spacePath, spaceRecordPath } from "./paths";
 
 const collection = "orders";
 
 export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClient = apiConfig.httpClient) => {
-  const orderPath = (tenantId: string, orderId: string) => tenantRecordPath(tenantId, collection, orderId);
-  const bookingItemRoot = (tenantId: string, orderId: string, orderBookingItemId: string) =>
-    `${orderPath(tenantId, orderId)}/booking-items/${segment(orderBookingItemId)}`;
-  const bookingItemPath = (tenantId: string, orderId: string, orderBookingItemId: string, verb: string) =>
-    `${bookingItemRoot(tenantId, orderId, orderBookingItemId)}/${verb}`;
-  const reductionsPath = (tenantId: string, orderId: string) => `${orderPath(tenantId, orderId)}/reductions`;
+  const orderPath = (spaceId: string, orderId: string) => spaceRecordPath(spaceId, collection, orderId);
+  const bookingItemRoot = (spaceId: string, orderId: string, orderBookingItemId: string) =>
+    `${orderPath(spaceId, orderId)}/booking-items/${segment(orderBookingItemId)}`;
+  const bookingItemPath = (spaceId: string, orderId: string, orderBookingItemId: string, verb: string) =>
+    `${bookingItemRoot(spaceId, orderId, orderBookingItemId)}/${verb}`;
+  const creditsPath = (spaceId: string, orderId: string) => `${orderPath(spaceId, orderId)}/credits`;
 
   return {
     find(params: OrderFindParams, options?: RequestOptions): Promise<PaginatedResponse<Order>> {
       checkFlatQuery(params);
       const { space_id, ...body } = params;
-      return apiConfig.httpClient.post<PaginatedResponse<Order>>(tenantPath(space_id, `${collection}/query`), body, options);
+      return apiConfig.httpClient.post<PaginatedResponse<Order>>(spacePath(space_id, `${collection}/query`), body, options);
     },
 
     findBookingItems(
@@ -82,7 +82,7 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
       checkFlatQuery(params);
       const { space_id, ...body } = params;
       return apiConfig.httpClient.post<PaginatedResponse<OrderBookingItemRow>>(
-        tenantPath(space_id, `${collection}/booking-items/query`),
+        spacePath(space_id, `${collection}/booking-items/query`),
         body,
         options,
       );
@@ -99,7 +99,7 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
 
     correctDeliveryAddress(params: CorrectOrderDeliveryAddressParams, options?: RequestOptions): Promise<Order> {
       return apiConfig.httpClient.patch<Order>(
-        `${orderPath(params.space_id, params.order_id)}/deliveries/${segment(params.delivery_group_id)}/address`,
+        `${orderPath(params.space_id, params.order_id)}/deliveries/${segment(params.delivery_id)}/address`,
         { expected_updated_at: params.expected_updated_at, address: params.address },
         options,
       );
@@ -131,7 +131,7 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
 
     downloadAsset(params: ClientDownloadOrderAssetParams, options?: RequestOptions): Promise<DigitalDownload> {
       return apiConfig.httpClient.get<DigitalDownload>(
-        `${orderPath(params.space_id, params.order_id)}/digital-lines/${segment(params.line_item_id)}/assets/${segment(params.media_id)}/download`,
+        `${orderPath(params.space_id, params.order_id)}/digital-lines/${segment(params.line_id)}/assets/${segment(params.media_id)}/download`,
         options,
       );
     },
@@ -141,9 +141,9 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
       return apiConfig.httpClient.post<Order>(`${orderPath(space_id, id)}/access/revoke`, body, options);
     },
 
-    async resendReceipt(params: ResendOrderReceiptParams, options?: RequestOptions): Promise<OutgoingMessage> {
+    async resendReceipt(params: ResendOrderReceiptParams, options?: RequestOptions): Promise<Message> {
       requireId(params.id, "receipt");
-      return apiConfig.httpClient.post<OutgoingMessage>(
+      return apiConfig.httpClient.post<Message>(
         `${orderPath(params.space_id, params.order_id)}/resend-receipt`,
         { id: params.id, expected_updated_at: params.expected_updated_at },
         options,
@@ -165,12 +165,12 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
     },
 
     async cancelProductItem(params: CancelOrderProductItemParams, options?: RequestOptions): Promise<Order> {
-      requireId(params.reduction_id, "credit");
+      requireId(params.order_credit_id, "credit");
       if (typeof params.notify_user !== "boolean") throw new TypeError("Cancellation requires an explicit user email choice");
       return apiConfig.httpClient.post<Order>(
-        `${orderPath(params.space_id, params.order_id)}/product-items/${segment(params.line_item_id)}/cancel`,
+        `${orderPath(params.space_id, params.order_id)}/product-items/${segment(params.line_id)}/cancel`,
         {
-          reduction_id: params.reduction_id,
+          order_credit_id: params.order_credit_id,
           expected_updated_at: params.expected_updated_at,
           notify_user: params.notify_user,
           units: params.units,
@@ -185,12 +185,12 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
       params: CancelOrderBookingItemParams | ClientCancelOrderBookingItemParams,
       options?: RequestOptions,
     ): Promise<Order> {
-      requireId(params.reduction_id, "credit");
+      requireId(params.order_credit_id, "credit");
       const staff = "notify_user" in params ? params : undefined;
       return apiConfig.httpClient.post<Order>(
         bookingItemPath(params.space_id, params.order_id, params.order_booking_item_id, "cancel"),
         {
-          reduction_id: params.reduction_id,
+          order_credit_id: params.order_credit_id,
           expected_updated_at: params.expected_updated_at,
           ...(staff
             ? {
@@ -222,12 +222,12 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
     },
 
     async cancelBookingSeries(params: CancelOrderBookingItemParams, options?: RequestOptions): Promise<Order> {
-      requireId(params.reduction_id, "credit");
+      requireId(params.order_credit_id, "credit");
       if (typeof params.notify_user !== "boolean") throw new TypeError("Cancellation requires an explicit user email choice");
       return apiConfig.httpClient.post<Order>(
         bookingItemPath(params.space_id, params.order_id, params.order_booking_item_id, "series/cancel"),
         {
-          reduction_id: params.reduction_id,
+          order_credit_id: params.order_credit_id,
           expected_updated_at: params.expected_updated_at,
           notify_user: params.notify_user,
           ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
@@ -272,12 +272,12 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
       );
     },
 
-    async takeOffBookingAddOn(params: TakeOffOrderBookingAddOnParams, options?: RequestOptions): Promise<Order> {
-      requireId(params.reduction_id, "credit");
+    async takeOffBookingSupplement(params: TakeOffOrderBookingSupplementParams, options?: RequestOptions): Promise<Order> {
+      requireId(params.order_credit_id, "credit");
       return apiConfig.httpClient.post<Order>(
-        bookingItemPath(params.space_id, params.order_id, params.order_booking_item_id, `add-ons/${segment(params.line_item_id)}/take-off`),
+        bookingItemPath(params.space_id, params.order_id, params.order_booking_item_id, `supplements/${segment(params.line_id)}/take-off`),
         {
-          reduction_id: params.reduction_id,
+          order_credit_id: params.order_credit_id,
           expected_updated_at: params.expected_updated_at,
           ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
           fiscal_device_id: params.fiscal_device_id,
@@ -322,7 +322,7 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
 
     answerBookingByLink(params: AnswerBookingByLinkParams, options?: RequestOptions): Promise<BookingAnswerResult> {
       return publicHttpClient.post<BookingAnswerResult>(
-        tenantPath(params.space_id, "orders/booking-response"),
+        spacePath(params.space_id, "orders/booking-response"),
         { token: params.token, answer: params.answer },
         options,
       );
@@ -345,7 +345,7 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
       options?: RequestOptions,
     ): Promise<OrderFinancialSummaryOfOrder[]> {
       const { space_id, ...query } = params;
-      return apiConfig.httpClient.get<OrderFinancialSummaryOfOrder[]>(tenantPath(space_id, `${collection}/financial-summaries`), {
+      return apiConfig.httpClient.get<OrderFinancialSummaryOfOrder[]>(spacePath(space_id, `${collection}/financial-summaries`), {
         ...options,
         params: query,
       });
@@ -356,7 +356,7 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
     },
 
     findOrdersPayments(params: ClientFindOrdersPaymentsParams, options?: RequestOptions): Promise<OrderPayments[]> {
-      return apiConfig.httpClient.get<OrderPayments[]>(tenantPath(params.space_id, "order-payments"), {
+      return apiConfig.httpClient.get<OrderPayments[]>(spacePath(params.space_id, "order-payments"), {
         ...options,
         params: { order_ids: params.order_ids },
       });
@@ -377,28 +377,28 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
       );
     },
 
-    reduction: {
-      find(params: FindOrderReductionsParams, options?: RequestOptions): Promise<PaginatedResponse<OrderReduction>> {
+    credit: {
+      find(params: FindOrderCreditsParams, options?: RequestOptions): Promise<PaginatedResponse<OrderCredit>> {
         const { space_id, ...query } = params;
-        return apiConfig.httpClient.get<PaginatedResponse<OrderReduction>>(tenantPath(space_id, "reductions"), { ...options, params: query });
+        return apiConfig.httpClient.get<PaginatedResponse<OrderCredit>>(spacePath(space_id, "credits"), { ...options, params: query });
       },
 
-      get(params: GetOrderReductionParams, options?: RequestOptions): Promise<OrderReduction> {
-        return apiConfig.httpClient.get<OrderReduction>(
-          `${reductionsPath(params.space_id, params.order_id)}/${segment(params.reduction_id)}`,
+      get(params: GetOrderCreditParams, options?: RequestOptions): Promise<OrderCredit> {
+        return apiConfig.httpClient.get<OrderCredit>(
+          `${creditsPath(params.space_id, params.order_id)}/${segment(params.order_credit_id)}`,
           options,
         );
       },
 
-      async create(params: CreateOrderReductionParams, options?: RequestOptions): Promise<OrderReduction> {
+      async create(params: CreateOrderCreditParams, options?: RequestOptions): Promise<OrderCredit> {
         requireId(params.id, "credit");
         const { space_id, order_id, ...body } = params;
-        return apiConfig.httpClient.post<OrderReduction>(reductionsPath(space_id, order_id), body, options);
+        return apiConfig.httpClient.post<OrderCredit>(creditsPath(space_id, order_id), body, options);
       },
 
-      void(params: VoidOrderReductionParams, options?: RequestOptions): Promise<OrderReduction> {
-        return apiConfig.httpClient.post<OrderReduction>(
-          `${reductionsPath(params.space_id, params.order_id)}/${segment(params.reduction_id)}/void`,
+      void(params: VoidOrderCreditParams, options?: RequestOptions): Promise<OrderCredit> {
+        return apiConfig.httpClient.post<OrderCredit>(
+          `${creditsPath(params.space_id, params.order_id)}/${segment(params.order_credit_id)}/void`,
           { expected_updated_at: params.expected_updated_at, reason: params.reason },
           options,
         );

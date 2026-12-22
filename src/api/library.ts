@@ -16,7 +16,7 @@ import type {
   LibraryProduct,
 } from "../types/product";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { segment, tenantPath } from "./paths";
+import { segment, spacePath } from "./paths";
 
 export function createLibraryApi(apiConfig: ApiConfig) {
   function findAssets(
@@ -35,14 +35,14 @@ export function createLibraryApi(apiConfig: ApiConfig) {
       checkFlatQuery(params);
       const { space_id, ...body } = params;
       return apiConfig.httpClient.post<PaginatedResponse<LibraryAssetCandidate>>(
-        tenantPath(space_id, "digital-library-assets/query"),
+        spacePath(space_id, "digital-library-assets/query"),
         body,
         options,
       );
     }
     const { space_id, product_id, ...query } = params;
     return apiConfig.httpClient.get<PaginatedResponse<LibraryAsset>>(
-      tenantPath(space_id, `digital-products/library/${segment(product_id)}/assets`),
+      spacePath(space_id, `digital-products/library/${segment(product_id)}/assets`),
       { ...options, params: query },
     );
   }
@@ -53,7 +53,7 @@ export function createLibraryApi(apiConfig: ApiConfig) {
     findProducts(params: FindLibraryParams, options?: RequestOptions): Promise<PaginatedResponse<LibraryItem>> {
       const { space_id, ...query } = params;
       return apiConfig.httpClient.get<PaginatedResponse<LibraryItem>>(
-        tenantPath(space_id, "digital-products/library"),
+        spacePath(space_id, "digital-products/library"),
         { ...options, params: query },
       );
     },
@@ -62,7 +62,7 @@ export function createLibraryApi(apiConfig: ApiConfig) {
       checkFlatQuery(params);
       const { space_id, ...body } = params;
       return apiConfig.httpClient.post<PaginatedResponse<LibraryGrant>>(
-        tenantPath(space_id, "digital-library-grants/query"),
+        spacePath(space_id, "digital-library-grants/query"),
         body,
         options,
       );
@@ -71,7 +71,7 @@ export function createLibraryApi(apiConfig: ApiConfig) {
     getProduct(params: GetLibraryProductParams, options?: RequestOptions): Promise<LibraryProduct> {
       const { space_id, product_id, ...query } = params;
       return apiConfig.httpClient.get<LibraryProduct>(
-        tenantPath(space_id, `digital-products/library/${segment(product_id)}`),
+        spacePath(space_id, `digital-products/library/${segment(product_id)}`),
         { ...options, params: query },
       );
     },
@@ -79,7 +79,7 @@ export function createLibraryApi(apiConfig: ApiConfig) {
     download(params: DownloadLibraryAssetParams, options?: RequestOptions): Promise<DigitalDownload> {
       const { space_id, product_id, media_id, ...query } = params;
       return apiConfig.httpClient.get<DigitalDownload>(
-        tenantPath(space_id, `digital-products/${segment(product_id)}/assets/${segment(media_id)}/download`),
+        spacePath(space_id, `digital-products/${segment(product_id)}/assets/${segment(media_id)}/download`),
         { ...options, params: query },
       );
     },

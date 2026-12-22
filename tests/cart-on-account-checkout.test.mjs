@@ -15,7 +15,7 @@ import {
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
 
-const target = { space_id: ids.tenant };
+const target = { space_id: ids.space };
 const onAccount = {
   order_id: ids.order,
   order_token: "arky_ot_" + "A".repeat(43),
@@ -42,7 +42,7 @@ test("Admin on-account checkout sends the reviewed cart, app-picked order id, la
   assert.deepEqual(await admin().commerce.cart.checkoutOnAccount({ ...target, ...onAccount }, { signal, headers: { "X-Review": "on-account" } }), placedAcceptance());
   assert.equal(calls.length, 1);
   assert.equal(calls[0].method, "POST");
-  assert.equal(calls[0].path, `/v1/tenants/${ids.tenant}/carts/accept-on-account`);
+  assert.equal(calls[0].path, `/v1/spaces/${ids.space}/carts/accept-on-account`);
   assert.deepEqual(calls[0].body, onAccount);
   assert.equal(calls[0].headers.get("authorization"), "Bearer arky_api_ccccccccccccccccccccccccccccccccccccccccccA");
   assert.equal(calls[0].headers.get("x-review"), "on-account");
@@ -51,7 +51,7 @@ test("Admin on-account checkout sends the reviewed cart, app-picked order id, la
   for (const order_id of [undefined, "", "order-1", ids.order.toUpperCase()]) {
     await assert.rejects(async () => admin().commerce.cart.checkoutOnAccount({ ...target, ...onAccount, order_id }), TypeError);
   }
-  await assert.rejects(async () => admin().commerce.cart.checkoutOnAccount({ ...onAccount, space_id: "tenant/one" }), TypeError);
+  await assert.rejects(async () => admin().commerce.cart.checkoutOnAccount({ ...onAccount, space_id: "space/one" }), TypeError);
   assert.equal(calls.length, 1);
 });
 
@@ -62,9 +62,9 @@ test("Admin checkouts carry the contact names staff typed, and leave them out wh
   await admin().commerce.cart.checkout({ ...target, ...checkoutRequest(), language: "en", contact_name: { type: "none" } });
   await admin().commerce.cart.checkout({ ...target, ...checkoutRequest(), language: "en" });
   assert.deepEqual(calls.map(({ path, body }) => [path, body.contact_name]), [
-    [`/v1/tenants/${ids.tenant}/carts/accept-on-account`, { type: "name", first_name: "Ana", last_name: "Horvat" }],
-    [`/v1/tenants/${ids.tenant}/carts/accept`, { type: "none" }],
-    [`/v1/tenants/${ids.tenant}/carts/accept`, undefined],
+    [`/v1/spaces/${ids.space}/carts/accept-on-account`, { type: "name", first_name: "Ana", last_name: "Horvat" }],
+    [`/v1/spaces/${ids.space}/carts/accept`, { type: "none" }],
+    [`/v1/spaces/${ids.space}/carts/accept`, undefined],
   ]);
   assert.deepEqual(calls[0].body, { ...onAccount, ...names });
   for (const key of ["contact_name"]) assert.equal(key in calls[2].body, false, key);
@@ -77,9 +77,9 @@ test("Admin checkouts carry the buyer's proved confirmation when staff place a c
   await admin().commerce.cart.checkout({ ...target, ...checkoutRequest(), language: "en", confirmation });
   await admin().commerce.cart.checkout({ ...target, ...checkoutRequest(), language: "en" });
   assert.deepEqual(calls.map(({ path, body }) => [path, body.confirmation]), [
-    [`/v1/tenants/${ids.tenant}/carts/accept-on-account`, confirmation],
-    [`/v1/tenants/${ids.tenant}/carts/accept`, confirmation],
-    [`/v1/tenants/${ids.tenant}/carts/accept`, undefined],
+    [`/v1/spaces/${ids.space}/carts/accept-on-account`, confirmation],
+    [`/v1/spaces/${ids.space}/carts/accept`, confirmation],
+    [`/v1/spaces/${ids.space}/carts/accept`, undefined],
   ]);
   assert.equal("confirmation" in calls[2].body, false);
 });
@@ -106,13 +106,13 @@ test("a visitor buyer pays on account through the checkout payment choice while 
     assert.equal(removed in client.commerce.cart, false, removed);
   }
   const request = checkoutRequest({ payment: { type: "on_account", payment_option_id: ids.paymentOption } });
-  assert.deepEqual(await client.commerce.cart.checkout({ space_id: ids.tenant, ...request, terms: { type: "net", term: 0 }, reason: "browser" }), placedAcceptance());
+  assert.deepEqual(await client.commerce.cart.checkout({ space_id: ids.space, ...request, terms: { type: "net", term: 0 }, reason: "browser" }), placedAcceptance());
   assert.deepEqual(calls[0].body, request);
-  assert.equal(calls[0].path, `/v1/tenants/${ids.tenant}/carts/accept`);
+  assert.equal(calls[0].path, `/v1/spaces/${ids.space}/carts/accept`);
 });
 
 test("company and location purchasing commands preserve the exact version and the full typed policy", async (context) => {
-  const calls = recordFetch(context, (call) => ({ id: call.path.split("/")[5], space_id: ids.tenant, ...call.body }));
+  const calls = recordFetch(context, (call) => ({ id: call.path.split("/")[5], space_id: ids.space, ...call.body }));
   const purchasing = {
     payment: {
       type: "on_account_net", term: 30,
@@ -126,7 +126,7 @@ test("company and location purchasing commands preserve the exact version and th
   await admin().companies.location.setPurchasing(input, { signal, headers: { "X-Review": "native-cas" } });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].method, "PUT");
-  assert.equal(calls[0].path, `/v1/tenants/${ids.tenant}/company-locations/${ids.companyLocation}/purchasing`);
+  assert.equal(calls[0].path, `/v1/spaces/${ids.space}/company-locations/${ids.companyLocation}/purchasing`);
   assert.deepEqual(calls[0].body, { expected_updated_at: input.expected_updated_at, purchasing });
   assert.equal(calls[0].signal, signal);
   assert.equal(calls[0].headers.get("X-Review"), "native-cas");
@@ -136,7 +136,7 @@ test("company and location purchasing commands preserve the exact version and th
   assert.deepEqual(calls[1].body, { expected_updated_at: input.expected_updated_at, purchasing: standardCheckout });
   await admin().companies.setPurchasing({ ...target, id: ids.company, expected_updated_at: 1_800_000_000_001, purchasing });
   assert.equal(calls[2].method, "PUT");
-  assert.equal(calls[2].path, `/v1/tenants/${ids.tenant}/companies/${ids.company}/purchasing`);
+  assert.equal(calls[2].path, `/v1/spaces/${ids.space}/companies/${ids.company}/purchasing`);
   assert.deepEqual(calls[2].body, { expected_updated_at: 1_800_000_000_001, purchasing });
   for (const removed of ["setFulfillment", "setCommercePolicy", "minimumProgress"]) {
     assert.equal(removed in admin().companies.location, false, removed);

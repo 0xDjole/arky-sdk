@@ -86,11 +86,11 @@ export type InventoryContracts = [
 ];
 
 export const combinedMovementQuery: FindInventoryMovementsParams = {
-  space_id: "tenant", inventory_item_id: "item", location_id: "location", inventory_unit_id: "unit",
+  space_id: "space", inventory_item_id: "item", location_id: "location", inventory_unit_id: "unit",
   action_id: "7c4e1a93-2d58-4b06-9f3e-5a8c0d2b6e19", sort_field: "created_at", sort_direction: "desc", cursor: "next",
 };
 
 export const inventoryItemQuery: FindInventoryItemsParams = {
-  space_id: "tenant", query: "cobalt", status: "archived", tracking: "untracked",
+  space_id: "space", query: "cobalt", status: "archived", tracking: "untracked",
   sort_field: "updated_at", sort_direction: "asc", cursor: "next", limit: 20,
 };

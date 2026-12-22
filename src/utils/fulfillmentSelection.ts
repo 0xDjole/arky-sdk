@@ -165,7 +165,7 @@ function selectUnits(work: FulfillmentJob, lineId: string, quantity: number, his
   for (const fulfillment of history) {
     const execution = fulfillmentExecution(fulfillment);
     if (fulfillment.space_id !== work.space_id) {
-      throw new FulfillmentSelectionError("A shipment of another tenant was given.");
+      throw new FulfillmentSelectionError("A shipment of another space was given.");
     }
     if (fulfillment.fulfillment_job_id !== work.id) continue;
     if (!execution && fulfillment.type.status.type === "cancelled") continue;

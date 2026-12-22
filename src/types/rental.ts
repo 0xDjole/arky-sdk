@@ -19,7 +19,7 @@ export type RentalStatus =
       return_due: When;
     }
   | {
-      type: "ending_arky";
+      type: "ending_platform";
       requested_at: EpochMilliseconds;
       cause: RentalEndCause;
     }
@@ -30,7 +30,7 @@ export type RentalStatus =
       return_due: When;
       closed_at: EpochMilliseconds;
     }
-  | { type: "closed_arky"; requested_at: EpochMilliseconds; cause: RentalEndCause; closed_at: EpochMilliseconds }
+  | { type: "closed_platform"; requested_at: EpochMilliseconds; cause: RentalEndCause; closed_at: EpochMilliseconds }
   | { type: "withdrawn"; withdrawn_at: EpochMilliseconds };
 
 export interface Rental {

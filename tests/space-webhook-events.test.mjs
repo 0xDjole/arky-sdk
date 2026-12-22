@@ -3,10 +3,10 @@ import test from "node:test";
 import { createArky, WEBHOOK_UNIT_EVENT_TYPES } from "../dist/index.js";
 import { recordFetch } from "./helpers/arky-fixtures.mjs";
 
-const tenantId = "3b21b61d-7162-414c-a73a-888ccbc57c3e";
+const spaceId = "3b21b61d-7162-414c-a73a-888ccbc57c3e";
 const webhookId = "8a2c4e6b-0d1f-4a3c-9e5b-7d9f1b3d5f7a";
 
-test("tenant webhook rules subscribe to price events by their Server names", async (context) => {
+test("space webhook rules subscribe to price events by their Server names", async (context) => {
   for (const event of ["price.created", "price.updated", "price.deleted"]) {
     assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(event), event);
   }
@@ -15,20 +15,20 @@ test("tenant webhook rules subscribe to price events by their Server names", asy
   }
   const calls = recordFetch(context, () => ({ id: webhookId }));
   const events = [{ type: "price.created" }, { type: "price.deleted" }];
-  const type = { type: "webhook", space_id: tenantId, events, url: "https://hooks.example.test/arky", headers: {}, secret: "whsec_contract" };
+  const type = { type: "webhook", space_id: spaceId, events, url: "https://hooks.example.test/arky", headers: {}, secret: "whsec_contract" };
   await createArky({ apiUrl: "https://webhooks.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).notification.messageRule.create({
-    space_id: tenantId,
+    space_id: spaceId,
     id: webhookId,
     name: "Prices",
     type,
     status: "active",
   });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/tenants/${tenantId}/message-rules`, { id: webhookId, name: "Prices", type, status: "active" }],
+    ["POST", `/v1/spaces/${spaceId}/message-rules`, { id: webhookId, name: "Prices", type, status: "active" }],
   ]);
 });
 
-test("tenant webhook rules subscribe to fiscal receipt, invoice and credit note events by their Server names", async (context) => {
+test("space webhook rules subscribe to fiscal receipt, invoice and credit note events by their Server names", async (context) => {
   const events = [
     { type: "fiscal_receipt.done" },
     { type: "fiscal_receipt.refused" },
@@ -42,10 +42,10 @@ test("tenant webhook rules subscribe to fiscal receipt, invoice and credit note 
   for (const { type } of events) assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(type), type);
   const calls = recordFetch(context, () => ({ id: webhookId }));
   await createArky({ apiUrl: "https://webhooks.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).notification.messageRule.create({
-    space_id: tenantId,
+    space_id: spaceId,
     id: webhookId,
     name: "Accounting",
-    type: { type: "webhook", space_id: tenantId, events, url: "https://hooks.example.test/accounting", headers: {}, secret: "whsec_contract" },
+    type: { type: "webhook", space_id: spaceId, events, url: "https://hooks.example.test/accounting", headers: {}, secret: "whsec_contract" },
     status: "active",
   });
   assert.deepEqual(calls[0].body.type.events, events);

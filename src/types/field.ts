@@ -37,7 +37,7 @@ export type CollectionFilter =
   | { type: "all" }
   | { type: "ids"; collection_ids: string[] };
 
-export type IdentityFieldDelete =
+export type FieldDelete =
   | { type: "delete_record" }
   | { type: "clear" }
   | { type: "keep" };
@@ -70,7 +70,7 @@ export type FieldSchemaType =
   | { type: "record"; required: boolean; collections: CollectionFilter }
   | { type: "product"; required: boolean }
   | { type: "space"; required: boolean }
-  | { type: "identity"; required: boolean; on_delete: IdentityFieldDelete }
+  | { type: "identity"; required: boolean; on_delete: FieldDelete }
   | { type: "select_one"; required: boolean; options: SelectOption[] }
   | {
       type: "select_many";
