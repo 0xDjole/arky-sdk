@@ -1,7 +1,7 @@
 import type { CalendarDate, EpochMilliseconds } from "./time";
 import type { Coordinates, LocalizedMarkdown, LocalizedText, SelectOption } from "./common";
 
-export type FieldType =
+export type CollectionRecordFieldType =
   | { type: "text"; value: string }
   | { type: "localized_text"; value: LocalizedText }
   | { type: "markdown"; value: string }
@@ -22,15 +22,15 @@ export type FieldType =
   | { type: "select_many"; option_keys: string[] }
   | { type: "booking_service"; booking_service_id: string }
   | { type: "booking_resource"; booking_resource_id: string }
-  | { type: "array"; items: Field[] }
-  | { type: "object"; fields: Field[] };
+  | { type: "array"; items: CollectionRecordField[] }
+  | { type: "object"; fields: CollectionRecordField[] };
 
-export type FieldTypeName = FieldType["type"];
+export type CollectionRecordFieldTypeName = CollectionRecordFieldType["type"];
 
-export interface Field {
+export interface CollectionRecordField {
   id: string;
   key: string;
-  type: FieldType;
+  type: CollectionRecordFieldType;
 }
 
 export type CollectionFilter =
@@ -42,7 +42,7 @@ export type FieldDelete =
   | { type: "clear" }
   | { type: "keep" };
 
-export type FieldSchemaType =
+export type CollectionFieldType =
   | {
       type: "text";
       required: boolean;
@@ -98,7 +98,7 @@ export interface FieldSchema {
   id: string;
   key: string;
   label: LocalizedText;
-  type: FieldSchemaType;
+  type: CollectionFieldType;
 }
 
 export type FieldQueryOperation =

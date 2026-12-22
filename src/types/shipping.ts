@@ -1,5 +1,5 @@
 import type { BusinessDays, EpochMilliseconds } from "./time";
-import type { Field } from "./field";
+import type { CollectionRecordField } from "./field";
 import type { Schedule, SortDirection } from "./common";
 import type { DocumentItem } from "./invoice";
 
@@ -68,7 +68,7 @@ export interface ShippingMethod {
   id: string;
   space_id: string;
   key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   type: ShippingMethodType;
   tax: ShippingTax;
   document_item: DocumentItem;
@@ -130,7 +130,7 @@ export interface CreateShippingMethodParams {
   space_id: string;
   id: string;
   key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   type: ShippingMethodType;
   tax: ShippingTax;
   document_item: DocumentItem;
@@ -143,7 +143,7 @@ export interface UpdateShippingMethodParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
-  fields?: Field[];
+  fields?: CollectionRecordField[];
   tax?: ShippingTax;
   document_item?: DocumentItem;
   rates?: ShippingRate[];

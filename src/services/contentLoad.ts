@@ -1,5 +1,5 @@
 import type { RequestOptions } from "../types/httpClient";
-import type { Field } from "../types/field";
+import type { CollectionRecordField } from "../types/field";
 import type { PaginatedResponse } from "../types/common";
 import type {
   Collection,
@@ -32,20 +32,20 @@ export interface ContentReads {
   getMedia(params: { id: string }, options?: RequestOptions): Promise<Media>;
 }
 
-function fieldOfType<T extends Field["type"]["type"]>(
-  field: Field | null,
+function fieldOfType<T extends CollectionRecordField["type"]["type"]>(
+  field: CollectionRecordField | null,
   key: string,
   types: readonly T[],
-): (Omit<Field, "type"> & { type: Extract<Field["type"], { type: T }> }) | null {
+): (Omit<CollectionRecordField, "type"> & { type: Extract<CollectionRecordField["type"], { type: T }> }) | null {
   if (!field) return null;
   if (!(types as readonly string[]).includes(field.type.type)) {
     throw new TypeError(`The content field '${key}' is ${field.type.type}, not ${types.join(" or ")}`);
   }
-  return field as Omit<Field, "type"> & { type: Extract<Field["type"], { type: T }> };
+  return field as Omit<CollectionRecordField, "type"> & { type: Extract<CollectionRecordField["type"], { type: T }> };
 }
 
-function contentFields(fields: Field[], locale: string, mediaById: Readonly<Record<string, Media>>): ContentFields {
-  const find = (key: string): Field | null => fields.find((field) => field.key === key) ?? null;
+function contentFields(fields: CollectionRecordField[], locale: string, mediaById: Readonly<Record<string, Media>>): ContentFields {
+  const find = (key: string): CollectionRecordField | null => fields.find((field) => field.key === key) ?? null;
   return {
     locale,
     fields,
@@ -77,7 +77,7 @@ function contentFields(fields: Field[], locale: string, mediaById: Readonly<Reco
 
 async function readMedia(
   reads: Pick<ContentReads, "getMedia">,
-  records: readonly { fields: readonly Field[] }[],
+  records: readonly { fields: readonly CollectionRecordField[] }[],
   options?: RequestOptions,
 ): Promise<Record<string, Media>> {
   const ids = [...new Set(records.flatMap((record) => collectFieldReferences(record.fields).media_ids))];
@@ -102,7 +102,7 @@ async function readRecord(reads: ContentReads, params: LoadContentRecordParams, 
 
 export async function resolveFields(
   reads: Pick<ContentReads, "getMedia">,
-  fields: Field[],
+  fields: CollectionRecordField[],
   locale: string,
   options?: RequestOptions,
 ): Promise<ResolvedContentFields> {

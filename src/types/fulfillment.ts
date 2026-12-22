@@ -1,5 +1,5 @@
 import type { CalendarMonth, EpochMilliseconds } from "./time";
-import type { Field } from "./field";
+import type { CollectionRecordField } from "./field";
 import type { CommerceParty, EmailContact, Money, PlaceOfSale, PostalAddress, SortDirection, UnitSpan } from "./common";
 import type { FiscalJurisdiction } from "./market";
 import type { InventoryRequirement } from "./product";
@@ -173,9 +173,9 @@ export interface FulfillmentJobItem {
   fulfillment_job_line_id: string;
   order_number: string | null;
   product_key: string;
-  product_fields: Field[];
+  product_fields: CollectionRecordField[];
   variant_sku: string | null;
-  variant_fields: Field[];
+  variant_fields: CollectionRecordField[];
   image: FulfillmentJobItemImage | null;
   quantity: number;
   source: FulfillmentJobLineSource;

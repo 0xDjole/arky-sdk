@@ -20,7 +20,7 @@ import type {
   EntitlementDelivery,
   EntitlementDeliveryCount,
   EpochMilliseconds,
-  Field,
+  CollectionRecordField,
   FindParentAccessParams,
   FindSpaceIdentityDirectoryParams,
   GetOwnSpaceIdentityAccessParams,

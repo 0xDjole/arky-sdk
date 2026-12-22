@@ -1,6 +1,6 @@
 import type {
   createArky,
-  Field,
+  CollectionRecordField,
   CommerceParty,
   EmailContact,
   FulfillmentSource,
@@ -123,7 +123,7 @@ export type FulfillmentJobContract = [
   Assert<Equal<Parameters<Api["fulfillmentJob"]["get"]>[0], GetFulfillmentJobParams>>,
   Assert<Equal<Awaited<ReturnType<Api["fulfillmentJob"]["findItems"]>>, FulfillmentJobItem[]>>,
   Assert<Equal<keyof FulfillmentJobItem, "fulfillment_job_line_id" | "order_number" | "product_key" | "product_fields" | "variant_sku" | "variant_fields" | "image" | "quantity" | "source">>,
-  Assert<Equal<FulfillmentJobItem["variant_fields"], Field[]>>,
+  Assert<Equal<FulfillmentJobItem["variant_fields"], CollectionRecordField[]>>,
   Assert<Equal<Parameters<Api["fulfillmentJob"]["getUnitSlots"]>[0], GetFulfillmentUnitSlotsParams>>,
   Assert<Equal<Awaited<ReturnType<Api["fulfillmentJob"]["getUnitSlots"]>>, FulfillmentUnitSlots>>,
   Assert<Equal<Parameters<Api["fulfillmentJob"]["execute"]>[0], ActOnFulfillmentJobParams>>,

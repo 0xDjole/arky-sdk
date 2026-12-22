@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { Field } from "./field";
+import type { CollectionRecordField } from "./field";
 import type { Money, Schedule } from "./common";
 
 export type PromotionTarget =
@@ -64,7 +64,7 @@ export interface Promotion {
   id: string;
   space_id: string;
   key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   activation: PromotionActivation;
   conditions: PromotionCondition[];
   effects: PromotionEffect[];
@@ -105,7 +105,7 @@ export interface CreatePromotionParams {
   space_id: string;
   id: string;
   key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   activation: PromotionActivation;
   conditions: PromotionCondition[];
   effects: PromotionEffect[];
@@ -122,7 +122,7 @@ export interface UpdatePromotionParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   conditions: PromotionCondition[];
   effects: PromotionEffect[];
   stacking: PromotionStacking;

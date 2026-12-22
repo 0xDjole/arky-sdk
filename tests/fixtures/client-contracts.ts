@@ -58,7 +58,7 @@ import type {
   EmailAddress,
   MessageRule,
   MessageRulePreview,
-  Field,
+  CollectionRecordField,
   ContentRecord,
   CreateRecordParams,
   MonriConfirmation,
@@ -124,7 +124,7 @@ export const messageRuleTest: Promise<Message> = admin.notification.messageRule.
 export const broadcastTest: Promise<Message> = admin.broadcast.test({ space_id, id: "broadcast", outgoing_message_id: "8a6d4f2b-9c1e-4e57-b3a8-1f6c9e2d4b70", language: "en" });
 export const usage: Promise<SpaceUsageSummary> = admin.space.usage.get({ space_id });
 export const setup: Promise<SpaceSetup> = storefront.space.setup({ space_id });
-export const sampleFields: Field[] = [{ id: "q", key: "name", type: { type: "text", value: "Ana" } }];
+export const sampleFields: CollectionRecordField[] = [{ id: "q", key: "name", type: { type: "text", value: "Ana" } }];
 export const createdAt = epochMilliseconds(1);
 export const confirmedChannel: Promise<OwnIdentity | null> = space.auth.channel.verify({ channel: { type: "email", email: "second@example.test" }, code: "123456" });
 

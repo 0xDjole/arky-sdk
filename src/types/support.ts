@@ -16,7 +16,7 @@ import type {
   TimeRange,
 } from "./common";
 import type { PrivateFileLink, RecordAssignment } from "./content";
-import type { Field } from "./field";
+import type { CollectionRecordField } from "./field";
 import type { BookingHours } from "./product";
 import type { IdentityScope } from "./session";
 
@@ -341,7 +341,7 @@ export interface CompletedExtraction {
 
 export interface InboxConversationContext {
   records: RecordAssignment[];
-  fields: Field[];
+  fields: CollectionRecordField[];
   extractions: CompletedExtraction[];
 }
 
@@ -1162,7 +1162,7 @@ export interface UpdateConversationDetailsParams {
   expected_updated_at: EpochMilliseconds;
   subject?: string;
   records?: RecordAssignment[];
-  fields?: Field[];
+  fields?: CollectionRecordField[];
 }
 
 export interface SnoozeConversationParams {

@@ -1,5 +1,5 @@
 import type { CalendarDate, EpochMilliseconds } from "./time";
-import type { Field } from "./field";
+import type { CollectionRecordField } from "./field";
 import type {
   CommerceParty,
   CommercePartyQuery,
@@ -91,7 +91,7 @@ export interface PaymentOption {
   id: string;
   space_id: string;
   key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   type: PaymentOptionType;
   status: PaymentOptionStatus;
   created_at: EpochMilliseconds;
@@ -101,7 +101,7 @@ export interface PaymentOption {
 export interface ClientPaymentOption {
   id: string;
   key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   type: ClientPaymentOptionType;
   saved_card_terms: LocalizedMarkdown | null;
 }
@@ -733,7 +733,7 @@ export interface CreatePaymentOptionParams {
   space_id: string;
   id: string;
   key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   type: "manual" | "cash_on_delivery";
   status: PaymentOptionStatus;
 }
@@ -743,7 +743,7 @@ export interface CreateCardPaymentOptionParams {
   provider_id: string;
   id: string;
   key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   status: PaymentOptionStatus;
   saved_card_terms: LocalizedMarkdown;
 }
@@ -752,7 +752,7 @@ export interface UpdatePaymentOptionParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  fields: Field[];
+  fields: CollectionRecordField[];
   status: PaymentOptionStatus;
   saved_card_terms: LocalizedMarkdown | null;
 }

@@ -26,7 +26,7 @@ import type {
   ReturnType as ArkyReturnType,
   ReturnTypeRequest,
 } from "arky-sdk";
-import type { Field, ProductReference, Return as PublicReturn } from "arky-sdk/types";
+import type { CollectionRecordField, ProductReference, Return as PublicReturn } from "arky-sdk/types";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -94,6 +94,6 @@ export type ReturnContract = [
   Assert<Equal<ReturnDetail["products"], ReturnLineProduct[]>>,
   Assert<Equal<ReturnLineProduct, { line_id: string; product: ProductReference | null }>>,
   Assert<Equal<keyof ProductReference, "id" | "key" | "fields">>,
-  Assert<Equal<ProductReference["fields"], Field[]>>,
+  Assert<Equal<ProductReference["fields"], CollectionRecordField[]>>,
   Assert<Missing<Return, "products">>,
 ];

@@ -1,6 +1,6 @@
 import type { IdentityScope } from "./session";
 import type { Days, EpochMilliseconds } from "./time";
-import type { Field } from "./field";
+import type { CollectionRecordField } from "./field";
 import type { EmailContact, OptionalAddress, PostalAddress, PostalAddressInput, SortDirection } from "./common";
 import type { PermissionAction, AccessRule } from "./permission";
 import type { CompanyGrantLocations, IdentityAccessStatus } from "./access";
@@ -101,7 +101,7 @@ export interface Company {
   tax: BuyerTax;
   purchasing: CompanyPurchasingPolicy;
   status: CompanyStatus;
-  fields: Field[];
+  fields: CollectionRecordField[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -139,7 +139,7 @@ export interface CompanyLocation {
   tax: BuyerTax;
   purchasing: CompanyPurchasingPolicy;
   status: CompanyLocationStatus;
-  fields: Field[];
+  fields: CollectionRecordField[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -185,7 +185,7 @@ export interface CreateCompanyParams {
   legal_name: string;
   contact?: EmailContact | null;
   billing_address?: PostalAddressInput | null;
-  fields: Field[];
+  fields: CollectionRecordField[];
   status: CompanyEditableStatus;
 }
 
@@ -201,7 +201,7 @@ export interface UpdateCompanyParams {
   legal_name: string;
   contact: EmailContact | null;
   billing_address: PostalAddressInput | null;
-  fields: Field[];
+  fields: CollectionRecordField[];
   status: CompanyEditableStatus;
 }
 
@@ -262,7 +262,7 @@ export interface CreateCompanyLocationParams {
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;
   status: CompanyLocationEditableStatus;
-  fields: Field[];
+  fields: CollectionRecordField[];
 }
 
 export interface GetCompanyLocationParams {
@@ -279,7 +279,7 @@ export interface UpdateCompanyLocationParams {
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;
   status: CompanyLocationEditableStatus;
-  fields: Field[];
+  fields: CollectionRecordField[];
 }
 
 export interface CompanyTaxRegistrationInput {

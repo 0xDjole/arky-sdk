@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { Field, FieldSchema } from "./field";
+import type { CollectionRecordField, FieldSchema } from "./field";
 import type { Coordinates, LocalizedText, SortDirection } from "./common";
 import type { PermissionAction } from "./permission";
 import type { ApiErrorResponse } from "./apiError";
@@ -21,7 +21,7 @@ export interface Collection {
   space_id: string;
   key: string;
   schema: FieldSchema[];
-  fields: Field[];
+  fields: CollectionRecordField[];
   status: CollectionStatus;
   audit: CollectionAudit;
   challenge?: ChallengeWidget;
@@ -71,7 +71,7 @@ export interface ContentRecord {
   space_id: string;
   collection_id: string;
   key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   schema: FieldSchema[];
   status: CollectionRecordStatus;
   created_at: EpochMilliseconds;
@@ -89,7 +89,7 @@ export interface PrivateFileLink {
 
 export interface RecordAssignment {
   record_id: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
 }
 
 export type RecordNumberOperation =
@@ -201,7 +201,7 @@ export interface CreateCollectionParams {
   id: string;
   key: string;
   schema: FieldSchema[];
-  fields: Field[];
+  fields: CollectionRecordField[];
   status?: CollectionEditableStatus;
   audit?: CollectionAudit;
 }
@@ -212,7 +212,7 @@ export interface UpdateCollectionParams {
   expected_updated_at: EpochMilliseconds;
   key?: string;
   schema?: FieldSchema[];
-  fields?: Field[];
+  fields?: CollectionRecordField[];
   status?: CollectionEditableStatus;
   audit?: CollectionAudit;
 }
@@ -244,7 +244,7 @@ export interface CreateRecordParams {
   id?: string;
   collection_id: string;
   key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   schema?: FieldSchema[];
   status?: RecordCreateStatus;
   language?: string;
@@ -254,7 +254,7 @@ export interface CreateRecordParams {
 export interface ImportRecordRow {
   id: string;
   key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   schema: FieldSchema[];
   status?: RecordCreateStatus;
 }
@@ -289,7 +289,7 @@ export interface UpdateRecordParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
-  fields?: Field[];
+  fields?: CollectionRecordField[];
   schema?: FieldSchema[];
   status?: RecordEditableStatus;
 }

@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { Field } from "./field";
+import type { CollectionRecordField } from "./field";
 import type { Currency, PostalAddress, PostalAddressInput, SortDirection, TaxMode } from "./common";
 
 import type { OptionalText } from "./invoice";
@@ -36,7 +36,7 @@ export interface Market {
   tax_mode: TaxMode;
   seller: MarketSeller;
   payment_option_ids: string[];
-  fields: Field[];
+  fields: CollectionRecordField[];
   countries: string[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -101,7 +101,7 @@ export interface Location {
   key: string;
   address: PostalAddress;
   timezone: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   fiscal: LocationFiscal;
   status: LocationStatus;
   created_at: EpochMilliseconds;
@@ -141,7 +141,7 @@ export interface CreateMarketParams {
   currency: Currency;
   tax_mode: TaxMode;
   seller: MarketSeller;
-  fields: Field[];
+  fields: CollectionRecordField[];
   countries: string[];
 }
 
@@ -151,7 +151,7 @@ export interface UpdateMarketParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   payment_option_ids?: string[];
-  fields?: Field[];
+  fields?: CollectionRecordField[];
   countries?: string[];
 }
 
@@ -257,7 +257,7 @@ export interface CreateLocationParams {
   key: string;
   address: PostalAddressInput;
   timezone: string;
-  fields?: Field[];
+  fields?: CollectionRecordField[];
   status?: LocationEditableStatus;
 }
 
@@ -268,7 +268,7 @@ export interface UpdateLocationParams {
   key?: string;
   address?: PostalAddressInput;
   timezone?: string;
-  fields?: Field[];
+  fields?: CollectionRecordField[];
   status?: LocationEditableStatus;
 }
 

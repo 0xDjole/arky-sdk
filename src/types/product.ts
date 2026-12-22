@@ -1,6 +1,6 @@
 import type { GrantUnit } from "./accessOffering";
 import type { CalendarDate, Duration, EpochMilliseconds } from "./time";
-import type { Field, FieldQuery } from "./field";
+import type { CollectionRecordField, FieldQuery } from "./field";
 import type { CompanyPartyQuery, Money, PaginatedResponse, Schedule, SortDirection } from "./common";
 import type { MediaContent, RecordAssignment, DirectRecordQuery } from "./content";
 import type { RecordCondition } from "./permission";
@@ -22,7 +22,7 @@ export interface Product {
   space_id: string;
   key: string;
   slugs: Record<string, string>;
-  fields: Field[];
+  fields: CollectionRecordField[];
   records: RecordAssignment[];
   collection_id: string | null;
   status: ProductStatus;
@@ -33,7 +33,7 @@ export interface Product {
 export interface ProductReference {
   id: string;
   key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
 }
 
 export interface InventoryRequirement {
@@ -69,7 +69,7 @@ export interface ProductVariant {
   space_id: string;
   product_id: string;
   sku: OptionalText;
-  fields: Field[];
+  fields: CollectionRecordField[];
   fulfillment: ProductFulfillment;
   tax_category_id: string;
   document_item: DocumentItem;
@@ -92,7 +92,7 @@ export interface BookingService {
   space_id: string;
   key: string;
   slugs: Record<string, string>;
-  fields: Field[];
+  fields: CollectionRecordField[];
   records: RecordAssignment[];
   status: BookingServiceStatus;
   created_at: EpochMilliseconds;
@@ -246,7 +246,7 @@ export interface BookingResource {
   key: string;
   slugs: Record<string, string>;
   status: BookingResourceStatus;
-  fields: Field[];
+  fields: CollectionRecordField[];
   records: RecordAssignment[];
   timezone: string;
   capacity: number;
@@ -281,7 +281,7 @@ export interface ClientProduct {
   id: string;
   key: string;
   slugs: Record<string, string>;
-  fields: Field[];
+  fields: CollectionRecordField[];
   records: RecordAssignment[];
   collection_id: string | null;
 }
@@ -297,7 +297,7 @@ export interface ClientProductVariant {
   sku: OptionalText;
   barcode: OptionalText;
   position: number;
-  fields: Field[];
+  fields: CollectionRecordField[];
   fulfillment: ClientVariantFulfillment;
   in_stock: boolean;
   status: ProductVariantStatus;
@@ -309,7 +309,7 @@ export interface ClientBookingService {
   space_id: string;
   key: string;
   slugs: Record<string, string>;
-  fields: Field[];
+  fields: CollectionRecordField[];
   records: RecordAssignment[];
   status: BookingServiceStatus;
   created_at: EpochMilliseconds;
@@ -331,7 +331,7 @@ export interface ClientBookingResource {
   key: string;
   slugs: Record<string, string>;
   status: BookingResourceStatus;
-  fields: Field[];
+  fields: CollectionRecordField[];
   records: RecordAssignment[];
   timezone: string;
   capacity: number;
@@ -384,7 +384,7 @@ export interface BookingResourceAvailability {
   location_id: string;
   booking_resource_id: string;
   resource_key: string;
-  resource_fields: Field[];
+  resource_fields: CollectionRecordField[];
   timezone: string;
   days: DaySlots[];
 }
@@ -453,7 +453,7 @@ export interface CreateProductParams {
   id: string;
   key: string;
   slugs: Record<string, string>;
-  fields: Field[];
+  fields: CollectionRecordField[];
   records: RecordAssignment[];
   collection_id?: string | null;
   status?: ProductEditableStatus;
@@ -462,7 +462,7 @@ export interface CreateProductParams {
 export interface ImportProductVariant {
   id: string;
   sku: OptionalText;
-  fields: Field[];
+  fields: CollectionRecordField[];
   fulfillment: ProductFulfillment;
   tax_category_id: string;
   document_item: DocumentItem;
@@ -495,7 +495,7 @@ export interface ImportProductRow {
   id: string;
   key?: string;
   slugs?: Record<string, string>;
-  fields?: Field[];
+  fields?: CollectionRecordField[];
   records?: RecordAssignment[];
   collection_id?: string | null;
   status?: ProductEditableStatus;
@@ -533,7 +533,7 @@ export interface UpdateProductParams {
   expected_updated_at: EpochMilliseconds;
   key?: string;
   slugs?: Record<string, string>;
-  fields?: Field[];
+  fields?: CollectionRecordField[];
   records?: RecordAssignment[];
   collection_id?: string | null;
   status?: ProductEditableStatus;
@@ -550,7 +550,7 @@ export interface CreateProductVariantParams {
   id: string;
   product_id: string;
   sku: OptionalText;
-  fields: Field[];
+  fields: CollectionRecordField[];
   fulfillment: ProductFulfillment;
   tax_category_id: string;
   document_item: DocumentItem;
@@ -564,7 +564,7 @@ export interface UpdateProductVariantParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   sku: OptionalText;
-  fields: Field[];
+  fields: CollectionRecordField[];
   fulfillment: ProductFulfillment;
   tax_category_id: string;
   document_item: DocumentItem;
@@ -644,7 +644,7 @@ export interface CreateBookingServiceParams {
   id: string;
   key: string;
   slugs: Record<string, string>;
-  fields: Field[];
+  fields: CollectionRecordField[];
   records: RecordAssignment[];
   status?: BookingServiceEditableStatus;
   length: Duration;
@@ -663,7 +663,7 @@ export interface UpdateBookingServiceParams {
   expected_updated_at: EpochMilliseconds;
   key?: string;
   slugs?: Record<string, string>;
-  fields?: Field[];
+  fields?: CollectionRecordField[];
   records?: RecordAssignment[];
   status?: BookingServiceEditableStatus;
   length?: Duration;
@@ -713,7 +713,7 @@ export interface CreateBookingResourceParams {
   hours?: BookingResourceHours;
   key: string;
   slugs: Record<string, string>;
-  fields: Field[];
+  fields: CollectionRecordField[];
   records: RecordAssignment[];
   timezone: string;
   capacity: number;
@@ -728,7 +728,7 @@ export interface UpdateBookingResourceParams {
   expected_updated_at: EpochMilliseconds;
   key?: string;
   slugs?: Record<string, string>;
-  fields?: Field[];
+  fields?: CollectionRecordField[];
   records?: RecordAssignment[];
   timezone?: string;
   capacity?: number;
@@ -762,7 +762,7 @@ export interface FindParentBookingResourcesParams {
 export interface CreateOwnBookingResourceParams {
   id: string;
   slugs?: Record<string, string>;
-  fields?: Field[];
+  fields?: CollectionRecordField[];
   records?: RecordAssignment[];
   timezone: string;
   hours?: BookingResourceHours;
@@ -772,7 +772,7 @@ export interface CreateOwnBookingResourceParams {
 export interface UpdateOwnBookingResourceParams {
   expected_updated_at: EpochMilliseconds;
   slugs?: Record<string, string>;
-  fields?: Field[];
+  fields?: CollectionRecordField[];
   records?: RecordAssignment[];
   timezone?: string;
   hours?: BookingResourceHours;

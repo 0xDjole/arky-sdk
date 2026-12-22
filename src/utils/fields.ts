@@ -1,10 +1,10 @@
-import type { Field } from "../types/field";
+import type { CollectionRecordField } from "../types/field";
 import type { LocalizedMarkdown, LocalizedText } from "../types/common";
 import type { Media, MediaImageSize } from "../types/content";
 
-type FieldContainer = { fields?: readonly Field[] | null };
+type FieldContainer = { fields?: readonly CollectionRecordField[] | null };
 
-export function findField(container: FieldContainer | null | undefined, key: string): Field | undefined {
+export function findField(container: FieldContainer | null | undefined, key: string): CollectionRecordField | undefined {
   return container?.fields?.find((field) => field.key === key);
 }
 
@@ -16,7 +16,7 @@ export function selectLocalizedText(
   return Object.prototype.hasOwnProperty.call(value, locale) ? value[locale] : null;
 }
 
-export function fieldContent(field: Field, locale: string): unknown {
+export function fieldContent(field: CollectionRecordField, locale: string): unknown {
   const value = field.type;
   switch (value.type) {
     case "localized_text":
@@ -98,7 +98,7 @@ export function getFieldContentValue(
   return field ? fieldContent(field, locale) : null;
 }
 
-export function getFieldTextValue(field: Field | null | undefined, locale: string): string {
+export function getFieldTextValue(field: CollectionRecordField | null | undefined, locale: string): string {
   if (!field) return "";
   const value = field.type;
   switch (value.type) {
@@ -120,16 +120,16 @@ export function getFieldTextValue(field: Field | null | undefined, locale: strin
   }
 }
 
-export function getFieldValues(container: FieldContainer | null | undefined, key: string): Field[] {
+export function getFieldValues(container: FieldContainer | null | undefined, key: string): CollectionRecordField[] {
   const field = findField(container, key);
   return field?.type.type === "array" ? field.type.items : [];
 }
 
-export function getFieldLabel(field: Pick<Field, "key"> | null | undefined): string {
+export function getFieldLabel(field: Pick<CollectionRecordField, "key"> | null | undefined): string {
   return field?.key.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()) ?? "";
 }
 
-export function formatFieldValue(field: Field | null | undefined, locale: string): string {
+export function formatFieldValue(field: CollectionRecordField | null | undefined, locale: string): string {
   if (!field) return "";
   const value = field.type;
   if (value.type === "date_time") return new Date(value.value).toLocaleString(locale);
@@ -145,12 +145,12 @@ export interface FieldReferences {
   product_ids: string[];
 }
 
-export function collectFieldReferences(fields: readonly Field[]): FieldReferences {
+export function collectFieldReferences(fields: readonly CollectionRecordField[]): FieldReferences {
   const mediaIds = new Set<string>();
   const recordIds = new Set<string>();
   const productIds = new Set<string>();
 
-  function visit(field: Field): void {
+  function visit(field: CollectionRecordField): void {
     const value = field.type;
     if (value.type === "media") mediaIds.add(value.media_id);
     if (value.type === "record") recordIds.add(value.record_id);

@@ -1,6 +1,6 @@
 import type { Currency, PostalAddress, TaxMode } from "./common";
 import type { ClientPaymentOption } from "./payment";
-import type { Field } from "./field";
+import type { CollectionRecordField } from "./field";
 import type { Pin, RecordCondition, Signup } from "./permission";
 import type { RecordAssignment } from "./content";
 import type { BookingSelfChanges, BookingServiceStatus, BookingWindow } from "./product";
@@ -31,7 +31,7 @@ export interface SpaceListingLocation {
   key: string;
   address: PostalAddress;
   timezone: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
 }
 
 export interface SpaceListingSalesChannel {
@@ -46,7 +46,7 @@ export interface SpaceListingMarket {
   key: string;
   currency: Currency;
   countries: string[];
-  fields: Field[];
+  fields: CollectionRecordField[];
 }
 
 export interface SpaceListing {
@@ -72,7 +72,7 @@ export interface NetworkBookingResource {
   id: string;
   key: string;
   slugs: Record<string, string>;
-  fields: Field[];
+  fields: CollectionRecordField[];
   records: RecordAssignment[];
   timezone: string;
   places: NetworkBookingResourcePlace[];
@@ -85,7 +85,7 @@ export interface NetworkBookingService {
   key: string;
   slugs: Record<string, string>;
   space_id: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   records: RecordAssignment[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -119,7 +119,7 @@ export interface PublicMarket {
   currency: Currency;
   tax_mode: TaxMode;
   payment_option_ids: string[];
-  fields: Field[];
+  fields: CollectionRecordField[];
   countries: string[];
 }
 
@@ -128,6 +128,6 @@ export interface PublicLocation {
   key: string;
   address: PostalAddress;
   timezone: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   pickup_point: boolean;
 }

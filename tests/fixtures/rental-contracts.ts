@@ -28,7 +28,7 @@ import type {
   RentalTerms,
   When,
 } from "arky-sdk";
-import type { Field, UserRental as PublicUserRental, Rental as PublicRental, RentalDetail as PublicDetail } from "arky-sdk/types";
+import type { CollectionRecordField, UserRental as PublicUserRental, Rental as PublicRental, RentalDetail as PublicDetail } from "arky-sdk/types";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -58,7 +58,7 @@ export type RentalContract = [
   Assert<Equal<UserRental["product"], ProductReference | null>>,
   Assert<Equal<UserRental["product_key"], string>>,
   Assert<Equal<keyof ProductReference, "id" | "key" | "fields">>,
-  Assert<Equal<ProductReference["fields"], Field[]>>,
+  Assert<Equal<ProductReference["fields"], CollectionRecordField[]>>,
   Assert<Missing<Rental, "product">>,
   Assert<Missing<RentalTerms, "product">>,
   Assert<Missing<Rental, "product_id" | "quantity" | "inventory_item_id">>,

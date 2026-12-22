@@ -29,7 +29,7 @@ import type { BookingLineSession } from "../types/order";
 import type { CheckoutPaymentAction, ClientPaymentMethodSetupStart, Payment } from "../types/payment";
 import type { PaymentOutcome } from "../utils/paymentOutcome";
 import type { ClientBookingOffering, ClientBookingService, AvailabilityResponse } from "../types/product";
-import type { Field } from "../types/field";
+import type { CollectionRecordField } from "../types/field";
 
 export type ArkyStoreConfig = Omit<CreateArkyConfig, "sessionContext"> & ClientContext & { identity_scope?: IdentityScope };
 
@@ -260,7 +260,7 @@ export interface ArkyBookingSlot {
 export interface ArkyBookingCalendarResource {
   id: string;
   key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   timezone: string;
 }
 

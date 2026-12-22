@@ -14,7 +14,7 @@ import type {
   TimeRange,
   UnitSpan,
 } from "./common";
-import type { Field } from "./field";
+import type { CollectionRecordField } from "./field";
 import type { DeliveryEstimate } from "./shipping";
 import type { PaymentTerms } from "./company";
 import type {
@@ -190,7 +190,7 @@ export type CartOffer =
 
 export interface Cart {
   id: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   space_id: string;
   identity_id: string;
   contact: OrderContact;
@@ -275,7 +275,7 @@ export type ClientCartOffer =
 
 export interface ClientCart {
   id: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   space_id: string;
   identity_id: string;
   contact: OrderContact;
@@ -372,7 +372,7 @@ export interface SubscriptionDeliveryChoices {
 export interface SubscriptionDeliveryRateOffer {
   shipping_method_id: string;
   shipping_method_key: string;
-  shipping_method_fields: Field[];
+  shipping_method_fields: CollectionRecordField[];
   shipping_rate_id: string;
   base_fee: number | null;
   window_amounts: (number | null)[];
@@ -570,7 +570,7 @@ export interface QuoteDeliveryRental {
 export interface QuoteShippingOffer {
   shipping_method_id: string;
   shipping_method_key: string;
-  shipping_method_fields: Field[];
+  shipping_method_fields: CollectionRecordField[];
   shipping_rate_id: string;
   amount: number;
   free_shipping_applied: boolean;
@@ -831,7 +831,7 @@ export interface CreateCartParams {
   sales_channel_id: string;
   market_id: string;
   place_of_sale?: PlaceOfSale;
-  fields?: Field[];
+  fields?: CollectionRecordField[];
   lines?: CartLineInput[];
   deliveries?: CartDelivery[];
   billing_address?: PostalAddress | null;
@@ -846,7 +846,7 @@ export interface UpdateCartParams {
   sales_channel_id?: string;
   market_id?: string;
   place_of_sale?: PlaceOfSale;
-  fields?: Field[];
+  fields?: CollectionRecordField[];
   lines?: CartLineInput[];
   deliveries?: CartDelivery[];
   billing_address?: PostalAddress | null;
@@ -1041,7 +1041,7 @@ export interface ClientUpdateCartParams extends ClientCartTarget {
   buyer?: CartBuyer;
   market_id?: string;
   place_of_sale?: PlaceOfSale;
-  fields?: Field[];
+  fields?: CollectionRecordField[];
   lines?: CartLineInput[];
   deliveries?: CartDelivery[];
   billing_address?: PostalAddress | null;

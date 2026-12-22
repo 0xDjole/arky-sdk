@@ -21,8 +21,8 @@ import type {
   DaySlots,
   DeliveryStatus,
   ExperimentResults,
-  Field,
-  FieldType,
+  CollectionRecordField,
+  CollectionRecordFieldType,
   FindOrdersParams,
   GetAvailabilityParams,
   Money,
@@ -51,8 +51,8 @@ void [date, utilityDate, wireNumber];
 type Assert<T extends true> = T;
 type Checked<T> = NonNullable<T> extends EpochMilliseconds ? true : false;
 type Unchecked<T> = number extends T ? true : false;
-type DateFieldValue = Extract<FieldType, { type: "date" }>;
-type DateTimeFieldValue = Extract<FieldType, { type: "date_time" }>;
+type DateFieldValue = Extract<CollectionRecordFieldType, { type: "date" }>;
+type DateTimeFieldValue = Extract<CollectionRecordFieldType, { type: "date_time" }>;
 
 export type ContractChecks = [
   Assert<number extends EpochMilliseconds ? false : true>,
@@ -92,6 +92,6 @@ export type ContractChecks = [
 ];
 
 const checkedRange: TimeRange = { from: instant, to: epochMilliseconds(instant + 1) };
-const checkedDateField: Field = { id: "date", key: "date", type: { type: "date", value: "2024-01-02" } };
-const checkedMomentField: Field = { id: "moment", key: "moment", type: { type: "date_time", value: instant } };
+const checkedDateField: CollectionRecordField = { id: "date", key: "date", type: { type: "date", value: "2024-01-02" } };
+const checkedMomentField: CollectionRecordField = { id: "moment", key: "moment", type: { type: "date_time", value: instant } };
 void [checkedRange, checkedDateField, checkedMomentField];

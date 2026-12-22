@@ -13,7 +13,7 @@ import type {
 } from "./common";
 import { ArkyError } from "./apiError";
 import type { SubscriptionDeliveryRateOffer } from "./cart";
-import type { Field } from "./field";
+import type { CollectionRecordField } from "./field";
 import type { UsageWindow, OrderDeliveryDestination } from "./order";
 import type { AcceptedPrice, PriceRef, AccessBilling, SubscriptionFeeTax } from "./price";
 import type {
@@ -258,7 +258,7 @@ export interface SubscriptionTermsEntry {
 export interface SubscriptionTermsAccessOffering {
   id: string;
   key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
 }
 
 export interface SubscriptionTermsAccess {
@@ -346,7 +346,7 @@ export interface SubscriptionSnapshot {
   access_id: string;
   access_offering_key: string;
   access_key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   billing: AccessBilling;
   stay: SubscriptionStay;
   features: PlanFeatures | null;

@@ -51,7 +51,7 @@ import type {
   VerifyOwnChannelParams,
 } from "./types/user";
 import type { PrivateFileLink } from "./types/content";
-import type { Field } from "./types/field";
+import type { CollectionRecordField } from "./types/field";
 import type {
   LoadContentParams,
   LoadSpaceContentParams,
@@ -1744,7 +1744,7 @@ function createArkyCore(
           );
         },
         async resolveFields(
-          params: { space_id: string; fields: Field[]; locale?: string },
+          params: { space_id: string; fields: CollectionRecordField[]; locale?: string },
           options?: RequestOptions,
         ): Promise<ResolvedContentFields> {
           const spaceId = requireSpaceId(params.space_id);

@@ -1,11 +1,11 @@
-import type { Field } from "./field";
+import type { CollectionRecordField } from "./field";
 import type { Collection, ContentRecord, FindCollectionRecordsParams, Media } from "./content";
 import type { RecordFindParams } from "./lookup";
 
 export interface ContentFields {
   readonly locale: string;
-  readonly fields: Field[];
-  field(key: string): Field | null;
+  readonly fields: CollectionRecordField[];
+  field(key: string): CollectionRecordField | null;
   text(key: string): string | null;
   media(key: string): Media | null;
   object(key: string): ContentFields | null;

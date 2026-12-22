@@ -25,7 +25,7 @@ import type { DocumentItem, OrderInvoice, OutsideCreditNoteDocument, OutsideInvo
 import type { ReminderResult } from "./notification";
 import type { OrderMoneyLeft, OrderCredit } from "./orderCredit";
 import type { ProductVariantMeasure } from "./product";
-import type { Field } from "./field";
+import type { CollectionRecordField } from "./field";
 import type { PermissionAction } from "./permission";
 
 export type RenewalRecovery =
@@ -171,7 +171,7 @@ export type OrderLinePrice =
 export interface OrderProductSnapshot {
   product_key: string;
   variant_sku: string | null;
-  variant_fields: Field[];
+  variant_fields: CollectionRecordField[];
   price: OrderLinePrice;
   fulfillment: OrderProductFulfillmentSnapshot;
   record_ids: string[];
@@ -423,12 +423,12 @@ export type OrderBookingLineSession =
 export interface OrderLineAccessOffering {
   id: string;
   key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
 }
 
 export interface OrderLineAccessPlan {
   id: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
 }
 
 export interface OrderLineAccess {
@@ -554,7 +554,7 @@ export type OrderDeliveryStep = "on_hold" | "scheduled" | "waiting" | "preparing
 
 export interface Order {
   id: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   number: string;
   space_id: string;
   source: OrderSource;
@@ -667,7 +667,7 @@ export interface OrderBookingItem {
 
 export interface OrderBookingItemFullRow extends OrderBookingItem {
   type: "full";
-  order_fields: Field[];
+  order_fields: CollectionRecordField[];
   source: OrderSource;
   sales_channel_id: string;
   booking_line_count: number;
@@ -704,7 +704,7 @@ export interface FindOrderBookingRemindersParams {
 }
 
 export type OrderProduct =
-  | { type: "found"; id: string; key: string; fields: Field[] }
+  | { type: "found"; id: string; key: string; fields: CollectionRecordField[] }
   | { type: "gone"; id: string };
 
 export interface FindOrderProductsParams {
@@ -802,7 +802,7 @@ export interface UpdateOrderParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   contact?: OrderContactInput;
-  fields?: Field[];
+  fields?: CollectionRecordField[];
 }
 
 export interface CorrectOrderDeliveryAddressParams {

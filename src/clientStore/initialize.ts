@@ -62,7 +62,7 @@ import type {
   ReplaceMediaContentParams,
   UpdateMediaParams,
 } from "../types/content";
-import type { Field } from "../types/field";
+import type { CollectionRecordField } from "../types/field";
 import type {
   LoadContentParams,
   LoadSpaceContentRecordsParams,
@@ -795,7 +795,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
             { ...params, space_id: spaceId, locale: options?.locale ?? locale.get() } as LoadSpaceContentRecordsParams,
             options,
           ),
-        resolveFields: (fields: Field[], options?: RequestOptions): Promise<ResolvedContentFields> =>
+        resolveFields: (fields: CollectionRecordField[], options?: RequestOptions): Promise<ResolvedContentFields> =>
           client.content.resolveFields(
             { space_id: spaceId, fields, locale: options?.locale ?? locale.get() },
             options,

@@ -1,7 +1,7 @@
 import type { AccessDetail, AccessProductChoice } from "./access";
 import type { Days, Duration, EpochMilliseconds } from "./time";
 import type { Currency } from "./common";
-import type { Field } from "./field";
+import type { CollectionRecordField } from "./field";
 import type { CheckoutMode, RecordCondition, AccessRule } from "./permission";
 import type { PriceComparison, AccessBilling, SubscriptionFeeTax } from "./price";
 
@@ -40,7 +40,7 @@ export interface AccessOffering {
   id: string;
   space_id: string;
   key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   status: AccessOfferingStatus;
   ownership: AccessOfferingOwnership;
   conditions: RecordCondition[];
@@ -136,7 +136,7 @@ export interface CreateAccessOfferingParams {
   space_id: string;
   id: string;
   key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   status: AccessOfferingStatus;
   ownership: AccessOfferingOwnership;
   conditions: RecordCondition[];
@@ -147,7 +147,7 @@ export interface UpdateAccessOfferingParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   status: AccessOfferingStatus;
   ownership: AccessOfferingOwnership;
   conditions: RecordCondition[];
@@ -284,7 +284,7 @@ export interface AccessPlan {
   offering_id: string;
   access_id: string;
   position: number;
-  fields: Field[];
+  fields: CollectionRecordField[];
   status: AccessPlanStatus;
   type: AccessPlanType;
   switches: AccessPlanSwitch[];
@@ -354,7 +354,7 @@ export interface ClientAccessOfferingPlan {
   id: string;
   position: number;
   key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   rules: AccessRule[];
   product_choices: AccessProductChoice[];
   prices: ClientAccessOfferingPrice[];
@@ -365,7 +365,7 @@ export interface ClientAccessOffering {
   id: string;
   space_id: string;
   key: string;
-  fields: Field[];
+  fields: CollectionRecordField[];
   status: AccessOfferingStatus;
   plans: ClientAccessOfferingPlan[];
   updated_at: EpochMilliseconds;
