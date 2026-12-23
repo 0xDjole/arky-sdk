@@ -343,7 +343,48 @@ test("LiveSocketMultiplexer enforces 128-topic cap, isolates refused topics, deb
   }
 });
 
-test("LiveSocketMultiplexer reconnects with backoff, replays topics and emits resync", async () => {
+test("a confirmed subscription asks only its own subscribers to read again, once per confirmation", async () => {
+  const { sockets, FakeWebSocket } = createFakeSocketPool();
+  const mux = new LiveSocketMultiplexer({
+    apiUrl,
+    getAuth: () => ({ token: accessToken }),
+    createWebSocket: (url) => new FakeWebSocket(url),
+    batchWindowMs: 5,
+    debounceWindowMs: 10,
+    closeGraceMs: 20,
+  });
+  const orders = [];
+  const product = [];
+  const unsubOrders = mux.subscribe({
+    space_id: ids.space,
+    topics: [{ type: "index", index: "orders" }],
+    onEvent: (event) => orders.push(event),
+  });
+  const unsubProduct = mux.subscribe({
+    space_id: ids.space,
+    topics: [{ type: "product", id: ids.product }],
+    onEvent: (event) => product.push(event),
+  });
+  sockets[0].emitOpen();
+  sockets[0].emitMessage({ type: "ready" });
+  await delay(25);
+  assert.deepEqual([orders, product], [[], []]);
+
+  sockets[0].emitMessage({ type: "subscribed", topics: [{ type: "index", index: "orders" }] });
+  await delay(25);
+  assert.deepEqual([orders, product], [[{ type: "resync" }], []]);
+
+  sockets[0].emitMessage({ type: "subscribed", topics: [{ type: "product", id: ids.product }] });
+  sockets[0].emitMessage({ type: "event", topic: { type: "product", id: ids.product }, updated_at: 5 });
+  await delay(25);
+  assert.deepEqual([orders, product], [[{ type: "resync" }], [{ type: "resync" }]]);
+
+  unsubOrders();
+  unsubProduct();
+  await delay(40);
+});
+
+test("LiveSocketMultiplexer reconnects with backoff, replays topics and emits resync once they stand again", async () => {
   const { sockets, FakeWebSocket } = createFakeSocketPool();
   const mux = new LiveSocketMultiplexer({
     apiUrl,
@@ -380,7 +421,10 @@ test("LiveSocketMultiplexer reconnects with backoff, replays topics and emits re
     { type: "auth", token: accessToken },
     { type: "subscribe", topics: [{ topic: { type: "indexes" } }] },
   ]);
+  await delay(30);
+  assert.deepEqual(events, []);
 
+  sockets[1].emitMessage({ type: "subscribed", topics: [{ type: "indexes" }] });
   await delay(30);
   assert.deepEqual(events, [{ type: "resync" }]);
 
@@ -687,6 +731,7 @@ test("LiveSocketMultiplexer emits resync on fast reconnects via online event, 40
     assert.equal(statuses.at(-1), "reconnecting");
     sockets[1].emitOpen();
     sockets[1].emitMessage({ type: "ready" });
+    sockets[1].emitMessage({ type: "subscribed", topics: [{ type: "indexes" }] });
     await delay(25);
     assert.deepEqual(events, [{ type: "resync" }]);
 
@@ -697,6 +742,7 @@ test("LiveSocketMultiplexer emits resync on fast reconnects via online event, 40
     assert.equal(statuses.at(-1), "reconnecting");
     sockets[2].emitOpen();
     sockets[2].emitMessage({ type: "ready" });
+    sockets[2].emitMessage({ type: "subscribed", topics: [{ type: "indexes" }] });
     await delay(25);
     assert.deepEqual(events, [{ type: "resync" }, { type: "resync" }]);
 
@@ -706,6 +752,7 @@ test("LiveSocketMultiplexer emits resync on fast reconnects via online event, 40
     assert.equal(sockets.length, 4);
     sockets[3].emitOpen();
     sockets[3].emitMessage({ type: "ready" });
+    sockets[3].emitMessage({ type: "subscribed", topics: [{ type: "indexes" }] });
     await delay(25);
     assert.deepEqual(events, [{ type: "resync" }, { type: "resync" }, { type: "resync" }]);
 
@@ -721,6 +768,7 @@ test("LiveSocketMultiplexer emits resync on fast reconnects via online event, 40
     assert.equal(statuses.at(-1), "reconnecting");
     sockets[4].emitOpen();
     sockets[4].emitMessage({ type: "ready" });
+    sockets[4].emitMessage({ type: "subscribed", topics: [{ type: "indexes" }] });
     await delay(25);
     assert.deepEqual(events, [{ type: "resync" }, { type: "resync" }, { type: "resync" }, { type: "resync" }]);
 
@@ -729,5 +777,72 @@ test("LiveSocketMultiplexer emits resync on fast reconnects via online event, 40
     assert.equal(windowListeners.get("online")?.size ?? 0, 0);
   } finally {
     restoreWindow();
+  }
+});
+
+test("useLive reads a list again when its subscription is confirmed or an event lands during the first read", async (context) => {
+  const { doc, makeNode } = createFakeDocument("visible");
+  const prevISAct = globalThis.IS_REACT_ACT_ENVIRONMENT;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+  const { sockets, FakeWebSocket } = createFakeSocketPool();
+  const restoreDocument = patchGlobal("document", doc);
+  const restoreWindow = patchGlobal("window", globalThis);
+  const restoreWebSocket = patchGlobal("WebSocket", FakeWebSocket);
+  const waiting = [];
+  let stored = "before";
+  recordFetch(context, (call) => {
+    if (!call.path.endsWith("/catalog-items/query")) return { items: [], cursor: null };
+    const answer = { items: [{ id: ids.product, key: stored }], cursor: null };
+    return new Promise((resolve) => waiting.push(() => resolve(answer)));
+  });
+  const until = async (ready) => {
+    const deadline = Date.now() + 5000;
+    while (!ready() && Date.now() < deadline) await delay(5);
+    assert.ok(ready());
+  };
+
+  try {
+    const client = createArky({ apiUrl, ...fixedIdFactories, sessionStorage: signedInStorage() });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { ArkyProvider, useArky } = createArkyReact();
+    const topic = { type: "index", index: "storefront" };
+    let list;
+    function Probe() {
+      const hooks = useArky();
+      const scope = { space_id: ids.space, index: "storefront" };
+      list = hooks.commerce.catalog.find.useQuery(scope);
+      useLive(ids.space, [topic], [hooks.commerce.catalog.find.key(scope)]);
+      return null;
+    }
+    const root = createRoot(makeNode("div"));
+    root.render(createElement(ArkyProvider, { client, queryClient }, createElement(Probe)));
+    await until(() => waiting.length === 1 && sockets.length === 1);
+    sockets[0].emitOpen();
+    sockets[0].emitMessage({ type: "ready" });
+    stored = "changed while the page opened";
+    sockets[0].emitMessage({ type: "subscribed", topics: [topic] });
+    await delay(60);
+    assert.equal(waiting.length, 1);
+    waiting[0]();
+    await until(() => waiting.length === 2);
+    assert.equal(list.data.items[0].key, "before");
+    waiting[1]();
+    await until(() => list.data.items[0].key === "changed while the page opened");
+
+    stored = "changed later";
+    sockets[0].emitMessage({ type: "event", topic, updated_at: 9 });
+    await until(() => waiting.length === 3);
+    waiting[2]();
+    await until(() => list.data.items[0].key === "changed later");
+    await delay(60);
+    assert.equal(waiting.length, 3);
+
+    root.unmount();
+    await delay(600);
+  } finally {
+    restoreWebSocket();
+    restoreWindow();
+    restoreDocument();
+    globalThis.IS_REACT_ACT_ENVIRONMENT = prevISAct;
   }
 });

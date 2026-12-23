@@ -136,7 +136,6 @@ class SpaceChannel {
   private refreshingAuth = false;
   private reconnectAttempts = 0;
   private hasConnectedOnce = false;
-  private needsResync = false;
   private disposed = false;
 
   private closeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -309,7 +308,6 @@ class SpaceChannel {
 
   destroy(): void {
     this.disposed = true;
-    this.needsResync = false;
     this.clearAllTimers();
     this.detachVisibilityListener();
     this.detachOnlineListener();
@@ -339,7 +337,7 @@ class SpaceChannel {
     this.queuedUnsubscribe.clear();
     this.lastAuthJson = "";
     this.lastSentToken = undefined;
-    this.setStatus(this.reconnectAttempts > 0 || this.needsResync ? "reconnecting" : "connecting");
+    this.setStatus(this.reconnectAttempts > 0 || this.hasConnectedOnce ? "reconnecting" : "connecting");
 
     const ws = this.createWebSocket(this.url);
     this.socket = ws;
@@ -373,9 +371,6 @@ class SpaceChannel {
       const failedToken = this.lastSentToken;
       this.socket = null;
       this.ready = false;
-      if (this.hasConnectedOnce) {
-        this.needsResync = true;
-      }
       this.serverTopicTokens.clear();
       this.lastAuthJson = "";
       this.lastSentToken = undefined;
@@ -430,9 +425,7 @@ class SpaceChannel {
   private handleFrame(frame: LiveServerFrame): void {
     switch (frame.type) {
       case "ready": {
-        const isReconnect = this.needsResync;
         this.hasConnectedOnce = true;
-        this.needsResync = false;
         this.reconnectAttempts = 0;
         this.ready = true;
         this.setStatus("ready");
@@ -446,20 +439,18 @@ class SpaceChannel {
           }
         }
         this.flushTopicBatch();
-        if (isReconnect) {
-          this.queueResync();
-        }
         return;
       }
       case "subscribed": {
-        for (const topic of frame.topics) {
-          const key = liveTopicKey(topic);
+        const keys = frame.topics.map(liveTopicKey);
+        for (const key of keys) {
           this.refusedTopics.delete(key);
           if (this.topicRefs.has(key) && !this.serverTopicTokens.has(key)) {
             const effective = this.effectiveSubscribeItem(key);
             this.serverTopicTokens.set(key, effective?.token);
           }
         }
+        this.queueResync([...this.subscribers].filter((subscriber) => keys.some((key) => subscriber.topics.has(key))));
         return;
       }
       case "refused": {
@@ -492,15 +483,15 @@ class SpaceChannel {
         return;
       }
       case "resync": {
-        this.queueResync();
+        this.queueResync([...this.subscribers]);
         return;
       }
     }
   }
 
-  private queueResync(): void {
-    if (this.subscribers.size === 0) return;
-    for (const subscriber of this.subscribers) {
+  private queueResync(subscribers: SubscriberEntry[]): void {
+    if (subscribers.length === 0) return;
+    for (const subscriber of subscribers) {
       subscriber.pendingResync = true;
     }
     this.scheduleDelivery();

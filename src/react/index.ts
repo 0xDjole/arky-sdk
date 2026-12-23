@@ -506,6 +506,15 @@ function resolveLiveSubscriber(client: object): { subscribe: LiveSubscribeFn; bo
 
 const LiveClientContext = createContext<object | null>(null);
 
+function readAgain(queryClient: QueryClient, queryKey: QueryKey): void {
+  const firstRead = queryClient
+    .getQueryCache()
+    .findAll({ queryKey, type: "active", fetchStatus: "fetching" })
+    .some((query) => query.state.data === undefined);
+  const read = queryClient.invalidateQueries({ queryKey });
+  if (firstRead) void read.then(() => queryClient.invalidateQueries({ queryKey }));
+}
+
 function useLiveEffect(
   client: object | null,
   queryClient: QueryClient,
@@ -533,9 +542,7 @@ function useLiveEffect(
       topics: currentTopics,
       onEvent: (event) => {
         if (event.type === "refused") return;
-        for (const queryKey of queryKeysRef.current) {
-          void queryClient.invalidateQueries({ queryKey });
-        }
+        for (const queryKey of queryKeysRef.current) readAgain(queryClient, queryKey);
       },
     });
   }, [client, queryClient, spaceId, enabled, topicsHash, queryKeysHash]);
