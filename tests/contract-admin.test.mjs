@@ -39,7 +39,7 @@ const arkySurface = {
   "commerce.catalog": ["find", "findBookingOfferingsByIds", "findBookingResourcesByIds", "findBookingServiceOfferings", "findBookingServicesByIds", "findProductVariants", "findProductVariantsByIds", "findProductsByIds", "getAccess", "getBookingOffering", "getBookingResource", "getBookingService", "getBookingServiceAvailability", "getBookingServiceByKey", "getProduct", "getProductByKey", "getProductVariant", "getProductVariantById"],
   "commerce.fulfillment": ["execute", "find", "findItems", "get", "getPickupCash", "getUnitSlots", "markDelivered", "recordPickupCash", "updateTracking"],
   "commerce.inventoryItem": ["create", "delete", "find", "get", "getByKey", "update"],
-  "commerce.inventoryLevel": ["create", "find", "findStock", "get", "makeAvailable", "move", "receiveMove", "remove", "setAside"],
+  "commerce.inventoryLevel": ["create", "find", "findStock", "get", "getAtLocation", "makeAvailable", "move", "receiveMove", "remove", "setAside"],
   "commerce.inventoryMovement": ["find", "get", "record"],
   "commerce.inventoryUnit": ["allocate", "correctSerial", "find", "get", "makeAvailable", "move", "receive", "setAside", "unassign", "writeOff"],
   "commerce.library": ["download", "findAssets", "findGrants", "findProducts", "getProduct"],

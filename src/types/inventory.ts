@@ -204,6 +204,12 @@ export interface GetInventoryLevelParams {
   id: string;
 }
 
+export interface GetInventoryLevelAtLocationParams {
+  space_id: string;
+  inventory_item_id: string;
+  location_id: string;
+}
+
 export interface RemoveInventoryLevelParams {
   space_id: string;
   id: string;

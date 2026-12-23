@@ -5,6 +5,7 @@ import type {
   ChangeSetAsideParams,
   CreateInventoryLevelParams,
   FindInventoryLevelsParams,
+  GetInventoryLevelAtLocationParams,
   GetInventoryLevelParams,
   InventoryLevel,
   InventoryLevelFindParams,
@@ -42,6 +43,11 @@ export const createInventoryLevelApi = (apiConfig: ApiConfig) => {
 
     get(params: GetInventoryLevelParams, options?: RequestOptions): Promise<InventoryLevel> {
       return apiConfig.httpClient.get<InventoryLevel>(spaceRecordPath(params.space_id, collection, params.id), options);
+    },
+
+    getAtLocation(params: GetInventoryLevelAtLocationParams, options?: RequestOptions): Promise<InventoryLevel> {
+      const { space_id, ...query } = params;
+      return apiConfig.httpClient.get<InventoryLevel>(spacePath(space_id, `${collection}/at-location`), { ...options, params: query });
     },
 
     findStock(params: FindInventoryLevelsParams, options?: RequestOptions): Promise<PaginatedResponse<InventoryStockLevel>> {

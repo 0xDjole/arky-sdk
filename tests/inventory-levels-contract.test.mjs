@@ -111,14 +111,16 @@ test("levels are created under an app-picked id and removed with their version",
   const api = commerce().inventoryLevel;
   await api.create({ space_id: SPACE_ID, id: levelId, inventory_item_id: "item", location_id: "warehouse" });
   await api.get({ space_id: SPACE_ID, id: levelId });
+  await api.getAtLocation({ space_id: SPACE_ID, inventory_item_id: "item", location_id: "warehouse" });
   assert.deepEqual(await api.remove({ space_id: SPACE_ID, id: levelId, expected_updated_at: 9 }), { deleted: true });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `/v1/spaces/${SPACE_ID}/inventory-levels`, {}, { id: levelId, inventory_item_id: "item", location_id: "warehouse" }],
     ["GET", `/v1/spaces/${SPACE_ID}/inventory-levels/${levelId}`, {}, null],
+    ["GET", `/v1/spaces/${SPACE_ID}/inventory-levels/at-location`, { inventory_item_id: "item", location_id: "warehouse" }, null],
     ["DELETE", `/v1/spaces/${SPACE_ID}/inventory-levels/${levelId}`, { expected_updated_at: "9" }, null],
   ]);
   await assert.rejects(async () => api.create({ space_id: SPACE_ID, id: "warehouse-item", inventory_item_id: "item", location_id: "warehouse" }), TypeError);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
 });
 
 test("a manual stock correction names the level and, for an adjustment, the count it corrects", async (context) => {
