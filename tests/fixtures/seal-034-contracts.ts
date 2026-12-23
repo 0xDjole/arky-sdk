@@ -101,6 +101,7 @@ export type Seal034Contracts = [
   Assert<Equal<AccessEntry["key"], string>>,
   Assert<Equal<CartConfirmation["phone_confirmed"], boolean>>,
   Assert<Equal<CartConfirmation["email_confirmed"], boolean>>,
+  Assert<Equal<Extract<CartLinkAcceptance, { type: "placed" }>["cart_id"], string>>,
   Assert<Equal<Extract<CartLinkAcceptance, { type: "placed" }>["payment_id"], string | null>>,
   Assert<Equal<Extract<CartLinkAcceptance, { type: "placed" }>["payment_method_id"], string | null>>,
   Assert<Equal<Extract<CartLinkAcceptance, { type: "placed" }>["payment_method_setup"], ClientPaymentMethodSetupStart | null>>,

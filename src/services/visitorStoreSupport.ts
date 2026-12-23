@@ -940,8 +940,12 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
 
     async reorder(params: ClientReorderParams, options?: RequestOptions): Promise<ClientReorderedCart> {
       if (visitor.isApiToken) {
-        const { space_id, ...body } = params;
-        return httpClient.post<ClientReorderedCart>(spacePath(space_id, "carts/reorder"), body, options);
+        const { space_id, sales_channel_id, language, ...body } = params;
+        return httpClient.post<ClientReorderedCart>(
+          spacePath(space_id, "carts/reorder"),
+          body,
+          mergeQuery(options, stripUndefinedQuery({ sales_channel_id, market_id: body.market_id, language })),
+        );
       }
       const cleanChannelId = requireId(params.sales_channel_id, "sales channel");
       rememberChannel(params.space_id, cleanChannelId);

@@ -70,6 +70,7 @@ import type {
   ClientFindCompanyLocationsParams,
   createArky,
   initialize,
+  CompanyFindParams,
 } from "arky-sdk";
 import type * as PublicTypes from "arky-sdk/types";
 
@@ -287,4 +288,9 @@ export type CompanyContracts = [
   True<RequiredField<UpdateSalesChannelParams, "expected_updated_at">>,
   False<"storefrontClient" extends keyof Arky["space"] ? true : false>,
   True<Equal<UpdateCompanyParams["expected_updated_at"], EpochMilliseconds>>,
+  True<Equal<Awaited<ReturnType<SpaceCompanies["location"]["get"]>>, ClientCompanyLocation>>,
+  True<Equal<Awaited<ReturnType<CompanyApi["location"]["get"]>>, CompanyLocation>>,
+  True<Equal<CompanyFindParams["status"], CompanyStatus["type"] | undefined>>,
+  True<Equal<CompanyFindParams["sort_field"], "created_at" | "updated_at" | undefined>>,
+  True<RequiredField<Parameters<SpaceCompanies["identityAccess"]["find"]>[0], "company_id">>,
 ];

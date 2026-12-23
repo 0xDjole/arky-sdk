@@ -51,6 +51,7 @@ import type {
   DeleteAccessPlanParams,
   DeletedResponse,
   PaginatedResponse,
+  SubscriptionTarget,
 } from "arky-sdk";
 
 type Assert<T extends true> = T;
@@ -123,6 +124,8 @@ export type AccessOfferingContracts = [
   Assert<Equal<keyof UpdateCompanyDirectAccessGrantParams, "issuance" | "space_id" | "id" | "expected_updated_at" | "locations" | "access_id" | "valid_until">>,
   Assert<Equal<IdentityDirectAccessGrant["valid_until"], When>>,
   Assert<Equal<CompanyDirectAccessGrant["by_identity_id"], string>>,
+  Assert<Equal<IdentityDirectAccessGrant["target"], SubscriptionTarget>>,
+  Assert<Equal<CompanyDirectAccessGrant["target"], SubscriptionTarget>>,
   Assert<Equal<DefaultGrantParty["type"], "no_session" | "identity_anonymous" | "identity_network" | "identity_private" | "company" | "platform_self">>,
   Assert<Equal<Extract<AccessGrantType, { type: "default" }>, { type: "default"; parties: DefaultGrantParty[]; access_ids: string[] }>>,
   Assert<Equal<DefaultAccessGrant["parties"], DefaultGrantParty[]>>,

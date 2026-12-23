@@ -313,6 +313,7 @@ export function placedAcceptance(overrides = {}) {
   return {
     type: "placed",
     order_id: ids.order,
+    cart_id: ids.cart,
     number: "1001",
     payment_id: null,
     payment_method_id: null,

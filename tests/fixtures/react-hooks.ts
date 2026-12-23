@@ -15,6 +15,7 @@ import type {
   RequestOptions,
   Space,
   SpaceSetup,
+  Order,
 } from "arky-sdk";
 import {
   ARKY_METHOD_TYPES,
@@ -161,7 +162,7 @@ export type ReactHookContracts = [
   Assert<Equal<Used["quote"]["data"], ClientCartQuote | undefined>>,
   Assert<Equal<Used["setup"]["data"], SpaceSetup | undefined>>,
   Assert<Equal<Used["shopper"]["data"], OwnIdentity | null | undefined>>,
-  Assert<Equal<Used["order"]["data"], OrderDetail | undefined>>,
+  Assert<Equal<Used["order"]["data"], Order | undefined>>,
   Assert<Equal<Used["cached"], IdentityRead | undefined>>,
   Assert<Equal<Variables<Used["save"]["mutate"]>, Parameters<ArkyClient["identities"]["update"]>[0]>>,
   Assert<Equal<Awaited<ReturnType<Used["save"]["mutateAsync"]>>, IdentityRead>>,

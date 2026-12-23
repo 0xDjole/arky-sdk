@@ -88,6 +88,7 @@ export type InventoryContracts = [
   True<Same<FindInventoryLevelsParams["inventory_item_ids"], string[] | undefined>>,
   True<"inventory_item_id" extends keyof FindInventoryLevelsParams ? false : true>,
   True<Same<Parameters<Api["inventoryLevel"]["findStock"]>[0], FindInventoryLevelsParams>>,
+  True<Same<FindInventoryLevelsParams["query"], string | undefined>>,
 ];
 
 export const combinedMovementQuery: FindInventoryMovementsParams = {

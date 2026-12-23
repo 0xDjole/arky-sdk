@@ -312,7 +312,7 @@ export type ReplyWindow =
 
 export type InboxConversationType =
   | { type: "chat"; language: string }
-  | { type: "chat_and_email"; language: string; contact: EmailContact; message_rule_id: string }
+  | { type: "chat_and_email"; language: string; contact: EmailContact; identity_id: string; message_rule_id: string }
   | { type: "email"; contact: EmailContact; message_rule_id: string }
   | { type: "collection"; language: string }
   | { type: "sms"; provider_id: string; number: string }
@@ -364,7 +364,7 @@ export interface EmailMailbox {
 }
 
 export interface EmailHeaders {
-  message_id: string | null;
+  message_id: string;
   in_reply_to: string[];
   references: string[];
   from: EmailMailbox;
@@ -372,8 +372,8 @@ export interface EmailHeaders {
   to: EmailMailbox[];
   cc: EmailMailbox[];
   subject: string;
-  auto_submitted: string | null;
-  precedence: string | null;
+  auto_submitted: string;
+  precedence: string;
 }
 
 export interface ReceivedEmail {
@@ -639,7 +639,7 @@ export type CallRecording =
 
 export type WebCaller =
   | { type: "anonymous"; session_id: string }
-  | { type: "authenticated"; identity_id: string };
+  | { type: "authenticated"; identity_id: string; pin_verified: boolean };
 
 export type CallSource =
   | {
@@ -983,6 +983,11 @@ export interface DeleteInboxParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
+}
+
+export interface DeletedInbox {
+  deleted: boolean;
+  id: string;
 }
 
 export interface ElevenLabsVoice {

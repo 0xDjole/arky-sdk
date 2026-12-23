@@ -168,12 +168,17 @@ test("a collection's records are a page of that collection: all of them, one sta
   await collection.findRecords({ space_id: ids.space, id: collectionId, identity_id: ids.user, limit: 2, cursor: page.cursor });
   await collection.findRecords({ space_id: ids.space, id: collectionId, status: "draft" });
   await collection.findRecords({ space_id: ids.space, id: collectionId });
+  await collection.findRecords({ space_id: ids.space, id: collectionId, identity_id: ids.user, identity_key: "guardian" });
+  const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "en", market: "bih", sessionStorage: new SessionStorage(visitorSession(visitorToken)) });
+  await store.content.collection.findRecords({ id: collectionId, identity_id: ids.user, identity_key: "guardian" });
   const path = `/v1/spaces/${ids.space}/collections/${collectionId}/records`;
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", path, { identity_id: ids.user, limit: "2" }],
     ["GET", path, { identity_id: ids.user, limit: "2", cursor: "person:+/=" }],
     ["GET", path, { status: "draft" }],
     ["GET", path, {}],
+    ["GET", path, { identity_id: ids.user, identity_key: "guardian" }],
+    ["GET", path, { identity_id: ids.user, identity_key: "guardian" }],
   ]);
 });
 

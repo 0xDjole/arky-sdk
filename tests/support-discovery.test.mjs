@@ -238,7 +238,7 @@ test("conversation history pages its messages with the empty-page continuation a
       [ids.user]: { type: "identity", read: { type: "through", sequence: 1 } },
       [ids.member]: { type: "space", read: { type: "unread" }, assigned: true },
     },
-    type: { type: "chat_and_email", language: "bs", contact, message_rule_id: replyRuleId },
+    type: { type: "chat_and_email", language: "bs", contact, identity_id: ids.user, message_rule_id: replyRuleId },
     access: "read",
   });
   const message = messageRecord({ type: "chat", ...chatSender, text: "Help", media_ids: [] });

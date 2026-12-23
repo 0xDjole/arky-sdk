@@ -29,6 +29,7 @@ import type {
   CreateInboxConversationInviteReply,
   CreateInboxParams,
   DeleteInboxParams,
+  DeletedInbox,
   FindBlockedCallCleanupParams,
   FindCallsParams,
   FindInboxConversationInvitesParams,
@@ -258,8 +259,8 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         return apiConfig.httpClient.put<Inbox>(spaceRecordPath(space_id, "inboxes", id), body, options);
       },
 
-      delete(params: DeleteInboxParams, options?: RequestOptions): Promise<{ deleted: boolean }> {
-        return apiConfig.httpClient.delete<{ deleted: boolean }>(
+      delete(params: DeleteInboxParams, options?: RequestOptions): Promise<DeletedInbox> {
+        return apiConfig.httpClient.delete<DeletedInbox>(
           spaceRecordPath(params.space_id, "inboxes", params.id),
           { ...options, params: { expected_updated_at: params.expected_updated_at } },
         );

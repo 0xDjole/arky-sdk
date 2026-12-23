@@ -1,5 +1,5 @@
 import { epochMilliseconds } from 'arky-sdk';
-import type { AdminRequestOptions, AnonymousAction, AnonymousSession, IdentityScope, AuthToken, ChallengeChannel, ChannelCodeSent, EpochMilliseconds, OwnIdentity, ProvedChannel, Session, SessionState, SessionStatus, SignInCodeSent, SignInStep, ClientSession, UpdateIdentityMeParams, VerifyOwnChannelParams, ArkyClient } from 'arky-sdk';
+import type { AdminRequestOptions, AnonymousAction, AnonymousSession, IdentityScope, AuthToken, ChallengeChannel, ChannelCodeSent, EpochMilliseconds, OwnIdentity, ProvedChannel, Session, SessionState, SessionStatus, SignInCodeSent, SignInStep, ClientSession, UpdateIdentityMeParams, VerifyOwnChannelParams, ArkyClient, VerificationActivity } from 'arky-sdk';
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -42,6 +42,7 @@ export type UserSessionContracts = [
   Assert<Equal<ChannelCodeSent, { channel: ProvedChannel; code_expires_at: EpochMilliseconds }>>,
   Assert<Equal<Parameters<ArkyClient['auth']['openAnonymous']>, [params: { space_id: string; identity_scope?: IdentityScope; action: AnonymousAction; challenge_token?: string }, options?: AdminRequestOptions]>>,
   Assert<Equal<IdentityScope, { type: 'network' } | { type: 'space' }>>,
+  Assert<Equal<VerificationActivity['outgoing_message_id'], string | null>>,
   Assert<Missing<ArkyClient['auth'], 'captureEmail'>>,
   Assert<Missing<Session, 'superseded_at'>>,
   Assert<Missing<Session, 'revoked_at'>>,

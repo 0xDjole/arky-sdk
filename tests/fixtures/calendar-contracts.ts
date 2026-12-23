@@ -77,15 +77,15 @@ export type CalendarContracts = [
   Assert<Equal<CartBookingSession, { type: "none" } | { type: "from_grant"; grant_id: string; grant_item_id: string }>>,
   Assert<Equal<VisitMark, { at: VisitMark["at"] }>>,
   Assert<Equal<OrderBookingAttendance["type"], "upcoming" | "waiting" | "in_progress" | "attended" | "no_show">>,
-  Assert<Equal<Extract<OrderBookingAttendance, { type: "waiting" }>, { type: "waiting"; arrived?: VisitMark }>>,
-  Assert<Equal<Extract<OrderBookingAttendance, { type: "in_progress" }>, { type: "in_progress"; arrived?: VisitMark; started?: VisitMark }>>,
+  Assert<Equal<Extract<OrderBookingAttendance, { type: "waiting" }>, { type: "waiting"; arrived: VisitMark }>>,
+  Assert<Equal<Extract<OrderBookingAttendance, { type: "in_progress" }>, { type: "in_progress"; arrived: VisitMark; started: VisitMark }>>,
   Assert<
     Equal<
       Extract<OrderBookingAttendance, { type: "attended" }>,
-      { type: "attended"; arrived?: OptionalVisitMark; started?: OptionalVisitMark; finished?: VisitMark }
+      { type: "attended"; arrived: OptionalVisitMark; started: OptionalVisitMark; finished: VisitMark }
     >
   >,
-  Assert<Equal<Extract<OrderBookingAttendance, { type: "no_show" }>, { type: "no_show"; marked?: VisitMark }>>,
+  Assert<Equal<Extract<OrderBookingAttendance, { type: "no_show" }>, { type: "no_show"; marked: VisitMark }>>,
   Assert<Equal<OptionalVisitMark, { type: "none" } | { type: "marked"; at: VisitMark["at"] }>>,
   Assert<Equal<VisitStep, "upcoming" | "waiting" | "in_progress" | "attended" | "no_show">>,
   Assert<Equal<Extract<OrderBookingStatusFilter, "waiting" | "in_progress">, "waiting" | "in_progress">>,

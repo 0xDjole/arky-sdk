@@ -27,6 +27,7 @@ import type {
   RenewalRecovery,
   Return,
   SubscriptionAssignedTerms,
+  CollectionAction,
 } from "arky-sdk";
 
 type Assert<T extends true> = T;
@@ -59,7 +60,7 @@ export type ClientCopyContracts = [
   Assert<OptionalField<SubscriptionAssignedTerms, "by_identity_id">>,
   Assert<Equal<keyof SubscriptionAssignedTerms, "negotiated_minimum" | "plan_id" | "assigned_at" | "by_identity_id">>,
   Assert<OptionalField<CollectionRecord, "validation_errors">>,
-  Assert<OptionalField<CollectionRecord, "access">>,
+  Assert<Equal<CollectionRecord["access"], CollectionAction>>,
   Assert<Assignable<Omit<Cart, "offer">, Omit<ClientCart, "offer">>>,
   Assert<Assignable<CartOfferLine, ClientCartOfferLine>>,
   Assert<Assignable<Return, Return>>,

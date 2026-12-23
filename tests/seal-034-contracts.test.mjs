@@ -568,7 +568,7 @@ test("checkoutFlow wires multi-channel confirmation continuation, B2B on_account
 test("new 0.34.0 operator, subscription, me.cartConfirmations, provider, deletion, share, and HybridNetwork routes send exact wire contracts", async (context) => {
   const calls = recordFetch(context, (call) => {
     if (call.path.endsWith("/cart-confirmations")) return { items: [], cursor: null };
-    if (call.path.endsWith("/accept")) return { type: "placed", order_id: ids.order, number: "1001", payment_id: null, payment_method_id: null, payment_method_setup: null, payment_action: { type: "none" } };
+    if (call.path.endsWith("/accept")) return { type: "placed", order_id: ids.order, cart_id: ids.cart, number: "1001", payment_id: null, payment_method_id: null, payment_method_setup: null, payment_action: { type: "none" } };
     if (call.path.endsWith("/transfer-minimum")) return { transferred: 10 };
     if (call.path.endsWith("/calendar")) return { subscription: { id: ids.accessGrant }, next: null, after_skip: null };
     if (call.path.endsWith("/changes")) return { grant_id: ids.accessGrant, change: { type: "allowed" }, select_payment_method: { type: "allowed" } };

@@ -23,6 +23,7 @@ import type {
   MessageRuleStarter,
   Message,
   MessageFindParams,
+  MessageSummary,
   ParentEmailDomain,
   PreviewSpaceMessageRuleParams,
   ReminderResult,
@@ -36,10 +37,10 @@ import { checkFlatQuery } from "../utils/indexQuery";
 import { segment, spacePath, spaceRecordPath } from "./paths";
 
 export const createMessageApi = (apiConfig: ApiConfig) => ({
-  find(params: MessageFindParams, options?: RequestOptions): Promise<PaginatedResponse<Message>> {
+  find(params: MessageFindParams, options?: RequestOptions): Promise<PaginatedResponse<MessageSummary>> {
     checkFlatQuery(params);
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<PaginatedResponse<Message>>(
+    return apiConfig.httpClient.post<PaginatedResponse<MessageSummary>>(
       spacePath(space_id, "messages/query"),
       body,
       options,

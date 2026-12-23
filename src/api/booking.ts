@@ -9,6 +9,7 @@ import type {
   BookingResourceFindParams,
   BookingService,
   BookingServiceFindParams,
+  ClientBookingService,
   CreateBookingOfferingParams,
   CreateBookingResourceParams,
   CreateBookingServiceParams,
@@ -35,10 +36,10 @@ import { checkFlatQuery } from "../utils/indexQuery";
 import { segment, spacePath, spaceRecordPath } from "./paths";
 
 export const createBookingServiceApi = (apiConfig: ApiConfig) => ({
-  find(params: BookingServiceFindParams, options?: RequestOptions): Promise<PaginatedResponse<BookingService>> {
+  find(params: BookingServiceFindParams, options?: RequestOptions): Promise<PaginatedResponse<ClientBookingService>> {
     checkFlatQuery(params);
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<PaginatedResponse<BookingService>>(
+    return apiConfig.httpClient.post<PaginatedResponse<ClientBookingService>>(
       spacePath(space_id, "booking-services/query"),
       body,
       options,

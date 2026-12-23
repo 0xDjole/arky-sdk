@@ -272,7 +272,7 @@ export type TestSpaceContracts = [
   Assert<Equal<Extract<SimulatorPlannedOperation, { provider: "anthropic" }>["operation"], "create_message" | "deliver_webhook">>,
   Assert<Equal<Extract<SimulatorPlannedOperation, { provider: "open_ai" }>["operation"], SimulatorOpenAiOperation>>,
   Assert<Equal<SimulatorOpenAiOperation, "create_response" | "create_embeddings" | "deliver_webhook">>,
-  Assert<Equal<Extract<SimulatorPlannedOperation, { provider: "cerebras" }>["operation"], "chat_completions">>,
+  Assert<Equal<Extract<SimulatorPlannedOperation, { provider: "cerebras" }>["operation"], "chat_completions" | "deliver_webhook">>,
   Assert<Equal<Extract<SimulatorPlannedOperation, { provider: "instagram" }>["operation"], SimulatorInstagramOperation>>,
   Assert<Equal<SimulatorInstagramOperation, "send_instagram" | "deliver_webhook">>,
   Assert<Equal<Extract<SimulatorPlannedOperation, { provider: "croatia_cis" }>["operation"], "submit_fiscal_receipt" | "deliver_webhook">>,

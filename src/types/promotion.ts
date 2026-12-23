@@ -88,6 +88,11 @@ export interface Promotion {
   updated_at: EpochMilliseconds;
 }
 
+export interface ClientPromotion {
+  id: string;
+  key: string;
+}
+
 export type PromotionWebhookPayload = Omit<Promotion, "uses">;
 
 export type PromotionCodeStatus =
@@ -151,6 +156,7 @@ export interface GetPromotionByKeyParams {
 export interface FindPromotionsBySearchParams {
   space_id: string;
   ids?: never;
+  query?: string;
   key?: string;
   status?: PromotionStatus["type"];
   limit?: number;
@@ -160,6 +166,7 @@ export interface FindPromotionsBySearchParams {
 export interface FindPromotionsByIdsParams {
   space_id: string;
   ids: string[];
+  query?: never;
   key?: never;
   status?: never;
   limit?: never;

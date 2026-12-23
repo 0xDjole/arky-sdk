@@ -8,7 +8,7 @@ import type {
 } from "../types/access";
 import type { PlatformIdentitiesFindParams, PlatformSpacesFindParams } from "../types/lookup";
 import type { Space } from "../types/space";
-import type { IdentityRead, IdentityStatusReview } from "../types/user";
+import type { Identity, IdentityStatusReview } from "../types/user";
 import type { WebhookEventMetadata } from "../types/webhook";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
@@ -36,10 +36,10 @@ export const createPlatformApi = (apiConfig: ApiConfig) => ({
   findIdentities(
     params: PlatformIdentitiesFindParams,
     options?: RequestOptions,
-  ): Promise<PaginatedResponse<IdentityRead>> {
+  ): Promise<PaginatedResponse<Identity>> {
     checkFlatQuery(params);
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<PaginatedResponse<IdentityRead>>(
+    return apiConfig.httpClient.post<PaginatedResponse<Identity>>(
       spacePath(space_id, "platform/identities/query"),
       body,
       options,

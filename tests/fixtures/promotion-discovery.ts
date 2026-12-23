@@ -1,4 +1,4 @@
-import type { createArky } from "arky-sdk";
+import type { createArky, initialize } from "arky-sdk";
 import type {
   CreatePromotionCodeParams,
   CreatePromotionParams,
@@ -27,6 +27,7 @@ import type {
   UpdatePromotionParams,
   UpdatePromotionCodeParams,
   WebhookEventName,
+  ClientPromotion,
 } from "arky-sdk/types";
 
 type Assert<T extends true> = T;
@@ -34,6 +35,7 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ?
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 type Eshop = ReturnType<typeof createArky>["commerce"];
+type StorePromotions = ReturnType<typeof initialize>["commerce"]["promotion"];
 
 export type PromotionContracts = [
   Assert<Equal<Parameters<Eshop["promotion"]["getByKey"]>[0], GetPromotionByKeyParams>>,
@@ -46,6 +48,8 @@ export type PromotionContracts = [
   Assert<Equal<keyof FindPromotionCodesParams, "space_id" | "ids" | "promotion_id" | "code" | "status" | "limit" | "cursor">>,
   Assert<Equal<{ space_id: string; ids: string[]; code: string } extends FindPromotionCodesParams ? true : false, false>>,
   Assert<Equal<{ space_id: string; ids: string[]; status: "active" } extends FindPromotionsParams ? true : false, false>>,
+  Assert<Equal<{ space_id: string; ids: string[]; query: string } extends FindPromotionsParams ? true : false, false>>,
+  Assert<Equal<{ space_id: string; query: string } extends FindPromotionsParams ? true : false, true>>,
   Assert<RequiredField<CreatePromotionParams, "id">>,
   Assert<Missing<Promotion, "fields">>,
   Assert<Missing<CreatePromotionParams, "fields">>,
@@ -128,4 +132,7 @@ export type PromotionContracts = [
   Assert<Equal<Parameters<Eshop["promotion"]["get"]>[0], GetPromotionParams>>,
   Assert<Equal<keyof GetPromotionParams, "space_id" | "id">>,
   Assert<Equal<Awaited<ReturnType<Eshop["promotion"]["get"]>>, Promotion>>,
+  Assert<Equal<ClientPromotion, { id: string; key: string }>>,
+  Assert<Equal<Awaited<ReturnType<StorePromotions["get"]>>, ClientPromotion>>,
+  Assert<Equal<Awaited<ReturnType<StorePromotions["getByKey"]>>, ClientPromotion>>,
 ];

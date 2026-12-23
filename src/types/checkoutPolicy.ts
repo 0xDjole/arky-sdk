@@ -78,7 +78,7 @@ export type CartLinkAcceptance =
       type: "placed";
       order_id: string;
       number: string;
-      cart_id?: string;
+      cart_id: string;
       payment_id: string | null;
       payment_action: CheckoutPaymentAction;
       payment_method_id: string | null;

@@ -3,6 +3,7 @@ import type { CommerceParty, PlaceOfSale, When } from "./common";
 import type { SpaceType } from "./space";
 import type { AccessPlanRef, AccessOfferingOwnership, EntitlementDelivery } from "./accessOffering";
 import type { AccessCondition, AccessRuleType } from "./permission";
+import type { IdentityAddress } from "./user";
 import type {
   AccessGrantPendingChange,
   AccessGrantVersion,
@@ -252,6 +253,7 @@ export interface ListedIdentity {
   id: string;
   email: string | null;
   number: string | null;
+  addresses: IdentityAddress[];
 }
 
 export interface ListedSpaceIdentityAccess {
@@ -286,6 +288,7 @@ export interface IdentityDirectAccessGrant {
   id: string;
   space_id: string;
   identity_id: string;
+  target: SubscriptionTarget;
   access_id: string;
   by_identity_id: string;
   effective_at: EpochMilliseconds;
@@ -300,6 +303,7 @@ export interface CompanyDirectAccessGrant {
   space_id: string;
   company_id: string;
   locations: CompanyGrantLocations;
+  target: SubscriptionTarget;
   access_id: string;
   by_identity_id: string;
   effective_at: EpochMilliseconds;
@@ -495,7 +499,7 @@ export interface AccessGrantFindParams {
   identity_id?: string;
   limit?: number;
   cursor?: string | null;
-  sort_field?: "id" | "email" | "created_at" | "updated_at";
+  sort_field?: "email";
   sort_direction?: "asc" | "desc";
 }
 

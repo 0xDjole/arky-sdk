@@ -273,29 +273,28 @@ export interface Subscription {
   access_id: string;
   subject: CommerceParty;
   target: SubscriptionTarget;
-  occurrence?: number | null;
+  occurrence: number | null;
   effective_at: EpochMilliseconds;
-  valid_until?: When;
+  valid_until: When;
   remaining_renewals: number | null;
   renewal: SubscriptionRenewal;
   status: SubscriptionStatus;
   version: AccessGrantVersion;
   benefits: AccessRuleChoice[];
   pending: SubscriptionPendingChange;
-  switches?: AccessPlanSwitch[];
-  items?: AccessGrantItem[];
-  usage?: GrantItemUsage[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
 export interface SubscriptionDetail extends Subscription {
+  switches?: AccessPlanSwitch[];
+  items?: AccessGrantItem[];
+  usage?: GrantItemUsage[];
   end: When;
 }
 
-export interface SubscriptionListItem extends Subscription {
+export interface SubscriptionListItem extends SubscriptionDetail {
   first_order_id: string | null;
-  end: When;
 }
 
 export type SubscriptionStatusName =
@@ -543,6 +542,16 @@ export interface SubscriptionFindParams {
   access_id?: string;
   target_space_id?: string;
   renewal_type?: "every" | "never";
+  status?: SubscriptionStatusName;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface ClientSubscriptionFindParams {
+  space_id: string;
+  index: string;
+  company_id?: string;
+  company_location_id?: string;
   status?: SubscriptionStatusName;
   limit?: number;
   cursor?: string | null;

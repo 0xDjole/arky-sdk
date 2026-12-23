@@ -55,14 +55,16 @@ import type {
   PaginatedResponse,
   ClientBookingOffering,
   PermissionAction,
+  BookingOfferingFindParams,
 } from "arky-sdk/types";
-import type { createArky } from "arky-sdk";
+import type { createArky, initialize } from "arky-sdk";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = [A] extends [B] ? [B] extends [A] ? true : false : false;
 type Required<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 type Missing<T, K extends PropertyKey> = Extract<K, keyof T> extends never ? true : false;
 type Arky = ReturnType<typeof createArky>;
+type Store = ReturnType<typeof initialize>;
 
 type RecordParts = "slugs" | "fields" | "records" | "collection_id" | "conditions";
 
@@ -190,4 +192,9 @@ export type BookingDefinitionContracts = [
   Assert<Equal<Parameters<Arky["commerce"]["catalog"]["findBookingResourcesByIds"]>[0], FindClientBookingResourcesByIdsParams>>,
   Assert<Equal<Awaited<ReturnType<Arky["commerce"]["catalog"]["findBookingResourcesByIds"]>>, PaginatedResponse<ClientBookingResource>>>,
   Assert<Required<FindClientBookingResourcesByIdsParams, "offering_id">>,
+  Assert<Equal<Awaited<ReturnType<Arky["commerce"]["bookingService"]["find"]>>, PaginatedResponse<ClientBookingService>>>,
+  Assert<Equal<Awaited<ReturnType<Store["commerce"]["bookingService"]["find"]>>, PaginatedResponse<ClientBookingService>>>,
+  Assert<Equal<Awaited<ReturnType<Arky["commerce"]["bookingResource"]["find"]>>, PaginatedResponse<BookingResource>>>,
+  Assert<Equal<Awaited<ReturnType<Store["commerce"]["bookingResource"]["find"]>>, PaginatedResponse<ClientBookingResource>>>,
+  Assert<Equal<BookingOfferingFindParams["sort_field"], "created_at" | "updated_at" | undefined>>,
 ];

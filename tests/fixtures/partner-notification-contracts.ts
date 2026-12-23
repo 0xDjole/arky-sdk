@@ -25,6 +25,8 @@ import type {
   SendCartOfferParams,
   ClientReorderParams,
   WithdrawCartOfferParams,
+  MessageBroadcastSummary,
+  PaginatedResponse,
 } from "arky-sdk";
 
 type Assert<T extends true> = T;
@@ -37,6 +39,8 @@ export type PartnerNotificationContracts = [
   Assert<Missing<Arky["notification"], "save" | "delivery" | "preview">>,
   Assert<Equal<Awaited<ReturnType<Arky["notification"]["messageRule"]["preview"]>>, MessageRulePreview>>,
   Assert<Equal<Awaited<ReturnType<Arky["notification"]["message"]["get"]>>, Message>>,
+  Assert<Equal<Awaited<ReturnType<Arky["notification"]["message"]["find"]>>, PaginatedResponse<MessageSummary>>>,
+  Assert<Equal<Awaited<ReturnType<Arky["messageBroadcast"]["find"]>>, PaginatedResponse<MessageBroadcastSummary>>>,
   Assert<Missing<Arky["notification"]["message"], "query">>,
   Assert<Missing<Arky["notification"], "template" | "outgoingWebhook" | "incomingWebhook">>,
   Assert<Missing<Arky["notification"], "find" | "get" | "stop" | "cancel" | "outgoingEmail" | "outgoingMessage">>,

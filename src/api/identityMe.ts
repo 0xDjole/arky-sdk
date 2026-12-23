@@ -17,8 +17,8 @@ import type {
   GetOwnIdentityFileParams,
   Identity,
   IdentityBooking,
-  IdentityExport,
   OwnIdentity,
+  OwnIdentityExport,
   SetAlertPhoneParams,
   UpdateIdentityProfileParams,
 } from "../types/user";
@@ -120,8 +120,8 @@ export function createIdentityMeApi(apiConfig: ApiConfig) {
       );
     },
 
-    export(options?: RequestOptions): Promise<IdentityExport> {
-      return apiConfig.httpClient.get<IdentityExport>(`${mePath}/export`, options);
+    export(options?: RequestOptions): Promise<OwnIdentityExport> {
+      return apiConfig.httpClient.get<OwnIdentityExport>(`${mePath}/export`, options);
     },
 
     delete(options?: RequestOptions): Promise<OwnIdentity> {

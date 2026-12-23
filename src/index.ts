@@ -44,8 +44,8 @@ import type {
   EnterOwnPinParams,
   GetOwnIdentityFileParams,
   Identity,
-  IdentityExport,
   OwnIdentity,
+  OwnIdentityExport,
   RemoveOwnChannelParams,
   UpdateIdentityMeParams,
   VerifyOwnChannelParams,
@@ -1403,7 +1403,9 @@ function createArkyCore(
         {
           space_id: spaceId,
           id: collection_id,
-          ...(rest.identity_id !== undefined ? { identity_id: rest.identity_id } : { status: rest.status }),
+          ...(rest.identity_id !== undefined
+            ? { identity_id: rest.identity_id, identity_key: rest.identity_key }
+            : { status: rest.status }),
           limit: rest.limit,
           cursor: rest.cursor,
         },
@@ -1524,7 +1526,7 @@ function createArkyCore(
     return meApi.getFile(params, options);
   };
 
-  const exportMe = async (options?: RequestOptions): Promise<IdentityExport> => {
+  const exportMe = async (options?: RequestOptions): Promise<OwnIdentityExport> => {
     requireSignedInSession("Exporting account");
     return meApi.export(options);
   };
@@ -1733,7 +1735,9 @@ function createArkyCore(
             contentReadsFor(spaceId),
             {
               collection_id,
-              ...(rest.identity_id !== undefined ? { identity_id: rest.identity_id } : { status: rest.status }),
+              ...(rest.identity_id !== undefined
+                ? { identity_id: rest.identity_id, identity_key: rest.identity_key }
+                : { status: rest.status }),
               limit: rest.limit,
               cursor: rest.cursor,
             },

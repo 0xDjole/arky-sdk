@@ -140,6 +140,9 @@ import type {
   VoiceSessionState,
   WaitingReason,
   WebRtcCall,
+  DeletedInbox,
+  EmailHeaders,
+  WebCaller,
 } from "arky-sdk";
 
 type Assert<T extends true> = T;
@@ -245,6 +248,8 @@ export type SupportContracts = [
   Assert<Equal<Parameters<Support["inbox"]["create"]>[0], CreateInboxParams>>,
   Assert<Equal<Parameters<Support["inbox"]["update"]>[0], UpdateInboxParams>>,
   Assert<Equal<Awaited<ReturnType<Support["inbox"]["get"]>>, Inbox>>,
+  Assert<Equal<Awaited<ReturnType<Support["inbox"]["delete"]>>, DeletedInbox>>,
+  Assert<Equal<DeletedInbox, { deleted: boolean; id: string }>>,
   Assert<Equal<keyof Support, "inbox" | "inboxConversation" | "call" | "incomingPhone">>,
   Assert<Missing<Support, "agent">>,
   Assert<Equal<AgentEffort, "none" | "low" | "medium" | "high" | "xhigh" | "max">>,
@@ -335,6 +340,8 @@ export type SupportContracts = [
   Assert<Equal<Parameters<Support["inboxConversation"]["updateDetails"]>[0], UpdateInboxConversationDetailsParams>>,
   Assert<Missing<UpdateInboxConversationDetailsParams, "context">>,
   Assert<Equal<Parameters<Support["inboxConversation"]["sendSms"]>[0], SendInboxConversationSmsParams>>,
+  Assert<Equal<Awaited<ReturnType<Support["inboxConversation"]["getMessage"]>>, InboxConversationMessage>>,
+  Assert<Equal<Awaited<ReturnType<StoreSupport["inboxConversation"]["getMessage"]>>, ClientInboxConversationMessage>>,
   Assert<Equal<Parameters<Support["inboxConversation"]["getMessageMediaLink"]>[0], GetInboxConversationMediaLinkParams>>,
   Assert<Equal<Awaited<ReturnType<Support["inboxConversation"]["getMessageMediaLink"]>>, InboxConversationMediaLink>>,
   Assert<Equal<Parameters<Support["inboxConversation"]["snooze"]>[0], SnoozeInboxConversationParams>>,
@@ -383,7 +390,7 @@ export type SupportContracts = [
   Assert<Equal<InboxConversationState, { type: "flow"; step_id: string } | { type: "agent"; step_id: string } | { type: "waiting_for_space"; reason: WaitingReason } | { type: "waiting_for_identity" } | { type: "active" } | { type: "snoozed"; until: EpochMilliseconds } | { type: "resolved" }>>,
   Assert<Equal<WaitingReason, "direct" | "hand_over" | "callback_requested" | "reopened" | "snooze_expired">>,
   Assert<Equal<InboxConversationType["type"], "chat" | "chat_and_email" | "email" | "collection" | "sms" | "whats_app" | "viber" | "instagram" | "phone" | "web_voice">>,
-  Assert<Equal<Extract<InboxConversationType, { type: "chat_and_email" }>, { type: "chat_and_email"; language: string; contact: EmailContact; message_rule_id: string }>>,
+  Assert<Equal<Extract<InboxConversationType, { type: "chat_and_email" }>, { type: "chat_and_email"; language: string; contact: EmailContact; identity_id: string; message_rule_id: string }>>,
   Assert<Equal<Extract<InboxConversationType, { type: "email" }>, { type: "email"; contact: EmailContact; message_rule_id: string }>>,
   Assert<Missing<FindInboxConversationsParams, "status" | "agent_id" | "channel_id" | "channel_type">>,
   Assert<Equal<NonNullable<FindInboxConversationsParams["sort_field"]>, "newest_message_at" | "created_at" | "updated_at">>,
@@ -524,6 +531,8 @@ export type SupportContracts = [
   Assert<Equal<Extract<VoiceSessionState, { type: "kept" }>, { type: "kept"; provider_session_id: string }>>,
   Assert<Equal<Awaited<ReturnType<Support["inboxConversation"]["createInvite"]>>, CreateInboxConversationInviteReply>>,
   Assert<Equal<CreateInboxConversationInviteReply, { invite: InboxConversationInvite; token?: string }>>,
+  Assert<Equal<Pick<EmailHeaders, "message_id" | "auto_submitted" | "precedence">, { message_id: string; auto_submitted: string; precedence: string }>>,
+  Assert<Equal<Extract<WebCaller, { type: "authenticated" }>, { type: "authenticated"; identity_id: string; pin_verified: boolean }>>,
 ];
 
 void [filters, reply, send, steps, flow, replyEmail, assignment];

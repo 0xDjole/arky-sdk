@@ -55,18 +55,18 @@ export type OrderIdentity =
 export type OrderCaller = { type: "number"; number: string } | { type: "withheld" };
 
 export type OrderSource =
-  | { type: "client"; cart_id: string; session_id?: string; acting?: Acting; identity?: OrderIdentity }
+  | { type: "client"; cart_id: string; session_id?: string; acting?: Acting; identity: OrderIdentity }
   | { type: "reorder"; cart_id: string; session_id?: string; order_id: string; acting?: Acting }
-  | { type: "space"; cart_id: string; identity?: OrderIdentity }
+  | { type: "space"; cart_id: string; identity: OrderIdentity }
   | {
       type: "agent_call";
       cart_id: string;
-      step_id?: string;
+      step_id: string;
       conversation_message_id?: string;
       caller?: OrderCaller;
-      identity?: OrderIdentity;
+      identity: OrderIdentity;
     }
-  | { type: "agent_chat"; cart_id: string; step_id?: string; conversation_message_id?: string; identity?: OrderIdentity }
+  | { type: "agent_chat"; cart_id: string; step_id: string; conversation_message_id?: string; identity: OrderIdentity }
   | { type: "renewal"; recovery: RenewalRecovery };
 
 export interface OrderContact {
@@ -313,7 +313,7 @@ export interface OrderBookingChange {
 export type BookingResponder =
   | { type: "link" }
   | { type: "identity" }
-  | { type: "agent"; step_id?: string; conversation_message_id?: string }
+  | { type: "agent"; step_id: string; conversation_message_id: string }
   | { type: "space" };
 
 export type BookingResponse =
@@ -331,10 +331,10 @@ export type OptionalVisitMark = { type: "none" } | { type: "marked"; at: EpochMi
 
 export type OrderBookingAttendance =
   | { type: "upcoming"; response: BookingResponse }
-  | { type: "waiting"; arrived?: VisitMark }
-  | { type: "in_progress"; arrived?: VisitMark; started?: VisitMark }
-  | { type: "attended"; arrived?: OptionalVisitMark; started?: OptionalVisitMark; finished?: VisitMark }
-  | { type: "no_show"; marked?: VisitMark };
+  | { type: "waiting"; arrived: VisitMark }
+  | { type: "in_progress"; arrived: VisitMark; started: VisitMark }
+  | { type: "attended"; arrived: OptionalVisitMark; started: OptionalVisitMark; finished: VisitMark }
+  | { type: "no_show"; marked: VisitMark };
 
 export interface BookingAnswerResult {
   order_id: string;
@@ -789,6 +789,8 @@ export type FindOrdersParams = FindOrdersBySearchParams | FindOrdersByIdsParams;
 export interface OrderFindParams extends Omit<FindOrdersBySearchParams, "ids"> {
   index: string;
 }
+
+export type ClientOrderFindParams = Omit<OrderFindParams, "delivery_steps">;
 
 export interface GetOrderParams {
   space_id: string;

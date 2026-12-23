@@ -27,6 +27,7 @@ import type {
   RentalTerms,
   UnitSpan,
   When,
+  PaginatedResponse,
 } from "arky-sdk";
 import type { UserRental as PublicUserRental, Rental as PublicRental, RentalDetail as PublicDetail } from "arky-sdk/types";
 
@@ -105,7 +106,11 @@ export type RentalContract = [
   Assert<Equal<{ space_id: string; company_location_id: string; limit: number } extends FindUserRentalsParams ? true : false, true>>,
   Assert<Equal<{ space_id: string; grant_ids: string[] } extends FindUserRentalsParams ? true : false, true>>,
   Assert<Missing<FindUserRentalsParams, "subscription_id" | "package_member_id" | "package_member_ids">>,
-  Assert<Equal<Awaited<ReturnType<BuyerRentals["get"]>>, RentalDetail>>,
+  Assert<Equal<Awaited<ReturnType<BuyerRentals["get"]>>, UserRental>>,
+  Assert<Equal<Awaited<ReturnType<BuyerRentals["find"]>>, PaginatedResponse<UserRental>>>,
+  Assert<Equal<{ index: string; grant_ids: string[]; status: "active" } extends Parameters<BuyerRentals["find"]>[0] ? true : false, true>>,
+  Assert<Equal<{ index: string; company_id: string } extends Parameters<BuyerRentals["find"]>[0] ? true : false, true>>,
+  Assert<Equal<{ index: string; limit: number } extends Parameters<BuyerRentals["find"]>[0] ? true : false, false>>,
   Assert<Equal<UserRentalStatus["type"], "waiting" | "active" | "ending" | "closed" | "withdrawn">>,
   Assert<Equal<Extract<UserRentalStatus, { type: "waiting" }>, { type: "waiting" }>>,
   Assert<Equal<keyof BuyerWithdrawn, "type" | "withdrawn_at">>,

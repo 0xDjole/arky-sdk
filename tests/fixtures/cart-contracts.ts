@@ -191,6 +191,8 @@ export type CartContracts = [
   Assert<Equal<CheckoutSavePaymentMethod, { type: "dont_save" } | { type: "save"; terms: string }>>,
   Assert<Missing<Extract<CheckoutPaymentChoice, { type: "payment_option" }>, "payment_method_terms" | "payment_method_terms_version">>,
   Assert<Equal<CheckoutAcceptance["type"], "placed" | "already_subscribed">>,
+  Assert<Equal<Extract<CheckoutAcceptance, { type: "placed" }>["cart_id"], string>>,
+  Assert<Equal<Extract<ClientCheckoutAcceptance, { type: "placed" }>["cart_id"], string>>,
   Assert<RequiredNullable<Extract<CheckoutAcceptance, { type: "placed" }>, "payment_method_id">>,
   Assert<RequiredNullable<Extract<CheckoutAcceptance, { type: "placed" }>, "payment_method_setup">>,
   Assert<Equal<Extract<CheckoutAcceptance, { type: "placed" }>["payment_method_setup"], PaymentMethodSetupStart | null>>,

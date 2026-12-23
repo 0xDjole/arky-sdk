@@ -59,7 +59,13 @@ export const createCollectionApi = (apiConfig: ApiConfig) => ({
   findRecords(params: FindCollectionRecordPageParams, options?: RequestOptions): Promise<PaginatedResponse<CollectionRecord>> {
     return apiConfig.httpClient.get<PaginatedResponse<CollectionRecord>>(`${spaceRecordPath(params.space_id, "collections", params.id)}/records`, {
       ...options,
-      params: { identity_id: params.identity_id, status: params.status, limit: params.limit, cursor: params.cursor },
+      params: {
+        identity_id: params.identity_id,
+        identity_key: params.identity_key,
+        status: params.status,
+        limit: params.limit,
+        cursor: params.cursor,
+      },
     });
   },
 

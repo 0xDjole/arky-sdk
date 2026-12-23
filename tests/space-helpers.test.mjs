@@ -284,6 +284,8 @@ test("content.loadRecords reads one page of records and their media, never the w
     [`/v1/spaces/${ids.space}/media/${mediaId(2)}`, null, null],
   ]);
   await assert.rejects(client().content.loadRecords({ space_id: ids.space, collection_id: ids.form, cursor: "page-2" }, { locale: "en" }), (error) => error.code === "answer_mismatch");
+  await client().content.loadRecords({ space_id: ids.space, collection_id: ids.form, identity_id: ids.user, identity_key: "guardian" }, { locale: "en" });
+  assert.deepEqual(calls.findLast((call) => call.path.endsWith("/records")).query, { identity_id: ids.user, identity_key: "guardian" });
 });
 
 test("content.loadLinked reads the records of a whole page of items in one request and their media once", async (context) => {

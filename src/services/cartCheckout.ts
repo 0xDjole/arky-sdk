@@ -330,7 +330,7 @@ async function submit(
     typeof result.number !== "string" ||
     !isRecord(result.payment_action) ||
     (result.payment_id !== null && !isCanonicalId(result.payment_id)) ||
-    (result.cart_id !== undefined && result.cart_id !== request.cart_id)
+    result.cart_id !== request.cart_id
   ) {
     throw new DurableRequestError("answer_mismatch", "Cart checkout did not return the order it was asked to place");
   }

@@ -220,6 +220,9 @@ export type FindUserRentalsParams = FindUserRentalsPage & { space_id: string } &
     | { grant_ids?: string[]; company_id?: string; company_location_id: string }
   );
 
+export type ClientRentalFindParams = FindUserRentalsParams &
+  Pick<RentalFindParams, "index" | "status" | "sort_field" | "sort_direction">;
+
 export interface GetUserRentalParams {
   space_id: string;
   id: string;

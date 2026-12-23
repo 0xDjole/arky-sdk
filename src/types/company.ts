@@ -513,8 +513,8 @@ export interface CompanyFindParams {
   space_id: string;
   index: string;
   query?: string;
-  status?: string;
-  sort_field?: string;
+  status?: CompanyStatus["type"];
+  sort_field?: "created_at" | "updated_at";
   sort_direction?: SortDirection;
   limit?: number;
   cursor?: string | null;
@@ -536,4 +536,8 @@ export interface CompanyIdentityAccessFindParams {
   access_id?: string;
   limit?: number;
   cursor?: string | null;
+}
+
+export interface ClientCompanyIdentityAccessFindParams extends CompanyIdentityAccessFindParams {
+  company_id: string;
 }

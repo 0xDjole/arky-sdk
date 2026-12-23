@@ -46,7 +46,7 @@ test("promotion discovery keeps scoped filters, the opaque continuation and exac
   const calls = recordFetch(context, () => replies.shift());
   const client = arky();
   const api = client.commerce;
-  const policyParams = { key: policy.key, status: "active", limit: 20 };
+  const policyParams = { query: "winter", key: policy.key, status: "active", limit: 20 };
   const first = await api.promotion.find({ space_id: space, index: "promotions", ...policyParams });
   assert.deepEqual(first, { items: [], cursor });
   assert.equal(calls.length, 1);
@@ -71,7 +71,7 @@ test("promotion discovery keeps scoped filters, the opaque continuation and exac
   assert.ok(calls.slice(6).every((call) => call.method === "DELETE"));
   assert.deepEqual(calls[6].query, { expected_updated_at: "123" });
   assert.deepEqual(calls[8].query, { expected_updated_at: "456" });
-  assert.deepEqual(policyParams, { key: policy.key, status: "active", limit: 20 });
+  assert.deepEqual(policyParams, { query: "winter", key: policy.key, status: "active", limit: 20 });
 });
 
 test("a promotion is created under the app-picked id with the amount it takes off, and who gets it stays on the access rules", async (context) => {

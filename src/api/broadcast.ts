@@ -7,6 +7,7 @@ import type {
   MessageBroadcastFields,
   MessageBroadcastFindParams,
   MessageBroadcastPreview,
+  MessageBroadcastSummary,
   MessageBroadcastUnsubscribeResponse,
   CreateMessageBroadcastParams,
   DeleteMessageBroadcastParams,
@@ -31,10 +32,10 @@ export const createMessageBroadcastApi = (apiConfig: ApiConfig, publicHttpClient
   const broadcastPath = (spaceId: string, id: string) => spaceRecordPath(spaceId, collection, id);
 
   return {
-    find(params: MessageBroadcastFindParams, options?: RequestOptions): Promise<PaginatedResponse<MessageBroadcast>> {
+    find(params: MessageBroadcastFindParams, options?: RequestOptions): Promise<PaginatedResponse<MessageBroadcastSummary>> {
       checkFlatQuery(params);
       const { space_id, ...body } = params;
-      return apiConfig.httpClient.post<PaginatedResponse<MessageBroadcast>>(
+      return apiConfig.httpClient.post<PaginatedResponse<MessageBroadcastSummary>>(
         spacePath(space_id, `${collection}/query`),
         body,
         options,

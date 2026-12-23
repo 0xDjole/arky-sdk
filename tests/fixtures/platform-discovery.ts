@@ -1,4 +1,4 @@
-import type { createArky, FeatureType, MonthFeatureType, DayFeatureType, FindSpacesParams, FindTestSpacesByLiveSpacesParams, PaginatedResponse, PlatformIdentitiesFindParams, PlatformSpaceTypeFilter, Space, SpaceSearchStatus, SpaceSearchType, AccessRuleType, PlanFeatures, PlanLimit, WebhookEventMetadata, WebhookEventScopeField } from "arky-sdk";
+import type { createArky, FeatureType, MonthFeatureType, DayFeatureType, FindSpacesParams, FindTestSpacesByLiveSpacesParams, PaginatedResponse, PlatformIdentitiesFindParams, PlatformSpaceTypeFilter, Space, SpaceSearchStatus, SpaceSearchType, AccessRuleType, PlanFeatures, PlanLimit, WebhookEventMetadata, WebhookEventScopeField, Identity, PlatformSpacesFindParams } from "arky-sdk";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -27,4 +27,6 @@ export type PlatformDiscoveryContracts = [
   Assert<Equal<Awaited<ReturnType<Arky["platform"]["findCurrencies"]>>, string[]>>,
   Assert<Equal<WebhookEventMetadata["scopes"], WebhookEventScopeField[]>>,
   Assert<Equal<WebhookEventScopeField, { field: string }>>,
+  Assert<Equal<Awaited<ReturnType<Arky["platform"]["findIdentities"]>>, PaginatedResponse<Identity>>>,
+  Assert<Equal<PlatformSpacesFindParams["sort_field"], "key" | undefined>>,
 ];

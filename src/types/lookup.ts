@@ -369,9 +369,9 @@ export interface CollectionRecordSearchParams {
   identity_key?: string;
   query?: string;
   mode?: "keyword" | "semantic" | "hybrid";
-  status?: "active" | "draft" | "withdrawn" | "archived";
+  status?: "active" | "draft" | "scheduled" | "archived" | "deleting" | "final" | "withdrawn";
   filters?: FieldQuery[];
-  sort_field?: "key" | "created_at" | "updated_at";
+  sort_field?: "key" | "status" | "created_at" | "updated_at";
   sort_direction?: SortDirection;
   created_at_from?: EpochMilliseconds;
   created_at_to?: EpochMilliseconds;
@@ -402,15 +402,15 @@ export type CollectionRecordFindParams = {
 } & CollectionRecordQueryParams;
 
 export type ClientCollectionRecordFindParams =
-  | ({ collection_id: string; index: string } & CollectionRecordSearchParams)
+  | ({ collection_id: string; index: string } & Omit<CollectionRecordSearchParams, "status">)
   | ({ collection_id: string; index: string } & LookupQueryParams);
 
 export interface ProductSearchQueryParams {
   query?: string;
   mode?: "keyword" | "semantic" | "hybrid";
-  status?: "active" | "draft" | "archived" | "deleting";
+  status?: "active" | "draft" | "archived";
   records?: IndexRecordQuery[];
-  sort_field?: string;
+  sort_field?: "key" | "status" | "created_at" | "updated_at";
   sort_direction?: SortDirection;
   created_at_from?: EpochMilliseconds;
   created_at_to?: EpochMilliseconds;
@@ -565,7 +565,7 @@ export interface PlatformSpacesFindParams {
   status?: PlatformSpaceStatusFilter;
   limit?: number;
   cursor?: string | null;
-  sort_field?: string;
+  sort_field?: "key";
   sort_direction?: SortDirection;
 }
 
@@ -602,6 +602,6 @@ export interface MeFindSpacesParams {
   status?: PlatformSpaceStatusFilter;
   limit?: number;
   cursor?: string | null;
-  sort_field?: string;
+  sort_field?: "key";
   sort_direction?: SortDirection;
 }

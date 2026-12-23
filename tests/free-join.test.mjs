@@ -120,7 +120,7 @@ function joinServer(context, { loseAccept = false, accessOffering = freeAccessOf
         cart = { ...cart, status: { type: "converted" } };
         throw new TypeError("Lost response");
       }
-      return placedAcceptance({ order_id: call.body.order_id });
+      return placedAcceptance({ order_id: call.body.order_id, cart_id: call.body.cart_id });
     }
     if (call.path === `${clientBase}/orders/${ids.order}`) return placedOrder({ source: { type: "client", cart_id: cart.id } });
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
@@ -201,7 +201,7 @@ test("a sign-up kept for another market is dropped, so a retry there never repla
     if (call.path === `${clientBase}/carts`) return { type: "created", cart: cartRecord({ id: call.body.id, market_id: call.body.market_id }), recovery_token: "token" };
     if (call.path.endsWith("/lines")) return cartRecord({ id: factoryId(3), market_id: ids.otherSpace, lines: [heldLine(call.body.line)] });
     if (call.path.endsWith("/quote")) return quoteRecord({ cart_id: factoryId(3), totals: { subtotal: 0, delivery: 0, discount: 0, tax: 0, total: 0 }, lines: [quotedJoin(factoryId(4))] });
-    if (call.path === `${clientBase}/carts/accept`) return placedAcceptance({ order_id: call.body.order_id });
+    if (call.path === `${clientBase}/carts/accept`) return placedAcceptance({ order_id: call.body.order_id, cart_id: call.body.cart_id });
     if (call.path === `${clientBase}/orders/${ids.otherOrder}`) return placedOrder({ id: ids.otherOrder, source: { type: "client", cart_id: factoryId(3) } });
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   }, { answerMarkets: false });
@@ -351,7 +351,7 @@ test("newsletter.join verifies the code, checks the address and joins in the cal
     if (call.path.endsWith("/quote")) return quoteRecord({ cart_id: factoryId(1), totals: { subtotal: 0, delivery: 0, discount: 0, tax: 0, total: 0 }, lines: [quotedJoin(factoryId(2))] });
     if (call.path === `${clientBase}/carts/accept`) {
       joined = true;
-      return placedAcceptance({ order_id: call.body.order_id });
+      return placedAcceptance({ order_id: call.body.order_id, cart_id: call.body.cart_id });
     }
     throw new Error(`Unexpected request ${call.path}`);
   });

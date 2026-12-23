@@ -20,6 +20,8 @@ import type {
   PaginatedResponse,
   ReminderResult,
   TimeRange,
+  initialize,
+  OrderDetail,
 } from "arky-sdk";
 
 type Assert<T extends true> = T;
@@ -28,6 +30,7 @@ type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type OptionalField<T, K extends keyof T> = {} extends Pick<T, K> ? true : false;
 type Arky = ReturnType<typeof createArky>;
 type ArkyOrders = Arky["commerce"]["order"];
+type StoreOrders = ReturnType<typeof initialize>["commerce"]["order"];
 
 export type OrderDiscoveryContracts = [
   Assert<Missing<ArkyOrders, "query" | "queryBookingLines">>,
@@ -59,4 +62,9 @@ export type OrderDiscoveryContracts = [
   Assert<Equal<OrderSourceFilter, "client" | "reorder" | "space" | "agent_call" | "agent_chat" | "renewal">>,
   Assert<Equal<OrderItemStatusFilter, "pending" | "confirmed" | "cancelled">>,
   Assert<Equal<OrderBookingStatusFilter, "pending" | "confirmed" | "waiting" | "in_progress" | "attended" | "no_show" | "cancelled">>,
+  Assert<Equal<Awaited<ReturnType<ArkyOrders["get"]>>, OrderDetail>>,
+  Assert<Equal<Awaited<ReturnType<StoreOrders["get"]>>, Order>>,
+  Assert<Equal<Awaited<ReturnType<StoreOrders["find"]>>, PaginatedResponse<Order>>>,
+  Assert<Missing<Parameters<StoreOrders["find"]>[0], "delivery_steps">>,
+  Assert<Equal<Parameters<ArkyOrders["find"]>[0]["delivery_steps"], OrderDeliveryStep[] | undefined>>,
 ];

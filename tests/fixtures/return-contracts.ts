@@ -26,6 +26,7 @@ import type {
   ReturnStatus,
   ReturnType as ArkyReturnType,
   ReturnTypeRequest,
+  initialize,
 } from "arky-sdk";
 import type { EpochMilliseconds, ProductReference, Return as PublicReturn } from "arky-sdk/types";
 
@@ -34,6 +35,7 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ?
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 type Api = ReturnType<typeof createArky>["commerce"]["return"];
+type BuyerReturnFind = Parameters<ReturnType<typeof initialize>["commerce"]["return"]["find"]>[0];
 
 export type ReturnContract = [
   Assert<Equal<Return, PublicReturn>>,
@@ -100,4 +102,8 @@ export type ReturnContract = [
   Assert<Equal<ReturnLineProduct, { line_id: string; product: ProductReference | null }>>,
   Assert<Equal<ProductReference, { id: string; key: string }>>,
   Assert<Missing<Return, "products">>,
+  Assert<Equal<{ index: string; order_id: string } extends BuyerReturnFind ? true : false, true>>,
+  Assert<Equal<{ index: string; rental_id: string } extends BuyerReturnFind ? true : false, true>>,
+  Assert<Equal<{ index: string; order_id: string; rental_id: string } extends BuyerReturnFind ? true : false, false>>,
+  Assert<Equal<{ index: string; limit: number } extends BuyerReturnFind ? true : false, false>>,
 ];

@@ -1,4 +1,4 @@
-import type { createArky } from "arky-sdk";
+import type { createArky, initialize } from "arky-sdk";
 import type {
   CardDetails,
   CardPaymentPurpose,
@@ -21,6 +21,9 @@ import type {
   StripeCardPaymentStatus,
   StripeDedicatedStatus,
   StripeFromPaymentStatus,
+  ClientPaymentMethod,
+  ClientPaymentMethodSetupStart,
+  PaginatedResponse,
 } from "arky-sdk";
 import type { CommerceParty as PublicParty, PaymentMethod as PublicMethod } from "arky-sdk/types";
 
@@ -31,6 +34,7 @@ type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 type StripeCardPayment = Extract<PaymentType, { type: "stripe_card" }>;
 type MonriCardPayment = Extract<PaymentType, { type: "monri_card" }>;
 type PaymentMethodApi = ReturnType<typeof createArky>["commerce"]["paymentMethod"];
+type StorePaymentMethods = ReturnType<typeof initialize>["commerce"]["paymentMethod"];
 
 export type PaymentMethodContracts = [
   Assert<Equal<PaymentMethod, PublicMethod>>,
@@ -88,4 +92,7 @@ export type PaymentMethodContracts = [
   Assert<RequiredField<PaymentMethodSetupStart, "publishable_key">>,
   Assert<Equal<PaymentMethodSetupStart["client_secret"], string | null>>,
   Assert<Equal<PaymentMethodSetupStart["publishable_key"], string | null>>,
+  Assert<Equal<Awaited<ReturnType<StorePaymentMethods["find"]>>, PaginatedResponse<ClientPaymentMethod>>>,
+  Assert<Equal<Awaited<ReturnType<StorePaymentMethods["get" | "requestSetup" | "completeSetup" | "cancelSetup" | "revoke"]>>, ClientPaymentMethod>>,
+  Assert<Equal<Awaited<ReturnType<StorePaymentMethods["startSetup"]>>, ClientPaymentMethodSetupStart>>,
 ];

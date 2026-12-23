@@ -6,19 +6,23 @@ import type {
   OrderLine,
   OrderProductLine,
   OrderRentalLine,
+  OrderSpaceType,
   OrderSubscriptionLine,
 } from "./order";
 
 export type WebhookOrderLineType =
   | Omit<OrderProductLine["type"], "product_id">
-  | OrderBookingLine["type"]
+  | Omit<OrderBookingLine["type"], "own_change">
   | OrderBookingSupplementLine["type"]
   | Omit<OrderSubscriptionLine["type"], "access_offering" | "access">
   | Omit<OrderRentalLine["type"], "product_id">;
 
 export type WebhookOrderLine = Omit<OrderLine, "type"> & { type: WebhookOrderLineType };
 
-export type WebhookOrder = Omit<Order, "status" | "totals" | "lines" | "access"> & { lines: WebhookOrderLine[] };
+export type WebhookOrder = Omit<
+  Order,
+  "status" | "totals" | "lines" | "access" | "delivery_step" | "invoices" | "receipts" | "credits"
+> & { space_type: OrderSpaceType; lines: WebhookOrderLine[] };
 
 export const WEBHOOK_UNIT_EVENT_TYPES = [
   "conversation.created",

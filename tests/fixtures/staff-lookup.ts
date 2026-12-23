@@ -31,6 +31,7 @@ import type {
   UpdateCollectionParams,
   createArky,
   initialize,
+  ProductSearchQueryParams,
 } from "arky-sdk";
 
 type Arky = ReturnType<typeof createArky>;
@@ -121,4 +122,7 @@ export type StaffLookups = [
   Assert<Missing<IdentityRecordQueryParams, "context">>,
   Assert<Equal<Extract<IndexTarget, "catalog_items" | "identity_records" | "platform_spaces">, "catalog_items" | "identity_records" | "platform_spaces">>,
   Assert<OptionalField<CatalogFindParams, "limit">>,
+  Assert<Equal<MeFindSpacesParams["sort_field"], "key" | undefined>>,
+  Assert<Equal<ProductSearchQueryParams["status"], "active" | "draft" | "archived" | undefined>>,
+  Assert<Equal<ProductSearchQueryParams["sort_field"], "key" | "status" | "created_at" | "updated_at" | undefined>>,
 ];

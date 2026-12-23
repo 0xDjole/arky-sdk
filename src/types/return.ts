@@ -241,6 +241,9 @@ export interface ReturnFindParams extends FindReturnsParams {
   index: string;
 }
 
+export type ClientReturnFindParams = Omit<ReturnFindParams, "order_id" | "rental_id"> &
+  ({ order_id: string; rental_id?: undefined } | { order_id?: undefined; rental_id: string });
+
 export interface GetOrderReturnOptionsParams {
   space_id: string;
   order_id: string;

@@ -341,6 +341,8 @@ test("a placed answer whose cart_id does not confirm this cart stays pending wit
   for (const placedResponse of [
     placedAcceptance({ cart_id: ids.otherCart }),
     placedAcceptance({ cart_id: "not-a-uuid" }),
+    placedAcceptance({ cart_id: undefined }),
+    placedAcceptance({ cart_id: null }),
   ]) {
     const { storage } = browser();
     let notified = 0;
@@ -532,7 +534,7 @@ test("each branch keeps its own checkout: a pending one blocks only its own cart
 
   const writes = capture((call) => {
     if (call.method === "PUT") return Response.json({ id: ids.otherCart });
-    if (call.path === `${clientBase}/carts/accept`) return Response.json(placedAcceptance({ order_id: call.body.order_id }));
+    if (call.path === `${clientBase}/carts/accept`) return Response.json(placedAcceptance({ order_id: call.body.order_id, cart_id: call.body.cart_id }));
     return Response.json(placedOrder({ id: ids.otherOrder, source: { type: "client", cart_id: ids.otherCart } }));
   });
   await client.commerce.cart.update({ space_id: ids.space, id: ids.otherCart, expected_updated_at: 1, promotion_codes: [] });

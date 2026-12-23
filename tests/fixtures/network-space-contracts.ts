@@ -56,6 +56,7 @@ import type {
   When,
   createArky,
   initialize,
+  NetworkSpaceFindParams,
 } from "arky-sdk";
 
 type Assert<T extends true> = T;
@@ -239,4 +240,5 @@ export type NetworkSpaceContracts = [
   Assert<Equal<SpaceListing["network_space_id"], string | null>>,
   Assert<Missing<SpaceListing, "network_id">>,
   Assert<Equal<keyof IdentityBooking, "space_id" | "space_status" | "order_id" | "order_line_id" | "interval" | "status">>,
+  Assert<Equal<NetworkSpaceFindParams["sort_field"], "key" | undefined>>,
 ];

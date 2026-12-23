@@ -69,6 +69,8 @@ import type {
   UpdateAccessParams,
   UpdateSpaceIdentityAccessParams,
   createArky,
+  AccessGrantFindParams,
+  IdentityAddress,
 } from "arky-sdk";
 import type {
   spaceAccessCovers,
@@ -110,7 +112,9 @@ export type MembershipDiscoveryContracts = [
   Assert<Equal<ListedSpaceIdentityAccess["user"], ListedIdentity | null>>,
   Assert<Equal<keyof ListedSpaceIdentityAccess, "user" | "identity_access">>,
   Assert<Equal<ListedSpaceIdentityAccess["identity_access"], SpaceIdentityAccess>>,
-  Assert<Equal<keyof ListedIdentity, "id" | "email" | "number">>,
+  Assert<Equal<keyof ListedIdentity, "id" | "email" | "number" | "addresses">>,
+  Assert<Equal<ListedIdentity["addresses"], IdentityAddress[]>>,
+  Assert<Equal<AccessGrantFindParams["sort_field"], "email" | undefined>>,
   Assert<Equal<IdentityProfile, { identity_id: string }>>,
   Assert<Equal<Parameters<Arky["space"]["identityAccess"]["findDirectory"]>[0], FindSpaceIdentityDirectoryParams>>,
   Assert<Equal<ReturnType<Arky["space"]["identityAccess"]["findDirectory"]>, Promise<PaginatedResponse<IdentityProfile>>>>,

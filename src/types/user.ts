@@ -4,7 +4,14 @@ import type { EmailContact, PostalAddress, PostalAddressInput, TimeRange } from 
 import type { ApiErrorResponse } from "./apiError";
 import type { CollectionRecord, MediaImageSize, PrivateFileLink } from "./content";
 import type { OrderBookingItem, OrderBookingStatus } from "./order";
-import type { CallRecordingLink, InboxConversation, InboxConversationMediaLink, InboxConversationMessage } from "./support";
+import type {
+  CallRecordingLink,
+  ClientInboxConversation,
+  ClientInboxConversationMessage,
+  InboxConversation,
+  InboxConversationMediaLink,
+  InboxConversationMessage,
+} from "./support";
 import type { PermissionAction } from "./permission";
 import type { ChallengeChannel, ProvedChannel, RecoveryAction } from "./session";
 import type { StandardSpaceStatus } from "./space";
@@ -444,6 +451,12 @@ export interface IdentityExportConversation {
   recordings: IdentityExportRecording[];
 }
 
+export interface OwnIdentityExportConversation {
+  conversation: ClientInboxConversation;
+  messages: ClientInboxConversationMessage[];
+  attachments: IdentityExportAttachment[];
+}
+
 export interface IdentityExportCompanyIdentityAccess {
   company_id: string;
   company_name: string;
@@ -463,3 +476,5 @@ export interface IdentityExport {
   cut: IdentityExportCut[];
   exported_at: EpochMilliseconds;
 }
+
+export type OwnIdentityExport = Omit<IdentityExport, "conversations"> & { conversations: OwnIdentityExportConversation[] };

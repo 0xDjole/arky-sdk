@@ -119,7 +119,7 @@ export type OrderContracts = [
   Assert<Equal<OrderStatus, Public.OrderStatus>>,
   Assert<Equal<OrderStatus, "pending" | "confirmed" | "partially_cancelled" | "cancelled">>,
   Assert<Equal<OrderSource["type"], "client" | "reorder" | "space" | "agent_call" | "agent_chat" | "renewal">>,
-  Assert<Equal<Exclude<OrderSource, { type: "renewal" }>, { type: "client"; cart_id: string; session_id?: string; acting?: Acting; identity?: OrderIdentity } | { type: "reorder"; cart_id: string; session_id?: string; order_id: string; acting?: Acting } | { type: "space"; cart_id: string; identity?: OrderIdentity } | { type: "agent_call"; cart_id: string; step_id?: string; conversation_message_id?: string; caller?: OrderCaller; identity?: OrderIdentity } | { type: "agent_chat"; cart_id: string; step_id?: string; conversation_message_id?: string; identity?: OrderIdentity }>>,
+  Assert<Equal<Exclude<OrderSource, { type: "renewal" }>, { type: "client"; cart_id: string; session_id?: string; acting?: Acting; identity: OrderIdentity } | { type: "reorder"; cart_id: string; session_id?: string; order_id: string; acting?: Acting } | { type: "space"; cart_id: string; identity: OrderIdentity } | { type: "agent_call"; cart_id: string; step_id: string; conversation_message_id?: string; caller?: OrderCaller; identity: OrderIdentity } | { type: "agent_chat"; cart_id: string; step_id: string; conversation_message_id?: string; identity: OrderIdentity }>>,
   Assert<Equal<OrderIdentity, { type: "created_unconfirmed" } | { type: "created_confirmed" } | { type: "existing_unconfirmed" } | { type: "existing_confirmed" } | { type: "disputed_unconfirmed" } | { type: "unconfirmed" } | { type: "confirmed" }>>,
   Assert<Equal<OrderCaller, { type: "number"; number: string } | { type: "withheld" }>>,
   Assert<RequiredField<Order, "identity_id">>,
@@ -138,7 +138,9 @@ export type OrderContracts = [
   Assert<Missing<WebhookLineType<"product">, "product_id">>,
   Assert<Missing<WebhookLineType<"rental">, "product_id">>,
   Assert<Missing<WebhookLineType<"subscription">, "access">>,
-  Assert<Missing<WebhookOrder, "status" | "totals" | "access">>,
+  Assert<Missing<WebhookOrder, "status" | "totals" | "access" | "delivery_step" | "invoices" | "receipts" | "credits">>,
+  Assert<Equal<WebhookOrder["space_type"], Public.OrderSpaceType>>,
+  Assert<Missing<WebhookLineType<"booking">, "own_change">>,
   Assert<Equal<Order["access"], PermissionAction | undefined>>,
   Assert<Equal<OrderDetail["access"], PermissionAction | undefined>>,
   Assert<Equal<OrderBookingItemFullRow["access"], PermissionAction>>,
@@ -254,23 +256,23 @@ export type OrderContracts = [
     Equal<
       BookingResponse,
       | { type: "unanswered" }
-      | { type: "coming"; responder?: { type: "link" } | { type: "identity" } | { type: "agent"; step_id?: string; conversation_message_id?: string } | { type: "space" }; at: EpochMilliseconds }
-      | { type: "change_requested"; responder?: { type: "link" } | { type: "identity" } | { type: "agent"; step_id?: string; conversation_message_id?: string } | { type: "space" }; at: EpochMilliseconds }
+      | { type: "coming"; responder?: { type: "link" } | { type: "identity" } | { type: "agent"; step_id: string; conversation_message_id: string } | { type: "space" }; at: EpochMilliseconds }
+      | { type: "change_requested"; responder?: { type: "link" } | { type: "identity" } | { type: "agent"; step_id: string; conversation_message_id: string } | { type: "space" }; at: EpochMilliseconds }
     >
   >,
   Assert<
     Equal<
       OrderBookingAttendance,
       | { type: "upcoming"; response: BookingResponse }
-      | { type: "waiting"; arrived?: { at: EpochMilliseconds } }
-      | { type: "in_progress"; arrived?: { at: EpochMilliseconds }; started?: { at: EpochMilliseconds } }
+      | { type: "waiting"; arrived: { at: EpochMilliseconds } }
+      | { type: "in_progress"; arrived: { at: EpochMilliseconds }; started: { at: EpochMilliseconds } }
       | {
           type: "attended";
-          arrived?: { type: "none" } | { type: "marked"; at: EpochMilliseconds };
-          started?: { type: "none" } | { type: "marked"; at: EpochMilliseconds };
-          finished?: { at: EpochMilliseconds };
+          arrived: { type: "none" } | { type: "marked"; at: EpochMilliseconds };
+          started: { type: "none" } | { type: "marked"; at: EpochMilliseconds };
+          finished: { at: EpochMilliseconds };
         }
-      | { type: "no_show"; marked?: { at: EpochMilliseconds } }
+      | { type: "no_show"; marked: { at: EpochMilliseconds } }
     >
   >,
   Assert<Equal<OrderBookingChange, { type: OrderBookingChangeType; at: EpochMilliseconds }>>,

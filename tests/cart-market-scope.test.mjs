@@ -118,6 +118,18 @@ test("a reorder builds its cart in the passed market", async (context) => {
   assert.deepEqual(calls.at(-1).body, { id: ids.otherCart, order_id: ids.order, buyer: user, market_id: germany });
 });
 
+test("a reorder with an API token names its channel, market and language in the query, and the Server's refusal comes back", async (context) => {
+  const calls = recordFetch(context, () => errorResponse(403, "GENERAL.FORBIDDEN", "Forbidden"));
+  const client = createArky({ apiUrl, apiToken: `arky_api_${"a".repeat(42)}A` });
+  await assert.rejects(
+    client.commerce.cart.reorder({ space_id: ids.space, sales_channel_id: ids.channel, id: ids.otherCart, order_id: ids.order, buyer: user, market_id: germany, language: "de" }),
+    (error) => error.statusCode === 403 && error.code === "GENERAL.FORBIDDEN",
+  );
+  assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.body]), [
+    ["POST", `${clientBase}/carts/reorder`, { sales_channel_id: ids.channel, market_id: germany, language: "de" }, { id: ids.otherCart, order_id: ids.order, buyer: user, market_id: germany }],
+  ]);
+});
+
 test("the current cart of one market is another market's empty slot, and a merged cart in another market is dropped", async (context) => {
   const storage = visitorStorage();
   const records = new Map();

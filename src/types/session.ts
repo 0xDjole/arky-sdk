@@ -216,7 +216,7 @@ export type VerificationOutcome =
 
 export interface VerificationActivity {
   request_id: string;
-  outgoing_message_id: string;
+  outgoing_message_id: string | null;
   destination: string;
   issued_at: EpochMilliseconds;
   outcome: VerificationOutcome;

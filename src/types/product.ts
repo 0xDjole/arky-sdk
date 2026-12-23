@@ -965,8 +965,8 @@ export interface ProductVariantFindParams {
   index: string;
   product_id?: string;
   sku?: string;
-  status?: string;
-  sort_field?: string;
+  status?: ProductVariantStatus["type"];
+  sort_field?: "created_at" | "updated_at";
   sort_direction?: SortDirection;
   limit?: number;
   cursor?: string | null;
@@ -988,7 +988,7 @@ export interface BookingOfferingFindParams {
   booking_service_id?: string;
   booking_resource_id?: string;
   status?: BookingOfferingStatus["type"];
-  sort_field?: string;
+  sort_field?: "created_at" | "updated_at";
   sort_direction?: SortDirection;
   limit?: number;
   cursor?: string | null;

@@ -11,6 +11,9 @@ import {
   type UpdateCollectionRecordParams,
   recordField,
   recordLink,
+  type ClientCollectionRecordFindParams,
+  type CollectionRecordSearchParams,
+  initialize,
 } from "arky-sdk";
 
 type Assert<T extends true> = T;
@@ -73,10 +76,20 @@ const linked: Promise<LinkedCollectionRecords[]> = arky.content.collectionRecord
 void [page, byKey, onePerson, drafts, created, updated, linked];
 
 type Arky = ReturnType<typeof createArky>;
+type StoreContent = ReturnType<typeof initialize>["content"];
 
 export type RecordDiscoveryContracts = [
   Assert<Equal<GetCollectionRecordByKeyParams, { space_id: string; collection_id: string; key: string }>>,
-  Assert<Equal<keyof FindCollectionRecordPageParams, "space_id" | "id" | "identity_id" | "status" | "limit" | "cursor">>,
+  Assert<Equal<keyof FindCollectionRecordPageParams, "space_id" | "id" | "identity_id" | "identity_key" | "status" | "limit" | "cursor">>,
+  Assert<Equal<{ space_id: string; id: string; identity_id: string; identity_key: string } extends FindCollectionRecordPageParams ? true : false, true>>,
+  Assert<Equal<{ space_id: string; id: string; identity_key: string } extends FindCollectionRecordPageParams ? true : false, false>>,
+  Assert<Equal<keyof Parameters<StoreContent["collection"]["findRecords"]>[0], "id" | "identity_id" | "identity_key" | "status" | "limit" | "cursor">>,
+  Assert<Equal<Parameters<StoreContent["collection"]["findRecords"]>[0]["status"], CollectionRecordStatus["type"] | undefined>>,
+  Assert<Equal<Parameters<StoreContent["collectionRecord"]["create"]>[0]["status"], { type: "active" } | { type: "draft" } | undefined>>,
+  Assert<Equal<Parameters<StoreContent["collectionRecord"]["update"]>[0]["status"], { type: "active" } | undefined>>,
+  Assert<Equal<CollectionRecordSearchParams["status"], CollectionRecordStatus["type"] | undefined>>,
+  Assert<Equal<CollectionRecordSearchParams["sort_field"], "key" | "status" | "created_at" | "updated_at" | undefined>>,
+  Assert<Missing<Exclude<ClientCollectionRecordFindParams, { values: unknown }>, "status">>,
   Assert<Equal<FindCollectionRecordPageParams["status"], CollectionRecordStatus["type"] | undefined>>,
   Assert<Equal<{ space_id: string; id: string; identity_id: string; status: "draft" } extends FindCollectionRecordPageParams ? true : false, false>>,
   Assert<Equal<keyof Arky["content"]["collectionRecord"], "find" | "findLinked" | "get" | "getByKey" | "create" | "import" | "update" | "delete" | "print" | "fileLink">>,

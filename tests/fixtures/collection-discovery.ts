@@ -11,6 +11,8 @@ import {
   type CollectionRecordStatus,
   type UpdateCollectionParams,
   type UpdateCollectionRecordParams,
+  type ClientCollection,
+  type initialize,
 } from "arky-sdk";
 
 type Assert<T extends true> = T;
@@ -41,6 +43,8 @@ const create: CreateCollectionParams = { space_id, id: "2c4e6a8b-0d1f-4a3c-9e5b-
 const update: UpdateCollectionParams = { space_id, id: "collection", expected_updated_at: epochMilliseconds(1), status: { type: "archived" } };
 void [page, status, create, update];
 
+type StoreCollections = ReturnType<typeof initialize>["content"]["collection"];
+
 export type CollectionDiscoveryContracts = [
   Assert<Missing<typeof api, "query">>,
   Assert<Equal<UpdateCollectionParams["status"], { type: "active" } | { type: "draft" } | { type: "archived" } | undefined>>,
@@ -58,4 +62,8 @@ export type CollectionDiscoveryContracts = [
   Assert<Equal<Extract<CollectionCleanup, { type: "stopped_at_record" }>, { type: "stopped_at_record"; record_id: string; blocked_by: CollectionCleanupReference[] }>>,
   Assert<Equal<Extract<CollectionCleanup, { type: "stopped_at_collection" }>, { type: "stopped_at_collection"; blocked_by: CollectionCleanupReference[] }>>,
   Assert<Equal<CollectionCleanupReference, { table: string; id: string; path: string }>>,
+  Assert<Equal<Awaited<ReturnType<typeof api.get>>, Collection>>,
+  Assert<Equal<Awaited<ReturnType<StoreCollections["get"]>>, ClientCollection>>,
+  Assert<Equal<Awaited<ReturnType<StoreCollections["getByKey"]>>, ClientCollection>>,
+  Assert<Equal<keyof ClientCollection, "id" | "space_id" | "key" | "schema" | "challenge" | "administered" | "created_at" | "updated_at">>,
 ];

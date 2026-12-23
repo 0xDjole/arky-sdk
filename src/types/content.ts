@@ -28,6 +28,8 @@ export interface Collection {
   updated_at: EpochMilliseconds;
 }
 
+export type ClientCollection = Omit<Collection, "status" | "audit" | "access">;
+
 export type ChallengeWidget = { type: "turnstile"; site_key: string };
 
 export interface CollectionCleanupReference {
@@ -74,7 +76,7 @@ export interface CollectionRecord {
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
   validation_errors?: { field: string; error: string }[];
-  access?: CollectionAction;
+  access: CollectionAction;
 }
 
 export interface PrivateFileLink {
@@ -197,8 +199,8 @@ export interface GetCollectionByKeyParams {
 }
 
 export type FindCollectionRecordPageParams =
-  | { space_id: string; id: string; identity_id: string; status?: undefined; limit?: number; cursor?: string | null }
-  | { space_id: string; id: string; identity_id?: undefined; status?: CollectionRecordStatus["type"]; limit?: number; cursor?: string | null };
+  | { space_id: string; id: string; identity_id: string; identity_key?: string; status?: undefined; limit?: number; cursor?: string | null }
+  | { space_id: string; id: string; identity_id?: undefined; identity_key?: undefined; status?: CollectionRecordStatus["type"]; limit?: number; cursor?: string | null };
 
 export interface GetCollectionCleanupParams {
   space_id: string;
@@ -231,8 +233,8 @@ export interface DeleteCollectionParams {
 }
 
 export type FindCollectionRecordsParams =
-  | { space_id: string; collection_id: string; identity_id: string; status?: undefined; limit?: number; cursor?: string | null }
-  | { space_id: string; collection_id: string; identity_id?: undefined; status?: CollectionRecordStatus["type"]; limit?: number; cursor?: string | null };
+  | { space_id: string; collection_id: string; identity_id: string; identity_key?: string; status?: undefined; limit?: number; cursor?: string | null }
+  | { space_id: string; collection_id: string; identity_id?: undefined; identity_key?: undefined; status?: CollectionRecordStatus["type"]; limit?: number; cursor?: string | null };
 
 export interface FindLinkedCollectionRecordsParams {
   space_id: string;
@@ -267,6 +269,10 @@ export interface CreateCollectionRecordParams {
   language?: string;
   challenge_token?: string;
 }
+
+export type ClientCreateCollectionRecordParams = Omit<CreateCollectionRecordParams, "status"> & {
+  status?: Extract<CollectionRecordCreateStatus, { type: "active" | "draft" }>;
+};
 
 export interface ImportCollectionRecordRow {
   id: string;
@@ -309,6 +315,10 @@ export interface UpdateCollectionRecordParams {
   clear_field_ids?: string[];
   status?: CollectionRecordEditableStatus;
 }
+
+export type ClientUpdateCollectionRecordParams = Omit<UpdateCollectionRecordParams, "status"> & {
+  status?: Extract<CollectionRecordEditableStatus, { type: "active" }>;
+};
 
 export interface DeleteCollectionRecordParams {
   space_id: string;

@@ -394,6 +394,6 @@ export interface NetworkSpaceFindParams {
   status?: SpaceSearchStatus;
   limit?: number;
   cursor?: string | null;
-  sort_field?: string;
+  sort_field?: "key";
   sort_direction?: SortDirection;
 }

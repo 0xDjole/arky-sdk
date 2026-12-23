@@ -214,6 +214,7 @@ export interface FindInventoryLevelsParams {
   space_id: string;
   inventory_item_ids?: string[];
   location_id?: string;
+  query?: string;
   sort_field?: "created_at" | "updated_at";
   sort_direction?: SortDirection;
   limit?: number;
@@ -222,7 +223,6 @@ export interface FindInventoryLevelsParams {
 
 export interface InventoryLevelFindParams extends FindInventoryLevelsParams {
   index: string;
-  query?: string;
 }
 
 export interface ChangeSetAsideParams {

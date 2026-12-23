@@ -29,6 +29,8 @@ import type {
   ProductFindParams,
   ProductFulfillment,
   createArky,
+  ProductVariantFindParams,
+  ProductVariantStatus,
 } from "arky-sdk";
 import type { GetClientProductVariantParams as PublicGet } from "arky-sdk/types";
 
@@ -100,4 +102,6 @@ export type ClientVariantContracts = [
   Assert<Equal<FindProductVariantsParams["ids"], string[] | undefined>>,
   Assert<Equal<{ space_id: string; ids: string[]; product_id: string } extends FindProductVariantsParams ? true : false, false>>,
   Assert<Equal<{ space_id: string; ids: string[]; limit: number } extends FindProductVariantsParams ? true : false, false>>,
+  Assert<Equal<ProductVariantFindParams["status"], ProductVariantStatus["type"] | undefined>>,
+  Assert<Equal<ProductVariantFindParams["sort_field"], "created_at" | "updated_at" | undefined>>,
 ];

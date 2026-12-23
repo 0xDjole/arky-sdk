@@ -29,6 +29,7 @@ import type {
   SubscriptionDeliveryOptions,
   SubscriptionDetail,
   SubscriptionFindParams,
+  SubscriptionListItem,
   SubscriptionMinimumTransfer,
   SubscriptionSwitchReview,
   SubscriptionTermsChange,
@@ -47,10 +48,10 @@ export const createSubscriptionApi = (apiConfig: ApiConfig) => {
   const pathFor = (spaceId: string, id: string) => spaceRecordPath(spaceId, collection, id);
 
   return {
-    find(params: SubscriptionFindParams, options?: RequestOptions): Promise<PaginatedResponse<Subscription>> {
+    find(params: SubscriptionFindParams, options?: RequestOptions): Promise<PaginatedResponse<SubscriptionListItem>> {
       checkFlatQuery(params);
       const { space_id, ...body } = params;
-      return apiConfig.httpClient.post<PaginatedResponse<Subscription>>(
+      return apiConfig.httpClient.post<PaginatedResponse<SubscriptionListItem>>(
         spacePath(space_id, `${collection}/query`),
         body,
         options,
@@ -75,40 +76,40 @@ export const createSubscriptionApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.post<SubscriptionCancellationReview>(`${pathFor(space_id, id)}/cancel/review`, body, options);
     },
 
-    cancel(params: CancelSubscriptionParams, options?: RequestOptions): Promise<Subscription> {
+    cancel(params: CancelSubscriptionParams, options?: RequestOptions): Promise<SubscriptionDetail> {
       const { space_id, id, ...body } = params;
-      return apiConfig.httpClient.post<Subscription>(`${pathFor(space_id, id)}/cancel`, body, options);
+      return apiConfig.httpClient.post<SubscriptionDetail>(`${pathFor(space_id, id)}/cancel`, body, options);
     },
 
-    scheduleEnd(params: ScheduleSubscriptionEndParams, options?: RequestOptions): Promise<Subscription> {
+    scheduleEnd(params: ScheduleSubscriptionEndParams, options?: RequestOptions): Promise<SubscriptionDetail> {
       const { space_id, id, ...body } = params;
-      return apiConfig.httpClient.post<Subscription>(`${pathFor(space_id, id)}/schedule-end`, body, options);
+      return apiConfig.httpClient.post<SubscriptionDetail>(`${pathFor(space_id, id)}/schedule-end`, body, options);
     },
 
-    pause(params: PauseSubscriptionParams, options?: RequestOptions): Promise<Subscription> {
+    pause(params: PauseSubscriptionParams, options?: RequestOptions): Promise<SubscriptionDetail> {
       const { space_id, id, ...body } = params;
-      return apiConfig.httpClient.post<Subscription>(`${pathFor(space_id, id)}/pause`, body, options);
+      return apiConfig.httpClient.post<SubscriptionDetail>(`${pathFor(space_id, id)}/pause`, body, options);
     },
 
-    resume(params: SubscriptionActionParams, options?: RequestOptions): Promise<Subscription> {
-      return apiConfig.httpClient.post<Subscription>(
+    resume(params: SubscriptionActionParams, options?: RequestOptions): Promise<SubscriptionDetail> {
+      return apiConfig.httpClient.post<SubscriptionDetail>(
         `${pathFor(params.space_id, params.id)}/resume`,
         { expected_updated_at: params.expected_updated_at },
         options,
       );
     },
 
-    skipNext(params: SkipNextSubscriptionRenewalParams, options?: RequestOptions): Promise<Subscription> {
+    skipNext(params: SkipNextSubscriptionRenewalParams, options?: RequestOptions): Promise<SubscriptionDetail> {
       const { space_id, id, ...body } = params;
-      return apiConfig.httpClient.post<Subscription>(`${pathFor(space_id, id)}/skip-next`, body, options);
+      return apiConfig.httpClient.post<SubscriptionDetail>(`${pathFor(space_id, id)}/skip-next`, body, options);
     },
 
     selectPaymentMethod(
       params: SelectSubscriptionPaymentMethodParams,
       options?: RequestOptions,
-    ): Promise<Subscription> {
+    ): Promise<SubscriptionDetail> {
       const { space_id, id, ...body } = params;
-      return apiConfig.httpClient.post<Subscription>(`${pathFor(space_id, id)}/payment-method`, body, options);
+      return apiConfig.httpClient.post<SubscriptionDetail>(`${pathFor(space_id, id)}/payment-method`, body, options);
     },
 
     reviewSwitch(params: ReviewSwitchSubscriptionParams, options?: RequestOptions): Promise<SubscriptionSwitchReview> {
@@ -116,9 +117,9 @@ export const createSubscriptionApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.post<SubscriptionSwitchReview>(`${pathFor(space_id, id)}/switch/review`, body, options);
     },
 
-    switch(params: SwitchSubscriptionParams, options?: RequestOptions): Promise<Subscription> {
+    switch(params: SwitchSubscriptionParams, options?: RequestOptions): Promise<SubscriptionDetail> {
       const { space_id, id, ...body } = params;
-      return apiConfig.httpClient.post<Subscription>(`${pathFor(space_id, id)}/switch`, body, options);
+      return apiConfig.httpClient.post<SubscriptionDetail>(`${pathFor(space_id, id)}/switch`, body, options);
     },
 
     reviewTerms(params: ChangeSubscriptionTermsParams, options?: RequestOptions): Promise<SubscriptionTermsChange> {
@@ -136,9 +137,9 @@ export const createSubscriptionApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.post<SubscriptionTermsChange>(`${pathFor(space_id, id)}/withdraw-terms`, body, options);
     },
 
-    revoke(params: RevokeSubscriptionParams, options?: RequestOptions): Promise<Subscription> {
+    revoke(params: RevokeSubscriptionParams, options?: RequestOptions): Promise<SubscriptionDetail> {
       const { space_id, id, ...body } = params;
-      return apiConfig.httpClient.post<Subscription>(`${pathFor(space_id, id)}/revoke`, body, options);
+      return apiConfig.httpClient.post<SubscriptionDetail>(`${pathFor(space_id, id)}/revoke`, body, options);
     },
 
     findHistory(
