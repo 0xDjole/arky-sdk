@@ -144,6 +144,16 @@ test("members are invited under a caller-picked id by email and updated by membe
   assert.equal(calls.length, 2);
 });
 
+test("one team member is read by id, with the person behind the seat", async (context) => {
+  const member = { user: { id: identityId, email: "packer@example.test", number: null, addresses: [] }, identity_access: { id: accessId, space_id: spaceId, access_ids: [accessId], status: { type: "active", identity_id: identityId }, created_at: 1, updated_at: 2 } };
+  const calls = recordFetch(context, () => member);
+  const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  assert.deepEqual(await admin.space.identityAccess.get({ space_id: spaceId, id: accessId }), member);
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [["GET", `/v1/spaces/${spaceId}/identity-access/${accessId}`, {}, null]]);
+  await assert.rejects(async () => admin.space.identityAccess.get({ space_id: spaceId, id: "slug" }), { name: "TypeError", message: "The identity access id must be a canonical UUID v4 picked by the app" });
+  assert.equal(calls.length, 1);
+});
+
 test("a member's branches come from its access_definitions' rules, so no call sets a member's locations", () => {
   const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   assert.equal("updateLocations" in admin.space.identityAccess, false);

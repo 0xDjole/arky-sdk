@@ -464,6 +464,11 @@ export interface AcceptSpaceInviteParams {
 
 export type IdentityAccessSearchStatus = "active" | "disabled" | "invited";
 
+export interface GetSpaceIdentityAccessParams {
+  space_id: string;
+  id: string;
+}
+
 export interface GetOwnSpaceIdentityAccessParams {
   space_id: string;
 }

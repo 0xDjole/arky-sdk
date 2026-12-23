@@ -38,8 +38,10 @@ import type {
   FindSpaceIdentityDirectoryParams,
   FindSpaceIdentitySessionsParams,
   GetOwnSpaceIdentityAccessParams,
+  GetSpaceIdentityAccessParams,
   IdentityProfile,
   InviteSpaceIdentityAccessParams,
+  ListedSpaceIdentityAccess,
   ResendSpaceIdentityAccessInviteParams,
   RevokeSpaceIdentitySessionParams,
   SpaceIdentityAccess,
@@ -256,6 +258,13 @@ export const createSpaceApi = (apiConfig: ApiConfig) => ({
         ...options,
         params: query,
       });
+    },
+
+    get(params: GetSpaceIdentityAccessParams, options?: RequestOptions): Promise<ListedSpaceIdentityAccess> {
+      return apiConfig.httpClient.get<ListedSpaceIdentityAccess>(
+        spacePath(params.space_id, `identity-access/${segment(requireId(params.id, "identity access"))}`),
+        options,
+      );
     },
 
     getOwn(params: GetOwnSpaceIdentityAccessParams, options?: RequestOptions): Promise<SpaceIdentityAccessWithSpace | null> {

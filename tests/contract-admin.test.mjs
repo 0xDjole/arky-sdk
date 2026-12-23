@@ -97,7 +97,7 @@ const arkySurface = {
   "space.domains": ["activate", "add", "remove", "setSubdomains", "verify"],
   "space.fiscalDevice": ["archive", "create", "find", "get", "release", "rename"],
   "space.fiscalDevice.token": ["create", "find", "revoke"],
-  "space.identityAccess": ["acceptInvite", "changeStatus", "delete", "findDirectory", "findSessions", "getOwn", "invite", "resendInvite", "revokeSession", "updateAccess"],
+  "space.identityAccess": ["acceptInvite", "changeStatus", "delete", "findDirectory", "findSessions", "get", "getOwn", "invite", "resendInvite", "revokeSession", "updateAccess"],
   "space.invoiceNumbers": ["confirm", "find"],
   "space.location": ["create", "delete", "find", "get", "getByKey", "setFiscal", "update"],
   "space.market": ["create", "delete", "find", "get", "getByKey", "update"],
