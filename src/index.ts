@@ -989,7 +989,7 @@ function createArkyCore(
   }
 
   async function requestCode(
-    params: (RequestSignInCodeParams | RequestClientSignInCodeParams) & { session_id?: string },
+    params: (RequestSignInCodeParams | (RequestClientSignInCodeParams & { invitation?: undefined })) & { session_id?: string },
     options?: RequestOptions,
   ): Promise<SignInCodeSent> {
     refuseApiToken("Signing in");

@@ -780,7 +780,7 @@ test("LiveSocketMultiplexer emits resync on fast reconnects via online event, 40
   }
 });
 
-test("useLive reads a list again when its subscription is confirmed or an event lands during the first read", async (context) => {
+async function openLiveList(context) {
   const { doc, makeNode } = createFakeDocument("visible");
   const prevISAct = globalThis.IS_REACT_ACT_ENVIRONMENT;
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
@@ -788,61 +788,109 @@ test("useLive reads a list again when its subscription is confirmed or an event 
   const restoreDocument = patchGlobal("document", doc);
   const restoreWindow = patchGlobal("window", globalThis);
   const restoreWebSocket = patchGlobal("WebSocket", FakeWebSocket);
-  const waiting = [];
-  let stored = "before";
+  const page = { sockets, waiting: [], stored: "before", list: undefined };
   recordFetch(context, (call) => {
     if (!call.path.endsWith("/catalog-items/query")) return { items: [], cursor: null };
-    const answer = { items: [{ id: ids.product, key: stored }], cursor: null };
-    return new Promise((resolve) => waiting.push(() => resolve(answer)));
+    const answer = { items: [{ id: ids.product, key: page.stored }], cursor: null };
+    return new Promise((resolve) => page.waiting.push(() => resolve(answer)));
   });
   const until = async (ready) => {
     const deadline = Date.now() + 5000;
     while (!ready() && Date.now() < deadline) await delay(5);
     assert.ok(ready());
   };
-
-  try {
-    const client = createArky({ apiUrl, ...fixedIdFactories, sessionStorage: signedInStorage() });
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const { ArkyProvider, useArky } = createArkyReact();
-    const topic = { type: "index", index: "storefront" };
-    let list;
-    function Probe() {
-      const hooks = useArky();
-      const scope = { space_id: ids.space, index: "storefront" };
-      list = hooks.commerce.catalog.find.useQuery(scope);
-      useLive(ids.space, [topic], [hooks.commerce.catalog.find.key(scope)]);
-      return null;
-    }
-    const root = createRoot(makeNode("div"));
-    root.render(createElement(ArkyProvider, { client, queryClient }, createElement(Probe)));
-    await until(() => waiting.length === 1 && sockets.length === 1);
-    sockets[0].emitOpen();
-    sockets[0].emitMessage({ type: "ready" });
-    stored = "changed while the page opened";
-    sockets[0].emitMessage({ type: "subscribed", topics: [topic] });
-    await delay(60);
-    assert.equal(waiting.length, 1);
-    waiting[0]();
-    await until(() => waiting.length === 2);
-    assert.equal(list.data.items[0].key, "before");
-    waiting[1]();
-    await until(() => list.data.items[0].key === "changed while the page opened");
-
-    stored = "changed later";
-    sockets[0].emitMessage({ type: "event", topic, updated_at: 9 });
-    await until(() => waiting.length === 3);
-    waiting[2]();
-    await until(() => list.data.items[0].key === "changed later");
-    await delay(60);
-    assert.equal(waiting.length, 3);
-
+  const client = createArky({ apiUrl, ...fixedIdFactories, sessionStorage: signedInStorage() });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { ArkyProvider, useArky } = createArkyReact();
+  const topic = { type: "index", index: "storefront" };
+  let queryKey;
+  function Probe() {
+    const hooks = useArky();
+    const scope = { space_id: ids.space, index: "storefront" };
+    queryKey = hooks.commerce.catalog.find.key(scope);
+    page.list = hooks.commerce.catalog.find.useQuery(scope);
+    useLive(ids.space, [topic], [queryKey]);
+    return null;
+  }
+  const root = createRoot(makeNode("div"));
+  root.render(createElement(ArkyProvider, { client, queryClient }, createElement(Probe)));
+  context.after(async () => {
     root.unmount();
     await delay(600);
-  } finally {
     restoreWebSocket();
     restoreWindow();
     restoreDocument();
     globalThis.IS_REACT_ACT_ENVIRONMENT = prevISAct;
+  });
+  await until(() => page.waiting.length === 1 && sockets.length === 1);
+  sockets[0].emitOpen();
+  sockets[0].emitMessage({ type: "ready" });
+  return {
+    page,
+    until,
+    confirmed: () => sockets[0].emitMessage({ type: "subscribed", topics: [topic] }),
+    changed: (updated_at) => sockets[0].emitMessage({ type: "event", topic, updated_at }),
+    unmount: () => root.unmount(),
+    isOld: () => queryClient.getQueryState(queryKey).isInvalidated,
+  };
+}
+
+test("useLive reads a list again when its subscription is confirmed or an event lands during the first read", async (context) => {
+  const { page, until, confirmed, changed } = await openLiveList(context);
+  const { waiting } = page;
+  page.stored = "changed while the page opened";
+  confirmed();
+  await delay(60);
+  assert.equal(waiting.length, 1);
+  waiting[0]();
+  await until(() => waiting.length === 2);
+  assert.equal(page.list.data.items[0].key, "before");
+  waiting[1]();
+  await until(() => page.list.data.items[0].key === "changed while the page opened");
+
+  page.stored = "changed later";
+  changed(9);
+  await until(() => waiting.length === 3);
+  waiting[2]();
+  await until(() => page.list.data.items[0].key === "changed later");
+  await delay(60);
+  assert.equal(waiting.length, 3);
+});
+
+test("useLive reads changes that land shortly after one another once, and a change after a quiet while at once", async (context) => {
+  const { page, until, confirmed, changed, unmount, isOld } = await openLiveList(context);
+  const { waiting } = page;
+  waiting[0]();
+  await until(() => page.list.data?.items[0].key === "before");
+  confirmed();
+  await until(() => waiting.length === 2);
+  waiting[1]();
+  for (const version of [10, 11, 12, 13]) {
+    page.stored = `version ${version}`;
+    changed(version);
+    await delay(80);
   }
+  assert.equal(waiting.length, 2);
+  await until(() => waiting.length === 3);
+  waiting[2]();
+  await until(() => page.list.data.items[0].key === "version 13");
+  await delay(1200);
+  assert.equal(waiting.length, 3);
+
+  page.stored = "after a while";
+  const asked = Date.now();
+  changed(20);
+  await until(() => waiting.length === 4);
+  assert.ok(Date.now() - asked < 500);
+  waiting[3]();
+  await until(() => page.list.data.items[0].key === "after a while");
+
+  changed(21);
+  await delay(80);
+  assert.equal(waiting.length, 4);
+  assert.equal(isOld(), false);
+  unmount();
+  await until(isOld);
+  await delay(1200);
+  assert.equal(waiting.length, 4);
 });

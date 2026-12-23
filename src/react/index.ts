@@ -506,6 +506,8 @@ function resolveLiveSubscriber(client: object): { subscribe: LiveSubscribeFn; bo
 
 const LiveClientContext = createContext<object | null>(null);
 
+const READ_AGAIN_GAP_MS = 1000;
+
 function readAgain(queryClient: QueryClient, queryKey: QueryKey): void {
   const firstRead = queryClient
     .getQueryCache()
@@ -537,14 +539,29 @@ function useLiveEffect(
     const resolved = resolveLiveSubscriber(client);
     if (!resolved) return;
     if (resolved.boundSpaceId && resolved.boundSpaceId !== spaceId) return;
-    return resolved.subscribe({
+    const currentKeys = queryKeysRef.current;
+    let nextRead: ReturnType<typeof setTimeout> | null = null;
+    let quietUntil = 0;
+    const readKeys = () => {
+      nextRead = null;
+      quietUntil = Date.now() + READ_AGAIN_GAP_MS;
+      for (const queryKey of currentKeys) readAgain(queryClient, queryKey);
+    };
+    const unsubscribe = resolved.subscribe({
       space_id: spaceId,
       topics: currentTopics,
       onEvent: (event) => {
-        if (event.type === "refused") return;
-        for (const queryKey of queryKeysRef.current) readAgain(queryClient, queryKey);
+        if (event.type === "refused" || nextRead !== null) return;
+        const wait = Math.max(0, quietUntil - Date.now());
+        nextRead = setTimeout(readKeys, Math.min(wait, READ_AGAIN_GAP_MS));
       },
     });
+    return () => {
+      unsubscribe();
+      if (nextRead === null) return;
+      clearTimeout(nextRead);
+      readKeys();
+    };
   }, [client, queryClient, spaceId, enabled, topicsHash, queryKeysHash]);
 }
 
