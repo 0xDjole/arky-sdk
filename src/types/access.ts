@@ -135,11 +135,8 @@ export type AccessGrantType =
       target: SubscriptionTarget;
       access_id: string;
       by_identity_id: string;
-      accepted_at: EpochMilliseconds;
       effective_at: EpochMilliseconds;
       valid_until: When;
-      timezone: string;
-      status: DirectGrantStatus;
     }
   | {
       type: "assigned_plan";
@@ -287,7 +284,6 @@ export interface IdentityDirectAccessGrant {
   by_identity_id: string;
   effective_at: EpochMilliseconds;
   valid_until: When;
-  timezone: string;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -302,7 +298,6 @@ export interface CompanyDirectAccessGrant {
   by_identity_id: string;
   effective_at: EpochMilliseconds;
   valid_until: When;
-  timezone: string;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -328,7 +323,6 @@ export interface GetAccessGrantParams {
 }
 
 export interface DirectIssuance {
-  timezone?: string;
   target_space_id?: string;
 }
 

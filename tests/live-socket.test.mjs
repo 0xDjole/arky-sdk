@@ -804,15 +804,21 @@ async function openLiveList(context) {
   const { ArkyProvider, useArky } = createArkyReact();
   const topic = { type: "index", index: "storefront" };
   let queryKey;
-  function Probe() {
+  function Probe({ live = true, furtherKeys = [] }) {
     const hooks = useArky();
     const scope = { space_id: ids.space, index: "storefront" };
     queryKey = hooks.commerce.catalog.find.key(scope);
     page.list = hooks.commerce.catalog.find.useQuery(scope);
-    useLive(ids.space, [topic], [queryKey]);
+    page.shown = { live, furtherKeys };
+    useLive(ids.space, [topic], [queryKey, ...furtherKeys], live);
     return null;
   }
   const root = createRoot(makeNode("div"));
+  const show = async (shown) => {
+    root.render(createElement(ArkyProvider, { client, queryClient }, createElement(Probe, shown)));
+    await until(() => page.shown?.live === shown.live && page.shown.furtherKeys === shown.furtherKeys);
+    await delay(20);
+  };
   root.render(createElement(ArkyProvider, { client, queryClient }, createElement(Probe)));
   context.after(async () => {
     root.unmount();
@@ -830,6 +836,7 @@ async function openLiveList(context) {
     until,
     confirmed: () => sockets[0].emitMessage({ type: "subscribed", topics: [topic] }),
     changed: (updated_at) => sockets[0].emitMessage({ type: "event", topic, updated_at }),
+    show,
     unmount: () => root.unmount(),
     isOld: () => queryClient.getQueryState(queryKey).isInvalidated,
   };
@@ -893,4 +900,59 @@ test("useLive reads changes that land shortly after one another once, and a chan
   await until(isOld);
   await delay(1200);
   assert.equal(waiting.length, 4);
+});
+
+test("useLive only marks a list as old once it is switched off, and reads it no more", async (context) => {
+  const { page, until, confirmed, changed, show, isOld } = await openLiveList(context);
+  const { waiting } = page;
+  waiting[0]();
+  await until(() => page.list.data?.items[0].key === "before");
+  confirmed();
+  await until(() => waiting.length === 2);
+  waiting[1]();
+  await until(() => page.list.fetchStatus === "idle");
+  changed(10);
+  await delay(80);
+  assert.equal(waiting.length, 2);
+  assert.equal(isOld(), false);
+  await show({ live: false, furtherKeys: [] });
+  assert.equal(isOld(), true);
+  await delay(1200);
+  assert.equal(waiting.length, 2);
+});
+
+test("useLive doesn't repeat a first read that ends after it was switched off", async (context) => {
+  const { page, until, confirmed, show, isOld } = await openLiveList(context);
+  const { waiting } = page;
+  page.stored = "changed while the page opened";
+  confirmed();
+  await delay(60);
+  assert.equal(waiting.length, 1);
+  await show({ live: false, furtherKeys: [] });
+  waiting[0]();
+  await until(() => page.list.data?.items[0].key === "before");
+  await until(isOld);
+  await delay(100);
+  assert.equal(waiting.length, 1);
+});
+
+test("useLive reads a change that waits when the page begins to read more", async (context) => {
+  const { page, until, confirmed, changed, show } = await openLiveList(context);
+  const { waiting } = page;
+  waiting[0]();
+  await until(() => page.list.data?.items[0].key === "before");
+  confirmed();
+  await until(() => waiting.length === 2);
+  waiting[1]();
+  await until(() => page.list.fetchStatus === "idle");
+  page.stored = "changed just before";
+  changed(10);
+  await delay(80);
+  assert.equal(waiting.length, 2);
+  await show({ live: true, furtherKeys: [["the page's second list"]] });
+  assert.equal(waiting.length, 3);
+  waiting[2]();
+  await until(() => page.list.data.items[0].key === "changed just before");
+  await delay(1200);
+  assert.equal(waiting.length, 3);
 });

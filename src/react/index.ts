@@ -14,7 +14,7 @@ import type {
   UseQueryResult,
 } from "@tanstack/react-query";
 import { createContext, createElement, useContext, useEffect, useMemo, useRef } from "react";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement, ReactNode, RefObject } from "react";
 import type { AdminRequestOptions, RequestOptions } from "../types/httpClient";
 import type { LiveEvent, LiveSubscribeInput, LiveSubscribeOptions } from "../types/live";
 import { ARKY_METHOD_TYPES, ARKY_METHODS_WITHOUT_PARAMS, ARKY_NON_INFINITE_FINDS } from "./methodTypes";
@@ -508,13 +508,14 @@ const LiveClientContext = createContext<object | null>(null);
 
 const READ_AGAIN_GAP_MS = 1000;
 
-function readAgain(queryClient: QueryClient, queryKey: QueryKey): void {
+function readAgain(queryClient: QueryClient, queryKey: QueryKey, liveKeys: RefObject<ReadonlySet<string>>): void {
+  const read = () => queryClient.invalidateQueries({ queryKey, refetchType: liveKeys.current.has(hashKey(queryKey)) ? "active" : "none" });
   const firstRead = queryClient
     .getQueryCache()
     .findAll({ queryKey, type: "active", fetchStatus: "fetching" })
     .some((query) => query.state.data === undefined);
-  const read = queryClient.invalidateQueries({ queryKey });
-  if (firstRead) void read.then(() => queryClient.invalidateQueries({ queryKey }));
+  const reading = read();
+  if (firstRead) void reading.then(read);
 }
 
 function useLiveEffect(
@@ -531,6 +532,7 @@ function useLiveEffect(
   queryKeysRef.current = queryKeys;
   const topicsHash = hashKey(topics);
   const queryKeysHash = hashKey(queryKeys);
+  const liveKeysRef = useRef<ReadonlySet<string>>(new Set());
 
   useEffect(() => {
     if (!enabled || !spaceId || !client) return;
@@ -540,12 +542,13 @@ function useLiveEffect(
     if (!resolved) return;
     if (resolved.boundSpaceId && resolved.boundSpaceId !== spaceId) return;
     const currentKeys = queryKeysRef.current;
+    liveKeysRef.current = new Set(currentKeys.map((queryKey) => hashKey(queryKey)));
     let nextRead: ReturnType<typeof setTimeout> | null = null;
     let quietUntil = 0;
     const readKeys = () => {
       nextRead = null;
       quietUntil = Date.now() + READ_AGAIN_GAP_MS;
-      for (const queryKey of currentKeys) readAgain(queryClient, queryKey);
+      for (const queryKey of currentKeys) readAgain(queryClient, queryKey, liveKeysRef);
     };
     const unsubscribe = resolved.subscribe({
       space_id: spaceId,
@@ -557,10 +560,11 @@ function useLiveEffect(
       },
     });
     return () => {
+      liveKeysRef.current = new Set();
       unsubscribe();
       if (nextRead === null) return;
       clearTimeout(nextRead);
-      readKeys();
+      queueMicrotask(readKeys);
     };
   }, [client, queryClient, spaceId, enabled, topicsHash, queryKeysHash]);
 }

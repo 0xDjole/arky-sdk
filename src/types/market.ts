@@ -92,9 +92,7 @@ export type LocationEditableStatus = LocationStatus;
 export type FiscalJurisdiction =
   | "croatia"
   | "fbih2009"
-  | "fbih2026"
   | "republika_srpska"
-  | "brcko"
   | "serbia";
 
 export type LocationFiscal =
@@ -104,9 +102,7 @@ export type LocationFiscal =
   | { type: "republika_srpska" }
   | { type: "republika_srpska_online"; fiscal_device_id: string }
   | { type: "serbia" }
-  | { type: "fbih2009" }
-  | { type: "fbih2026" }
-  | { type: "brcko" };
+  | { type: "fbih2009" };
 
 export interface Location {
   id: string;

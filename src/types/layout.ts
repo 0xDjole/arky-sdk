@@ -345,7 +345,6 @@ export interface LayoutElement {
   layout_id: string;
   key: string;
   type: LayoutElementType;
-  booking_resource_ids: string[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -415,7 +414,6 @@ export type LayoutElementChange =
       id: string;
       key: string;
       type: LayoutElementType;
-      booking_resource_ids: string[];
     }
   | {
       action: "update";
@@ -423,7 +421,6 @@ export type LayoutElementChange =
       expected_updated_at: EpochMilliseconds;
       key: string;
       type: LayoutElementType;
-      booking_resource_ids: string[];
     }
   | { action: "delete"; id: string; expected_updated_at: EpochMilliseconds };
 

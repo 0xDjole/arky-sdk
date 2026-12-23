@@ -33,6 +33,7 @@ import type {
   SubscriptionSelfSnapshot,
   SubscriptionSnapshot,
   SubscriptionStart,
+  SubscriptionStartInput,
   SubscriptionTarget,
   SwitchAdjustment,
 } from "./subscription";
@@ -144,7 +145,7 @@ export type CartLineTypeInput =
       quantity: number;
       minimum?: SubscriptionMinimum;
       choices: SubscriptionProductChoice[];
-      start: SubscriptionStart;
+      start: SubscriptionStartInput;
       deliveries?: CartSubscriptionDelivery[];
     };
 

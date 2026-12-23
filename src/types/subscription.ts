@@ -304,20 +304,20 @@ export type SubscriptionStatusName =
   | "paused"
   | "cancelled";
 
-export type CartSwitchPolicy =
-  | { type: "not_quoted" }
-  | { type: "quoted"; policy: AccessPlanSwitch };
-
 export type SubscriptionStart =
   | { type: "on_acceptance" }
   | { type: "scheduled"; starts_at: EpochMilliseconds }
-  | { type: "switch"; grant_id: string; policy: CartSwitchPolicy }
+  | { type: "switch"; grant_id: string; policy: AccessPlanSwitch }
   | { type: "amend"; grant_id: string; expected_updated_at: EpochMilliseconds; reason: string };
+
+export type SubscriptionStartInput =
+  | Exclude<SubscriptionStart, { type: "switch" }>
+  | { type: "switch"; grant_id: string; policy?: AccessPlanSwitch };
 
 export type ClientSubscriptionStart =
   | { type: "on_acceptance" }
   | { type: "scheduled"; starts_at: EpochMilliseconds }
-  | { type: "switch"; grant_id: string; policy: CartSwitchPolicy }
+  | { type: "switch"; grant_id: string; policy: AccessPlanSwitch }
   | { type: "amend"; grant_id: string; expected_updated_at: EpochMilliseconds };
 
 export type SubscriptionOccurrence =

@@ -220,7 +220,7 @@ test("Cerebras providers, step-embedded Agent config and WebRTC call routes send
                   save: {
                     instructions: "Save booking",
                     preload: false,
-                    type: { type: "save_record", collection_id: COLLECTION_ID, status: "draft", field_ids: [ids.line] },
+                    type: { type: "save_record", collection_id: COLLECTION_ID, status: "draft", fields: { type: "selected", field_ids: [ids.line] } },
                   },
                   escalate: {
                     instructions: "Escalate when asked",

@@ -64,7 +64,7 @@ export type JobType =
   | {
       type: "incoming_email";
       provider_id: string;
-      from: string | null;
+      from: string;
       recipients: string[];
       received_at: EpochMilliseconds;
       attempts: number;

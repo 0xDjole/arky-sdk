@@ -317,11 +317,11 @@ test("channel-owned inboxes with embedded agent steps and conversation lifecycle
           ],
         },
       },
-      notes: { instructions: "", preload: false, type: { type: "save_record", collection_id: promptId, status: "draft", field_ids: [ids.line] } },
+      notes: { instructions: "", preload: false, type: { type: "save_record", collection_id: promptId, status: "draft", fields: { type: "selected", field_ids: [ids.line] } } },
       person: { instructions: "", preload: false, type: { type: "hand_to_step", step_key: "team" } },
     },
     on_end_extract: [
-      { key: "summary", trigger: { type: "on_idle", after: 1_800_000 }, collection_id: promptId, status: "active", field_ids: [ids.line, ids.otherLine], instructions: "Sum the talk up." },
+      { key: "summary", trigger: { type: "on_idle", after: 1_800_000 }, collection_id: promptId, status: "active", fields: { type: "selected", field_ids: [ids.line, ids.otherLine] }, instructions: "Sum the talk up." },
     ],
   };
   const chatSteps = [

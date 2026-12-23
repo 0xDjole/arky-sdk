@@ -1,6 +1,7 @@
 import type { EmailComplaint, EmailDeliveryState, EmailNotSentReason } from "./notification";
 import type { Days, Duration, EpochMilliseconds } from "./time";
-import type { PermissionAction } from "./permission";
+import type { CollectionFieldScope, PermissionAction } from "./permission";
+import type { LocationScope } from "./permissionFilter";
 import type {
   Acting,
   AttachedRecord,
@@ -161,20 +162,20 @@ export interface EndRecordExtract {
   trigger: ExtractTrigger;
   collection_id: string;
   status: SavedRecordStatus;
-  field_ids: string[];
+  fields: CollectionFieldScope;
   instructions: string;
 }
 
 export type AgentToolType =
   | { type: "read_records"; record_ids: string[] }
   | { type: "search_records"; collections: AgentRecordSearch[] }
-  | { type: "save_record"; collection_id: string; status: SavedRecordStatus; field_ids: string[] }
+  | { type: "save_record"; collection_id: string; status: SavedRecordStatus; fields: CollectionFieldScope }
   | { type: "read_links"; links: AgentLink[]; follow: WebDomainFilter; max_uses: number }
   | { type: "read_identity" }
   | { type: "save_identity" }
   | { type: "read_company" }
   | { type: "find_items"; sales_channel_id: string; market_id: string }
-  | { type: "check_stock"; sales_channel_id: string; location_ids: string[] }
+  | { type: "check_stock"; sales_channel_id: string; locations: LocationScope }
   | { type: "find_locations" }
   | { type: "find_subscriptions" }
   | { type: "cancel_subscription" }

@@ -174,6 +174,7 @@ export type AdminSurfaceContracts = [
   Assert<Equal<keyof Extract<Job["type"], { type: "incoming_payment" }>, "type" | "payment_option_id" | "report" | "received_at" | "attempts">>,
   Assert<Equal<Extract<Job["type"], { type: "incoming_payment" }>["report"]["type"], "monri" | "stripe">>,
   Assert<Equal<keyof Extract<Job["type"], { type: "incoming_email" }>, "type" | "provider_id" | "from" | "recipients" | "received_at" | "attempts">>,
+  Assert<Equal<Extract<Job["type"], { type: "incoming_email" }>["from"], string>>,
   Assert<Equal<Extract<Job["type"], { type: "incoming_phone_message" }>["message"]["type"], "sms" | "whats_app" | "instagram">>,
   Assert<Equal<Extract<Job["type"], { type: "call_cleanup" }>["copy"]["type"], "twilio_recording" | "eleven_labs_conversation">>,
   Assert<Equal<keyof Extract<Job["type"], { type: "access_plan_migration" }>, "type" | "access_offering_id" | "access_plan_id" | "by_identity_id" | "segments" | "progress" | "status">>,

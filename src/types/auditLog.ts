@@ -4,6 +4,8 @@ import type { CheckoutMode } from "./permission";
 export type AuditActor =
   | { type: "session"; identity_id: string; session_id: string }
   | { type: "session_with_ip"; identity_id: string; session_id: string; ip: string }
+  | { type: "delegate"; identity_id: string; session_id: string; for_identity_id: string }
+  | { type: "delegate_with_ip"; identity_id: string; session_id: string; for_identity_id: string; ip: string }
   | { type: "api_token"; identity_id: string; api_token_id: string }
   | { type: "api_token_with_ip"; identity_id: string; api_token_id: string; ip: string }
   | { type: "agent"; step_id: string; conversation_message_id: string }
@@ -139,7 +141,6 @@ export type AuditLogType =
   | { type: "sales_channel_created"; sales_channel_id: string }
   | { type: "sales_channel_updated"; sales_channel_id: string }
   | { type: "sales_channel_deleted"; sales_channel_id: string }
-  | { type: "session_updated"; identity_id: string; session_id: string }
   | { type: "identity_channel_added"; identity_id: string }
   | { type: "identity_channel_removed"; identity_id: string }
   | { type: "api_token_created"; identity_id: string; api_token_id: string }

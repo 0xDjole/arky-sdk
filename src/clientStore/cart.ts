@@ -18,7 +18,7 @@ import type {
   ClientSubscriptionStart,
 } from "../types/cart";
 import type { OrderLineFulfillment } from "../types/order";
-import type { SubscriptionStart } from "../types/subscription";
+import type { SubscriptionStartInput } from "../types/subscription";
 import { cartBookingLines, cartProductLines, cartSubscriptionLines } from "../types/cart";
 import { CartError } from "../types/cartSelection";
 import { ArkyApiError, ArkyNetworkError, errorInfo } from "../types/apiError";
@@ -109,7 +109,7 @@ function quoteBody(
   };
 }
 
-function subscriptionStartInput(start: ClientSubscriptionStart): SubscriptionStart {
+function subscriptionStartInput(start: ClientSubscriptionStart): SubscriptionStartInput {
   if (start.type === "amend") throw new CartError("not_ready", "The cart holds the team's amend line, which only the team changes");
   return start;
 }
