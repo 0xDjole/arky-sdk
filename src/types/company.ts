@@ -1,30 +1,35 @@
 import type { IdentityScope } from "./session";
 import type { Days, EpochMilliseconds } from "./time";
-import type { EmailContact, OptionalAddress, PostalAddress, PostalAddressInput, SortDirection } from "./common";
+import type { EmailContact, OptionalAddress, OptionalText, PostalAddress, PostalAddressInput, SortDirection } from "./common";
 import type { PermissionAction, AccessRuleType } from "./permission";
-import type { CompanyGrantLocations, IdentityAccessStatus } from "./access";
+import type { CompanyGrantInvite, CompanyGrantLocations, CompanyGrantStatus } from "./access";
 
 export type CompanyStatus =
   | { type: "active" }
   | { type: "archived" };
 
-export type CompanyEditableStatus = CompanyStatus;
-
 export type TaxRegistrationStatus =
   | { type: "unverified" }
   | { type: "verified"; verified_at: EpochMilliseconds }
-  | { type: "rejected"; rejected_at: EpochMilliseconds; reason: string | null };
+  | { type: "rejected"; rejected_at: EpochMilliseconds; reason: OptionalText };
 
 export interface TaxRegistration {
   country: string;
-  region: string | null;
+  region: OptionalText;
   identifier: string;
   status: TaxRegistrationStatus;
 }
 
+export interface VerifiedTaxRegistration {
+  country: string;
+  region: OptionalText;
+  identifier: string;
+  verified_at: EpochMilliseconds;
+}
+
 export type BuyerTax =
   | { type: "standard"; registrations: TaxRegistration[] }
-  | { type: "reverse_charge"; registration: TaxRegistration }
+  | { type: "reverse_charge"; registration: VerifiedTaxRegistration }
   | { type: "exempt"; reason: string; registrations: TaxRegistration[] };
 
 export type ClientTaxRegistrationStatus =
@@ -34,14 +39,14 @@ export type ClientTaxRegistrationStatus =
 
 export interface ClientTaxRegistration {
   country: string;
-  region: string | null;
+  region: OptionalText;
   identifier: string;
   status: ClientTaxRegistrationStatus;
 }
 
 export type ClientBuyerTax =
   | { type: "standard"; registrations: ClientTaxRegistration[] }
-  | { type: "reverse_charge"; registration: ClientTaxRegistration }
+  | { type: "reverse_charge"; registration: VerifiedTaxRegistration }
   | { type: "exempt"; reason: string; registrations: ClientTaxRegistration[] };
 
 export interface SetCompanyTaxParams {
@@ -104,12 +109,6 @@ export interface Company {
   updated_at: EpochMilliseconds;
 }
 
-export type CompanyLocationStatus =
-  | { type: "active" }
-  | { type: "archived" };
-
-export type CompanyLocationEditableStatus = CompanyLocationStatus;
-
 export interface ClientCompanyLocation {
   id: string;
   space_id: string;
@@ -120,7 +119,7 @@ export interface ClientCompanyLocation {
   tax: ClientBuyerTax;
   purchasing: CompanyPurchasingPolicy;
   shipping_address: PostalAddress | null;
-  status: CompanyLocationStatus;
+  status: CompanyStatus;
   access: PermissionAction;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -136,7 +135,7 @@ export interface CompanyLocation {
   tax: BuyerTax;
   purchasing: CompanyPurchasingPolicy;
   shipping_address: PostalAddress | null;
-  status: CompanyLocationStatus;
+  status: CompanyStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -145,9 +144,10 @@ export interface CompanyIdentityAccess {
   id: string;
   space_id: string;
   company_id: string;
+  identity_scope: IdentityScope;
   access_ids: string[];
   locations: CompanyGrantLocations;
-  status: IdentityAccessStatus;
+  status: CompanyGrantStatus;
   access: PermissionAction;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -157,9 +157,10 @@ export interface ClientCompanyIdentityAccess {
   id: string;
   space_id: string;
   company_id: string;
+  identity_scope: IdentityScope;
   access_ids: string[];
   locations: CompanyGrantLocations;
-  status: IdentityAccessStatus;
+  status: CompanyGrantStatus;
   access: PermissionAction;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -182,12 +183,17 @@ export interface CreateCompanyParams {
   legal_name: string;
   contact?: EmailContact | null;
   billing_address?: PostalAddressInput | null;
-  status: CompanyEditableStatus;
+  status: CompanyStatus;
 }
 
 export interface GetCompanyParams {
   space_id: string;
   id: string;
+}
+
+export interface GetCompanyByKeyParams {
+  space_id: string;
+  key: string;
 }
 
 export interface UpdateCompanyParams {
@@ -197,7 +203,7 @@ export interface UpdateCompanyParams {
   legal_name: string;
   contact: EmailContact | null;
   billing_address: PostalAddressInput | null;
-  status: CompanyEditableStatus;
+  status: CompanyStatus;
 }
 
 export interface DeleteCompanyParams {
@@ -256,12 +262,18 @@ export interface CreateCompanyLocationParams {
   contact?: EmailContact | null;
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;
-  status: CompanyLocationEditableStatus;
+  status: CompanyStatus;
 }
 
 export interface GetCompanyLocationParams {
   space_id: string;
   id: string;
+}
+
+export interface GetCompanyLocationByKeyParams {
+  space_id: string;
+  company_id: string;
+  key: string;
 }
 
 export interface UpdateCompanyLocationParams {
@@ -272,18 +284,18 @@ export interface UpdateCompanyLocationParams {
   contact: EmailContact | null;
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;
-  status: CompanyLocationEditableStatus;
+  status: CompanyStatus;
 }
 
 export interface CompanyTaxRegistrationInput {
   country: string;
-  region: string | null;
+  region: OptionalText;
   identifier: string;
 }
 
 export type CompanyTaxRegistrationReview =
   | { type: "verified" }
-  | { type: "rejected"; reason: string | null }
+  | { type: "rejected"; reason: OptionalText }
   | { type: "remove" };
 
 export interface SubmitCompanyTaxRegistrationParams {
@@ -367,7 +379,7 @@ export interface ClientCreateCompanyLocationParams {
   contact?: EmailContact | null;
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;
-  status: CompanyLocationEditableStatus;
+  status: CompanyStatus;
 }
 
 export interface ClientUpdateCompanyLocationParams {
@@ -378,7 +390,7 @@ export interface ClientUpdateCompanyLocationParams {
   contact: EmailContact | null;
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;
-  status: CompanyLocationEditableStatus;
+  status: CompanyStatus;
 }
 
 export interface ClientDeleteCompanyLocationParams {
@@ -387,18 +399,12 @@ export interface ClientDeleteCompanyLocationParams {
   expected_updated_at: EpochMilliseconds;
 }
 
-export type CompanyIdentityAccessInvite =
-  | { type: "email"; email: string; language: string }
-  | { type: "phone"; number: string; language: string }
-  | { type: "key_by_email"; key: string; email: string; language: string }
-  | { type: "key_by_phone"; key: string; number: string; language: string };
-
 export interface CreateCompanyIdentityAccessParams {
   space_id: string;
   identity_scope?: IdentityScope;
   id: string;
   company_id: string;
-  invite: CompanyIdentityAccessInvite;
+  invite: CompanyGrantInvite;
   access_ids: string[];
   locations: CompanyGrantLocations;
 }
@@ -470,7 +476,7 @@ export interface ClientCreateCompanyIdentityAccessParams {
   identity_scope?: IdentityScope;
   id: string;
   company_id: string;
-  invite: CompanyIdentityAccessInvite;
+  invite: CompanyGrantInvite;
   access_ids: string[];
   locations: CompanyGrantLocations;
 }

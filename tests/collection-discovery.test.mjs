@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createArky } from "../dist/index.js";
+import { childFields, collectionFieldInput, createArky, topLevelFields } from "../dist/index.js";
 import { fixedIdFactories } from "./helpers/arky-fixtures.mjs";
 
 const SPACE_ID = "7a3f9e21-5c84-4d06-b2e9-0f1d6c8a4b73";
 const COLLECTION_ID = "2c4e6a8b-0d1f-4a3c-9e5b-7d9f1b3d5e6a";
 const RECORD_ID = "3d5f7b9c-1e2a-4b4d-8f6c-8e0a2c4e6f7b";
 const HEADING_ID = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
-const headingSchema = [{ id: HEADING_ID, key: "heading", label: { en: "Heading" }, type: { type: "localized_text", required: true, languages: ["en"] } }];
+const headingFields = [{ id: HEADING_ID, parent: { type: "top_level" }, key: "heading", label: { en: "Heading" }, type: { type: "localized_text", required: true, languages: ["en"] } }];
+const storedFields = (fields) => fields.map((field, position) => ({ ...field, space_id: SPACE_ID, collection_id: COLLECTION_ID, position, created_at: 1, updated_at: 1 }));
 const storefrontIdentity = { spaceId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" };
 
 function admin() {
@@ -16,7 +17,7 @@ function admin() {
 
 test("Collection query retains native filters and empty-page continuation while collection.find is removed", async (context) => {
   const calls = [];
-  const collection = { id: COLLECTION_ID, space_id: SPACE_ID, key: "guides", schema: [], status: { type: "archived" }, audit: { type: "none" }, access: "write", administered: false, created_at: 1, updated_at: 2 };
+  const collection = { id: COLLECTION_ID, space_id: SPACE_ID, key: "guides", fields: [], status: { type: "archived" }, audit: { type: "none" }, access: "write", administered: false, created_at: 1, updated_at: 2 };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ url: new URL(url), method: init.method, body: init.body ? JSON.parse(String(init.body)) : null });
     return new Response(JSON.stringify(calls.length === 1 ? { items: [], cursor: "next:+/=" } : { items: [collection], cursor: null }), { headers: { "content-type": "application/json" } });
@@ -36,31 +37,38 @@ test("Collection query retains native filters and empty-page continuation while 
   assert.equal(calls[1].body.cursor, "next:+/=");
 });
 
-test("Collection writes carry the app-picked id, typed schema and tagged editorial status with the version", async (context) => {
+test("Collection writes carry the app-picked id, one flat list of fields and tagged editorial status with the version", async (context) => {
   const calls = [];
-  const schema = [
-    ...headingSchema,
-    { id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5e", key: "product", label: { en: "Product" }, type: { type: "product", required: true, unique: true, on_delete: "delete_record" } },
+  const billing = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5f";
+  const fields = [
+    ...headingFields,
+    { id: billing, parent: { type: "top_level" }, key: "billing", label: { en: "Billing" }, type: { type: "object", required: false, min_fields: null, max_fields: null } },
+    { id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c60", parent: { type: "field", parent_field_id: billing }, key: "city", label: { en: "City" }, type: { type: "text", required: true, min_length: null, max_length: null, pattern: null } },
+    { id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5e", parent: { type: "top_level" }, key: "product", label: { en: "Product" }, type: { type: "product", required: true, unique: true, on_delete: "delete_record" } },
   ];
-  const collection = { id: COLLECTION_ID, space_id: SPACE_ID, key: "guides", schema, status: { type: "active" }, audit: { type: "none" }, access: "write", administered: false, created_at: 1, updated_at: 1 };
+  const collection = { id: COLLECTION_ID, space_id: SPACE_ID, key: "guides", fields: storedFields(fields), status: { type: "active" }, audit: { type: "none" }, access: "write", administered: false, created_at: 1, updated_at: 1 };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     const body = init.body ? JSON.parse(init.body) : undefined;
     calls.push({ url: new URL(url), method: init.method, body });
-    return new Response(JSON.stringify({ ...collection, ...body }), { headers: { "content-type": "application/json" } });
+    return new Response(JSON.stringify({ ...collection, ...body, fields: collection.fields }), { headers: { "content-type": "application/json" } });
   });
   const api = admin().content.collection;
-  assert.deepEqual(await api.create({ space_id: SPACE_ID, id: COLLECTION_ID, key: "guides", schema }), collection);
+  const created = await api.create({ space_id: SPACE_ID, id: COLLECTION_ID, key: "guides", fields });
+  assert.deepEqual(created, collection);
+  assert.deepEqual(topLevelFields(created.fields).map((field) => field.key), ["heading", "billing", "product"]);
+  assert.deepEqual(childFields(created.fields, billing).map((field) => field.key), ["city"]);
+  assert.deepEqual(created.fields.map(collectionFieldInput), fields);
   const updated = await api.update({ space_id: SPACE_ID, id: COLLECTION_ID, expected_updated_at: 1, status: { type: "archived" } });
   assert.deepEqual(updated.status, { type: "archived" });
   await api.getByKey({ space_id: SPACE_ID, key: "guides/all" });
   await api.get({ space_id: SPACE_ID, id: COLLECTION_ID });
   assert.deepEqual(calls.map(({ method, url, body }) => [method, url.pathname, body]), [
-    ["POST", `/v1/spaces/${SPACE_ID}/collections`, { id: COLLECTION_ID, key: "guides", schema }],
+    ["POST", `/v1/spaces/${SPACE_ID}/collections`, { id: COLLECTION_ID, key: "guides", fields }],
     ["PUT", `/v1/spaces/${SPACE_ID}/collections/${COLLECTION_ID}`, { expected_updated_at: 1, status: { type: "archived" } }],
     ["GET", `/v1/spaces/${SPACE_ID}/collections/by-key/guides%2Fall`, undefined],
     ["GET", `/v1/spaces/${SPACE_ID}/collections/${COLLECTION_ID}`, undefined],
   ]);
-  await assert.rejects(async () => api.create({ space_id: SPACE_ID, id: "guides", key: "guides", schema }), TypeError);
+  await assert.rejects(async () => api.create({ space_id: SPACE_ID, id: "guides", key: "guides", fields }), TypeError);
   await assert.rejects(async () => api.getByKey({ key: "guides" }), TypeError);
   assert.equal(calls.length, 4);
 });
@@ -70,7 +78,7 @@ test("Collection embeddings can only be configured on a named search index", asy
   const api = admin().content.collection;
   const target = { space_id: SPACE_ID, id: COLLECTION_ID };
   for (const embedding of [null, { type: "none" }, { type: "enabled", provider_id: RECORD_ID, field_keys: ["title"] }]) {
-    await assert.rejects(async () => api.create({ ...target, key: "guides", schema: [], embedding }), /named search index/);
+    await assert.rejects(async () => api.create({ ...target, key: "guides", fields: [], embedding }), /named search index/);
     await assert.rejects(async () => api.update({ ...target, expected_updated_at: 1, embedding }), /named search index/);
   }
   assert.equal(fetch.mock.callCount(), 0);
@@ -126,7 +134,7 @@ test("Record query preserves Field predicates, native ordering and opaque contin
 
 test("a record is read by its key within its collection without x-arky routing headers", async (context) => {
   const calls = [];
-  const record = { id: RECORD_ID, space_id: SPACE_ID, collection_id: COLLECTION_ID, key: "guide", fields: [], status: { type: "active" }, created_at: 1, updated_at: 1 };
+  const record = { id: RECORD_ID, space_id: SPACE_ID, collection_id: COLLECTION_ID, key: "guide", fields: [], status: { type: "active" }, access: "write", created_at: 1, updated_at: 1 };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ url: new URL(url), headers: new Headers(init.headers) });
     return new Response(JSON.stringify(record), { headers: { "content-type": "application/json" } });

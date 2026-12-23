@@ -14,6 +14,7 @@ import type {
   DeletePriceParams,
   FindPricesParams,
   GetCatalogAccessParams,
+  GetPriceByTargetParams,
   GetPriceParams,
   Price,
   PriceBatchItemResult,
@@ -86,6 +87,14 @@ export const createPriceApi = (apiConfig: ApiConfig) => ({
     return apiConfig.httpClient.get<Price>(spaceRecordPath(params.space_id, collection, params.id), options);
   },
 
+  getByTarget(params: GetPriceByTargetParams, options?: RequestOptions): Promise<Price> {
+    const { space_id, market_id, tier, target } = params;
+    return apiConfig.httpClient.get<Price>(spacePath(space_id, `${collection}/by-target`), {
+      ...options,
+      params: { market_id: requireId(market_id, "market"), tier, target },
+    });
+  },
+
   create(params: CreatePriceParams, options?: RequestOptions): Promise<Price> {
     requireId(params.id, "price");
     const { space_id, changes, ...body } = params;
@@ -108,7 +117,7 @@ export const createPriceApi = (apiConfig: ApiConfig) => ({
   delete(params: DeletePriceParams, options?: RequestOptions): Promise<DeletedResponse> {
     return apiConfig.httpClient.delete<DeletedResponse>(
       spaceRecordPath(params.space_id, collection, params.id),
-      options,
+      { ...options, params: { expected_updated_at: params.expected_updated_at } },
     );
   },
 
@@ -306,7 +315,7 @@ export function createCatalogApi(httpClient: HttpClient) {
         spaceRecordPath(params.space_id, "catalog-items/booking-resources", params.id),
         {
           ...options,
-          params: { ...catalogContextQuery(params), offering_id: params.offering_id },
+          params: { ...catalogContextQuery(params), booking_offering_id: params.booking_offering_id },
         },
       );
     },
@@ -319,7 +328,7 @@ export function createCatalogApi(httpClient: HttpClient) {
         spacePath(params.space_id, "catalog-items/booking-resources"),
         {
           ...options,
-          params: { ids: params.ids, offering_id: params.offering_id, ...catalogContextQuery(params) },
+          params: { ids: params.ids, booking_offering_id: params.booking_offering_id, ...catalogContextQuery(params) },
         },
       );
     },

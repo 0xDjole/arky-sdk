@@ -77,7 +77,7 @@ test("initialize exposes the unified store facade without space switching or rem
     assert.equal(typeof facade.commerce.bookingResource.find, "function");
     assert.equal(typeof facade.commerce.order.find, "function");
     assert.equal(typeof facade.commerce.subscription.find, "function");
-    assert.equal(typeof facade.commerce.return.find, "function");
+    for (const call of ["find", "findByOrder", "findByRental"]) assert.equal(typeof facade.commerce.return[call], "function", `return.${call}`);
     assert.equal(typeof facade.commerce.rental.find, "function");
     assert.equal(typeof facade.commerce.library.findGrants, "function");
     assert.equal(typeof facade.companies.find, "function");
@@ -106,9 +106,10 @@ test("initialize exposes the unified store facade without space switching or rem
     assert.equal(typeof facade.content.resolveFields, "function");
     assert.equal("identity" in facade, false);
     assert.equal("getProduct" in facade.commerce.catalog, false);
-    for (const call of ["createIdentity", "find", "get", "invite", "findInvites", "acceptInvite", "resendInvite", "setStatus", "delete"]) {
+    for (const call of ["createIdentity", "find", "get", "invite", "findInvites", "acceptInvite", "resendInvite", "delete"]) {
       assert.equal(typeof facade.delegates[call], "function", call);
     }
+    assert.equal("setStatus" in facade.delegates, false);
     assert.equal(typeof facade.setActAs, "function");
     for (const removed of ["identify", "useSpaceKey", "guardian", "updateChannel", "addContact", "verifyContact", "removeLogin"]) assert.equal(removed in facade.auth, false, removed);
     assert.equal(typeof facade.setContext, "function");
@@ -359,12 +360,12 @@ test("reporting the same display retries its chosen identity, variant and origin
   ]);
 });
 
-test("unified order, payment, record, return and cart types are emitted cleanly without split client duplicates", async () => {
+test("unified order, payment, record and cart types are emitted cleanly without split client duplicates, and only a return has a copy for the buyer", async () => {
   const directory = new URL("../dist/", import.meta.url);
   const names = (await readdir(directory)).filter((name) => name.endsWith(".d.ts"));
   const declarations = (await Promise.all(names.map((name) => readFile(new URL(name, directory), "utf8")))).join("\n");
-  for (const name of ["Order", "Payment", "OrderPayments", "CollectionRecord", "Return", "Subscription", "ClientCart", "ClientCheckoutAcceptance", "ClientPaymentMethod"]) {
+  for (const name of ["Order", "Payment", "OrderPayments", "CollectionRecord", "Return", "ClientReturn", "Subscription", "ClientCart", "ClientCheckoutAcceptance", "ClientPaymentMethod"]) {
     assert.match(declarations, new RegExp(`interface ${name}\\b|type ${name}\\b`), name);
   }
-  assert.equal(/\b(?:interface|type)\s+(?:ClientOrder|ClientPayment|ClientOrderPayments|ClientRecord|ClientReturn|ClientSubscription)\b/.test(declarations), false);
+  assert.equal(/\b(?:interface|type)\s+(?:ClientOrder|ClientPayment|ClientOrderPayments|ClientRecord|ClientSubscription)\b/.test(declarations), false);
 });

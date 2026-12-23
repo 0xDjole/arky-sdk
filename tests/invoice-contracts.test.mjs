@@ -42,7 +42,7 @@ const sellerAddress = {
   email: null,
 };
 
-const companyTax = { type: "standard", registrations: [{ country: "BA", region: null, identifier: "4200000000001" }] };
+const companyTax = { type: "standard", registrations: [{ country: "BA", region: { type: "none" }, identifier: "4200000000001" }] };
 const rate = { numerator: 17, denominator: 100 };
 
 function admin() {
@@ -70,7 +70,7 @@ function invoiceDocument(sequence, text) {
     place: { type: "location", address: sellerAddress },
     supplied: { type: "on", date: "2026-09-08" },
     currency: "bam",
-    pricing: "tax_included",
+    tax_mode: "inclusive",
     lines: [
       {
         target: { type: "booking", order_line_id: orderLineId },
@@ -92,10 +92,12 @@ function issued() {
     order_id: orderId,
     type: {
       type: "issued",
-      document: invoiceDocument(17, "2026-000017"),
-      payment_details: { type: "paid" },
-      fiscal_receipt_ids: [receiptId, otherReceiptId],
-      memo: { type: "none" },
+      invoice: {
+        document: invoiceDocument(17, "2026-000017"),
+        payment_details: { type: "paid" },
+        fiscal_receipt_ids: [receiptId, otherReceiptId],
+        memo: { type: "none" },
+      },
     },
     fiscal_receipts: [
       { fiscal_receipt_id: receiptId, number: { type: "issued", number: "AB12CD34-AB12CD34-17" } },
@@ -113,7 +115,8 @@ test("invoices are listed for an order or the whole space and read with their fr
   await api.find({ space_id: spaceId, limit: 50, cursor });
   const read = await api.get({ space_id: spaceId, order_invoice_id: invoiceId });
   assert.deepEqual(read, issued());
-  assert.equal(read.type.document.totals.gross, 11700);
+  assert.equal(read.type.invoice.document.totals.gross, 11700);
+  assert.equal(read.type.invoice.document.tax_mode, "inclusive");
   assert.deepEqual(read.fiscal_receipts.map((receipt) => receipt.number.type), ["issued", "pending"]);
   const base = `/v1/spaces/${spaceId}/order-invoices`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
@@ -130,7 +133,7 @@ test("an Order is issued to the order's buyer or a buyer staff name, with a memo
   const buyers = [
     { type: "order" },
     { type: "identity", name: "Ana Buyer", address: { type: "address", address } },
-    { type: "company", name: "Firma d.o.o.", address, tax: { type: "reverse_charge", registration: { country: "HR", region: null, identifier: "HR12345678901" } }, purchase_order: { type: "none" } },
+    { type: "company", name: "Firma d.o.o.", address, tax: { type: "reverse_charge", registration: { country: "HR", region: { type: "none" }, identifier: "HR12345678901" } }, purchase_order: { type: "none" } },
     {
       type: "company_location",
       company_name: "Firma d.o.o.",
@@ -155,23 +158,25 @@ test("an Order is issued to the order's buyer or a buyer staff name, with a memo
 test("a reissue reverses the invoice and issues a new one under two app-picked ids, voids the credits it names and answers three full documents", async (context) => {
   const corrects = { order_invoice_id: invoiceId, number: "2026-000017", issued_on: "2026-09-08" };
   const answer = {
-    reversed: { ...issued(), type: { ...issued().type, type: "reversed" } },
+    reversed: { ...issued(), type: { type: "reversed", invoice: issued().type.invoice, reversed_at: 1_788_880_000_000 } },
     reversal: { ...unissued(reversalId), type: { type: "reversal", document: invoiceDocument(18, "2026-000018"), corrects, reason: "Wrong buyer" } },
     invoice: {
       ...unissued(newInvoiceId),
       type: {
         type: "issued",
-        document: invoiceDocument(19, "2026-000019"),
-        payment_details: {
-          type: "due_by_bank_transfer",
-          amount: 11700,
-          due_on: "2026-09-22",
-          bank: "Raiffeisen Bank",
-          account: "1610000000000000",
-          reference: { type: "model97", reference: "592026000019" },
+        invoice: {
+          document: invoiceDocument(19, "2026-000019"),
+          payment_details: {
+            type: "due_by_bank_transfer",
+            amount: 11700,
+            due_on: "2026-09-22",
+            bank: "Raiffeisen Bank",
+            account: "1610000000000000",
+            reference: { type: "model97", reference: "592026000019" },
+          },
+          fiscal_receipt_ids: [],
+          memo: { type: "text", text: "Zamjena za 2026-000017" },
         },
-        fiscal_receipt_ids: [],
-        memo: { type: "text", text: "Zamjena za 2026-000017" },
       },
     },
   };
@@ -211,7 +216,7 @@ test("a reissue reverses the invoice and issues a new one under two app-picked i
   assert.equal(calls.length, 1);
 });
 
-test("a credit note's answer carries its own frozen document, the invoice it corrects, its credit and the credit's source", async (context) => {
+test("a credit note's answer carries its own frozen document, the invoice it corrects and the credit it stands for", async (context) => {
   const creditNote = {
     ...unissued(creditNoteId),
     type: {
@@ -219,7 +224,6 @@ test("a credit note's answer carries its own frozen document, the invoice it cor
       document: invoiceDocument(20, "2026-000020"),
       corrects: { order_invoice_id: invoiceId, number: "2026-000017", issued_on: "2026-09-08" },
       order_credit_id: creditId,
-      source: "cancellation",
     },
   };
   const calls = recordFetch(context, () => creditNote);
@@ -227,12 +231,12 @@ test("a credit note's answer carries its own frozen document, the invoice it cor
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [["GET", `/v1/spaces/${spaceId}/order-invoices/${creditNoteId}`]]);
 });
 
-test("an outside invoice number is attached with a link or as paper and detached by version, and an outside credit note is added under the app's id and removed by version", async (context) => {
+test("an outside invoice number is attached with a link or as paper, changed and detached by version, and an outside credit note is added under the app's id and removed by version", async (context) => {
   const calls = recordFetch(context, (call) => (call.method === "DELETE" ? { deleted: true } : unissued()));
   const api = admin().commerce.orderInvoice;
   const link = { type: "link", url: "https://accounting.example.test/r-2026-17" };
   await api.attachOutside({ space_id: spaceId, order_id: orderId, number: "R-2026-17", document: link });
-  await api.attachOutside({ space_id: spaceId, order_id: orderId, number: "R-2026-18", document: { type: "paper" } });
+  await api.attachOutside({ space_id: spaceId, order_id: orderId, expected_updated_at: 7, number: "R-2026-18", document: { type: "paper" } });
   await api.detachOutside({ space_id: spaceId, order_invoice_id: invoiceId, expected_updated_at: 8 });
   await api.createOutsideCreditNote({ space_id: spaceId, order_invoice_id: invoiceId, id: creditNoteId, order_credit_id: creditId, number: "CN-2026-3", document: { type: "link", url: "https://accounting.example.test/cn-2026-3" } });
   await api.createOutsideCreditNote({ space_id: spaceId, order_invoice_id: invoiceId, id: creditNoteId, order_credit_id: creditId, number: "CN-2026-4", document: { type: "paper" } });
@@ -240,7 +244,7 @@ test("an outside invoice number is attached with a link or as paper and detached
   const base = `/v1/spaces/${spaceId}/order-invoices`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `${base}/outside`, {}, { order_id: orderId, number: "R-2026-17", document: link }],
-    ["POST", `${base}/outside`, {}, { order_id: orderId, number: "R-2026-18", document: { type: "paper" } }],
+    ["POST", `${base}/outside`, {}, { order_id: orderId, expected_updated_at: 7, number: "R-2026-18", document: { type: "paper" } }],
     ["POST", `${base}/${invoiceId}/detach`, {}, { expected_updated_at: 8 }],
     ["POST", `${base}/${invoiceId}/credit-notes`, {}, { id: creditNoteId, order_credit_id: creditId, number: "CN-2026-3", document: { type: "link", url: "https://accounting.example.test/cn-2026-3" } }],
     ["POST", `${base}/${invoiceId}/credit-notes`, {}, { id: creditNoteId, order_credit_id: creditId, number: "CN-2026-4", document: { type: "paper" } }],
@@ -272,15 +276,15 @@ test("invoices are their own records with their lines inside, so there is no sep
   assert.equal("invoice" in admin().commerce, false);
 });
 
-test("market versions carry a seller, its billing time zone, tax registration and invoicing policy", async (context) => {
+test("a market carries a seller, its billing time zone and an invoicing policy that holds the tax registration", async (context) => {
   const id = "1288aeb8-8999-4615-a5ea-8fdcac03c007";
   const tax = { type: "vat_registered", tax_id: "4200000000000", vat_id: "200000000000" };
   const bank_account = { type: "account", bank: "Raiffeisen Bank", account: "1610000000000000", reference: { type: "model97" } };
-  const invoice_footer = { type: "text", text: "Hvala na povjerenju" };
-  const seller = { name: "Klinika d.o.o.", address: sellerAddress, timezone: "Europe/Sarajevo", tax,
-    invoicing: { type: "platform", bank_account, invoice_footer } };
+  const invoice_footer = { type: "text", text: { bs: "Hvala na povjerenju", en: "Thank you for your trust" } };
+  const seller = { name: "Klinika d.o.o.", address: sellerAddress, timezone: "Europe/Sarajevo",
+    invoicing: { type: "platform", tax, bank_account, invoice_footer } };
   const create = { id, key: "bih", currency: "bam", tax_mode: "inclusive", seller, countries: ["BA"] };
-  let market = { ...create, space_id: spaceId, payment_option_ids: [], created_at: 1, updated_at: 1 };
+  let market = { ...create, space_id: spaceId, payment_option_ids: [], status: { type: "active" }, created_at: 1, updated_at: 1 };
   const calls = recordFetch(context, (call) => {
     if (call.method === "PUT") market = { ...market, seller: call.body.seller, updated_at: market.updated_at + 1 };
     return market;
@@ -289,11 +293,11 @@ test("market versions carry a seller, its billing time zone, tax registration an
   assert.deepEqual((await api.create({ space_id: spaceId, ...create })).seller, seller);
   assert.deepEqual((await api.get({ space_id: spaceId, id })).seller, seller);
   const changes = [
-    { ...seller, tax: { type: "tax_id", tax_id: tax.tax_id }, invoicing: { type: "platform", bank_account: { ...bank_account, reference: { type: "creditor" } }, invoice_footer: { type: "none" } } },
-    { ...seller, invoicing: { type: "platform", bank_account: { ...bank_account, reference: { type: "plain" } }, invoice_footer } },
-    { ...seller, invoicing: { type: "platform", bank_account: { type: "none" }, invoice_footer } },
-    { ...seller, invoicing: { type: "outside" } },
-    { ...seller, tax: { type: "none" }, invoicing: { type: "none" } },
+    { ...seller, invoicing: { type: "platform", tax: { type: "not_vat_registered", tax_id: tax.tax_id }, bank_account: { ...bank_account, reference: { type: "creditor" } }, invoice_footer: { type: "none" } } },
+    { ...seller, invoicing: { type: "platform", tax, bank_account: { ...bank_account, reference: { type: "plain" } }, invoice_footer } },
+    { ...seller, invoicing: { type: "platform", tax, bank_account: { type: "none" }, invoice_footer } },
+    { ...seller, invoicing: { type: "outside", tax: { type: "tax", tax } } },
+    { ...seller, invoicing: { type: "none", tax: { type: "none" } } },
   ];
   for (const next of changes) {
     const changed = await api.update({ space_id: spaceId, id, expected_updated_at: market.updated_at, seller: next });
@@ -338,7 +342,7 @@ test("a buyer reads one invoice of their order as the full document, on the visi
   const read = await client.commerce.orderInvoice.get({ space_id: storefrontIdentity.spaceId, order_id: orderId, order_invoice_id: invoiceId }, { order_token: factoryOrderToken });
   assert.deepEqual(read, issued());
   assert.equal("lines" in read, false);
-  assert.equal(read.type.document.lines.length, 1);
+  assert.equal(read.type.invoice.document.lines.length, 1);
   await client.commerce.orderInvoice.get({ space_id: storefrontIdentity.spaceId, order_id: "order/a", order_invoice_id: "invoice/b" });
   const clientBase = `/v1/spaces/${storefrontIdentity.spaceId}`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
@@ -351,6 +355,34 @@ test("a buyer reads one invoice of their order as the full document, on the visi
     assert.equal(call.headers.get("authorization"), `Bearer ${visitorToken}`);
     assert.equal(call.headers.get("x-arky-space-id"), null);
   }
+});
+
+test("the invoice list names its index and filters by words, kind, order, credit, currency and dates", async (context) => {
+  const calls = recordFetch(context, () => ({ items: [issued()], cursor }));
+  const api = admin().commerce.orderInvoice;
+  const filters = {
+    index: "order-invoices",
+    query: "PO-7",
+    type: "issued",
+    currency: "bam",
+    document_at_from: 1_788_800_000_000,
+    document_at_to: 1_788_900_000_000,
+    created_at_from: 1,
+    created_at_to: 2,
+    sort_field: "number",
+    sort_direction: "asc",
+    limit: 25,
+    cursor,
+  };
+  assert.deepEqual(await api.find({ space_id: spaceId, ...filters }), { items: [issued()], cursor });
+  await api.find({ space_id: spaceId, index: "order-invoices", type: "unissued", unissued_reason: "blocked", order_id: orderId });
+  await api.find({ space_id: spaceId, index: "order-invoices", type: "credit_note", credited_invoice_id: invoiceId, order_credit_id: creditId });
+  const path = `/v1/spaces/${spaceId}/order-invoices/query`;
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
+    ["POST", path, {}, filters],
+    ["POST", path, {}, { index: "order-invoices", type: "unissued", unissued_reason: "blocked", order_id: orderId }],
+    ["POST", path, {}, { index: "order-invoices", type: "credit_note", credited_invoice_id: invoiceId, order_credit_id: creditId }],
+  ]);
 });
 
 test("unissued invoices page by their required reason and expose the current explanation", async (context) => {

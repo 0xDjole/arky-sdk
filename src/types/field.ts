@@ -11,6 +11,7 @@ export type CollectionRecordLink =
   | { type: "booking_resource"; booking_resource_id: string }
   | { type: "shipping_method"; shipping_method_id: string }
   | { type: "market"; market_id: string }
+  | { type: "sales_channel"; sales_channel_id: string }
   | { type: "location"; location_id: string }
   | { type: "company"; company_id: string }
   | { type: "company_location"; company_location_id: string }
@@ -77,12 +78,20 @@ export type CollectionFilter =
   | { type: "all" }
   | { type: "ids"; collection_ids: string[] };
 
-export type FieldDelete = "refuse" | "clear" | "delete_record" | "keep";
+export type FieldDelete = "refuse" | "clear" | "delete_record";
+
+export type IdentityFieldDelete = FieldDelete | "keep";
 
 export interface ReferenceRules {
   required: boolean;
   unique: boolean;
   on_delete: FieldDelete;
+}
+
+export interface IdentityReferenceRules {
+  required: boolean;
+  unique: boolean;
+  on_delete: IdentityFieldDelete;
 }
 
 export interface RecordReferenceRules {
@@ -102,10 +111,11 @@ export type CollectionFieldType =
   | ({ type: "booking_resource" } & ReferenceRules)
   | ({ type: "shipping_method" } & ReferenceRules)
   | ({ type: "market" } & ReferenceRules)
+  | ({ type: "sales_channel" } & ReferenceRules)
   | ({ type: "location" } & ReferenceRules)
   | ({ type: "company" } & ReferenceRules)
   | ({ type: "company_location" } & ReferenceRules)
-  | ({ type: "identity" } & ReferenceRules)
+  | ({ type: "identity" } & IdentityReferenceRules)
   | ({ type: "inbox_conversation" } & ReferenceRules)
   | ({ type: "promotion" } & ReferenceRules)
   | ({ type: "payment_option" } & ReferenceRules)
@@ -149,21 +159,29 @@ export type CollectionFieldType =
       min_selected: number | null;
       max_selected: number | null;
     }
-  | {
-      type: "array";
-      items: FieldSchema[];
-      min_items: number | null;
-      max_items: number | null;
-    }
-  | {
-      type: "object";
-      fields: FieldSchema[];
-      min_fields: number | null;
-      max_fields: number | null;
-    };
+  | { type: "array"; required: boolean; min_items: number | null; max_items: number | null }
+  | { type: "object"; required: boolean; min_fields: number | null; max_fields: number | null };
 
-export interface FieldSchema {
+export type CollectionFieldTypeName = CollectionFieldType["type"];
+
+export type CollectionFieldParent = { type: "top_level" } | { type: "field"; parent_field_id: string };
+
+export interface CollectionField {
   id: string;
+  space_id: string;
+  collection_id: string;
+  parent: CollectionFieldParent;
+  position: number;
+  key: string;
+  label: LocalizedText;
+  type: CollectionFieldType;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
+}
+
+export interface CollectionFieldInput {
+  id: string;
+  parent: CollectionFieldParent;
   key: string;
   label: LocalizedText;
   type: CollectionFieldType;
@@ -186,6 +204,7 @@ export type FieldQuery =
   | { type: "booking_resource"; key: string; booking_resource_ids: string[] }
   | { type: "shipping_method"; key: string; shipping_method_ids: string[] }
   | { type: "market"; key: string; market_ids: string[] }
+  | { type: "sales_channel"; key: string; sales_channel_ids: string[] }
   | { type: "location"; key: string; location_ids: string[] }
   | { type: "company"; key: string; company_ids: string[] }
   | { type: "company_location"; key: string; company_location_ids: string[] }

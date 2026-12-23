@@ -5,9 +5,12 @@ import type {
   OptionalText,
   PostalAddress,
   PostalAddressInput,
+  SortDirection,
+  TaxMode,
   TaxRate,
   UnitSpan,
 } from "./common";
+import type { SellerTax } from "./market";
 
 export type DocumentItem =
   | { type: "none" }
@@ -19,20 +22,16 @@ export interface InvoiceNumber {
   text: string;
 }
 
-export type InvoiceSellerTax =
-  | { type: "vat_registered"; tax_id: string; vat_id: string }
-  | { type: "not_vat_registered"; tax_id: string };
-
 export interface InvoiceSeller {
   name: string;
   address: PostalAddress;
-  tax: InvoiceSellerTax;
+  tax: SellerTax;
   footer: OptionalText;
 }
 
 export interface InvoiceTaxRegistration {
   country: string;
-  region: string | null;
+  region: OptionalText;
   identifier: string;
 }
 
@@ -65,8 +64,6 @@ export type InvoiceSupply =
   | { type: "on"; date: CalendarDate }
   | { type: "period"; from: CalendarDate; to: CalendarDate };
 
-export type InvoicePricing = "tax_included" | "tax_excluded";
-
 export type DocumentLineTarget =
   | { type: "product"; order_line_id: string; units: UnitSpan }
   | { type: "booking"; order_line_id: string }
@@ -79,7 +76,8 @@ export type InvoiceItem =
 
 export type InvoiceTaxCalculation =
   | { type: "percentage"; rate: TaxRate; base: number }
-  | { type: "fixed_per_unit"; unit_amount: number; units: number };
+  | { type: "fixed_per_unit"; unit_amount: number; units: number }
+  | { type: "fixed_part"; unit_amount: number };
 
 export interface OrderInvoiceTaxLine {
   title: string;
@@ -109,6 +107,7 @@ export interface OrderInvoiceLine {
 export type InvoiceTotalGroup =
   | { type: "percentage"; title: string; code: OptionalText; rate: TaxRate; base: number; amount: number }
   | { type: "fixed_per_unit"; title: string; code: OptionalText; unit_amount: number; units: number; amount: number }
+  | { type: "fixed_part"; title: string; code: OptionalText; unit_amount: number; amount: number }
   | { type: "not_collecting"; reason: string; base: number }
   | { type: "not_taxable"; reason: string; base: number }
   | { type: "zero_rated"; reason: string; base: number }
@@ -133,7 +132,7 @@ export interface OrderInvoiceDocument {
   place: InvoicePlace;
   supplied: InvoiceSupply;
   currency: Currency;
-  pricing: InvoicePricing;
+  tax_mode: TaxMode;
   lines: OrderInvoiceLine[];
   totals: InvoiceTotals;
 }
@@ -161,8 +160,6 @@ export interface CorrectedInvoice {
   issued_on: CalendarDate;
 }
 
-export type CreditNoteSource = "cancellation" | "return" | "space" | "booking_part_removed" | "platform";
-
 export type OutsideDocument =
   | { type: "link"; url: string }
   | { type: "paper" };
@@ -180,29 +177,18 @@ export interface UnissuedOrderInvoice extends OrderInvoice {
   explanation: UnissuedInvoiceExplanation;
 }
 
+export interface IssuedInvoice {
+  document: OrderInvoiceDocument;
+  payment_details: InvoicePaymentDetails;
+  fiscal_receipt_ids: string[];
+  memo: OptionalText;
+}
+
 export type OrderInvoiceType =
   | { type: "unissued"; reason: UnissuedInvoiceReason }
-  | {
-      type: "issued";
-      document: OrderInvoiceDocument;
-      payment_details: InvoicePaymentDetails;
-      fiscal_receipt_ids: string[];
-      memo: OptionalText;
-    }
-  | {
-      type: "reversed";
-      document: OrderInvoiceDocument;
-      payment_details: InvoicePaymentDetails;
-      fiscal_receipt_ids: string[];
-      memo: OptionalText;
-    }
-  | {
-      type: "credit_note";
-      document: OrderInvoiceDocument;
-      corrects: CorrectedInvoice;
-      order_credit_id: string;
-      source: CreditNoteSource;
-    }
+  | { type: "issued"; invoice: IssuedInvoice }
+  | { type: "reversed"; invoice: IssuedInvoice; reversed_at: EpochMilliseconds }
+  | { type: "credit_note"; document: OrderInvoiceDocument; corrects: CorrectedInvoice; order_credit_id: string }
   | { type: "reversal"; document: OrderInvoiceDocument; corrects: CorrectedInvoice; reason: string }
   | { type: "outside_invoice"; number: string; document: OutsideDocument }
   | {
@@ -212,6 +198,8 @@ export type OrderInvoiceType =
       number: string;
       document: OutsideDocument;
     };
+
+export type OrderInvoiceTypeName = OrderInvoiceType["type"];
 
 export type InvoiceFiscalReceiptNumber =
   | { type: "pending" }
@@ -295,6 +283,26 @@ export type FindOrderInvoicesParams =
   | FindInvoicesByOrdersParams
   | FindInvoicesByNumberParams;
 
+export interface OrderInvoiceFindParams {
+  space_id: string;
+  index: string;
+  query?: string;
+  order_id?: string;
+  type?: OrderInvoiceTypeName;
+  unissued_reason?: UnissuedInvoiceReason;
+  currency?: Currency;
+  credited_invoice_id?: string;
+  order_credit_id?: string;
+  document_at_from?: EpochMilliseconds;
+  document_at_to?: EpochMilliseconds;
+  created_at_from?: EpochMilliseconds;
+  created_at_to?: EpochMilliseconds;
+  sort_field?: "document_at" | "number" | "created_at" | "updated_at";
+  sort_direction?: SortDirection;
+  limit?: number;
+  cursor?: string | null;
+}
+
 export interface GetOrderInvoiceParams {
   space_id: string;
   order_invoice_id: string;
@@ -329,6 +337,7 @@ export interface ReissuedOrderInvoice {
 export interface AttachOutsideInvoiceParams {
   space_id: string;
   order_id: string;
+  expected_updated_at?: EpochMilliseconds;
   number: string;
   document: OutsideDocument;
 }

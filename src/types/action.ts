@@ -12,15 +12,15 @@ export type ActionType =
   | { type: "order_placed"; order_id: string }
   | { type: "booking_placed"; order_id: string; order_line_id: string; booking_service_id: string }
   | { type: "record_created"; collection_id: string; record_id: string }
-  | { type: "support_conversation_started"; conversation_id: string }
-  | { type: "support_conversation_escalated"; conversation_id: string }
-  | { type: "support_conversation_resolved"; conversation_id: string }
-  | { type: "subscription_activated"; grant_id: string; offering_id: string; access_id: string }
-  | { type: "subscription_cancelled"; grant_id: string; offering_id: string; access_id: string }
+  | { type: "inbox_conversation_started"; conversation_id: string }
+  | { type: "inbox_conversation_escalated"; conversation_id: string }
+  | { type: "inbox_conversation_resolved"; conversation_id: string }
+  | { type: "subscription_activated"; grant_id: string; access_offering_id: string; access_id: string }
+  | { type: "subscription_cancelled"; grant_id: string; access_offering_id: string; access_id: string }
   | {
       type: "subscription_switched";
       grant_id: string;
-      offering_id: string;
+      access_offering_id: string;
       from_access_id: string;
       to_access_id: string;
     };
@@ -31,9 +31,9 @@ export const TYPED_ACTION_KEYS = [
   "order_placed",
   "booking_placed",
   "record_created",
-  "support_conversation_started",
-  "support_conversation_escalated",
-  "support_conversation_resolved",
+  "inbox_conversation_started",
+  "inbox_conversation_escalated",
+  "inbox_conversation_resolved",
   "subscription_activated",
   "subscription_cancelled",
   "subscription_switched",

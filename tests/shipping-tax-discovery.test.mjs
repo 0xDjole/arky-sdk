@@ -28,7 +28,7 @@ test("a tax category carries its rules with exact treatments and explicit schedu
         type: "rates",
         components: [
           { id: "first", title: "Exact rate", code: { type: "text", text: "vat" }, calculation: { type: "compound_percentage", rate: { numerator: 1, denominator: 3 } } },
-          { id: "second", title: "Per item", code: { type: "none" }, calculation: { type: "fixed_per_unit", unit_amount: { amount: 42, currency: "eur" } } },
+          { id: "second", title: "Per item", code: { type: "none" }, calculation: { type: "fixed_per_unit", amounts: [{ amount: 42, currency: "eur" }, { amount: 82, currency: "bam" }] } },
         ],
       },
       schedule: { type: "from", starts_at: 1_900_000_000_123 },
@@ -36,13 +36,15 @@ test("a tax category carries its rules with exact treatments and explicit schedu
     { id: "rule-2", areas: [{ type: "country", country: "US" }], treatment: { type: "zero_rated", reason: "Exports" }, schedule: { type: "always" } },
   ];
   const api = space().taxCategory;
-  await api.create({ space_id: SPACE_ID, id: categoryId, key: "standard", rules });
+  await api.create({ space_id: SPACE_ID, id: categoryId, key: "standard", rules, status: { type: "active" } });
   await api.update({ space_id: SPACE_ID, id: categoryId, expected_updated_at: 100, rules });
-  assert.deepEqual(await api.delete({ space_id: SPACE_ID, id: categoryId, expected_updated_at: 101 }), { deleted: true });
+  await api.update({ space_id: SPACE_ID, id: categoryId, expected_updated_at: 101, status: { type: "archived" } });
+  assert.deepEqual(await api.delete({ space_id: SPACE_ID, id: categoryId, expected_updated_at: 102 }), { deleted: true });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `/v1/spaces/${SPACE_ID}/tax-categories`, {}, { id: categoryId, key: "standard", rules }],
+    ["POST", `/v1/spaces/${SPACE_ID}/tax-categories`, {}, { id: categoryId, key: "standard", rules, status: { type: "active" } }],
     ["PUT", `/v1/spaces/${SPACE_ID}/tax-categories/${categoryId}`, {}, { expected_updated_at: 100, rules }],
-    ["DELETE", `/v1/spaces/${SPACE_ID}/tax-categories/${categoryId}`, { expected_updated_at: "101" }, null],
+    ["PUT", `/v1/spaces/${SPACE_ID}/tax-categories/${categoryId}`, {}, { expected_updated_at: 101, status: { type: "archived" } }],
+    ["DELETE", `/v1/spaces/${SPACE_ID}/tax-categories/${categoryId}`, { expected_updated_at: "102" }, null],
   ]);
   assert.equal("taxRule" in space(), false);
 });
@@ -52,6 +54,7 @@ test("a shipping method carries its rates with their fulfillment, schedules and 
   const rates = [
     {
       id: "rate-1",
+      key: "standard",
       zone_id: zoneId,
       shipping_profile_id: profileId,
       conditions: [],
@@ -60,9 +63,11 @@ test("a shipping method carries its rates with their fulfillment, schedules and 
       delivery_estimate: { type: "none" },
       schedule: { type: "always" },
       priority: 0,
+      status: { type: "active" },
     },
     {
       id: "rate-2",
+      key: "heavy",
       zone_id: zoneId,
       shipping_profile_id: profileId,
       conditions: [{ type: "minimum_weight_grams", grams: 1000 }],
@@ -75,6 +80,7 @@ test("a shipping method carries its rates with their fulfillment, schedules and 
       delivery_estimate: { type: "business_days", min: 1, max: 3 },
       schedule: { type: "window", starts_at: 1_900_000_000_123, ends_at: 1_900_000_000_456 },
       priority: 1,
+      status: { type: "archived" },
     },
   ];
   const api = space().shippingMethod;
@@ -131,12 +137,12 @@ test("zones are created under an app-picked id inside their market and edited by
   const calls = recordFetch(context, () => ({ id: zoneId }));
   const api = space().zone;
   const areas = [{ type: "country", country: "BA" }, { type: "postal_code_prefix", country: "HR", prefix: "21" }];
-  await api.create({ space_id: SPACE_ID, id: zoneId, market_id: "market", key: "balkans", areas });
-  await api.update({ space_id: SPACE_ID, id: zoneId, expected_updated_at: 4, areas: areas.slice(0, 1) });
+  await api.create({ space_id: SPACE_ID, id: zoneId, market_id: "market", key: "balkans", areas, status: { type: "active" } });
+  await api.update({ space_id: SPACE_ID, id: zoneId, expected_updated_at: 4, areas: areas.slice(0, 1), status: { type: "archived" } });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/spaces/${SPACE_ID}/zones`, { id: zoneId, market_id: "market", key: "balkans", areas }],
-    ["PUT", `/v1/spaces/${SPACE_ID}/zones/${zoneId}`, { expected_updated_at: 4, areas: areas.slice(0, 1) }],
+    ["POST", `/v1/spaces/${SPACE_ID}/zones`, { id: zoneId, market_id: "market", key: "balkans", areas, status: { type: "active" } }],
+    ["PUT", `/v1/spaces/${SPACE_ID}/zones/${zoneId}`, { expected_updated_at: 4, areas: areas.slice(0, 1), status: { type: "archived" } }],
   ]);
-  await assert.rejects(async () => api.create({ space_id: SPACE_ID, id: "balkans", market_id: "market", key: "balkans", areas }), TypeError);
+  await assert.rejects(async () => api.create({ space_id: SPACE_ID, id: "balkans", market_id: "market", key: "balkans", areas, status: { type: "active" } }), TypeError);
   assert.equal(calls.length, 2);
 });

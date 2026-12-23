@@ -16,7 +16,6 @@ import type {
   OrderDelivery,
   DeliveryEstimate,
   TaxLineCalculation,
-  DeliveryRental,
   CancelOrderBookingItemParams,
   CancelOrderProductItemParams,
   ClientCancelOrderBookingItemParams,
@@ -31,7 +30,6 @@ import type {
   OrderSubscriptionFee,
   SubscriptionApplication,
   SwitchAdjustment,
-  AccessGrantVersion,
   AccessRuleChoice,
   OrderLineOrigin,
   OrderTaxRegistration,
@@ -66,6 +64,8 @@ import type {
   OrderRefundFailed,
   OrderRefundSucceeded,
   EpochMilliseconds,
+  TimeRange,
+  When,
   LineTax,
   DeliveryMoney,
   DeliveryTax,
@@ -111,15 +111,14 @@ export type OrderContracts = [
   Assert<Equal<OrderCreditLeft, { target: CreditTarget; subtotal: number; total: number }>>,
   Assert<Equal<OrderRefundAllocationMaximum, { order_credit_id: string; order_credit_line_id: string; target: CreditTarget; maximum: number }>>,
   Assert<Missing<OrderApi, "query">>,
-  Assert<Equal<DeliveryRental, { rental_id: string; newly_shipped_quantity: number }>>,
-  Assert<Equal<OrderDelivery["rentals"], DeliveryRental[]>>,
-  Assert<RequiredField<OrderDelivery, "rentals">>,
-  Assert<Missing<OrderDelivery, "rental_ids">>,
+  Assert<Equal<OrderDelivery["rental_ids"], string[]>>,
+  Assert<RequiredField<OrderDelivery, "rental_ids">>,
+  Assert<Missing<OrderDelivery, "rentals">>,
   Assert<Equal<OrderSource, Public.OrderSource>>,
   Assert<Equal<OrderStatus, Public.OrderStatus>>,
   Assert<Equal<OrderStatus, "pending" | "confirmed" | "partially_cancelled" | "cancelled">>,
   Assert<Equal<OrderSource["type"], "client" | "reorder" | "space" | "agent_call" | "agent_chat" | "renewal">>,
-  Assert<Equal<Exclude<OrderSource, { type: "renewal" }>, { type: "client"; cart_id: string; session_id?: string; acting?: Acting; identity: OrderIdentity } | { type: "reorder"; cart_id: string; session_id?: string; order_id: string; acting?: Acting } | { type: "space"; cart_id: string; identity: OrderIdentity } | { type: "agent_call"; cart_id: string; step_id: string; conversation_message_id?: string; caller?: OrderCaller; identity: OrderIdentity } | { type: "agent_chat"; cart_id: string; step_id: string; conversation_message_id?: string; identity: OrderIdentity }>>,
+  Assert<Equal<Exclude<OrderSource, { type: "renewal" }>, { type: "client"; cart_id: string; session_id?: string; acting?: Acting; identity: OrderIdentity } | { type: "reorder"; cart_id: string; session_id?: string; order_id: string; identity: OrderIdentity; acting?: Acting } | { type: "space"; cart_id: string; identity: OrderIdentity } | { type: "agent_call"; cart_id: string; step_id: string; conversation_message_id?: string; caller?: OrderCaller; identity: OrderIdentity } | { type: "agent_chat"; cart_id: string; step_id: string; conversation_message_id?: string; identity: OrderIdentity }>>,
   Assert<Equal<OrderIdentity, { type: "created_unconfirmed" } | { type: "created_confirmed" } | { type: "existing_unconfirmed" } | { type: "existing_confirmed" } | { type: "disputed_unconfirmed" } | { type: "unconfirmed" } | { type: "confirmed" }>>,
   Assert<Equal<OrderCaller, { type: "number"; number: string } | { type: "withheld" }>>,
   Assert<RequiredField<Order, "identity_id">>,
@@ -132,7 +131,7 @@ export type OrderContracts = [
   Assert<Equal<OrderLineAccess, { id: string; key: string }>>,
   Assert<Equal<LineType<"subscription">["access_offering"], OrderLineAccessOffering>>,
   Assert<Equal<OrderLineAccessOffering, { id: string; key: string }>>,
-  Assert<RequiredField<LineType<"subscription">, "offering_id" | "price_id" | "version">>,
+  Assert<RequiredField<LineType<"subscription">, "access_offering_id" | "access_plan_id" | "access_id" | "price_id" | "grant_version_id">>,
   Assert<Missing<LineType<"booking">, "product_id" | "access" | "fields">>,
   Assert<Equal<OrderRefundCreated["order"], WebhookOrder>>,
   Assert<Missing<WebhookLineType<"product">, "product_id">>,
@@ -163,8 +162,8 @@ export type OrderContracts = [
   Assert<Equal<keyof OrderPromotion, "promotion_id" | "promotion_key" | "activation">>,
   Assert<Missing<OrderPromotion, "promotion_usage_id" | "code">>,
   Assert<Equal<Public.CartQuote["promotions"], OrderPromotion[]>>,
-  Assert<Equal<OrderCreditSource["type"], "cancellation" | "return" | "space" | "booking_part_removed" | "platform">>,
-  Assert<Equal<Extract<OrderCreditSource, { type: "booking_part_removed" }>, { type: "booking_part_removed"; order_line_id: string }>>,
+  Assert<Equal<OrderCreditSource["type"], "cancellation" | "return" | "space" | "booking_supplement_removed" | "platform">>,
+  Assert<Equal<Extract<OrderCreditSource, { type: "booking_supplement_removed" }>, { type: "booking_supplement_removed"; order_line_id: string }>>,
   Assert<Equal<Extract<OrderCreditSource, { type: "return" }>, { type: "return"; return_id: string; received_version?: EpochMilliseconds }>>,
   Assert<Equal<Extract<OrderCreditSource, { type: "platform" }>, { type: "platform" }>>,
   Assert<Equal<Extract<OrderCreditSource, { type: "space" }>, { type: "space"; reason?: string }>>,
@@ -197,16 +196,18 @@ export type OrderContracts = [
   Assert<Equal<Extract<OrderSource, { type: "renewal" }>, { type: "renewal"; recovery: RenewalRecovery }>>,
   Assert<Equal<RenewalRecovery, { type: "none" } | { type: "recovering"; first_failure_at: EpochMilliseconds; retries_started: number } | { type: "exhausted"; first_failure_at: EpochMilliseconds; retries_started: number } | { type: "resolved"; first_failure_at: EpochMilliseconds; retries_started: number }>>,
   Assert<Missing<Extract<OrderSource, { type: "renewal" }>, "order_package_line_id">>,
-  Assert<Equal<keyof OrderSubscriptionLine["type"], "type" | "grant_id" | "offering_id" | "price_id" | "version" | "benefits" | "is_renewal" | "occurrence" | "record_ids" | "fee" | "application" | "switch" | "revocation" | "status" | "access_offering" | "access">>,
+  Assert<Equal<keyof OrderSubscriptionLine["type"], "type" | "grant_id" | "grant_version_id" | "access_offering_id" | "access_plan_id" | "access_id" | "price_id" | "benefits" | "is_renewal" | "occurrence" | "record_ids" | "fee" | "application" | "switch" | "revocation" | "status" | "access_offering" | "access">>,
   Assert<Equal<OrderSubscriptionLine["type"]["occurrence"], SubscriptionOccurrence>>,
-  Assert<Equal<OrderSubscriptionLine["type"]["version"], AccessGrantVersion>>,
+  Assert<Equal<OrderSubscriptionLine["type"]["grant_version_id"], string>>,
+  Assert<Missing<OrderSubscriptionLine["type"], "version" | "offering_id">>,
   Assert<Equal<OrderSubscriptionLine["type"]["benefits"], AccessRuleChoice[]>>,
   Assert<Equal<OrderSubscriptionLine["type"]["fee"], OrderSubscriptionFee>>,
   Assert<Equal<OrderSubscriptionLine["type"]["switch"], SwitchAdjustment>>,
   Assert<Equal<OrderSubscriptionLine["type"]["application"], SubscriptionApplication>>,
   Assert<Equal<SubscriptionApplication, { type: "waiting" } | { type: "applied"; at: EpochMilliseconds }>>,
   Assert<Missing<WebhookLineType<"subscription">, "access_offering">>,
-  Assert<Equal<WebhookLineType<"subscription">["version"], AccessGrantVersion>>,
+  Assert<Equal<WebhookLineType<"subscription">["grant_version_id"], string>>,
+  Assert<Missing<WebhookLineType<"subscription">, "version">>,
   Assert<Equal<OrderLineOrigin, { type: "direct" } | { type: "subscription"; order_line_id: string; grant_item_id: string }>>,
   Assert<Equal<DeliveryPricing, { type: "rate"; shipping_rate_id: string } | { type: "subscription"; access_rule_ids: string[] }>>,
   Assert<Equal<Parameters<ReturnType<typeof createArky>["commerce"]["subscription"]["findOrders"]>[0]["id"], string>>,
@@ -264,15 +265,10 @@ export type OrderContracts = [
     Equal<
       OrderBookingAttendance,
       | { type: "upcoming"; response: BookingResponse }
-      | { type: "waiting"; arrived: { at: EpochMilliseconds } }
-      | { type: "in_progress"; arrived: { at: EpochMilliseconds }; started: { at: EpochMilliseconds } }
-      | {
-          type: "attended";
-          arrived: { type: "none" } | { type: "marked"; at: EpochMilliseconds };
-          started: { type: "none" } | { type: "marked"; at: EpochMilliseconds };
-          finished: { at: EpochMilliseconds };
-        }
-      | { type: "no_show"; marked: { at: EpochMilliseconds } }
+      | { type: "waiting"; arrived: EpochMilliseconds }
+      | { type: "in_progress"; arrived: EpochMilliseconds; started: EpochMilliseconds }
+      | { type: "attended"; arrived: When; started: When; finished: EpochMilliseconds }
+      | { type: "no_show"; marked: EpochMilliseconds }
     >
   >,
   Assert<Equal<OrderBookingChange, { type: OrderBookingChangeType; at: EpochMilliseconds }>>,
@@ -281,7 +277,8 @@ export type OrderContracts = [
   Assert<Equal<OrderDelivery["delivery_estimate"], DeliveryEstimate>>,
   Assert<Equal<TaxLineCalculation["type"], "percentage" | "compound_percentage" | "fixed_per_unit">>,
   Assert<Missing<Extract<TaxLineCalculation, { type: "percentage" }>, "compound">>,
-  Assert<Equal<DeliveryTiming, { type: "asap" } | { type: "window"; from: EpochMilliseconds; to: EpochMilliseconds }>>,
+  Assert<Equal<DeliveryTiming, { type: "asap" } | { type: "window"; window: TimeRange }>>,
+  Assert<Equal<When, { type: "never" } | { type: "at"; at: EpochMilliseconds }>>,
   Assert<Equal<OrderRefundCreated, { order: WebhookOrder; payment_id: string; refund_id: string }>>,
   Assert<Equal<OrderRefundFailed, { order: WebhookOrder; payment_id: string; refund_id: string }>>,
   Assert<Equal<OrderRefundSucceeded, { order: WebhookOrder; payment_id: string; refund_id: string }>>,
@@ -299,9 +296,9 @@ export type OrderContracts = [
   Assert<Equal<keyof RentalMoney, "line_price" | "discounts" | "tax">>,
   Assert<Equal<RentalMoney["discounts"], OrderDiscount[]>>,
   Assert<Equal<RentalMoney["tax"], LineTax>>,
-  Assert<Equal<OrderRentalLine["type"]["subscription_order_line_id"], string>>,
+  Assert<Equal<OrderRentalLine["type"]["order_line_id"], string>>,
   Assert<Missing<OrderRentalLine["type"], "origin">>,
-  Assert<Equal<WebhookLineType<"rental">["subscription_order_line_id"], string>>,
+  Assert<Equal<WebhookLineType<"rental">["order_line_id"], string>>,
   Assert<Missing<WebhookLineType<"rental">, "origin">>,
   Assert<Equal<OrderRentalLine["type"]["money"], RentalMoney>>,
   Assert<Equal<Extract<LineTax, { type: "reverse_charge" }>, { type: "reverse_charge"; tax_category_id: string }>>,

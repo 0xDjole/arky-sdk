@@ -89,7 +89,7 @@ test("exact configuration reads never fall back to a search or a create", async 
     `/v1/spaces/${SPACE_ID}/locations/by-key/warehouse`,
     `/v1/spaces/${SPACE_ID}/markets/${marketId}`,
     `/v1/spaces/${SPACE_ID}/locations/location-id`,
-    `/v1/spaces/${SPACE_ID}/payment-options/key/processor`,
+    `/v1/spaces/${SPACE_ID}/payment-options/by-key/processor`,
     `/v1/spaces/${SPACE_ID}/payment-options/exact`,
   ]);
   assert.ok(calls.every((call) => call.url.search === "" && call.method === "GET"));

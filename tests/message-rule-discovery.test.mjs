@@ -10,7 +10,7 @@ const address = "4b6d8f0a-2e3a-4b7d-9f1c-3e5a7b9d1f2a";
 const replyAddress = "8e0a2c4e-6b7d-4f9a-b1c3-5d7f9b1d3f5a";
 const testMessage = "1a5c8e27-4b39-4d60-a2f7-9e3d0c6b5a18";
 const access = "5b7e2c94-1d38-4f60-a9e5-3c8d0f2b6a17";
-const content = { en: { subject: "Order {{order.number}}", preheader: null, html: "<p>Thanks</p>", text: "Thanks" } };
+const content = { en: { subject: "Order {{order.number}}", preheader: { type: "none" }, html: "<p>Thanks</p>", text: "Thanks" } };
 const email = { sender_provider_id: address, from_name: "Shop", reply_to_provider_id: replyAddress, default_language: "en", content };
 const phone = { channels: [{ type: "sms", text: "See you at {{booking.starts_at}}" }] };
 
@@ -41,7 +41,7 @@ test("message rule query filters by type and the starters carry their wording an
 
 test("a space's message rule keeps the app's id, its key, its type with the wording, and its switch", async (context) => {
   const type = { type: "order_confirmed_alert_email", recipients: [{ type: "access", access_id: access, language: "en" }, { type: "email", email: "owner@example.test", language: "bs" }], email };
-  const reminder = { type: "order_booking_item_reminder_phone", before: 86400, services: { type: "all" }, phone: { default_language: "en", content: { en: phone } } };
+  const reminder = { type: "order_booking_line_reminder_phone", before: 86400, services: { type: "all" }, phone: { default_language: "en", content: { en: phone } } };
   const saved = { id: rule, space_id: space, key: "new-order-alert", type, status: { type: "active", since: 1 }, created_at: 1, updated_at: 2 };
   const { client, calls } = setup(context, (call) => call.method === "DELETE" ? true : saved);
   const api = client.notification.messageRule;
@@ -66,7 +66,7 @@ test("a space's message rule keeps the app's id, its key, its type with the word
 
 test("a message rule preview renders one language and wording, and a test is sent under the rule with the app's id", async (context) => {
   const preview = { type: "email", language: "en", subject: "Order 42", html: "<p>Thanks</p>", text: "Thanks" };
-  const sent = { id: testMessage, type: { type: "message_rule_test_email", message_rule_id: rule, sender_provider_id: address }, to: "owner@example.test", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "waiting" }, created_at: 1, updated_at: 1 };
+  const sent = { id: testMessage, space_id: space, type: { type: "message_rule_test_email", message_rule_id: rule, sender_provider_id: address }, to: "owner@example.test", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "waiting" }, created_at: 1, updated_at: 1 };
   const { client, calls } = setup(context, (call) => call.url.pathname.endsWith("/preview") ? preview : sent);
   const api = client.notification.messageRule;
   assert.deepEqual(await api.preview({ space_id: space, id: rule, language: "en", wording: "main" }), preview);
@@ -88,7 +88,7 @@ test("phone wording lists Viber, WhatsApp and SMS in the order they are tried, a
     { type: "whats_app", name: "booking_reminder", values: { starts_at: "{{booking.starts_at}}" } },
     { type: "sms", text: "See you at {{booking.starts_at}}" },
   ];
-  const reminder = { type: "order_booking_item_reminder_phone", before: 86400, services: { type: "all" }, phone: { default_language: "bs", content: { bs: { channels } } } };
+  const reminder = { type: "order_booking_line_reminder_phone", before: 86400, services: { type: "all" }, phone: { default_language: "bs", content: { bs: { channels } } } };
   const preview = { type: "phone", language: "bs", channels: [{ type: "viber", text: "See you at 10:00" }, { type: "whats_app", text: "See you at 10:00" }, { type: "sms", text: "See you at 10:00" }] };
   const saved = { id: phoneRule, space_id: space, key: "reminder", type: reminder, status: { type: "active", since: 1 }, created_at: 1, updated_at: 1 };
   const { client, calls } = setup(context, (call) => call.url.pathname.endsWith("/preview") ? preview : saved);

@@ -145,7 +145,10 @@ export const createDefaultAccessGrantApi = (apiConfig: ApiConfig) => ({
   },
 
   delete(params: DeleteDefaultAccessGrantParams, options?: RequestOptions): Promise<void> {
-    return apiConfig.httpClient.delete<void>(spaceRecordPath(params.space_id, "default-access-grants", params.id), options);
+    return apiConfig.httpClient.delete<void>(spaceRecordPath(params.space_id, "default-access-grants", params.id), {
+      ...options,
+      params: { expected_updated_at: params.expected_updated_at },
+    });
   },
 });
 

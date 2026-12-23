@@ -64,6 +64,10 @@ function receipt(state = { type: "requested" }) {
   };
 }
 
+function detail(state) {
+  return { ...receipt(state), deliverable: false };
+}
+
 test("fiscal devices are queried by place, type and status, read, made under the app's id, renamed and archived by version", async (context) => {
   const calls = recordFetch(context, (call) => (call.path.endsWith("/query") ? { items: [device()], cursor: "devices" } : device()));
   const root = admin();
@@ -122,23 +126,23 @@ test("a device's desk keys are listed as the plain array Arky answers, made unde
   assert.equal(calls.length, 4);
 });
 
-test("fiscal receipts are queried for several Orders or the open ones, read, copied and corrected under app-picked ids with the cashier named, and settled by hand", async (context) => {
+test("fiscal receipts are queried for several Orders or the open ones, read, copied and corrected under app-picked ids with the cashier named, and settled by hand at the version read", async (context) => {
   const calls = recordFetch(context, (call) => {
-    if (call.path.endsWith("/query")) return { items: [receipt()], cursor: null };
-    if (call.path.endsWith("/correction")) return [receipt(), receipt()];
-    return receipt();
+    if (call.path.endsWith("/query")) return { items: [detail()], cursor: null };
+    if (call.path.endsWith("/correction")) return [detail(), detail()];
+    return detail();
   });
   const root = admin();
   const api = root.commerce.order.fiscalReceipt;
-  assert.deepEqual(await api.find({ space_id: spaceId, index: "fiscal_receipts", order_ids: [ids.order, ids.otherOrder] }), { items: [receipt()], cursor: null });
+  assert.deepEqual(await api.find({ space_id: spaceId, index: "fiscal_receipts", order_ids: [ids.order, ids.otherOrder] }), { items: [detail()], cursor: null });
   await api.find({ space_id: spaceId, index: "fiscal_receipts", open: true, limit: 50, cursor: "next" });
-  assert.deepEqual(await api.get({ space_id: spaceId, fiscal_receipt_id: receiptId }), receipt());
+  assert.deepEqual(await api.get({ space_id: spaceId, fiscal_receipt_id: receiptId }), detail());
   await api.copy({ space_id: spaceId, fiscal_receipt_id: receiptId, id: copyId, cashier_name: "Ana Kovač" });
   assert.equal((await api.correct({ space_id: spaceId, fiscal_receipt_id: receiptId, id: correctionId, reason: "Wrong buyer", then: { type: "receipt_again" }, cashier_name: "Ana Kovač" })).length, 2);
   await api.correct({ space_id: spaceId, fiscal_receipt_id: receiptId, id: correctionId, reason: "Money not taken", then: { type: "wait_for_money" }, cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" });
-  await api.settle({ space_id: spaceId, fiscal_receipt_id: receiptId, outcome: { type: "issued_on_other_device", number: "BLOCK-17", issued_at: 5 } });
-  await api.settle({ space_id: spaceId, fiscal_receipt_id: receiptId, outcome: { type: "written_by_hand", hand_number: "17", written_at: 6 } });
-  await api.settle({ space_id: spaceId, fiscal_receipt_id: receiptId, outcome: { type: "not_issued" } });
+  await api.settle({ space_id: spaceId, fiscal_receipt_id: receiptId, expected_updated_at: 3, outcome: { type: "issued_on_other_device", number: "BLOCK-17", issued_at: 5 } });
+  await api.settle({ space_id: spaceId, fiscal_receipt_id: receiptId, expected_updated_at: 4, outcome: { type: "written_by_hand", hand_number: "17", written_at: 6 } });
+  await api.settle({ space_id: spaceId, fiscal_receipt_id: receiptId, expected_updated_at: 5, outcome: { type: "not_issued" } });
   const base = `/v1/spaces/${spaceId}/fiscal-receipts`;
   const queryPath = `${base}/query`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
@@ -148,9 +152,9 @@ test("fiscal receipts are queried for several Orders or the open ones, read, cop
     ["POST", `${base}/${receiptId}/copy`, {}, { id: copyId, cashier_name: "Ana Kovač" }],
     ["POST", `${base}/${receiptId}/correction`, {}, { id: correctionId, reason: "Wrong buyer", then: { type: "receipt_again" }, cashier_name: "Ana Kovač" }],
     ["POST", `${base}/${receiptId}/correction`, {}, { id: correctionId, reason: "Money not taken", then: { type: "wait_for_money" }, cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" }],
-    ["POST", `${base}/${receiptId}/settle`, {}, { outcome: { type: "issued_on_other_device", number: "BLOCK-17", issued_at: 5 } }],
-    ["POST", `${base}/${receiptId}/settle`, {}, { outcome: { type: "written_by_hand", hand_number: "17", written_at: 6 } }],
-    ["POST", `${base}/${receiptId}/settle`, {}, { outcome: { type: "not_issued" } }],
+    ["POST", `${base}/${receiptId}/settle`, {}, { expected_updated_at: 3, outcome: { type: "issued_on_other_device", number: "BLOCK-17", issued_at: 5 } }],
+    ["POST", `${base}/${receiptId}/settle`, {}, { expected_updated_at: 4, outcome: { type: "written_by_hand", hand_number: "17", written_at: 6 } }],
+    ["POST", `${base}/${receiptId}/settle`, {}, { expected_updated_at: 5, outcome: { type: "not_issued" } }],
   ]);
   await assert.rejects(async () => api.copy({ space_id: spaceId, fiscal_receipt_id: receiptId, id: "copy", cashier_name: "Ana Kovač" }), {
     name: "TypeError",
@@ -160,10 +164,24 @@ test("fiscal receipts are queried for several Orders or the open ones, read, cop
   assert.equal(calls.length, 9);
 });
 
-test("the receipts an order owes now are issued on the order's issue route, naming the desk device and the cashier", async (context) => {
-  const calls = recordFetch(context, () => [receipt()]);
+test("the receipts of one order are read straight from the order, a page at a time, right after they are saved", async (context) => {
+  const saved = detail();
+  const calls = recordFetch(context, (call) => ({ items: [saved], cursor: call.query.cursor ? null : "receipts:+/=" }));
   const api = admin().commerce.order.fiscalReceipt;
-  assert.deepEqual(await api.issue({ space_id: spaceId, order_id: ids.order, fiscal_device_id: deviceId, cashier_name: "Ana Kovač" }), [receipt()]);
+  assert.deepEqual(await api.findByOrder({ space_id: spaceId, order_id: ids.order, limit: 1 }), { items: [saved], cursor: "receipts:+/=" });
+  assert.deepEqual(await api.findByOrder({ space_id: spaceId, order_id: ids.order, limit: 1, cursor: "receipts:+/=" }), { items: [saved], cursor: null });
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
+    ["GET", `/v1/spaces/${spaceId}/fiscal-receipts`, { order_id: ids.order, limit: "1" }, null],
+    ["GET", `/v1/spaces/${spaceId}/fiscal-receipts`, { order_id: ids.order, limit: "1", cursor: "receipts:+/=" }, null],
+  ]);
+  await assert.rejects(async () => api.findByOrder({ space_id: "space", order_id: ids.order }), TypeError);
+  assert.equal(calls.length, 2);
+});
+
+test("the receipts an order owes now are issued on the order's issue route, naming the desk device and the cashier", async (context) => {
+  const calls = recordFetch(context, () => [detail()]);
+  const api = admin().commerce.order.fiscalReceipt;
+  assert.deepEqual(await api.issue({ space_id: spaceId, order_id: ids.order, fiscal_device_id: deviceId, cashier_name: "Ana Kovač" }), [detail()]);
   await api.issue({ space_id: spaceId, order_id: "order/a", fiscal_device_id: deviceId, cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `/v1/spaces/${spaceId}/orders/${ids.order}/fiscal-receipts/issue`, {}, { fiscal_device_id: deviceId, cashier_name: "Ana Kovač" }],
@@ -272,7 +290,7 @@ test("a Croatian receipt is read with what it froze when it was made: the seller
     vat: "in_vat_system",
   };
   const croatian = (id, buyer, cashier, payment_method) => ({
-    ...receipt(),
+    ...detail(),
     id,
     type: { type: "sale", targets: [{ type: "booking", order_line_id: ids.line }], payments: [{ payment_id: ids.payment, amount: 5000 }] },
     document: {
@@ -369,7 +387,7 @@ test("a release Arky refuses ends with Arky's own code: an archived device, a st
 
 test("an advance receipt names what it is for: the goods, one target, or the advance it follows", async (context) => {
   const advance = (id, type) => ({
-    ...receipt(),
+    ...detail(),
     id,
     type: { ...type, payments: [{ payment_id: ids.payment, amount: 5000 }] },
     document: {
@@ -383,12 +401,12 @@ test("an advance receipt names what it is for: the goods, one target, or the adv
   });
   const visit = advance(receiptId, { type: "advance_target", target: { type: "booking", order_line_id: ids.line } });
   const goods = advance(copyId, { type: "advance_goods" });
-  const next = advance(correctionId, { type: "next_advance", previous_advance_receipt_id: copyId });
+  const next = advance(correctionId, { type: "next_advance", advance_fiscal_receipt_id: copyId });
   const calls = recordFetch(context, (call) => (call.path.endsWith("/query") ? { items: [visit, goods, next], cursor: null } : visit));
   const root = admin();
   assert.deepEqual((await root.commerce.order.fiscalReceipt.get({ space_id: spaceId, fiscal_receipt_id: receiptId })).type.target, { type: "booking", order_line_id: ids.line });
   const page = await root.commerce.order.fiscalReceipt.find({ space_id: spaceId, index: "fiscal_receipts", order_ids: [ids.order] });
-  assert.deepEqual(page.items.map((item) => [item.type.type, item.type.previous_advance_receipt_id ?? null, item.print]), [
+  assert.deepEqual(page.items.map((item) => [item.type.type, item.type.advance_fiscal_receipt_id ?? null, item.print]), [
     ["advance_target", null, "not_printed"],
     ["advance_goods", null, "not_printed"],
     ["next_advance", copyId, "not_printed"],
@@ -398,7 +416,7 @@ test("an advance receipt names what it is for: the goods, one target, or the adv
 
 test("hand-path receipts read in the states Arky answers: TaxCore done on another device, and a printer's hand receipt from written to printed", async (context) => {
   const printer = (state) => ({
-    ...receipt(),
+    ...detail(),
     document: { type: "fbih_printer_items", lines: [{ target: { type: "booking", order_line_id: ids.line }, name: "Pregled", unit: "kom", label: "E", quantity: 1, unit_price: 5000 }], state },
   });
   const claim = { id: "claim-2", started_at: 6, deadline_at: 7, fence: 3 };
@@ -406,10 +424,10 @@ test("hand-path receipts read in the states Arky answers: TaxCore done on anothe
     { type: "written_by_hand", hand_number: "17", written_at: 5 },
     { type: "printing_after_hand", hand_number: "17", written_at: 5, claim },
     { type: "done_after_hand", hand_number: "17", written_at: 5, receipt_number: 204, printed_at: 8 },
-    { type: "print_failed_after_hand", hand_number: "17", written_at: 5, error: { type: "provider_rejected", message: "Paper out", provider_code: null, provider_http_status: null, at: 7 } },
+    { type: "print_failed_after_hand", hand_number: "17", written_at: 5, error: { type: "provider_rejected", message: "Paper out", answer: { type: "none" }, at: 7 } },
     { type: "done_on_other_device", receipt_number: "BLOCK-17", issued_at: 5 },
   ];
-  const taxcore = receipt({ type: "done_on_other_device", invoice_number: "AB12CD34-AB12CD34-17", issued_at: 5 });
+  const taxcore = detail({ type: "done_on_other_device", invoice_number: "AB12CD34-AB12CD34-17", issued_at: 5 });
   const answers = [taxcore, ...states.map(printer)];
   const calls = recordFetch(context, () => answers.shift());
   const api = admin().commerce.order.fiscalReceipt;
@@ -426,7 +444,7 @@ test("a settle on the other hand path ends with HAND_PATH_MISMATCH, and a held d
     errorResponse(409, "FISCAL_RECEIPT.DEVICE_HELD", "The fiscal device is held after a restore until the owner releases it"),
   ];
   const calls = recordFetch(context, () => answers.shift());
-  await assert.rejects(admin().commerce.order.fiscalReceipt.settle({ space_id: spaceId, fiscal_receipt_id: receiptId, outcome: { type: "issued_on_other_device", number: "BLOCK-17", issued_at: 5 } }), (error) => error instanceof ArkyApiError && error.statusCode === 409 && error.code === "FISCAL_RECEIPT.HAND_PATH_MISMATCH");
+  await assert.rejects(admin().commerce.order.fiscalReceipt.settle({ space_id: spaceId, fiscal_receipt_id: receiptId, expected_updated_at: 3, outcome: { type: "issued_on_other_device", number: "BLOCK-17", issued_at: 5 } }), (error) => error instanceof ArkyApiError && error.statusCode === 409 && error.code === "FISCAL_RECEIPT.HAND_PATH_MISMATCH");
   const agent = createFiscalDeviceAgent({ apiUrl, spaceId, token: deviceToken });
   await assert.rejects(agent.claim({ fiscal_receipt_id: receiptId }), (error) => error instanceof ArkyApiError && error.statusCode === 409 && error.code === "FISCAL_RECEIPT.DEVICE_HELD");
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
@@ -448,11 +466,11 @@ test("the desk agent's TaxCore claims carry the box body: invoiceRequest with it
   const advance = claimOf({ type: "advance_goods", payments: [{ payment_id: ids.payment, amount: 5000 }] }, "at_desk", {
     invoiceRequest: { invoiceType: "Advance", transactionType: "Sale", payment: [{ paymentType: "WireTransfer", amount: 50 }], items: [advanceLine(50)], cashier: "Ana Kovač", dateAndTimeOfIssue: "2027-01-15T01:00:00.000+01:00" },
   });
-  const settle = claimOf({ type: "advance_settle", advance_receipt_id: copyId }, "not_printed", {
+  const settle = claimOf({ type: "advance_settle", advance_fiscal_receipt_id: copyId }, "not_printed", {
     invoiceRequest: { invoiceType: "Advance", transactionType: "Refund", payment: [{ paymentType: "Other", amount: 80 }], items: [advanceLine(80)], cashier: "Ana Kovač", referentDocumentNumber: "AB12CD34-AB12CD34-2", referentDocumentDT: "2027-01-15T09:01:00.000+01:00" },
     advanceFinal: true,
   });
-  const final = claimOf({ type: "final", targets: [{ type: "booking", order_line_id: ids.line }], settle_receipt_id: correctionId, payments: [{ payment_id: ids.payment, amount: 2000 }] }, "at_desk", {
+  const final = claimOf({ type: "final", targets: [{ type: "booking", order_line_id: ids.line }], settle_fiscal_receipt_id: correctionId, payments: [{ payment_id: ids.payment, amount: 2000 }] }, "at_desk", {
     invoiceRequest: {
       invoiceType: "Normal",
       transactionType: "Sale",
@@ -469,7 +487,7 @@ test("the desk agent's TaxCore claims carry the box body: invoiceRequest with it
     advanceLastInvoiceDateTime: "2027-01-15T09:01:00.000+01:00",
   });
   const printer = {
-    ...claimOf({ type: "refund", original_receipt_id: copyId, payment_id: ids.payment, refund_id: correctionId }, "at_desk", null),
+    ...claimOf({ type: "refund", original_fiscal_receipt_id: copyId, payment_id: ids.payment, refund_id: correctionId }, "at_desk", null),
     request: {
       type: "fbih_printer",
       printer_request: {
@@ -523,12 +541,12 @@ test("a buyer's order carries the hand-path receipt copies a printer and TaxCore
 });
 
 
-test("a Croatian receipt past its clearance deadline is delivered once more by hand with an empty body", async (context) => {
-  const delivered = { ...receipt(), deliverable: false };
+test("a Croatian receipt past its clearance deadline is delivered once more by hand at the version read", async (context) => {
+  const delivered = detail();
   const calls = recordFetch(context, () => delivered);
-  assert.deepEqual(await admin().commerce.order.fiscalReceipt.deliver({ space_id: spaceId, fiscal_receipt_id: receiptId }), delivered);
+  assert.deepEqual(await admin().commerce.order.fiscalReceipt.deliver({ space_id: spaceId, fiscal_receipt_id: receiptId, expected_updated_at: 3 }), delivered);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/spaces/${spaceId}/fiscal-receipts/${receiptId}/deliver`, {}],
+    ["POST", `/v1/spaces/${spaceId}/fiscal-receipts/${receiptId}/deliver`, { expected_updated_at: 3 }],
   ]);
 });
 
@@ -546,7 +564,7 @@ test("the space's receipts are queried within a creation-time range, never by th
   assert.deepEqual(page.items.map((item) => item.deliverable), [true, false]);
   await api.find({ space_id: spaceId, index: "fiscal_receipts", open: true, created_at_from: 1 });
   assert.equal((await api.get({ space_id: spaceId, fiscal_receipt_id: receiptId })).deliverable, true);
-  assert.equal((await api.deliver({ space_id: spaceId, fiscal_receipt_id: receiptId })).deliverable, true);
+  assert.equal((await api.deliver({ space_id: spaceId, fiscal_receipt_id: receiptId, expected_updated_at: 3 })).deliverable, true);
   assert.deepEqual((await api.issue({ space_id: spaceId, order_id: ids.order, fiscal_device_id: deviceId, cashier_name: "Ana Kovač" })).map((item) => item.deliverable), [false]);
   const base = `/v1/spaces/${spaceId}/fiscal-receipts`;
   const queryPath = `${base}/query`;
@@ -554,7 +572,7 @@ test("the space's receipts are queried within a creation-time range, never by th
     ["POST", queryPath, {}, { index: "fiscal_receipts", created_at_from: 1, created_at_to: 5, limit: 2 }],
     ["POST", queryPath, {}, { index: "fiscal_receipts", open: true, created_at_from: 1 }],
     ["GET", `${base}/${receiptId}`, {}, null],
-    ["POST", `${base}/${receiptId}/deliver`, {}, {}],
+    ["POST", `${base}/${receiptId}/deliver`, {}, { expected_updated_at: 3 }],
     ["POST", `/v1/spaces/${spaceId}/orders/${ids.order}/fiscal-receipts/issue`, {}, { fiscal_device_id: deviceId, cashier_name: "Ana Kovač" }],
   ]);
   for (const call of calls) assert.equal("order_id" in call.query, false, "the Server refuses the old order_id");

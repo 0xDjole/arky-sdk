@@ -85,7 +85,7 @@ test("suppression queries keep their flat types, empty filtered-page cursors and
   const released = {
     ...record,
     id: "c99c70e6-1e6a-4c54-b4a0-75786cf4f168",
-    type: { type: "email_unsubscribe_released_client", email: "person@example.com", session_id: "5d2f1c8b-6a4e-4c39-9b71-2f8e0d47a3c6" },
+    type: { type: "email_unsubscribe_released_client", email: "person@example.com" },
   };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ url: new URL(url), method: init.method, body: init.body ? JSON.parse(String(init.body)) : undefined });

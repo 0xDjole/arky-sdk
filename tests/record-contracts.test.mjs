@@ -202,7 +202,7 @@ test("staff print a record through its own call with no body, and read one file 
 
 test("a signed-in person creates and reads a file of a record the site opens to them, with their own session", async (context) => {
   const link = { url: "https://private.example.test/user?signature=limited", expires_at: 1_900_000_300_000 };
-  const record = { id: recordId, space_id: ids.space, collection_id: collectionId, key: recordId, fields: chart().fields, status: { type: "active" }, created_at: 1, updated_at: 1 };
+  const record = { id: recordId, space_id: ids.space, collection_id: collectionId, key: recordId, fields: chart().fields, status: { type: "active" }, access: "fill", created_at: 1, updated_at: 1 };
   const calls = recordFetch(context, (call) => call.path.includes("/files/") ? link : record);
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: signedInStorage() });
   assert.deepEqual(await store.content.collectionRecord.create({ id: recordId, collection_id: collectionId, key: recordId, fields: patientFields, language: "en" }), record);

@@ -1,6 +1,11 @@
 import type { ApiConfig } from "../services/clientTypes";
 import type { HttpClient } from "../types/httpClient";
-import type { BookingResource, CreateOwnBookingResourceParams, UpdateOwnBookingResourceParams } from "../types/product";
+import type {
+  BookingResource,
+  CreateOwnBookingResourceParams,
+  FindOwnBookingResourcesParams,
+  UpdateOwnBookingResourceParams,
+} from "../types/product";
 import type { PrivateFileLink } from "../types/content";
 import type { BookingResourceScheduleRow, FindOwnBookingResourceBookingsParams } from "../types/order";
 import type { RequestOptions } from "../types/api";
@@ -49,17 +54,26 @@ import { segment, spacePath } from "./paths";
 
 const mePath = "/v1/identities/me";
 const tokensPath = `${mePath}/tokens`;
+const calendarsPath = `${mePath}/booking-resources`;
+
+function calendarPath(id: string): string {
+  return `${calendarsPath}/${segment(requireId(id, "booking resource"))}`;
+}
 
 export const createOwnBookingResourceApi = (httpClient: HttpClient) => ({
-  get(options?: RequestOptions): Promise<BookingResource> {
-    return httpClient.get<BookingResource>(`${mePath}/booking-resource`, options);
+  find(params: FindOwnBookingResourcesParams = {}, options?: RequestOptions): Promise<PaginatedResponse<BookingResource>> {
+    return httpClient.get<PaginatedResponse<BookingResource>>(calendarsPath, {
+      ...options,
+      params: { limit: params.limit, cursor: params.cursor },
+    });
   },
 
   create(params: CreateOwnBookingResourceParams, options?: RequestOptions): Promise<BookingResource> {
     return httpClient.post<BookingResource>(
-      `${mePath}/booking-resource`,
+      calendarsPath,
       {
         id: requireId(params.id, "booking resource"),
+        key: params.key,
         schedule: params.schedule,
       },
       options,
@@ -68,7 +82,7 @@ export const createOwnBookingResourceApi = (httpClient: HttpClient) => ({
 
   update(params: UpdateOwnBookingResourceParams, options?: RequestOptions): Promise<BookingResource> {
     return httpClient.put<BookingResource>(
-      `${mePath}/booking-resource`,
+      calendarPath(params.id),
       {
         expected_updated_at: params.expected_updated_at,
         schedule: params.schedule,
@@ -78,7 +92,7 @@ export const createOwnBookingResourceApi = (httpClient: HttpClient) => ({
   },
 
   findBookings(params: FindOwnBookingResourceBookingsParams, options?: RequestOptions): Promise<BookingResourceScheduleRow[]> {
-    return httpClient.get<BookingResourceScheduleRow[]>(`${mePath}/booking-resource/bookings`, {
+    return httpClient.get<BookingResourceScheduleRow[]>(`${calendarPath(params.id)}/bookings`, {
       ...options,
       params: { from: params.from, to: params.to },
     });
@@ -184,8 +198,8 @@ export function createIdentityMeApi(apiConfig: ApiConfig) {
             id: requireId(params.id, "API token"),
             space_id: requireSpaceId(params.space_id),
             name: params.name,
-            standard_spaces: params.standard_spaces,
-            expiry: params.expiry,
+            spaces: params.spaces,
+            expires: params.expires,
           },
           options,
         );

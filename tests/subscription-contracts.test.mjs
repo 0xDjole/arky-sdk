@@ -18,7 +18,7 @@ const paymentMethodId = "7a8b9c0d-1e2f-4a3b-4c5d-6e7f8091a2b3";
 const grantVersionId = "8b9c0d1e-2f3a-4b4c-8d6e-7f8091a2b3c4";
 
 const buyerPolicy = {
-  to_plan_id: "0297a4ae-a7b9-4883-988e-d4c523f5f942",
+  to_access_plan_id: "0297a4ae-a7b9-4883-988e-d4c523f5f942",
   actor: "buyer",
   mode: { type: "at_next_renewal" },
   commitment: "keep",
@@ -26,24 +26,23 @@ const buyerPolicy = {
 };
 const operatorPolicy = { ...buyerPolicy, actor: "operator", usage: "fresh" };
 const version = {
-  grant_version_id: grantVersionId,
+  id: grantVersionId,
+  access_plan_id: planId,
   access_id: accessId,
-  origin: { type: "assigned", assigned: { negotiated_minimum: false, plan_id: planId, assigned_at: 1, by_identity_id: identityId } },
-  schedule: { type: "one_time", stay: { type: "any_time" }, effective_at: 1, timezone: "UTC" },
-  fee_tax: { type: "none" },
+  type: { type: "assigned", by_identity_id: identityId, negotiated_minimum: false, effective_at: 1, timezone: "UTC" },
 };
 const sampleSubscription = {
   id: subscriptionId,
   space_id: spaceId,
-  offering_id: offeringId,
+  access_offering_id: offeringId,
   access_id: accessId,
   subject: { type: "identity", identity_id: identityId },
   target: { type: "self_subject" },
   occurrence: null,
   effective_at: 1,
-  valid_until: { type: "never" },
+  valid_until: { type: "at", at: 2_000_000 },
   remaining_renewals: null,
-  renewal: { type: "never", access_end: { type: "at", at: 2_000_000 } },
+  renewal: { type: "never" },
   status: { type: "active" },
   version,
   benefits: [],
@@ -51,6 +50,8 @@ const sampleSubscription = {
   created_at: 1,
   updated_at: 10,
 };
+
+const sampleDetail = { ...sampleSubscription, end: sampleSubscription.valid_until };
 
 const sampleChange = {
   subscription: sampleSubscription,
@@ -84,22 +85,22 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
     if (call.path.endsWith("/history") || call.path.endsWith("/orders") || call.path.endsWith("/query")) {
       return { items: [], cursor: null };
     }
-    return sampleSubscription;
+    return sampleDetail;
   });
 
   const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  await admin.commerce.subscription.find({ space_id: spaceId, index: "subscriptions", offering_id: offeringId, status: "active" });
-  await admin.commerce.subscription.get({ space_id: spaceId, id: subscriptionId });
-  await admin.commerce.subscription.assign({
-    space_id: spaceId,
+  await admin.commerce.subscription.find({ space_id: spaceId, index: "subscriptions", access_offering_id: offeringId, status: "active" });
+  assert.deepEqual(await admin.commerce.subscription.get({ space_id: spaceId, id: subscriptionId }), sampleDetail);
+  const assignment = {
     id: subscriptionId,
-    offering_id: offeringId,
-    plan_id: planId,
+    access_offering_id: offeringId,
+    access_plan_id: planId,
     access_id: accessId,
     subject: { type: "identity", identity_id: identityId },
     target: { type: "self_subject" },
-    access_end: { type: "never" },
-  });
+    valid_until: { type: "at", at: 2_000_000 },
+  };
+  await admin.commerce.subscription.assign({ space_id: spaceId, ...assignment });
   await admin.commerce.subscription.cancel({
     space_id: spaceId,
     id: subscriptionId,
@@ -133,7 +134,7 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
     id: subscriptionId,
     expected_updated_at: 10,
     access_id: accessId,
-    price: { price_id: priceId },
+    price_id: priceId,
   });
   await admin.commerce.subscription.switch({
     policy: operatorPolicy,
@@ -182,8 +183,9 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
       `GET /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/orders`,
     ],
   );
-  assert.equal(calls[2].body.plan_id, planId);
-  assert.deepEqual(calls[9].body.policy, operatorPolicy);
+  assert.deepEqual(calls[0].body, { index: "subscriptions", access_offering_id: offeringId, status: "active" });
+  assert.deepEqual(calls[2].body, assignment);
+  assert.deepEqual(calls[9].body, { policy: operatorPolicy, expected_updated_at: 10, access_id: accessId, price_id: priceId });
   assert.deepEqual(calls[10].body.policy, operatorPolicy);
   assert.deepEqual(calls.find((c) => c.url.pathname.endsWith("/schedule-end")).body, { expected_updated_at: 10, end_at: 2_000_000 });
   assert.deepEqual(calls.find((c) => c.url.pathname.endsWith("/payment-method")).body, {
@@ -203,7 +205,7 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
 test("admin reviews and confirms the exact cancellation refund", async (context) => {
   const refund = { currency: "eur", amount: 1250 };
   const review = { settlement: "refund_unused", effective_at: 1000, refund };
-  const calls = recordFetch(context, (call) => call.path.endsWith("/cancel/review") ? review : sampleSubscription);
+  const calls = recordFetch(context, (call) => call.path.endsWith("/cancel/review") ? review : sampleDetail);
   const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const base = { space_id: spaceId, id: subscriptionId };
   const body = { expected_updated_at: 10, horizon: { type: "immediate" }, settlement: "refund_unused" };
@@ -229,7 +231,7 @@ test("client subscription lifecycle ensures session and calls client routes clea
     if (call.path.endsWith("/history") || call.path.endsWith("/orders") || call.path.endsWith("/query")) {
       return { items: [], cursor: null };
     }
-    return sampleSubscription;
+    return sampleDetail;
   });
 
   const client = createArky({
@@ -272,7 +274,7 @@ test("client subscription lifecycle ensures session and calls client routes clea
     id: subscriptionId,
     expected_updated_at: 10,
     access_id: accessId,
-    price: { price_id: priceId },
+    price_id: priceId,
   });
   await client.commerce.subscription.switch({
     policy: buyerPolicy,
@@ -304,7 +306,7 @@ test("client subscription lifecycle ensures session and calls client routes clea
     grant_version_id: grantVersionId,
     language: "en",
     to_access_id: accessId,
-    price: { price_id: priceId },
+    price_id: priceId,
   });
 
   assert.deepEqual(
@@ -372,7 +374,7 @@ test("the client and the store read one grant version by id with the current key
   const termsDetail = {
     version,
     benefits: [],
-    offering_id: offeringId,
+    access_offering_id: offeringId,
     access_offering: { id: offeringId, key: "coffee-plans" },
     access: { id: accessId, key: "monthly-milk" },
   };

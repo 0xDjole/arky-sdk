@@ -17,6 +17,7 @@ import type {
   RecordedRefundReturned,
   RecordedRefundSent,
   RecordedRefundStatus,
+  TaxCoreDocumentType,
   RecordedMethod,
   RecordedPaymentStatus,
   PaymentRefundRequest,
@@ -130,7 +131,7 @@ export const recordedPayment: Payment = {
         },
         status: {
           type: "returned",
-          sent: { reference: "Payout 1", recorded_at: at, method: { type: "cash" } },
+          sent: { reference: { type: "text", text: "Payout 1" }, recorded_at: at, method: { type: "cash" } },
           returned: {
             reference: "Returned cash",
             recorded_at: at,
@@ -257,7 +258,7 @@ export type PaymentRecordContracts = [
     Equal<
       RecordedRefundMethod,
       | { type: "cash" }
-      | { type: "cash_with_identity_document"; number: string }
+      | { type: "cash_with_identity_document"; document_type: TaxCoreDocumentType; number: string }
       | { type: "card" }
       | { type: "bank_transfer" }
       | { type: "other" }

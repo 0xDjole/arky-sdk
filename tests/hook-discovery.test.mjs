@@ -78,10 +78,10 @@ test("the webhook event list carries the ten subscription events and access_offe
   for (const kept of ["access_offering.created", "access_offering.updated", "access_offering.deleted", "price.created", "price.updated", "price.deleted"]) {
     assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(kept), kept);
   }
-  for (const added of ["refund.created", "refund.failed", "fulfillment.dispatched", "order_booking_item.attended", "product_variant.created", "inventory_level.updated", "promotion.created", "company_location.created"]) {
+  for (const added of ["refund.created", "refund.failed", "fulfillment.dispatched", "order_booking_line.attended", "order_product_line.created", "product_variant.created", "inventory_level.updated", "promotion.created", "company_location.created"]) {
     assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(added), added);
   }
-  for (const retired of ["order.refunded", "fulfillment.sent", "order_booking_item.completed", "package.created", "package_item_price.deleted", "package_member.renewed", "space.created", "member.updated", "category.created", "category.updated", "category.deleted"]) {
+  for (const retired of ["order.refunded", "fulfillment.sent", "order_booking_item.attended", "order_booking_line.completed", "order_product_item.created", "package.created", "package_item_price.deleted", "package_member.renewed", "space.created", "member.updated", "category.created", "category.updated", "category.deleted"]) {
     assert.equal(WEBHOOK_UNIT_EVENT_TYPES.includes(retired), false, retired);
   }
 });

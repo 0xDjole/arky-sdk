@@ -1,3 +1,4 @@
+import type { When } from "./common";
 import type { EpochMilliseconds } from "./time";
 
 export type IdentityScope = { type: "network" } | { type: "space" };
@@ -109,7 +110,7 @@ export interface ChannelCodeSent {
 export interface RequestSignInCodeParams {
   space_id: string;
   identity_scope?: IdentityScope;
-  invitation?: { space_id: string; id: string };
+  invitation?: { space_id: string; grant_id: string };
   session_id: string;
   channel: ChallengeChannel;
   sms_only?: boolean;
@@ -148,20 +149,23 @@ export type SignInRefusalCode =
   | "ANONYMOUS_SESSION.NOT_ALLOWED"
   | "IDENTITY_CHANNEL.LIMIT";
 
-export type ApiTokenStandardSpaces = { type: "none" } | { type: "all" } | { type: "selected"; space_ids: string[] };
-
-export type ApiTokenExpiry = { type: "never" } | { type: "at"; expires_at: EpochMilliseconds };
+export type ApiTokenSpaces =
+  | { type: "own_space" }
+  | { type: "own_space_and_all_standard" }
+  | { type: "own_space_and_selected_standard"; space_ids: string[] }
+  | { type: "selected_standard"; space_ids: string[] };
 
 export type TokenStatus = { type: "active" } | { type: "revoked"; at: EpochMilliseconds };
 
 export interface ApiToken {
   id: string;
   space_id: string;
-  standard_spaces: ApiTokenStandardSpaces;
+  spaces: ApiTokenSpaces;
   identity_id: string;
   name: string;
   token_hint: string;
-  expiry: ApiTokenExpiry;
+  expires: When;
+  last_seen_at: EpochMilliseconds;
   status: TokenStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -177,8 +181,8 @@ export interface CreateApiTokenParams {
   id: string;
   space_id: string;
   name: string;
-  standard_spaces: ApiTokenStandardSpaces;
-  expiry: ApiTokenExpiry;
+  spaces: ApiTokenSpaces;
+  expires: When;
 }
 
 export interface FindApiTokensParams {

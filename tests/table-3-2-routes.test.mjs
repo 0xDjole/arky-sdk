@@ -210,7 +210,6 @@ test("Cerebras providers, step-embedded Agent config and WebRTC call routes send
                 model: { type: "cerebras", model_id: "gpt-oss-120b", effort: "low", provider_id: providerId },
                 instructions: "Help visitors concisely.",
                 confirmation: "explicit",
-                verification: "pin_or_link",
                 access_ids: [],
                 tools: {
                   links: {
@@ -221,7 +220,7 @@ test("Cerebras providers, step-embedded Agent config and WebRTC call routes send
                   save: {
                     instructions: "Save booking",
                     preload: false,
-                    type: { type: "save_record", collection_id: COLLECTION_ID, status: "draft", fields: [] },
+                    type: { type: "save_record", collection_id: COLLECTION_ID, status: "draft", field_ids: [ids.line] },
                   },
                   escalate: {
                     instructions: "Escalate when asked",
@@ -254,7 +253,9 @@ test("Cerebras providers, step-embedded Agent config and WebRTC call routes send
     ...fixedIdFactories,
     sessionStorage: visitorStorage(),
   });
+  const call = { conversation_id: ids.picked, message_id: ids.submission };
   const started = await store.support.call.startWebrtc({
+    ...call,
     inbox_key: "voice_desk",
     language: "en",
   });
@@ -263,6 +264,7 @@ test("Cerebras providers, step-embedded Agent config and WebRTC call routes send
   assert.deepEqual(
     await admin.support.call.startWebrtc({
       space_id: ids.space,
+      ...call,
       inbox_key: "voice_desk",
     }),
     webrtcCall,
@@ -273,7 +275,7 @@ test("Cerebras providers, step-embedded Agent config and WebRTC call routes send
     ["POST", `/v1/spaces/${ids.space}/space-providers/simulated-cerebras`, { id: providerId }],
     ["POST", `/v1/spaces/${ids.space}/space-providers/cerebras/${providerId}/replace-api-key`, { expected_updated_at: 5, api_key: "csk-next" }],
     ["POST", `/v1/spaces/${ids.space}/inboxes`, inboxBody],
-    ["POST", `/v1/spaces/${ids.space}/calls/webrtc`, { inbox_key: "voice_desk", language: "en" }],
-    ["POST", `/v1/spaces/${ids.space}/calls/webrtc`, { inbox_key: "voice_desk" }],
+    ["POST", `/v1/spaces/${ids.space}/calls/webrtc`, { ...call, inbox_key: "voice_desk", language: "en" }],
+    ["POST", `/v1/spaces/${ids.space}/calls/webrtc`, { ...call, inbox_key: "voice_desk" }],
   ]);
 });

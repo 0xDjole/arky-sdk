@@ -55,11 +55,6 @@ export type IndexRecordQuery =
   | ({ type: "select_all"; option_keys: string[] } & IndexLinkedField)
   | ({ type: "geo_location"; center: Coordinates; radius_meters: number } & IndexLinkedField);
 
-export interface IdentityDirectoryShare {
-  space_id: string;
-  allow_identity_records?: boolean;
-}
-
 export type ListSource =
   | "identity_bookings"
   | "locations"
@@ -76,6 +71,7 @@ export type ListSource =
   | "access_grants"
   | "default_access_grants"
   | "audit_logs"
+  | "jobs"
   | "message_rules"
   | "fiscal_devices"
   | "fiscal_receipts"
@@ -134,24 +130,23 @@ export type IndexType =
     }
   | {
       type: "identity_search";
-      shared_with: IdentityDirectoryShare[];
       links: IndexLink[];
       required: IndexRequiredRecords[];
     }
   | {
       type: "identity_record_search";
       identity_scope: IdentityScope;
-      identity_index_key: string;
-      record_lookup_key: string;
+      identity_index_id: string;
+      record_lookup_id: string;
     }
   | { type: "platform_identity_search" }
   | { type: "platform_space_search" }
   | { type: "staff_space_search" }
-  | { type: "member_space_search" }
+  | { type: "identity_space_search" }
   | { type: "space_identity_access_search" }
-  | { type: "member_space_grant_search" }
-  | { type: "own_membership_search" }
-  | { type: "outgoing_delivery_search" }
+  | { type: "identity_space_grant_search" }
+  | { type: "own_identity_access_search" }
+  | { type: "message_search" }
   | { type: "suppression_search" }
   | { type: "action_search" }
   | { type: "subscription_search" }
@@ -174,6 +169,7 @@ export type IndexType =
   | { type: "order_search" }
   | { type: "staff_order_search" }
   | { type: "order_booking_line_search" }
+  | { type: "order_invoice_search" }
   | { type: "payment_search" }
   | { type: "fulfillment_search" }
   | { type: "rental_search" }
@@ -267,6 +263,7 @@ export type IndexTarget =
   | "carts"
   | "orders"
   | "order_booking_lines"
+  | "order_invoices"
   | "payments"
   | "promotions"
   | "promotion_codes"
@@ -280,7 +277,7 @@ export type IndexTarget =
   | "conversations"
   | "calls"
   | "broadcasts"
-  | "outgoing_deliveries"
+  | "messages"
   | "suppressions"
   | "actions"
   | "digital_library_grants"
@@ -295,6 +292,7 @@ export type IndexTarget =
   | "shipping_methods"
   | "inboxes"
   | "audit_logs"
+  | "jobs"
   | "message_rules"
   | "fiscal_devices"
   | "fiscal_receipts"
@@ -327,9 +325,15 @@ export interface GetIndexParams {
   id: string;
 }
 
+export interface GetIndexByKeyParams {
+  space_id: string;
+  key: string;
+}
+
 export interface DeleteIndexParams {
   space_id: string;
   id: string;
+  expected_updated_at: EpochMilliseconds;
 }
 
 export interface AvailableIndexesParams {
@@ -440,7 +444,7 @@ export interface BookingResourceQueryParams {
   tier?: string;
   company_id?: string;
   company_location_id?: string;
-  offering_id?: string;
+  booking_offering_id?: string;
   query?: string;
   mode?: "keyword" | "semantic" | "hybrid";
   status?: "draft" | "active" | "archived" | "deleting";

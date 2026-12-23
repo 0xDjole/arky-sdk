@@ -26,7 +26,9 @@ import type {
   DeleteCompanyIdentityAccessParams,
   DeleteCompanyLocationParams,
   DeleteCompanyParams,
+  GetCompanyByKeyParams,
   GetCompanyIdentityAccessParams,
+  GetCompanyLocationByKeyParams,
   GetCompanyLocationParams,
   GetCompanyParams,
   ResendCompanyInviteParams,
@@ -79,6 +81,13 @@ export const createCompanyApi = (apiConfig: ApiConfig) => ({
 
   get(params: GetCompanyParams, options?: RequestOptions): Promise<Company> {
     return apiConfig.httpClient.get<Company>(spaceRecordPath(params.space_id, "companies", params.id), options);
+  },
+
+  getByKey(params: GetCompanyByKeyParams, options?: RequestOptions): Promise<Company> {
+    return apiConfig.httpClient.get<Company>(
+      spacePath(params.space_id, `companies/by-key/${segment(params.key)}`),
+      options,
+    );
   },
 
   getAccess(params: ClientGetCompanyAccessParams, options?: RequestOptions): Promise<CompanyUserAccess> {
@@ -169,6 +178,11 @@ export const createCompanyLocationApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.get<CompanyLocation>(locationPath(params.space_id, params.id), options);
     },
 
+    getByKey(params: GetCompanyLocationByKeyParams, options?: RequestOptions): Promise<CompanyLocation> {
+      const company = spaceRecordPath(params.space_id, "companies", requireId(params.company_id, "company"));
+      return apiConfig.httpClient.get<CompanyLocation>(`${company}/locations/by-key/${segment(params.key)}`, options);
+    },
+
     create(params: CreateCompanyLocationParams, options?: RequestOptions): Promise<CompanyLocation> {
       requireId(params.id, "company location");
       const { space_id, ...body } = params;
@@ -194,7 +208,6 @@ export const createCompanyLocationApi = (apiConfig: ApiConfig) => {
       const { space_id, id, ...body } = params;
       return apiConfig.httpClient.put<CompanyLocation>(locationPath(space_id, id), body, options);
     },
-
 
     ...taxRegistrationRoutes<CompanyLocation>(apiConfig, "company-locations"),
 

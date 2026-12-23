@@ -20,10 +20,6 @@ export type RentalReturnReason =
 
 export type ReturnDisposition =
   | { type: "restocked" }
-  | { type: "not_restocked"; reason?: string };
-
-export type DisposeReturnDisposition =
-  | { type: "restocked" }
   | { type: "not_restocked"; reason: string };
 
 export interface ReturnDecision {
@@ -36,6 +32,7 @@ export interface ReturnComponent {
   inventory_item_id: string;
   expected: number;
   received: number;
+  received_inventory_unit_ids: string[];
   missing: number;
   decisions: ReturnDecision[];
 }
@@ -53,13 +50,12 @@ export type RentalReturnUnitOutcome =
   | { type: "expected" }
   | { type: "missing"; marked_at: EpochMilliseconds }
   | { type: "received"; received_at: EpochMilliseconds }
-  | { type: "restocked"; decided_at: EpochMilliseconds }
-  | { type: "not_restocked"; reason?: string; decided_at: EpochMilliseconds };
+  | { type: "restocked"; received_at: EpochMilliseconds; decided_at: EpochMilliseconds }
+  | { type: "not_restocked"; received_at: EpochMilliseconds; reason: string; decided_at: EpochMilliseconds };
 
 export interface RentalReturnLine {
   id: string;
   inventory_unit_id: string;
-  inventory_item_id: string;
   reason: RentalReturnReason;
   note: OptionalText;
   outcome: RentalReturnUnitOutcome;
@@ -109,6 +105,43 @@ export interface ReturnDetail extends Return {
 
 export interface ReturnListItem extends Return {
   order_number: string | null;
+}
+
+export type ClientReturnDisposition = { type: "restocked" } | { type: "not_restocked" };
+
+export interface ClientReturnDecision {
+  quantity: number;
+  disposition: ClientReturnDisposition;
+  decided_at: EpochMilliseconds;
+}
+
+export interface ClientReturnComponent {
+  inventory_item_id: string;
+  expected: number;
+  received: number;
+  missing: number;
+  decisions: ClientReturnDecision[];
+}
+
+export type ClientOrderReturnLine = Omit<OrderReturnLine, "components"> & { components: ClientReturnComponent[] };
+
+export type ClientRentalReturnUnitOutcome =
+  | { type: "expected" }
+  | { type: "missing"; marked_at: EpochMilliseconds }
+  | { type: "received"; received_at: EpochMilliseconds }
+  | { type: "restocked"; received_at: EpochMilliseconds; decided_at: EpochMilliseconds }
+  | { type: "not_restocked"; received_at: EpochMilliseconds; decided_at: EpochMilliseconds };
+
+export type ClientRentalReturnLine = Omit<RentalReturnLine, "outcome"> & { outcome: ClientRentalReturnUnitOutcome };
+
+export type ClientReturnType =
+  | { type: "order_return"; order_id: string; lines: ClientOrderReturnLine[] }
+  | { type: "rental_return"; rental_id: string; lines: ClientRentalReturnLine[] };
+
+export type ClientReturn = Omit<Return, "type"> & { type: ClientReturnType };
+
+export interface ClientReturnDetail extends ClientReturn {
+  products: ReturnLineProduct[];
 }
 
 export interface ReturnComponentRequest {
@@ -183,7 +216,7 @@ export interface ReceiveReturnItem extends MissingReturnItem {
 }
 
 export interface DisposeReturnItem extends ReceiveReturnItem {
-  disposition: DisposeReturnDisposition;
+  disposition: ReturnDisposition;
 }
 
 export type ReturnCommand =
@@ -239,6 +272,20 @@ export interface FindReturnsParams {
 
 export interface ReturnFindParams extends FindReturnsParams {
   index: string;
+}
+
+export interface FindReturnsByOrderParams {
+  space_id: string;
+  order_id: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface FindReturnsByRentalParams {
+  space_id: string;
+  rental_id: string;
+  limit?: number;
+  cursor?: string | null;
 }
 
 export type ClientReturnFindParams = Omit<ReturnFindParams, "order_id" | "rental_id"> &

@@ -23,6 +23,7 @@ const RECORD_LINK_ID_KEYS: RecordLinkIdKeys = {
   booking_resource: "booking_resource_id",
   shipping_method: "shipping_method_id",
   market: "market_id",
+  sales_channel: "sales_channel_id",
   location: "location_id",
   company: "company_id",
   company_location: "company_location_id",

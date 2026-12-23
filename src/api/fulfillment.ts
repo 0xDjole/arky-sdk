@@ -3,6 +3,8 @@ import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
   ActOnFulfillmentParams,
+  FindFulfillmentsByOrderParams,
+  FindFulfillmentsByRentalParams,
   Fulfillment,
   FulfillmentFindParams,
   FulfillmentItem,
@@ -32,6 +34,22 @@ export const createFulfillmentApi = (apiConfig: ApiConfig) => {
         body,
         options,
       );
+    },
+
+    findByOrder(params: FindFulfillmentsByOrderParams, options?: RequestOptions): Promise<PaginatedResponse<Fulfillment>> {
+      const { space_id, ...query } = params;
+      return apiConfig.httpClient.get<PaginatedResponse<Fulfillment>>(spacePath(space_id, "fulfillments"), {
+        ...options,
+        params: query,
+      });
+    },
+
+    findByRental(params: FindFulfillmentsByRentalParams, options?: RequestOptions): Promise<PaginatedResponse<Fulfillment>> {
+      const { space_id, ...query } = params;
+      return apiConfig.httpClient.get<PaginatedResponse<Fulfillment>>(spacePath(space_id, "fulfillments"), {
+        ...options,
+        params: query,
+      });
     },
 
     get(params: GetFulfillmentParams, options?: RequestOptions): Promise<Fulfillment> {

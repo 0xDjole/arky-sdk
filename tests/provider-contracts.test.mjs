@@ -88,7 +88,7 @@ test("an unclear charge, a hold and a void each name the payment and its version
     ["POST", `${base}/void`, { expected_updated_at: 7, reason: "Recorded twice" }],
   ]);
   assert.equal(typeof api.cancel, "function");
-  assert.equal(typeof api.dismissIncoming, "function");
+  for (const gone of ["findIncoming", "retryIncoming", "dismissIncoming"]) assert.equal(gone in api, false, gone);
 });
 
 test("money commands refuse an invented id or space before any request", async (context) => {
@@ -110,30 +110,6 @@ test("a refused money command is propagated once with its code and never retried
     assert.equal(calls.length, 1);
     context.mock.restoreAll();
   }
-});
-
-test("only incoming payment jobs past their retry budget can be listed and retried on the same page", async (context) => {
-  const item = { type: "monri", payment_option_id: ids.paymentOption, job_id: "job-42", received_at: 4, budget_started_at: 9, attempts: 5 };
-  const page = { items: [item], cursor: "later" };
-  const calls = recordFetch(context, (call) => call.method === "GET" ? page : { success: true });
-  const request = { space_id: spaceId, cursor: "next" };
-  assert.deepEqual(await payments().findIncoming({ ...request, status: "review" }), page);
-  const retry = { ...request, job_id: item.job_id, payment_option_id: item.payment_option_id, expected_budget_started_at: item.budget_started_at };
-  assert.deepEqual(await payments().retryIncoming({ ...retry, resolution: "ignore" }), { success: true });
-  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["GET", `/v1/spaces/${spaceId}/incoming-payments`, { cursor: "next" }, null],
-    ["POST", `/v1/spaces/${spaceId}/incoming-payments/retry`, {}, { cursor: "next", job_id: "job-42", payment_option_id: ids.paymentOption, expected_budget_started_at: 9 }],
-  ]);
-});
-
-test("a stale incoming payment retry returns the conflict without a second command", async (context) => {
-  const calls = recordFetch(context, () => errorResponse(409, "CONFLICT", "The job changed"));
-  await assert.rejects(
-    payments().retryIncoming({ space_id: spaceId, job_id: "job-42", payment_option_id: ids.paymentOption, expected_budget_started_at: 9 }),
-    (error) => error.statusCode === 409,
-  );
-  assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0].body, { job_id: "job-42", payment_option_id: ids.paymentOption, expected_budget_started_at: 9 });
 });
 
 test("a refund made in Monri's back office is recorded under the app's refund id with its transaction", async (context) => {

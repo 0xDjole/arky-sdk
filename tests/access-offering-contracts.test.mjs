@@ -112,6 +112,7 @@ test("admin accessGrant endpoints manage identity-direct and company-direct gran
     id: grantId,
     space_id: spaceId,
     identity_id: identityId,
+    target: { type: "self_subject" },
     by_identity_id: identityId,
     effective_at: 1,
     timezone: "UTC",
@@ -205,17 +206,18 @@ test("admin accessGrant endpoints manage identity-direct and company-direct gran
 });
 
 test("access plans keep the offering in the route and issued access fixed on update", async (context) => {
-  const scope = { space_id: spaceId, offering_id: offeringId };
+  const scope = { space_id: spaceId, access_offering_id: offeringId };
   const plan = {
-    id: grantId, access_id: accessId, position: 1, status: { type: "active" },
-    type: { type: "one_time", stay: { type: "any_time" }, timezone: "Europe/Sarajevo" }, switches: [],
+    id: grantId, key: "monthly", access_id: accessId, position: 1, status: { type: "active" },
+    type: { type: "one_time", stay: { type: "any_time" } }, timezone: "Europe/Sarajevo", fee_tax: { type: "none" }, switches: [],
     archive_plan: { id: companyId, expected_updated_at: 90 },
   };
   const updated = {
-    expected_updated_at: 100, position: 2, status: { type: "archived" },
+    expected_updated_at: 100, key: "monthly-2027", position: 2, status: { type: "archived" },
+    fee_tax: { type: "taxed", tax_category_id: identityId, document_item: { type: "named", name: "Membership", unit: "month" } },
     switches: [
-      { to_plan_id: companyId, actor: "buyer", mode: { type: "one_time_on_confirmation" }, commitment: "keep", usage: "continue_compatible" },
-      { to_plan_id: locationId, actor: "operator", mode: { type: "restart_period_on_confirmation", unused: "forfeit" }, commitment: "start_new", usage: "fresh" },
+      { to_access_plan_id: companyId, actor: "buyer", mode: { type: "one_time_on_confirmation" }, commitment: "keep", usage: "continue_compatible" },
+      { to_access_plan_id: locationId, actor: "operator", mode: { type: "restart_period_on_confirmation", unused: "forfeit" }, commitment: "start_new", usage: "fresh" },
     ],
   };
   const path = `/v1/spaces/${spaceId}/access-offerings/${offeringId}/plans`;
@@ -225,59 +227,93 @@ test("access plans keep the offering in the route and issued access fixed on upd
   const arky = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   await arky.commerce.accessOffering.createPlan({ ...scope, ...plan });
   await arky.commerce.accessOffering.getPlan({ ...scope, id: plan.id });
+  await arky.commerce.accessOffering.getPlanByKey({ ...scope, key: "monthly" });
   await arky.commerce.accessOffering.updatePlan({ ...scope, id: plan.id, ...updated });
   await arky.commerce.accessOffering.findPlans({ ...scope, status: "archived", limit: 10, cursor: "page-2" });
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
-    ["POST", path], ["GET", path + "/" + plan.id], ["PUT", path + "/" + plan.id], ["GET", path],
+    ["POST", path], ["GET", path + "/" + plan.id], ["GET", path + "/by-key/monthly"], ["PUT", path + "/" + plan.id], ["GET", path],
   ]);
   assert.deepEqual(calls[0].body, plan);
-  assert.deepEqual(calls[2].body, updated);
-  assert.deepEqual(calls[3].query, { status: "archived", limit: "10", cursor: "page-2" });
+  assert.deepEqual(calls[3].body, updated);
+  assert.deepEqual(calls[4].query, { status: "archived", limit: "10", cursor: "page-2" });
 });
 
 test("an unused access plan is deleted by its version, and the offering stays in the route", async (context) => {
   const calls = recordFetch(context, () => ({ deleted: true }));
   const arky = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  const scope = { space_id: spaceId, offering_id: offeringId, id: grantId };
+  const scope = { space_id: spaceId, access_offering_id: offeringId, id: grantId };
   assert.deepEqual(await arky.commerce.accessOffering.deletePlan({ ...scope, expected_updated_at: 100 }), { deleted: true });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["DELETE", `/v1/spaces/${spaceId}/access-offerings/${offeringId}/plans/${grantId}`, { expected_updated_at: "100" }, null],
   ]);
   await assert.rejects(async () => arky.commerce.accessOffering.deletePlan({ ...scope, id: "basic", expected_updated_at: 100 }), TypeError);
-  await assert.rejects(async () => arky.commerce.accessOffering.deletePlan({ ...scope, offering_id: "clinic", expected_updated_at: 100 }), TypeError);
+  await assert.rejects(async () => arky.commerce.accessOffering.deletePlan({ ...scope, access_offering_id: "clinic", expected_updated_at: 100 }), TypeError);
   assert.equal(calls.length, 1);
 });
 
-test("a customer change previews one page and controls the same source plan by version", async (context) => {
-  const scope = { space_id: spaceId, offering_id: offeringId, id: grantId };
-  const root = "/v1/spaces/" + spaceId + "/access-offerings/" + offeringId + "/plans/" + grantId + "/migration/";
-  const progress = { examined: 5, applied: 1, scheduled: 2, proposed: 1, skipped: 1, skip_reasons: [{ reason: "conflict", count: 1 }] };
-  const calls = recordFetch(context, (call) => call.path === root + "preview"
-    ? { progress, cursor: "remaining" }
-    : { ...scope, migration: { type: "running", run: { progress } } });
-  const { accessOffering } = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce;
-  const terms = {
-    expected_updated_at: 100,
-    segments: [{
-      market_id: companyId, tier: "retail", source_price_id: accessId, accepted_unit_price: 1500,
-      change: {
-        type: "reprice", timing: "next_renewal",
-        price: { price_id: accessId, price_updated_at: 105, unit_amount: 1200, fee_tax: { type: "none" } },
-      },
-    }],
+test("a move of customers previews one page, starts under the app's id and is controlled by the plan's version", async (context) => {
+  const scope = { space_id: spaceId, access_offering_id: offeringId, id: grantId };
+  const jobId = "7a8b9c0d-1e2f-4a3b-8c5d-6e7f8091a2b3";
+  const plan = `/v1/spaces/${spaceId}/access-offerings/${offeringId}/plans/${grantId}`;
+  const progress = { examined: 5, applied: 1, scheduled: 2, skipped: 2, skip_reasons: [{ reason: "conflict", count: 2 }] };
+  const segments = [{
+    market_id: companyId, tier: "retail", source_price_id: accessId, accepted_unit_price: 1500,
+    change: {
+      type: "reprice", timing: "next_renewal",
+      price: { price_id: accessId, price_updated_at: 105, unit_amount: 1200, fee_tax: { type: "none" } },
+    },
+  }];
+  const job = {
+    id: jobId, space_id: spaceId,
+    type: { type: "access_plan_migration", access_plan_id: grantId, by_identity_id: identityId, segments, progress, status: { type: "running", cursor: { type: "start" } } },
+    created_at: 100, updated_at: 100,
   };
-  const page = await accessOffering.previewMigration({ ...scope, ...terms, cursor: "after" });
-  assert.deepEqual(page, { progress, cursor: "remaining" });
-  const running = await accessOffering.startMigration({ ...scope, ...terms });
-  assert.deepEqual(running.migration.run.progress, progress);
+  const calls = recordFetch(context, (call) => {
+    if (call.path.endsWith("/preview")) return { progress, cursor: "remaining" };
+    return call.path.endsWith("/migrations") ? { items: [job], cursor: null } : job;
+  });
+  const { accessOffering } = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce;
+  assert.deepEqual(await accessOffering.previewMigration({ ...scope, expected_updated_at: 100, segments, cursor: "after" }), { progress, cursor: "remaining" });
+  const running = await accessOffering.startMigration({ ...scope, job_id: jobId, expected_updated_at: 100, segments });
+  assert.deepEqual(running, job);
+  assert.deepEqual((await accessOffering.findMigrations({ ...scope, limit: 5, cursor: "older" })).items, [job]);
   await accessOffering.pauseMigration({ ...scope, expected_updated_at: 101 });
   await accessOffering.resumeMigration({ ...scope, expected_updated_at: 102 });
   await accessOffering.stopMigration({ ...scope, expected_updated_at: 103 });
-  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", root + "preview", { ...terms, cursor: "after" }],
-    ["POST", root + "start", terms],
-    ["POST", root + "pause", { expected_updated_at: 101 }],
-    ["POST", root + "resume", { expected_updated_at: 102 }],
-    ["POST", root + "stop", { expected_updated_at: 103 }],
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
+    ["POST", `${plan}/migration/preview`, {}, { expected_updated_at: 100, segments, cursor: "after" }],
+    ["POST", `${plan}/migration/start`, {}, { id: jobId, expected_updated_at: 100, segments }],
+    ["GET", `${plan}/migrations`, { limit: "5", cursor: "older" }, null],
+    ["POST", `${plan}/migration/pause`, {}, { expected_updated_at: 101 }],
+    ["POST", `${plan}/migration/resume`, {}, { expected_updated_at: 102 }],
+    ["POST", `${plan}/migration/stop`, {}, { expected_updated_at: 103 }],
+  ]);
+  await assert.rejects(async () => accessOffering.startMigration({ ...scope, job_id: "move", expected_updated_at: 100, segments }), {
+    name: "TypeError", message: "The job id must be a canonical UUID v4 picked by the app",
+  });
+  await assert.rejects(async () => accessOffering.startMigration({ ...scope, expected_updated_at: 100, segments }), TypeError);
+  assert.equal(calls.length, 6);
+});
+
+test("the jobs of a space are listed by type and retried or dismissed at the version read", async (context) => {
+  const job = {
+    id: grantId, space_id: spaceId,
+    type: { type: "incoming_email", provider_id: accessId, from: "buyer@example.test", recipients: ["shop@example.test"], received_at: 90, attempts: 5 },
+    created_at: 90, updated_at: 95,
+  };
+  const calls = recordFetch(context, (call) => {
+    if (call.method === "POST") return { success: true };
+    return call.path.endsWith("/jobs") ? { items: [job], cursor: null } : job;
+  });
+  const { jobs } = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
+  assert.deepEqual(await jobs.find({ space_id: spaceId, type: "incoming_email", limit: 20, cursor: "next" }), { items: [job], cursor: null });
+  assert.deepEqual(await jobs.get({ space_id: spaceId, id: grantId }), job);
+  assert.deepEqual(await jobs.retry({ space_id: spaceId, id: grantId, expected_updated_at: 95 }), { success: true });
+  assert.deepEqual(await jobs.dismiss({ space_id: spaceId, id: grantId, expected_updated_at: 95 }), { success: true });
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
+    ["GET", `/v1/spaces/${spaceId}/jobs`, { type: "incoming_email", limit: "20", cursor: "next" }, null],
+    ["GET", `/v1/spaces/${spaceId}/jobs/${grantId}`, {}, null],
+    ["POST", `/v1/spaces/${spaceId}/jobs/${grantId}/retry`, {}, { expected_updated_at: 95 }],
+    ["POST", `/v1/spaces/${spaceId}/jobs/${grantId}/dismiss`, {}, { expected_updated_at: 95 }],
   ]);
 });

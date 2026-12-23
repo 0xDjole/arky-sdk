@@ -1,10 +1,10 @@
 import type { Days, EpochMilliseconds } from "./time";
 import type { SortDirection } from "./common";
-import type { EmailContent, PhoneContent } from "./notification";
+import type { MessageRuleEmail, MessageRulePhone, PhoneContent } from "./notification";
 
 export type MessageBroadcastTarget =
   | { type: "access"; access_id: string }
-  | { type: "access_offering"; offering_id: string };
+  | { type: "access_offering"; access_offering_id: string };
 
 export type MessageBroadcastCondition =
   | { type: "ordered_product"; product_id: string }
@@ -21,27 +21,20 @@ export type MessageBroadcastAudience =
     }
   | { type: "identities"; conditions: MessageBroadcastCondition[] };
 
-export interface MessageBroadcastEmail {
-  sender_provider_id: string;
-  from_name: string;
-  reply_to_provider_id: string;
-  default_language: string;
-  content: Record<string, EmailContent>;
-}
-
 export type MessageBroadcastStatus =
   | { type: "draft" }
   | { type: "scheduled"; send_at: EpochMilliseconds }
   | { type: "sending"; started_at: EpochMilliseconds }
-  | { type: "sent"; started_at: EpochMilliseconds; recipient_count: number };
+  | { type: "sent"; started_at: EpochMilliseconds; recipient_count: number }
+  | { type: "stopped"; at: EpochMilliseconds };
 
 export type MessageBroadcastStatusName = MessageBroadcastStatus["type"];
 
 export type MessageBroadcastTypeName = "email" | "phone";
 
 export type MessageBroadcastType =
-  | ({ type: "email" } & MessageBroadcastEmail)
-  | { type: "phone"; default_language: string; content: Record<string, PhoneContent> };
+  | { type: "email"; email: MessageRuleEmail }
+  | { type: "phone"; phone: MessageRulePhone };
 
 export interface MessageBroadcast {
   id: string;
@@ -112,6 +105,11 @@ export interface MessageBroadcastFindParams extends Omit<FindMessageBroadcastsBy
 export interface GetMessageBroadcastParams {
   space_id: string;
   id: string;
+}
+
+export interface GetMessageBroadcastByKeyParams {
+  space_id: string;
+  key: string;
 }
 
 export interface GetMessageBroadcastFieldsParams {

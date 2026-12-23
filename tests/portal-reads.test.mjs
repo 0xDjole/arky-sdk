@@ -25,6 +25,7 @@ function intakeRecord(id, created_at) {
     key: id,
     fields: [{ id: "6f8b3e1a-7c4d-4902-b8e5-1a9d3c7e5f20", schema_field_id: "7a9c4f2b-8d5e-4a13-9c06-2b0e4d8f6a31", key: "note", type: { type: "text", value: "Nalaz" }, unique_reference: false }],
     status: { type: "active" },
+    access: "read",
     created_at,
     updated_at: created_at,
   };

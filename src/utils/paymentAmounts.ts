@@ -29,7 +29,7 @@ function paid(payment: Payment): number {
 
 const PENDING_STRIPE_REFUND_STATUSES: readonly string[] = [
   "requested",
-  "creating",
+  "sending",
   "unknown_before_id",
   "unknown_before_id_exhausted",
   "unknown",

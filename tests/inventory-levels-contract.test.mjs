@@ -19,7 +19,7 @@ function commerce() {
 test("inventory levels keep combined parent filters, ordering and empty-page continuations", async (context) => {
   const responses = [
     { items: [], cursor: "next-projected-page" },
-    { items: [{ id: "level", on_hand: 10, reserved: 12, unavailable: 2, in_inspection: 0, available: -4 }], cursor: null },
+    { items: [{ id: "level", space_id: SPACE_ID, inventory_item_id: "component", location_id: "warehouse", created_at: 1, updated_at: 2, on_hand: 10, reserved: 12, unavailable: 2, in_inspection: 0, available: -4 }], cursor: null },
   ];
   const calls = recordFetch(context, () => responses.shift());
   const client = arkyClient();
@@ -52,7 +52,7 @@ test("an inventory index failure stays an error rather than zero stock", async (
 });
 
 test("inventory history queries keep combined filters, empty continuations and exact quantity changes", async (context) => {
-  const record = { id: "movement", inventory_item_id: "item", tracking: { type: "individual", inventory_unit_id: "unit" }, location_id: "location", delta: -1, after: 7, reason: { type: "dispatched" }, action_id: actionId(1) };
+  const record = { id: "movement", space_id: SPACE_ID, inventory_item_id: "item", tracking: { type: "individual", inventory_unit_id: "unit" }, location_id: "location", delta: -1, after: 7, reason: { type: "dispatched", fulfillment_id: "fulfillment" }, action_id: actionId(1), created_at: 3 };
   const responses = [{ items: [], cursor: "movement-next" }, { items: [record], cursor: null }];
   const calls = recordFetch(context, () => responses.shift());
   const client = arkyClient();
@@ -71,7 +71,7 @@ test("inventory history queries keep combined filters, empty continuations and e
 });
 
 test("stock reads keep unavailable and negative available quantities with the item's identity", async (context) => {
-  const record = { id: "level", inventory_item_id: "item", location_id: "location", on_hand: 2, reserved: 5, unavailable: 1, in_inspection: 0, available: -4, item: { key: "stock-item", sku: { type: "none" }, tracking: { type: "tracked" } } };
+  const record = { id: "level", space_id: OTHER_SPACE_ID, inventory_item_id: "item", location_id: "location", created_at: 1, updated_at: 2, on_hand: 2, reserved: 5, unavailable: 1, in_inspection: 0, available: -4, item: { key: "stock-item", sku: { type: "none" }, tracking: { type: "tracked" } } };
   const calls = recordFetch(context, () => ({ items: [record], cursor: null }));
   const query = { space_id: OTHER_SPACE_ID, inventory_item_ids: ["item"], location_id: "location", limit: 5, cursor: "" };
   assert.deepEqual(await commerce().inventoryLevel.findStock(query), { items: [record], cursor: null });
@@ -80,7 +80,7 @@ test("stock reads keep unavailable and negative available quantities with the it
 });
 
 test("stock commands carry the app-picked action id and the exact incoming stock", async (context) => {
-  const record = { id: levelId, on_hand: 10, reserved: 2, unavailable: 3, in_inspection: 0, available: 5 };
+  const record = { id: levelId, space_id: OTHER_SPACE_ID, inventory_item_id: "item", location_id: "origin", on_hand: 10, reserved: 2, unavailable: 3, in_inspection: 0, available: 5, created_at: 1, updated_at: 2 };
   const calls = recordFetch(context, () => record);
   const api = commerce().inventoryLevel;
   const cases = [

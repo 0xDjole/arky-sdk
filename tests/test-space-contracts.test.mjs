@@ -9,7 +9,7 @@ const spaceId = "1b7e4c92-6d35-4a18-8f02-9c3e5a7d1b46";
 const optionId = "3c9d1f75-8a26-4e40-b7c1-2d6f8b0e4a93";
 const providerId = "7f4a2d18-5c93-4b06-a1e8-6b0d3c9f2e75";
 const planId = "9a1d6b34-2f87-4c5e-8d09-4e7b1c3a6f20";
-const terms = { en: "Save this card for the space's agreed renewals." };
+const terms = { type: "enabled", terms: { en: "Save this card for the space's agreed renewals." } };
 const body = { id: optionId, key: "card", status: "active", saved_card_terms: terms };
 
 function admin() {
@@ -40,41 +40,34 @@ test("space.create names a test space's live parent and answers that type, and r
   ]);
 });
 
-test("SimulatedStripe and SimulatedMonri logins connect with a keyless call, and their card options name the login, key, status and card wording", async (context) => {
-  const stripeLogin = { id: providerId, space_id: spaceId, type: { type: "simulated_stripe", account_id: "acct_arky", livemode: false, publishable_key: "pk_test_arky_space", secret_key: "restricted", charges_enabled: true, account_checked_at: 2, webhook: { type: "awaiting_first_event", endpoint_id: "we_arky", enabled_events: [], previous_signing_secret: null } }, status: "active", created_at: 1, updated_at: 2 };
+test("simulated Stripe and Monri logins connect with a keyless call, and their card options are ordinary Stripe and Monri options that name the login, key, status and card wording", async (context) => {
+  const stripeLogin = { id: providerId, space_id: spaceId, type: { type: "simulated_stripe", account_id: "acct_arky", environment: "test", publishable_key: "pk_test_arky_space", secret_key: "restricted", charges_enabled: true, account_checked_at: 2, webhook: { type: "awaiting_first_event", endpoint_id: "we_arky", enabled_events: [], previous_signing_secret: { type: "none" } } }, status: "active", created_at: 1, updated_at: 2 };
   const monriLogin = { ...stripeLogin, type: { type: "simulated_monri", environment: "test" } };
-  const simulatedStripe = { id: optionId, space_id: spaceId, key: "card", status: "active", type: { type: "simulated_stripe", provider_id: providerId, provider_status: "active", provider_updated_at: 2, account_id: "acct_arky", livemode: false, publishable_key: "pk_test_arky_space", charges_enabled: true, account_checked_at: 2, webhook: { type: "awaiting_first_event", endpoint_id: "we_arky", enabled_events: [], previous_signing_secret: null }, saved_card_terms: terms }, created_at: 1, updated_at: 2 };
-  const simulatedMonri = { ...simulatedStripe, type: { type: "simulated_monri", provider_id: providerId, provider_status: "active", provider_updated_at: 2, environment: "test", saved_card_terms: terms } };
+  const stripeOption = { id: optionId, space_id: spaceId, key: "card", status: "active", type: { type: "stripe", provider_id: providerId, provider_status: "active", provider_updated_at: 2, account_id: "acct_arky", environment: "test", publishable_key: "pk_test_arky_space", charges_enabled: true, account_checked_at: 2, webhook: { type: "awaiting_first_event", endpoint_id: "we_arky", enabled_events: [], previous_signing_secret: { type: "none" } }, saved_card_terms: terms }, created_at: 1, updated_at: 2 };
+  const monriOption = { ...stripeOption, type: { type: "monri", provider_id: providerId, provider_status: "active", provider_updated_at: 2, environment: "test", saved_card_terms: terms } };
   const calls = recordFetch(context, (call) => call.path.includes("/space-providers/")
     ? (call.path.endsWith("/simulated-stripe") ? stripeLogin : monriLogin)
-    : (call.path.endsWith("/simulated-stripe") ? simulatedStripe : simulatedMonri));
+    : (call.path.endsWith("/stripe") ? stripeOption : monriOption));
   const providers = admin().space.provider;
   const options = admin().space.paymentOption;
-  for (const removed of ["simulatedStripe", "simulatedMonri"]) assert.equal(removed in options, false, removed);
+  for (const removed of ["createSimulatedStripe", "createSimulatedMonri"]) assert.equal(removed in options, false, removed);
   assert.deepEqual(await providers.connectSimulatedStripe({ space_id: spaceId, id: providerId }), stripeLogin);
   assert.deepEqual(await providers.connectSimulatedMonri({ space_id: spaceId, id: providerId }), monriLogin);
   const params = { space_id: spaceId, provider_id: providerId, ...body };
-  assert.deepEqual(await options.createSimulatedStripe(params), simulatedStripe);
-  assert.deepEqual(await options.createSimulatedMonri(params), simulatedMonri);
+  assert.deepEqual(await options.createStripe(params), stripeOption);
+  assert.deepEqual(await options.createMonri(params), monriOption);
   assert.deepEqual(requests(calls), [
     ["POST", `/v1/spaces/${spaceId}/space-providers/simulated-stripe`, {}, { id: providerId }],
     ["POST", `/v1/spaces/${spaceId}/space-providers/simulated-monri`, {}, { id: providerId }],
-    ["POST", `/v1/spaces/${spaceId}/payment-options/simulated-stripe`, {}, { provider_id: providerId, ...body }],
-    ["POST", `/v1/spaces/${spaceId}/payment-options/simulated-monri`, {}, { provider_id: providerId, ...body }],
+    ["POST", `/v1/spaces/${spaceId}/payment-options/stripe`, {}, { provider_id: providerId, ...body }],
+    ["POST", `/v1/spaces/${spaceId}/payment-options/monri`, {}, { provider_id: providerId, ...body }],
   ]);
   await assert.rejects(async () => providers.connectSimulatedStripe({ space_id: spaceId, id: "card" }), TypeError);
   await assert.rejects(async () => providers.connectSimulatedMonri({ space_id: "shop", id: providerId }), TypeError);
-  await assert.rejects(async () => options.createSimulatedStripe({ ...params, id: "card" }), TypeError);
-  await assert.rejects(async () => options.createSimulatedMonri({ ...params, id: "card" }), TypeError);
-  await assert.rejects(async () => options.createSimulatedStripe({ ...params, space_id: "shop" }), TypeError);
+  await assert.rejects(async () => options.createStripe({ ...params, id: "card" }), TypeError);
+  await assert.rejects(async () => options.createMonri({ ...params, id: "card" }), TypeError);
+  await assert.rejects(async () => options.createStripe({ ...params, space_id: "shop" }), TypeError);
   assert.equal(calls.length, 4);
-});
-
-test("Admin filters payment options by the simulated types", async (context) => {
-  const calls = recordFetch(context, () => ({ items: [], cursor: null }));
-  await admin().space.paymentOption.find({ space_id: spaceId, index: "payment_options", type_name: "simulated_stripe" });
-  await admin().space.paymentOption.find({ space_id: spaceId, index: "payment_options", type_name: "simulated_monri" });
-  assert.deepEqual(calls.map((call) => call.body.type_name), ["simulated_stripe", "simulated_monri"]);
 });
 
 test("SimulatedResend connects with a keyless call that names the login and its domains", async (context) => {

@@ -2,7 +2,7 @@ import { atom, computed } from "nanostores";
 import { bindRequestLifetime, requestLifetime } from "../services/requestAuthority";
 import { CartError } from "../types/cartSelection";
 import { isIndexCursorConflict } from "../types/apiError";
-import type { PublicMarket, SpaceListing, SpaceSetup } from "../types/client";
+import type { PublicLocation, PublicMarket, SpaceListing, SpaceSetup } from "../types/client";
 import type { GetCountryParams, Market, Location, LocationFindParams, MarketFindParams } from "../types/market";
 import type { PaginatedResponse } from "../types/common";
 import type { RequestOptions } from "../types/api";
@@ -87,7 +87,6 @@ import type {
   HandoverDelegateChannelParams,
   InviteDelegateParams,
   ResendDelegateInviteParams,
-  SetDelegateStatusParams,
   VerifyDelegateHandoverChannelParams,
 } from "../types/delegate";
 import type { RecordExperimentExposureParams, UseExperimentParams, UseExperimentsParams } from "../types/experiment";
@@ -184,12 +183,15 @@ import type {
 import type { ClientRentalFindParams, GetRentalParams, UserRental } from "../types/rental";
 import type {
   CancelReturnParams,
+  ClientReturn,
+  ClientReturnDetail,
   ClientReturnFindParams,
   CreateReturnParams,
   FindRentalReturnOptionsParams,
+  FindReturnsByOrderParams,
+  FindReturnsByRentalParams,
   GetOrderReturnOptionsParams,
   GetReturnParams,
-  Return,
   UpdateReturnTrackingsParams,
 } from "../types/return";
 import type {
@@ -720,9 +722,9 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
         location: {
           find: (params: Omit<LocationFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<Location>> =>
             withCursorReset(params, (next) => client.space.location.find({ space_id: spaceId, ...next }, options)),
-          get: (params: WithoutSpace<SpaceRecordParams>, options?: RequestOptions) =>
+          get: (params: WithoutSpace<SpaceRecordParams>, options?: RequestOptions): Promise<Location | PublicLocation> =>
             client.space.location.get({ space_id: spaceId, ...params }, options),
-          getByKey: (params: WithoutSpace<SpaceRecordByKeyParams>, options?: RequestOptions) =>
+          getByKey: (params: WithoutSpace<SpaceRecordByKeyParams>, options?: RequestOptions): Promise<Location | PublicLocation> =>
             client.space.location.getByKey({ space_id: spaceId, ...params }, options),
         },
         market: {
@@ -1123,12 +1125,26 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
             clientAnswer<UserRental>(client.commerce.rental.get({ space_id: spaceId, ...params }, options)),
         },
         return: {
-          find: (params: WithoutSpace<ClientReturnFindParams>, options?: RequestOptions): Promise<PaginatedResponse<Return>> =>
-            withCursorReset(params, (next) => client.commerce.return.find({ space_id: spaceId, ...next }, options)),
+          find: (params: WithoutSpace<ClientReturnFindParams>, options?: RequestOptions) =>
+            withCursorReset(params, (next) =>
+              clientAnswer<PaginatedResponse<ClientReturn>>(client.commerce.return.find({ space_id: spaceId, ...next }, options)),
+            ),
+          findByOrder: (params: WithoutSpace<FindReturnsByOrderParams>, options?: RequestOptions) =>
+            withCursorReset(params, (next) =>
+              clientAnswer<PaginatedResponse<ClientReturn>>(
+                client.commerce.return.findByOrder({ space_id: spaceId, ...next }, options),
+              ),
+            ),
+          findByRental: (params: WithoutSpace<FindReturnsByRentalParams>, options?: RequestOptions) =>
+            withCursorReset(params, (next) =>
+              clientAnswer<PaginatedResponse<ClientReturn>>(
+                client.commerce.return.findByRental({ space_id: spaceId, ...next }, options),
+              ),
+            ),
           create: (params: WithoutSpace<CreateReturnParams>, options?: RequestOptions) =>
-            client.commerce.return.create({ space_id: spaceId, ...params }, options),
+            clientAnswer<ClientReturn>(client.commerce.return.create({ space_id: spaceId, ...params }, options)),
           get: (params: Omit<GetReturnParams, "space_id">, options?: RequestOptions) =>
-            client.commerce.return.get({ space_id: spaceId, ...params }, options),
+            clientAnswer<ClientReturnDetail>(client.commerce.return.get({ space_id: spaceId, ...params }, options)),
           cancel: (params: Omit<CancelReturnParams, "space_id">, options?: RequestOptions) =>
             client.commerce.return.cancel({ space_id: spaceId, ...params }, options),
           updateTrackings: (params: Omit<UpdateReturnTrackingsParams, "space_id">, options?: RequestOptions) =>
@@ -1201,8 +1217,6 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
           client.space.delegates.acceptInvite({ space_id: spaceId, ...params }, options),
         resendInvite: (params: ResendDelegateInviteParams, options?: RequestOptions) =>
           client.space.delegates.resendInvite({ space_id: spaceId, ...params }, options),
-        setStatus: (params: SetDelegateStatusParams, options?: RequestOptions) =>
-          client.space.delegates.setStatus({ space_id: spaceId, ...params }, options),
         delete: (params: DeleteDelegateParams, options?: RequestOptions) =>
           client.space.delegates.delete({ space_id: spaceId, ...params }, options),
         handoverChannel: (params: HandoverDelegateChannelParams, options?: RequestOptions) =>

@@ -76,7 +76,7 @@ test("staff create, inspect and delete unified lookup and search indexes by exac
       status: method === "POST" ? { type: "queued", replaces: requestBody.replaces ?? { type: "none" }, attempt: 0 } : status,
     };
   });
-  assert.deepEqual(Object.keys(index).sort(), ["available", "create", "delete", "find", "get"]);
+  assert.deepEqual(Object.keys(index).sort(), ["available", "create", "delete", "find", "get", "getByKey"]);
   for (const entry of definitions) {
     const { status, ...requestBody } = entry;
     const queued = await index.create({ space_id, ...requestBody });
@@ -85,14 +85,14 @@ test("staff create, inspect and delete unified lookup and search indexes by exac
     assert.equal("replaces" in queued, false);
     const current = await index.get({ space_id, id: entry.id });
     assert.deepEqual(current.status, status);
-    assert.deepEqual(await index.delete({ space_id, id: entry.id }), { deleted: true });
+    assert.deepEqual(await index.delete({ space_id, id: entry.id, expected_updated_at: current.updated_at }), { deleted: true });
   }
   assert.deepEqual(
     calls.map(({ method, path, url, body }) => [method, path + url.search, body]),
     definitions.flatMap(({ status: _status, ...entry }) => [
       ["POST", indexesPath, entry],
       ["GET", `${indexesPath}/${entry.id}`, null],
-      ["DELETE", `${indexesPath}/${entry.id}`, null],
+      ["DELETE", `${indexesPath}/${entry.id}?expected_updated_at=2`, null],
     ]),
   );
 });
@@ -192,7 +192,7 @@ test("index.create, index.delete, index.available and flat .find validate inputs
     async () => instance.index.create({ space_id, id: "bad", key: "k", type: { type: "collection_search" } }),
     TypeError,
   );
-  await assert.rejects(async () => instance.index.delete({ space_id, id: "by-brand" }), TypeError);
+  await assert.rejects(async () => instance.index.delete({ space_id, id: "by-brand", expected_updated_at: 1 }), TypeError);
   await assert.rejects(async () => instance.index.available({ space_id, target: " " }), TypeError);
   await assert.rejects(
     async () => instance.index.available({ space_id, target: "records", collection_id: "bad" }),
@@ -306,7 +306,7 @@ test("store.commerce.catalog.find forwards params verbatim without sales_channel
 test("store.content.loadRecords hydrates record pages from POST /collections/{collection_id}/records/query and rejects malformed pages", async (context) => {
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "ita", locale: "it" });
   const collection_id = factoryId(9);
-  const record = { id: factoryId(8), space_id, collection_id, key: "summer", fields: [], status: { type: "active" }, created_at: 1, updated_at: 1 };
+  const record = { id: factoryId(8), space_id, collection_id, key: "summer", fields: [], status: { type: "active" }, access: "read", created_at: 1, updated_at: 1 };
   const calls = recordFetch(context, (_, n) => {
     if (n === 1) return { items: [record], cursor: null };
     if (n === 2) return { items: [], cursor: "next" };
@@ -467,7 +467,7 @@ test("staff bind a catalog_item_search index to its sales channel, market, tier 
     assert.deepEqual(queued.type, body.type);
     const ready = await index.get({ space_id, id: body.id });
     assert.equal(ready.status.type, "ready");
-    assert.deepEqual(await index.delete({ space_id, id: body.id }), { deleted: true });
+    assert.deepEqual(await index.delete({ space_id, id: body.id, expected_updated_at: ready.updated_at }), { deleted: true });
   }
   assert.deepEqual(
     await index.available({ space_id, target: "catalog_items" }, { headers: { "X-Trace-Id": "catalog-avail" } }),
@@ -481,10 +481,10 @@ test("staff bind a catalog_item_search index to its sales channel, market, tier 
     [
       ["POST", indexesPath, {}, definitions[0]],
       ["GET", `${indexesPath}/${idA}`, {}, null],
-      ["DELETE", `${indexesPath}/${idA}`, {}, null],
+      ["DELETE", `${indexesPath}/${idA}`, { expected_updated_at: "20" }, null],
       ["POST", indexesPath, {}, definitions[1]],
       ["GET", `${indexesPath}/${idB}`, {}, null],
-      ["DELETE", `${indexesPath}/${idB}`, {}, null],
+      ["DELETE", `${indexesPath}/${idB}`, { expected_updated_at: "20" }, null],
       ["GET", `${indexesPath}/available`, { target: "catalog_items" }, null],
       ["GET", indexesPath, {}, null],
     ],

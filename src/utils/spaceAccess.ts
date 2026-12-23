@@ -1,14 +1,15 @@
 import type { AccessRuleType, AccessRuleTypeName } from "../types/permission";
-import type { PermissionLocationFilter } from "../types/permissionFilter";
+import type { LocationScope } from "../types/permissionFilter";
 import type { SpaceAccess, SpaceAccessLocations } from "../types/access";
 
 const notHeldByAdmin: readonly AccessRuleTypeName[] = [
   "read_indexes",
+  "parent_read_indexes",
+  "own_orders",
   "network_spaces",
   "create_own_standard_space",
   "standard_space_default_access",
   "create_dependent_identity",
-  "catalog",
   "apply_promotions",
   "get_product",
   "rent_product",
@@ -40,26 +41,43 @@ const notHeldByAdmin: readonly AccessRuleTypeName[] = [
 ];
 
 function heldPermissions(access: SpaceAccess): AccessRuleType[] {
-  return access.access_definitions.flatMap((entry) => entry.rules.map((rule) => rule.type));
+  return access.accesses.flatMap((entry) => entry.rules.map((rule) => rule.type));
 }
 
 function isAreaWide(permission: AccessRuleType): boolean {
   switch (permission.type) {
     case "identities_deny":
     case "read_indexes":
+    case "parent_read_indexes":
     case "apply_promotions":
       return false;
     case "collections":
     case "create_records":
-      return permission.filters.length === 0 && permission.fields.type === "all";
+      return permission.scope.type === "all" && permission.fields.type === "all";
     case "book_services":
       return permission.services.type === "all" && permission.conditions.length === 0;
     case "change_own_bookings":
       return permission.services.type === "all";
     case "catalog":
       return permission.targets.type === "all" && permission.channels.type === "all";
+    case "standard_space_access_grants":
+    case "parent_identities":
+    case "parent_access_grants":
+    case "parent_delegates":
+    case "identities":
+    case "access_grants":
+    case "delegates":
+    case "conversations":
+    case "start_conversations":
+    case "call_recordings":
+    case "bookings":
+    case "booking_resources":
+    case "booking_services":
+    case "fulfillment":
+    case "inventory":
+      return permission.scope.type === "all";
     default:
-      return !("filters" in permission) || permission.filters.length === 0;
+      return true;
   }
 }
 
@@ -75,25 +93,16 @@ function heldByAdmin(access: SpaceAccess, type: AccessRuleTypeName): boolean {
   return !notHeldByAdmin.includes(type) && spaceAccessIsAdmin(access);
 }
 
-function locationFilterLists(
-  access: SpaceAccess,
-  type: "fulfillment" | "inventory",
-): PermissionLocationFilter[][] {
+function locationScopes(access: SpaceAccess, type: "fulfillment" | "inventory"): LocationScope[] {
   return heldPermissions(access).flatMap((permission) =>
     (permission.type === "fulfillment" || permission.type === "inventory") && permission.type === type
-      ? [permission.filters]
+      ? [permission.scope]
       : [],
   );
 }
 
-function coversLocation(filters: PermissionLocationFilter[], locationId: string): boolean {
-  return filters.every((filter) => filter.location_ids.includes(locationId));
-}
-
-function reachedLocations(filters: PermissionLocationFilter[]): string[] {
-  const [first, ...rest] = filters;
-  if (!first) return [];
-  return first.location_ids.filter((id) => rest.every((filter) => filter.location_ids.includes(id)));
+function coversLocation(scope: LocationScope, locationId: string): boolean {
+  return scope.type === "all" || scope.location_ids.includes(locationId);
 }
 
 export function spaceAccessIsAdmin(access: SpaceAccess | null | undefined): boolean {
@@ -139,7 +148,7 @@ export function spaceAccessCovers(
 ): boolean {
   if (!access) return false;
   if (spaceAccessIsAdmin(access)) return true;
-  return locationFilterLists(access, type).some((filters) => coversLocation(filters, locationId));
+  return locationScopes(access, type).some((scope) => coversLocation(scope, locationId));
 }
 
 export function spaceAccessLocations(
@@ -148,9 +157,12 @@ export function spaceAccessLocations(
 ): SpaceAccessLocations | null {
   if (!access) return null;
   if (spaceAccessIsAdmin(access)) return { type: "all" };
-  const lists = locationFilterLists(access, type);
-  if (lists.length === 0) return null;
-  if (lists.some((filters) => filters.length === 0)) return { type: "all" };
-  const ids = lists.flatMap((filters) => reachedLocations(filters));
-  return { type: "at_locations", location_ids: [...new Set(ids)].sort() };
+  const scopes = locationScopes(access, type);
+  if (scopes.length === 0) return null;
+  const ids = new Set<string>();
+  for (const scope of scopes) {
+    if (scope.type === "all") return { type: "all" };
+    for (const id of scope.location_ids) ids.add(id);
+  }
+  return { type: "at_locations", location_ids: [...ids].sort() };
 }

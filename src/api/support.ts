@@ -10,7 +10,6 @@ import type {
   AgentStreamDoneData,
   AgentStreamEvent,
   AssignInboxConversationParams,
-  BlockedCallCleanup,
   CallListItem,
   CallRecordingLink,
   ChangeInboxConversationChatVisibilityParams,
@@ -30,31 +29,29 @@ import type {
   CreateInboxParams,
   DeleteInboxParams,
   DeletedInbox,
-  FindBlockedCallCleanupParams,
   FindCallsParams,
   FindInboxConversationInvitesParams,
   FindInboxConversationMessagesParams,
   FindInboxConversationsParams,
   FindInboxesParams,
-  FindPendingPhoneParams,
+  FindInboxSummariesParams,
   GetCallParams,
   GetInboxConversationMediaLinkParams,
   GetInboxConversationMessageParams,
   GetInboxConversationParams,
+  GetInboxByKeyParams,
   GetInboxParams,
   HandBackInboxConversationParams,
   Inbox,
+  InboxSummary,
   MarkClientInboxConversationReadParams,
   MarkInboxConversationReadParams,
-  PendingPhone,
   RedeemInboxConversationInviteParams,
   RedeemInboxConversationInviteReply,
   RemoveInboxConversationParticipantParams,
   ReopenInboxConversationParams,
   ReplyInboxConversationParams,
   ResolveInboxConversationParams,
-  RetryCallCleanupParams,
-  RetryIncomingPhoneParams,
   RevokeInboxConversationInviteParams,
   SelectInboxConversationReplyEmailParams,
   SendInboxConversationMessageParams,
@@ -244,8 +241,23 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         return apiConfig.httpClient.post<PaginatedResponse<Inbox>>(spacePath(space_id, "inboxes/query"), body, options);
       },
 
+      findSummaries(params: FindInboxSummariesParams, options?: RequestOptions): Promise<PaginatedResponse<InboxSummary>> {
+        const { space_id, ...query } = params;
+        return apiConfig.httpClient.get<PaginatedResponse<InboxSummary>>(spacePath(space_id, "inboxes/summaries"), {
+          ...options,
+          params: query,
+        });
+      },
+
       get(params: GetInboxParams, options?: RequestOptions): Promise<Inbox> {
         return apiConfig.httpClient.get<Inbox>(spaceRecordPath(params.space_id, "inboxes", params.id), options);
+      },
+
+      getByKey(params: GetInboxByKeyParams, options?: RequestOptions): Promise<Inbox> {
+        return apiConfig.httpClient.get<Inbox>(
+          spacePath(params.space_id, `inboxes/by-key/${segment(params.key)}`),
+          options,
+        );
       },
 
       create(params: CreateInboxParams, options?: RequestOptions): Promise<Inbox> {
@@ -519,7 +531,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       snooze(params: SnoozeInboxConversationParams, options?: RequestOptions): Promise<InboxConversation> {
         return apiConfig.httpClient.post<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/snooze`,
-          { until: params.until },
+          { expected_updated_at: params.expected_updated_at, until: params.until },
           options,
         );
       },
@@ -567,7 +579,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       addParticipant(params: AddInboxConversationParticipantParams, options?: RequestOptions): Promise<InboxConversation> {
         return apiConfig.httpClient.post<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/participants`,
-          { participant: params.participant },
+          { expected_updated_at: params.expected_updated_at, participant: params.participant },
           options,
         );
       },
@@ -575,7 +587,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       removeParticipant(params: RemoveInboxConversationParticipantParams, options?: RequestOptions): Promise<InboxConversation> {
         return apiConfig.httpClient.delete<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/participants/${segment(params.participant_id)}`,
-          options,
+          { ...options, params: { expected_updated_at: params.expected_updated_at } },
         );
       },
 
@@ -636,28 +648,6 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       },
     },
 
-    incomingPhone: {
-      find(params: FindPendingPhoneParams, options?: RequestOptions): Promise<PaginatedResponse<PendingPhone>> {
-        return apiConfig.httpClient.get<PaginatedResponse<PendingPhone>>(spacePath(params.space_id, "incoming-phone"), {
-          ...options,
-          params: { cursor: params.cursor },
-        });
-      },
-
-      retry(params: RetryIncomingPhoneParams, options?: RequestOptions): Promise<{ success: boolean }> {
-        return apiConfig.httpClient.post<{ success: boolean }>(
-          spacePath(params.space_id, "incoming-phone/retry"),
-          {
-            job_id: params.job_id,
-            provider_id: params.provider_id,
-            expected_scheduled_at: params.expected_scheduled_at,
-            ...(params.cursor != null ? { cursor: params.cursor } : {}),
-          },
-          options,
-        );
-      },
-    },
-
     call: {
       find(params: FindCallsParams, options?: RequestOptions): Promise<PaginatedResponse<CallListItem>> {
         checkFlatQuery(params);
@@ -673,10 +663,14 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         if (typeof params.inbox_key !== "string" || !isValidKey(params.inbox_key)) {
           throw new TypeError("Starting a WebRTC call needs an inbox_key");
         }
+        requireId(params.conversation_id, "conversation");
+        requireId(params.message_id, "conversation message");
         await writeContext?.prepareSession?.(params.space_id);
         return httpClient.post<WebRtcCall>(
           spacePath(params.space_id, "calls/webrtc"),
           {
+            conversation_id: params.conversation_id,
+            message_id: params.message_id,
             inbox_key: params.inbox_key,
             ...(params.language !== undefined ? { language: params.language } : {}),
           },
@@ -694,25 +688,6 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       getRecordingLink(params: GetCallParams, options?: RequestOptions): Promise<CallRecordingLink> {
         return apiConfig.httpClient.get<CallRecordingLink>(
           `${conversationPath(params.space_id, params.conversation_id)}/messages/${segment(params.message_id)}/recording`,
-          options,
-        );
-      },
-
-      blockedCleanup(params: FindBlockedCallCleanupParams, options?: RequestOptions): Promise<PaginatedResponse<BlockedCallCleanup>> {
-        return apiConfig.httpClient.get<PaginatedResponse<BlockedCallCleanup>>(spacePath(params.space_id, "calls/cleanup"), {
-          ...options,
-          params: { cursor: params.cursor },
-        });
-      },
-
-      retryCleanup(params: RetryCallCleanupParams, options?: RequestOptions): Promise<{ retried: boolean }> {
-        return apiConfig.httpClient.post<{ retried: boolean }>(
-          spacePath(params.space_id, "calls/cleanup/retry"),
-          {
-            job_id: params.job_id,
-            expected_budget_started_at: params.expected_budget_started_at,
-            ...(params.cursor != null ? { cursor: params.cursor } : {}),
-          },
           options,
         );
       },

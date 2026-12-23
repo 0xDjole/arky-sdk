@@ -1,5 +1,5 @@
 import { createArky, epochMilliseconds, initialize } from "arky-sdk";
-import type { AttachOutsideInvoiceParams, CalendarDate, CorrectedInvoice, CreateOutsideCreditNoteParams, CreateMarketParams, CreditNoteSource, DeletedResponse, ConfirmInvoiceNumbersParams, EpochMilliseconds, FindOrderInvoicesParams, FindUnissuedOrderInvoicesParams, UnissuedOrderInvoice, UnissuedInvoiceReason, UnissuedInvoiceExplanation, FiscalReceiptDetail, GetOrderInvoiceParams, OrderInvoice, InvoiceBuyer, InvoiceBuyerInput, InvoiceBuyerTax, InvoiceNumbers, InvoiceNumbersSeries, NumberingStatus, OrderInvoiceDocument, InvoiceFiscalReceipt, InvoiceFiscalReceiptNumber, OptionalText, InvoiceItem, OrderInvoiceLine, InvoicePaymentDetails, InvoicePaymentReference, InvoicePlace, InvoicePurchaseOrder, InvoiceSupply, InvoiceTaxCalculation, InvoiceTotalGroup, OrderInvoiceType, IssueFiscalReceiptsParams, IssueOrderInvoiceParams, OptionalAddress, Order, OrderInvoiceSummary, OrderInvoiceSummaryType, ClientOrderInvoiceParams, OutsideDocument, PostalAddress, PostalAddressInput, ReissuedOrderInvoice, ReissueOrderInvoiceParams, Market, SellerInvoicing, MarketSeller, SellerBankAccount, SellerPaymentReference, SellerTax, TaxRate, UpdateMarketParams } from 'arky-sdk';
+import type { AttachOutsideInvoiceParams, CalendarDate, CorrectedInvoice, CreateOutsideCreditNoteParams, CreateMarketParams, DeletedResponse, ConfirmInvoiceNumbersParams, EpochMilliseconds, FindOrderInvoicesParams, FindUnissuedOrderInvoicesParams, UnissuedOrderInvoice, UnissuedInvoiceReason, UnissuedInvoiceExplanation, FiscalReceiptDetail, GetOrderInvoiceParams, OrderInvoice, InvoiceBuyer, InvoiceBuyerInput, InvoiceBuyerTax, InvoiceNumbers, InvoiceNumbersSeries, NumberingStatus, OrderInvoiceDocument, InvoiceFiscalReceipt, InvoiceFiscalReceiptNumber, OptionalText, InvoiceItem, OrderInvoiceLine, InvoicePaymentDetails, InvoicePaymentReference, InvoicePlace, InvoicePurchaseOrder, InvoiceSupply, InvoiceTaxCalculation, InvoiceTotalGroup, OrderInvoiceType, OrderInvoiceTypeName, OrderInvoiceFindParams, IssuedInvoice, OptionalLocalizedText, OptionalSellerTax, TaxMode, IssueFiscalReceiptsParams, IssueOrderInvoiceParams, OptionalAddress, Order, OrderInvoiceSummary, OrderInvoiceSummaryType, ClientOrderInvoiceParams, OutsideDocument, PostalAddress, PostalAddressInput, ReissuedOrderInvoice, ReissueOrderInvoiceParams, Market, SellerInvoicing, MarketSeller, SellerBankAccount, SellerPaymentReference, SellerTax, TaxRate, UpdateMarketParams } from 'arky-sdk';
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -40,7 +40,7 @@ const invoiceDocument: OrderInvoiceDocument = {
   place: { type: "office" },
   supplied: { type: "period", from: "2026-09-01", to: "2026-09-08" },
   currency: "bam",
-  pricing: "tax_excluded",
+  tax_mode: "exclusive",
   lines: [
     {
       target: { type: "booking", order_line_id: "19f4bc18-4259-46b8-b5ef-3579d1dac971" },
@@ -60,10 +60,12 @@ export const issued: OrderInvoice = {
   order_id: "030a5ec0-eccf-430c-8c0a-3a68c842de1f",
   type: {
     type: "issued",
-    document: invoiceDocument,
-    payment_details: { type: "due", amount: 5000, due_on: "2026-09-22" },
-    fiscal_receipt_ids: ["3c8e1a64-7b29-4d05-9f3e-2a6c8b0d4e17"],
-    memo: { type: "text", text: "Thank you" },
+    invoice: {
+      document: invoiceDocument,
+      payment_details: { type: "due", amount: 5000, due_on: "2026-09-22" },
+      fiscal_receipt_ids: ["3c8e1a64-7b29-4d05-9f3e-2a6c8b0d4e17"],
+      memo: { type: "text", text: "Thank you" },
+    },
   },
   fiscal_receipts: [{ fiscal_receipt_id: "3c8e1a64-7b29-4d05-9f3e-2a6c8b0d4e17", number: { type: "pending" } }],
   created_at: issuedAt,
@@ -91,16 +93,16 @@ export type InvoiceContract = [
   Assert<Equal<OrderInvoice["fiscal_receipts"], InvoiceFiscalReceipt[]>>,
   Assert<Equal<InvoiceFiscalReceipt, { fiscal_receipt_id: string; number: InvoiceFiscalReceiptNumber }>>,
   Assert<Equal<InvoiceFiscalReceiptNumber, { type: "pending" } | { type: "issued"; number: string }>>,
-  Assert<Equal<Extract<OrderInvoiceType, { type: "issued" }>, { type: "issued"; document: OrderInvoiceDocument; payment_details: InvoicePaymentDetails; fiscal_receipt_ids: string[]; memo: OptionalText }>>,
-  Assert<Equal<Extract<OrderInvoiceType, { type: "reversed" }>, { type: "reversed"; document: OrderInvoiceDocument; payment_details: InvoicePaymentDetails; fiscal_receipt_ids: string[]; memo: OptionalText }>>,
-  Assert<Equal<Extract<OrderInvoiceType, { type: "credit_note" }>, { type: "credit_note"; document: OrderInvoiceDocument; corrects: CorrectedInvoice; order_credit_id: string; source: CreditNoteSource }>>,
+  Assert<Equal<Extract<OrderInvoiceType, { type: "issued" }>, { type: "issued"; invoice: IssuedInvoice }>>,
+  Assert<Equal<IssuedInvoice, { document: OrderInvoiceDocument; payment_details: InvoicePaymentDetails; fiscal_receipt_ids: string[]; memo: OptionalText }>>,
+  Assert<Equal<Extract<OrderInvoiceType, { type: "reversed" }>, { type: "reversed"; invoice: IssuedInvoice; reversed_at: EpochMilliseconds }>>,
+  Assert<Equal<Extract<OrderInvoiceType, { type: "credit_note" }>, { type: "credit_note"; document: OrderInvoiceDocument; corrects: CorrectedInvoice; order_credit_id: string }>>,
   Assert<Equal<Extract<OrderInvoiceType, { type: "reversal" }>, { type: "reversal"; document: OrderInvoiceDocument; corrects: CorrectedInvoice; reason: string }>>,
   Assert<Equal<Extract<OrderInvoiceType, { type: "outside_invoice" }>, { type: "outside_invoice"; number: string; document: OutsideDocument }>>,
   Assert<Equal<Extract<OrderInvoiceType, { type: "outside_credit_note" }>, { type: "outside_credit_note"; order_invoice_id: string; order_credit_id: string; number: string; document: OutsideDocument }>>,
   Assert<Equal<OutsideDocument, { type: "link"; url: string } | { type: "paper" }>>,
   Assert<Equal<CorrectedInvoice, { order_invoice_id: string; number: string; issued_on: CalendarDate }>>,
-  Assert<Equal<CreditNoteSource, "cancellation" | "return" | "space" | "booking_part_removed" | "platform">>,
-  Assert<Equal<keyof OrderInvoiceDocument, "number" | "issued_at" | "issued_on" | "order_number" | "language" | "seller" | "buyer" | "place" | "supplied" | "currency" | "pricing" | "lines" | "totals">>,
+  Assert<Equal<keyof OrderInvoiceDocument, "number" | "issued_at" | "issued_on" | "order_number" | "language" | "seller" | "buyer" | "place" | "supplied" | "currency" | "tax_mode" | "lines" | "totals">>,
   Assert<Equal<OrderInvoiceDocument["number"], { sequence: number; text: string }>>,
   Assert<Equal<keyof OrderInvoiceDocument["seller"], "name" | "address" | "tax" | "footer">>,
   Assert<Equal<OrderInvoiceDocument["seller"]["footer"], OptionalText>>,
@@ -109,15 +111,16 @@ export type InvoiceContract = [
   Assert<Equal<Extract<InvoiceBuyer, { type: "identity" }>["address"], OptionalAddress>>,
   Assert<Equal<Extract<InvoiceBuyer, { type: "company_location" }>, { type: "company_location"; company_name: string; location_name: string; address: PostalAddress; tax: InvoiceBuyerTax; purchase_order: InvoicePurchaseOrder }>>,
   Assert<Equal<InvoiceBuyerTax["type"], "standard" | "reverse_charge" | "exempt">>,
-  Assert<Equal<Extract<InvoiceBuyerTax, { type: "reverse_charge" }>["registration"], { country: string; region: string | null; identifier: string }>>,
+  Assert<Equal<Extract<InvoiceBuyerTax, { type: "reverse_charge" }>["registration"], { country: string; region: OptionalText; identifier: string }>>,
   Assert<Equal<InvoicePurchaseOrder, { type: "none" } | { type: "number"; number: string }>>,
   Assert<Equal<InvoicePlace, { type: "office" } | { type: "location"; address: PostalAddress }>>,
   Assert<Equal<InvoiceSupply, { type: "on"; date: CalendarDate } | { type: "period"; from: CalendarDate; to: CalendarDate }>>,
-  Assert<Equal<OrderInvoiceDocument["pricing"], "tax_included" | "tax_excluded">>,
+  Assert<Equal<OrderInvoiceDocument["tax_mode"], TaxMode>>,
+  Assert<Equal<TaxMode, "exclusive" | "inclusive">>,
   Assert<Equal<keyof OrderInvoiceLine, "target" | "item" | "quantity" | "unit_price" | "discount" | "tax">>,
   Assert<Equal<InvoiceItem, { type: "named"; name: string; unit: string } | { type: "coded"; code: string; name: string; unit: string }>>,
-  Assert<Equal<InvoiceTaxCalculation, { type: "percentage"; rate: TaxRate; base: number } | { type: "fixed_per_unit"; unit_amount: number; units: number }>>,
-  Assert<Equal<InvoiceTotalGroup["type"], "percentage" | "fixed_per_unit" | "not_collecting" | "not_taxable" | "zero_rated" | "exempt" | "reverse_charge" | "buyer_exempt">>,
+  Assert<Equal<InvoiceTaxCalculation, { type: "percentage"; rate: TaxRate; base: number } | { type: "fixed_per_unit"; unit_amount: number; units: number } | { type: "fixed_part"; unit_amount: number }>>,
+  Assert<Equal<InvoiceTotalGroup["type"], "percentage" | "fixed_per_unit" | "fixed_part" | "not_collecting" | "not_taxable" | "zero_rated" | "exempt" | "reverse_charge" | "buyer_exempt">>,
   Assert<Equal<OrderInvoiceDocument["totals"], { net: number; groups: InvoiceTotalGroup[]; gross: number }>>,
   Assert<Equal<InvoicePaymentDetails["type"], "paid" | "due" | "due_by_bank_transfer">>,
   Assert<Equal<Extract<InvoicePaymentDetails, { type: "due" }>, { type: "due"; amount: number; due_on: CalendarDate }>>,
@@ -154,25 +157,27 @@ export type InvoiceContract = [
   Assert<Equal<Awaited<ReturnType<ReturnType<typeof initialize>["commerce"]["order"]["getInvoice"]>>, OrderInvoice>>,
   Assert<Equal<Parameters<ReturnType<typeof initialize>["commerce"]["order"]["getInvoice"]>[0], Omit<ClientOrderInvoiceParams, "space_id">>>,
   Assert<Equal<Extract<keyof SpaceApi, "seller" | "invoicing">, never>>,
-  Assert<Equal<SellerInvoicing, { type: "none" } | { type: "outside" } | { type: "platform"; bank_account: SellerBankAccount; invoice_footer: OptionalText }>>,
+  Assert<Equal<SellerInvoicing, { type: "none"; tax: OptionalSellerTax } | { type: "outside"; tax: OptionalSellerTax } | { type: "platform"; tax: SellerTax; bank_account: SellerBankAccount; invoice_footer: OptionalLocalizedText }>>,
+  Assert<Equal<OptionalSellerTax, { type: "none" } | { type: "tax"; tax: SellerTax }>>,
+  Assert<Equal<OptionalLocalizedText, { type: "none" } | { type: "text"; text: Record<string, string> }>>,
   Assert<Equal<keyof SpaceApi["invoiceNumbers"], "find" | "confirm">>,
   Assert<Equal<NumberingStatus, "open" | "held_after_restore">>,
   Assert<Equal<InvoiceNumbersSeries, { type: "space" } | { type: "croatia_device"; fiscal_device_id: string }>>,
   Assert<Equal<keyof InvoiceNumbers, "id" | "space_id" | "series" | "year" | "last_number" | "status" | "created_at" | "updated_at">>,
   Assert<Equal<ConfirmInvoiceNumbersParams, { space_id: string; count_id: string; expected_updated_at: EpochMilliseconds; next_number: number }>>,
-  Assert<Equal<SellerTax, { type: "none" } | { type: "vat_registered"; tax_id: string; vat_id: string } | { type: "tax_id"; tax_id: string }>>,
+  Assert<Equal<SellerTax, { type: "vat_registered"; tax_id: string; vat_id: string } | { type: "not_vat_registered"; tax_id: string }>>,
   Assert<Equal<SellerBankAccount, { type: "none" } | { type: "account"; bank: string; account: string; reference: SellerPaymentReference }>>,
   Assert<Equal<SellerPaymentReference, { type: "plain" } | { type: "model97" } | { type: "creditor" }>>,
   Assert<Equal<OptionalText, { type: "none" } | { type: "text"; text: string }>>,
-  Assert<Equal<keyof MarketSeller, "name" | "address" | "timezone" | "tax" | "invoicing">>,
+  Assert<Equal<keyof MarketSeller, "name" | "address" | "timezone" | "invoicing">>,
   Assert<Equal<MarketSeller["address"], PostalAddress>>,
   Assert<Equal<MarketSeller["timezone"], string>>,
-  Assert<Equal<MarketSeller["tax"], SellerTax>>,
+  Assert<Missing<MarketSeller, "tax">>,
   Assert<Equal<MarketSeller["invoicing"], SellerInvoicing>>,
   Assert<Equal<Market["seller"], MarketSeller>>,
   Assert<Equal<CreateMarketParams["seller"], MarketSeller>>,
   Assert<Equal<UpdateMarketParams["seller"], MarketSeller | undefined>>,
-  Assert<Equal<keyof OrderApi["fiscalReceipt"], "find" | "get" | "copy" | "correct" | "settle" | "deliver" | "issue">>,
+  Assert<Equal<keyof OrderApi["fiscalReceipt"], "find" | "findByOrder" | "get" | "copy" | "correct" | "settle" | "deliver" | "issue">>,
   Assert<Equal<Parameters<OrderApi["fiscalReceipt"]["issue"]>[0], IssueFiscalReceiptsParams>>,
   Assert<Equal<IssueFiscalReceiptsParams, { space_id: string; order_id: string; fiscal_device_id: string; cashier_name: string; cashier_tax_id?: string | null }>>,
   Assert<Equal<Awaited<ReturnType<OrderApi["fiscalReceipt"]["issue"]>>, FiscalReceiptDetail[]>>,
@@ -184,5 +189,44 @@ export type UnissuedContracts = [
   Assert<Equal<UnissuedInvoiceExplanation["type"], "ready" | "paused" | "awaiting_outside_number" | "blocked">>,
   Assert<Equal<Awaited<ReturnType<InvoiceApi["findUnissued"]>>["items"][number], UnissuedOrderInvoice>>,
   Assert<Equal<Awaited<ReturnType<InvoiceApi["detachOutside"]>>, OrderInvoice | null>>,
-  Assert<Equal<keyof AttachOutsideInvoiceParams, "space_id" | "order_id" | "number" | "document">>
+  Assert<Equal<keyof AttachOutsideInvoiceParams, "space_id" | "order_id" | "expected_updated_at" | "number" | "document">>,
+  Assert<Equal<AttachOutsideInvoiceParams["expected_updated_at"], EpochMilliseconds | undefined>>,
+];
+
+type FoundInvoices = Awaited<ReturnType<typeof findInvoices>>;
+
+export const invoiceList = {
+  space_id: "74f46c74-7776-47f4-a249-a57b80af62bb",
+  index: "order_invoices",
+  query: "2026-0000",
+  type: "unissued",
+  unissued_reason: "blocked",
+  currency: "bam",
+  document_at_from: issuedAt,
+  document_at_to: issuedAt,
+  created_at_from: issuedAt,
+  created_at_to: issuedAt,
+  credited_invoice_id: "5d1c7e93-2a46-4b08-9f3e-6c0a8d2b4e71",
+  order_credit_id: "9a2f4c68-1b53-4e07-8d9c-3f5b7a1e6d40",
+  order_id: "030a5ec0-eccf-430c-8c0a-3a68c842de1f",
+  sort_field: "document_at",
+  sort_direction: "desc",
+  limit: 20,
+} satisfies OrderInvoiceFindParams;
+
+export function findInvoices(api: InvoiceApi) {
+  return api.find(invoiceList);
+}
+
+export function findInvoicesOfOrder(api: InvoiceApi) {
+  return api.find({ space_id: "74f46c74-7776-47f4-a249-a57b80af62bb", order_id: "030a5ec0-eccf-430c-8c0a-3a68c842de1f" });
+}
+
+export type InvoiceListContracts = [
+  Assert<Equal<FoundInvoices["items"], OrderInvoice[]>>,
+  Assert<Equal<Awaited<ReturnType<typeof findInvoicesOfOrder>>["items"], OrderInvoice[]>>,
+  Assert<Equal<NonNullable<OrderInvoiceFindParams["type"]>, OrderInvoiceTypeName>>,
+  Assert<Equal<NonNullable<OrderInvoiceFindParams["unissued_reason"]>, UnissuedInvoiceReason>>,
+  Assert<Equal<NonNullable<OrderInvoiceFindParams["sort_field"]>, "document_at" | "number" | "created_at" | "updated_at">>,
+  Assert<Missing<OrderInvoiceFindParams, "order_ids" | "number">>
 ];

@@ -251,7 +251,7 @@ test('a refused member token keeps the native snake_case failure without refresh
   const admin = createArky({ apiUrl: 'https://api.example.test', apiToken: token });
   const payload = {
     id: SPACE_ID,
-    type: { type: 'standard', network_space_id: ids.network, owner: { type: 'caller' }, initial_plan: { offering_id: ids.accessOffering, plan_id: ids.plan } },
+    type: { type: 'standard', network_space_id: ids.network, owner: { type: 'caller' }, network_access_ids: [ids.access], initial_plan: { access_offering_id: ids.accessOffering, access_plan_id: ids.plan } },
     key: 'member-authorized',
     market: { id: ids.market, key: 'bih', currency: 'bam', tax_mode: 'inclusive', seller: marketSeller() },
     sales_channel: { id: ids.channel, key: 'web' },

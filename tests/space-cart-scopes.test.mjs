@@ -427,7 +427,7 @@ test("after_logout_another_user_gets_a_new_cart", async (context) => {
   const request = checkoutRequest({ cart_id: ids.cart });
   await arky.arky.commerce.cart.retainCheckout({ space_id: ids.space, ...request, scope: cart.scope });
   await assert.rejects(arky.arky.commerce.cart.recoverCheckout({ space_id: ids.space, scope: cart.scope }), /Lost response/);
-  const keptKeys = [...durable.values.keys()].filter((key) => key.startsWith("arky:cart-checkout:v6:"));
+  const keptKeys = [...durable.values.keys()].filter((key) => key.startsWith("arky:cart-checkout:v7:"));
   assert.equal(keptKeys.length, 1);
   assert.ok(keptKeys[0].includes(encodeURIComponent(storefrontIdentity.spaceId)));
   const kept = durable.getItem(keptKeys[0]);
@@ -459,8 +459,8 @@ test("item_count counts each subscription's quantity the way it counts product u
     record_ids: [],
     type: {
       type: "subscription",
-      offering_id: ids.accessOffering,
-      plan_id: ids.plan,
+      access_offering_id: ids.accessOffering,
+      access_plan_id: ids.plan,
       access_id: ids.access,
       target: { type: "self_subject" },
       quantity: 3,

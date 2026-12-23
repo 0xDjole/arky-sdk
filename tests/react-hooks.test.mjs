@@ -307,7 +307,7 @@ test("a write in a nested group invalidates only that group's prefix", async (co
 });
 
 test("a write sends its request options with the call, also a write without params and an order token", async (context) => {
-  const action = { type: "redirect", url: "https://pay.example.test" };
+  const action = { type: "stripe_embedded_checkout", publishable_key: "pk_test_shop", client_secret: "cs_shop", expires_at: 1_900_000_000_000, runs_on: { type: "provider" } };
   const calls = recordFetch(context, (call) =>
     call.path === "/v1/identities/me" ? { id: ids.member } : call.path.endsWith("/payment-action") ? action : { id: ids.user, updated_at: 2 },
   );

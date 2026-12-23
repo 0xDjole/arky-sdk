@@ -6,6 +6,7 @@ import {
   apiUrl,
   cartRecord,
   checkoutRequest,
+  errorResponse,
   factoryOrderToken,
   fixedIdFactories,
   ids,
@@ -60,7 +61,7 @@ test("the space saves deliveries exactly as given, with the loaded cart's id and
     allocations: [{ type: "product", cart_line_id: ids.line, quantity: 1 }],
     destination: { type: "pickup", location_id: "0d4f6a8c-2e1b-4c3d-9a5e-7f9b1d3c5e7a" },
     shipping: { type: "selected", shipping_rate_id: "aa785c79-bd77-423a-b405-03c98a81d379" },
-    timing: { type: "window", from: 1_800_000_000_000, to: 1_800_003_600_000 },
+    timing: { type: "window", window: { from: 1_800_000_000_000, to: 1_800_003_600_000 } },
   };
   let version = 1_700_000_000_001;
   const calls = recordFetch(context, (call) => {
@@ -114,6 +115,72 @@ test("promotion codes come from the reviewed quote with each code's state, drop 
       [{ sales_channel_id: ids.channel, market_id: ids.market, language: "de" }, {}, false],
     ],
   );
+});
+
+test("a load started while a cart is being created or a line is being added waits for that change, and the store keeps the new cart and its line", async (context) => {
+  const writes = [gate(), gate()];
+  let saved = null;
+  const calls = recordFetch(context, async (call) => {
+    if (call.method === "GET") return saved;
+    const write = writes[call.path.endsWith("/lines") ? 1 : 0];
+    write.enter();
+    await write.waiting;
+    if (call.path.endsWith("/lines")) {
+      saved = cartRecord({ lines: [productLine], updated_at: 1_700_000_000_002 });
+      return saved;
+    }
+    saved = cartRecord();
+    return { type: "created", cart: saved, recovery_token: `token-${ids.cart}` };
+  });
+  const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "en", market: "market-a", sessionStorage: visitorStorage() });
+  const cart = store.commerce.cart(scope);
+
+  const creating = cart.create({ id: ids.cart });
+  await writes[0].started;
+  const loadDuringCreate = cart.load();
+  writes[0].release();
+  await creating;
+  assert.equal((await loadDuringCreate)?.id, ids.cart);
+  assert.equal(cart.cart.get()?.id, ids.cart);
+
+  const adding = cart.addLine(productLine);
+  await writes[1].started;
+  const loadDuringAdd = cart.load();
+  writes[1].release();
+  assert.deepEqual((await adding).lines, [productLine]);
+  assert.deepEqual((await loadDuringAdd)?.lines, [productLine]);
+  assert.deepEqual(cart.cart.get()?.lines, [productLine]);
+  assert.equal(cart.status.get().loading, false);
+
+  const path = `/v1/spaces/${ids.space}/carts`;
+  assert.deepEqual(calls.map((call) => [call.method, call.path]), [
+    ["POST", path],
+    ["GET", `${path}/${ids.cart}`],
+    ["POST", `${path}/${ids.cart}/lines`],
+    ["GET", `${path}/${ids.cart}`],
+  ]);
+});
+
+test("a load goes on when the change it waited for was refused", async (context) => {
+  const write = gate();
+  const kept = cartRecord({ updated_at: 1_700_000_000_005 });
+  recordFetch(context, async (call) => {
+    if (call.method === "GET") return kept;
+    if (call.path.endsWith("/carts")) return { type: "created", cart: cartRecord(), recovery_token: `token-${ids.cart}` };
+    write.enter();
+    await write.waiting;
+    return errorResponse(409, "GENERAL.CONFLICT", "The cart changed; reload it");
+  });
+  const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "en", market: "market-a", sessionStorage: visitorStorage() });
+  const cart = store.commerce.cart(scope);
+  await cart.create({ id: ids.cart });
+  const refused = assert.rejects(cart.addLine(productLine), (error) => error.code === "GENERAL.CONFLICT");
+  await write.started;
+  const loading = cart.load();
+  write.release();
+  await refused;
+  assert.deepEqual(await loading, kept);
+  assert.deepEqual(cart.cart.get(), kept);
 });
 
 test("a market change clears the selected cart view, and a late read for the old market can't reset the new load", async (context) => {
@@ -224,7 +291,7 @@ test("a buyer or market change leaves an unresolved checkout request byte for by
   await assert.rejects(store.arky.commerce.cart.recoverCheckout({ space_id: ids.space, scope }), /response lost/);
   const pending = await store.arky.commerce.cart.pendingCheckout({ space_id: ids.space, scope });
   assert.deepEqual(pending, request);
-  const key = `arky:cart-checkout:v6:${encodeURIComponent(`client:${storefrontIdentity.spaceId}`)}:${encodeURIComponent("identity|")}`;
+  const key = `arky:cart-checkout:v7:${encodeURIComponent(`client:${storefrontIdentity.spaceId}`)}:${encodeURIComponent("identity|")}`;
   const retained = durable.getItem(key);
   assert.ok(retained);
   store.setContext({ market: "market-b" });

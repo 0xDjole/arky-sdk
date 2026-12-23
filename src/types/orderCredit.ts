@@ -6,7 +6,7 @@ export type OrderCreditSource =
   | { type: "cancellation" }
   | { type: "return"; return_id: string; received_version?: EpochMilliseconds }
   | { type: "space"; reason?: string }
-  | { type: "booking_part_removed"; order_line_id: string }
+  | { type: "booking_supplement_removed"; order_line_id: string }
   | { type: "platform" };
 
 export type CreditTarget =

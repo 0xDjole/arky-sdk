@@ -47,13 +47,15 @@ function freeAccessOffering(overrides = {}) {
     updated_at: 1,
     plans: [
       {
-        id: ids.access,
-        plan_id: ids.plan,
-        type: { type: "one_time", stay: { type: "any_time" }, timezone: "Europe/Sarajevo" },
+        access_plan_id: ids.plan,
+        access_plan_key: "free",
+        type: { type: "one_time", stay: { type: "any_time" } },
+        timezone: "Europe/Sarajevo",
         switches: [],
-        product_choices: [],
+        id: ids.access,
         position: 0,
         key: "subscriber",
+        product_choices: [],
         rules: [],
         prices: prices ?? [accessPrice()],
       },
@@ -87,16 +89,20 @@ function client(sessionStorage, createId = idSequence(factoryId(1), factoryId(2)
 }
 
 function heldLine(line) {
-  return { ...line, record_ids: line.record_ids ?? [], type: { ...line.type, deliveries: [] } };
+  return {
+    ...line,
+    record_ids: line.record_ids ?? [],
+    type: { ...line.type, access_offering_id: ids.accessOffering, access_id: ids.access, deliveries: [] },
+  };
 }
 
-function quotedJoin(line_id, plan_id = ids.plan) {
+function quotedJoin(line_id, access_plan_id = ids.plan) {
   return {
     type: "subscription",
     line_id,
     record_ids: [],
     forms: [],
-    subscription: { plan_id, offering_id: ids.accessOffering, access_id: ids.access, billing: { type: "never" } },
+    subscription: { type: "one_time", access_offering_id: ids.accessOffering, access_plan_id, access_id: ids.access, stay: { type: "any_time" }, benefits: [] },
   };
 }
 
@@ -113,7 +119,7 @@ function joinServer(context, { loseAccept = false, accessOffering = freeAccessOf
       cart = { ...cart, updated_at: cart.updated_at + 1, lines: [heldLine(call.body.line)] };
       return cart;
     }
-    if (call.path.endsWith("/quote")) return quoteRecord({ cart_id: cart.id, totals: { subtotal: 0, delivery: 0, discount: 0, tax: 0, total: 0 }, lines: [quotedJoin(cart.lines[0].id, quotedPlan ?? cart.lines[0].type.plan_id)] });
+    if (call.path.endsWith("/quote")) return quoteRecord({ cart_id: cart.id, totals: { subtotal: 0, delivery: 0, discount: 0, tax: 0, total: 0 }, lines: [quotedJoin(cart.lines[0].id, quotedPlan ?? cart.lines[0].type.access_plan_id)] });
     if (call.path === `${clientBase}/carts/accept`) {
       if (lose) {
         lose = false;
@@ -122,7 +128,7 @@ function joinServer(context, { loseAccept = false, accessOffering = freeAccessOf
       }
       return placedAcceptance({ order_id: call.body.order_id, cart_id: call.body.cart_id });
     }
-    if (call.path === `${clientBase}/orders/${ids.order}`) return placedOrder({ source: { type: "client", cart_id: cart.id } });
+    if (call.path === `${clientBase}/orders/${ids.order}`) return placedOrder({ source: { type: "client", cart_id: cart.id, identity: { type: "existing_confirmed" } } });
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
 }
@@ -130,13 +136,13 @@ function joinServer(context, { loseAccept = false, accessOffering = freeAccessOf
 test("joinFree places one zero-price order with factory ids and refuses a visitor", async (context) => {
   const storage = browser(context);
   const calls = joinServer(context);
-  await assert.rejects(client(visitorStorage()).commerce.subscription.joinFree({ offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), (error) => {
+  await assert.rejects(client(visitorStorage()).commerce.subscription.joinFree({ access_offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), (error) => {
     assert.ok(error instanceof SubscriptionJoinError);
     assert.equal(error.code, "sign_in_required");
     return true;
   });
   assert.equal(calls.length, 0);
-  const result = await client(signedInStorage()).commerce.subscription.joinFree({ offering_id: ids.accessOffering, access_id: ids.access, language: "en" });
+  const result = await client(signedInStorage()).commerce.subscription.joinFree({ access_offering_id: ids.accessOffering, access_id: ids.access, language: "en" });
   assert.deepEqual(result, { type: "joined", order_id: ids.order });
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [
     ["GET", groupPath],
@@ -151,9 +157,7 @@ test("joinFree places one zero-price order with factory ids and refuses a visito
     price_id: ids.price,
     type: {
       type: "subscription",
-      offering_id: ids.accessOffering,
-      plan_id: ids.plan,
-      access_id: ids.access,
+      access_plan_id: ids.plan,
       target: { type: "self_subject" },
       quantity: 1,
       minimum: { type: "from_plan" },
@@ -179,8 +183,8 @@ test("a lost sign-up answer is finished from the converted cart's order on the r
   browser(context);
   const calls = joinServer(context, { loseAccept: true });
   const api = client(signedInStorage());
-  await assert.rejects(api.commerce.subscription.joinFree({ offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), /Lost response/);
-  const result = await api.commerce.subscription.joinFree({ offering_id: ids.accessOffering, access_id: ids.access, language: "en" });
+  await assert.rejects(api.commerce.subscription.joinFree({ access_offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), /Lost response/);
+  const result = await api.commerce.subscription.joinFree({ access_offering_id: ids.accessOffering, access_id: ids.access, language: "en" });
   assert.deepEqual(result, { type: "joined", order_id: ids.order });
   const creates = calls.filter((call) => call.path === `${clientBase}/carts`);
   assert.deepEqual(creates.map((call) => call.body.id), [factoryId(1), factoryId(1)]);
@@ -193,7 +197,7 @@ test("a sign-up kept for another market is dropped, so a retry there never repla
   const calls = joinServer(context, { loseAccept: true });
   const ids2 = [factoryId(1), factoryId(2), ids.order, factoryId(3), factoryId(4), ids.otherOrder];
   const api = client(signedInStorage(), idSequence(...ids2));
-  await assert.rejects(api.commerce.subscription.joinFree({ offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), /Lost response/);
+  await assert.rejects(api.commerce.subscription.joinFree({ access_offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), /Lost response/);
   context.mock.restoreAll();
   const marketCalls = recordFetch(context, (call) => {
     if (call.path.startsWith(`${clientBase}/markets/by-key/`)) return { id: ids.otherSpace, key: "at", currency: "eur", tax_mode: "inclusive", payment_option_ids: [] };
@@ -202,11 +206,11 @@ test("a sign-up kept for another market is dropped, so a retry there never repla
     if (call.path.endsWith("/lines")) return cartRecord({ id: factoryId(3), market_id: ids.otherSpace, lines: [heldLine(call.body.line)] });
     if (call.path.endsWith("/quote")) return quoteRecord({ cart_id: factoryId(3), totals: { subtotal: 0, delivery: 0, discount: 0, tax: 0, total: 0 }, lines: [quotedJoin(factoryId(4))] });
     if (call.path === `${clientBase}/carts/accept`) return placedAcceptance({ order_id: call.body.order_id, cart_id: call.body.cart_id });
-    if (call.path === `${clientBase}/orders/${ids.otherOrder}`) return placedOrder({ id: ids.otherOrder, source: { type: "client", cart_id: factoryId(3) } });
+    if (call.path === `${clientBase}/orders/${ids.otherOrder}`) return placedOrder({ id: ids.otherOrder, source: { type: "client", cart_id: factoryId(3), identity: { type: "existing_confirmed" } } });
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   }, { answerMarkets: false });
   api.setContext({ market: "at" });
-  assert.deepEqual(await api.commerce.subscription.joinFree({ offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), { type: "joined", order_id: ids.otherOrder });
+  assert.deepEqual(await api.commerce.subscription.joinFree({ access_offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), { type: "joined", order_id: ids.otherOrder });
   const create = marketCalls.find((call) => call.path === `${clientBase}/carts`);
   assert.deepEqual(create.query, { sales_channel_id: ids.channel, market_id: ids.otherSpace });
   assert.deepEqual(create.body, { id: factoryId(3), buyer: { type: "identity" }, market_id: ids.otherSpace });
@@ -221,7 +225,7 @@ test("buying another tier cannot authorize a read-only price on the same plan", 
   ] });
   const calls = joinServer(context, { accessOffering });
   const api = client(signedInStorage());
-  const request = { offering_id: ids.accessOffering, access_id: ids.access, plan_id: ids.plan, language: "en" };
+  const request = { access_offering_id: ids.accessOffering, access_id: ids.access, access_plan_id: ids.plan, language: "en" };
   await assert.rejects(api.commerce.subscription.joinFree({ ...request, tier: "retail" }), (error) => error instanceof SubscriptionJoinError && error.code === "not_free");
   assert.equal(calls.some((call) => call.path.endsWith("/carts")), false);
   await api.commerce.subscription.joinFree({ ...request, tier: "partner" });
@@ -243,7 +247,7 @@ test("a negotiated purchase minimum requires an agreed amount and retains it on 
   });
   const calls = joinServer(context, { accessOffering, loseAccept: true });
   const api = client(signedInStorage()).commerce.subscription;
-  const input = { offering_id: ids.accessOffering, access_id: ids.access, language: "en" };
+  const input = { access_offering_id: ids.accessOffering, access_id: ids.access, language: "en" };
   for (const minimum_amount of [undefined, 999, 3001, 1000.5]) {
     await assert.rejects(api.joinFree({ ...input, minimum_amount }), /agreed purchase minimum/);
   }
@@ -262,7 +266,7 @@ test("a recurring plan isn't a free sign-up and is refused before any cart", asy
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
   accessOffering = freeAccessOffering({ prices: [accessPrice({ billing: { type: "every", cadence: { interval: "month", interval_count: 1 } } })] });
-  await assert.rejects(client(signedInStorage()).commerce.subscription.joinFree({ offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), (error) => error instanceof SubscriptionJoinError && error.code === "not_free");
+  await assert.rejects(client(signedInStorage()).commerce.subscription.joinFree({ access_offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), (error) => error instanceof SubscriptionJoinError && error.code === "not_free");
   assert.deepEqual(calls.map((call) => call.path), [groupPath]);
 });
 
@@ -276,11 +280,11 @@ test("a free sign-up picks the access's zero-amount never price and refuses a pr
     ],
   });
   const calls = joinServer(context, { accessOffering: groupWithExtra });
-  assert.deepEqual(await client(signedInStorage()).commerce.subscription.joinFree({ offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), { type: "joined", order_id: ids.order });
+  assert.deepEqual(await client(signedInStorage()).commerce.subscription.joinFree({ access_offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), { type: "joined", order_id: ids.order });
   const line = calls.find((call) => call.path.endsWith("/lines"));
   assert.equal(line.body.line.price_id, ids.price);
-  assert.equal(line.body.line.type.offering_id, ids.accessOffering);
-  assert.equal(line.body.line.type.access_id, ids.access);
+  assert.equal(line.body.line.type.access_plan_id, ids.plan);
+  for (const derived of ["access_offering_id", "access_id"]) assert.equal(derived in line.body.line.type, false, derived);
   for (const prices of [
     [accessPrice({}, 500)],
     [accessPrice({ level: { type: "see_prices" } })],
@@ -290,13 +294,13 @@ test("a free sign-up picks the access's zero-amount never price and refuses a pr
   ]) {
     context.mock.restoreAll();
     const refusedCalls = joinServer(context, { accessOffering: freeAccessOffering({ prices }) });
-    await assert.rejects(client(signedInStorage()).commerce.subscription.joinFree({ offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), (error) => error instanceof SubscriptionJoinError && error.code === "not_free");
+    await assert.rejects(client(signedInStorage()).commerce.subscription.joinFree({ access_offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), (error) => error instanceof SubscriptionJoinError && error.code === "not_free");
     assert.equal(refusedCalls.some((call) => call.path === `${clientBase}/carts`), false);
   }
 });
 
 const authBase = `/v1/spaces/${ids.space}/auth`;
-const phone = { type: "phone", number: "+38761222333", language: "bs", since: 1_700_000_000_000, last_used_at: 1_700_000_000_000 };
+const phone = { type: "phone", number: "+38761222333", language: "bs", since: 1_700_000_000_000, last_used_at: 1_700_000_000_000, alerts: false };
 
 function signedInWith(signedIn, channels) {
   return new SessionStorage(
@@ -356,11 +360,11 @@ test("newsletter.join verifies the code, checks the address and joins in the cal
     throw new Error(`Unexpected request ${call.path}`);
   });
   const api = client(visitorStorage(ids.user, ids.session));
-  await assert.rejects(api.newsletter.join({ email: verifiedEmail, offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), (error) => error instanceof SubscriptionJoinError && error.code === "sign_in_required");
+  await assert.rejects(api.newsletter.join({ email: verifiedEmail, access_offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), (error) => error instanceof SubscriptionJoinError && error.code === "sign_in_required");
   await api.newsletter.requestCode({ contact: { email: verifiedEmail, language: "en" } });
-  await assert.rejects(api.newsletter.join({ email: "other@example.test", code: "123456", offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), (error) => error instanceof SubscriptionJoinError && error.code === "email_mismatch");
+  await assert.rejects(api.newsletter.join({ email: "other@example.test", code: "123456", access_offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), (error) => error instanceof SubscriptionJoinError && error.code === "email_mismatch");
   assert.equal(joined, false);
-  assert.deepEqual(await api.newsletter.join({ email: verifiedEmail, code: "123456", offering_id: ids.accessOffering, access_id: ids.access, language: "bs" }), { type: "joined", order_id: ids.order });
+  assert.deepEqual(await api.newsletter.join({ email: verifiedEmail, code: "123456", access_offering_id: ids.accessOffering, access_id: ids.access, language: "bs" }), { type: "joined", order_id: ids.order });
   assert.deepEqual(api.session.get().signed_in_with, { type: "email", email: verifiedEmail });
   const accept = calls.find((call) => call.path === `${clientBase}/carts/accept`);
   assert.deepEqual(accept.body.contact_email, { email: verifiedEmail, language: "bs" });
@@ -373,7 +377,7 @@ function signedInWithLanguage(language) {
 test("a free sign-up names the Order contact in the caller's language, not the language the verified channel saved", async (context) => {
   browser(context);
   const calls = joinServer(context);
-  const result = await client(signedInWithLanguage("fr")).commerce.subscription.joinFree({ offering_id: ids.accessOffering, access_id: ids.access, language: "bs" });
+  const result = await client(signedInWithLanguage("fr")).commerce.subscription.joinFree({ access_offering_id: ids.accessOffering, access_id: ids.access, language: "bs" });
   assert.deepEqual(result, { type: "joined", order_id: ids.order });
   const accept = calls.find((call) => call.path === `${clientBase}/carts/accept`);
   assert.deepEqual(accept.body.contact_email, { email: verifiedEmail, language: "bs" });
@@ -385,7 +389,7 @@ test("a free join needs a sign-in by a verified email, so a phone sign-in or an 
   const byPhone = signedInWith({ type: "phone", number: phone.number }, [phone]);
   const unverified = signedInWith({ type: "email", email: verifiedEmail }, [{ type: "unverified_email", email: verifiedEmail, language: "en" }]);
   for (const storage of [byPhone, unverified]) {
-    await assert.rejects(client(storage).commerce.subscription.joinFree({ offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), (error) => {
+    await assert.rejects(client(storage).commerce.subscription.joinFree({ access_offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), (error) => {
       assert.ok(error instanceof SubscriptionJoinError);
       assert.equal(error.code, "sign_in_required");
       return true;
@@ -397,15 +401,15 @@ test("a free join needs a sign-in by a verified email, so a phone sign-in or an 
 test("joining one of two free plans for the same access requires the exact choice", async (context) => {
   browser(context);
   const group = freeAccessOffering();
-  group.plans.push({ ...group.plans[0], plan_id: ids.otherOrder, prices: [accessPrice({ id: ids.otherPrice })] });
+  group.plans.push({ ...group.plans[0], access_plan_id: ids.otherOrder, prices: [accessPrice({ id: ids.otherPrice })] });
   const calls = joinServer(context, { accessOffering: group });
   const api = client(signedInStorage());
-  const params = { offering_id: ids.accessOffering, access_id: ids.access, language: "en" };
+  const params = { access_offering_id: ids.accessOffering, access_id: ids.access, language: "en" };
   await assert.rejects(api.commerce.subscription.joinFree(params), (error) => error instanceof SubscriptionJoinError && error.code === "not_free");
   assert.equal(calls.some((call) => call.path.endsWith("/carts")), false);
-  await api.commerce.subscription.joinFree({ ...params, plan_id: ids.otherOrder });
+  await api.commerce.subscription.joinFree({ ...params, access_plan_id: ids.otherOrder });
   const chosen = calls.find((call) => call.path.endsWith("/lines")).body.line;
-  assert.equal(chosen.type.plan_id, ids.otherOrder);
+  assert.equal(chosen.type.access_plan_id, ids.otherOrder);
   assert.equal(chosen.price_id, ids.otherPrice);
 });
 
@@ -414,9 +418,9 @@ test("retrying a lost free sign-up still reads the accepted order after the offe
   const accessOffering = freeAccessOffering();
   const calls = joinServer(context, { loseAccept: true, accessOffering });
   const api = client(signedInStorage());
-  const request = { offering_id: ids.accessOffering, access_id: ids.access, language: "en" };
+  const request = { access_offering_id: ids.accessOffering, access_id: ids.access, language: "en" };
   await assert.rejects(api.commerce.subscription.joinFree(request), /Lost response/);
-  accessOffering.plans[0].plan_id = ids.otherOrder;
+  accessOffering.plans[0].access_plan_id = ids.otherOrder;
   accessOffering.plans[0].prices = [accessPrice({ id: ids.otherPrice })];
   assert.deepEqual(await api.commerce.subscription.joinFree(request), { type: "joined", order_id: ids.order });
   assert.equal(calls.filter((call) => call.path.endsWith("/lines")).length, 1);
@@ -427,7 +431,7 @@ test("a free quote for a different plan granting the same access is never accept
   browser(context);
   const calls = joinServer(context, { quotedPlan: ids.otherOrder });
   const api = client(signedInStorage());
-  const request = { offering_id: ids.accessOffering, access_id: ids.access, plan_id: ids.plan, language: "en" };
+  const request = { access_offering_id: ids.accessOffering, access_id: ids.access, access_plan_id: ids.plan, language: "en" };
   await assert.rejects(api.commerce.subscription.joinFree(request), (error) => error instanceof SubscriptionJoinError && error.code === "not_free");
   assert.equal(calls.some((call) => call.path.endsWith("/carts/accept")), false);
 });

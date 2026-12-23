@@ -18,7 +18,7 @@ function notification() {
 }
 
 test("a space keeps several Resend logins, each read, rekeyed and removed by its id and version", async (context) => {
-  const connection = { id: provider, space_id: space, type: { type: "resend", webhook_id: "webhook" }, status: "active", created_at: 1, updated_at: 2 };
+  const connection = { id: provider, space_id: space, type: { type: "resend", standard_addresses: { type: "off" } }, status: "active", created_at: 1, updated_at: 2 };
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? { deleted: true } : call.path.endsWith("/space-providers") && call.method === "GET" ? { items: [connection], cursor: null } : connection);
   const api = admin().space.provider;
   assert.deepEqual(await api.find({ space_id: space, limit: 10, cursor: "previous" }), { items: [connection], cursor: null });
@@ -37,30 +37,7 @@ test("a space keeps several Resend logins, each read, rekeyed and removed by its
   await assert.rejects(async () => api.connectResend({ space_id: space, id: "resend", api_key: "re_first_key", webhook_secret: "whsec_first_secret" }), TypeError);
   assert.equal(calls.length, 5);
   assert.equal("emailProvider" in notification(), false);
-});
-
-test("checking a Resend login's setup is a live read of the webhook Resend must call and every problem found", async (context) => {
-  const setup = {
-    webhook_address: "https://api.example.test/v1/webhooks/resend",
-    events: ["email.sent", "email.delivered", "email.delivery_delayed", "email.bounced", "email.failed", "email.complained", "email.suppressed", "email.received"],
-    webhook_id: "wh_resend_1",
-    problems: [
-      { type: "webhook_missing" },
-      { type: "webhook_duplicated", webhook_ids: ["wh_resend_1", "wh_resend_2"] },
-      { type: "webhook_secret_mismatch" },
-      { type: "webhook_disabled" },
-      { type: "webhook_events_missing", events: ["email.suppressed"] },
-    ],
-  };
-  const calls = recordFetch(context, () => setup);
-  const api = admin().space.provider;
-  assert.deepEqual(await api.checkResendSetup({ space_id: space, id: provider }), setup);
-  assert.deepEqual(await api.checkResendSetup({ space_id: space, id: "connection/one" }), setup);
-  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["GET", `/v1/spaces/${space}/space-providers/resend/${provider}/setup`, {}, null],
-    ["GET", `/v1/spaces/${space}/space-providers/resend/connection%2Fone/setup`, {}, null],
-  ]);
-  for (const call of calls) assert.equal(call.url.search, "");
+  assert.equal("checkResendSetup" in api, false);
 });
 
 test("a Resend login's domains are a live read with their DNS records and capabilities", async (context) => {
@@ -77,8 +54,8 @@ test("a Resend login's domains are a live read with their DNS records and capabi
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [["GET", `/v1/spaces/${space}/space-providers/resend/${provider}/domains`]]);
 });
 
-test("an email address names its login, is deleted without a version and reports live readiness", async (context) => {
-  const record = { id: address, space_id: space, provider_id: provider, email: "orders@example.test" };
+test("an email address names its login and that login's state, is deleted at the version read and reports live readiness", async (context) => {
+  const record = { id: address, space_id: space, provider_id: provider, email: "orders@example.test", delegated: false, status: "active", updated_at: 7 };
   const readiness = { sending: { type: "ready" }, receiving: { type: "check_failed", reason: "no_answer" } };
   const parentDomains = [{ provider_id: parentProvider, domain: "shops.example.test" }];
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? true
@@ -92,7 +69,7 @@ test("an email address names its login, is deleted without a version and reports
   assert.deepEqual(await api.get({ space_id: space, id: address }), record);
   assert.deepEqual(await api.getReadiness({ space_id: space, id: address }), readiness);
   assert.deepEqual(await api.findParentDomains({ space_id: space }), parentDomains);
-  assert.equal(await api.delete({ space_id: space, id: address }), true);
+  assert.equal(await api.delete({ space_id: space, id: address, expected_updated_at: record.updated_at }), true);
   const base = `/v1/spaces/${space}/email-addresses`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", base, { limit: "50" }, null],
@@ -101,7 +78,7 @@ test("an email address names its login, is deleted without a version and reports
     ["GET", `${base}/${address}`, {}, null],
     ["GET", `${base}/${address}/readiness`, {}, null],
     ["GET", `${base}/parent-domains`, {}, null],
-    ["DELETE", `${base}/${address}`, {}, null],
+    ["DELETE", `${base}/${address}`, { expected_updated_at: "7" }, null],
   ]);
   await assert.rejects(async () => api.create({ space_id: space, id: "orders", email: "orders@example.test", provider_id: parentProvider }), TypeError);
   assert.equal(calls.length, 7);
@@ -111,13 +88,14 @@ test("an email address names its login, is deleted without a version and reports
 test("sent history lists summaries and reads one message with its rendered preview", async (context) => {
   const summary = {
     id: event,
+    space_id: space,
     type: { type: "identity_code_email", message_rule_id: provider, sender_provider_id: address },
     to: "owner@example.test",
     delivery_report: { type: "delivered", at: 3 },
     complained_at: null,
     preview: null,
     send_before: 9,
-    status: { type: "sent", provider_email_id: "re_1", sent_at: 2 },
+    status: { type: "sent", provider_email_id: "re_1", at: 2 },
     created_at: 1,
     updated_at: 3,
   };
@@ -134,21 +112,5 @@ test("sent history lists summaries and reads one message with its rendered previ
     ["POST", `/v1/spaces/${space}/messages/query`, { index: "messages", type: "space_identity_access_invite_email", limit: 2 }],
     ["GET", `/v1/spaces/${space}/messages/${event}`, null],
   ]);
-  assert.equal("outgoingMessage" in client.notification, false);
-});
-
-test("support lists only exhausted mail and retries the exact budget on the original page", async (context) => {
-  const record = { job_id: "1733430-job", provider_id: provider, received_at: 1, budget_started_at: 2, attempts: 5 };
-  const calls = recordFetch(context, (call) => call.method === "GET" ? { items: [record], cursor: null } : { success: true });
-  const api = notification().incomingMail;
-  assert.equal("resendEvent" in notification(), false);
-  assert.deepEqual(await api.find({ space_id: space, cursor: "next" }), { items: [record], cursor: null });
-  assert.deepEqual(await api.retry({ space_id: space, cursor: "next", job_id: record.job_id, expected_budget_started_at: 2 }), { success: true });
-  const base = `/v1/spaces/${space}/incoming-mail`;
-  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["GET", base, { cursor: "next" }, null],
-    ["POST", `${base}/retry`, {}, { cursor: "next", job_id: record.job_id, expected_budget_started_at: 2 }],
-  ]);
-  await assert.rejects(async () => api.find({ space_id: "space" }), TypeError);
-  assert.equal(calls.length, 2);
+  for (const gone of ["outgoingMessage", "resendEvent", "incomingMail"]) assert.equal(gone in client.notification, false, gone);
 });

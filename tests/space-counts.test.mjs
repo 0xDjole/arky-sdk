@@ -40,13 +40,13 @@ test("a count report sends its span and reads as JSON query values and leaves ou
     from: "2026-09-17",
     to: "2026-10-16",
     totals: [
-      { type: "orders_placed_day", segment: null, value: 12 },
-      { type: "placed_value_by_market_day", segment: marketId, value: 125_000 },
-      { type: "unique_visitors_day", segment: null, value: 340 },
+      { type: "orders_placed_day", market_id: null, location_id: null, booking_resource_id: null, segment: null, value: 12 },
+      { type: "placed_value_by_market_day", market_id: null, location_id: null, booking_resource_id: null, segment: marketId, value: 125_000 },
+      { type: "unique_visitors_day", market_id: null, location_id: null, booking_resource_id: null, segment: null, value: 340 },
     ],
     breakdowns: [
-      { type: "page_views_by_page_day", segments: [{ segment: "/", value: 90 }], other_segments: 3, other_value: { type: "count", value: 12 } },
-      { type: "placed_value_by_market_day", segments: [{ segment: marketId, value: 125_000 }], other_segments: 2, other_value: { type: "money", currencies: [{ currency: "eur", value: 4_000 }, { currency: "bam", value: 9_100 }] } },
+      { type: "page_views_by_page_day", market_id: null, location_id: null, booking_resource_id: null, segments: [{ segment: "/", value: 90 }], other_segments: 3, other_value: { type: "count", value: 12 } },
+      { type: "placed_value_by_market_day", market_id: null, location_id: null, booking_resource_id: null, segments: [{ segment: marketId, value: 125_000 }], other_segments: 2, other_value: { type: "money", currencies: [{ currency: "eur", value: 4_000 }, { currency: "bam", value: 9_100 }] } },
     ],
     series: [],
   };
@@ -76,7 +76,7 @@ test("status counts read what a space still has open, with every segment the Ser
     "open_recurring_subscriptions_by_status",
     "open_rentals_by_status",
     "open_payments_by_type",
-    "open_shipments_by_type",
+    "open_fulfillments",
   ];
   const answer = {
     counts: [
@@ -108,8 +108,8 @@ test("status counts read what a space still has open, with every segment the Ser
         ],
       },
       {
-        type: "open_shipments_by_type",
-        segments: [{ segment: "fulfillment", value: 5 }],
+        type: "open_fulfillments",
+        segments: [{ segment: "open", value: 5 }],
       },
     ],
   };
@@ -126,7 +126,7 @@ test("upcoming booked slots are one day total over the span the caller names", a
   const answer = {
     from: "2026-10-17",
     to: "2027-10-16",
-    totals: [{ type: "booked_slots_day", segment: null, value: 7 }],
+    totals: [{ type: "booked_slots_day", market_id: null, location_id: null, booking_resource_id: null, segment: null, value: 7 }],
     breakdowns: [],
     series: [],
   };
@@ -162,7 +162,7 @@ test("conversation counts name the team's waiting segment as the Server does", a
           { segment: "resolved", value: 9 },
         ],
       },
-      { type: "broadcasts_by_status", segments: [{ segment: "draft", value: 1 }, { segment: "scheduled", value: 0 }, { segment: "sending", value: 0 }, { segment: "sent", value: 3 }] },
+      { type: "broadcasts_by_status", segments: [{ segment: "draft", value: 1 }, { segment: "scheduled", value: 0 }, { segment: "sending", value: 0 }, { segment: "sent", value: 3 }, { segment: "stopped", value: 1 }] },
     ],
   };
   const calls = recordFetch(context, () => answer);
@@ -189,13 +189,15 @@ test("a report reads bookings by day and a location's money inside one market", 
     from: "2026-10-01",
     to: "2026-10-31",
     totals: [
-      { type: "booking_lines_by_status_day", market_id: null, segment: "no_show", value: 3 },
-      { type: "paid_value_by_location_day", market_id: marketId, segment: locationId, value: 42_000 },
+      { type: "booking_lines_by_status_day", market_id: null, location_id: null, booking_resource_id: null, segment: "no_show", value: 3 },
+      { type: "paid_value_by_location_day", market_id: marketId, location_id: null, booking_resource_id: null, segment: locationId, value: 42_000 },
     ],
     breakdowns: [
       {
         type: "paid_value_by_location_day",
         market_id: marketId,
+        location_id: null,
+        booking_resource_id: null,
         segments: [{ segment: locationId, value: 42_000 }],
         other_segments: 1,
         other_value: { type: "money", currencies: [{ currency: "bam", value: 9_000 }] },
@@ -226,18 +228,19 @@ test("a report reads one branch's bookings by outcome and by sales channel under
   const answer = {
     from: "2026-11-01",
     to: "2026-11-30",
-    totals: [{ type: "booking_lines_by_location_status_day", market_id: null, location_id: locationId, segment: "attended", value: 14 }],
+    totals: [{ type: "booking_lines_by_location_status_day", market_id: null, location_id: locationId, booking_resource_id: null, segment: "attended", value: 14 }],
     breakdowns: [
       {
         type: "bookings_by_location_sales_channel_day",
         market_id: null,
         location_id: locationId,
+        booking_resource_id: null,
         segments: [{ segment: channelId, value: 9 }],
         other_segments: 0,
         other_value: { type: "count", value: 0 },
       },
     ],
-    series: [{ type: "booking_lines_by_location_status_day", market_id: null, location_id: locationId, segment: "no_show", points: [] }],
+    series: [{ type: "booking_lines_by_location_status_day", market_id: null, location_id: locationId, booking_resource_id: null, segment: "no_show", points: [] }],
   };
   const calls = recordFetch(context, () => answer);
   const totals = [{ type: "booking_lines_by_location_status_day", location_id: locationId, segment: "attended" }];

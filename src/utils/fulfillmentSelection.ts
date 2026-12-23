@@ -20,14 +20,14 @@ export function fulfillmentTrackings(fulfillment: Fulfillment): Tracking[] {
 
 export function isFulfillmentUnfinished(fulfillment: Fulfillment): boolean {
   const { type } = fulfillment.status;
-  return type === "open" || type === "preparing" || type === "ready";
+  return type === "open" || type === "packed" || type === "ready";
 }
 
 export function isFulfillmentScheduled(fulfillment: Fulfillment, now: number): boolean {
   return isFulfillmentUnfinished(fulfillment)
     && fulfillment.type.type === "order_delivery"
     && fulfillment.type.timing.type === "window"
-    && fulfillment.type.timing.from > now;
+    && fulfillment.type.timing.window.from > now;
 }
 
 export function isFulfillmentOnHold(fulfillment: Fulfillment): boolean {
@@ -69,29 +69,26 @@ function subtract(source: UnitSpan[], removed: UnitSpan[]): UnitSpan[] {
   return result;
 }
 
-function assignedQuantity(line: FulfillmentLine): number {
+export function fulfillmentLineUnits(line: FulfillmentLine): UnitSpan[] {
+  const one: UnitSpan[] = [{ first_unit: 0, quantity: 1 }];
   switch (line.type.type) {
-    case "order_product":
-      return count(checked(line.type.order_unit_spans));
-    case "rental_issue":
-      return line.type.quantity;
     case "rental_replacement":
-      return 1;
+      return one;
+    case "rental_issue":
+      return line.type.status.type === "included" ? one : [];
+    case "order_product": {
+      const assigned: UnitSpan[] = [{ first_unit: 0, quantity: count(checked(line.type.order_unit_spans)) }];
+      const moved = checked(line.type.moved_units);
+      const cancelled = checked(line.type.cancelled_units);
+      const active = subtract(subtract(assigned, moved), cancelled);
+      if (count(active) !== count(assigned) - count(moved) - count(cancelled)) {
+        throw new FulfillmentSelectionError("Moved and cancelled units disagree with the units of the line.");
+      }
+      return active;
+    }
     default:
       throw new FulfillmentSelectionError("The fulfillment line has an unsupported type.");
   }
-}
-
-export function fulfillmentLineUnits(line: FulfillmentLine): UnitSpan[] {
-  const assigned: UnitSpan[] = [{ first_unit: 0, quantity: assignedQuantity(line) }];
-  if (line.type.type === "rental_replacement") return assigned;
-  const moved = checked(line.type.moved_units);
-  const cancelled = checked(line.type.cancelled_units);
-  const active = subtract(subtract(assigned, moved), cancelled);
-  if (count(active) !== count(assigned) - count(moved) - count(cancelled)) {
-    throw new FulfillmentSelectionError("Moved and cancelled units disagree with the units of the line.");
-  }
-  return active;
 }
 
 export function fulfillmentLineQuantity(line: FulfillmentLine): number {

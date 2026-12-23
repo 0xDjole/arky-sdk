@@ -143,6 +143,8 @@ export type ContactName = { type: "none" } | { type: "name"; first_name: string;
 
 export type OptionalText = { type: "none" } | { type: "text"; text: string };
 
+export type OptionalLocalizedText = { type: "none" } | { type: "text"; text: LocalizedText };
+
 export type OptionalPhone = { type: "none" } | { type: "phone"; number: string };
 
 export type Weight = { type: "none" } | { type: "grams"; grams: number };
@@ -164,19 +166,12 @@ export interface ProviderOperationClaim {
   fence: number;
 }
 
+export type ProviderAnswer =
+  | { type: "none" }
+  | { type: "http"; status: number; code: OptionalText }
+  | { type: "report"; code: string };
+
 export type ProviderEffectError =
-  | {
-      type: "provider_rejected";
-      message: string;
-      provider_code: string | null;
-      provider_http_status: number | null;
-      at: EpochMilliseconds;
-    }
+  | { type: "provider_rejected"; message: string; answer: ProviderAnswer; at: EpochMilliseconds }
   | { type: "provider_call_not_started"; message: string; at: EpochMilliseconds }
-  | {
-      type: "unknown_outcome";
-      message: string;
-      provider_code: string | null;
-      provider_http_status: number | null;
-      at: EpochMilliseconds;
-    };
+  | { type: "unknown_outcome"; message: string; answer: ProviderAnswer; at: EpochMilliseconds };

@@ -8,14 +8,13 @@ import type {
   DeleteSpaceMessageRuleParams,
   EmailAddress,
   EmailAddressReadiness,
-  ExhaustedMail,
   FindEmailAddressParentDomainsParams,
   FindEmailAddressesParams,
-  FindIncomingMailParams,
   FindSpaceMessageRuleStartersParams,
   GetEmailAddressParams,
   GetEmailAddressReadinessParams,
   GetMessageParams,
+  GetSpaceMessageRuleByKeyParams,
   GetSpaceMessageRuleParams,
   MessageRule,
   MessageRuleFindParams,
@@ -27,7 +26,6 @@ import type {
   ParentEmailDomain,
   PreviewSpaceMessageRuleParams,
   ReminderResult,
-  RetryIncomingMailParams,
   SendBookingReminderParams,
   TestSpaceMessageRuleParams,
   UpdateSpaceMessageRuleParams,
@@ -69,6 +67,13 @@ export const createSpaceMessageRuleApi = (apiConfig: ApiConfig) => ({
 
   get(params: GetSpaceMessageRuleParams, options?: RequestOptions): Promise<MessageRule> {
     return apiConfig.httpClient.get<MessageRule>(spaceRecordPath(params.space_id, "message-rules", params.id), options);
+  },
+
+  getByKey(params: GetSpaceMessageRuleByKeyParams, options?: RequestOptions): Promise<MessageRule> {
+    return apiConfig.httpClient.get<MessageRule>(
+      spacePath(params.space_id, `message-rules/by-key/${segment(params.key)}`),
+      options,
+    );
   },
 
   create(params: CreateSpaceMessageRuleParams, options?: RequestOptions): Promise<MessageRule> {
@@ -132,7 +137,10 @@ export const createEmailAddressApi = (apiConfig: ApiConfig) => ({
   },
 
   delete(params: DeleteEmailAddressParams, options?: RequestOptions): Promise<boolean> {
-    return apiConfig.httpClient.delete<boolean>(spaceRecordPath(params.space_id, "email-addresses", params.id), options);
+    return apiConfig.httpClient.delete<boolean>(spaceRecordPath(params.space_id, "email-addresses", params.id), {
+      ...options,
+      params: { expected_updated_at: params.expected_updated_at },
+    });
   },
 
   getReadiness(params: GetEmailAddressReadinessParams, options?: RequestOptions): Promise<EmailAddressReadiness> {
@@ -144,24 +152,5 @@ export const createEmailAddressApi = (apiConfig: ApiConfig) => ({
 
   findParentDomains(params: FindEmailAddressParentDomainsParams, options?: RequestOptions): Promise<ParentEmailDomain[]> {
     return apiConfig.httpClient.get<ParentEmailDomain[]>(spacePath(params.space_id, "email-addresses/parent-domains"), options);
-  },
-});
-
-export const createIncomingMailApi = (apiConfig: ApiConfig) => ({
-  find(params: FindIncomingMailParams, options?: RequestOptions): Promise<PaginatedResponse<ExhaustedMail>> {
-    const { space_id, cursor } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<ExhaustedMail>>(spacePath(space_id, "incoming-mail"), {
-      ...options,
-      params: { cursor },
-    });
-  },
-
-  retry(params: RetryIncomingMailParams, options?: RequestOptions): Promise<{ success: boolean }> {
-    const { space_id, cursor, job_id, expected_budget_started_at } = params;
-    return apiConfig.httpClient.post<{ success: boolean }>(
-      spacePath(space_id, "incoming-mail/retry"),
-      { cursor, job_id, expected_budget_started_at },
-      options,
-    );
   },
 });

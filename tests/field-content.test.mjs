@@ -139,9 +139,9 @@ test("field content decodes repeated structured array items as objects", () => {
   ]);
 });
 
-test("a record links to any of the twenty-five kinds, and the link names its target by that kind's own id", () => {
-  assert.equal(RECORD_LINK_TYPES.length, 25);
-  assert.equal(new Set(RECORD_LINK_TYPES).size, 25);
+test("a record links to any of the twenty-six kinds, and the link names its target by that kind's own id", () => {
+  assert.equal(RECORD_LINK_TYPES.length, 26);
+  assert.equal(new Set(RECORD_LINK_TYPES).size, 26);
   for (const type of RECORD_LINK_TYPES) {
     const link = recordLink(type, PLAN_ID);
     assert.equal(link.type, type);
@@ -153,6 +153,7 @@ test("a record links to any of the twenty-five kinds, and the link names its tar
   assert.deepEqual(recordLink("access_plan", PLAN_ID), { type: "access_plan", access_plan_id: PLAN_ID });
   assert.deepEqual(recordLink("product_variant", PLAN_ID), { type: "product_variant", variant_id: PLAN_ID });
   assert.deepEqual(recordLink("inbox_conversation", PLAN_ID), { type: "inbox_conversation", conversation_id: PLAN_ID });
+  assert.deepEqual(recordLink("sales_channel", PLAN_ID), { type: "sales_channel", sales_channel_id: PLAN_ID });
   for (const type of ["text", "localized_text", "select_one", "array", "object"]) assert.equal(isRecordLink({ type }), false, type);
   for (const target of ["", " ", undefined, null]) assert.throws(() => recordLink("product", target), /A product link needs the id of its target/);
 });

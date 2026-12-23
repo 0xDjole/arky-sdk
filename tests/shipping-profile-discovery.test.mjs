@@ -4,7 +4,7 @@ import { createArky } from "../dist/index.js";
 
 const spaceId = "3b21b61d-7162-414c-a73a-888ccbc57c3e";
 const otherSpace = "7f3a7a66-3403-4112-b5e5-d004a62d00b0";
-const profile = { id: "d65211c1-743f-45fb-ab24-07221b1e3a7c", space_id: otherSpace, key: "trade-shipping", created_at: 1788862721000, updated_at: 1788862721000 };
+const profile = { id: "d65211c1-743f-45fb-ab24-07221b1e3a7c", space_id: otherSpace, key: "trade-shipping", status: { type: "active" }, created_at: 1788862721000, updated_at: 1788862721000 };
 const response = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 test("shipping profile discovery forwards exact-key filters, ordering and empty-page continuation", async () => {

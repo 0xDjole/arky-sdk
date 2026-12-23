@@ -1,18 +1,19 @@
 import type {
-  PermissionAccessFilter,
-  PermissionBookingFilter,
-  PermissionBookingResourceFilter,
-  PermissionBookingServiceFilter,
-  PermissionCallFilter,
-  PermissionCollectionFilter,
-  PermissionConversationFilter,
-  PermissionDelegateGrantFilter,
+  LocationScope,
+  PermissionAccessScope,
+  PermissionBookingResourceScope,
+  PermissionBookingScope,
+  PermissionBookingServiceScope,
+  PermissionCallScope,
+  PermissionCollectionScope,
+  PermissionConversationScope,
+  PermissionDelegateScope,
   PermissionIdentityFilter,
-  PermissionLocationFilter,
-  PermissionParentDelegateGrantFilter,
-  PermissionParentIdentityFilter,
-  PermissionStandardAccessDefinitionFilter,
-  PermissionStartConversationFilter,
+  PermissionIdentityScope,
+  PermissionInboxScope,
+  PermissionParentDelegateScope,
+  PermissionParentIdentityScope,
+  PermissionStandardSpaceAccessScope,
 } from "./permissionFilter";
 import type { PlanFeatures } from "./space";
 import type { PromotionCondition } from "./promotion";
@@ -21,7 +22,7 @@ import type {
   CatalogChannels,
   CatalogLevel,
   CatalogTargets,
-  EntitlementDelivery,
+  GrantItemDelivery,
   GrantUnit,
   ItemReset,
   MinimumAmount,
@@ -33,7 +34,7 @@ export type PermissionAction = "read" | "write";
 
 export type CollectionAction = "read" | "fill" | "write";
 
-export type CompanyRecordScope = "all" | "own";
+export type CompanyOrderScope = "all" | "own";
 
 export type Signup = { type: "open" } | { type: "invited" };
 
@@ -79,42 +80,43 @@ export type AccessRuleType =
   | {
       type: "standard_space_access_grants";
       action: PermissionAction;
-      filters: PermissionStandardAccessDefinitionFilter[];
+      scope: PermissionStandardSpaceAccessScope;
     }
   | { type: "standard_space_default_access" }
-  | { type: "parent_identities"; action: PermissionAction; filters: PermissionParentIdentityFilter[] }
-  | { type: "parent_access_grants"; action: PermissionAction; filters: PermissionAccessFilter[] }
-  | { type: "parent_delegates"; action: PermissionAction; filters: PermissionParentDelegateGrantFilter[] }
+  | { type: "parent_identities"; action: PermissionAction; scope: PermissionParentIdentityScope }
+  | { type: "parent_access_grants"; action: PermissionAction; scope: PermissionAccessScope }
+  | { type: "parent_delegates"; action: PermissionAction; scope: PermissionParentDelegateScope }
+  | { type: "parent_read_indexes"; keys: string[]; join_records: boolean }
   | { type: "sign_in_phone"; signup: Signup; pin: Pin }
   | { type: "sign_in_email"; signup: Signup; pin: Pin }
   | { type: "create_dependent_identity"; access_ids: string[]; conditions: RecordCondition[] }
   | { type: "identity_recovery" }
-  | { type: "identities"; action: PermissionAction; filters: PermissionIdentityFilter[] }
+  | { type: "identities"; action: PermissionAction; scope: PermissionIdentityScope }
   | { type: "identities_deny"; filters: PermissionIdentityFilter[] }
-  | { type: "access_grants"; action: PermissionAction; filters: PermissionAccessFilter[] }
-  | { type: "delegates"; action: PermissionAction; filters: PermissionDelegateGrantFilter[] }
+  | { type: "access_grants"; action: PermissionAction; scope: PermissionAccessScope }
+  | { type: "delegates"; action: PermissionAction; scope: PermissionDelegateScope }
   | {
       type: "collections";
       action: CollectionAction;
-      filters: PermissionCollectionFilter[];
+      scope: PermissionCollectionScope;
       fields: CollectionFieldScope;
     }
   | {
       type: "create_records";
       mode: CreateRecordMode;
-      filters: PermissionCollectionFilter[];
+      scope: PermissionCollectionScope;
       fields: CollectionFieldScope;
     }
   | { type: "read_indexes"; keys: string[] }
   | { type: "inboxes"; action: PermissionAction }
-  | { type: "conversations"; action: PermissionAction; filters: PermissionConversationFilter[] }
-  | { type: "start_conversations"; filters: PermissionStartConversationFilter[] }
-  | { type: "call_recordings"; filters: PermissionCallFilter[] }
+  | { type: "conversations"; action: PermissionAction; scope: PermissionConversationScope }
+  | { type: "start_conversations"; scope: PermissionInboxScope }
+  | { type: "call_recordings"; scope: PermissionCallScope }
   | { type: "messaging"; action: PermissionAction }
   | { type: "ai_tools" }
-  | { type: "bookings"; action: PermissionAction; filters: PermissionBookingFilter[] }
-  | { type: "booking_resources"; action: PermissionAction; filters: PermissionBookingResourceFilter[] }
-  | { type: "booking_services"; action: PermissionAction; filters: PermissionBookingServiceFilter[] }
+  | { type: "bookings"; action: PermissionAction; scope: PermissionBookingScope }
+  | { type: "booking_resources"; action: PermissionAction; scope: PermissionBookingResourceScope }
+  | { type: "booking_services"; action: PermissionAction; scope: PermissionBookingServiceScope }
   | {
       type: "book_services";
       services: BookingServiceScope;
@@ -126,19 +128,20 @@ export type AccessRuleType =
   | { type: "layouts"; action: PermissionAction }
   | { type: "products"; action: PermissionAction }
   | { type: "subscriptions"; action: PermissionAction }
-  | { type: "catalog"; level: CatalogLevel; price_tiers: string[]; targets: CatalogTargets; channels: CatalogChannels }
+  | { type: "catalog"; level: CatalogLevel; targets: CatalogTargets; channels: CatalogChannels }
   | { type: "apply_promotions"; promotion_ids: string[]; conditions: PromotionCondition[] }
+  | { type: "own_orders"; action: PermissionAction }
   | { type: "orders"; action: PermissionAction }
   | { type: "payments"; action: PermissionAction }
-  | { type: "fulfillment"; action: PermissionAction; filters: PermissionLocationFilter[] }
-  | { type: "inventory"; action: PermissionAction; filters: PermissionLocationFilter[] }
+  | { type: "fulfillment"; action: PermissionAction; scope: LocationScope }
+  | { type: "inventory"; action: PermissionAction; scope: LocationScope }
   | { type: "marketing"; action: PermissionAction }
   | { type: "analytics" }
   | {
       type: "get_product";
       variant_ids: string[];
       quantity: number;
-      delivery: EntitlementDelivery;
+      delivery: GrantItemDelivery;
       allocation_weight: number;
     }
   | {
@@ -161,8 +164,8 @@ export type AccessRuleType =
   | { type: "company_place_orders" }
   | { type: "company_join_subscriptions" }
   | { type: "company_digital_products" }
-  | { type: "company_orders"; scope: CompanyRecordScope }
-  | { type: "company_subscriptions"; action: PermissionAction; scope: CompanyRecordScope };
+  | { type: "company_orders"; scope: CompanyOrderScope }
+  | { type: "company_subscriptions"; action: PermissionAction; scope: CompanyOrderScope };
 
 export type AccessRuleTypeName = AccessRuleType["type"];
 
@@ -255,6 +258,7 @@ export type PermissionRefusalCode =
   | "PERMISSION.ONCE_PER_ACCESS"
   | "PERMISSION.ADMIN_ALONE"
   | "PERMISSION.ACCESS_EMPTY"
+  | "PERMISSION.FILTERS_EMPTY"
   | "PERMISSION.IDS_EMPTY"
   | "PERMISSION.IDS_REPEATED"
   | "PERMISSION.KEYS_EMPTY"
@@ -276,4 +280,6 @@ export type PermissionRefusalCode =
   | "PERMISSION.TOO_MANY"
   | "PERMISSION.NETWORK_ONLY"
   | "PERMISSION.NOT_DELEGABLE"
-  | "PERMISSION.CHALLENGE_PROVIDER_UNUSABLE";
+  | "PERMISSION.CHALLENGE_PROVIDER_UNUSABLE"
+  | "PERMISSION.VARIANTS_MIXED"
+  | "PERMISSION.DELIVERY_SCHEDULE";

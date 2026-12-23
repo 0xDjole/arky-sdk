@@ -1,6 +1,6 @@
 import type { EpochMilliseconds } from "./time";
-import type { CollectionRecordField, CollectionRecordFieldInput, FieldSchema } from "./field";
-import type { LocalizedText, SortDirection } from "./common";
+import type { CollectionField, CollectionFieldInput, CollectionRecordField, CollectionRecordFieldInput } from "./field";
+import type { OptionalLocalizedText, SortDirection } from "./common";
 import type { CollectionAction } from "./permission";
 import type { ApiErrorResponse } from "./apiError";
 
@@ -18,7 +18,7 @@ export interface Collection {
   id: string;
   space_id: string;
   key: string;
-  schema: FieldSchema[];
+  fields: CollectionField[];
   status: CollectionStatus;
   audit: CollectionAudit;
   challenge?: ChallengeWidget;
@@ -112,7 +112,7 @@ export type MediaType =
   | {
       type: "public_image";
       generation_id: string;
-      alt: LocalizedText;
+      alt: OptionalLocalizedText;
       format: ImageFormat;
       original: MediaImage;
       thumbnail: MediaImage;
@@ -123,21 +123,19 @@ export type MediaType =
   | {
       type: "public_video";
       generation_id: string;
-      alt: LocalizedText;
+      alt: OptionalLocalizedText;
       format: VideoFormat;
       original: MediaFile;
     }
   | {
       type: "public_audio";
       generation_id: string;
-      alt: LocalizedText;
       format: AudioFormat;
       original: MediaFile;
     }
   | {
       type: "public_pdf";
       generation_id: string;
-      alt: LocalizedText;
       original: MediaFile;
     }
   | {
@@ -211,7 +209,7 @@ export interface CreateCollectionParams {
   space_id: string;
   id: string;
   key: string;
-  schema: FieldSchema[];
+  fields: CollectionFieldInput[];
   audit?: CollectionAudit;
   status?: CollectionEditableStatus;
 }
@@ -221,7 +219,7 @@ export interface UpdateCollectionParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
-  schema?: FieldSchema[];
+  fields?: CollectionFieldInput[];
   audit?: CollectionAudit;
   status?: CollectionEditableStatus;
 }
@@ -344,7 +342,7 @@ export type CreateMediaParams =
       id: string;
       file: File;
       type: MediaVisibility;
-      alt?: LocalizedText;
+      alt?: OptionalLocalizedText;
       source_url?: never;
     }
   | {
@@ -352,7 +350,7 @@ export type CreateMediaParams =
       id: string;
       source_url: string;
       type: MediaVisibility;
-      alt?: LocalizedText;
+      alt?: OptionalLocalizedText;
       file?: never;
     };
 
@@ -387,7 +385,7 @@ export interface UpdateMediaParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  alt: LocalizedText;
+  alt: OptionalLocalizedText;
 }
 
 export interface ReplaceMediaContentParams {

@@ -1,4 +1,4 @@
-import type { createArky, CreateShippingProfileParams, FindShippingProfilesParams, ShippingMethod, ShippingProfile, ShippingRate, ShippingRateInput, SpaceRecordByKeyParams, UpdateShippingMethodParams } from "arky-sdk";
+import type { createArky, CreateShippingProfileParams, FindShippingProfilesParams, ShippingMethod, ShippingProfileStatus, UpdateShippingProfileParams, ShippingProfile, ShippingRate, ShippingRateInput, SpaceRecordByKeyParams, UpdateShippingMethodParams } from "arky-sdk";
 import type { SpaceRecordByKeyParams as PublicKey } from "arky-sdk/types";
 
 type True<T extends true> = T;
@@ -10,7 +10,12 @@ export type ShippingProfileContracts = [
   True<Equal<PublicKey, SpaceRecordByKeyParams>>,
   True<Equal<Parameters<Space["shippingProfile"]["getByKey"]>[0], SpaceRecordByKeyParams>>,
   True<Equal<Awaited<ReturnType<Space["shippingProfile"]["getByKey"]>>, ShippingProfile>>,
-  True<Equal<keyof ShippingProfile, "id" | "space_id" | "key" | "created_at" | "updated_at">>,
+  True<Equal<keyof ShippingProfile, "id" | "space_id" | "key" | "status" | "created_at" | "updated_at">>,
+  True<Equal<ShippingProfileStatus, { type: "active" } | { type: "archived" }>>,
+  True<RequiredField<CreateShippingProfileParams, "status">>,
+  True<Equal<CreateShippingProfileParams["status"], ShippingProfileStatus>>,
+  True<Equal<UpdateShippingProfileParams["status"], ShippingProfileStatus | undefined>>,
+  True<Equal<NonNullable<FindShippingProfilesParams["status"]>, "active" | "archived">>,
   True<Equal<NonNullable<FindShippingProfilesParams["sort_field"]>, "created_at" | "updated_at">>,
   True<Equal<NonNullable<FindShippingProfilesParams["sort_direction"]>, "asc" | "desc">>,
   True<RequiredField<SpaceRecordByKeyParams, "key">>,

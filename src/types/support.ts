@@ -14,9 +14,10 @@ import type {
   ProviderOperationClaim,
   SortDirection,
   TimeRange,
+  When,
 } from "./common";
 import type { PrivateFileLink } from "./content";
-import type { BookingHours, BookingPick } from "./product";
+import type { WeeklyHours, BookingPick } from "./product";
 
 export type InboxRefusalCode =
   | "INBOX.KEY_TAKEN"
@@ -34,7 +35,6 @@ export type InboxRefusalCode =
   | "INBOX.STEP_CHANNEL_INCOMPATIBLE"
   | "INBOX.MOVE_TARGET_INVALID"
   | "INBOX.COLLECTION_EMAIL_FIELD_INVALID"
-  | "INBOX.AGENT_NOT_READY"
   | "INBOX.PROVIDER_NOT_READY"
   | "INBOX.LANGUAGE_UNSUPPORTED"
   | "INBOX.LANGUAGE_MISSING"
@@ -56,24 +56,21 @@ export type AgentRefusalCode =
   | "AGENT.INVALID_WEB_MAX_USES"
   | "AGENT.INVALID_WEB_DOMAIN"
   | "AGENT.RECORD_FIELD_UNKNOWN"
+  | "AGENT.INDEX_NOT_READY"
   | "AGENT.ELEVENLABS_FAILED"
-  | "AGENT.NOT_READY"
-  | "AGENT.BUSY";
+  | "AGENT.NOT_READY";
 
 export type InboxConversationRefusalCode =
   | "CONVERSATION.NO_EMAIL"
   | "CONVERSATION.NO_CHAT"
   | "CONVERSATION.NO_PHONE"
   | "CONVERSATION.SMS_NOT_SET_UP"
-  | "CONVERSATION.FILES_CHAT_ONLY"
   | "CONVERSATION.ASSIGNEE_NO_ACCESS"
-  | "CONVERSATION.LANGUAGE_NOT_SUPPORTED"
   | "CONVERSATION.NOT_AT_AGENT"
   | "CONVERSATION.PROPOSAL_NOT_OPEN"
   | "CONVERSATION.NO_RECORDING"
   | "CONVERSATION.PARTICIPANT_NOT_MEMBER"
   | "CONVERSATION.AGENT_NOT_ALLOWED"
-  | "CONVERSATION.AGENT_NOT_LISTED"
   | "CONVERSATION.FLOW_RUNNING"
   | "CONVERSATION.USER_STAYS"
   | "CONVERSATION.ENDED"
@@ -91,7 +88,7 @@ export type InboxChannelType =
     }
   | {
       type: "email";
-      receiving_provider_id: string;
+      provider_id: string;
       reply_message_rule_id: string;
     }
   | { type: "sms"; provider_id: string }
@@ -120,12 +117,16 @@ export type CallVoice = { type: "eleven_labs"; provider_id: string; voice_id: st
 
 export type AgentStatus = { type: "active" } | { type: "paused" };
 
-export type AgentEffort = "none" | "low" | "medium" | "high" | "xhigh" | "max";
+export type CerebrasEffort = "low" | "medium" | "high";
+
+export type AnthropicEffort = "low" | "medium" | "high" | "xhigh" | "max";
+
+export type OpenAiEffort = "none" | "low" | "medium" | "high" | "xhigh";
 
 export type AgentModel =
-  | { type: "cerebras"; provider_id: string; model_id: string; effort: AgentEffort }
-  | { type: "anthropic"; provider_id: string; model_id: string; effort: AgentEffort }
-  | { type: "open_ai"; provider_id: string; model_id: string; effort: AgentEffort }
+  | { type: "cerebras"; provider_id: string; model_id: string; effort: CerebrasEffort }
+  | { type: "anthropic"; provider_id: string; model_id: string; effort: AnthropicEffort }
+  | { type: "open_ai"; provider_id: string; model_id: string; effort: OpenAiEffort }
   | { type: "deepseek"; provider_id: string; model_id: string };
 
 export type AgentConfirmationMode = "explicit" | "auto";
@@ -139,7 +140,7 @@ export type WebDomainFilter =
 
 export interface AgentRecordSearch {
   collection_id: string;
-  index: string;
+  index_id: string;
   mode: "keyword" | "semantic" | "hybrid";
 }
 
@@ -153,21 +154,21 @@ export type SavedRecordStatus = "draft" | "active";
 export type ExtractTrigger =
   | { type: "on_resolve" }
   | { type: "on_call_end" }
-  | { type: "on_idle"; after_minutes: number };
+  | { type: "on_idle"; after: Duration };
 
 export interface EndRecordExtract {
   key: string;
   trigger: ExtractTrigger;
   collection_id: string;
   status: SavedRecordStatus;
-  fields: string[];
+  field_ids: string[];
   instructions: string;
 }
 
 export type AgentToolType =
   | { type: "read_records"; record_ids: string[] }
   | { type: "search_records"; collections: AgentRecordSearch[] }
-  | { type: "save_record"; collection_id: string; status: SavedRecordStatus; fields: string[] }
+  | { type: "save_record"; collection_id: string; status: SavedRecordStatus; field_ids: string[] }
   | { type: "read_links"; links: AgentLink[]; follow: WebDomainFilter; max_uses: number }
   | { type: "read_identity" }
   | { type: "save_identity" }
@@ -210,14 +211,13 @@ export interface AgentStepConfig {
   model: AgentModel;
   instructions: string;
   confirmation: AgentConfirmationMode;
-  verification: CallerVerification;
   access_ids: string[];
   tools: Record<string, AgentTool>;
   on_end_extract: EndRecordExtract[];
 }
 
 export type InboxStepType =
-  | { type: "working_hours"; timezone: string; hours: BookingHours; open_step_key: string; closed_step_key: string }
+  | { type: "working_hours"; timezone: string; hours: WeeklyHours; open_step_key: string; closed_step_key: string }
   | { type: "move_inbox"; step_id: string }
   | { type: "hand_off_to_team" }
   | { type: "peer_chat" }
@@ -242,13 +242,25 @@ export type InboxStepType =
   | { type: "ring"; number: string; ring: Duration; unanswered_step_key: string }
   | { type: "agent"; config: AgentStepConfig; hand_over_step_key: string }
   | {
+      type: "phone_message_agent";
+      config: AgentStepConfig;
+      verification: CallerVerification;
+      hand_over_step_key: string;
+    }
+  | {
       type: "voice_agent";
       config: AgentStepConfig;
       voice: CallVoice;
       greeting: LocalizedText;
-      closing: LocalizedText;
+      verification: CallerVerification;
       recording: CallRecordingSetting;
-      next_step_key: string;
+      hand_over_step_key: string;
+    }
+  | {
+      type: "web_voice_agent";
+      config: AgentStepConfig;
+      voice: CallVoice;
+      greeting: LocalizedText;
       hand_over_step_key: string;
     };
 
@@ -291,6 +303,25 @@ export interface Inbox {
   updated_at: EpochMilliseconds;
 }
 
+export interface InboxAgentSummary {
+  id: string;
+  key: string;
+  status: AgentStatus;
+}
+
+export interface InboxChannelSummary {
+  id: string;
+  key: string;
+  type: InboxChannelTypeName;
+  agents: InboxAgentSummary[];
+}
+
+export interface InboxSummary {
+  id: string;
+  key: string;
+  channels: InboxChannelSummary[];
+}
+
 export type WaitingReason = "direct" | "hand_over" | "callback_requested" | "reopened" | "snooze_expired";
 
 export type InboxConversationState =
@@ -306,19 +337,15 @@ export type InboxConversationStateName = InboxConversationState["type"];
 
 export type InboxConversationContactName = "chat" | "email" | "collection" | "sms" | "whats_app" | "viber" | "instagram" | "voice";
 
-export type ReplyWindow =
-  | { type: "closed" }
-  | { type: "open"; last_inbound_at: EpochMilliseconds };
-
 export type InboxConversationType =
   | { type: "chat"; language: string }
-  | { type: "chat_and_email"; language: string; contact: EmailContact; identity_id: string; message_rule_id: string }
+  | { type: "chat_and_email"; contact: EmailContact; identity_id: string; message_rule_id: string }
   | { type: "email"; contact: EmailContact; message_rule_id: string }
   | { type: "collection"; language: string }
   | { type: "sms"; provider_id: string; number: string }
-  | { type: "whats_app"; provider_id: string; number: string; reply_window: ReplyWindow }
+  | { type: "whats_app"; provider_id: string; number: string; last_inbound_at: When }
   | { type: "viber"; provider_id: string; number: string }
-  | { type: "instagram"; provider_id: string; igsid: string; reply_window: ReplyWindow }
+  | { type: "instagram"; provider_id: string; igsid: string; last_inbound_at: When }
   | { type: "phone"; provider_id: string }
   | { type: "web_voice" };
 
@@ -326,7 +353,9 @@ export type ReadPosition = { type: "unread" } | { type: "through"; sequence: num
 
 export type InboxConversationParticipant =
   | { type: "identity"; read: ReadPosition }
-  | { type: "space"; read: ReadPosition; assigned: boolean };
+  | { type: "space"; read: ReadPosition };
+
+export type InboxConversationAssignee = { type: "none" } | { type: "identity"; identity_id: string };
 
 export interface CompletedExtraction {
   step_id: string;
@@ -345,10 +374,11 @@ export interface InboxConversation {
   space_id: string;
   inbox_id: string;
   channel_id: string;
-  subject: string;
+  subject: OptionalText;
   type: InboxConversationType;
   state: InboxConversationState;
   participants: Record<string, InboxConversationParticipant>;
+  assignee: InboxConversationAssignee;
   context: InboxConversationContext;
   next_message_sequence: number;
   newest_message_at: EpochMilliseconds;
@@ -372,12 +402,12 @@ export interface EmailHeaders {
   to: EmailMailbox[];
   cc: EmailMailbox[];
   subject: string;
-  auto_submitted: string;
-  precedence: string;
+  auto_submitted: OptionalText;
+  precedence: OptionalText;
 }
 
 export interface ReceivedEmail {
-  receiving_provider_id: string;
+  provider_id: string;
   provider_email_id: string;
   received_at: EpochMilliseconds;
   headers: EmailHeaders;
@@ -396,8 +426,8 @@ export type InboxConversationEmailSendStatus =
   | { type: "maybe_sent"; at: EpochMilliseconds };
 
 export interface ReplyEmail {
-  sender_provider_id: string;
-  outgoing_message_id: string;
+  provider_id: string;
+  message_id: string;
   headers: EmailHeaders;
   send_status: InboxConversationEmailSendStatus;
 }
@@ -405,13 +435,12 @@ export interface ReplyEmail {
 export type MessageDelivery =
   | { type: "none" }
   | { type: "email"; email: ReplyEmail }
-  | { type: "outgoing"; outgoing_message_ids: string[] };
+  | { type: "chat_and_email"; email: ReplyEmail }
+  | { type: "outgoing"; message_ids: string[] };
 
 export type OutgoingReplyLink =
   | { type: "none" }
-  | { type: "outgoing_message"; id: string };
-
-export type StepInputField = "text" | "phone" | "email" | "email_upgrade_thread";
+  | { type: "message"; id: string };
 
 export interface StepPromptChoiceOption {
   key: string;
@@ -421,7 +450,10 @@ export interface StepPromptChoiceOption {
 export type StepPromptContent =
   | { type: "message"; text: string }
   | { type: "choice"; text: string; options: StepPromptChoiceOption[] }
-  | { type: "input"; text: string; field: StepInputField }
+  | { type: "input_text"; text: string }
+  | { type: "input_phone"; text: string }
+  | { type: "input_email"; text: string }
+  | { type: "upgrade_to_email"; text: string }
   | { type: "email_sent"; message_rule_id: string };
 
 export interface EmailLeftOutAttachment {
@@ -440,11 +472,9 @@ export type AgentOrderDestination =
   | { type: "pickup"; shipping_method_id: string };
 
 export interface AgentReturnLine {
-  order_item_id: string;
+  order_line_id: string;
   quantity: number;
 }
-
-export type AgentTarget = { type: "caller" } | { type: "delegate_for"; identity_id: string };
 
 export interface AgentBookingTerms {
   booking_service_id: string;
@@ -538,7 +568,6 @@ export type AgentProposalClosure =
 
 export type AgentProposalState =
   | { type: "open"; expires_at: EpochMilliseconds }
-  | { type: "confirming"; confirmation: AgentConfirmation; started_at: EpochMilliseconds }
   | {
       type: "booked";
       confirmation: AgentConfirmation;
@@ -557,7 +586,6 @@ export interface AgentProposal {
   step_id: string;
   identity_id: string;
   acting: Acting;
-  target: AgentTarget;
   command: AgentCommand;
   state: AgentProposalState;
 }
@@ -629,12 +657,12 @@ export type CallTransfer =
 export type CallRecording =
   | { type: "none" }
   | { type: "starting"; claim: ProviderOperationClaim }
-  | { type: "waiting"; recording_sid: string; delete_at: EpochMilliseconds }
-  | { type: "copy_failed"; recording_sid: string; failed_at: EpochMilliseconds; delete_at: EpochMilliseconds }
+  | { type: "waiting"; provider_recording_id: string; delete_at: EpochMilliseconds }
+  | { type: "copy_failed"; provider_recording_id: string; failed_at: EpochMilliseconds; delete_at: EpochMilliseconds }
   | { type: "stored"; media_id: string; delete_at: EpochMilliseconds }
   | { type: "deleted"; at: EpochMilliseconds }
   | { type: "not_received"; at: EpochMilliseconds }
-  | { type: "delete_failed"; recording_sid: string; error: ProviderEffectError }
+  | { type: "delete_failed"; provider_recording_id: string; error: ProviderEffectError }
   | { type: "failed"; error: ProviderEffectError };
 
 export type WebCaller =
@@ -650,6 +678,7 @@ export type CallSource =
       turn: number;
       ring: CallRing;
       transfer: CallTransfer;
+      recording: CallRecording;
     }
   | {
       type: "web";
@@ -671,7 +700,6 @@ export interface VoiceSession {
 export interface Call {
   step_id: string;
   source: CallSource;
-  recording: CallRecording;
   voice_sessions: VoiceSession[];
   state: CallState;
   transcript: CallLine[];
@@ -689,9 +717,9 @@ export type InboxConversationMessageType =
       identity_id: string;
       text: string;
       media_ids: string[];
-      visible_in_chat: boolean;
       delivery: MessageDelivery;
     }
+  | { type: "space_note"; identity_id: string; text: string; media_ids: string[] }
   | {
       type: "agent_reply";
       step_id: string;
@@ -763,7 +791,7 @@ export interface InboxConversationMessage {
   sequence: number;
   type: InboxConversationMessageType;
   transcript_state?: CallTranscriptState;
-  access?: "read" | null;
+  access?: PermissionAction | null;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -789,7 +817,7 @@ export interface CallListItem {
 
 export type ClientInboxConversationType =
   | { type: "chat"; language: string }
-  | { type: "chat_and_email"; language: string; contact: EmailContact; message_rule_id: string }
+  | { type: "chat_and_email"; contact: EmailContact; message_rule_id: string }
   | { type: "collection"; language: string }
   | { type: "sms" }
   | { type: "whats_app" }
@@ -800,7 +828,7 @@ export type ClientInboxConversationType =
 export interface ClientInboxConversation {
   id: string;
   inbox_id: string;
-  subject: string;
+  subject: OptionalText;
   type: ClientInboxConversationType;
   state: InboxConversationStateName;
   user_read: ReadPosition;
@@ -811,8 +839,6 @@ export interface ClientInboxConversation {
 }
 
 export type ClientInboxConversationListItem = ClientInboxConversation;
-
-export type ClientCallDirection = "incoming";
 
 export type ClientCallOutcome =
   | "ongoing"
@@ -843,7 +869,7 @@ export type ClientInboxConversationMessageType =
   | { type: "received_whats_app"; text: string; media_ids: string[] }
   | { type: "received_viber"; text: string; media_ids: string[] }
   | { type: "received_instagram"; text: string; media_ids: string[] }
-  | { type: "call"; direction: ClientCallDirection; outcome: ClientCallOutcome };
+  | { type: "call"; outcome: ClientCallOutcome };
 
 export interface ClientInboxConversationMessage {
   id: string;
@@ -964,6 +990,17 @@ export interface GetInboxParams {
   id: string;
 }
 
+export interface GetInboxByKeyParams {
+  space_id: string;
+  key: string;
+}
+
+export interface FindInboxSummariesParams {
+  space_id: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
 export interface CreateInboxParams {
   space_id: string;
   id: string;
@@ -1014,22 +1051,6 @@ export interface SpeakMediaParams {
   language: string;
   provider_id: string;
   voice: SpokenVoice;
-}
-
-export interface BlockedCallCleanup {
-  job_id: string;
-  provider_id: string;
-  budget_started_at: EpochMilliseconds;
-}
-
-export interface FindBlockedCallCleanupParams {
-  space_id: string;
-  cursor?: string | null;
-}
-
-export interface RetryCallCleanupParams extends FindBlockedCallCleanupParams {
-  job_id: string;
-  expected_budget_started_at: EpochMilliseconds;
 }
 
 export interface StartEmailInboxConversationParams {
@@ -1107,6 +1128,7 @@ export type ReplyDeliveryName =
   | "chat"
   | "email"
   | "chat_and_email"
+  | "note"
   | "sms"
   | "whats_app"
   | "viber"
@@ -1121,7 +1143,6 @@ export interface ReplyInboxConversationParams {
   media_ids?: string[];
   delivery: ReplyDeliveryName;
   resolve?: boolean;
-  visible_in_chat?: boolean;
   files?: File[];
 }
 
@@ -1174,6 +1195,7 @@ export interface UpdateInboxConversationDetailsParams {
 export interface SnoozeInboxConversationParams {
   space_id: string;
   conversation_id: string;
+  expected_updated_at: EpochMilliseconds;
   until: EpochMilliseconds;
 }
 
@@ -1194,6 +1216,7 @@ export type InboxConversationParticipantInput = { type: "space"; identity_id: st
 export interface AddInboxConversationParticipantParams {
   space_id: string;
   conversation_id: string;
+  expected_updated_at: EpochMilliseconds;
   participant: InboxConversationParticipantInput;
 }
 
@@ -1201,6 +1224,7 @@ export interface RemoveInboxConversationParticipantParams {
   space_id: string;
   conversation_id: string;
   participant_id: string;
+  expected_updated_at: EpochMilliseconds;
 }
 
 export interface HandBackInboxConversationParams {
@@ -1225,7 +1249,7 @@ export interface InboxConversationInvite {
   id: string;
   space_id: string;
   conversation_id: string;
-  invited_by: string;
+  by_identity_id: string;
   role: InboxConversationInviteRole;
   target: InboxConversationInviteTarget;
   expires_at: EpochMilliseconds;
@@ -1280,23 +1304,6 @@ export interface AssignInboxConversationParams {
   assigned_identity_id: string | null;
 }
 
-export interface PendingPhone {
-  job_id: string;
-  provider_id: string;
-  scheduled_at: EpochMilliseconds;
-}
-
-export interface FindPendingPhoneParams {
-  space_id: string;
-  cursor?: string | null;
-}
-
-export interface RetryIncomingPhoneParams extends FindPendingPhoneParams {
-  job_id: string;
-  provider_id: string;
-  expected_scheduled_at: EpochMilliseconds;
-}
-
 export interface FindCallsParams {
   space_id: string;
   index: string;
@@ -1316,6 +1323,8 @@ export interface GetCallParams {
 
 export interface StartWebRtcCallParams {
   space_id: string;
+  conversation_id: string;
+  message_id: string;
   inbox_key: string;
   language?: string;
 }

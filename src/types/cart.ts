@@ -14,6 +14,7 @@ import type {
   TaxMode,
   TimeRange,
   UnitSpan,
+  When,
 } from "./common";
 import type { DeliveryEstimate } from "./shipping";
 import type { PaymentTerms } from "./company";
@@ -71,7 +72,7 @@ export type CartOrigin =
   | { type: "reorder"; session_id: string; order_id: string }
   | { type: "space" }
   | { type: "agent_call"; step_id: string; conversation_message_id: string; caller_verified: boolean }
-  | { type: "agent_chat"; step_id: string; conversation_message_id: string; caller_verified: boolean };
+  | { type: "agent_chat"; step_id: string; conversation_message_id: string; identity_verified: boolean };
 
 export type CartBookingSession =
   | { type: "none" }
@@ -106,8 +107,8 @@ export type CartLineType =
     }
   | {
       type: "subscription";
-      offering_id: string;
-      plan_id: string;
+      access_offering_id: string;
+      access_plan_id: string;
       access_id: string;
       target: SubscriptionTarget;
       quantity: number;
@@ -138,9 +139,7 @@ export type CartLineTypeInput =
     }
   | {
       type: "subscription";
-      offering_id: string;
-      plan_id: string;
-      access_id: string;
+      access_plan_id: string;
       target: SubscriptionTarget;
       quantity: number;
       minimum?: SubscriptionMinimum;
@@ -164,7 +163,7 @@ export type CartDeliveryAllocation = CartGoods & { quantity: number };
 
 export type CartDeliveryTiming =
   | { type: "asap" }
-  | { type: "window"; from: EpochMilliseconds; to: EpochMilliseconds }
+  | { type: "window"; window: TimeRange }
   | { type: "subscription"; delivery_index: number };
 
 export interface CartDelivery {
@@ -174,8 +173,6 @@ export interface CartDelivery {
   shipping: CartShipping;
   timing: CartDeliveryTiming;
 }
-
-export type OfferExpiry = { type: "never" } | { type: "at"; at: EpochMilliseconds };
 
 export type CartSupersession = { type: "none" } | { type: "supersedes"; cart_id: string };
 
@@ -197,7 +194,7 @@ export type CartOffer =
       type: "sent";
       review: CartOfferReview;
       at: EpochMilliseconds;
-      expires: OfferExpiry;
+      expires: When;
       note: OptionalText;
     };
 
@@ -273,7 +270,7 @@ export type ClientCartOffer =
       type: "sent";
       review: ClientCartOfferReview;
       at: EpochMilliseconds;
-      expires: OfferExpiry;
+      expires: When;
       note: OptionalText;
     };
 
@@ -710,7 +707,7 @@ export interface ClientCheckoutCartInput {
   cart_id: string;
   expected_updated_at: EpochMilliseconds;
   presentation_digest: string;
-  language?: string;
+  language: string;
   market_id?: string;
   contact_email: EmailContact | null;
   contact_phone?: string | null;
@@ -910,7 +907,7 @@ export interface SendCartOfferParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  expires: OfferExpiry;
+  expires: When;
   note: OptionalText;
 }
 
@@ -1002,12 +999,12 @@ export interface ClientSetCartFutureDeliveriesParams extends ClientCartTarget {
 }
 
 export interface ClientQuoteCartFutureDeliveriesParams extends ClientCartTarget {
-  language?: string;
+  language: string;
   subscriptions: SubscriptionDeliveryChoices[];
 }
 
 export type ClientQuoteCartParams = ClientCartTarget & {
-  language?: string;
+  language: string;
   contact_email?: string;
   contact_phone?: string;
 };

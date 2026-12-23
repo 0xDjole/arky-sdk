@@ -1,7 +1,6 @@
 import { createArky, getImageUrl, initialize, mediaContentType, mediaVisibility } from "arky-sdk";
 import type {
   CreateMediaParams,
-  LocalizedText,
   Media,
   MediaContentType,
   MediaFile,
@@ -9,6 +8,7 @@ import type {
   MediaType,
   MediaTypeName,
   MediaVisibility,
+  OptionalLocalizedText,
   UpdateMediaParams,
 } from "arky-sdk";
 
@@ -37,7 +37,7 @@ export type MediaDiscoveryContracts = [
   Assert<Equal<Extract<MediaType, { type: "private_space_audio" }>["format"], "mp3" | "wav">>,
   Assert<Equal<Extract<MediaType, { type: "private_identity_audio" }>["original"]["url"], string | undefined>>,
   Assert<Equal<Media["type"], MediaType>>,
-  Assert<Equal<Extract<MediaType, { type: "public_image" }>, { type: "public_image"; generation_id: string; alt: LocalizedText; format: "jpeg" | "png" | "webp" | "gif"; original: MediaImage; thumbnail: MediaImage; small: MediaImage; medium: MediaImage; large: MediaImage }>>,
+  Assert<Equal<Extract<MediaType, { type: "public_image" }>, { type: "public_image"; generation_id: string; alt: OptionalLocalizedText; format: "jpeg" | "png" | "webp" | "gif"; original: MediaImage; thumbnail: MediaImage; small: MediaImage; medium: MediaImage; large: MediaImage }>>,
   Assert<Equal<Extract<MediaType, { type: "private_space_pdf" }>, { type: "private_space_pdf"; original: MediaFile }>>,
   Assert<Equal<Extract<MediaType, { type: "private_identity_pdf" }>, { type: "private_identity_pdf"; identity_id: string; original: MediaFile }>>,
   Assert<Equal<MediaTypeName, "public_image" | "public_video" | "public_audio" | "public_pdf" | "private_space_image" | "private_space_video" | "private_space_audio" | "private_space_pdf" | "private_space_binary" | "private_identity_image" | "private_identity_video" | "private_identity_audio" | "private_identity_pdf" | "private_identity_binary">>,
@@ -47,11 +47,13 @@ export type MediaDiscoveryContracts = [
   Assert<Equal<ReturnType<typeof getImageUrl>, string | null>>,
   Assert<Equal<Media["space_id"], string>>,
   Assert<Missing<Media, "visibility" | "alt" | "generation_id" | "content">>,
-  Assert<Equal<Extract<MediaType, { type: "public_video" }>["alt"], LocalizedText>>,
+  Assert<Equal<Extract<MediaType, { type: "public_video" }>["alt"], OptionalLocalizedText>>,
   Assert<Equal<Extract<MediaType, { type: "private_space_binary" }>, { type: "private_space_binary"; mime_type: string; original: { size_bytes: number; sha256: string; url?: string } }>>,
-  Assert<Equal<UpdateMediaParams["alt"], LocalizedText>>,
+  Assert<Equal<UpdateMediaParams["alt"], OptionalLocalizedText>>,
   Assert<Equal<CreateMediaParams["type"], MediaVisibility>>,
   Assert<Missing<CreateMediaParams, "visibility">>,
+  Assert<Equal<CreateMediaParams["alt"], OptionalLocalizedText | undefined>>,
+  Assert<Missing<Extract<MediaType, { type: "public_audio" | "public_pdf" }>, "alt">>,
   Assert<Missing<typeof arky, "network">>,
   Assert<Equal<Awaited<ReturnType<typeof arky.media.get>>, Media>>,
 ];

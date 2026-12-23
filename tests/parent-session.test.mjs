@@ -89,6 +89,7 @@ test("a person signs in once at the Network space's client, whose carrier holds 
 test("a person pages their own bookings across spaces with the sign-in made at the Network space", async (context) => {
   const booking = {
     space_id: ids.space,
+    space_status: { type: "active" },
     order_id: ids.order,
     order_line_id: ids.line,
     interval: { from: 1_900_000_000_000, to: 1_900_000_900_000 },

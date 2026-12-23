@@ -53,13 +53,13 @@ test("message history and a message rule preview send only their own fields, and
   const calls = recordFetch(context, (call) => call.method === "POST" && call.path.endsWith("/query") ? { items: [], cursor: "opaque:+/=" } : { id: notificationId });
   const api = admin().notification;
   const signal = new AbortController().signal;
-  await api.message.find({ space_id: spaceId, index: "messages", to: "buyer@example.test", type: "order_created_resend_email", order_id: ids.order, limit: 25, cursor: "opaque:+/=" }, { signal, headers: { "x-request-trace": "delivery-contract" } });
+  await api.message.find({ space_id: spaceId, index: "messages", to: "buyer@example.test", type: "order_created_copy_email", order_id: ids.order, limit: 25, cursor: "opaque:+/=" }, { signal, headers: { "x-request-trace": "delivery-contract" } });
   await api.message.find({ space_id: spaceId, index: "messages", type: "broadcast_phone", broadcast_id: ids.form });
   await api.message.find({ space_id: spaceId, index: "messages", type: "webhook", message_rule_id: ruleId });
   await api.message.get({ space_id: spaceId, id: notificationId });
   await api.messageRule.preview({ space_id: spaceId, id: ruleId, language: "bs", wording: "main" });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `/v1/spaces/${spaceId}/messages/query`, {}, { index: "messages", to: "buyer@example.test", type: "order_created_resend_email", order_id: ids.order, limit: 25, cursor: "opaque:+/=" }],
+    ["POST", `/v1/spaces/${spaceId}/messages/query`, {}, { index: "messages", to: "buyer@example.test", type: "order_created_copy_email", order_id: ids.order, limit: 25, cursor: "opaque:+/=" }],
     ["POST", `/v1/spaces/${spaceId}/messages/query`, {}, { index: "messages", type: "broadcast_phone", broadcast_id: ids.form }],
     ["POST", `/v1/spaces/${spaceId}/messages/query`, {}, { index: "messages", type: "webhook", message_rule_id: ruleId }],
     ["GET", `/v1/spaces/${spaceId}/messages/${notificationId}`, {}, null],

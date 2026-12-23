@@ -6,9 +6,6 @@ import type {
   CancelPaymentParams,
   CancelPaymentRefundParams,
   CreatePaymentRefundParams,
-  DismissIncomingPaymentParams,
-  ExhaustedPayment,
-  FindIncomingPaymentsParams,
   GetPaymentParams,
   Payment,
   PaymentFindParams,
@@ -20,7 +17,6 @@ import type {
   ResolvePaymentChargeParams,
   ResolvePaymentHoldParams,
   ResolvePaymentRefundParams,
-  RetryIncomingPaymentParams,
   VoidPaymentParams,
 } from "../types/payment";
 import { requireId } from "../utils/ids";
@@ -46,32 +42,6 @@ export const createPaymentApi = (apiConfig: ApiConfig) => ({
     return apiConfig.httpClient.post<PaginatedResponse<Payment>>(
       spacePath(space_id, `${collection}/query`),
       body,
-      options,
-    );
-  },
-
-  findIncoming(params: FindIncomingPaymentsParams, options?: RequestOptions): Promise<PaginatedResponse<ExhaustedPayment>> {
-    const { space_id, cursor } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<ExhaustedPayment>>(spacePath(space_id, "incoming-payments"), {
-      ...options,
-      params: { cursor },
-    });
-  },
-
-  retryIncoming(params: RetryIncomingPaymentParams, options?: RequestOptions): Promise<{ success: boolean }> {
-    const { space_id, cursor, job_id, payment_option_id, expected_budget_started_at } = params;
-    return apiConfig.httpClient.post<{ success: boolean }>(
-      spacePath(space_id, "incoming-payments/retry"),
-      { cursor, job_id, payment_option_id, expected_budget_started_at },
-      options,
-    );
-  },
-
-  dismissIncoming(params: DismissIncomingPaymentParams, options?: RequestOptions): Promise<{ success: boolean }> {
-    const { space_id, cursor, job_id, payment_option_id, expected_budget_started_at } = params;
-    return apiConfig.httpClient.post<{ success: boolean }>(
-      spacePath(space_id, "incoming-payments/dismiss"),
-      { cursor, job_id, payment_option_id, expected_budget_started_at },
       options,
     );
   },
@@ -194,6 +164,7 @@ export const createPaymentRefundApi = (apiConfig: ApiConfig) => ({
       {
         expected_updated_at: params.expected_updated_at,
         application: params.application,
+        notify_buyer: params.notify_buyer,
         ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
         ...(params.cashier_tax_id !== undefined ? { cashier_tax_id: params.cashier_tax_id } : {}),
       },

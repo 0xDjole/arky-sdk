@@ -61,11 +61,24 @@ export type SpaceTypeName = SpaceType["type"];
 export interface AddSpaceDomainParams {
   space_id: string;
   domain: string;
+  expected_updated_at: EpochMilliseconds;
 }
 
-export interface SpaceDomainParams {
+export interface VerifySpaceDomainParams {
   space_id: string;
   domain: string;
+}
+
+export interface ActivateSpaceDomainParams {
+  space_id: string;
+  domain: string;
+  expected_updated_at: EpochMilliseconds;
+}
+
+export interface RemoveSpaceDomainParams {
+  space_id: string;
+  domain: string;
+  expected_updated_at: EpochMilliseconds;
 }
 
 export interface SetDomainSubdomainsParams {
@@ -149,14 +162,26 @@ export type CreateSpaceOwner =
   | { type: "email"; email: string; language: string }
   | { type: "phone"; number: string; language: string };
 
+export interface InitialPlanSale {
+  language: string;
+  sales_channel_id: string;
+  price_id: string;
+}
+
 export interface InitialPlan {
-  offering_id: string;
-  plan_id: string;
-  sale?: { language: string; sales_channel_id: string; price_id: string };
+  access_offering_id: string;
+  access_plan_id: string;
+  sale?: InitialPlanSale;
 }
 
 export type CreateSpaceType =
-  | { type: "standard"; network_space_id: string; owner: CreateSpaceOwner; initial_plan?: InitialPlan }
+  | {
+      type: "standard";
+      network_space_id: string;
+      owner: CreateSpaceOwner;
+      network_access_ids: string[];
+      initial_plan?: InitialPlan;
+    }
   | { type: "standard_test"; standard_space_id: string };
 
 export interface CreateSpaceMarketInput {
@@ -180,9 +205,20 @@ export interface CreateSpaceParams {
   sales_channel: CreateSpaceSalesChannelInput;
 }
 
+export type SmsSender = { type: "name"; name: string } | { type: "number"; number: string };
+
+export interface CreateNetworkSpaceSms {
+  id: string;
+  account_sid: string;
+  auth_token: string;
+  sender_provider_id: string;
+  sender: SmsSender;
+  sign_in_rule_id: string;
+}
+
 export type CreateNetworkSpaceOwner =
   | { type: "email"; email: string; language: string }
-  | { type: "phone"; number: string; language: string };
+  | { type: "phone"; number: string; language: string; sms: CreateNetworkSpaceSms };
 
 export interface CreateNetworkSpaceResend {
   id: string;

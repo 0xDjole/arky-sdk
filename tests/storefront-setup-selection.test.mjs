@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createArky, initialize, resolveSpace } from "../dist/index.js";
-import { apiUrl, fixedIdFactories, ids, storefrontIdentity, recordFetch, visitorStorage } from "./helpers/arky-fixtures.mjs";
+import { apiUrl, fixedIdFactories, ids, marketRecord, storefrontIdentity, recordFetch, visitorStorage } from "./helpers/arky-fixtures.mjs";
 
 const spaceBase = `/v1/spaces/${ids.space}`;
-const market = (key, currency = "eur") => ({ id: `id-${key}`, key, currency, tax_mode: "exclusive", seller: { type: "none" }, countries: [], payment_option_ids: [`provider-${key}`] });
+const market = (key, currency = "eur") => marketRecord(key, { currency, tax_mode: "exclusive", payment_option_ids: [`provider-${key}`] });
 const setup = () => ({
   key: "space",
   payment_options: [{ id: "provider-retail", key: "manual", type: "manual", saved_card_terms: null }],
@@ -171,7 +171,7 @@ test("the selected market exposes its public seller details and setup carries no
     phone: "+38733000001",
     email: "racuni@example.test",
   };
-  const seller = { type: "seller", name: "Klinika Sinapsa d.o.o.", address };
+  const seller = { name: "Klinika Sinapsa d.o.o.", address, timezone: "Europe/Sarajevo", invoicing: { type: "none", tax: { type: "tax", tax: { type: "not_vat_registered", tax_id: "4200000000000" } } } };
   const calls = recordFetch(context, (call) => {
     if (call.path === `${spaceBase}/setup`) return setup();
     if (call.path === `${spaceBase}/markets/by-key/clinic`) return { ...market("clinic"), seller };
@@ -185,8 +185,9 @@ test("the selected market exposes its public seller details and setup carries no
   assert.equal("timezone" in loaded, false);
   assert.deepEqual((await client.space.market.getCurrent()).seller, seller);
   assert.deepEqual(client.market.get().seller, seller);
+  assert.notDeepEqual(market("other").seller, seller);
   client.setContext({ market: "other" });
-  assert.deepEqual((await client.space.market.getCurrent()).seller, { type: "none" });
+  assert.deepEqual((await client.space.market.getCurrent()).seller, market("other").seller);
   assert.deepEqual(calls.map((call) => call.path).filter((path) => path.includes("/markets/")), [
     `${spaceBase}/markets/by-key/clinic`,
     `${spaceBase}/markets/by-key/other`,

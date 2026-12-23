@@ -15,7 +15,7 @@ import type {
 import type { PermissionAction } from "./permission";
 import type { ChallengeChannel, ProvedChannel, RecoveryAction } from "./session";
 import type { StandardSpaceStatus } from "./space";
-import type { CompanyGrantLocations, IdentityAccessStatus } from "./access";
+import type { CompanyGrantLocations, CompanyGrantStatus } from "./access";
 
 export type IdentityAddressType = "saved" | "default_shipping" | "default_billing" | "default_shipping_and_billing";
 
@@ -115,18 +115,23 @@ export type MessageSuppressionTypeName =
   | "phone_block"
   | "phone_opt_out";
 
+export interface IncomingEvidence {
+  key: string;
+  space_id: string;
+  provider_id: string;
+  route_hash: string;
+  immutable_hash: string;
+}
+
 export type PhoneSuppressionSource =
-  | { type: "manual" }
-  | {
-      type: "incoming";
-      evidence: { key: string; owner_space_id: string; provider_id: string; route_hash: string; immutable_hash: string };
-    };
+  | { type: "provider_refusal" }
+  | { type: "incoming"; evidence: IncomingEvidence };
 
 export type MessageSuppressionType =
-  | { type: "email_unsubscribe_client"; email: string; session_id: string }
+  | { type: "email_unsubscribe_client"; email: string }
   | { type: "email_unsubscribe_link"; email: string; broadcast_id: string }
   | { type: "email_unsubscribe_space"; email: string; note: string }
-  | { type: "email_unsubscribe_released_client"; email: string; session_id: string }
+  | { type: "email_unsubscribe_released_client"; email: string }
   | { type: "email_unsubscribe_released_space"; email: string; note: string }
   | { type: "email_block"; email: string; note: string }
   | { type: "email_block_released"; email: string; note: string }
@@ -163,6 +168,11 @@ export interface UpdateIdentityParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   addresses?: IdentityAddressInput[];
+}
+
+export interface GetIdentityByKeyParams {
+  space_id: string;
+  key: string;
 }
 
 export interface GetIdentityParams {
@@ -461,7 +471,7 @@ export interface IdentityExportCompanyIdentityAccess {
   company_id: string;
   company_name: string;
   locations: CompanyGrantLocations;
-  status: IdentityAccessStatus;
+  status: CompanyGrantStatus;
   access_ids: string[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;

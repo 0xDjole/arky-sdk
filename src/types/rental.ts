@@ -55,7 +55,6 @@ export interface Rental {
 export interface RentalTerms {
   product_id: string;
   variant_id: string;
-  quantity: number;
   inventory_item_id: string;
   product_key: string;
   variant_sku: string | null;
@@ -68,7 +67,7 @@ export interface RentalDetail {
   units: UserRentalUnit[];
 }
 
-export type RentalListItem = Rental & { product: ProductReference | null; variant_sku: string | null; quantity: number; units: UserRentalUnit[] };
+export type RentalListItem = Rental & { product: ProductReference | null; variant_sku: string | null; units: UserRentalUnit[] };
 
 export type RentalReplacementMethod =
   | { type: "delivery"; destination: PostalAddress }
@@ -202,7 +201,6 @@ export interface UserRental {
   product_key: string;
   product: ProductReference | null;
   variant_sku: string | null;
-  quantity: number;
   status: UserRentalStatus;
   units: UserRentalUnit[];
   created_at: EpochMilliseconds;

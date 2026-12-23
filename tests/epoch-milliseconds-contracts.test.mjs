@@ -100,7 +100,7 @@ test("auth cutover ignores old-unit namespaces without changing durable effect r
   storage.seed("arky_admin_session", JSON.stringify(adminSession()));
   storage.seed("arky_admin_session:v2", JSON.stringify({ version: 2, session: adminSession() }));
   storage.seed(userKey().replace(":v10:", ":v9:"), JSON.stringify({ ...userSession(1_700_000_000), version: 9 }));
-  const durableKey = "arky:cart-checkout:v6:pending-request";
+  const durableKey = "arky:cart-checkout:v7:pending-request";
   storage.seed(durableKey, JSON.stringify({ requestId: "frozen-id", payload: { amount: 200 } }));
   const before = [...storage.values];
   context.mock.method(globalThis, "fetch", () => { throw new Error("No network during initialization"); });

@@ -4,6 +4,7 @@ import { createArky } from "../dist/index.js";
 import { MemoryStorage } from "./helpers/durable-request-fixtures.mjs";
 import {
   apiUrl,
+  checkoutBody,
   checkoutRequest,
   fixedIdFactories,
   ids,
@@ -106,7 +107,7 @@ test("a visitor buyer pays on account through the checkout payment choice while 
   }
   const request = checkoutRequest({ payment: { type: "on_account", payment_option_id: ids.paymentOption } });
   assert.deepEqual(await client.commerce.cart.checkout({ space_id: ids.space, ...request, terms: { type: "net", term: 0 }, reason: "browser" }), placedAcceptance());
-  assert.deepEqual(calls[0].body, request);
+  assert.deepEqual(calls[0].body, checkoutBody(request));
   assert.equal(calls[0].path, `/v1/spaces/${ids.space}/carts/accept`);
 });
 

@@ -101,14 +101,14 @@ test("own credential lists forward bounded pages and preserve tagged statuses wi
   }
 });
 
-test("an API token is made under the app's id with its scope, shown once, revoked and deleted by version", async (context) => {
+test("an API token is made under the app's id with the spaces it reaches and when it expires, shown once, revoked and deleted by version", async (context) => {
   const tokenId = "3d8f1b62-7c49-4e05-a1d3-9b6e2f4c8a17";
   const spaceId = "c7e2a915-4d38-4b60-8f1e-2a5d9c3b7e46";
   const value = `arky_api_${"V".repeat(42)}A`;
   const token = {
     id: tokenId, identity_id: loginIdentityId, name: "CI",
-    token_hint: value.slice(0, 16), space_id: loginNetworkSpaceId, standard_spaces: { type: "selected", space_ids: [spaceId] },
-    expiry: { type: "never" }, status: { type: "active" }, created_at: 1, updated_at: 1,
+    token_hint: value.slice(0, 16), space_id: loginNetworkSpaceId, spaces: { type: "own_space_and_selected_standard", space_ids: [spaceId] },
+    expires: { type: "never" }, last_seen_at: 1, status: { type: "active" }, created_at: 1, updated_at: 1,
   };
   const revoked = { ...token, status: { type: "revoked", at: 2 }, updated_at: 2 };
   const calls = [];
@@ -121,7 +121,7 @@ test("an API token is made under the app's id with its scope, shown once, revoke
     return new Response(JSON.stringify(answer), { status: 200, headers: { "content-type": "application/json" } });
   });
   const api = createArky({ apiUrl: "https://credentials.test" }).me.token;
-  const request = { id: tokenId, space_id: loginNetworkSpaceId, name: "CI", standard_spaces: token.standard_spaces, expiry: { type: "never" } };
+  const request = { id: tokenId, space_id: loginNetworkSpaceId, name: "CI", spaces: token.spaces, expires: { type: "never" } };
   assert.deepEqual(await api.create(request), { type: "secret_created", token, value });
   assert.deepEqual(await api.create(request), { type: "existing", token });
   assert.deepEqual(await api.revoke({ id: tokenId, expected_updated_at: 1 }), revoked);
@@ -139,8 +139,12 @@ test("an API token is made under the app's id with its scope, shown once, revoke
     await assert.rejects(async () => api.create({ ...request, space_id: badSpace }), { name: "TypeError", message: /Space target must be an explicit canonical UUID/ });
   }
   assert.equal(calls.length, 4);
-  await api.create({ ...request, expiry: { type: "at", expires_at: 1_900_000_000_000 } });
-  assert.deepEqual(calls[4].body, { id: tokenId, space_id: loginNetworkSpaceId, name: "CI", standard_spaces: token.standard_spaces, expiry: { type: "at", expires_at: 1_900_000_000_000 } });
+  await api.create({ ...request, expires: { type: "at", at: 1_900_000_000_000 } });
+  assert.deepEqual(calls[4].body, { id: tokenId, space_id: loginNetworkSpaceId, name: "CI", spaces: token.spaces, expires: { type: "at", at: 1_900_000_000_000 } });
+  for (const spaces of [{ type: "own_space" }, { type: "own_space_and_all_standard" }, { type: "selected_standard", space_ids: [spaceId] }]) {
+    await api.create({ ...request, spaces });
+    assert.deepEqual(calls.at(-1).body.spaces, spaces);
+  }
   assert.equal("update" in api, false);
 });
 
@@ -278,6 +282,7 @@ test("ending one of the identity's own sessions answers that session as Arky rev
       refresh_expires_at: 4,
       authenticated_at: 1,
       last_seen_at: 2,
+      push: { type: "none" },
     },
     user_agent: "Mozilla/5.0",
     status: { type: "revoked", at: 5 },

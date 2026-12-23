@@ -1,4 +1,4 @@
-import type { EpochMilliseconds } from "./time";
+import type { CalendarMonth, EpochMilliseconds } from "./time";
 import type {
   Acting,
   CompanyPartyQuery,
@@ -18,6 +18,7 @@ import type {
   TimeRange,
   UnitSpan,
   Weight,
+  When,
 } from "./common";
 import type { PaymentTerms } from "./company";
 import type { InventoryTracking } from "./inventory";
@@ -25,7 +26,6 @@ import type { BookingResourcePick } from "./product";
 import type { DeliveryEstimate, ShippingFulfillment } from "./shipping";
 import type { AcceptedPrice } from "./price";
 import type {
-  AccessGrantVersion,
   AccessRuleChoice,
   SubscriptionOccurrence,
   SwitchAdjustment,
@@ -56,7 +56,14 @@ export type OrderCaller = { type: "number"; number: string } | { type: "withheld
 
 export type OrderSource =
   | { type: "client"; cart_id: string; session_id?: string; acting?: Acting; identity: OrderIdentity }
-  | { type: "reorder"; cart_id: string; session_id?: string; order_id: string; acting?: Acting }
+  | {
+      type: "reorder";
+      cart_id: string;
+      session_id?: string;
+      order_id: string;
+      identity: OrderIdentity;
+      acting?: Acting;
+    }
   | { type: "space"; cart_id: string; identity: OrderIdentity }
   | {
       type: "agent_call";
@@ -83,7 +90,7 @@ export interface OrderContactInput {
 
 export interface OrderTaxRegistration {
   country: string;
-  region: string | null;
+  region: OptionalText;
   identifier: string;
 }
 
@@ -242,7 +249,7 @@ export interface DeliveryMoney {
 
 export type UsageWindow =
   | { type: "lifetime" }
-  | { type: "calendar_month"; year: number; month: number }
+  | { type: "calendar_month"; month: CalendarMonth }
   | { type: "interval"; index: number }
   | { type: "paid_period"; occurrence: number }
   | { type: "inside_paid_period"; occurrence: number; reset_index: number };
@@ -323,18 +330,12 @@ export type BookingResponse =
 
 export type BookingAnswer = "coming" | "change_requested";
 
-export interface VisitMark {
-  at: EpochMilliseconds;
-}
-
-export type OptionalVisitMark = { type: "none" } | { type: "marked"; at: EpochMilliseconds };
-
 export type OrderBookingAttendance =
   | { type: "upcoming"; response: BookingResponse }
-  | { type: "waiting"; arrived: VisitMark }
-  | { type: "in_progress"; arrived: VisitMark; started: VisitMark }
-  | { type: "attended"; arrived: OptionalVisitMark; started: OptionalVisitMark; finished: VisitMark }
-  | { type: "no_show"; marked: VisitMark };
+  | { type: "waiting"; arrived: EpochMilliseconds }
+  | { type: "in_progress"; arrived: EpochMilliseconds; started: EpochMilliseconds }
+  | { type: "attended"; arrived: When; started: When; finished: EpochMilliseconds }
+  | { type: "no_show"; marked: EpochMilliseconds };
 
 export interface BookingAnswerResult {
   order_id: string;
@@ -423,9 +424,11 @@ export type OrderLineType =
   | {
       type: "subscription";
       grant_id: string;
-      offering_id: string;
+      grant_version_id: string;
+      access_offering_id: string;
+      access_plan_id: string;
+      access_id: string;
       price_id: string;
-      version: AccessGrantVersion;
       benefits: AccessRuleChoice[];
       is_renewal: boolean;
       occurrence: SubscriptionOccurrence;
@@ -443,12 +446,11 @@ export type OrderLineType =
       rental_id: string;
       product_id: string | null;
       variant_id: string;
-      subscription_order_line_id: string;
-      quantity: number;
+      order_line_id: string;
       sku: OptionalText;
-      fulfillment: OrderLineFulfillment;
+      inventory_requirements: OrderInventoryRequirement[];
+      allow_backorder: boolean;
       money: RentalMoney;
-      document_item: DocumentItem;
       status: OrderLineStatus;
     };
 
@@ -483,14 +485,7 @@ export type DeliveryPricing =
   | { type: "rate"; shipping_rate_id: string }
   | { type: "subscription"; access_rule_ids: string[] };
 
-export type DeliveryTiming =
-  | { type: "asap" }
-  | { type: "window"; from: EpochMilliseconds; to: EpochMilliseconds };
-
-export interface DeliveryRental {
-  rental_id: string;
-  newly_shipped_quantity: number;
-}
+export type DeliveryTiming = { type: "asap" } | { type: "window"; window: TimeRange };
 
 export interface OrderDelivery {
   id: string;
@@ -505,7 +500,7 @@ export interface OrderDelivery {
   pricing: DeliveryPricing;
   timing: DeliveryTiming;
   delivery_estimate: DeliveryEstimate;
-  rentals: DeliveryRental[];
+  rental_ids: string[];
   money: DeliveryMoney;
   document_item: DocumentItem;
   created_at: EpochMilliseconds;
@@ -549,7 +544,7 @@ export interface OrderTotals {
   deliveries: OrderDeliveryTotals[];
 }
 
-export type OrderDeliveryStep = "on_hold" | "scheduled" | "waiting" | "preparing" | "ready" | "sent" | "delivered" | "none";
+export type OrderDeliveryStep = "on_hold" | "scheduled" | "open" | "packed" | "ready" | "dispatched" | "delivered" | "none";
 
 export interface Order {
   id: string;
@@ -1093,6 +1088,7 @@ export interface ClientDownloadOrderAssetParams {
 }
 
 export interface FindOwnBookingResourceBookingsParams {
+  id: string;
   from: EpochMilliseconds;
   to: EpochMilliseconds;
 }

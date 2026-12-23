@@ -13,7 +13,7 @@ import {
 import type { EpochMilliseconds as UtilityEpochMilliseconds } from "arky-sdk/utils";
 import type {
   Identity,
-  BookingHours,
+  WeeklyHours,
   Cart,
   IdentityRead,
   DaySlots,
@@ -78,14 +78,14 @@ export type ContractChecks = [
   Assert<Unchecked<Extract<Price["compare_at"], { type: "compare_at" }>["amount"]>>,
   Assert<Checked<Price["created_at"]>>,
   Assert<Checked<PriceChange["effective_at"]>>,
-  Assert<Unchecked<PriceChange["price"]["amount"]>>,
+  Assert<Unchecked<PriceChange["amount"]>>,
   Assert<Unchecked<Extract<PriceChange["compare_at"], { type: "compare_at" }>["amount"]>>,
   Assert<number extends PriceChange["effective_at"] ? false : true>,
   Assert<Unchecked<Money["amount"]>>,
   Assert<DateFieldValue["value"] extends CalendarDate ? true : false>,
   Assert<DateFieldValue["value"] extends EpochMilliseconds ? false : true>,
   Assert<DaySlots["date"] extends CalendarDate ? true : false>,
-  Assert<keyof BookingHours["date_overrides"] extends string ? true : false>,
+  Assert<keyof WeeklyHours["date_overrides"] extends string ? true : false>,
   Assert<number extends Order["created_at"] ? false : true>,
   Assert<number extends GetAvailabilityParams["from"] ? false : true>,
 ];

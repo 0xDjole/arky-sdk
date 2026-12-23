@@ -1,7 +1,7 @@
 import type { EpochMilliseconds } from "./time";
 import type { CollectionRecordFieldInput } from "./field";
 import type { ChallengeChannel, ProvedChannel } from "./session";
-import type { IdentityAccessStatus, ListedIdentity } from "./access";
+import type { DelegateGrantStatus, ListedIdentity } from "./access";
 import type { Identity } from "./user";
 
 export type DelegateInvite =
@@ -9,16 +9,14 @@ export type DelegateInvite =
   | { type: "email"; email: string; language: string }
   | { type: "phone"; number: string; language: string };
 
-export type DelegateEditableStatus = { type: "active" } | { type: "disabled" };
-
 export type IdentityDelegateRefusalCode =
   | "IDENTITY_DELEGATE.CHANGED"
   | "IDENTITY_DELEGATE.ALREADY_DELEGATE"
   | "IDENTITY_DELEGATE.INVITE_TAKEN"
-  | "IDENTITY_DELEGATE.NOT_JOINED"
   | "IDENTITY_DELEGATE.NOT_INVITED"
   | "IDENTITY_DELEGATE.OWN_IDENTITY"
-  | "IDENTITY_DELEGATE.ACCESS_SCOPE";
+  | "IDENTITY_DELEGATE.ACCESS_SCOPE"
+  | "IDENTITY_DELEGATE.HAS_CHANNEL";
 
 export type ActAsRefusalCode =
   | "ACT_AS.SESSION_REQUIRED"
@@ -31,7 +29,7 @@ export interface IdentityDelegate {
   id: string;
   identity_id: string;
   access_ids: string[];
-  status: IdentityAccessStatus;
+  status: DelegateGrantStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -100,12 +98,6 @@ export interface AcceptDelegateInviteParams {
 export interface ResendDelegateInviteParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
-}
-
-export interface SetDelegateStatusParams {
-  id: string;
-  expected_updated_at: EpochMilliseconds;
-  status: DelegateEditableStatus;
 }
 
 export interface DeleteDelegateParams {

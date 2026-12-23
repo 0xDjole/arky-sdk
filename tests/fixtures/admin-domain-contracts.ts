@@ -14,11 +14,11 @@ const admin = createArky({ apiUrl: 'https://api.example.test' });
 const session_id = '6f1d3b85-2c47-4e90-a8b3-5d7f9e1c3a62';
 admin.auth.requestCode({ space_id, session_id, channel: { type: 'email', email: 'invited@example.test', language: 'bs' } });
 admin.auth.requestCode({ space_id: network_space_id, session_id, channel: { type: 'email', email: 'owner@example.test', language: 'bs' } });
-admin.auth.requestCode({ space_id: network_space_id, session_id, invitation: { space_id, id: '9c4e1a73-2b58-4d06-8f3a-7e1d5b9c2a64' }, channel: { type: 'email', email: 'invited@example.test', language: 'bs' } });
+admin.auth.requestCode({ space_id: network_space_id, session_id, invitation: { space_id, grant_id: '9c4e1a73-2b58-4d06-8f3a-7e1d5b9c2a64' }, channel: { type: 'email', email: 'invited@example.test', language: 'bs' } });
 admin.auth.verify({ space_id, session_id: 'pending', code: '123456' });
 
 export const tokenClient = createArky({ apiUrl: 'https://api.example.test', apiToken: 'arky_mt_ttttttttttttttttttttttttttttttttttttttttttA' });
-export const madeToken: Promise<Public.ApiTokenCreated> = admin.me.token.create({ id: '9c4e1a73-2b58-4d06-8f3a-7e1d5b9c2a64', space_id: network_space_id, name: 'CI', standard_spaces: { type: 'selected', space_ids: [space_id] }, expiry: { type: 'never' } });
+export const madeToken: Promise<Public.ApiTokenCreated> = admin.me.token.create({ id: '9c4e1a73-2b58-4d06-8f3a-7e1d5b9c2a64', space_id: network_space_id, name: 'CI', spaces: { type: 'own_space_and_selected_standard', space_ids: [space_id] }, expires: { type: 'never' } });
 
 export type AdminDomainContracts = [
   Assert<Missing<Public.Identity, 'test_spaces' | 'access' | 'email' | 'type'>>,
@@ -45,14 +45,14 @@ export type AdminDomainContracts = [
   Assert<Equal<Extract<Public.ApiTokenCreated, { value: string }>["type"], 'secret_created'>>,
   Assert<Equal<keyof Extract<Public.ApiTokenCreated, { type: 'secret_created' }>, 'type' | 'token' | 'value'>>,
   Assert<Equal<keyof Extract<Public.ApiTokenCreated, { type: 'existing' }>, 'type' | 'token'>>,
-  Assert<Equal<keyof Public.ApiToken, 'id' | 'space_id' | 'standard_spaces' | 'identity_id' | 'name' | 'token_hint' | 'expiry' | 'status' | 'created_at' | 'updated_at'>>,
-  Assert<Equal<Public.ApiTokenStandardSpaces, { type: 'none' } | { type: 'all' } | { type: 'selected'; space_ids: string[] }>>,
+  Assert<Equal<keyof Public.ApiToken, 'id' | 'space_id' | 'spaces' | 'identity_id' | 'name' | 'token_hint' | 'expires' | 'last_seen_at' | 'status' | 'created_at' | 'updated_at'>>,
+  Assert<Equal<Public.ApiTokenSpaces, { type: 'own_space' } | { type: 'own_space_and_all_standard' } | { type: 'own_space_and_selected_standard'; space_ids: string[] } | { type: 'selected_standard'; space_ids: string[] }>>,
   Assert<Equal<Public.ApiToken['status'], Public.TokenStatus>>,
   Assert<Equal<Public.TokenStatus, { type: 'active' } | { type: 'revoked'; at: Public.EpochMilliseconds }>>,
-  Assert<Equal<Public.ApiToken['expiry'], Public.ApiTokenExpiry>>,
-  Assert<Equal<Public.ApiTokenExpiry, { type: 'never' } | { type: 'at'; expires_at: Public.EpochMilliseconds }>>,
+  Assert<Equal<Public.ApiToken['expires'], Public.When>>,
+  Assert<Equal<Public.ApiToken['last_seen_at'], Public.EpochMilliseconds>>,
   Assert<Missing<Public.ApiToken, 'expires_at'>>,
-  Assert<Equal<Public.CreateApiTokenParams, { id: string; space_id: string; name: string; standard_spaces: Public.ApiTokenStandardSpaces; expiry: Public.ApiTokenExpiry }>>,
+  Assert<Equal<Public.CreateApiTokenParams, { id: string; space_id: string; name: string; spaces: Public.ApiTokenSpaces; expires: Public.When }>>,
   Assert<Equal<keyof Tokens, 'create' | 'find' | 'revoke' | 'delete'>>,
   Assert<Equal<Parameters<Tokens['create']>[0], Public.CreateApiTokenParams>>,
   Assert<Equal<Awaited<ReturnType<Tokens['create']>>, Public.ApiTokenCreated>>,
@@ -76,7 +76,7 @@ export type AdminDomainContracts = [
   Assert<Missing<CreateArkyConfig, 'spaceId' | 'spaceId'>>,
   Assert<Missing<CreateArkyConfig, 'market'>>,
   Assert<Missing<CreateArkyConfig, 'locale'>>,
-  Assert<Equal<RequestSignInCodeParams, { space_id: string; identity_scope?: Public.IdentityScope; invitation?: { space_id: string; id: string }; session_id: string; channel: Public.ChallengeChannel; sms_only?: boolean }>>,
+  Assert<Equal<RequestSignInCodeParams, { space_id: string; identity_scope?: Public.IdentityScope; invitation?: { space_id: string; grant_id: string }; session_id: string; channel: Public.ChallengeChannel; sms_only?: boolean }>>,
   Assert<Equal<Parameters<Arky['auth']['requestCode']>[0], (RequestSignInCodeParams | import('arky-sdk').RequestClientSignInCodeParams) & { session_id?: string }>>,
   Assert<Missing<Arky['space'], 'adminDomain'>>,
   Assert<Missing<Arky['space'], 'branding'>>,

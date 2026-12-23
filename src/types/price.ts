@@ -1,6 +1,5 @@
 import type { EpochMilliseconds } from "./time";
 import type { Currency, Money, Schedule, SortDirection, TaxMode } from "./common";
-import type { DocumentItem } from "./invoice";
 import type { IndexRecordQuery } from "./lookup";
 import type { RecurringCadence } from "./accessOffering";
 import type { CheckoutMode } from "./permission";
@@ -13,24 +12,21 @@ export type PriceStatusName = PriceStatus["type"];
 
 export type AccessBilling = { type: "never" } | { type: "every"; cadence: RecurringCadence };
 
-export type SubscriptionFeeTax =
-  | { type: "none" }
-  | { type: "direct"; tax_category_id: string; document_item: DocumentItem };
-
 export type PriceTarget =
   | { type: "product_variant"; product_id: string; variant_id: string }
-  | { type: "booking_offering_per_guest"; offering_id: string }
-  | { type: "booking_offering_per_visit"; offering_id: string }
-  | { type: "booking_supplement_per_guest"; offering_id: string; additional_offering_id: string }
-  | { type: "booking_supplement_per_visit"; offering_id: string; additional_offering_id: string }
-  | { type: "access_plan"; offering_id: string; plan_id: string }
+  | { type: "booking_offering_per_guest"; booking_offering_id: string }
+  | { type: "booking_offering_per_visit"; booking_offering_id: string }
   | {
-      type: "taxed_access_plan";
-      offering_id: string;
-      plan_id: string;
-      tax_category_id: string;
-      document_item: DocumentItem;
-    };
+      type: "booking_supplement_per_guest";
+      booking_offering_id: string;
+      additional_booking_offering_id: string;
+    }
+  | {
+      type: "booking_supplement_per_visit";
+      booking_offering_id: string;
+      additional_booking_offering_id: string;
+    }
+  | { type: "access_plan"; access_offering_id: string; access_plan_id: string };
 
 export type PriceTargetType = PriceTarget["type"];
 
@@ -40,7 +36,7 @@ export type PriceComparison = { type: "none" } | { type: "compare_at"; amount: n
 
 export interface PriceChange {
   effective_at: EpochMilliseconds;
-  price: Money;
+  amount: number;
   compare_at: PriceComparison;
 }
 
@@ -60,13 +56,9 @@ export interface Price {
   updated_at: EpochMilliseconds;
 }
 
-export interface PriceRef {
-  price_id: string;
-}
-
 export type AcceptedPrice =
-  | { type: "listed"; price: PriceRef }
-  | { type: "offer"; price: PriceRef };
+  | { type: "listed"; price_id: string }
+  | { type: "offer"; price_id: string };
 
 export type CatalogAccessLevel =
   | { type: "browse" }
@@ -86,7 +78,7 @@ export interface ClientPrice {
 export type PriceParentFilter =
   | { type: "product"; product_id: string }
   | { type: "booking_service"; booking_service_id: string }
-  | { type: "access_offering"; offering_id: string };
+  | { type: "access_offering"; access_offering_id: string };
 
 export interface FindPricesParams {
   space_id: string;
@@ -100,6 +92,13 @@ export interface FindPricesParams {
 export interface GetPriceParams {
   space_id: string;
   id: string;
+}
+
+export interface GetPriceByTargetParams {
+  space_id: string;
+  market_id: string;
+  tier: string;
+  target: PriceTarget;
 }
 
 export interface CreatePriceParams {
@@ -131,12 +130,13 @@ export interface UpdatePriceParams {
 export interface DeletePriceParams {
   space_id: string;
   id: string;
+  expected_updated_at: EpochMilliseconds;
 }
 
 export type PriceBatchOperation =
   | ({ type: "create" } & Omit<CreatePriceParams, "space_id">)
   | ({ type: "update" } & Omit<UpdatePriceParams, "space_id">)
-  | { type: "delete"; id: string };
+  | ({ type: "delete" } & Omit<DeletePriceParams, "space_id">);
 
 export interface BatchPricesParams {
   space_id: string;
@@ -203,16 +203,19 @@ export interface CatalogItem {
   price_summaries: CatalogPriceSummary[];
 }
 
+export type CatalogTierLevel = Exclude<CatalogAccessLevel, { type: "browse" }>;
+
 export interface CatalogAccessTier {
   tier: string;
   item_type: CatalogItemType;
-  level: CatalogAccessLevel;
+  level: CatalogTierLevel;
 }
 
 export interface CatalogAccess {
   space_id: string;
   market_id: string;
   sales_channel_id: string;
+  browse: CatalogItemType[];
   tiers: CatalogAccessTier[];
 }
 

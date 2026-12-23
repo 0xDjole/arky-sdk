@@ -3,7 +3,6 @@ import type { RequestOptions } from "../types/api";
 import type { DeletedResponse, PaginatedResponse } from "../types/common";
 import type { StripeSetup } from "../types/payment";
 import type {
-  CheckResendSetupParams,
   ConnectAnthropicProviderParams,
   ConnectCerebrasProviderParams,
   ConnectDeepSeekProviderParams,
@@ -62,7 +61,6 @@ import type {
   ReplaceStripeKeysParams,
   ReplaceTwilioAuthTokenParams,
   ResendDomain,
-  ResendSetup,
   SaveStripeWebhookSecretParams,
   SetProviderStatusParams,
   SetUpSpaceElevenLabsAgainParams,
@@ -159,10 +157,6 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
 
     findResendDomains(params: FindResendDomainsParams, options?: RequestOptions): Promise<ResendDomain[]> {
       return apiConfig.httpClient.get<ResendDomain[]>(resendPath(params.space_id, params.id, "domains"), options);
-    },
-
-    checkResendSetup(params: CheckResendSetupParams, options?: RequestOptions): Promise<ResendSetup> {
-      return apiConfig.httpClient.get<ResendSetup>(resendPath(params.space_id, params.id, "setup"), options);
     },
 
     connectTwilio(params: ConnectTwilioProviderParams, options?: RequestOptions): Promise<Provider> {

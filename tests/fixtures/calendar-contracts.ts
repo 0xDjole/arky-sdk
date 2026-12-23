@@ -11,6 +11,7 @@ import type {
   CartLineType,
   CartLineTypeInput,
   CreateBookingOfferingParams,
+  EpochMilliseconds,
   OrderBookingAttendance,
   OrderBookingChange,
   OrderBookingChangeType,
@@ -30,10 +31,9 @@ import type {
   TimeRange,
   UpdateBookingOfferingParams,
   UpdateOrderBookingItemParams,
-  VisitMark,
-  OptionalVisitMark,
   VisitStep,
   createArky,
+  When,
 } from "arky-sdk";
 
 type Assert<T extends true> = T;
@@ -56,7 +56,7 @@ export type CalendarContracts = [
   Assert<Equal<SoldVisit["resources"], OrderBookingResource[]>>,
   Assert<Equal<SoldVisit["record_ids"], string[]>>,
   Assert<Equal<SoldVisit["own_change"], OwnBookingChange | undefined>>,
-  Assert<Equal<OwnBookingChange, { type: "not_allowed" } | { type: "allowed_until"; at: VisitMark["at"] }>>,
+  Assert<Equal<OwnBookingChange, { type: "not_allowed" } | { type: "allowed_until"; at: EpochMilliseconds }>>,
   Assert<Equal<OrderBookingResource, { rule_id: string; booking_resource_id: string; units: number; intervals: TimeRange[] }>>,
   Assert<Equal<OrderBookingItem["supplements"], OrderBookingSupplementLine[]>>,
   Assert<Equal<SoldSupplement["parent_order_line_id"], string>>,
@@ -75,18 +75,16 @@ export type CalendarContracts = [
   Assert<Equal<CartVisitInput["picks"], BookingPick[] | undefined>>,
   Assert<Equal<CartVisit["session"], CartBookingSession>>,
   Assert<Equal<CartBookingSession, { type: "none" } | { type: "from_grant"; grant_id: string; grant_item_id: string }>>,
-  Assert<Equal<VisitMark, { at: VisitMark["at"] }>>,
   Assert<Equal<OrderBookingAttendance["type"], "upcoming" | "waiting" | "in_progress" | "attended" | "no_show">>,
-  Assert<Equal<Extract<OrderBookingAttendance, { type: "waiting" }>, { type: "waiting"; arrived: VisitMark }>>,
-  Assert<Equal<Extract<OrderBookingAttendance, { type: "in_progress" }>, { type: "in_progress"; arrived: VisitMark; started: VisitMark }>>,
+  Assert<Equal<Extract<OrderBookingAttendance, { type: "waiting" }>, { type: "waiting"; arrived: EpochMilliseconds }>>,
+  Assert<Equal<Extract<OrderBookingAttendance, { type: "in_progress" }>, { type: "in_progress"; arrived: EpochMilliseconds; started: EpochMilliseconds }>>,
   Assert<
     Equal<
       Extract<OrderBookingAttendance, { type: "attended" }>,
-      { type: "attended"; arrived: OptionalVisitMark; started: OptionalVisitMark; finished: VisitMark }
+      { type: "attended"; arrived: When; started: When; finished: EpochMilliseconds }
     >
   >,
-  Assert<Equal<Extract<OrderBookingAttendance, { type: "no_show" }>, { type: "no_show"; marked: VisitMark }>>,
-  Assert<Equal<OptionalVisitMark, { type: "none" } | { type: "marked"; at: VisitMark["at"] }>>,
+  Assert<Equal<Extract<OrderBookingAttendance, { type: "no_show" }>, { type: "no_show"; marked: EpochMilliseconds }>>,
   Assert<Equal<VisitStep, "upcoming" | "waiting" | "in_progress" | "attended" | "no_show">>,
   Assert<Equal<Extract<OrderBookingStatusFilter, "waiting" | "in_progress">, "waiting" | "in_progress">>,
   Assert<Equal<Extract<QuoteBookingAvailability, { type: "history" }>, { type: "history"; plan: BookingPlan }>>,
@@ -140,11 +138,11 @@ export type CalendarContracts = [
       { type: "invoice_reissued"; order_id: string; order_invoice_id: string; reversal_order_invoice_id: string; replacement_order_invoice_id: string }
     >
   >,
-  Assert<Equal<Extract<AuditLogType, { type: "identity_merged" }>, { type: "identity_merged"; identity_id: string; source_identity_id: string }>>,
+  Assert<Equal<Extract<AuditLogType, { type: "identity_merged" }>, { type: "identity_merged"; source_identity_id: string; target_identity_id: string }>>,
   Assert<Equal<Extract<AuditLogType, { type: "space_wiped" }>, never>>,
   Assert<Equal<Extract<AuditLogType, { type: "sign_in_failed" }>, { type: "sign_in_failed"; identity_id: string }>>,
   Assert<Equal<Extract<AuditLogType, { type: "sign_in_failed_unknown_identity" }>, { type: "sign_in_failed_unknown_identity" }>>,
-  Assert<Equal<AuditActor["type"], "session" | "session_with_ip" | "api_token" | "api_token_with_ip" | "agent" | "platform">>,
+  Assert<Equal<AuditActor["type"], "session" | "session_with_ip" | "api_token" | "api_token_with_ip" | "agent" | "anonymous" | "anonymous_with_ip" | "platform">>,
   Assert<Equal<Extract<AuditActor, { type: "session_with_ip" | "api_token_with_ip" }>["ip"], string>>,
   Assert<Missing<Extract<AuditActor, { type: "session" }>, "ip">>,
   Assert<Equal<import("arky-sdk").AuditLog["created_at"], import("arky-sdk").EpochMilliseconds>>,

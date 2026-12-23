@@ -81,7 +81,7 @@ test("return query carries every filter and keeps the empty continuation", async
   assert.deepEqual(calls[0].body, { index: "returns", ...query });
   assert.deepEqual(calls[1].body, { index: "returns", ...query, cursor: "next" });
   assert.equal(calls.length, 2);
-  assert.deepEqual(Object.keys(api).sort(), ["cancel", "create", "credit", "execute", "find", "findRentalOptions", "get", "getDestinationOptions", "getInspectionUnit", "getOrderOptions", "updateTrackings"]);
+  assert.deepEqual(Object.keys(api).sort(), ["cancel", "create", "credit", "execute", "find", "findByOrder", "findByRental", "findRentalOptions", "get", "getDestinationOptions", "getInspectionUnit", "getOrderOptions", "updateTrackings"]);
 });
 
 test("staff returns are created under the app-picked id, and every action goes to execute with the return version", async (context) => {
@@ -128,8 +128,8 @@ test("staff returns are created under the app-picked id, and every action goes t
   assert.equal(calls.length, 3 + commands.length);
 });
 
-test("a return read answers each line's product with the return, for staff and for the buyer", async (context) => {
-  const named = {
+test("a return read answers each line's product with the return, and only staff read the received units and why goods weren't restocked", async (context) => {
+  const read = (component, disposition) => ({
     id: returnId,
     space_id: SPACE_ID,
     type: {
@@ -146,7 +146,8 @@ test("a return read answers each line's product with the return, for staff and f
           expected: 1,
           received: 1,
           missing: 0,
-          decisions: [{ quantity: 1, disposition: { type: "not_restocked", reason: "Broken seal" }, decided_at: 1_700_000_000_000 }],
+          decisions: [{ quantity: 1, disposition, decided_at: 1_700_000_000_000 }],
+          ...component,
         }],
       }],
     },
@@ -159,14 +160,16 @@ test("a return read answers each line's product with the return, for staff and f
       { line_id: lineId, product: { id: "product", key: "espresso-beans" } },
       { line_id: "removed", product: null },
     ],
-  };
-  const calls = recordFetch(context, () => named);
+  });
+  const named = read({ received_inventory_unit_ids: ["unit"] }, { type: "not_restocked", reason: "Broken seal" });
+  const shown = read({}, { type: "not_restocked" });
+  const calls = recordFetch(context, (call) => (call.path.startsWith(clientBase) ? shown : named));
   const staffRead = await returns().get({ space_id: SPACE_ID, return_id: returnId });
   assert.deepEqual(staffRead, named);
   assert.equal(staffRead.products[0].product.key, "espresso-beans");
   assert.equal(staffRead.products[1].product, null);
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  assert.deepEqual(await store.commerce.return.get({ return_id: returnId }), named);
+  assert.deepEqual(await store.commerce.return.get({ return_id: returnId }), shown);
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [
     ["GET", `/v1/spaces/${SPACE_ID}/returns/${returnId}`],
     ["GET", `${clientBase}/returns/${returnId}`],

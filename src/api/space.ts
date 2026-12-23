@@ -11,6 +11,7 @@ import type {
   SpaceSetup,
 } from "../types/client";
 import type {
+  ActivateSpaceDomainParams,
   AddSpaceDomainParams,
   ArchiveSpaceParams,
   CreateSpaceParams,
@@ -19,6 +20,7 @@ import type {
   GetSpaceParams,
   GetSpacePlanParams,
   GetSpaceUsageParams,
+  RemoveSpaceDomainParams,
   RequestSpaceDeletionParams,
   ResumeSpaceParams,
   SetDomainSubdomainsParams,
@@ -26,10 +28,10 @@ import type {
   SpaceChildrenFindParams,
   SpaceRead,
   SuspendSpaceParams,
-  SpaceDomainParams,
   SpacePlan,
   SpaceUsageSummary,
   UpdateSpaceParams,
+  VerifySpaceDomainParams,
 } from "../types/space";
 import type {
   AcceptSpaceInviteParams,
@@ -196,19 +198,30 @@ export const createSpaceApi = (apiConfig: ApiConfig) => ({
 
   domains: {
     add(params: AddSpaceDomainParams, options?: RequestOptions): Promise<Space> {
-      return apiConfig.httpClient.post<Space>(spacePath(params.space_id, "domains"), { domain: params.domain }, options);
+      return apiConfig.httpClient.post<Space>(
+        spacePath(params.space_id, "domains"),
+        { domain: params.domain, expected_updated_at: params.expected_updated_at },
+        options,
+      );
     },
 
-    verify(params: SpaceDomainParams, options?: RequestOptions): Promise<Space> {
+    verify(params: VerifySpaceDomainParams, options?: RequestOptions): Promise<Space> {
       return apiConfig.httpClient.post<Space>(spacePath(params.space_id, `domains/${segment(params.domain)}/verify`), undefined, options);
     },
 
-    activate(params: SpaceDomainParams, options?: RequestOptions): Promise<Space> {
-      return apiConfig.httpClient.post<Space>(spacePath(params.space_id, `domains/${segment(params.domain)}/activate`), undefined, options);
+    activate(params: ActivateSpaceDomainParams, options?: RequestOptions): Promise<Space> {
+      return apiConfig.httpClient.post<Space>(
+        spacePath(params.space_id, `domains/${segment(params.domain)}/activate`),
+        { expected_updated_at: params.expected_updated_at },
+        options,
+      );
     },
 
-    remove(params: SpaceDomainParams, options?: RequestOptions): Promise<Space> {
-      return apiConfig.httpClient.delete<Space>(spacePath(params.space_id, `domains/${segment(params.domain)}`), options);
+    remove(params: RemoveSpaceDomainParams, options?: RequestOptions): Promise<Space> {
+      return apiConfig.httpClient.delete<Space>(spacePath(params.space_id, `domains/${segment(params.domain)}`), {
+        ...options,
+        params: { expected_updated_at: params.expected_updated_at },
+      });
     },
 
     setSubdomains(params: SetDomainSubdomainsParams, options?: RequestOptions): Promise<Space> {

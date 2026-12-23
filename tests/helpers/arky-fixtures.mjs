@@ -101,14 +101,26 @@ export function marketSeller(overrides = {}) {
       city: "Sarajevo", state: null, postal_code: "71000", country: "BA", phone: null, email: null,
     },
     timezone: "Europe/Sarajevo",
-    tax: { type: "none" },
-    invoicing: { type: "outside" },
+    invoicing: { type: "outside", tax: { type: "none" } },
     ...overrides,
   };
 }
 
 export function marketRecord(key = "hrv", overrides = {}) {
-  return { id: ids.market, key, seller: { type: "none" }, countries: [], currency: "eur", tax_mode: "inclusive", payment_option_ids: [ids.paymentOption], ...overrides };
+  return {
+    id: ids.market,
+    space_id: ids.space,
+    key,
+    currency: "eur",
+    tax_mode: "inclusive",
+    countries: [],
+    payment_option_ids: [ids.paymentOption],
+    seller: marketSeller(),
+    status: { type: "active" },
+    created_at: 1_700_000_000_000,
+    updated_at: 1_700_000_000_000,
+    ...overrides,
+  };
 }
 
 export function recordFetch(context, respond, { answerMarkets = true } = {}) {
@@ -329,9 +341,25 @@ export function placedOrder(overrides = {}) {
     id: ids.order,
     number: "1001",
     space_id: ids.space,
-    source: { type: "client", cart_id: ids.cart },
+    source: { type: "client", cart_id: ids.cart, identity: { type: "created_unconfirmed" } },
     identity_id: ids.user,
+    contact: { email: { type: "none" }, name: { type: "none" }, phone: { type: "none" } },
+    buyer: { type: "identity" },
+    market_id: ids.market,
+    sales_channel_id: ids.channel,
+    place_of_sale: { type: "none" },
+    tax_mode: "inclusive",
+    collection: { type: "payment_option", payment_option_id: ids.paymentOption },
+    lines: [],
+    deliveries: [],
+    currency: "eur",
+    promotions: [],
+    billing_address: { type: "none" },
+    language: "en",
+    created_at: 1_700_000_000_000,
+    updated_at: 1_700_000_000_000,
     status: "confirmed",
+    totals: { subtotal: 2500, delivery: 0, discount: 0, tax: 0, total: 2500, lines: [], deliveries: [] },
     ...overrides,
   };
 }
@@ -343,6 +371,7 @@ export function checkoutRequest(overrides = {}) {
     cart_id: ids.cart,
     expected_updated_at: 1_700_000_000_001,
     presentation_digest: "d".repeat(64),
+    language: "en",
     contact_email: { email: "buyer@example.test", language: "en" },
     payment: {
       type: "payment_option",
@@ -352,6 +381,11 @@ export function checkoutRequest(overrides = {}) {
     },
     ...overrides,
   };
+}
+
+export function checkoutBody(request) {
+  const { language: _language, ...body } = request;
+  return body;
 }
 
 export function installGlobal(context, name, value) {

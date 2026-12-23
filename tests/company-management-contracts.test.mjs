@@ -67,11 +67,10 @@ const definitions = [
   {
     path: ["commerce", "price"],
     route: "prices",
-    create: { tier: "wholesale", market_id: otherId, target: { type: "access_plan", offering_id: otherId, plan_id: selectedSpaceId }, amount: 1500, compare_at: { type: "none" }, changes: [], schedule: { type: "always" }, status: { type: "active" }, position: 0 },
+    create: { tier: "wholesale", market_id: otherId, target: { type: "access_plan", access_offering_id: otherId, access_plan_id: selectedSpaceId }, amount: 1500, compare_at: { type: "none" }, changes: [], schedule: { type: "always" }, status: { type: "active" }, position: 0 },
     update: { amount: 1800, compare_at: { type: "none" }, changes: [], schedule: { type: "always" }, status: { type: "archived" }, position: 1 },
     query: { tier: "wholesale", market_id: otherId },
     deletion: "deleted",
-    versionedDelete: false,
   },
   {
     path: ["space", "salesChannel"],
@@ -88,10 +87,10 @@ const getApi = (client, path) => path.reduce((owner, key) => owner[key], client)
 const createAdminClient = () => createArky({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 const response = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-test("a company membership names the company's access_definitions for an invited contact and survives exact reads", async (context) => {
+test("a company membership names the company's accesses for an invited contact and survives exact reads", async (context) => {
   const access_ids = [otherId, id];
   const invite = { type: "email", email: "buyer@example.test", language: "bs" };
-  const record = { id, space_id: spaceId, company_id: selectedSpaceId, access_ids, locations: { type: "all" }, status: { type: "invited_email", email: invite.email, language: invite.language }, created_at: now, updated_at: now };
+  const record = { id, space_id: spaceId, company_id: selectedSpaceId, identity_scope: { type: "space" }, access_ids, locations: { type: "all" }, status: { type: "invited_email", email: invite.email, language: invite.language }, access: "write", created_at: now, updated_at: now };
   const calls = [];
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ path: new URL(url).pathname, body: init.body ? JSON.parse(init.body) : null });
@@ -122,14 +121,14 @@ test("company and location tax registrations are submitted and reviewed with the
     return response({ id });
   });
   const client = createAdminClient();
-  const registration = { country: "BA", region: null, identifier: "4200000000000" };
+  const registration = { country: "BA", region: { type: "text", text: "FBiH" }, identifier: "4200000000000" };
   await client.companies.location.submitTaxRegistration({ space_id: spaceId, id, expected_updated_at: now, registration });
-  await client.companies.location.reviewTaxRegistration({ space_id: spaceId, id, expected_updated_at: now + 1, registration, review: { type: "rejected", reason: "Unknown number" } });
+  await client.companies.location.reviewTaxRegistration({ space_id: spaceId, id, expected_updated_at: now + 1, registration, review: { type: "rejected", reason: { type: "text", text: "Unknown number" } } });
   await client.companies.submitTaxRegistration({ space_id: spaceId, id: otherId, expected_updated_at: now + 2, registration });
   await client.companies.reviewTaxRegistration({ space_id: spaceId, id: otherId, expected_updated_at: now + 3, registration, review: { type: "verified" } });
   assert.deepEqual(calls, [
     { method: "POST", path: `/v1/spaces/${spaceId}/company-locations/${id}/tax/registrations`, body: { expected_updated_at: now, registration } },
-    { method: "POST", path: `/v1/spaces/${spaceId}/company-locations/${id}/tax/registrations/review`, body: { expected_updated_at: now + 1, registration, review: { type: "rejected", reason: "Unknown number" } } },
+    { method: "POST", path: `/v1/spaces/${spaceId}/company-locations/${id}/tax/registrations/review`, body: { expected_updated_at: now + 1, registration, review: { type: "rejected", reason: { type: "text", text: "Unknown number" } } } },
     { method: "POST", path: `/v1/spaces/${spaceId}/companies/${otherId}/tax/registrations`, body: { expected_updated_at: now + 2, registration } },
     { method: "POST", path: `/v1/spaces/${spaceId}/companies/${otherId}/tax/registrations/review`, body: { expected_updated_at: now + 3, registration, review: { type: "verified" } } },
   ]);
@@ -183,10 +182,10 @@ for (const definition of definitions) {
       assert.equal("update" in api, false);
     }
     assert.equal("usage" in api, false);
-    assert.deepEqual(await api.delete({ id, space_id: selectedSpaceId, ...(definition.versionedDelete === false ? {} : { expected_updated_at: now }), ...scope }), deletionAnswer);
+    assert.deepEqual(await api.delete({ id, space_id: selectedSpaceId, expected_updated_at: now, ...scope }), deletionAnswer);
     assert.equal(calls.at(-1).method, "DELETE");
     assert.equal(calls.at(-1).body, null);
-    assert.equal(calls.at(-1).target.searchParams.get("expected_updated_at"), definition.versionedDelete === false ? null : String(now));
+    assert.equal(calls.at(-1).target.searchParams.get("expected_updated_at"), String(now));
     for (const [key, value] of Object.entries(scope)) assert.equal(calls.at(-1).target.searchParams.get(key), value, key);
     for (const call of calls) {
       assert.ok(
@@ -213,7 +212,7 @@ for (const definition of definitions) {
 
 test("a company or one of its locations is assigned to a subscription under the app's subscription id", async (context) => {
   const calls = [];
-  const member = (subject) => ({ id, space_id: spaceId, offering_id: otherId, access_id: ids.access, subject, target: { type: "self_subject" }, status: { type: "active" }, created_at: now, updated_at: now });
+  const member = (subject) => ({ id, space_id: spaceId, access_offering_id: otherId, access_id: ids.access, subject, target: { type: "self_subject" }, status: { type: "active" }, created_at: now, updated_at: now });
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     const call = { method: init.method, path: new URL(url).pathname, query: new URL(url).search, body: init.body ? JSON.parse(init.body) : null };
     calls.push(call);
@@ -223,23 +222,23 @@ test("a company or one of its locations is assigned to a subscription under the 
   const api = arky.commerce.subscription;
   const company = { type: "company", company_id: selectedSpaceId };
   const location = { type: "company_location", company_location_id: selectedSpaceId };
-  assert.deepEqual((await api.assign({ space_id: spaceId, id, offering_id: otherId, plan_id: ids.plan, access_id: ids.access, subject: company, target: { type: "self_subject" }, access_end: { type: "never" } })).subject, company);
-  await api.assign({ space_id: spaceId, id, offering_id: otherId, plan_id: ids.plan, access_id: ids.access, subject: location, target: { type: "self_subject" }, access_end: { type: "at", at: now } });
-  await api.find({ space_id: spaceId, index: "subscriptions", company_id: selectedSpaceId, offering_id: otherId, limit: 10 });
+  assert.deepEqual((await api.assign({ space_id: spaceId, id, access_offering_id: otherId, access_plan_id: ids.plan, access_id: ids.access, subject: company, target: { type: "self_subject" }, valid_until: { type: "never" } })).subject, company);
+  await api.assign({ space_id: spaceId, id, access_offering_id: otherId, access_plan_id: ids.plan, access_id: ids.access, subject: location, target: { type: "self_subject" }, valid_until: { type: "at", at: now } });
+  await api.find({ space_id: spaceId, index: "subscriptions", company_id: selectedSpaceId, access_offering_id: otherId, limit: 10 });
   assert.deepEqual(calls, [
-    { method: "POST", path: `/v1/spaces/${spaceId}/subscriptions/assign`, query: "", body: { id, offering_id: otherId, plan_id: ids.plan, access_id: ids.access, subject: company, target: { type: "self_subject" }, access_end: { type: "never" } } },
-    { method: "POST", path: `/v1/spaces/${spaceId}/subscriptions/assign`, query: "", body: { id, offering_id: otherId, plan_id: ids.plan, access_id: ids.access, subject: location, target: { type: "self_subject" }, access_end: { type: "at", at: now } } },
-    { method: "POST", path: `/v1/spaces/${spaceId}/subscriptions/query`, query: "", body: { index: "subscriptions", company_id: selectedSpaceId, offering_id: otherId, limit: 10 } },
+    { method: "POST", path: `/v1/spaces/${spaceId}/subscriptions/assign`, query: "", body: { id, access_offering_id: otherId, access_plan_id: ids.plan, access_id: ids.access, subject: company, target: { type: "self_subject" }, valid_until: { type: "never" } } },
+    { method: "POST", path: `/v1/spaces/${spaceId}/subscriptions/assign`, query: "", body: { id, access_offering_id: otherId, access_plan_id: ids.plan, access_id: ids.access, subject: location, target: { type: "self_subject" }, valid_until: { type: "at", at: now } } },
+    { method: "POST", path: `/v1/spaces/${spaceId}/subscriptions/query`, query: "", body: { index: "subscriptions", company_id: selectedSpaceId, access_offering_id: otherId, limit: 10 } },
   ]);
   for (const removed of ["add", "remove", "join", "execute", "findCommands", "update", "delete"]) assert.equal(removed in api, false, removed);
-  await assert.rejects(async () => api.assign({ space_id: spaceId, id: "member-1", offering_id: otherId, plan_id: ids.plan, access_id: ids.access, subject: company, target: { type: "self_subject" }, access_end: { type: "never" } }), TypeError);
+  await assert.rejects(async () => api.assign({ space_id: spaceId, id: "member-1", access_offering_id: otherId, access_plan_id: ids.plan, access_id: ids.access, subject: company, target: { type: "self_subject" }, valid_until: { type: "never" } }), TypeError);
   assert.equal(calls.length, 3);
 });
 
 test("Market management sends explicit creation, a tax mode fixed at creation, payment option order and versioned deletion", async (context) => {
   const calls = [];
-  const record = { id, space_id: spaceId, key: "bih", currency: "bam", tax_mode: "inclusive", payment_option_ids: [], seller: marketSeller(), countries: ["BA"], created_at: now, updated_at: now };
-  const updated = { ...record, payment_option_ids: [otherId], updated_at: now + 1 };
+  const record = { id, space_id: spaceId, key: "bih", currency: "bam", tax_mode: "inclusive", payment_option_ids: [], seller: marketSeller(), countries: ["BA"], status: { type: "active" }, created_at: now, updated_at: now };
+  const updated = { ...record, payment_option_ids: [otherId], status: { type: "archived" }, updated_at: now + 1 };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     const call = { target: new URL(url), method: init.method ?? "GET", headers: new Headers(init.headers), body: init.body ? JSON.parse(init.body) : null, signal: init.signal };
     calls.push(call);
@@ -260,7 +259,7 @@ test("Market management sends explicit creation, a tax mode fixed at creation, p
   assert.deepEqual(await api.get({ space_id: spaceId, id }), record);
   await api.getByKey({ space_id: spaceId, key: "bih" });
   assert.equal(calls.at(-1).target.pathname, `/v1/spaces/${spaceId}/markets/by-key/bih`);
-  const update = { expected_updated_at: now, payment_option_ids: [otherId] };
+  const update = { expected_updated_at: now, payment_option_ids: [otherId], status: { type: "archived" } };
   assert.deepEqual(await api.update({ space_id: spaceId, id, ...update }), updated);
   assert.deepEqual(calls.at(-1).body, update);
   assert.equal("tax_mode" in calls.at(-1).body, false);
@@ -300,9 +299,9 @@ test("B2B management keeps server denials and conflicts without replacing the mu
   }
 });
 
-test("a buyer reads their company access as the rules of their access_definitions, their memberships and the locations they may buy for", async (context) => {
+test("a buyer reads their company access as the rules of their accesses, their memberships and the locations they may buy for", async (context) => {
   const access = {
-    company: { type: "company", id: selectedSpaceId, space_id: spaceId, key: "buyer", legal_name: "Buyer", contact: { email: "members@example.test", language: "en" }, tax: { type: "standard", registrations: [{ country: "BA", region: null, identifier: "4200000000000", status: { type: "rejected", rejected_at: now } }] }, purchasing: standardCheckout, status: { type: "active" }, access: "write", created_at: now, updated_at: now },
+    company: { type: "company", id: selectedSpaceId, space_id: spaceId, key: "buyer", legal_name: "Buyer", contact: { email: "members@example.test", language: "en" }, tax: { type: "standard", registrations: [{ country: "BA", region: { type: "none" }, identifier: "4200000000000", status: { type: "rejected", rejected_at: now } }] }, purchasing: standardCheckout, status: { type: "active" }, access: "write", created_at: now, updated_at: now },
     locations: { type: "ids", company_location_ids: [otherId] },
     rules: [
       { type: "company_place_orders" },

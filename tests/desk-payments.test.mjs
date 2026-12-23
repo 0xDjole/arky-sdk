@@ -124,7 +124,7 @@ test("a recorded payment is voided with the version and reason, and a void a rec
   for (const removed of ["createManual", "recordCollection", "voidCollection"]) assert.equal(removed in api, false, removed);
 });
 
-test("a refund Stripe started is allocated with the payment version, to the order's credits or as excess money with its reason", async (context) => {
+test("a refund Stripe started is allocated with the payment version, to the order's credits or as excess money with its reason, and staff say whether the buyer gets an email", async (context) => {
   const refundId = "6e2a9d47-1b85-4c30-9f7e-2d4c8a1b5e93";
   const credit = { type: "commercial_credit", allocations: [{ order_credit_line_id: "7c4d1e92-5a38-4b06-9f2e-1d8b3c6a0e57", amount: 500 }] };
   const excess = { type: "excess_collection", reason: "The user paid twice" };
@@ -144,13 +144,13 @@ test("a refund Stripe started is allocated with the payment version, to the orde
   const answers = [allocated(credit), allocated(excess)];
   const calls = recordFetch(context, () => answers.shift());
   const api = admin().commerce.paymentRefund;
-  const first = await api.allocate({ space_id: ids.space, payment_id: ids.payment, refund_id: refundId, expected_updated_at: 9, application: credit });
-  const second = await api.allocate({ space_id: ids.space, payment_id: ids.payment, refund_id: refundId, expected_updated_at: 10, application: excess });
+  const first = await api.allocate({ space_id: ids.space, payment_id: ids.payment, refund_id: refundId, expected_updated_at: 9, application: credit, notify_buyer: true });
+  const second = await api.allocate({ space_id: ids.space, payment_id: ids.payment, refund_id: refundId, expected_updated_at: 10, application: excess, notify_buyer: false });
   assert.deepEqual([first.refunds[0].type.allocation, second.refunds[0].type.allocation], [credit, excess]);
   const path = `/v1/spaces/${ids.space}/payments/${ids.payment}/refunds/${refundId}/allocations`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", path, { expected_updated_at: 9, application: credit }],
-    ["POST", path, { expected_updated_at: 10, application: excess }],
+    ["POST", path, { expected_updated_at: 9, application: credit, notify_buyer: true }],
+    ["POST", path, { expected_updated_at: 10, application: excess, notify_buyer: false }],
   ]);
 });
 
@@ -158,7 +158,7 @@ test("a second allocation of the same refund ends with Arky's REFUND_ALLOCATED",
   const refundId = "6e2a9d47-1b85-4c30-9f7e-2d4c8a1b5e93";
   const calls = recordFetch(context, () => errorResponse(409, "PAYMENT.REFUND_ALLOCATED", "This refund already names its application"));
   await assert.rejects(
-    admin().commerce.paymentRefund.allocate({ space_id: ids.space, payment_id: ids.payment, refund_id: refundId, expected_updated_at: 11, application: { type: "excess_collection", reason: "Again" } }),
+    admin().commerce.paymentRefund.allocate({ space_id: ids.space, payment_id: ids.payment, refund_id: refundId, expected_updated_at: 11, application: { type: "excess_collection", reason: "Again" }, notify_buyer: false }),
     (error) => error.statusCode === 409 && error.code === "PAYMENT.REFUND_ALLOCATED",
   );
   assert.equal(calls.length, 1);

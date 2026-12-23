@@ -5,7 +5,7 @@ import { errorResponse, ids, recordFetch } from "./helpers/arky-fixtures.mjs";
 
 const SPACE_ID = "4c7a2e95-1d38-4b60-8f9e-0a5d3c7b2e14";
 const OTHER_SPACE_ID = "a7c3e1f5-6b28-4d90-9e4a-2f8d0b6c1e73";
-const savedCardTerms = { en: "Save this card for the Space's agreed renewals.", bs: "Sačuvaj karticu za prihvaćene obnove." };
+const savedCardTerms = { type: "enabled", terms: { en: "Save this card for the Space's agreed renewals.", bs: "Sačuvaj karticu za prihvaćene obnove." } };
 
 const PROVIDER_ID = "6e1a9c42-3b75-4d08-8f2e-5c9d1a7b3e60";
 
@@ -13,7 +13,7 @@ function stripeLogin(webhook = { type: "not_configured" }) {
   return {
     id: PROVIDER_ID,
     space_id: SPACE_ID,
-    type: { type: "stripe", account_id: "acct_merchant", livemode: false, publishable_key: "pk_test_merchant", secret_key: "restricted", charges_enabled: true, account_checked_at: 2, webhook },
+    type: { type: "stripe", account_id: "acct_merchant", environment: "test", publishable_key: "pk_test_merchant", secret_key: "restricted", charges_enabled: true, account_checked_at: 2, webhook },
     status: "active",
     created_at: 1,
     updated_at: 2,
@@ -26,7 +26,7 @@ function stripeOption(webhook = { type: "not_configured" }) {
     space_id: SPACE_ID,
     key: "stripe",
     status: "active",
-    type: { type: "stripe", provider_id: PROVIDER_ID, provider_status: "active", provider_updated_at: 2, account_id: "acct_merchant", livemode: false, publishable_key: "pk_test_merchant", charges_enabled: true, account_checked_at: 2, webhook, saved_card_terms: savedCardTerms },
+    type: { type: "stripe", provider_id: PROVIDER_ID, provider_status: "active", provider_updated_at: 2, account_id: "acct_merchant", environment: "test", publishable_key: "pk_test_merchant", charges_enabled: true, account_checked_at: 2, webhook, saved_card_terms: savedCardTerms },
     created_at: 1,
     updated_at: 2,
   };
@@ -125,16 +125,15 @@ test("Stripe steps keep the explicit space they were called with and refuse an i
 });
 
 test("editing Stripe wording sends its exact languages and version without changing merchant keys", async (context) => {
-  const changedTerms = { bs: "Nova izričita saglasnost.\n\nSamo ugovorene obnove." };
-  const result = stripeOption();
-  result.type.saved_card_terms = changedTerms;
+  const changedTerms = { type: "enabled", terms: { bs: "Nova izričita saglasnost.\n\nSamo ugovorene obnove." } };
+  const option = stripeOption();
+  const result = { ...option, type: { ...option.type, saved_card_terms: changedTerms } };
   const calls = recordFetch(context, () => result);
   const api = admin().space.paymentOption;
   assert.deepEqual(await api.update({ space_id: SPACE_ID, id: ids.paymentOption, expected_updated_at: 7, status: "active", saved_card_terms: changedTerms }), result);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["PUT", `/v1/spaces/${SPACE_ID}/payment-options/${ids.paymentOption}`, { expected_updated_at: 7, status: "active", saved_card_terms: changedTerms }],
   ]);
-  assert.equal(result.type.saved_card_terms.en, undefined);
 });
 
 test("a refused Stripe step propagates the Server's code once without a retry", async (context) => {

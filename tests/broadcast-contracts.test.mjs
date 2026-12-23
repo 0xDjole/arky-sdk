@@ -7,7 +7,7 @@ const spaceId = "4f2a9c61-7e3b-4d85-a0c9-1b6e8d3f5a27";
 const broadcastId = "6e2b9d41-3c58-4a07-9f1e-2d7c5b0a8e63";
 const testId = "1a5c8e27-4b39-4d60-a2f7-9e3d0c6b5a18";
 const memberOfferingId = "2d8f4b16-9c37-4e05-a1b8-6f3d0c2e7a94";
-const audience = { type: "subscribers", include: [{ type: "access_offering", offering_id: memberOfferingId }], exclude: [], conditions: [{ type: "ordered_within", within: 30, timezone: "Europe/Sarajevo" }] };
+const audience = { type: "subscribers", include: [{ type: "access_offering", access_offering_id: memberOfferingId }], exclude: [], conditions: [{ type: "ordered_within", within: 30, timezone: "Europe/Sarajevo" }] };
 const emailType = {
   type: "email",
   email: {
@@ -16,14 +16,14 @@ const emailType = {
     reply_to_provider_id: "4b6d8f0a-2e3a-4b7d-9f1c-3e5a7b9d1f2a",
     default_language: "en",
     content: {
-      en: { subject: "Spring box", preheader: null, html: "<p>Hello {{user.email}}</p>", text: "Hello" },
-      bs: { subject: "Proljetna kutija", preheader: null, html: "<p>Zdravo</p>", text: "Zdravo" },
+      en: { subject: "Spring box", preheader: { type: "text", text: "New this week" }, html: "<p>Hello {{identity.email}}</p>", text: "Hello" },
+      bs: { subject: "Proljetna kutija", preheader: { type: "none" }, html: "<p>Zdravo</p>", text: "Zdravo" },
     },
   },
-  audience,
 };
 const phoneContent = { channels: [{ type: "sms", text: "Spring box is here" }] };
-const phoneType = { type: "phone", default_language: "en", content: { en: phoneContent }, audience: { type: "identities", conditions: [] } };
+const phoneType = { type: "phone", phone: { default_language: "en", content: { en: phoneContent } } };
+const everybody = { type: "identities", conditions: [] };
 
 function broadcasts() {
   return createArky({ apiUrl: "https://broadcasts.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).messageBroadcast;
@@ -31,8 +31,8 @@ function broadcasts() {
 
 test("the fields a broadcast's email and phone wording may print are read for the space", async (context) => {
   const fields = {
-    email: { allowed_fields: ["user.email", "unsubscribe_url", "unsubscribe_token"], list_fields: [] },
-    phone: { allowed_fields: ["user.email", "unsubscribe_url"], list_fields: [] },
+    email: { allowed_fields: ["identity.email", "unsubscribe_url", "unsubscribe_token"], list_fields: [] },
+    phone: { allowed_fields: ["identity.email"], list_fields: [] },
   };
   const calls = recordFetch(context, () => fields);
   assert.deepEqual(await broadcasts().fields({ space_id: spaceId }), fields);
@@ -47,49 +47,52 @@ test("an email broadcast carries its own sender and wording per language, and pr
   const preview = { type: "email", language: "en", subject: "Spring box", html: "<p>Hello</p>", text: "Hello" };
   const calls = recordFetch(context, (call) => call.path.endsWith("/preview") ? preview : { id: broadcastId });
   const api = broadcasts();
-  await api.create({ space_id: spaceId, id: broadcastId, key: "spring", type: emailType });
+  await api.create({ space_id: spaceId, id: broadcastId, key: "spring", type: emailType, audience });
   await api.update({ space_id: spaceId, id: broadcastId, expected_updated_at: 1, type: { ...emailType, email: { ...emailType.email, from_name: "Shop" } } });
   assert.deepEqual(await api.preview({ space_id: spaceId, id: broadcastId, language: "en" }), preview);
   await api.test({ space_id: spaceId, id: broadcastId, outgoing_message_id: testId, language: "bs" });
   const base = `/v1/spaces/${spaceId}/message-broadcasts`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", base, { id: broadcastId, key: "spring", type: emailType }],
+    ["POST", base, { id: broadcastId, key: "spring", type: emailType, audience }],
     ["PUT", `${base}/${broadcastId}`, { expected_updated_at: 1, type: { ...emailType, email: { ...emailType.email, from_name: "Shop" } } }],
     ["POST", `${base}/${broadcastId}/preview`, { language: "en" }],
     ["POST", `${base}/${broadcastId}/test`, { id: testId, language: "bs" }],
   ]);
   assert.deepEqual(calls[0].body.type.email, emailType.email);
   for (const field of ["sender_provider_id", "from_name", "reply_to_provider_id", "content"]) assert.equal(field in calls[0].body.type, false, field);
-  for (const removed of ["email", "audience", "sender_provider_id", "content"]) assert.equal(removed in calls[0].body, false, removed);
+  for (const removed of ["email", "sender_provider_id", "content"]) assert.equal(removed in calls[0].body, false, removed);
 });
 
 test("a phone broadcast carries its wording per language and previews one language's phone wording", async (context) => {
   const preview = { type: "phone", language: "en", content: phoneContent };
   const calls = recordFetch(context, (call) => call.path.endsWith("/preview") ? preview : { id: broadcastId });
   const api = broadcasts();
-  await api.create({ space_id: spaceId, id: broadcastId, key: "spring-sms", type: phoneType });
+  await api.create({ space_id: spaceId, id: broadcastId, key: "spring-sms", type: phoneType, audience: everybody });
   assert.deepEqual(await api.preview({ space_id: spaceId, id: broadcastId, language: "en" }), preview);
   const base = `/v1/spaces/${spaceId}/message-broadcasts`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", base, { id: broadcastId, key: "spring-sms", type: phoneType }],
+    ["POST", base, { id: broadcastId, key: "spring-sms", type: phoneType, audience: everybody }],
     ["POST", `${base}/${broadcastId}/preview`, { language: "en" }],
   ]);
 });
 
 test("a broadcast's status names only its moments, and its wording stays on the email it was written with", async (context) => {
-  const draft = { id: broadcastId, space_id: spaceId, key: "spring", audience, type: { type: "email", ...emailType.email }, status: { type: "draft" }, created_at: 1, updated_at: 1 };
+  const draft = { id: broadcastId, space_id: spaceId, key: "spring", audience, type: emailType, status: { type: "draft" }, created_at: 1, updated_at: 1 };
   const scheduled = { ...draft, status: { type: "scheduled", send_at: 1_900_000_000_000 }, updated_at: 2 };
-  const calls = recordFetch(context, (call) => call.path.endsWith("/schedule") ? scheduled : draft);
+  const stopped = { ...draft, status: { type: "stopped", at: 1_900_000_100_000 }, updated_at: 5 };
+  const calls = recordFetch(context, (call) => call.path.endsWith("/schedule") ? scheduled : call.path.endsWith("/by-key/spring") ? stopped : draft);
   const api = broadcasts();
   assert.deepEqual((await api.get({ space_id: spaceId, id: broadcastId })).status, { type: "draft" });
   const read = await api.schedule({ space_id: spaceId, id: broadcastId, expected_updated_at: 1, send_at: 1_900_000_000_000 });
   assert.deepEqual(read.status, { type: "scheduled", send_at: 1_900_000_000_000 });
-  assert.deepEqual(read.type.content, emailType.email.content);
+  assert.deepEqual(read.type.email.content, emailType.email.content);
   assert.equal("content" in read, false);
-  assert.equal("email" in read.type, false);
+  assert.equal("content" in read.type, false);
+  assert.deepEqual((await api.getByKey({ space_id: spaceId, key: "spring" })).status, { type: "stopped", at: 1_900_000_100_000 });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["GET", `/v1/spaces/${spaceId}/message-broadcasts/${broadcastId}`, null],
     ["POST", `/v1/spaces/${spaceId}/message-broadcasts/${broadcastId}/schedule`, { expected_updated_at: 1, send_at: 1_900_000_000_000 }],
+    ["GET", `/v1/spaces/${spaceId}/message-broadcasts/by-key/spring`, null],
   ]);
 });
 

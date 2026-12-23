@@ -7,13 +7,14 @@ import type {
   CreateIndexParams,
   DeleteIndexParams,
   FindIndexesParams,
+  GetIndexByKeyParams,
   GetIndexParams,
   Index,
 } from "../types/lookup";
 import { requireId } from "../utils/ids";
 import { checkText } from "../utils/indexQuery";
 import { isPlainObject } from "../utils/record";
-import { spacePath, spaceRecordPath } from "./paths";
+import { segment, spacePath, spaceRecordPath } from "./paths";
 
 export const createIndexRegistryApi = (httpClient: HttpClient) => ({
   create(params: CreateIndexParams, options?: RequestOptions): Promise<Index> {
@@ -44,10 +45,14 @@ export const createIndexRegistryApi = (httpClient: HttpClient) => ({
     return httpClient.get<Index>(spaceRecordPath(params.space_id, "indexes", requireId(params.id, "index")), options);
   },
 
+  getByKey(params: GetIndexByKeyParams, options?: RequestOptions): Promise<Index> {
+    return httpClient.get<Index>(spacePath(params.space_id, `indexes/by-key/${segment(params.key)}`), options);
+  },
+
   delete(params: DeleteIndexParams, options?: RequestOptions): Promise<DeletedResponse> {
     return httpClient.delete<DeletedResponse>(
       spaceRecordPath(params.space_id, "indexes", requireId(params.id, "index")),
-      options,
+      { ...options, params: { expected_updated_at: params.expected_updated_at } },
     );
   },
 

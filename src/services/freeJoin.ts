@@ -50,7 +50,7 @@ export interface FreeJoinDeps {
     options?: RequestOptions,
   ): Promise<ClientCreatedCart>;
   addLine(params: Omit<ClientAddCartLineParams, "space_id">, options?: RequestOptions): Promise<ClientCart>;
-  quote(params: { id: string; language?: string }, options?: RequestOptions): Promise<ClientCartQuote>;
+  quote(params: { id: string; language: string }, options?: RequestOptions): Promise<ClientCartQuote>;
   accept(request: CartCheckoutRequest, options?: RequestOptions): Promise<ClientCheckoutAcceptance>;
   getOrder(id: string, orderToken: string, options?: RequestOptions): Promise<Order>;
 }
@@ -61,8 +61,8 @@ interface FreeJoinRequest {
   order_id: string;
   order_token: string;
   market_id: string;
-  offering_id: string;
-  plan_id: string;
+  access_offering_id: string;
+  access_plan_id: string;
   price_id: string;
   access_id: string;
   minimum_amount?: number;
@@ -90,8 +90,8 @@ function savedJoin(request: DurableRequest): FreeJoinRequest {
     !isCanonicalId(fields.order_id) ||
     !isOrderToken(fields.order_token) ||
     !isCanonicalId(fields.market_id) ||
-    !isCanonicalId(fields.offering_id) ||
-    !isCanonicalId(fields.plan_id) ||
+    !isCanonicalId(fields.access_offering_id) ||
+    !isCanonicalId(fields.access_plan_id) ||
     !isCanonicalId(fields.price_id) ||
     !isCanonicalId(fields.access_id)
   ) {
@@ -103,8 +103,8 @@ function savedJoin(request: DurableRequest): FreeJoinRequest {
     order_id: fields.order_id,
     order_token: fields.order_token,
     market_id: fields.market_id,
-    offering_id: fields.offering_id,
-    plan_id: fields.plan_id,
+    access_offering_id: fields.access_offering_id,
+    access_plan_id: fields.access_plan_id,
     price_id: fields.price_id,
     access_id: fields.access_id,
     ...(fields.minimum_amount !== undefined ? { minimum_amount: fields.minimum_amount } : {}),
@@ -117,9 +117,9 @@ function freeChoice(
   planId: string | undefined,
   marketId: string,
   tier: string | undefined,
-): Pick<FreeJoinRequest, "plan_id" | "price_id"> {
+): Pick<FreeJoinRequest, "access_plan_id" | "price_id"> {
   const choices = group.plans
-    .filter((candidate) => candidate.id === accessId && (planId === undefined || candidate.plan_id === planId))
+    .filter((candidate) => candidate.id === accessId && (planId === undefined || candidate.access_plan_id === planId))
     .flatMap((candidate) => candidate.prices
       .filter((price) =>
         price.level.type === "buy" &&
@@ -128,13 +128,13 @@ function freeChoice(
         price.market_id === marketId &&
         (tier === undefined || price.tier === tier),
       )
-      .map((price) => ({ plan_id: candidate.plan_id, price_id: price.id })),
+      .map((price) => ({ access_plan_id: candidate.access_plan_id, price_id: price.id })),
     );
   if (choices.length !== 1) {
     throw new SubscriptionJoinError("not_free", "Choose one available free one-time plan and price tier");
   }
   return {
-    plan_id: requireId(choices[0].plan_id, "access plan"),
+    access_plan_id: requireId(choices[0].access_plan_id, "access plan"),
     price_id: requireId(choices[0].price_id, "price"),
   };
 }
@@ -175,9 +175,7 @@ async function place(
           price_id: request.price_id,
           type: {
             type: "subscription",
-            offering_id: request.offering_id,
-            plan_id: request.plan_id,
-            access_id: request.access_id,
+            access_plan_id: request.access_plan_id,
             target: { type: "self_subject" },
             quantity: 1,
             minimum: chosenMinimum(request.minimum_amount),
@@ -193,8 +191,8 @@ async function place(
   if (
     cart.id !== request.cart_id || cart.lines.length !== 1 ||
     line?.id !== request.line_id || line.price_id !== request.price_id || line.type.type !== "subscription" ||
-    line.type.offering_id !== request.offering_id || line.type.access_id !== request.access_id ||
-    line.type.plan_id !== request.plan_id ||
+    line.type.access_offering_id !== request.access_offering_id || line.type.access_id !== request.access_id ||
+    line.type.access_plan_id !== request.access_plan_id ||
     !sameMinimum(line.type.minimum, chosenMinimum(request.minimum_amount)) ||
     line.type.target.type !== "self_subject" || line.type.start.type !== "on_acceptance" || line.type.quantity !== 1
   ) {
@@ -205,8 +203,8 @@ async function place(
   if (
     quote.cart_id !== cart.id || !quote.ready || quote.totals.total !== 0 || quote.lines.length !== 1 ||
     quoted?.type !== "subscription" || quoted.line_id !== request.line_id ||
-    quoted.subscription.plan_id !== request.plan_id || quoted.subscription.access_id !== request.access_id ||
-    quoted.subscription.offering_id !== request.offering_id || quoted.subscription.billing.type !== "never"
+    quoted.subscription.access_plan_id !== request.access_plan_id || quoted.subscription.access_id !== request.access_id ||
+    quoted.subscription.access_offering_id !== request.access_offering_id || quoted.subscription.type !== "one_time"
   ) {
     throw new SubscriptionJoinError("not_free", "The sign-up isn't free right now; nothing was ordered");
   }
@@ -217,6 +215,7 @@ async function place(
       cart_id: cart.id,
       expected_updated_at: cart.updated_at,
       presentation_digest: quote.presentation_digest,
+      language: contact.language,
       contact_email: { email: contact.email, language: contact.language },
       payment: { type: "free" },
     },
@@ -244,10 +243,10 @@ export async function joinFreeSubscription(
     );
   }
   const contact: EmailContact = { email: verified.email, language: params.language };
-  const offeringId = requireId(params.offering_id, "access offering");
+  const offeringId = requireId(params.access_offering_id, "access offering");
   const accessId = requireId(params.access_id, "access");
   const marketId = await deps.marketId();
-  const planId = params.plan_id === undefined ? undefined : requireId(params.plan_id, "access plan");
+  const planId = params.access_plan_id === undefined ? undefined : requireId(params.access_plan_id, "access plan");
   async function selectPlan(wanted: string | undefined) {
     const group = await deps.getAccessOffering({ id: offeringId }, options);
     if (group.id !== offeringId || group.status.type !== "active") {
@@ -255,7 +254,7 @@ export async function joinFreeSubscription(
     }
     const choice = freeChoice(group, accessId, wanted, marketId, params.tier);
     const range = group.plans
-      .find((plan) => plan.plan_id === choice.plan_id)
+      .find((plan) => plan.access_plan_id === choice.access_plan_id)
       ?.rules.flatMap(({ type }) =>
         type.type === "purchase_minimum" && type.amount.type === "negotiated" ? [type.amount] : [],
       )[0];
@@ -268,7 +267,7 @@ export async function joinFreeSubscription(
     }
     return choice;
   }
-  const key = deps.pendingKey("free-join", JSON.stringify([offeringId, accessId, marketId, planId, params.tier, params.minimum_amount]));
+  const key = deps.pendingKey("free-subscription", JSON.stringify([offeringId, accessId, marketId, planId, params.tier, params.minimum_amount]));
   return withDurableRequestLock(key, label, async () => {
     const saved = readDurableRequest(key, label);
     const savedRequest = saved ? savedJoin(saved) : null;
@@ -276,9 +275,9 @@ export async function joinFreeSubscription(
     if (
       saved &&
       savedRequest &&
-      savedRequest.offering_id === offeringId &&
+      savedRequest.access_offering_id === offeringId &&
       savedRequest.access_id === accessId &&
-      (planId === undefined || savedRequest.plan_id === planId) &&
+      (planId === undefined || savedRequest.access_plan_id === planId) &&
       savedRequest.minimum_amount === params.minimum_amount &&
       savedRequest.market_id === marketId
     ) {
@@ -292,7 +291,7 @@ export async function joinFreeSubscription(
         order_id: deps.appId("order"),
         order_token: deps.appOrderToken(),
         market_id: marketId,
-        offering_id: offeringId,
+        access_offering_id: offeringId,
         access_id: accessId,
         ...(params.minimum_amount !== undefined ? { minimum_amount: params.minimum_amount } : {}),
       };
@@ -303,7 +302,7 @@ export async function joinFreeSubscription(
     let result: JoinFreeSubscriptionResult;
     try {
       const recheck = saved && durable === saved ? async () => {
-        const available = await selectPlan(request.plan_id);
+        const available = await selectPlan(request.access_plan_id);
         if (available.price_id !== request.price_id) {
           throw new SubscriptionJoinError("not_free", "The price of the saved sign-up is no longer offered");
         }

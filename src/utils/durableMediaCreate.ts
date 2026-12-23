@@ -1,4 +1,4 @@
-import type { LocalizedText } from "../types/common";
+import type { OptionalLocalizedText } from "../types/common";
 import type { CreateMediaParams, MediaVisibility } from "../types/content";
 import { DurableRequestError, withDurableRequestLock } from "./durableRequest";
 import { isCanonicalId } from "./ids";
@@ -18,7 +18,7 @@ interface DurableMediaCreate {
 interface FileMediaCreatePayload {
   space_id: string;
   media_id: string;
-  alt: LocalizedText | null;
+  alt: OptionalLocalizedText | null;
   media_type: MediaVisibility;
   type: "file";
   file_name: string;
@@ -31,7 +31,7 @@ interface FileMediaCreatePayload {
 interface UrlMediaCreatePayload {
   space_id: string;
   media_id: string;
-  alt: LocalizedText | null;
+  alt: OptionalLocalizedText | null;
   media_type: MediaVisibility;
   type: "source_url";
   source_url: string;
@@ -200,11 +200,11 @@ function exactKeys(value: Record<string, unknown>, expected: string[]): boolean 
   );
 }
 
-function validAlt(value: unknown): value is LocalizedText | null {
-  return (
-    value === null ||
-    (isRecord(value) && Object.values(value).every((text) => typeof text === "string"))
-  );
+function validAlt(value: unknown): value is OptionalLocalizedText | null {
+  if (value === null) return true;
+  if (!isRecord(value)) return false;
+  if (value.type === "none") return true;
+  return value.type === "text" && isRecord(value.text) && Object.values(value.text).every((text) => typeof text === "string");
 }
 
 function parsePayload(requestJson: string): MediaCreatePayload {
@@ -382,7 +382,7 @@ function paramsFrom(
 }
 
 export function mediaCreateStoragePrefix(spaceId: string): string {
-  return `arky:media-create:v4:${encodeURIComponent(spaceId)}:`;
+  return `arky:media-create:v5:${encodeURIComponent(spaceId)}:`;
 }
 
 export function mediaCreateStorageKey(spaceId: string, mediaId: string): string {

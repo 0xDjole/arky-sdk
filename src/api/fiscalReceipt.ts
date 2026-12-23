@@ -5,6 +5,7 @@ import type {
   CopyFiscalReceiptParams,
   CorrectFiscalReceiptParams,
   DeliverFiscalReceiptParams,
+  FindFiscalReceiptsByOrderParams,
   FiscalReceiptDetail,
   FiscalReceiptFindParams,
   GetFiscalReceiptParams,
@@ -30,6 +31,17 @@ export const createFiscalReceiptApi = (apiConfig: ApiConfig) => {
         body,
         options,
       );
+    },
+
+    findByOrder(
+      params: FindFiscalReceiptsByOrderParams,
+      options?: RequestOptions,
+    ): Promise<PaginatedResponse<FiscalReceiptDetail>> {
+      const { space_id, ...query } = params;
+      return apiConfig.httpClient.get<PaginatedResponse<FiscalReceiptDetail>>(spacePath(space_id, collection), {
+        ...options,
+        params: query,
+      });
     },
 
     get(params: GetFiscalReceiptParams, options?: RequestOptions): Promise<FiscalReceiptDetail> {
@@ -63,7 +75,7 @@ export const createFiscalReceiptApi = (apiConfig: ApiConfig) => {
     settle(params: SettleFiscalReceiptParams, options?: RequestOptions): Promise<FiscalReceiptDetail> {
       return apiConfig.httpClient.post<FiscalReceiptDetail>(
         `${receiptPath(params.space_id, params.fiscal_receipt_id)}/settle`,
-        { outcome: params.outcome },
+        { expected_updated_at: params.expected_updated_at, outcome: params.outcome },
         options,
       );
     },
@@ -71,7 +83,7 @@ export const createFiscalReceiptApi = (apiConfig: ApiConfig) => {
     deliver(params: DeliverFiscalReceiptParams, options?: RequestOptions): Promise<FiscalReceiptDetail> {
       return apiConfig.httpClient.post<FiscalReceiptDetail>(
         `${receiptPath(params.space_id, params.fiscal_receipt_id)}/deliver`,
-        {},
+        { expected_updated_at: params.expected_updated_at },
         options,
       );
     },

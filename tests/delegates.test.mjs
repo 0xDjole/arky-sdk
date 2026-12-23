@@ -41,7 +41,7 @@ function delegateRow(overrides = {}) {
     id: delegateId,
     identity_id: childId,
     access_ids: [accessId],
-    status: { type: "active", identity_id: ids.user },
+    status: { type: "active", delegate_identity_id: ids.user },
     created_at: 1_700_000_000_000,
     updated_at: 1_700_000_000_001,
     ...overrides,
@@ -84,7 +84,6 @@ test("a parent signed in at the Network space makes a child, invites a caregiver
   await client.space.delegates.resendInvite({ space_id: ids.network, id: delegateId, expected_updated_at: 1 });
   await client.space.delegates.findInvites({ space_id: ids.network });
   await client.space.delegates.acceptInvite({ space_id: ids.network, id: delegateId, expected_updated_at: 1 });
-  await client.space.delegates.setStatus({ space_id: ids.network, id: delegateId, expected_updated_at: 2, status: { type: "disabled" } });
   assert.deepEqual(await client.space.delegates.delete({ space_id: ids.network, id: delegateId, expected_updated_at: 3 }), { deleted: true });
   assert.deepEqual(
     calls.slice(before).map(({ method, path, query, body }) => [method, path, query, body]),
@@ -96,10 +95,10 @@ test("a parent signed in at the Network space makes a child, invites a caregiver
       ["POST", `${networkBase}/${delegateId}/invitation`, {}, { expected_updated_at: 1 }],
       ["GET", `${networkBase}/invites`, {}, null],
       ["POST", `${networkBase}/invites/${delegateId}/accept`, {}, { expected_updated_at: 1 }],
-      ["PUT", `${networkBase}/${delegateId}/status`, {}, { expected_updated_at: 2, status: { type: "disabled" } }],
       ["DELETE", `${networkBase}/${delegateId}`, { expected_updated_at: "3" }, null],
     ],
   );
+  assert.equal("setStatus" in client.space.delegates, false, "a delegate is taken away, never switched off");
   await assert.rejects(async () => client.space.delegates.createIdentity({ space_id: ids.network, id: "child", records }), {
     name: "TypeError",
     message: "The identity id must be a canonical UUID v4 picked by the app",

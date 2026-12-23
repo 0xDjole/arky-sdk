@@ -5,7 +5,10 @@ import type { OrderCredit } from "../types/orderCredit";
 import type {
   ActOnReturnParams,
   CancelReturnParams,
+  ClientReturn,
   CreateReturnParams,
+  FindReturnsByOrderParams,
+  FindReturnsByRentalParams,
   GetOrderReturnOptionsParams,
   GetReturnInspectionUnitParams,
   GetReturnParams,
@@ -40,6 +43,22 @@ export const createReturnApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.post<PaginatedResponse<ReturnListItem>>(spacePath(space_id, "returns/query"), body, options);
     },
 
+    findByOrder(params: FindReturnsByOrderParams, options?: RequestOptions): Promise<PaginatedResponse<ReturnListItem>> {
+      const { space_id, ...query } = params;
+      return apiConfig.httpClient.get<PaginatedResponse<ReturnListItem>>(spacePath(space_id, "returns"), {
+        ...options,
+        params: query,
+      });
+    },
+
+    findByRental(params: FindReturnsByRentalParams, options?: RequestOptions): Promise<PaginatedResponse<ReturnListItem>> {
+      const { space_id, ...query } = params;
+      return apiConfig.httpClient.get<PaginatedResponse<ReturnListItem>>(spacePath(space_id, "returns"), {
+        ...options,
+        params: query,
+      });
+    },
+
     get(params: GetReturnParams, options?: RequestOptions): Promise<ReturnDetail> {
       return apiConfig.httpClient.get<ReturnDetail>(returnPath(params.space_id, params.return_id), options);
     },
@@ -50,16 +69,16 @@ export const createReturnApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.post<Return>(spacePath(space_id, "returns"), body, options);
     },
 
-    cancel(params: CancelReturnParams, options?: RequestOptions): Promise<Return> {
-      return apiConfig.httpClient.post<Return>(
+    cancel(params: CancelReturnParams, options?: RequestOptions): Promise<ClientReturn> {
+      return apiConfig.httpClient.post<ClientReturn>(
         `${returnPath(params.space_id, params.id)}/cancel`,
         { expected_updated_at: params.expected_updated_at },
         options,
       );
     },
 
-    updateTrackings(params: UpdateReturnTrackingsParams, options?: RequestOptions): Promise<Return> {
-      return apiConfig.httpClient.post<Return>(
+    updateTrackings(params: UpdateReturnTrackingsParams, options?: RequestOptions): Promise<ClientReturn> {
+      return apiConfig.httpClient.post<ClientReturn>(
         `${returnPath(params.space_id, params.id)}/trackings`,
         { expected_updated_at: params.expected_updated_at, trackings: params.trackings },
         options,

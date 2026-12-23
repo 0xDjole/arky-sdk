@@ -27,7 +27,7 @@ function userFulfillment(overrides = {}) {
 }
 
 test("a buyer reads their order's fulfillments from one exact route, page by page", async (context) => {
-  const waiting = userFulfillment({ id: ids.picked, status: { type: "preparing" }, lines: [{ order_line_id: ids.line, unit_spans: [{ first_unit: 2, quantity: 1 }] }], trackings: [] });
+  const waiting = userFulfillment({ id: ids.picked, status: { type: "packed" }, lines: [{ order_line_id: ids.line, unit_spans: [{ first_unit: 2, quantity: 1 }] }], trackings: [] });
   const calls = recordFetch(context, (_call, count) => (count === 1 ? { items: [userFulfillment()], cursor: "next:1" } : { items: [waiting], cursor: null }));
   const client = createArky({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
   assert.deepEqual(await client.commerce.order.findFulfillments({ space_id: storefrontIdentity.spaceId, order_id: "order/one" }), { items: [userFulfillment()], cursor: "next:1" });
@@ -43,7 +43,7 @@ test("each buyer fulfillment names its own status, units and trackings", async (
   const statuses = [
     { type: "scheduled" },
     { type: "pending" },
-    { type: "preparing" },
+    { type: "packed" },
     { type: "ready_for_pickup", ready_at: 3 },
     { type: "dispatched", dispatched_at: 5 },
     { type: "delivered", dispatched_at: 5, delivered_at: 8 },

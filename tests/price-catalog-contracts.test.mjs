@@ -34,7 +34,7 @@ test("admin commerce price CRUD, batch, and copy hit exact routes", async (conte
   };
   const calls = recordFetch(context, (call) => {
     if (call.method === "DELETE") return { deleted: true, id: priceId };
-    if (call.path.endsWith("/prices/batch")) return [{ id: priceId, status: "ok", price }];
+    if (call.path.endsWith("/prices/batch")) return [{ type: "deleted", id: priceId, deleted: true }];
     if (call.path.endsWith("/prices/copy")) return { copied: 1, skipped: 0, cursor: null };
     if (call.path.endsWith("/prices") && call.method === "GET") return { items: [price], cursor: null };
     return price;
@@ -73,10 +73,10 @@ test("admin commerce price CRUD, batch, and copy hit exact routes", async (conte
     status: { type: "active" },
     position: 0,
   });
-  await admin.commerce.price.batch({
+  assert.deepEqual(await admin.commerce.price.batch({
     space_id: spaceId,
-    operations: [{ type: "delete", id: priceId }],
-  });
+    operations: [{ type: "delete", id: priceId, expected_updated_at: 2 }],
+  }), [{ type: "deleted", id: priceId, deleted: true }]);
   await admin.commerce.price.copy({
     space_id: spaceId,
     source_market_id: marketId,
@@ -84,7 +84,7 @@ test("admin commerce price CRUD, batch, and copy hit exact routes", async (conte
     target_market_id: targetMarketId,
     target_tier: "wholesale",
   });
-  await admin.commerce.price.delete({ space_id: spaceId, id: priceId });
+  await admin.commerce.price.delete({ space_id: spaceId, id: priceId, expected_updated_at: 3 });
 
   assert.equal(calls[0].url.pathname, `/v1/spaces/${spaceId}/prices`);
   assert.deepEqual(Object.fromEntries(calls[0].url.searchParams), {
@@ -102,11 +102,13 @@ test("admin commerce price CRUD, batch, and copy hit exact routes", async (conte
   assert.equal("target" in calls[3].body, false);
   assert.deepEqual(calls[3].body.changes, []);
   assert.equal(calls[4].url.pathname, `/v1/spaces/${spaceId}/prices/batch`);
+  assert.deepEqual(calls[4].body, { operations: [{ type: "delete", id: priceId, expected_updated_at: 2 }] });
   assert.equal(calls[5].url.pathname, `/v1/spaces/${spaceId}/prices/copy`);
   assert.equal(calls[5].body.source_tier, "retail");
   assert.equal(calls[5].body.target_tier, "wholesale");
   assert.equal(calls[6].method, "DELETE");
-  assert.equal(calls[6].url.search, "");
+  assert.equal(calls[6].url.pathname, `/v1/spaces/${spaceId}/prices/${priceId}`);
+  assert.deepEqual(Object.fromEntries(calls[6].url.searchParams), { expected_updated_at: "3" });
 });
 
 test("client commerce catalog endpoints forward query scope cleanly without headers", async (context) => {

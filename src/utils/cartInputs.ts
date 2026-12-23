@@ -89,12 +89,10 @@ function clientCartLineType(type: CartLineTypeInput): CartLineTypeInput {
     case "subscription":
       return {
         type: "subscription",
-        offering_id: type.offering_id,
-        plan_id: requireId(type.plan_id, "access plan"),
-        access_id: type.access_id,
+        access_plan_id: requireId(type.access_plan_id, "access plan"),
         target:
           type.target.type === "space"
-            ? { type: "space", target_space_id: requireId(type.target.target_space_id, "target space") }
+            ? { type: "space", space_id: requireId(type.target.space_id, "target space") }
             : { type: "self_subject" },
         quantity: type.quantity,
         ...(type.minimum !== undefined ? { minimum: type.minimum } : {}),

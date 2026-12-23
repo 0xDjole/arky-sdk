@@ -64,7 +64,7 @@ test("Admin digital variants carry their private media ids, and a digital file i
   const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const { space_id: _space, status: _status, created_at: _created, updated_at: _updated, ...create } = variant;
   assert.deepEqual(await admin.commerce.productVariant.create({ space_id: spaceId, ...create }), variant);
-  const uploaded = await admin.media.create({ space_id: spaceId, id: mediaId, type: "private", file: new File(["protected"], "guide.pdf", { type: "application/pdf" }), alt: { en: "Guide" } });
+  const uploaded = await admin.media.create({ space_id: spaceId, id: mediaId, type: "private", file: new File(["protected"], "guide.pdf", { type: "application/pdf" }), alt: { type: "text", text: { en: "Guide" } } });
   assert.deepEqual(uploaded, media);
   assert.deepEqual(calls.map((call) => [call.path, call.method]), [
     [`/v1/spaces/${spaceId}/product-variants`, "POST"],

@@ -1,4 +1,4 @@
-import type { CollectionRecordFieldInput } from "../types/field";
+import type { CollectionField, CollectionFieldInput, CollectionFieldParent, CollectionRecordFieldInput } from "../types/field";
 import type { LocalizedMarkdown, LocalizedText } from "../types/common";
 import { collectRecordLinks, isRecordLink, recordLinkTarget } from "./links";
 
@@ -11,6 +11,19 @@ export function findField<F extends CollectionRecordFieldInput>(
   key: string,
 ): F | undefined {
   return container?.fields?.find((field) => field.key === key);
+}
+
+export function topLevelFields<F extends { parent: CollectionFieldParent }>(fields: readonly F[]): F[] {
+  return fields.filter((field) => field.parent.type === "top_level");
+}
+
+export function childFields<F extends { parent: CollectionFieldParent }>(fields: readonly F[], parentFieldId: string): F[] {
+  return fields.filter((field) => field.parent.type === "field" && field.parent.parent_field_id === parentFieldId);
+}
+
+export function collectionFieldInput(field: CollectionField): CollectionFieldInput {
+  const { id, parent, key, label, type } = field;
+  return { id, parent, key, label, type };
 }
 
 export function selectLocalizedText(

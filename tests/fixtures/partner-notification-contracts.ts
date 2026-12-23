@@ -52,18 +52,18 @@ export type PartnerNotificationContracts = [
   Assert<Equal<MessageTypeName,
     | "identity_code_email" | "identity_code_phone" | "identity_pin_locked_email" | "identity_pin_locked_phone"
     | "space_identity_access_invite_email" | "space_identity_access_invite_phone" | "company_identity_access_invite_phone" | "event_email" | "event_phone"
-    | "order_booking_item_reminder_email" | "order_booking_item_reminder_phone" | "order_booking_item_reminder_push"
-    | "order_booking_item_recall_email" | "order_booking_item_recall_phone"
-    | "order_booking_item_after_visit_email" | "order_booking_item_after_visit_phone"
-    | "order_created_resend_email" | "conversation_message_email" | "conversation_message_phone" | "conversation_message_instagram"
+    | "order_booking_line_reminder_email" | "order_booking_line_reminder_phone" | "order_booking_line_reminder_push"
+    | "order_booking_line_recall_email" | "order_booking_line_recall_phone"
+    | "order_booking_line_after_visit_email" | "order_booking_line_after_visit_phone"
+    | "order_created_copy_email" | "order_payment_link_phone" | "conversation_message_email" | "conversation_message_phone" | "conversation_message_instagram"
     | "broadcast_email" | "broadcast_phone" | "broadcast_test_email" | "message_rule_test_email" | "webhook" | "push">>,
   Assert<Equal<Extract<MessageTypeName, `network_${string}`>, never>>,
   Assert<Equal<Extract<MessageType, { type: "space_identity_access_invite_email" }>["sender_provider_id"], string>>,
   Assert<Equal<Extract<MessageType, { type: "conversation_message_email" }>["sender_provider_id"], string>>,
   Assert<Equal<Extract<MessageType, { type: "broadcast_test_email" }>, { type: "broadcast_test_email"; broadcast_id: string; sender_provider_id: string }>>,
-  Assert<Missing<Extract<MessageType, { type: "order_created_resend_email" }>, "sender_id">>,
+  Assert<Missing<Extract<MessageType, { type: "order_created_copy_email" }>, "sender_id">>,
   Assert<Equal<NonNullable<FindMessagesParams["type"]>, MessageTypeName>>,
-  Assert<Equal<MessageStatus["type"], "waiting" | "sending" | "retrying" | "sent" | "not_sent" | "maybe_sent" | "phone_waiting" | "phone_sending" | "phone_accepted" | "phone_not_sent" | "phone_unknown" | "webhook_waiting" | "webhook_sending" | "webhook_retrying" | "webhook_acknowledged" | "webhook_unacknowledged" | "push_waiting" | "push_sending" | "push_sent" | "push_not_sent" | "instagram_waiting" | "instagram_sending" | "instagram_sent" | "instagram_not_sent" | "instagram_unknown">>,
+  Assert<Equal<MessageStatus["type"], "waiting" | "sending" | "retrying" | "sent" | "not_sent" | "unknown" | "phone_waiting" | "phone_sending" | "phone_accepted" | "phone_not_sent" | "phone_unknown" | "webhook_waiting" | "webhook_sending" | "webhook_retrying" | "webhook_acknowledged" | "webhook_unacknowledged" | "push_waiting" | "push_sending" | "push_sent" | "push_not_sent" | "push_unknown" | "instagram_waiting" | "instagram_sending" | "instagram_sent" | "instagram_not_sent" | "instagram_unknown">>,
   Assert<Equal<Message["delivery_report"], EmailDeliveryReport | null>>,
   Assert<Equal<MessageSummary["delivery_report"], EmailDeliveryReport | null>>,
   Assert<Equal<EmailDeliveryReport["type"], "delivered" | "delayed" | "bounced" | "failed" | "suppressed">>,

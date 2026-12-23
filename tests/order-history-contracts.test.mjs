@@ -13,6 +13,7 @@ import { accessToken, apiUrl as storefrontApiUrl, errorResponse, factoryOrderTok
 
 const baseUrl = "https://api.example.test";
 const spaceId = retained.space_id;
+const money_left = { type: "shown", credit_left: [], refund_allocation_maximums: [] };
 const otherSpaceId = "7d3b9f15-c2a6-4e80-9b4d-1a6e8c2f5d73";
 
 function client() {
@@ -20,9 +21,10 @@ function client() {
 }
 
 test("an order read keeps its client source, every line family and what was sold as sent", async (context) => {
-  const calls = recordFetch(context, () => retained);
+  const read = { ...retained, money_left };
+  const calls = recordFetch(context, () => read);
   const order = await client().commerce.order.get({ space_id: spaceId, id: retained.id });
-  assert.deepEqual(order, retained);
+  assert.deepEqual(order, read);
   assert.deepEqual(order.source, {
     type: "client",
     cart_id: retained.source.cart_id,
@@ -45,7 +47,9 @@ test("an order read keeps its client source, every line family and what was sold
   assert.equal(booking.type.timezone, "America/New_York");
   assert.deepEqual(orderBookingSupplementLines(order), []);
   assert.equal(subscriptionLine.type.grant_id, ids.accessGrant);
-  assert.equal(subscriptionLine.type.version.origin.type, "priced");
+  assert.equal(subscriptionLine.type.grant_version_id, "1c3e5a7b-9d2f-4b4c-8e6a-0f1b3d5c7e92");
+  assert.equal(subscriptionLine.type.access_plan_id, "90069008-1be0-42f5-9950-706606040321");
+  assert.equal("version" in subscriptionLine.type, false, "a line names its agreement and doesn't hold it");
   assert.deepEqual(orderRentalLines(order), []);
   assert.deepEqual(orderProductLines(null), []);
   assert.equal(order.totals.total, 2900);
@@ -57,16 +61,17 @@ test("an order read keeps its client source, every line family and what was sold
 });
 
 test("a company location order keeps its buyer, purchase order number, tax, account placement and on-account approval", async (context) => {
-  const calls = recordFetch(context, () => companyLocationOrder);
+  const read = { ...companyLocationOrder, money_left };
+  const calls = recordFetch(context, () => read);
   const order = await client().commerce.order.get({ space_id: spaceId, id: companyLocationOrder.id });
-  assert.deepEqual(order, companyLocationOrder);
+  assert.deepEqual(order, read);
   assert.deepEqual(order.buyer, {
     type: "company_location",
     company_location_id: ids.companyLocation,
     company_name: "Retained Buyer Ltd",
     location_name: "Sarajevo branch",
     purchase_order: { type: "number", number: "PO-2026-7" },
-    tax: { type: "standard", registrations: [{ country: "BA", region: null, identifier: "4200000000000" }] },
+    tax: { type: "standard", registrations: [{ country: "BA", region: { type: "none" }, identifier: "4200000000000" }] },
   });
   assert.deepEqual(order.source, {
     type: "space",
@@ -146,8 +151,8 @@ test("contact, delivery address and sold booking changes carry the exact current
   ]);
 });
 
-test("order history retains the actual newly shipped rental quantity", async (context) => {
-  const rental = { rental_id: "73d24da5-90db-4139-938a-186a868bbbf0", newly_shipped_quantity: 3 };
+test("a delivery names the rentals that travel in it", async (context) => {
+  const rentalIds = ["73d24da5-90db-4139-938a-186a868bbbf0", "2f5b8c1e-473d-4a6f-9c15-7e0d2f4a8b31"];
   const response = { ...retained, deliveries: [{
     id: "28bdfd05-6695-4a15-a6df-0d34147d48ce",
     space_id: spaceId,
@@ -161,7 +166,7 @@ test("order history retains the actual newly shipped rental quantity", async (co
     pricing: { type: "rate", shipping_rate_id: "aa785c79-bd77-423a-b405-03c98a81d379" },
     timing: { type: "asap" },
     delivery_estimate: { type: "none" },
-    rentals: [rental],
+    rental_ids: rentalIds,
     money: { price: 500, discounts: [], tax: retained.lines[0].type.allocations[0].money.tax },
     document_item: { type: "none" },
     created_at: retained.created_at,
@@ -169,8 +174,8 @@ test("order history retains the actual newly shipped rental quantity", async (co
   }] };
   recordFetch(context, () => response);
   const order = await client().commerce.order.get({ space_id: spaceId, id: retained.id });
-  assert.deepEqual(order.deliveries[0].rentals, [rental]);
-  assert.equal("rental_ids" in order.deliveries[0], false);
+  assert.deepEqual(order.deliveries[0].rental_ids, rentalIds);
+  assert.equal("rentals" in order.deliveries[0], false);
 });
 
 test("a booking is answered by staff with the Order version, by the buyer with the visit's start, and by a reminder link with its token alone", async (context) => {
@@ -256,9 +261,9 @@ test("an order read keeps each booking line's branch, its extras as lines of the
   const change = { type: { type: "supplement_added", order_line_id: supplement.id }, at: 1_800_000_050_000 };
   const attendance = {
     type: "attended",
-    arrived: { type: "marked", at: 1_800_000_100_000 },
-    started: { type: "none" },
-    finished: { at: 1_800_000_200_000 },
+    arrived: { type: "at", at: 1_800_000_100_000 },
+    started: { type: "never" },
+    finished: 1_800_000_200_000,
   };
   const visit = { ...booked, type: { ...booked.type, changes: [change], status: { type: "confirmed", attendance } } };
   const response = { ...retained, lines: [...retained.lines.filter((line) => line.type.type !== "booking"), visit, supplement] };

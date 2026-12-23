@@ -11,7 +11,6 @@ import type {
   DeleteIndexParams,
   FindIndexesParams,
   GetIndexParams,
-  IdentityDirectoryShare,
   IdentityRecordQueryParams,
   IndexEmbedding,
   IndexLanguage,
@@ -80,7 +79,7 @@ export type StaffLookups = [
   Assert<Equal<Parameters<Arky["commerce"]["catalog"]["find"]>[0], CatalogFindParams>>,
   Assert<Equal<Parameters<Arky["content"]["collection"]["find"]>[0], CollectionFindParams>>,
   Assert<Equal<Parameters<Arky["me"]["findSpaces"]>[0], MeFindSpacesParams>>,
-  Assert<Equal<keyof IndexApi, "create" | "find" | "get" | "delete" | "available">>,
+  Assert<Equal<keyof IndexApi, "create" | "find" | "get" | "getByKey" | "delete" | "available">>,
   Assert<Equal<Parameters<IndexApi["create"]>[0], CreateIndexParams>>,
   Assert<Equal<Parameters<IndexApi["find"]>[0], FindIndexesParams>>,
   Assert<Equal<Parameters<IndexApi["get"]>[0], GetIndexParams>>,
@@ -110,10 +109,9 @@ export type StaffLookups = [
   Assert<Equal<IdentityRecordSearch, {
     type: "identity_record_search";
     identity_scope: { type: "network" } | { type: "space" };
-    identity_index_key: string;
-    record_lookup_key: string;
+    identity_index_id: string;
+    record_lookup_id: string;
   }>>,
-  Assert<Equal<IdentityDirectoryShare, { space_id: string; allow_identity_records?: boolean }>>,
   Assert<Equal<BookingResourceSearch, { type: "booking_resource_search"; links: IndexLink[]; required: IndexRequiredRecords[]; embedding: IndexEmbedding }>>,
   Assert<Equal<NetworkBookingResourceSearch, { type: "network_booking_resource_search"; spaces: IndexSpaces; links: IndexLink[]; required: IndexRequiredRecords[]; embedding: IndexEmbedding }>>,
   Assert<Equal<IndexStatus["type"], "queued" | "building" | "ready" | "failed" | "removing">>,

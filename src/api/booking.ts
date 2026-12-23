@@ -16,6 +16,7 @@ import type {
   DeleteBookingOfferingParams,
   DeleteBookingResourceParams,
   DeleteBookingServiceParams,
+  FindBookingResourcesByIdentityParams,
   FindParentBookingResourcesParams,
   FindResourceBookingOfferingsParams,
   FindServiceBookingOfferingsParams,
@@ -134,6 +135,13 @@ export const createBookingResourceApi = (apiConfig: ApiConfig) => ({
     return apiConfig.httpClient.get<PaginatedResponse<BookingResource>>(spacePath(params.space_id, "booking-resources/parent"), {
       ...options,
       params: { limit: params.limit, cursor: params.cursor },
+    });
+  },
+
+  findByIdentity(params: FindBookingResourcesByIdentityParams, options?: RequestOptions): Promise<PaginatedResponse<BookingResource>> {
+    return apiConfig.httpClient.get<PaginatedResponse<BookingResource>>(spacePath(params.space_id, "booking-resources"), {
+      ...options,
+      params: { identity_id: requireId(params.identity_id, "person"), limit: params.limit, cursor: params.cursor },
     });
   },
 

@@ -24,7 +24,9 @@ export type LayoutType =
 
 export type LayoutBackground =
   | { type: "image"; media_id: string; center: LayoutPoint; width_cm: number; rotation_deg: number }
-  | { type: "map"; origin: Coordinates; rotation_deg: number };
+  | { type: "map"; origin: Coordinates; bearing_deg: number };
+
+export type LayoutStatus = { type: "active" } | { type: "deleting" };
 
 export interface Layout {
   id: string;
@@ -32,6 +34,7 @@ export interface Layout {
   key: string;
   type: LayoutType;
   backgrounds: LayoutBackground[];
+  status: LayoutStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -58,7 +61,7 @@ export const LAYOUT_FLOORS = [
   "water",
 ] as const;
 
-export type LayoutFloor = (typeof LAYOUT_FLOORS)[number];
+export type LayoutFloor = { type: (typeof LAYOUT_FLOORS)[number] } | { type: "custom"; key: string };
 
 export const LAYOUT_ROOM_STYLES = [
   "plain",
@@ -114,7 +117,7 @@ export const LAYOUT_ROOM_STYLES = [
   "lobby",
 ] as const;
 
-export type LayoutRoomStyle = (typeof LAYOUT_ROOM_STYLES)[number];
+export type LayoutRoomStyle = { type: (typeof LAYOUT_ROOM_STYLES)[number] } | { type: "custom"; key: string };
 
 export const LAYOUT_WALL_FINISHES = [
   "white",
@@ -128,7 +131,7 @@ export const LAYOUT_WALL_FINISHES = [
   "glass",
 ] as const;
 
-export type LayoutWallFinish = (typeof LAYOUT_WALL_FINISHES)[number];
+export type LayoutWallFinish = { type: (typeof LAYOUT_WALL_FINISHES)[number] } | { type: "custom"; key: string };
 
 export const LAYOUT_MODELS = [
   "box",
@@ -313,10 +316,10 @@ export type LayoutElementType =
   | {
       type: "room";
       corners: LayoutPoint[];
+      z_cm: number;
       height_cm: number;
       floor: LayoutFloor;
       style: LayoutRoomStyle;
-      raised_cm: number;
     }
   | {
       type: "wall";
@@ -336,15 +339,13 @@ export type LayoutElementType =
       model: LayoutModel;
     };
 
-export type LayoutElementLink = { type: "booking_resource"; booking_resource_id: string };
-
 export interface LayoutElement {
   id: string;
   space_id: string;
   layout_id: string;
   key: string;
   type: LayoutElementType;
-  links: LayoutElementLink[];
+  booking_resource_ids: string[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -402,13 +403,19 @@ export interface FindLayoutElementsParams {
   cursor?: string | null;
 }
 
+export interface GetLayoutElementByKeyParams {
+  space_id: string;
+  layout_id: string;
+  key: string;
+}
+
 export type LayoutElementChange =
   | {
       action: "create";
       id: string;
       key: string;
       type: LayoutElementType;
-      links: LayoutElementLink[];
+      booking_resource_ids: string[];
     }
   | {
       action: "update";
@@ -416,7 +423,7 @@ export type LayoutElementChange =
       expected_updated_at: EpochMilliseconds;
       key: string;
       type: LayoutElementType;
-      links: LayoutElementLink[];
+      booking_resource_ids: string[];
     }
   | { action: "delete"; id: string; expected_updated_at: EpochMilliseconds };
 

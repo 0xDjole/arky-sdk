@@ -12,6 +12,7 @@ import type {
   EraseIdentityParams,
   ExportIdentityParams,
   FindIdentitySessionsParams,
+  GetIdentityByKeyParams,
   GetIdentityFileParams,
   GetIdentityParams,
   IdentityExport,
@@ -67,6 +68,13 @@ export const createIdentitiesApi = (apiConfig: ApiConfig) => {
 
     get(params: GetIdentityParams, options?: RequestOptions): Promise<IdentityRead> {
       return apiConfig.httpClient.get<IdentityRead>(identityPath(params.space_id, params.id), options);
+    },
+
+    getByKey(params: GetIdentityByKeyParams, options?: RequestOptions): Promise<IdentityRead> {
+      return apiConfig.httpClient.get<IdentityRead>(
+        spacePath(params.space_id, `${collection}/by-key/${segment(params.key)}`),
+        options,
+      );
     },
 
     create(params: CreateIdentityParams, options?: RequestOptions): Promise<IdentityRead> {

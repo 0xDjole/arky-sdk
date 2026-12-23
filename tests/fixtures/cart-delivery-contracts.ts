@@ -38,7 +38,7 @@ export type DeliveryContracts = [
   Assert<Equal<Awaited<ReturnType<CartApi["quoteFutureDeliveries"]>>, SubscriptionDeliveryOffers[]>>,
   Assert<Equal<Awaited<ReturnType<InitializedCart["quoteFutureDeliveries"]>>, SubscriptionDeliveryOffers[]>>,
   Assert<Equal<QuoteCartFutureDeliveriesParams["language"], string>>,
-  Assert<Equal<ClientQuoteCartFutureDeliveriesParams["language"], string | undefined>>,
+  Assert<Equal<ClientQuoteCartFutureDeliveriesParams["language"], string>>,
   Assert<Equal<SubscriptionDeliveryChoices["deliveries"], SubscriptionDeliveryChoice[]>>,
   Assert<Equal<keyof SubscriptionDeliveryChoice, "id" | "access_rule_ids" | "destination">>,
   Assert<Equal<keyof CartSubscriptionDelivery, "id" | "access_rule_ids" | "destination" | "shipping">>,

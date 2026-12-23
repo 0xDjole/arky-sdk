@@ -175,6 +175,7 @@ import { createInventoryItemApi } from "./api/inventoryItem";
 import { createInventoryLevelApi } from "./api/inventoryLevel";
 import { createInventoryMovementApi } from "./api/inventoryMovement";
 import { createInventoryUnitApi } from "./api/inventoryUnit";
+import { createJobsApi } from "./api/jobs";
 import { createLayoutApi } from "./api/layout";
 import { createLibraryApi } from "./api/library";
 import { createCountryApi, createLocationApi } from "./api/location";
@@ -182,7 +183,6 @@ import { createMarketApi } from "./api/market";
 import { createMediaApi } from "./api/media";
 import {
   createEmailAddressApi,
-  createIncomingMailApi,
   createMessageApi,
   createSpaceMessageRuleApi,
 } from "./api/notification";
@@ -261,8 +261,10 @@ export type { PaymentOutcome } from "./utils/paymentOutcome";
 export { disputeWithdrawnAmount, paymentAmounts, refundAmounts } from "./utils/paymentAmounts";
 export type { PaymentAmounts } from "./utils/paymentAmounts";
 export {
-  fieldContent,
+  childFields,
   collectFieldReferences,
+  collectionFieldInput,
+  fieldContent,
   findField,
   formatFieldValue,
   getFieldContentValue,
@@ -271,6 +273,7 @@ export {
   getFieldValue,
   getFieldValues,
   selectLocalizedText,
+  topLevelFields,
 } from "./utils/fields";
 export type { FieldReferences } from "./utils/fields";
 export {
@@ -295,7 +298,7 @@ export {
   getPriceAmount,
 } from "./utils/price";
 export { PIN_MIN_DIGITS, PIN_MAX_DIGITS, isValidPin } from "./utils/pin";
-export { preferredCatalogTier } from "./utils/catalog";
+export { canBrowseCatalog, preferredCatalogTier } from "./utils/catalog";
 export {
   ChallengeUnavailableError,
   challengeScriptUrl,
@@ -1031,7 +1034,7 @@ function createArkyCore(
       "invitation" in params && params.invitation !== undefined
         ? {
             space_id: requireSpaceId(params.invitation.space_id),
-            id: requireId(params.invitation.id, "invitation"),
+            grant_id: requireId(params.invitation.grant_id, "access grant"),
           }
         : undefined;
     let result: SignInCodeSent;
@@ -1456,9 +1459,9 @@ function createArkyCore(
         space_id: params.space_id,
         sales_channel_id: params.sales_channel_id,
         market_id: params.market_id,
-        offering_id: params.offering_id,
+        access_offering_id: params.access_offering_id,
         access_id: params.access_id,
-        ...(params.plan_id !== undefined ? { plan_id: params.plan_id } : {}),
+        ...(params.access_plan_id !== undefined ? { access_plan_id: params.access_plan_id } : {}),
         ...(params.tier !== undefined ? { tier: params.tier } : {}),
         language: params.language,
         email: params.email,
@@ -1827,10 +1830,10 @@ function createArkyCore(
         messageRule: createSpaceMessageRuleApi(apiConfig),
         message: createMessageApi(apiConfig),
         emailAddress: createEmailAddressApi(apiConfig),
-        incomingMail: createIncomingMailApi(apiConfig),
       },
 
       messageBroadcast: createMessageBroadcastApi(apiConfig, publicHttpClient),
+      jobs: createJobsApi(apiConfig),
       newsletter: {
         requestCode: requestNewsletterCode,
         join: joinNewsletter,

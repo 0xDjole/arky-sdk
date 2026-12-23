@@ -52,7 +52,7 @@ export type InventoryMovementReason =
   | { type: "on_hand_damaged"; reference: OptionalText }
   | { type: "unavailable_damaged"; reference: OptionalText }
   | { type: "written_off"; reason: string }
-  | { type: "dispatched" }
+  | { type: "dispatched"; fulfillment_id: string }
   | { type: "return_restock"; return_id: string }
   | { type: "set_aside"; note: string }
   | { type: "made_available"; note: string }
@@ -89,7 +89,8 @@ export type InventoryUnitStatus =
   | { type: "allocated"; location_id: string; position: InventoryUnitPosition }
   | { type: "issued"; position: InventoryUnitPosition }
   | { type: "rented"; rental_id: string; position: InventoryUnitPosition }
-  | { type: "returning"; rental_id: string; position: InventoryUnitPosition; return_id: string }
+  | { type: "order_returning"; position: InventoryUnitPosition; return_id: string }
+  | { type: "rental_returning"; rental_id: string; position: InventoryUnitPosition; return_id: string }
   | { type: "inspection"; location_id: string; return_id: string; received_at: EpochMilliseconds }
   | {
       type: "written_off_at_warehouse";
@@ -302,7 +303,16 @@ export interface FindInventoryUnitsBySearchParams {
   location_id?: string;
   rental_id?: string;
   asset_tag?: string;
-  status?: "available" | "set_aside" | "allocated" | "issued" | "rented" | "returning" | "inspection" | "written_off";
+  status?:
+    | "available"
+    | "set_aside"
+    | "allocated"
+    | "issued"
+    | "rented"
+    | "order_returning"
+    | "rental_returning"
+    | "inspection"
+    | "written_off";
   sort_field?: "created_at" | "updated_at";
   sort_direction?: SortDirection;
   limit?: number;

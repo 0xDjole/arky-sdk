@@ -1,12 +1,13 @@
 import type { EmbeddedCheckoutMount, MountCheckoutActionParams } from "../types/embeddedCheckout";
-import type { MonriComponentsAction, MonriEnvironment, PaymentRunsOn } from "../types/payment";
+import type { MonriComponentsAction, PaymentRunsOn } from "../types/payment";
+import type { ProviderEnvironment } from "../types/spaceProvider";
 import type { MonriBrowserBuyerDetails, MonriBrowserFactory, MonriBuyerDetails } from "../types/monriCheckout";
 import { MonriCheckoutError } from "../types/monriCheckout";
 import { simulatePayment } from "../paymentSimulator";
 import { createSimulatorPanel, requireSimulatorTexts } from "./simulatorPanel";
 import { isRecord } from "../utils/record";
 
-let loaded: { environment: MonriEnvironment; factory: Promise<MonriBrowserFactory> } | undefined;
+let loaded: { environment: ProviderEnvironment; factory: Promise<MonriBrowserFactory> } | undefined;
 const origins = { test: "https://ipgtest.monri.com", live: "https://ipg.monri.com" } as const;
 const visible = (value: unknown, maximum: number): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= maximum && /^[\x21-\x7e]+$/.test(value);
@@ -26,7 +27,7 @@ export function isMonriComponentsAction(value: unknown): value is MonriComponent
     typeof action.save_card === "boolean" && isPaymentRunsOn(action.runs_on);
 }
 
-function loadMonri(environment: MonriEnvironment): Promise<MonriBrowserFactory> {
+function loadMonri(environment: ProviderEnvironment): Promise<MonriBrowserFactory> {
   if (typeof window === "undefined" || typeof document === "undefined" || window.location.protocol !== "https:") {
     return Promise.reject(new MonriCheckoutError("unavailable", "Monri card entry requires an HTTPS browser page."));
   }
@@ -160,7 +161,7 @@ export async function mountMonriCheckoutAction(
     throw new MonriCheckoutError("invalid_action", "The Monri payment action is invalid.");
   }
   if (action.runs_on.type === "simulator") return mountSimulatedMonri(action, element, callbacks);
-  const accepted = { ...action, environment: action.environment as MonriEnvironment, payment_id: paymentId };
+  const accepted = { ...action, environment: action.environment as ProviderEnvironment, payment_id: paymentId };
   const factory = await loadMonri(accepted.environment);
   const target = monriContainer(element);
   const host = document.createElement("div");

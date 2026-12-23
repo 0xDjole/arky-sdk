@@ -11,14 +11,14 @@ export type FiscalReceiptType =
   | { type: "sale"; targets: DocumentLineTarget[]; payments: FiscalPaymentPart[] }
   | { type: "advance_goods"; payments: FiscalPaymentPart[] }
   | { type: "advance_target"; target: DocumentLineTarget; payments: FiscalPaymentPart[] }
-  | { type: "next_advance"; previous_advance_receipt_id: string; payments: FiscalPaymentPart[] }
-  | { type: "advance_settle"; advance_receipt_id: string }
-  | { type: "advance_return"; advance_receipt_id: string; payment_id: string; refund_id: string }
-  | { type: "advance_correction"; advance_receipt_id: string; reason: string }
-  | { type: "final"; targets: DocumentLineTarget[]; settle_receipt_id: string; payments: FiscalPaymentPart[] }
-  | { type: "refund"; original_receipt_id: string; payment_id: string; refund_id: string }
-  | { type: "correction"; original_receipt_id: string; reason: string }
-  | { type: "copy"; original_receipt_id: string };
+  | { type: "next_advance"; advance_fiscal_receipt_id: string; payments: FiscalPaymentPart[] }
+  | { type: "advance_settle"; advance_fiscal_receipt_id: string }
+  | { type: "advance_return"; advance_fiscal_receipt_id: string; payment_id: string; refund_id: string }
+  | { type: "advance_correction"; advance_fiscal_receipt_id: string; reason: string }
+  | { type: "final"; targets: DocumentLineTarget[]; settle_fiscal_receipt_id: string; payments: FiscalPaymentPart[] }
+  | { type: "refund"; original_fiscal_receipt_id: string; payment_id: string; refund_id: string }
+  | { type: "correction"; original_fiscal_receipt_id: string; reason: string }
+  | { type: "copy"; original_fiscal_receipt_id: string };
 
 export interface TaxCoreLine {
   target: DocumentLineTarget;
@@ -134,6 +134,7 @@ export type CroatiaReceiptState =
   | { type: "done"; jir: string }
   | { type: "issued_offline"; clearance_due_at: EpochMilliseconds }
   | { type: "delivering"; claim: ProviderOperationClaim; clearance_due_at: EpochMilliseconds }
+  | { type: "offline_delivery_failed"; error: ProviderEffectError; clearance_due_at: EpochMilliseconds }
   | { type: "refused"; error: ProviderEffectError };
 
 export type CroatiaBuyer = { type: "consumer" } | { type: "business"; oib: string };
@@ -218,6 +219,13 @@ export interface FiscalReceiptFindParams {
   cursor?: string | null;
 }
 
+export interface FindFiscalReceiptsByOrderParams {
+  space_id: string;
+  order_id: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
 export interface GetFiscalReceiptParams {
   space_id: string;
   fiscal_receipt_id: string;
@@ -250,12 +258,14 @@ export type FiscalReceiptSettlement =
 export interface SettleFiscalReceiptParams {
   space_id: string;
   fiscal_receipt_id: string;
+  expected_updated_at: EpochMilliseconds;
   outcome: FiscalReceiptSettlement;
 }
 
 export interface DeliverFiscalReceiptParams {
   space_id: string;
   fiscal_receipt_id: string;
+  expected_updated_at: EpochMilliseconds;
 }
 
 export interface IssueFiscalReceiptsParams {

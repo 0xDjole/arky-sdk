@@ -47,16 +47,16 @@ test("Space reads need no Market or Space context and invent none", async (conte
 });
 
 test("emails and webhook posts are both messages, queried by type, and keep their public delivery states", async (context) => {
-  const email = { id: ids.payment, space_id: spaceId, type: { type: "order_created_resend_email", message_rule_id: ids.credit, sender_provider_id: ids.paymentOption, order_id: ids.order }, to: "buyer@example.test", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "waiting" }, created_at: 1, updated_at: 1 };
+  const email = { id: ids.payment, space_id: spaceId, type: { type: "order_created_copy_email", message_rule_id: ids.credit, sender_provider_id: ids.paymentOption, order_id: ids.order }, to: "buyer@example.test", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "waiting" }, created_at: 1, updated_at: 1 };
   const webhook = { id: ids.credit, space_id: spaceId, type: { type: "webhook", message_rule_id: ids.form, event_id: ids.submission, event_type: "order.created" }, to: "https://events.example.test/hook", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "webhook_acknowledged", at: 2 }, created_at: 1, updated_at: 2 };
   const responses = [{ items: [email], cursor: null }, email, { items: [webhook], cursor: null }];
   const calls = recordFetch(context, () => responses.shift());
   const client = admin();
-  assert.deepEqual((await client.notification.message.find({ space_id: spaceId, index: "messages", to: email.to, type: "order_created_resend_email", order_id: ids.order, limit: 25 })).items, [email]);
+  assert.deepEqual((await client.notification.message.find({ space_id: spaceId, index: "messages", to: email.to, type: "order_created_copy_email", order_id: ids.order, limit: 25 })).items, [email]);
   assert.deepEqual(await client.notification.message.get({ space_id: spaceId, id: email.id }), email);
   assert.deepEqual((await client.notification.message.find({ space_id: spaceId, index: "messages", type: "webhook" })).items, [webhook]);
   assert.deepEqual(calls.map((call) => [call.method, call.href, call.body]), [
-    ["POST", `${baseUrl}/v1/spaces/${spaceId}/messages/query`, { index: "messages", to: email.to, type: "order_created_resend_email", order_id: ids.order, limit: 25 }],
+    ["POST", `${baseUrl}/v1/spaces/${spaceId}/messages/query`, { index: "messages", to: email.to, type: "order_created_copy_email", order_id: ids.order, limit: 25 }],
     ["GET", `${baseUrl}/v1/spaces/${spaceId}/messages/${email.id}`, null],
     ["POST", `${baseUrl}/v1/spaces/${spaceId}/messages/query`, { index: "messages", type: "webhook" }],
   ]);
@@ -238,12 +238,12 @@ test("a refusal without Arky's error body is no Arky refusal: the SDK invents no
   });
 });
 
-test("Space create carries the app-picked ID, initial market seller and channel and updates carry the version", async (context) => {
+test("Space create carries the app-picked ID, the owner's accesses in the Network, initial market seller and channel, and updates carry the version", async (context) => {
   const space = { id: spaceId, key: "client-contract", type: { type: "standard", network_space_id: ids.network, identity_id: ids.member, status: { type: "active" }, domains: [] }, created_at: 1, updated_at: 1 };
   const calls = recordFetch(context, () => space);
   const create = {
     id: spaceId,
-    type: { type: "standard", network_space_id: ids.network, owner: { type: "email", email: "owner@example.test", language: "bs" }, initial_plan: { offering_id: ids.accessOffering, plan_id: ids.plan } },
+    type: { type: "standard", network_space_id: ids.network, owner: { type: "email", email: "owner@example.test", language: "bs" }, network_access_ids: [ids.access, ids.accessGrant], initial_plan: { access_offering_id: ids.accessOffering, access_plan_id: ids.plan } },
     key: "client-contract",
     market: { id: ids.market, key: "bih", currency: "bam", tax_mode: "inclusive", seller: marketSeller() },
     sales_channel: { id: ids.channel, key: "web" },
@@ -301,10 +301,10 @@ test("Space locations and webhook rules carry app-picked ids and versions; a web
 test("a market holds its ordered payment options and changes them with one PUT and the version", async (context) => {
   const stripe = {
     id: ids.paymentOption, space_id: spaceId, key: "card", status: "active", created_at: 1, updated_at: 2,
-    type: { type: "stripe", account_id: "acct_merchant", livemode: false, publishable_key: "pk_test_merchant", charges_enabled: true, account_checked_at: 2, webhook: { type: "not_configured" } },
+    type: { type: "stripe", provider_id: ids.member, provider_status: "active", provider_updated_at: 1, account_id: "acct_merchant", environment: "test", publishable_key: "pk_test_merchant", charges_enabled: true, account_checked_at: 2, webhook: { type: "not_configured" }, saved_card_terms: { type: "disabled" } },
   };
   const cash = { id: ids.otherPaymentOption, space_id: spaceId, key: "cash", status: "active", created_at: 1, updated_at: 1, type: { type: "cash_on_delivery" } };
-  const market = { id: ids.market, space_id: spaceId, key: "bih", currency: "bam", tax_mode: "inclusive", payment_option_ids: [], seller: marketSeller(), countries: ["BA"], created_at: 1, updated_at: 1 };
+  const market = { id: ids.market, space_id: spaceId, key: "bih", currency: "bam", tax_mode: "inclusive", payment_option_ids: [], seller: marketSeller(), countries: ["BA"], status: { type: "active" }, created_at: 1, updated_at: 1 };
   const calls = recordFetch(context, (call) => call.path.endsWith("/query") ? { items: [cash, stripe], cursor: null } : market);
   const client = admin();
   const options = await client.space.paymentOption.find({ space_id: spaceId, index: "payment-options" });
@@ -369,7 +369,7 @@ test("a pending order is cancelled with the version and a receipt is resent unde
 });
 
 test("admin market deletion sends the version and answers the market without a default replacement", async (context) => {
-  const deleting = { id: ids.market, space_id: spaceId, key: "bih", currency: "bam", tax_mode: "inclusive", payment_option_ids: [], seller: marketSeller(), countries: ["BA"], created_at: 1788862720000, updated_at: 1788862721001 };
+  const deleting = { id: ids.market, space_id: spaceId, key: "bih", currency: "bam", tax_mode: "inclusive", payment_option_ids: [], seller: marketSeller(), countries: ["BA"], status: { type: "archived" }, created_at: 1788862720000, updated_at: 1788862721001 };
   const calls = recordFetch(context, () => jsonResponse(deleting, 202));
   assert.deepEqual(await admin().space.market.delete({ space_id: spaceId, id: ids.market, expected_updated_at: 1788862721000 }), deleting);
   assert.deepEqual(calls.map((call) => [call.method, call.href]), [
@@ -464,7 +464,7 @@ test("client money helpers preserve exact zero, need an explicit locale and reje
 test("SDK_VERSION equals the package version", async () => {
   const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   assert.equal(SDK_VERSION, packageJson.version);
-  assert.equal(SDK_VERSION, "0.35.10");
+  assert.equal(SDK_VERSION, "0.35.11");
 });
 
 test("recursive storefront declarations never degrade to any", async () => {

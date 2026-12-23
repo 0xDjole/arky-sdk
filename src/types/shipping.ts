@@ -2,10 +2,13 @@ import type { BusinessDays, EpochMilliseconds } from "./time";
 import type { Schedule, SortDirection } from "./common";
 import type { DocumentItem } from "./invoice";
 
+export type ShippingProfileStatus = { type: "active" } | { type: "archived" };
+
 export interface ShippingProfile {
   id: string;
   space_id: string;
   key: string;
+  status: ShippingProfileStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -17,7 +20,7 @@ export type ShippingMethodType =
 export type ShippingRateCondition =
   | { type: "sales_channel"; sales_channel_ids: string[] }
   | { type: "access"; access_ids: string[] }
-  | { type: "access_offering"; offering_ids: string[] }
+  | { type: "access_offering"; access_offering_ids: string[] }
   | { type: "company"; company_ids: string[] }
   | { type: "company_location"; company_location_ids: string[] }
   | { type: "minimum_subtotal"; amount: number }
@@ -46,10 +49,13 @@ export type ShippingFulfillment =
   | { type: "manual_delivery"; location_ids: string[] }
   | { type: "automatic_delivery"; location_ids: string[]; pick: LocationPick; split: RoutingSplit };
 
+export type ShippingRateStatus = { type: "active" } | { type: "archived" };
+
 export interface ShippingRate {
   id: string;
   space_id: string;
   shipping_method_id: string;
+  key: string;
   shipping_profile_id: string;
   zone_id: string;
   conditions: ShippingRateCondition[];
@@ -58,14 +64,15 @@ export interface ShippingRate {
   delivery_estimate: DeliveryEstimate;
   schedule: Schedule;
   priority: number;
-  display_order: number;
+  position: number;
+  status: ShippingRateStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
 export type ShippingRateInput = Omit<
   ShippingRate,
-  "space_id" | "shipping_method_id" | "display_order" | "created_at" | "updated_at"
+  "space_id" | "shipping_method_id" | "position" | "created_at" | "updated_at"
 >;
 
 export type ShippingTax = { type: "category"; tax_category_id: string } | { type: "follow_goods" };
@@ -88,6 +95,7 @@ export interface ShippingMethod {
 export interface FindShippingProfilesParams {
   space_id: string;
   key?: string;
+  status?: ShippingProfileStatus["type"];
   sort_field?: "created_at" | "updated_at";
   sort_direction?: SortDirection;
   limit?: number;
@@ -102,13 +110,15 @@ export interface CreateShippingProfileParams {
   space_id: string;
   id: string;
   key: string;
+  status: ShippingProfileStatus;
 }
 
 export interface UpdateShippingProfileParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  key: string;
+  key?: string;
+  status?: ShippingProfileStatus;
 }
 
 export interface DeleteShippingProfileParams {

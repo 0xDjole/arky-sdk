@@ -139,9 +139,7 @@ function cartLineTypeInput(type: ClientCartLineType): CartLineTypeInput {
     case "subscription":
       return {
         type: "subscription",
-        offering_id: type.offering_id,
-        plan_id: type.plan_id,
-        access_id: type.access_id,
+        access_plan_id: type.access_plan_id,
         target: type.target,
         quantity: type.quantity,
         minimum: type.minimum,
@@ -250,7 +248,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
   const promotion_codes = computed(quote, (value): QuotePromotionCode[] => value?.promotion_codes ?? []);
 
   let cartRevision = 0;
-  let writing = false;
+  let runningWrite: Promise<void> | null = null;
   let pendingCartId: string | null = null;
 
   function reset(): void {
@@ -282,7 +280,18 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
   }
 
   function refuseWhileWriting(): void {
-    if (writing) throw new CartError("busy", "A change to this cart is still being sent");
+    if (runningWrite) throw new CartError("busy", "A change to this cart is still being sent");
+  }
+
+  function startWrite(): () => void {
+    let settle: () => void = () => undefined;
+    runningWrite = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    return () => {
+      runningWrite = null;
+      settle();
+    };
   }
 
   function forgetRefusedRevision(error: unknown, revision: number): void {
@@ -293,7 +302,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     const started = await context.beginCartOperation();
     refuseWhileWriting();
     const current = requireCart();
-    writing = true;
+    const finishWrite = startWrite();
     const revision = ++cartRevision;
     cart_status.setKey("syncing", true);
     cart_status.setKey("error", null);
@@ -311,7 +320,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
       }
       throw error;
     } finally {
-      writing = false;
+      finishWrite();
       if (started.isCurrent()) cart_status.setKey("syncing", false);
     }
   }
@@ -329,6 +338,8 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     context.assertMarket();
     if (!client.hasSession) return null;
     const started = await context.beginCartOperation();
+    while (runningWrite) await runningWrite;
+    started.assertCurrent();
     const revision = ++cartRevision;
     cart_status.setKey("loading", true);
     cart_status.setKey("error", null);
@@ -354,7 +365,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     const started = await context.beginCartOperation();
     refuseWhileWriting();
     const id = params.id ?? (pendingCartId ??= context.appId("cart"));
-    writing = true;
+    const finishWrite = startWrite();
     const revision = ++cartRevision;
     try {
       const language = context.locale.get() || undefined;
@@ -375,7 +386,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
       if (pendingCartId === id && isDefiniteRefusal(error)) pendingCartId = null;
       throw error;
     } finally {
-      writing = false;
+      finishWrite();
     }
   }
 
@@ -586,7 +597,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     if ((params.order_id === undefined) !== (params.order_token === undefined)) {
       throw new TypeError("A checkout names both its order_id and order_token, or neither so the app's factories pick them");
     }
-    const language = context.locale.get() || undefined;
+    const language = context.requireLocale();
     return {
       space_id: spaceId,
       ...(params.order_id !== undefined && params.order_token !== undefined
@@ -595,7 +606,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
       cart_id: current.id,
       expected_updated_at: current.updated_at,
       presentation_digest: reviewed.presentation_digest,
-      ...(language !== undefined ? { language } : {}),
+      language,
       ...(marketId !== undefined ? { market_id: marketId } : {}),
       contact_email: params.contact_email,
       ...(params.contact_phone !== undefined ? { contact_phone: params.contact_phone } : {}),

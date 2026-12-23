@@ -22,7 +22,7 @@ const request = {
   application: { type: "excess_collection", reason: "Paid twice" },
   notify_buyer: false,
 };
-const error = { type: "unknown_outcome", message: "Timed out", provider_code: null, provider_http_status: null, at: 1 };
+const error = { type: "unknown_outcome", message: "Timed out", answer: { type: "none" }, at: 1 };
 
 const stripe = payment(ids.payment, 5000, {
   type: "stripe_checkout",
@@ -134,7 +134,7 @@ test("refundAmounts reads each refund row by its own type, the way paymentAmount
 test("a Stripe refund a person confirmed as made counts as refunded, and one without an answer yet counts as pending", () => {
   const amounts = [
     { type: "requested" },
-    { type: "creating" },
+    { type: "sending" },
     { type: "unknown_before_id", error, retry_at: 5 },
     { type: "unknown_before_id_exhausted", error },
     { type: "unknown", stripe_refund_id: "re_9", error, retry_at: 5 },
@@ -157,7 +157,7 @@ test("a recorded payment counts its whole money while active and nothing once vo
 });
 
 test("a staff payment adds up the same way, and a refund paid out in cash against an identity document counts once it is sent", () => {
-  const identityDocument = { type: "cash_with_identity_document", number: "0123456789" };
+  const identityDocument = { type: "cash_with_identity_document", document_type: "id_card", number: "0123456789" };
   const paidOut = (reference) => ({ reference, recorded_at: 2, method: identityDocument });
   const staffCash = {
     ...payment(ids.payment, 3000, {

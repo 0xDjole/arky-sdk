@@ -9,24 +9,20 @@ import type {
   ProviderOperationClaim,
   SortDirection,
 } from "./common";
-import type { ProviderStatus } from "./spaceProvider";
-import type { FiscalReceipt } from "./fiscalReceipt";
+import type { ProviderEnvironment, ProviderStatus } from "./spaceProvider";
+import type { FiscalReceipt, TaxCoreDocumentType } from "./fiscalReceipt";
 import type { PermissionAction } from "./permission";
-
-export type MonriEnvironment = "test" | "live";
 
 export type PaymentRunsOn =
   | { type: "provider" }
   | { type: "simulator"; api_url: string };
 
-export interface StripeSigningSecretOverlap {
-  expires_at: EpochMilliseconds;
-}
+export type PreviousWebhookSecret = { type: "none" } | { type: "overlap"; expires_at: EpochMilliseconds };
 
 export interface StripeWebhookEndpoint {
   endpoint_id: string;
   enabled_events: string[];
-  previous_signing_secret: StripeSigningSecretOverlap | null;
+  previous_signing_secret: PreviousWebhookSecret;
 }
 
 export type StripeWebhook =
@@ -51,38 +47,36 @@ export interface StripeSetup {
   problems: StripeSetupProblem[];
 }
 
+export type SavedCardTerms = { type: "disabled" } | { type: "enabled"; terms: LocalizedMarkdown };
+
 export interface StripeConnection {
   provider_id: string;
   provider_status: ProviderStatus;
   provider_updated_at: EpochMilliseconds;
   account_id: string;
-  livemode: boolean;
+  environment: ProviderEnvironment;
   publishable_key: string;
   charges_enabled: boolean;
   account_checked_at: EpochMilliseconds;
   webhook: StripeWebhook;
-  saved_card_terms: LocalizedMarkdown;
+  saved_card_terms: SavedCardTerms;
 }
 
 export interface MonriConnection {
   provider_id: string;
   provider_status: ProviderStatus;
   provider_updated_at: EpochMilliseconds;
-  environment: MonriEnvironment;
-  saved_card_terms: LocalizedMarkdown;
+  environment: ProviderEnvironment;
+  saved_card_terms: SavedCardTerms;
 }
 
 export type PaymentOptionType =
   | { type: "cash_on_delivery" }
   | { type: "manual" }
   | ({ type: "stripe" } & StripeConnection)
-  | ({ type: "monri" } & MonriConnection)
-  | ({ type: "simulated_stripe" } & StripeConnection)
-  | ({ type: "simulated_monri" } & MonriConnection);
+  | ({ type: "monri" } & MonriConnection);
 
 export type PaymentOptionTypeName = PaymentOptionType["type"];
-
-export type ClientPaymentOptionType = "cash_on_delivery" | "manual" | "stripe" | "monri";
 
 export type PaymentOptionStatus = "active" | "disabled";
 
@@ -99,7 +93,7 @@ export interface PaymentOption {
 export interface ClientPaymentOption {
   id: string;
   key: string;
-  type: ClientPaymentOptionType;
+  type: PaymentOptionTypeName;
   saved_card_terms: LocalizedMarkdown | null;
 }
 
@@ -119,6 +113,12 @@ export interface CardDetails {
 export type CardRemoval =
   { type: "revoked" } | { type: "detached_at_stripe" };
 
+export interface StripeCardBinding {
+  stripe_customer_id: string;
+  stripe_payment_method_id: string;
+  details: CardDetails;
+}
+
 export type StripeDedicatedStatus =
   | { type: "requested" }
   | { type: "creating_customer"; claim: ProviderOperationClaim }
@@ -136,38 +136,16 @@ export type StripeDedicatedStatus =
       stripe_setup_intent_id: string;
       action_reference: string;
     }
-  | {
-      type: "ready";
-      stripe_customer_id: string;
-      stripe_payment_method_id: string;
-      details: CardDetails;
-    }
-  | {
-      type: "revoking";
-      stripe_customer_id: string;
-      stripe_payment_method_id: string;
-      details: CardDetails;
-      claim: ProviderOperationClaim;
-    }
+  | { type: "ready"; card: StripeCardBinding }
+  | { type: "revoking"; card: StripeCardBinding; claim: ProviderOperationClaim }
   | { type: "failed"; error: ProviderEffectError }
   | { type: "cancelled" }
   | { type: "removed"; details: CardDetails; reason: CardRemoval };
 
 export type StripeFromPaymentStatus =
   | { type: "requested" }
-  | {
-      type: "ready";
-      stripe_customer_id: string;
-      stripe_payment_method_id: string;
-      details: CardDetails;
-    }
-  | {
-      type: "revoking";
-      stripe_customer_id: string;
-      stripe_payment_method_id: string;
-      details: CardDetails;
-      claim: ProviderOperationClaim;
-    }
+  | { type: "ready"; card: StripeCardBinding }
+  | { type: "revoking"; card: StripeCardBinding; claim: ProviderOperationClaim }
   | { type: "failed"; error: ProviderEffectError }
   | { type: "cancelled" }
   | { type: "removed"; details: CardDetails; reason: CardRemoval };
@@ -186,8 +164,9 @@ export type MonriCardFailure =
 
 export type MonriCardStatus =
   | { type: "requested" }
+  | { type: "reported"; token: MonriCardToken; details: CardDetails }
   | { type: "ready"; token: MonriCardToken; details: CardDetails }
-  | { type: "failed"; reason: MonriCardFailure }
+  | { type: "failed"; error: MonriCardFailure }
   | { type: "cancelled" }
   | { type: "removed"; details: CardDetails };
 
@@ -250,42 +229,23 @@ export type ClientStripeDedicatedStatus =
       stripe_setup_intent_id: string;
       action_reference: string;
     }
-  | {
-      type: "ready";
-      stripe_customer_id: string;
-      stripe_payment_method_id: string;
-      details: CardDetails;
-    }
-  | {
-      type: "revoking";
-      stripe_customer_id: string;
-      stripe_payment_method_id: string;
-      details: CardDetails;
-    }
+  | { type: "ready"; card: StripeCardBinding }
+  | { type: "revoking"; card: StripeCardBinding }
   | { type: "failed" }
   | { type: "cancelled" }
   | { type: "removed"; details: CardDetails; reason: ClientCardRemoval };
 
 export type ClientStripeFromPaymentStatus =
   | { type: "requested" }
-  | {
-      type: "ready";
-      stripe_customer_id: string;
-      stripe_payment_method_id: string;
-      details: CardDetails;
-    }
-  | {
-      type: "revoking";
-      stripe_customer_id: string;
-      stripe_payment_method_id: string;
-      details: CardDetails;
-    }
+  | { type: "ready"; card: StripeCardBinding }
+  | { type: "revoking"; card: StripeCardBinding }
   | { type: "failed" }
   | { type: "cancelled" }
   | { type: "removed"; details: CardDetails; reason: ClientCardRemoval };
 
 export type ClientMonriCardStatus =
   | { type: "requested" }
+  | { type: "reported"; details: CardDetails }
   | { type: "ready"; details: CardDetails }
   | { type: "failed" }
   | { type: "cancelled" }
@@ -332,7 +292,7 @@ export interface PaymentRefundRequest {
 
 export type StripeRefundStatus =
   | { type: "requested" }
-  | { type: "creating"; claim?: ProviderOperationClaim }
+  | { type: "sending"; claim?: ProviderOperationClaim }
   | { type: "unknown_before_id"; error?: ProviderEffectError; retry_at?: EpochMilliseconds }
   | { type: "unknown_before_id_exhausted"; error?: ProviderEffectError }
   | {
@@ -410,13 +370,13 @@ export type RecordedPaymentStatus =
 
 export type RecordedRefundMethod =
   | { type: "cash" }
-  | { type: "cash_with_identity_document"; number: string }
+  | { type: "cash_with_identity_document"; document_type: TaxCoreDocumentType; number: string }
   | { type: "card" }
   | { type: "bank_transfer" }
   | { type: "other" };
 
 export interface RecordedRefundSent {
-  reference?: string;
+  reference?: OptionalText;
   recorded_at: EpochMilliseconds;
   method: RecordedRefundMethod;
 }
@@ -437,31 +397,16 @@ export type RecordedRefundStatus =
   | { type: "cancelled" };
 
 export type PaymentRefundType =
-  | {
-      type: "stripe";
-      account_id?: string;
-      livemode?: boolean;
-      simulated?: boolean;
-      request?: PaymentRefundRequest;
-      status: StripeRefundStatus;
-    }
+  | { type: "stripe"; request?: PaymentRefundRequest; status: StripeRefundStatus }
   | {
       type: "stripe_dashboard";
-      account_id?: string;
-      livemode?: boolean;
-      simulated?: boolean;
       reason?: OptionalText;
+      cashier?: FiscalCashier;
+      notify_buyer?: boolean;
       allocation?: DashboardRefundAllocation;
       status: StripeDashboardRefundStatus;
     }
-  | {
-      type: "monri";
-      merchant_fingerprint?: string;
-      live?: boolean;
-      simulated?: boolean;
-      request?: PaymentRefundRequest;
-      status: MonriRefundStatus;
-    }
+  | { type: "monri"; request?: PaymentRefundRequest; status: MonriRefundStatus }
   | { type: "recorded"; request?: PaymentRefundRequest; status: RecordedRefundStatus };
 
 export type PaymentRefundTypeName = PaymentRefundType["type"];
@@ -614,8 +559,8 @@ export type PaymentHoldReason =
     }
   | { type: "account_outcome_disagrees"; operation: AccountPaymentOperation }
   | { type: "refund_amount_mismatch"; refund_id: string; reported: Money }
-  | { type: "binding_mismatch"; intent_id: string }
-  | { type: "refusal_disagrees"; http_status: number; intent_id: string; state: string }
+  | { type: "binding_mismatch"; stripe_payment_intent_id: string }
+  | { type: "refusal_disagrees"; http_status: number; stripe_payment_intent_id: string; state: string }
   | { type: "unproven_card_attempt" }
   | { type: "unproven_refund"; refund_id: string };
 
@@ -674,7 +619,7 @@ export type PaymentStatusName =
 
 export interface MonriComponentsAction {
   type: "monri_components";
-  environment: MonriEnvironment;
+  environment: ProviderEnvironment;
   authenticity_token: string;
   client_secret: string;
   save_card: boolean;
@@ -742,7 +687,7 @@ export interface CreateCardPaymentOptionParams {
   id: string;
   key: string;
   status: PaymentOptionStatus;
-  saved_card_terms: LocalizedMarkdown;
+  saved_card_terms: SavedCardTerms;
 }
 
 export interface UpdatePaymentOptionParams {
@@ -750,7 +695,7 @@ export interface UpdatePaymentOptionParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   status: PaymentOptionStatus;
-  saved_card_terms: LocalizedMarkdown | null;
+  saved_card_terms: SavedCardTerms | null;
 }
 
 export type FindPaymentMethodsParams = (
@@ -897,6 +842,7 @@ export interface AllocatePaymentRefundParams {
   refund_id: string;
   expected_updated_at: EpochMilliseconds;
   application: PaymentRefundApplication;
+  notify_buyer: boolean;
   cashier_name?: string | null;
   cashier_tax_id?: string | null;
 }
@@ -927,7 +873,7 @@ export interface RecordMadePaymentRefundParams {
 }
 
 export type PaymentRefundReceiptInput =
-  | { type: "sent"; reference: string; method: RecordedRefundMethod }
+  | { type: "sent"; reference?: string; method: RecordedRefundMethod }
   | { type: "returned"; reference: string };
 
 export interface RecordPaymentRefundReceiptParams {
@@ -980,25 +926,3 @@ export interface ResolvePaymentHoldParams {
   hold_id: string;
   note: string;
 }
-
-export interface ExhaustedPayment {
-  job_id: string;
-  payment_option_id: string;
-  type: "stripe" | "monri";
-  received_at: EpochMilliseconds;
-  budget_started_at: EpochMilliseconds;
-  attempts: number;
-}
-
-export interface FindIncomingPaymentsParams {
-  space_id: string;
-  cursor?: string | null;
-}
-
-export interface RetryIncomingPaymentParams extends FindIncomingPaymentsParams {
-  job_id: string;
-  payment_option_id: string;
-  expected_budget_started_at: EpochMilliseconds;
-}
-
-export interface DismissIncomingPaymentParams extends RetryIncomingPaymentParams {}

@@ -6,10 +6,11 @@ import type {
   DeleteExperimentParams,
   Experiment,
   ExperimentActionParams,
-  ExperimentAction,
+  ExperimentAssignment,
   ExperimentFindParams,
   ExperimentResults,
   ExperimentUseResponse,
+  GetExperimentByKeyParams,
   GetExperimentParams,
   RecordExperimentExposureParams,
   UpdateExperimentParams,
@@ -43,6 +44,13 @@ export const createExperimentsApi = (apiConfig: ApiConfig) => {
 
     get(params: GetExperimentParams, options?: RequestOptions): Promise<Experiment> {
       return apiConfig.httpClient.get<Experiment>(experimentPath(params.space_id, params.id), options);
+    },
+
+    getByKey(params: GetExperimentByKeyParams, options?: RequestOptions): Promise<Experiment> {
+      return apiConfig.httpClient.get<Experiment>(
+        spacePath(params.space_id, `experiments/by-key/${segment(params.key)}`),
+        options,
+      );
     },
 
     getResults(params: GetExperimentParams, options?: RequestOptions): Promise<ExperimentResults> {
@@ -91,9 +99,9 @@ export const createExperimentsApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    recordExposure(params: RecordExperimentExposureParams, options?: RequestOptions): Promise<ExperimentAction> {
+    recordExposure(params: RecordExperimentExposureParams, options?: RequestOptions): Promise<ExperimentAssignment> {
       const { space_id, id, identity_id, experiment_id, variant_key } = params;
-      return apiConfig.httpClient.post<ExperimentAction>(
+      return apiConfig.httpClient.post<ExperimentAssignment>(
         spacePath(space_id, "experiments/exposures"),
         { id, identity_id, experiment_id, variant_key },
         options,

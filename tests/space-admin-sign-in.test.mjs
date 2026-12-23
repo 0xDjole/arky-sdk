@@ -32,7 +32,7 @@ test("a sign-in code is asked for at the space's auth route under the app's sign
 test("staff code retries bind the granting space and access grant at the sign-in space", async (context) => {
   const calls = recordFetch(context, (call) => ({ session_id: call.body.session_id, code_expires_at: 900 }));
   const auth = createArky({ apiUrl: baseUrl }).auth;
-  const invitation = { space_id: spaceId, id: ids.accessGrant };
+  const invitation = { space_id: spaceId, grant_id: ids.accessGrant };
   const request = { space_id: ids.network, session_id: sessionId, channel, invitation };
   await auth.requestCode(request);
   await auth.requestCode(request);
@@ -42,7 +42,7 @@ test("staff code retries bind the granting space and access grant at the sign-in
     [`/v1/spaces/${ids.network}/auth/code`, { session_id: sessionId, channel, invitation }],
     [`/v1/spaces/${ids.network}/auth/code`, { session_id: otherSessionId, channel }],
   ]);
-  for (const invalid of [{ ...invitation, space_id: "bad" }, { ...invitation, id: "bad" }, { space_id: spaceId }, { id: ids.accessGrant }]) {
+  for (const invalid of [{ ...invitation, space_id: "bad" }, { ...invitation, grant_id: "bad" }, { space_id: spaceId }, { grant_id: ids.accessGrant }, { space_id: spaceId, id: ids.accessGrant }]) {
     await assert.rejects(auth.requestCode({ ...request, invitation: invalid }), TypeError);
   }
   assert.equal(calls.length, 3);
@@ -119,13 +119,13 @@ test("a PIN answer that names another session is refused and signs nobody in", a
 });
 
 test("opening one's own store sends the sign-in at the Network space, names the caller as owner and answers the store", async (context) => {
-  const space = { id: spaceId, key: "northwind", type: { type: "standard", network_space_id: ids.network, identity_id: ids.member, domains: [] } };
+  const space = { id: spaceId, key: "northwind", type: { type: "standard", network_space_id: ids.network, identity_id: ids.member, status: { type: "active" }, domains: [] }, created_at: 1, updated_at: 1 };
   const calls = recordFetch(context, (call) => call.path.endsWith("/auth/verify") ? { type: "signed_in", token: authToken(ids.member, call.body.session_id) } : call.path === "/v1/identities/me" ? signedInUser(ids.member) : space);
   const admin = createArky({ apiUrl: baseUrl });
   await admin.auth.verify({ space_id: ids.network, session_id: sessionId, code: "123456" });
   const params = {
     id: spaceId,
-    type: { type: "standard", network_space_id: ids.network, owner: { type: "caller" } },
+    type: { type: "standard", network_space_id: ids.network, owner: { type: "caller" }, network_access_ids: [] },
     key: "northwind",
     market: { id: ids.market, key: "ba", currency: "bam", tax_mode: "inclusive", seller: marketSeller() },
     sales_channel: { id: ids.channel, key: "web" },

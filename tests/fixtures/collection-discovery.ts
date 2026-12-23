@@ -4,6 +4,8 @@ import {
   type Collection,
   type CollectionCleanup,
   type CollectionCleanupReference,
+  type CollectionField,
+  type CollectionFieldInput,
   type CollectionStatus,
   type CollectionRecord,
   type CreateCollectionParams,
@@ -39,7 +41,7 @@ const page: Promise<{ items: Collection[]; cursor: string | null }> = api.find({
   cursor: null,
 });
 const status: CollectionStatus = { type: "archived" };
-const create: CreateCollectionParams = { space_id, id: "2c4e6a8b-0d1f-4a3c-9e5b-7d9f1b3d5e6a", key: "guides", schema: [] };
+const create: CreateCollectionParams = { space_id, id: "2c4e6a8b-0d1f-4a3c-9e5b-7d9f1b3d5e6a", key: "guides", fields: [] };
 const update: UpdateCollectionParams = { space_id, id: "collection", expected_updated_at: epochMilliseconds(1), status: { type: "archived" } };
 void [page, status, create, update];
 
@@ -49,10 +51,11 @@ export type CollectionDiscoveryContracts = [
   Assert<Missing<typeof api, "query">>,
   Assert<Equal<UpdateCollectionParams["status"], { type: "active" } | { type: "draft" } | { type: "archived" } | undefined>>,
   Assert<RequiredField<CreateCollectionParams, "id">>,
-  Assert<RequiredField<CreateCollectionParams, "schema">>,
-  Assert<Missing<CreateCollectionParams, "fields">>,
-  Assert<Missing<UpdateCollectionParams, "fields">>,
-  Assert<Missing<Collection, "fields">>,
+  Assert<RequiredField<CreateCollectionParams, "fields">>,
+  Assert<Equal<CreateCollectionParams["fields"], CollectionFieldInput[]>>,
+  Assert<Equal<UpdateCollectionParams["fields"], CollectionFieldInput[] | undefined>>,
+  Assert<Equal<Collection["fields"], CollectionField[]>>,
+  Assert<Missing<CreateCollectionParams | UpdateCollectionParams | Collection, "schema">>,
   Assert<RequiredField<CreateCollectionParams, "space_id">>,
   Assert<RequiredField<UpdateCollectionParams, "expected_updated_at">>,
   Assert<Equal<Parameters<typeof api.getCleanup>[0], GetCollectionCleanupParams>>,
@@ -65,5 +68,5 @@ export type CollectionDiscoveryContracts = [
   Assert<Equal<Awaited<ReturnType<typeof api.get>>, Collection>>,
   Assert<Equal<Awaited<ReturnType<StoreCollections["get"]>>, ClientCollection>>,
   Assert<Equal<Awaited<ReturnType<StoreCollections["getByKey"]>>, ClientCollection>>,
-  Assert<Equal<keyof ClientCollection, "id" | "space_id" | "key" | "schema" | "challenge" | "administered" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof ClientCollection, "id" | "space_id" | "key" | "fields" | "challenge" | "administered" | "created_at" | "updated_at">>,
 ];

@@ -74,6 +74,24 @@ test("promotion discovery keeps scoped filters, the opaque continuation and exac
   assert.deepEqual(policyParams, { query: "winter", key: policy.key, status: "active", limit: 20 });
 });
 
+test("promotions are narrowed by how they start, stack and rank, codes by how they begin, and both are sorted by the caller's choice", async (context) => {
+  const calls = recordFetch(context, () => ({ items: [], cursor: null }));
+  const promotions = [
+    { index: "promotions", activation: "codes", stacking: "stop_after", priority: 10, sort_field: "priority", sort_direction: "asc" },
+    { index: "promotions", activation: "automatic", stacking: "continue", priority: 0, sort_field: "updated_at", sort_direction: "desc" },
+  ];
+  const codes = [
+    { index: "promotion_codes", query: "WIN", promotion_id: id, sort_field: "code", sort_direction: "asc" },
+    { index: "promotion_codes", query: "WIN", sort_field: "updated_at", sort_direction: "desc" },
+  ];
+  for (const filters of promotions) await commerce().promotion.find({ space_id: space, ...filters });
+  for (const filters of codes) await commerce().promotionCode.find({ space_id: space, ...filters });
+  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
+    ...promotions.map((filters) => ["POST", `/v1/spaces/${space}/promotions/query`, filters]),
+    ...codes.map((filters) => ["POST", `/v1/spaces/${space}/promotion-codes/query`, filters]),
+  ]);
+});
+
 test("a promotion is created under the app-picked id with the amount it takes off, and who gets it stays on the access rules", async (context) => {
   const calls = recordFetch(context, () => ({ id }));
   const chosenRecords = {
@@ -194,7 +212,7 @@ test("a batch of promotion codes goes in one call under the promotion, each code
     { id: codeId, code: "SPRING-A1", limit: { type: "limited", max_uses: 1 }, status: { type: "active" } },
     { id: otherCodeId, code: "SPRING-A2", limit: { type: "limited", max_uses: 1 }, status: { type: "active" } },
   ];
-  const created = codes.map((code) => ({ ...code, space_id: space, promotion_id: id, uses: 0 }));
+  const created = codes.map((code) => ({ ...code, space_id: space, promotion_id: id, uses: 0, created_at: 1, updated_at: 1 }));
   const calls = recordFetch(context, () => created);
   assert.deepEqual(await commerce().promotionCode.createBatch({ space_id: space, promotion_id: id, codes }), created);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [

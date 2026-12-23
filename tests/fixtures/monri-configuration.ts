@@ -1,5 +1,5 @@
 import { epochMilliseconds } from 'arky-sdk';
-import type { createArky, ConnectMonriProviderParams, CreateCardPaymentOptionParams, UpdatePaymentOptionParams, MonriEnvironment, PaymentOption, LocalizedMarkdown, ReplaceMonriMerchantKeyParams, EpochMilliseconds, Provider, ProviderStatus } from 'arky-sdk';
+import type { createArky, ConnectMonriProviderParams, CreateCardPaymentOptionParams, UpdatePaymentOptionParams, ProviderEnvironment, PaymentOption, LocalizedMarkdown, SavedCardTerms, ReplaceMonriMerchantKeyParams, EpochMilliseconds, Provider, ProviderStatus } from 'arky-sdk';
 type Arky = ReturnType<typeof createArky>;
 type True<T extends true> = T;
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -11,8 +11,8 @@ type MonriLogin = Extract<Provider['type'], { type: 'monri' }>;
 export type MonriConfigurationContracts = [
   True<Same<Parameters<Arky['space']['provider']['connectMonri']>[0], ConnectMonriProviderParams>>,
   True<Same<Awaited<ReturnType<Arky['space']['provider']['connectMonri']>>, Provider>>,
-  True<Same<ConnectMonriProviderParams, { space_id: string; id: string; environment: MonriEnvironment; merchant_key: string; authenticity_token: string }>>,
-  True<Same<MonriLogin, { type: 'monri'; environment: MonriEnvironment }>>,
+  True<Same<ConnectMonriProviderParams, { space_id: string; id: string; environment: ProviderEnvironment; merchant_key: string; authenticity_token: string }>>,
+  True<Same<MonriLogin, { type: 'monri'; environment: ProviderEnvironment }>>,
   True<Same<Parameters<Arky['space']['paymentOption']['createMonri']>[0], CreateCardPaymentOptionParams>>,
   True<Same<Awaited<ReturnType<Arky['space']['paymentOption']['createMonri']>>, PaymentOption>>,
   True<Missing<Arky['space']['paymentOption'], 'monri'>>,
@@ -30,10 +30,11 @@ export type MonriConfigurationContracts = [
   True<RequiredField<CreateCardPaymentOptionParams, 'id'>>,
   True<RequiredField<CreateCardPaymentOptionParams, 'saved_card_terms'>>,
   True<Missing<CreateCardPaymentOptionParams, 'environment' | 'merchant_key' | 'authenticity_token'>>,
-  True<Same<CreateCardPaymentOptionParams['saved_card_terms'], LocalizedMarkdown>>,
-  True<Same<MonriOption['saved_card_terms'], LocalizedMarkdown>>,
+  True<Same<CreateCardPaymentOptionParams['saved_card_terms'], SavedCardTerms>>,
+  True<Same<SavedCardTerms, { type: 'disabled' } | { type: 'enabled'; terms: LocalizedMarkdown }>>,
+  True<Same<MonriOption['saved_card_terms'], SavedCardTerms>>,
   True<RequiredField<UpdatePaymentOptionParams, 'saved_card_terms'>>,
-  True<Same<UpdatePaymentOptionParams['saved_card_terms'], LocalizedMarkdown | null>>,
+  True<Same<UpdatePaymentOptionParams['saved_card_terms'], SavedCardTerms | null>>,
   True<Same<PaymentOption['status'], 'active' | 'disabled'>>,
   True<Same<Parameters<Arky['space']['provider']['replaceMonriMerchantKey']>[0], ReplaceMonriMerchantKeyParams>>,
   True<Same<ReplaceMonriMerchantKeyParams, { space_id: string; id: string; expected_updated_at: EpochMilliseconds; merchant_key: string }>>,
@@ -47,11 +48,11 @@ export const login: ConnectMonriProviderParams = {
 };
 export const input: CreateCardPaymentOptionParams = {
   space_id: 'space', provider_id: 'provider', id: 'option', key: 'cards', status: 'disabled',
-  saved_card_terms: { bs: 'Saglasnost za čuvanje kartice i ugovorene obnove.' },
+  saved_card_terms: { type: 'enabled', terms: { bs: 'Saglasnost za čuvanje kartice i ugovorene obnove.' } },
 };
-export const environment: MonriEnvironment = 'live';
+export const environment: ProviderEnvironment = 'live';
 export const config: PaymentOption['type'] = {
   type: 'monri', provider_id: 'provider', provider_status: 'active', provider_updated_at: epochMilliseconds(1),
-  environment: 'test', saved_card_terms: {},
+  environment: 'test', saved_card_terms: { type: 'disabled' },
 };
 export const filter: import('arky-sdk').FindPaymentOptionsParams = { space_id: 'space', type_name: 'monri', limit: 1 };

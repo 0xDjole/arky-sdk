@@ -36,6 +36,8 @@ export type FulfillmentType =
       overlap_authorized: boolean;
     };
 
+export type ManualDeliveryLocation = { type: "unassigned" } | { type: "assigned"; location_id: string };
+
 export type FulfillmentMethod =
   | {
       type: "automatic_delivery";
@@ -46,7 +48,7 @@ export type FulfillmentMethod =
   | {
       type: "manual_delivery";
       destination: PostalAddress;
-      location_id: string;
+      location: ManualDeliveryLocation;
       trackings: Tracking[];
     }
   | { type: "pickup"; location_id: string };
@@ -75,7 +77,7 @@ export interface FulfillmentExecution {
 
 export type FulfillmentStatus =
   | { type: "open" }
-  | { type: "preparing" }
+  | { type: "packed" }
   | { type: "ready"; ready_at: EpochMilliseconds }
   | { type: "dispatched"; execution: FulfillmentExecution }
   | { type: "delivered"; execution: FulfillmentExecution; delivered_at: EpochMilliseconds }
@@ -89,6 +91,8 @@ export interface SelectedUnit {
   inventory_unit_id: string;
 }
 
+export type RentalIssueStatus = { type: "included" } | { type: "cancelled" } | { type: "moved" };
+
 export type FulfillmentLineType =
   | {
       type: "order_product";
@@ -97,14 +101,7 @@ export type FulfillmentLineType =
       cancelled_units: UnitSpan[];
       moved_units: UnitSpan[];
     }
-  | {
-      type: "rental_issue";
-      rental_id: string;
-      grant_version_id: string;
-      quantity: number;
-      cancelled_units: UnitSpan[];
-      moved_units: UnitSpan[];
-    }
+  | { type: "rental_issue"; rental_id: string; grant_version_id: string; status: RentalIssueStatus }
   | { type: "rental_replacement"; rental_id: string; grant_version_id: string };
 
 export interface FulfillmentLine {
@@ -269,6 +266,20 @@ export interface FulfillmentFindParams extends FindFulfillmentsParams {
   index: string;
 }
 
+export interface FindFulfillmentsByOrderParams {
+  space_id: string;
+  order_id: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface FindFulfillmentsByRentalParams {
+  space_id: string;
+  rental_id: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
 export type UserFulfillmentMethod =
   | { type: "delivery" }
   | { type: "pickup"; location_id: string };
@@ -276,7 +287,7 @@ export type UserFulfillmentMethod =
 export type UserFulfillmentStatus =
   | { type: "scheduled" }
   | { type: "pending" }
-  | { type: "preparing" }
+  | { type: "packed" }
   | { type: "ready_for_pickup"; ready_at: EpochMilliseconds }
   | { type: "dispatched"; dispatched_at: EpochMilliseconds }
   | { type: "delivered"; dispatched_at: EpochMilliseconds; delivered_at: EpochMilliseconds }
@@ -325,7 +336,6 @@ export type MinimumProgressMonthState =
       current_quantity: number;
       minimum_quantity: number;
       remaining_quantity: number;
-      attention: boolean;
       grace: boolean;
       paused: boolean;
       inactive: boolean;

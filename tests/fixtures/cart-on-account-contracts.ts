@@ -53,7 +53,7 @@ export type OnAccountContracts = [
   Assert<Equal<Awaited<ReturnType<Cart["checkoutOnAccount"]>>, CheckoutAcceptance>>,
   Assert<Missing<Cart, "retainOnAccountCheckout">>,
   Assert<Equal<Parameters<ArkyClient["commerce"]["cart"]["checkoutOnAccount"]>[0], CheckoutCartOnAccountParams>>,
-  Assert<Equal<Required<ClientCheckoutCartInput, "language">, false>>,
+  Assert<Required<ClientCheckoutCartInput, "language">>,
   Assert<Extract<CheckoutPaymentChoice, { type: "on_account" }> extends { payment_option_id: string } ? true : false>,
   Assert<Equal<keyof SetCompanyPurchasingParams, "space_id" | "id" | "expected_updated_at" | "purchasing">>,
   Assert<Required<SetCompanyPurchasingParams, "expected_updated_at">>,

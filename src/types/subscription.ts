@@ -15,14 +15,15 @@ import type {
 import { ArkyError } from "./apiError";
 import type { SubscriptionDeliveryRateOffer } from "./cart";
 import type { UsageWindow } from "./order";
-import type { AcceptedPrice, PriceRef, AccessBilling, SubscriptionFeeTax } from "./price";
+import type { AcceptedPrice } from "./price";
 import type {
+  AccessPlanFeeTax,
   AccessPlanSwitch,
   OneTimeStay,
   RecurringCadence,
+  RenewalRules,
   CancellationSettlement,
-  EntitlementDelivery,
-  RenewalPolicy,
+  GrantItemDelivery,
   MinimumScope,
   GrantUnit,
   ItemReset,
@@ -54,8 +55,8 @@ export type SwitchAdjustment =
   | {
       type: "switched";
       source_order_line_id: string;
-      from_plan_id: string;
-      to_plan_id: string;
+      from_access_plan_id: string;
+      to_access_plan_id: string;
       covered_period: TimeRange;
       effective_at: EpochMilliseconds;
       source_total: number;
@@ -72,10 +73,10 @@ export type SubscriptionPaymentMethod =
   | { type: "none" }
   | { type: "card"; binding: CardPaymentBinding };
 
-export type SubscriptionNeverStatus =
+export type OneTimeGrantStatus =
   | { type: "awaiting_activation" }
-  | { type: "active"; access_end: When }
-  | { type: "cancelled"; ended_at: EpochMilliseconds };
+  | { type: "active" }
+  | { type: "cancelled"; at: EpochMilliseconds };
 
 export type SubscriptionBlockCause =
   | { type: "period_missed" }
@@ -97,7 +98,7 @@ export type SubscriptionPauseCause =
   | { type: "requested"; reason: string; resumes: When }
   | { type: "renewal_unpaid"; order_id: string };
 
-export type SubscriptionEveryStatus =
+export type RecurringGrantStatus =
   | { type: "awaiting_activation" }
   | { type: "active"; occurrence: number; renewal_end: When }
   | { type: "blocked"; occurrence: number; cause: SubscriptionBlockCause; blocked_at: EpochMilliseconds; renewal_end: When }
@@ -105,17 +106,17 @@ export type SubscriptionEveryStatus =
   | { type: "cancelled"; occurrence: number; ended_at: EpochMilliseconds };
 
 export interface MinimumDescriptor {
-  variants: MeasuredVariant[];
   amount: number;
   unit: GrantUnit;
+  variants: MeasuredVariant[];
   scope: MinimumScope;
 }
 
 export type UsageSource = { type: "own" } | { type: "continued"; origin_grant_item_id: string };
 
 export type AccessGrantItemType =
-  | { type: "get_product"; variant_id: string; quantity: number; delivery: EntitlementDelivery; allocation_weight: number }
-  | { type: "rent_product"; variant_id: string; quantity: number; allocation_weight: number; tax_category_id: string }
+  | { type: "get_product"; variant_id: string; quantity: number; delivery: GrantItemDelivery; allocation_weight: number }
+  | { type: "rent_product"; variant_id: string; quantity: number; tax_category_id: string; allocation_weight: number }
   | { type: "booking_sessions"; booking_service_ids: string[]; sessions: number; reset: ItemReset; usage: UsageSource }
   | { type: "product_allowance"; variants: MeasuredVariant[]; amount: number; unit: GrantUnit; reset: ItemReset; usage: UsageSource }
   | { type: "purchase_limit"; variants: MeasuredVariant[]; amount: number; unit: GrantUnit; reset: ItemReset; usage: UsageSource }
@@ -123,7 +124,7 @@ export type AccessGrantItemType =
   | { type: "space_features"; features: PlanFeatures };
 
 export type AccessGrantItemStatus =
-  | { type: "scheduled"; grant_version_id: string }
+  | { type: "scheduled" }
   | { type: "active" }
   | { type: "ended"; at: EpochMilliseconds };
 
@@ -155,7 +156,7 @@ export interface GrantItemUsage {
 }
 
 export type SubscriptionRenewal =
-  | { type: "never"; access_end: When }
+  | { type: "never" }
   | {
       type: "every";
       next_occurrence_index: number;
@@ -172,7 +173,7 @@ export type SubscriptionStatus =
 
 export type SubscriptionTarget =
   | { type: "self_subject" }
-  | { type: "space"; target_space_id: string };
+  | { type: "space"; space_id: string };
 
 export interface AccessRuleChoice {
   access_rule_id: string;
@@ -188,58 +189,57 @@ export interface SubscriptionDeliveryTerms {
   base_fee: number;
 }
 
-export interface SubscriptionAssignedTerms {
-  negotiated_minimum: boolean;
-  plan_id: string;
-  assigned_at: EpochMilliseconds;
-  by_identity_id?: string;
-}
-
 export interface SubscriptionPricedTerms {
-  plan_id: string;
-  renewal: RenewalPolicy;
-  fresh_on_switch: boolean;
-  restart_commitment: boolean;
   price: AcceptedPrice;
   unit_price: number;
   quantity: number;
+  fee_tax: AccessPlanFeeTax;
+  fresh_on_switch: boolean;
   deliveries: SubscriptionDeliveryTerms[];
   billing_address: OptionalAddress;
   purchase_order: PurchaseOrder;
 }
 
-export type AccessGrantOrigin =
-  | { type: "assigned"; assigned: SubscriptionAssignedTerms }
-  | { type: "priced"; priced: SubscriptionPricedTerms };
-
-export type SubscriptionSchedule =
-  | { type: "one_time"; stay: OneTimeStay; effective_at: EpochMilliseconds; timezone: string }
+export type AccessGrantVersionType =
+  | {
+      type: "assigned";
+      by_identity_id?: string;
+      negotiated_minimum: boolean;
+      effective_at: EpochMilliseconds;
+      timezone: string;
+    }
+  | {
+      type: "one_time";
+      priced: SubscriptionPricedTerms;
+      stay: OneTimeStay;
+      effective_at: EpochMilliseconds;
+      timezone: string;
+    }
   | {
       type: "recurring";
+      priced: SubscriptionPricedTerms;
+      renewal: RenewalRules;
       cadence: RecurringCadence;
       commitment: SubscriptionStay;
+      restart_commitment: boolean;
       effective_from_occurrence: number;
       timezone: string;
       anchor: EpochMilliseconds;
       anchor_occurrence_index: number;
     };
 
-export interface AccessGrantVersion {
-  grant_version_id: string;
-  access_id: string;
-  origin: AccessGrantOrigin;
-  schedule: SubscriptionSchedule;
-  fee_tax: SubscriptionFeeTax;
-}
-
-export type AccessGrantPendingChange =
-  | { type: "none" }
-  | { type: "switch"; version: AccessGrantVersion; pending_card: SubscriptionPaymentMethod };
-
 export type AccessGrantVersionOutcome =
   | { type: "replaced"; next_grant_version_id: string }
   | { type: "withdrawn"; reason: string }
-  | { type: "expired"; reason: string };
+  | { type: "expired"; reason: string }
+  | { type: "grant_ended" };
+
+export interface AccessGrantVersion {
+  id: string;
+  access_plan_id: string;
+  access_id: string;
+  type: AccessGrantVersionType;
+}
 
 export interface SubscriptionAgreement {
   version: AccessGrantVersion;
@@ -261,7 +261,7 @@ export interface SubscriptionTermsAccess {
 }
 
 export interface SubscriptionTermsDetail extends SubscriptionAgreement {
-  offering_id: string;
+  access_offering_id: string;
   access_offering: SubscriptionTermsAccessOffering;
   access: SubscriptionTermsAccess;
 }
@@ -269,7 +269,7 @@ export interface SubscriptionTermsDetail extends SubscriptionAgreement {
 export interface Subscription {
   id: string;
   space_id: string;
-  offering_id: string;
+  access_offering_id: string;
   access_id: string;
   subject: CommerceParty;
   target: SubscriptionTarget;
@@ -329,22 +329,35 @@ export interface SubscriptionProductChoice {
   variant_id: string;
 }
 
-export interface SubscriptionSnapshot {
-  offering_id: string;
-  plan_id: string;
-  access_id: string;
-  renewal: RenewalPolicy;
-  billing: AccessBilling;
-  stay: SubscriptionStay;
-  fee_tax: SubscriptionFeeTax;
-  benefits: AccessRuleChoice[];
-  price: AcceptedPrice;
-  unit_price: number;
-}
+export type SubscriptionSnapshot =
+  | {
+      type: "one_time";
+      access_offering_id: string;
+      access_plan_id: string;
+      access_id: string;
+      stay: OneTimeStay;
+      fee_tax: AccessPlanFeeTax;
+      benefits: AccessRuleChoice[];
+      price: AcceptedPrice;
+      unit_price: number;
+    }
+  | {
+      type: "recurring";
+      access_offering_id: string;
+      access_plan_id: string;
+      access_id: string;
+      cadence: RecurringCadence;
+      commitment: SubscriptionStay;
+      renewal: RenewalRules;
+      fee_tax: AccessPlanFeeTax;
+      benefits: AccessRuleChoice[];
+      price: AcceptedPrice;
+      unit_price: number;
+    };
 
 export type ClientGrantItemType =
   | { type: "space_features" }
-  | { type: "get_product"; variant_id: string; quantity: number; delivery: EntitlementDelivery }
+  | { type: "get_product"; variant_id: string; quantity: number; delivery: GrantItemDelivery }
   | { type: "rent_product"; variant_id: string; quantity: number; tax_category_id: string }
   | { type: "booking_sessions"; booking_service_ids: string[]; sessions: number; reset: ItemReset }
   | { type: "product_allowance"; variants: MeasuredVariant[]; amount: number; unit: GrantUnit; reset: ItemReset }
@@ -356,16 +369,30 @@ export interface ClientAccessRuleChoice {
   type: ClientGrantItemType;
 }
 
-export type SubscriptionSelfSnapshot = Omit<
-  SubscriptionSnapshot,
-  "renewal" | "price" | "unit_price" | "fee_tax" | "benefits"
-> & { benefits: ClientAccessRuleChoice[] };
+export type SubscriptionSelfSnapshot =
+  | {
+      type: "one_time";
+      access_offering_id: string;
+      access_plan_id: string;
+      access_id: string;
+      stay: OneTimeStay;
+      benefits: ClientAccessRuleChoice[];
+    }
+  | {
+      type: "recurring";
+      access_offering_id: string;
+      access_plan_id: string;
+      access_id: string;
+      cadence: RecurringCadence;
+      commitment: SubscriptionStay;
+      benefits: ClientAccessRuleChoice[];
+    };
 
 export interface AccessGrantHistory extends SubscriptionAgreement {
   id: string;
   space_id: string;
   grant_id: string;
-  offering_id: string;
+  access_offering_id: string;
   outcome: AccessGrantVersionOutcome;
   closed_at: EpochMilliseconds;
   access_offering: SubscriptionTermsAccessOffering;
@@ -390,7 +417,7 @@ export interface FindSubscriptionsParams {
   identity_id?: string;
   company_id?: string;
   company_location_id?: string;
-  offering_id?: string;
+  access_offering_id?: string;
   access_id?: string;
   target_space_id?: string;
   renewal_type?: "never" | "every";
@@ -408,12 +435,12 @@ export interface AssignSubscriptionParams {
   minimum_amount?: number;
   space_id: string;
   id: string;
-  offering_id: string;
-  plan_id: string;
+  access_offering_id: string;
+  access_plan_id: string;
   access_id: string;
   subject: CommerceParty;
   target: SubscriptionTarget;
-  access_end: When;
+  valid_until: When;
 }
 
 export interface CancelSubscriptionBaseParams extends SubscriptionActionParams {
@@ -478,7 +505,7 @@ export interface ReviewSwitchSubscriptionParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   access_id: string;
-  price: PriceRef;
+  price_id: string;
   choices?: SubscriptionProductChoice[];
   deliveries?: SubscriptionDeliveryTerms[];
   reason?: string;
@@ -538,7 +565,7 @@ export interface SubscriptionFindParams {
   identity_id?: string;
   company_id?: string;
   company_location_id?: string;
-  offering_id?: string;
+  access_offering_id?: string;
   access_id?: string;
   target_space_id?: string;
   renewal_type?: "every" | "never";
@@ -561,18 +588,6 @@ export interface GetSubscriptionTermsParams {
   space_id: string;
   id: string;
   grant_version_id: string;
-}
-
-export interface TransferSubscriptionMinimumParams {
-  space_id: string;
-  from_grant_id: string;
-  to_grant_id: string;
-  quantity: number;
-  reason: string;
-}
-
-export interface SubscriptionMinimumTransfer {
-  transferred: number;
 }
 
 export interface GetSubscriptionCalendarParams {
@@ -627,7 +642,7 @@ export interface GetSubscriptionSwitchDeliveryOptionsParams {
   language: string;
   to_access_id: string;
   choices?: SubscriptionProductChoice[];
-  price: PriceRef;
+  price_id: string;
   deliveries?: SubscriptionDeliveryTerms[];
 }
 
@@ -674,8 +689,8 @@ export class SubscriptionJoinError extends ArkyError {
 
 export interface JoinFreeSubscriptionParams {
   minimum_amount?: number;
-  plan_id?: string;
-  offering_id: string;
+  access_plan_id?: string;
+  access_offering_id: string;
   access_id: string;
   language: string;
   tier?: string;

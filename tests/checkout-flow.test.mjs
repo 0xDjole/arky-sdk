@@ -522,7 +522,7 @@ test("the flow keeps its checkout in its own cart scope, so the client's shared 
   });
   const { arky, checkout } = await readyCheckout();
   await assert.rejects(checkout.place(), (error) => error instanceof CheckoutFlowError && error.code === "interrupted");
-  const shared = `arky:cart-checkout:v6:${encodeURIComponent(`client:${storefrontIdentity.spaceId}`)}`;
+  const shared = `arky:cart-checkout:v7:${encodeURIComponent(`client:${storefrontIdentity.spaceId}`)}`;
   assert.equal(storage.getItem(shared), null);
   assert.ok(storage.getItem(`${shared}:${encodeURIComponent(`identity|${ids.market}`)}`));
   assert.equal(await arky.arky.commerce.cart.pendingCheckout({ space_id: storefrontIdentity.spaceId }), null);

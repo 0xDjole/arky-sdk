@@ -132,18 +132,12 @@ export interface WorkingWindow {
   to: Duration;
 }
 
-export interface BookingHours {
+export interface WeeklyHours {
   weekly_availability: Partial<Record<Weekday, WorkingWindow[]>>;
   date_overrides: Record<CalendarDate, WorkingWindow[]>;
 }
 
-export interface BookingResourceWindow {
-  location_id: string;
-  from: Duration;
-  to: Duration;
-}
-
-export interface BookingResourceDateOverride {
+export interface BookingResourceDayHours {
   location_id: string;
   windows: WorkingWindow[];
 }
@@ -155,7 +149,6 @@ export type BookingResourceRefusalCode =
   | "BOOKING_RESOURCE.TIME_UNAVAILABLE"
   | "BOOKING_RESOURCE.TIME_IN_USE"
   | "BOOKING_RESOURCE.BOOKINGS_OUTSTANDING"
-  | "BOOKING_RESOURCE.IDENTITY_TAKEN"
   | "BOOKING_RESOURCE.SELF_BOOKING";
 
 export interface BookingResourceDailyLimit {
@@ -171,14 +164,13 @@ export interface BookingResourceDailyLimitInput {
 
 export interface BookingResourceTimeOff {
   id: string;
-  from: EpochMilliseconds;
-  to: EpochMilliseconds;
+  interval: TimeRange;
 }
 
 export interface BookingResourceSchedule {
   timezone: string;
-  weekly_availability: Partial<Record<Weekday, BookingResourceWindow[]>>;
-  date_overrides: Record<CalendarDate, BookingResourceDateOverride[]>;
+  weekly_availability: Partial<Record<Weekday, BookingResourceDayHours[]>>;
+  date_overrides: Record<CalendarDate, BookingResourceDayHours[]>;
   time_off: BookingResourceTimeOff[];
   daily_limits: BookingResourceDailyLimit[];
 }
@@ -191,12 +183,14 @@ export type BookingWindow =
   | { type: "no_advance_limit"; closes_before_start: Duration }
   | { type: "advance_limit"; opens_before_start: Duration; closes_before_start: Duration };
 
-export type BookingOfferingHours = { type: "all" } | { type: "only"; hours: BookingHours };
+export type BookingOfferingHours = { type: "all" } | { type: "only"; hours: WeeklyHours };
 
 export type BookingOfferingLocations =
   | { type: "all" }
   | { type: "ids"; location_ids: string[] }
   | { type: "elsewhere"; location_id: string };
+
+export type HierarchyField = { type: "none" } | { type: "parent_field"; parent_field_id: string };
 
 export type BookingOfferingCandidates =
   | { type: "ids"; booking_resource_ids: string[] }
@@ -206,7 +200,7 @@ export type BookingOfferingCandidates =
       resource_field_id: string;
       classification_field_id: string;
       record_id: string;
-      parent_field_id: string | null;
+      hierarchy: HierarchyField;
     };
 
 export type BookingResourceDemand = { type: "party" } | { type: "fixed"; units: number };
@@ -228,9 +222,16 @@ export type BookingOfferingRuleType =
 
 export interface BookingOfferingRule {
   id: string;
+  space_id: string;
+  booking_offering_id: string;
+  position: number;
   required: boolean;
   type: BookingOfferingRuleType;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
 }
+
+export type BookingOfferingRuleInput = Pick<BookingOfferingRule, "id" | "required" | "type">;
 
 export interface BookingOfferingHolds {
   buyer_confirms_within: Duration;
@@ -256,7 +257,6 @@ export interface BookingOffering {
   rules: BookingOfferingRule[];
   holds: BookingOfferingHolds;
   status: BookingOfferingStatus;
-  created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
@@ -588,6 +588,12 @@ export interface GetProductVariantParams {
   id: string;
 }
 
+export interface GetProductVariantByKeyParams {
+  space_id: string;
+  product_id: string;
+  key: string;
+}
+
 export interface GetProductVariantByBarcodeParams {
   space_id: string;
   barcode: string;
@@ -678,8 +684,8 @@ export interface GetBookingResourceByKeyParams {
 
 export interface BookingResourceScheduleInput {
   timezone: string;
-  weekly_availability: Partial<Record<Weekday, BookingResourceWindow[]>>;
-  date_overrides: Record<CalendarDate, BookingResourceDateOverride[]>;
+  weekly_availability: Partial<Record<Weekday, BookingResourceDayHours[]>>;
+  date_overrides: Record<CalendarDate, BookingResourceDayHours[]>;
   time_off: BookingResourceTimeOff[];
   daily_limits: BookingResourceDailyLimitInput[];
 }
@@ -714,8 +720,8 @@ export interface UpdateBookingResourceLocationHoursParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  weekly_availability: Partial<Record<Weekday, BookingResourceWindow[]>>;
-  date_overrides: Record<CalendarDate, BookingResourceDateOverride[]>;
+  weekly_availability: Partial<Record<Weekday, BookingResourceDayHours[]>>;
+  date_overrides: Record<CalendarDate, BookingResourceDayHours[]>;
   daily_limits?: BookingResourceDailyLimitInput[];
 }
 
@@ -725,14 +731,28 @@ export interface FindParentBookingResourcesParams {
   cursor?: string | null;
 }
 
+export interface FindBookingResourcesByIdentityParams {
+  space_id: string;
+  identity_id: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
 export type OwnBookingResourceScheduleInput = Omit<BookingResourceScheduleInput, "daily_limits">;
+
+export interface FindOwnBookingResourcesParams {
+  limit?: number;
+  cursor?: string | null;
+}
 
 export interface CreateOwnBookingResourceParams {
   id: string;
+  key: string;
   schedule: OwnBookingResourceScheduleInput;
 }
 
 export interface UpdateOwnBookingResourceParams {
+  id: string;
   expected_updated_at: EpochMilliseconds;
   schedule: OwnBookingResourceScheduleInput;
 }
@@ -744,7 +764,7 @@ export interface CreateBookingOfferingParams {
   booking_service_id: string;
   locations?: BookingOfferingLocations;
   hours?: BookingOfferingHours;
-  rules: BookingOfferingRule[];
+  rules: BookingOfferingRuleInput[];
   holds?: BookingOfferingHolds;
   status?: BookingOfferingEditableStatus;
 }
@@ -756,7 +776,7 @@ export interface UpdateBookingOfferingParams {
   key?: string;
   locations?: BookingOfferingLocations;
   hours?: BookingOfferingHours;
-  rules?: BookingOfferingRule[];
+  rules?: BookingOfferingRuleInput[];
   holds?: BookingOfferingHolds;
   status?: BookingOfferingEditableStatus;
 }
@@ -920,12 +940,12 @@ export type GetClientAvailabilityParams = CatalogReadOptions & {
 
 export type GetClientBookingResourceParams = CatalogContext & {
   id: string;
-  offering_id: string;
+  booking_offering_id: string;
 };
 
 export type FindClientBookingResourcesByIdsParams = CatalogContext & {
   ids: string[];
-  offering_id: string;
+  booking_offering_id: string;
 };
 
 export type FindLibraryParams = CompanyPartyQuery & {

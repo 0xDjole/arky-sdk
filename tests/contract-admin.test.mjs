@@ -29,15 +29,15 @@ const arkySurface = {
   "auth.push": ["register", "stop"],
   carrier: ["onSignedInChanged"],
   "carrier.credentials": ["getTokens", "refresh"],
-  "commerce.accessOffering": ["create", "createPlan", "delete", "deletePlan", "find", "findPlans", "get", "getByKey", "getPlan", "pauseMigration", "previewMigration", "resumeMigration", "startMigration", "stopMigration", "update", "updatePlan"],
+  "commerce.accessOffering": ["create", "createPlan", "delete", "deletePlan", "find", "findMigrations", "findPlans", "get", "getByKey", "getPlan", "getPlanByKey", "pauseMigration", "previewMigration", "resumeMigration", "startMigration", "stopMigration", "update", "updatePlan"],
   "commerce.accessOffering.catalog": ["find", "get", "getByKey"],
   "commerce.bookingOffering": ["create", "delete", "find", "findByResource", "findByService", "get", "getByKey", "update"],
-  "commerce.bookingResource": ["create", "delete", "find", "findParent", "get", "getByKey", "update", "updateLocationHours"],
+  "commerce.bookingResource": ["create", "delete", "find", "findByIdentity", "findParent", "get", "getByKey", "update", "updateLocationHours"],
   "commerce.bookingService": ["create", "delete", "find", "get", "getAvailability", "getByKey", "update"],
   "commerce.cart": ["acceptLink", "addLine", "checkout", "checkoutOnAccount", "clear", "create", "find", "findOffers", "forget", "get", "getCurrent", "getOrder", "issueChallenge", "joinFreeSubscription", "pendingCheckout", "precheck", "previewLink", "proveCode", "quote", "quoteFutureDeliveries", "quotePurchase", "recordSignInMerge", "recoverCheckout", "removeLine", "reorder", "retainCheckout", "review", "selectShippingMethod", "setFutureDeliveries", "update"],
   "commerce.cart.offer": ["create", "quote", "send", "withdraw"],
   "commerce.catalog": ["find", "findBookingOfferingsByIds", "findBookingResourcesByIds", "findBookingServiceOfferings", "findBookingServicesByIds", "findProductVariants", "findProductVariantsByIds", "findProductsByIds", "getAccess", "getBookingOffering", "getBookingResource", "getBookingService", "getBookingServiceAvailability", "getBookingServiceByKey", "getProduct", "getProductByKey", "getProductVariant", "getProductVariantById"],
-  "commerce.fulfillment": ["execute", "find", "findItems", "get", "getPickupCash", "getUnitSlots", "markDelivered", "recordPickupCash", "updateTracking"],
+  "commerce.fulfillment": ["execute", "find", "findByOrder", "findByRental", "findItems", "get", "getPickupCash", "getUnitSlots", "markDelivered", "recordPickupCash", "updateTracking"],
   "commerce.inventoryItem": ["create", "delete", "find", "get", "getByKey", "update"],
   "commerce.inventoryLevel": ["create", "find", "findStock", "get", "getAtLocation", "makeAvailable", "move", "receiveMove", "remove", "setAside"],
   "commerce.inventoryMovement": ["find", "get", "record"],
@@ -45,45 +45,45 @@ const arkySurface = {
   "commerce.library": ["download", "findAssets", "findGrants", "findProducts", "getProduct"],
   "commerce.minimumProgress": ["get"],
   "commerce.order": ["answerBookingByLink", "answerBookingItem", "cancel", "cancelBookingItem", "cancelBookingSeries", "cancelProductItem", "correctDeliveryAddress", "disputeIdentity", "downloadAsset", "find", "findBookingItems", "findBookingReminders", "findFinancialSummaries", "findFulfillments", "findOrdersPayments", "findPayments", "findProducts", "fromLink", "get", "getFinancialSummary", "getPayment", "rescheduleBookingItem", "rescheduleBookingSeries", "resendReceipt", "resizeBookingItem", "resumePayment", "retainedToken", "revokeAccess", "stepBookingItem", "takeOffBookingSupplement", "update", "updateBookingItem"],
-  "commerce.order.fiscalReceipt": ["copy", "correct", "deliver", "find", "get", "issue", "settle"],
+  "commerce.order.fiscalReceipt": ["copy", "correct", "deliver", "find", "findByOrder", "get", "issue", "settle"],
   "commerce.order.credit": ["create", "find", "get", "void"],
   "commerce.orderInvoice": ["attachOutside", "createOutsideCreditNote", "deleteOutsideCreditNote", "detachOutside", "find", "findUnissued", "get", "issue", "reissue"],
-  "commerce.payment": ["cancel", "dismissIncoming", "find", "findIncoming", "get", "record", "resolveCharge", "resolveHold", "retryIncoming", "void"],
+  "commerce.payment": ["cancel", "find", "get", "record", "resolveCharge", "resolveHold", "void"],
   "commerce.paymentMethod": ["cancelSetup", "completeSetup", "find", "get", "requestSetup", "revoke", "startSetup"],
   "commerce.paymentRefund": ["allocate", "cancel", "create", "recordMade", "recordReceipt", "resolve"],
-  "commerce.price": ["batch", "copy", "create", "delete", "find", "get", "update"],
+  "commerce.price": ["batch", "copy", "create", "delete", "find", "get", "getByTarget", "update"],
   "commerce.product": ["create", "delete", "find", "get", "getByKey", "import", "update"],
-  "commerce.productVariant": ["create", "delete", "find", "findFiles", "get", "getByBarcode", "getFile", "update"],
+  "commerce.productVariant": ["create", "delete", "find", "findFiles", "get", "getByBarcode", "getByKey", "getFile", "update"],
   "commerce.promotion": ["create", "delete", "find", "get", "getByKey", "update"],
   "commerce.promotionCode": ["create", "createBatch", "delete", "find", "get", "getByCode", "update"],
-  "commerce.rental": ["execute", "find", "get"],
-  "commerce.return": ["cancel", "create", "execute", "find", "findRentalOptions", "get", "getDestinationOptions", "getInspectionUnit", "getOrderOptions", "credit", "updateTrackings"],
-  "commerce.subscription": ["assign", "cancel", "changeTerms", "find", "findChanges", "findHistory", "findOrders", "get", "getCalendar", "getDeliveryOptions", "getSwitchDeliveryOptions", "getTerms", "pause", "resume", "reviewCancellation", "reviewSwitch", "reviewTerms", "revoke", "scheduleEnd", "selectPaymentMethod", "skipNext", "switch", "transferMinimum", "withdrawTerms"],
-  companies: ["create", "delete", "find", "findAssignableAccess", "findLocations", "findMemberships", "get", "getAccess", "reviewTaxRegistration", "setPurchasing", "setTax", "submitTaxRegistration", "update", "updateForMember"],
+  "commerce.rental": ["execute", "find", "findByIds", "get"],
+  "commerce.return": ["cancel", "create", "execute", "find", "findByOrder", "findByRental", "findRentalOptions", "get", "getDestinationOptions", "getInspectionUnit", "getOrderOptions", "credit", "updateTrackings"],
+  "commerce.subscription": ["assign", "cancel", "changeTerms", "find", "findChanges", "findHistory", "findOrders", "get", "getCalendar", "getDeliveryOptions", "getSwitchDeliveryOptions", "getTerms", "pause", "resume", "reviewCancellation", "reviewSwitch", "reviewTerms", "revoke", "scheduleEnd", "selectPaymentMethod", "skipNext", "switch", "withdrawTerms"],
+  companies: ["create", "delete", "find", "findAssignableAccess", "findLocations", "findMemberships", "get", "getAccess", "getByKey", "reviewTaxRegistration", "setPurchasing", "setTax", "submitTaxRegistration", "update", "updateForMember"],
   "companies.identityAccess": ["create", "delete", "find", "get", "resendInvite", "update"],
-  "companies.location": ["create", "createForMember", "delete", "find", "get", "reviewTaxRegistration", "setPurchasing", "setTax", "submitTaxRegistration", "update", "updateForMember"],
+  "companies.location": ["create", "createForMember", "delete", "find", "get", "getByKey", "reviewTaxRegistration", "setPurchasing", "setTax", "submitTaxRegistration", "update", "updateForMember"],
   content: ["load", "loadLinked", "loadRecords", "resolveFields"],
   "content.collection": ["create", "delete", "find", "findRecords", "get", "getByKey", "getCleanup", "update"],
   "content.collectionRecord": ["create", "delete", "fileLink", "find", "findLinked", "get", "getByKey", "import", "print", "update"],
   defaultAccessGrant: ["create", "delete", "find", "get", "update"],
-  experiments: ["complete", "create", "delete", "find", "get", "getResults", "pause", "recordExposure", "resume", "start", "update", "use", "useMany"],
-  identities: ["addChannel", "block", "create", "erase", "export", "find", "findRecords", "findSessions", "get", "getFile", "import", "merge", "previewImport", "removeChannel", "revokeAllSessions", "revokeSession", "startRecovery", "unblock", "update", "verifyRecovery"],
+  experiments: ["complete", "create", "delete", "find", "get", "getByKey", "getResults", "pause", "recordExposure", "resume", "start", "update", "use", "useMany"],
+  identities: ["addChannel", "block", "create", "erase", "export", "find", "findRecords", "findSessions", "get", "getByKey", "getFile", "import", "merge", "previewImport", "removeChannel", "revokeAllSessions", "revokeSession", "startRecovery", "unblock", "update", "verifyRecovery"],
   "identities.messageSuppression": ["blockEmail", "blockPhone", "find", "get", "recordResubscribe", "recordUnsubscribe", "releasePhone", "unblockEmail"],
-  index: ["available", "create", "delete", "find", "get"],
+  index: ["available", "create", "delete", "find", "get", "getByKey"],
+  jobs: ["dismiss", "find", "get", "retry"],
   layout: ["create", "delete", "find", "get", "getByKey", "update"],
-  "layout.element": ["find", "save"],
+  "layout.element": ["find", "getByKey", "save"],
   live: ["subscribe"],
   me: ["delete", "export", "findBookings", "findMemberships", "findSpaces", "getFile", "getMe", "getSpaces", "resubscribe", "setAlertPhone", "unsubscribe", "updateProfile"],
-  "me.bookingResource": ["create", "findBookings", "get", "update"],
+  "me.bookingResource": ["create", "find", "findBookings", "update"],
   "me.cartConfirmations": ["accept", "decline", "find"],
   "me.session": ["find", "revoke"],
   "me.token": ["create", "delete", "find", "revoke"],
   media: ["create", "delete", "find", "findVoices", "get", "replaceContent", "speak", "update"],
-  messageBroadcast: ["create", "delete", "fields", "find", "get", "preview", "schedule", "send", "test", "unschedule", "unsubscribe", "update"],
+  messageBroadcast: ["create", "delete", "fields", "find", "get", "getByKey", "preview", "schedule", "send", "test", "unschedule", "unsubscribe", "update"],
   newsletter: ["join", "requestCode"],
   "notification.emailAddress": ["create", "delete", "find", "findParentDomains", "get", "getReadiness"],
-  "notification.incomingMail": ["find", "retry"],
-  "notification.messageRule": ["create", "delete", "find", "findStarters", "get", "preview", "sendBookingReminder", "test", "update"],
+  "notification.messageRule": ["create", "delete", "find", "findStarters", "get", "getByKey", "preview", "sendBookingReminder", "test", "update"],
   "notification.message": ["find", "get"],
   pageViews: ["send"],
   parentAccess: ["find"],
@@ -93,19 +93,19 @@ const arkySurface = {
   "space.auditLog": ["find"],
   "space.counts": ["getReport", "getStatuses"],
   "space.country": ["find", "get"],
-  "space.delegates": ["acceptInvite", "createIdentity", "delete", "find", "findInvites", "get", "handoverChannel", "invite", "resendInvite", "setStatus", "verifyHandoverChannel"],
+  "space.delegates": ["acceptInvite", "createIdentity", "delete", "find", "findInvites", "get", "handoverChannel", "invite", "resendInvite", "verifyHandoverChannel"],
   "space.domains": ["activate", "add", "remove", "setSubdomains", "verify"],
-  "space.fiscalDevice": ["archive", "create", "find", "get", "release", "rename"],
+  "space.fiscalDevice": ["archive", "create", "find", "get", "getByKey", "release", "rename"],
   "space.fiscalDevice.token": ["create", "find", "revoke"],
   "space.identityAccess": ["acceptInvite", "changeStatus", "delete", "findDirectory", "findSessions", "get", "getOwn", "invite", "resendInvite", "revokeSession", "updateAccess"],
   "space.invoiceNumbers": ["confirm", "find"],
   "space.location": ["create", "delete", "find", "get", "getByKey", "setFiscal", "update"],
   "space.market": ["create", "delete", "find", "get", "getByKey", "update"],
   "space.networkSpace": ["changeType", "create", "find"],
-  "space.paymentOption": ["create", "createSimulatedMonri", "createSimulatedStripe", "createMonri", "createStripe", "find", "get", "getByKey", "update"],
+  "space.paymentOption": ["create", "createMonri", "createStripe", "find", "get", "getByKey", "update"],
   "space.phoneNumber": ["create", "delete", "find", "get", "setUpAgain"],
   "space.plan": ["get"],
-  "space.provider": ["checkResendSetup", "checkStripeSetup", "connectAnthropic", "connectSimulatedAnthropic", "connectSimulatedCerebras", "connectSimulatedCroatiaCis", "connectSimulatedDeepSeek", "connectSimulatedElevenLabs", "connectSimulatedInstagram", "connectSimulatedMonri", "connectSimulatedOfsCloud", "connectSimulatedOpenAi", "connectSimulatedPush", "connectSimulatedResend", "connectSimulatedStripe", "connectSimulatedTurnstile", "connectSimulatedTwilio", "connectSimulatedViber", "connectSimulatedWhatsApp", "connectCerebras", "connectCroatiaCis", "connectDeepSeek", "connectElevenLabs", "connectInstagram", "connectMonri", "connectOfsCloud", "connectOpenAi", "connectPush", "connectResend", "connectSmsName", "connectSmsNumber", "connectStripe", "connectTurnstile", "connectTwilio", "connectViber", "connectWhatsApp", "delete", "find", "findLogins", "findParentLogins", "findResendDomains", "get", "refreshStripe", "replaceAnthropicKey", "replaceCerebrasKey", "replaceCroatiaCisCertificate", "replaceDeepSeekKey", "replaceElevenLabsKey", "replaceInstagramKeys", "replaceMonriMerchantKey", "replaceOpenAiKey", "replacePushKeys", "replaceResendKey", "replaceStripeKeys", "replaceTurnstileKey", "replaceTwilioAuthToken", "replaceViberKeys", "replaceWhatsAppKeys", "saveStripeWebhookSecret", "setResendStandardAddresses", "setStatus", "setUpElevenLabsAgain"],
+  "space.provider": ["checkStripeSetup", "connectAnthropic", "connectSimulatedAnthropic", "connectSimulatedCerebras", "connectSimulatedCroatiaCis", "connectSimulatedDeepSeek", "connectSimulatedElevenLabs", "connectSimulatedInstagram", "connectSimulatedMonri", "connectSimulatedOfsCloud", "connectSimulatedOpenAi", "connectSimulatedPush", "connectSimulatedResend", "connectSimulatedStripe", "connectSimulatedTurnstile", "connectSimulatedTwilio", "connectSimulatedViber", "connectSimulatedWhatsApp", "connectCerebras", "connectCroatiaCis", "connectDeepSeek", "connectElevenLabs", "connectInstagram", "connectMonri", "connectOfsCloud", "connectOpenAi", "connectPush", "connectResend", "connectSmsName", "connectSmsNumber", "connectStripe", "connectTurnstile", "connectTwilio", "connectViber", "connectWhatsApp", "delete", "find", "findLogins", "findParentLogins", "findResendDomains", "get", "refreshStripe", "replaceAnthropicKey", "replaceCerebrasKey", "replaceCroatiaCisCertificate", "replaceDeepSeekKey", "replaceElevenLabsKey", "replaceInstagramKeys", "replaceMonriMerchantKey", "replaceOpenAiKey", "replacePushKeys", "replaceResendKey", "replaceStripeKeys", "replaceTurnstileKey", "replaceTwilioAuthToken", "replaceViberKeys", "replaceWhatsAppKeys", "saveStripeWebhookSecret", "setResendStandardAddresses", "setStatus", "setUpElevenLabsAgain"],
   "space.salesChannel": ["create", "delete", "find", "get", "getByKey", "update"],
   "space.shippingMethod": ["create", "delete", "find", "get", "getByKey", "update"],
   "space.shippingProfile": ["create", "delete", "find", "get", "getByKey", "update"],
@@ -121,10 +121,9 @@ const arkySurface = {
   "space.usage": ["get"],
   "space.writtenText": ["create"],
   "space.zone": ["create", "delete", "find", "get", "getByKey", "update"],
-  "support.call": ["blockedCleanup", "find", "get", "getRecordingLink", "retryCleanup", "startWebrtc"],
+  "support.call": ["find", "get", "getRecordingLink", "startWebrtc"],
   "support.inboxConversation": ["addParticipant", "assign", "changeChatVisibility", "confirmProposal", "createInvite", "declineProposal", "find", "findClient", "findClientMessages", "findInvites", "findMessages", "get", "getMessage", "getMessageMediaLink", "handBack", "markRead", "markUnread", "redeemInvite", "removeParticipant", "reopen", "reply", "resolve", "revokeInvite", "selectReplyEmail", "sendIdentityPhoneMessage", "sendMessage", "sendSms", "snooze", "start", "startChat", "startEmail", "streamMessage", "updateDetails"],
-  "support.inbox": ["create", "delete", "find", "get", "update"],
-  "support.incomingPhone": ["find", "retry"],
+  "support.inbox": ["create", "delete", "find", "findSummaries", "get", "getByKey", "update"],
 };
 
 function surfaceOf(client) {
@@ -189,7 +188,7 @@ test("deleted features, split index managers, and discovery list methods are abs
   for (const removed of ["buildHook", "paymentTerms", "taxRule", "shippingRate", "marketZone", "storefrontClient", "index", "listIndex", "lists"]) {
     assert.equal(removed in client.space, false, removed);
   }
-  for (const removed of ["stop", "emailSender", "emailProvider", "outgoingEmail", "outgoingMessage"]) assert.equal(removed in client.notification, false, removed);
+  for (const removed of ["stop", "emailSender", "emailProvider", "outgoingEmail", "outgoingMessage", "incomingMail"]) assert.equal(removed in client.notification, false, removed);
   assert.equal("emails" in client.space, false);
   assert.equal("entryAccess" in client.content, false);
   assert.equal("query" in client, false);
@@ -202,7 +201,7 @@ test("deleted features, split index managers, and discovery list methods are abs
   assert.equal("query" in client.access, false);
   assert.equal("query" in client.commerce.catalog, false);
   assert.equal("submitFeedback" in client.support.inboxConversation, false);
-  for (const removed of ["channel", "ai", "desk", "assistant", "agent", "conversation"]) assert.equal(removed in client.support, false, removed);
+  for (const removed of ["channel", "ai", "desk", "assistant", "agent", "conversation", "incomingPhone"]) assert.equal(removed in client.support, false, removed);
   assert.equal("agentIdentityAccess" in client, false);
   assert.equal("category" in client.content, false);
   for (const removed of ["subscription", "open", "networkCategory", "networkAccess"]) assert.equal(removed in client.space, false, removed);
@@ -222,14 +221,13 @@ test("broadcasts are created under the app-picked id, scheduled, sent and tested
   const testId = "1a5c8e27-4b39-4d60-a2f7-9e3d0c6b5a18";
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? { deleted: true } : { id: broadcastId });
   const api = arky().messageBroadcast;
-  const audience = { type: "subscribers", include: [{ type: "access_offering", offering_id: "accessOffering" }], exclude: [], conditions: [] };
-  const offeringAudience = { type: "subscribers", include: [{ type: "access", access_id: "access" }], exclude: [{ type: "access_offering", offering_id: "accessOffering" }], conditions: [{ type: "ordered_within", within: 30, timezone: "Europe/Sarajevo" }] };
-  const content = { en: { subject: "Spring", preheader: null, html: "<p>Spring</p>", text: "Spring" } };
-  const emailType = { type: "email", email: { sender_provider_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", from_name: "Shop", reply_to_provider_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", default_language: "en", content }, audience };
-  const otherType = { ...emailType, email: { ...emailType.email, from_name: "Shop team" }, audience: offeringAudience };
+  const audience = { type: "subscribers", include: [{ type: "access_offering", access_offering_id: "accessOffering" }], exclude: [], conditions: [] };
+  const offeringAudience = { type: "subscribers", include: [{ type: "access", access_id: "access" }], exclude: [{ type: "access_offering", access_offering_id: "accessOffering" }], conditions: [{ type: "ordered_within", within: 30, timezone: "Europe/Sarajevo" }] };
+  const content = { en: { subject: "Spring", preheader: { type: "none" }, html: "<p>Spring</p>", text: "Spring" } };
+  const type = { type: "email", email: { sender_provider_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", from_name: "Shop", reply_to_provider_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", default_language: "en", content } };
   await api.get({ space_id: SPACE_ID, id: broadcastId });
-  await api.create({ space_id: SPACE_ID, id: broadcastId, key: "spring", type: emailType });
-  await api.update({ space_id: SPACE_ID, id: broadcastId, expected_updated_at: 1, type: otherType });
+  await api.create({ space_id: SPACE_ID, id: broadcastId, key: "spring", type, audience });
+  await api.update({ space_id: SPACE_ID, id: broadcastId, expected_updated_at: 1, audience: offeringAudience });
   await api.preview({ space_id: SPACE_ID, id: broadcastId, language: "en" });
   await api.test({ space_id: SPACE_ID, id: broadcastId, outgoing_message_id: testId, language: "en" });
   await api.schedule({ space_id: SPACE_ID, id: broadcastId, expected_updated_at: 2, send_at: 1_900_000_000_000 });
@@ -239,8 +237,8 @@ test("broadcasts are created under the app-picked id, scheduled, sent and tested
   const base = `/v1/spaces/${SPACE_ID}/message-broadcasts`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", `${base}/${broadcastId}`, {}, null],
-    ["POST", base, {}, { id: broadcastId, key: "spring", type: emailType }],
-    ["PUT", `${base}/${broadcastId}`, {}, { expected_updated_at: 1, type: otherType }],
+    ["POST", base, {}, { id: broadcastId, key: "spring", type, audience }],
+    ["PUT", `${base}/${broadcastId}`, {}, { expected_updated_at: 1, audience: offeringAudience }],
     ["POST", `${base}/${broadcastId}/preview`, {}, { language: "en" }],
     ["POST", `${base}/${broadcastId}/test`, {}, { id: testId, language: "en" }],
     ["POST", `${base}/${broadcastId}/schedule`, {}, { expected_updated_at: 2, send_at: 1_900_000_000_000 }],
@@ -248,7 +246,7 @@ test("broadcasts are created under the app-picked id, scheduled, sent and tested
     ["POST", `${base}/${broadcastId}/send`, {}, { expected_updated_at: 4 }],
     ["DELETE", `${base}/${broadcastId}`, { expected_updated_at: "5" }, null],
   ]);
-  await assert.rejects(async () => api.create({ space_id: SPACE_ID, id: "spring", key: "spring", type: emailType }), TypeError);
+  await assert.rejects(async () => api.create({ space_id: SPACE_ID, id: "spring", key: "spring", type, audience }), TypeError);
   await assert.rejects(async () => api.test({ space_id: SPACE_ID, id: broadcastId, outgoing_message_id: "test-1", language: "en" }), {
     name: "TypeError",
     message: "The test email id must be a canonical UUID v4 picked by the app",

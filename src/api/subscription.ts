@@ -30,12 +30,10 @@ import type {
   SubscriptionDetail,
   SubscriptionFindParams,
   SubscriptionListItem,
-  SubscriptionMinimumTransfer,
   SubscriptionSwitchReview,
   SubscriptionTermsChange,
   SubscriptionTermsDetail,
   SwitchSubscriptionParams,
-  TransferSubscriptionMinimumParams,
   WithdrawSubscriptionTermsParams,
 } from "../types/subscription";
 import { requireId } from "../utils/ids";
@@ -164,23 +162,6 @@ export const createSubscriptionApi = (apiConfig: ApiConfig) => {
         ...options,
         params: query,
       });
-    },
-
-    transferMinimum(
-      params: TransferSubscriptionMinimumParams,
-      options?: RequestOptions,
-    ): Promise<SubscriptionMinimumTransfer> {
-      const { space_id, from_grant_id, to_grant_id, quantity, reason } = params;
-      return apiConfig.httpClient.post<SubscriptionMinimumTransfer>(
-        spacePath(space_id, `${collection}/transfer-minimum`),
-        {
-          from_grant_id: requireId(from_grant_id, "subscription"),
-          to_grant_id: requireId(to_grant_id, "subscription"),
-          quantity,
-          reason,
-        },
-        options,
-      );
     },
 
     getCalendar(params: GetSubscriptionCalendarParams, options?: RequestOptions): Promise<SubscriptionCalendar> {

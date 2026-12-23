@@ -11,6 +11,7 @@ import type {
   GetProductByKeyParams,
   GetProductParams,
   GetProductVariantByBarcodeParams,
+  GetProductVariantByKeyParams,
   GetProductVariantFileParams,
   GetProductVariantParams,
   ImportProductsParams,
@@ -94,6 +95,13 @@ export const createProductVariantApi = (apiConfig: ApiConfig) => ({
   get(params: GetProductVariantParams, options?: RequestOptions): Promise<ProductVariant> {
     return apiConfig.httpClient.get<ProductVariant>(
       spaceRecordPath(params.space_id, "product-variants", params.id),
+      options,
+    );
+  },
+
+  getByKey(params: GetProductVariantByKeyParams, options?: RequestOptions): Promise<ProductVariant> {
+    return apiConfig.httpClient.get<ProductVariant>(
+      `${spaceRecordPath(params.space_id, "products", params.product_id)}/variants/by-key/${segment(params.key)}`,
       options,
     );
   },

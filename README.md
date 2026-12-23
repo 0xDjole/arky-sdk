@@ -17,7 +17,7 @@ Pin the exact version so the Server, Admin, and storefront apps move together.
 | A website or storefront web app | `initialize({ spaceId, salesChannelId }, options)` — reactive store (`catalog_access`, entity `.find`, `store.live`, `content.resolveFields`, cart, checkout, booking calendar, `store.arky`) | `arky-sdk` |
 | Staff consoles, scripts, agents, custom state | `createArky(config)` — unified client (`arky.index`, entity `.find`, `arky.me.find*`, `arky.live`, domain namespaces) | `arky-sdk` |
 | A React app | `createArkyReact<ArkyClient>()` / `createArkyReact<ArkyStore>()` — `.useQuery`, `.useInfiniteQuery`, `.useMutation`, `.options`, `.key`, `.infiniteOptions`, `.infiniteKey`, plus explicit `useLive(spaceId, topics, queryKeys, enabled?)` | `arky-sdk/react` |
-| Standalone helpers | `PIN_MIN_DIGITS`, `PIN_MAX_DIGITS`, `isValidPin`, `mountChallenge`, `preferredCatalogTier`, price formatting, field extraction, image URLs, pagination, record links (`recordLink`, `recordField`, `RECORD_LINK_TYPES`), payment outcomes, order tokens | `arky-sdk` / `arky-sdk/utils` |
+| Standalone helpers | `PIN_MIN_DIGITS`, `PIN_MAX_DIGITS`, `isValidPin`, `mountChallenge`, `preferredCatalogTier`, `canBrowseCatalog`, price formatting, field extraction, collection fields (`topLevelFields`, `childFields`, `collectionFieldInput`), image URLs, pagination, record links (`recordLink`, `recordField`, `RECORD_LINK_TYPES`), payment outcomes, order tokens | `arky-sdk` / `arky-sdk/utils` |
 | Types & errors only | TypeScript types, `ArkyError`, `ArkyApiError`, `ArkyNetworkError` | `arky-sdk/types` |
 
 ## Unified Index & Entity `.find` Model
@@ -28,6 +28,13 @@ Every indexed search across spaces uses entity-owned flat `.find` methods on `cr
 - **Entity `.find({ space_id, index, ...filters })`**: query any entity index via `POST /v1/spaces/{space_id}/<entity>/query` with flat `{ index, ...filters }` (`arky.commerce.catalog.find`, `arky.commerce.order.find`, `arky.content.collectionRecord.find`, etc.).
 - **`arky.me.{findBookings, findMemberships, findSpaces}`**: query caller-scoped indexes via `POST /v1/identities/me/{bookings,memberships,spaces}/query`.
 - **`store.<entity>.find({ index, ...filters })`**: storefront reads omit `space_id` and automatically retry once from `cursor: null` on a `409` stale-cursor conflict (`isIndexCursorConflict`).
+
+### What Is Always Right and What Lags
+
+- A search index and the counts follow a save after a moment. Show what the save answered instead of reading the list again.
+- `get`, `getByKey`, `commerce.price.getByTarget` and the `findBy…` reads come straight from the stored rows. Ask them when something is decided, for example whether a key is taken.
+- What belongs to one order or one rental needs no index: `arky.commerce.fulfillment.{findByOrder, findByRental}`, `arky.commerce.return.{findByOrder, findByRental}`, `arky.commerce.order.fiscalReceipt.findByOrder`.
+- `expected_updated_at` says which version a change is made to. An older one is refused with `409 GENERAL.CONFLICT`: read the item again and repeat the change on it.
 
 ### Defining and Querying a Catalog Index
 
@@ -153,7 +160,7 @@ if (address?.type === "product") {
 - **Records & collections**: `arky.content.collection.{get, getByKey, findRecords, create, update, delete, getCleanup}` and `arky.content.collectionRecord.{find, findLinked, get, getByKey, create, import, update, delete, print, fileLink}`. `arky.content.load`, `arky.content.loadRecords`, `arky.content.loadLinked` and `arky.content.resolveFields` read the referenced media with them. Only a record has `fields`. An update is a change: a field you leave out stays, `clear_field_ids` removes stored fields.
 - **Links**: a field can name one of 25 kinds of things. `recordField("plan", recordLink("access_plan", planId))` writes one, `recordLinkTarget(link)` reads its id.
 - **Role-gated DTOs**: `Order`, `Payment`, and `CollectionRecord` carry optional operator fields (`Order.delivery_step`, `Order.access`, `Payment.void`, `Payment.access`, `CollectionRecord.validation_errors`, `CollectionRecord.access`) populated when the caller holds operator permissions.
-- **Access & grants**: `arky.access.{get, getByKey, create, update, delete}`, `arky.parentAccess`, `arky.accessGrant`, `arky.defaultAccessGrant`, `arky.space.identityAccess.getOwn({ space_id })` (returning `AccessEntry.{key, rules}`) and `arky.space.identityAccess.get({ space_id, id })`, one team member as they are now. A rule is `{ id, type }`: the `id` is yours to make and stays the same when you edit the rule, `type` is one of 63 cases. Named index reads are granted via `{ id, type: { type: "read_indexes", keys: [...] } }` on dedicated non-`"admin"` access definitions.
+- **Access & grants**: `arky.access.{get, getByKey, create, update, delete}`, `arky.parentAccess`, `arky.accessGrant`, `arky.defaultAccessGrant`, `arky.space.identityAccess.getOwn({ space_id })` (returning `AccessEntry.{key, rules}`) and `arky.space.identityAccess.get({ space_id, id })`, one team member as they are now. A rule is `{ id, type }`: the `id` is yours to make and stays the same when you edit the rule, `type` is one of 65 cases. Named index reads are granted via `{ id, type: { type: "read_indexes", keys: [...] } }` on dedicated non-`"admin"` access definitions.
 
 ## 5. Auth, Challenges, `me` & Server/Operator Usage
 
@@ -161,6 +168,7 @@ if (address?.type === "product") {
 - **Bot challenges**: `mountChallenge(container, challenge, { apiUrl? })`, `isChallengeRefusal(error)`, `challengeSiteKey(challenge)`, `ChallengeUnavailableError`, and `sendWithChallenge` auto-switch production Cloudflare Turnstile vs the space simulator.
 - **Account (`arky.me`)**: `arky.me.{findBookings, findMemberships, findSpaces, bookingResource, cartConfirmations, getMe, updateProfile, delete, getSpaces, getFile, export, setAlertPhone, sessions, tokens, unsubscribe, resubscribe}`.
 - **API tokens**: `createArky({ apiUrl, apiToken })` runs without browser storage or session callbacks for CLI scripts, agents, and backend workers.
+- **Stopped work (`arky.jobs`)**: `arky.jobs.{find, get, retry, dismiss}` lists the background work of a space that stopped and waits for somebody: incoming payments, emails and phone messages, the cleanup of calls, and the moves of a plan. `retry` starts it again and `dismiss` takes it off the list; a move of a plan is paused, resumed and stopped at its plan (`arky.commerce.accessOffering.{findMigrations, pauseMigration, resumeMigration, stopMigration}`).
 
 ## 6. React (`arky-sdk/react`)
 

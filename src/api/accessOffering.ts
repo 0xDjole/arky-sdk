@@ -14,8 +14,10 @@ import type {
   DeleteAccessPlanParams,
   FindAccessPlansParams,
   FindClientAccessOfferingsParams,
+  FindMigrationsParams,
   GetAccessOfferingByKeyParams,
   GetAccessOfferingParams,
+  GetAccessPlanByKeyParams,
   GetAccessPlanParams,
   GetClientAccessOfferingByKeyParams,
   GetClientAccessOfferingParams,
@@ -25,15 +27,19 @@ import type {
   UpdateAccessOfferingParams,
   UpdateAccessPlanParams,
 } from "../types/accessOffering";
+import type { AccessPlanMigrationJob } from "../types/job";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
 import { segment, spacePath, spaceRecordPath } from "./paths";
 
 const collection = "access-offerings";
 
-function migrationPath(scope: GetAccessPlanParams, action: "preview" | "start" | "pause" | "resume" | "stop") {
-  const path = spaceRecordPath(scope.space_id, collection, requireId(scope.offering_id, "access offering"));
-  return path + "/plans/" + segment(requireId(scope.id, "access plan")) + "/migration/" + action;
+function plansPath(spaceId: string, accessOfferingId: string) {
+  return `${spaceRecordPath(spaceId, collection, requireId(accessOfferingId, "access offering"))}/plans`;
+}
+
+function planPath(scope: GetAccessPlanParams) {
+  return `${plansPath(scope.space_id, scope.access_offering_id)}/${segment(requireId(scope.id, "access plan"))}`;
 }
 
 export const createAccessOfferingApi = (apiConfig: ApiConfig) => ({
@@ -103,64 +109,76 @@ export const createAccessOfferingApi = (apiConfig: ApiConfig) => ({
   },
 
   getPlan(params: GetAccessPlanParams, options?: RequestOptions): Promise<AccessPlan> {
-    const path = spaceRecordPath(params.space_id, collection, requireId(params.offering_id, "access offering"));
-    return apiConfig.httpClient.get<AccessPlan>(path + "/plans/" + segment(requireId(params.id, "access plan")), options);
+    return apiConfig.httpClient.get<AccessPlan>(planPath(params), options);
+  },
+
+  getPlanByKey(params: GetAccessPlanByKeyParams, options?: RequestOptions): Promise<AccessPlan> {
+    const plans = plansPath(params.space_id, params.access_offering_id);
+    return apiConfig.httpClient.get<AccessPlan>(`${plans}/by-key/${segment(params.key)}`, options);
   },
 
   findPlans(params: FindAccessPlansParams, options?: RequestOptions): Promise<PaginatedResponse<AccessPlan>> {
-    const { space_id, offering_id, ...query } = params;
-    const path = spaceRecordPath(space_id, collection, requireId(offering_id, "access offering"));
-    return apiConfig.httpClient.get<PaginatedResponse<AccessPlan>>(path + "/plans", {
+    const { space_id, access_offering_id, ...query } = params;
+    return apiConfig.httpClient.get<PaginatedResponse<AccessPlan>>(plansPath(space_id, access_offering_id), {
       ...options,
       params: query,
     });
   },
 
   createPlan(params: CreateAccessPlanParams, options?: RequestOptions): Promise<AccessPlan> {
-    const { space_id, offering_id, ...body } = params;
+    const { space_id, access_offering_id, ...body } = params;
     requireId(body.id, "access plan");
     requireId(body.access_id, "access");
-    const path = spaceRecordPath(space_id, collection, requireId(offering_id, "access offering"));
-    return apiConfig.httpClient.post<AccessPlan>(path + "/plans", body, options);
+    return apiConfig.httpClient.post<AccessPlan>(plansPath(space_id, access_offering_id), body, options);
   },
 
   updatePlan(params: UpdateAccessPlanParams, options?: RequestOptions): Promise<AccessPlan> {
-    const { space_id, offering_id, id, ...body } = params;
-    const path = spaceRecordPath(space_id, collection, requireId(offering_id, "access offering"));
-    return apiConfig.httpClient.put<AccessPlan>(path + "/plans/" + segment(requireId(id, "access plan")), body, options);
+    const { space_id, access_offering_id, id, ...body } = params;
+    return apiConfig.httpClient.put<AccessPlan>(planPath({ space_id, access_offering_id, id }), body, options);
   },
 
   deletePlan(params: DeleteAccessPlanParams, options?: RequestOptions): Promise<DeletedResponse> {
-    const path = spaceRecordPath(params.space_id, collection, requireId(params.offering_id, "access offering"));
-    return apiConfig.httpClient.delete<DeletedResponse>(path + "/plans/" + segment(requireId(params.id, "access plan")), {
+    return apiConfig.httpClient.delete<DeletedResponse>(planPath(params), {
       ...options,
       params: { expected_updated_at: params.expected_updated_at },
     });
   },
 
+  findMigrations(params: FindMigrationsParams, options?: RequestOptions): Promise<PaginatedResponse<AccessPlanMigrationJob>> {
+    const { limit, cursor } = params;
+    return apiConfig.httpClient.get<PaginatedResponse<AccessPlanMigrationJob>>(`${planPath(params)}/migrations`, {
+      ...options,
+      params: { limit, cursor },
+    });
+  },
+
   previewMigration(params: PreviewMigrationParams, options?: RequestOptions): Promise<MigrationPreview> {
     const body = { expected_updated_at: params.expected_updated_at, segments: params.segments, cursor: params.cursor };
-    return apiConfig.httpClient.post<MigrationPreview>(migrationPath(params, "preview"), body, options);
+    return apiConfig.httpClient.post<MigrationPreview>(`${planPath(params)}/migration/preview`, body, options);
   },
 
-  startMigration(params: StartMigrationParams, options?: RequestOptions): Promise<AccessPlan> {
-    const body = { expected_updated_at: params.expected_updated_at, segments: params.segments };
-    return apiConfig.httpClient.post<AccessPlan>(migrationPath(params, "start"), body, options);
+  startMigration(params: StartMigrationParams, options?: RequestOptions): Promise<AccessPlanMigrationJob> {
+    const body = {
+      id: requireId(params.job_id, "job"),
+      expected_updated_at: params.expected_updated_at,
+      segments: params.segments,
+    };
+    return apiConfig.httpClient.post<AccessPlanMigrationJob>(`${planPath(params)}/migration/start`, body, options);
   },
 
-  pauseMigration(params: ControlMigrationParams, options?: RequestOptions): Promise<AccessPlan> {
+  pauseMigration(params: ControlMigrationParams, options?: RequestOptions): Promise<AccessPlanMigrationJob> {
     const body = { expected_updated_at: params.expected_updated_at };
-    return apiConfig.httpClient.post<AccessPlan>(migrationPath(params, "pause"), body, options);
+    return apiConfig.httpClient.post<AccessPlanMigrationJob>(`${planPath(params)}/migration/pause`, body, options);
   },
 
-  resumeMigration(params: ControlMigrationParams, options?: RequestOptions): Promise<AccessPlan> {
+  resumeMigration(params: ControlMigrationParams, options?: RequestOptions): Promise<AccessPlanMigrationJob> {
     const body = { expected_updated_at: params.expected_updated_at };
-    return apiConfig.httpClient.post<AccessPlan>(migrationPath(params, "resume"), body, options);
+    return apiConfig.httpClient.post<AccessPlanMigrationJob>(`${planPath(params)}/migration/resume`, body, options);
   },
 
-  stopMigration(params: ControlMigrationParams, options?: RequestOptions): Promise<AccessPlan> {
+  stopMigration(params: ControlMigrationParams, options?: RequestOptions): Promise<AccessPlanMigrationJob> {
     const body = { expected_updated_at: params.expected_updated_at };
-    return apiConfig.httpClient.post<AccessPlan>(migrationPath(params, "stop"), body, options);
+    return apiConfig.httpClient.post<AccessPlanMigrationJob>(`${planPath(params)}/migration/stop`, body, options);
   },
 
   get(params: GetAccessOfferingParams, options?: RequestOptions): Promise<AccessOfferingDetail> {

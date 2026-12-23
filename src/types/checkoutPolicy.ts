@@ -149,6 +149,7 @@ export type CheckoutRefusalCode =
   | "CHECKOUT.NOT_ALLOWED"
   | "CHECKOUT.HOLDER_PUBLIC_ONLY"
   | "CHECKOUT.HOLDER_INACTIVE"
+  | "CHECKOUT.HOLDER_CONFLICT"
   | "CART.CONFIRMATION_DESTINATION_NOT_OWN";
 
 export interface ReviewCartParams {

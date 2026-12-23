@@ -10,19 +10,7 @@ export interface CroatiaCisDevice {
   device_mark: string;
 }
 
-export interface SimulatedCroatiaCisDevice {
-  provider_id: string;
-  premises_mark: string;
-  device_mark: string;
-}
-
 export interface OfsCloudDevice {
-  provider_id: string;
-  serial_number: string;
-  uid: string;
-}
-
-export interface SimulatedOfsCloudDevice {
   provider_id: string;
   serial_number: string;
   uid: string;
@@ -47,9 +35,7 @@ export interface SimulatedFbihPrinterDevice {
 
 export type FiscalDeviceType =
   | ({ type: "croatia_cis" } & CroatiaCisDevice)
-  | ({ type: "simulated_croatia_cis" } & SimulatedCroatiaCisDevice)
   | ({ type: "ofs_cloud" } & OfsCloudDevice)
-  | ({ type: "simulated_ofs_cloud" } & SimulatedOfsCloudDevice)
   | ({ type: "ofs_box" } & OfsBoxDevice)
   | ({ type: "simulated_ofs_box" } & SimulatedOfsBoxDevice)
   | ({ type: "fbih_printer" } & FbihPrinterDevice)
@@ -88,9 +74,7 @@ export interface FiscalDevice {
 
 export type CreateFiscalDeviceType =
   | { type: "croatia_cis"; provider_id: string; premises_mark: string; device_mark: string }
-  | { type: "simulated_croatia_cis"; provider_id: string; premises_mark: string; device_mark: string }
   | { type: "ofs_cloud"; provider_id: string; serial_number: string }
-  | { type: "simulated_ofs_cloud"; provider_id: string; serial_number: string }
   | { type: "ofs_box"; uid: string; environment: OfsEnvironment }
   | { type: "simulated_ofs_box"; uid: string }
   | { type: "fbih_printer"; ibfm: string }
@@ -109,6 +93,11 @@ export interface FindFiscalDevicesParams {
 export interface GetFiscalDeviceParams {
   space_id: string;
   id: string;
+}
+
+export interface GetFiscalDeviceByKeyParams {
+  space_id: string;
+  key: string;
 }
 
 export interface CreateFiscalDeviceParams {

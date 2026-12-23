@@ -3,6 +3,7 @@ import type { HttpClient } from "../types/httpClient";
 import type { RequestOptions } from "../types/api";
 import type { DeletedResponse, PaginatedResponse } from "../types/common";
 import type {
+  GetMessageBroadcastByKeyParams,
   MessageBroadcast,
   MessageBroadcastFields,
   MessageBroadcastFindParams,
@@ -24,7 +25,7 @@ import type {
 import type { Message } from "../types/notification";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { spacePath, spaceRecordPath } from "./paths";
+import { segment, spacePath, spaceRecordPath } from "./paths";
 
 const collection = "message-broadcasts";
 
@@ -44,6 +45,13 @@ export const createMessageBroadcastApi = (apiConfig: ApiConfig, publicHttpClient
 
     get(params: GetMessageBroadcastParams, options?: RequestOptions): Promise<MessageBroadcast> {
       return apiConfig.httpClient.get<MessageBroadcast>(broadcastPath(params.space_id, params.id), options);
+    },
+
+    getByKey(params: GetMessageBroadcastByKeyParams, options?: RequestOptions): Promise<MessageBroadcast> {
+      return apiConfig.httpClient.get<MessageBroadcast>(
+        spacePath(params.space_id, `${collection}/by-key/${segment(params.key)}`),
+        options,
+      );
     },
 
     fields(params: GetMessageBroadcastFieldsParams, options?: RequestOptions): Promise<MessageBroadcastFields> {

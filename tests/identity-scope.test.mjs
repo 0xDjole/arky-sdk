@@ -88,7 +88,7 @@ test("code and PIN completions use the correct pending session when separate ent
   const storage = new SessionStorage();
   const calls = recordFetch(context, ({ path, body }) => {
     if (path.endsWith("/code")) return { session_id: body.session_id, code_expires_at: 1_900_000_000_000 };
-    if (path.endsWith("/verify")) return { type: "pin_needed", session_id: body.session_id, pin: { type: "enter" } };
+    if (path.endsWith("/verify")) return { type: "pin_needed", session_id: body.session_id, pin: { type: "enter" }, expires_at: 1_900_000_000_000 };
     if (path.endsWith("/pin")) return authToken(ids.otherUser, body.session_id);
     if (path === "/v1/identities/me") return signedInUser(ids.otherUser);
     throw new Error("Unexpected request");
@@ -164,7 +164,7 @@ test("an active-code refusal at one entry point cannot overwrite or verify a cha
   const calls = recordFetch(context, ({ path, body }) => {
     if (body.identity_scope?.type === "space") return errorResponse(409, "SIGN_IN.CODE_RECENT");
     if (path.endsWith("/code")) return { session_id: body.session_id, code_expires_at: 1_900_000_000_000 };
-    if (path.endsWith("/verify")) return { type: "pin_needed", session_id: body.session_id, pin: { type: "enter" } };
+    if (path.endsWith("/verify")) return { type: "pin_needed", session_id: body.session_id, pin: { type: "enter" }, expires_at: 1_900_000_000_000 };
     throw new Error("Unexpected request");
   });
   const shared = initialize(storefrontIdentity, { ...options(storage), identity_scope: network });

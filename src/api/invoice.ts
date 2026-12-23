@@ -13,12 +13,14 @@ import type {
   UnissuedOrderInvoice,
   GetOrderInvoiceParams,
   OrderInvoice,
+  OrderInvoiceFindParams,
   InvoiceNumbers,
   IssueOrderInvoiceParams,
   ReissuedOrderInvoice,
   ReissueOrderInvoiceParams,
 } from "../types/invoice";
 import { requireId } from "../utils/ids";
+import { checkFlatQuery } from "../utils/indexQuery";
 import { segment, spacePath, spaceRecordPath } from "./paths";
 
 const collection = "order-invoices";
@@ -27,7 +29,19 @@ export const createOrderInvoiceApi = (apiConfig: ApiConfig) => {
   const invoicePath = (spaceId: string, orderInvoiceId: string) => spaceRecordPath(spaceId, collection, orderInvoiceId);
 
   return {
-    find(params: FindOrderInvoicesParams, options?: RequestOptions): Promise<PaginatedResponse<OrderInvoice>> {
+    find(
+      params: FindOrderInvoicesParams | OrderInvoiceFindParams,
+      options?: RequestOptions,
+    ): Promise<PaginatedResponse<OrderInvoice>> {
+      if ("index" in params) {
+        checkFlatQuery(params);
+        const { space_id, ...body } = params;
+        return apiConfig.httpClient.post<PaginatedResponse<OrderInvoice>>(
+          `${spacePath(space_id, collection)}/query`,
+          body,
+          options,
+        );
+      }
       const { space_id, ...query } = params;
       return apiConfig.httpClient.get<PaginatedResponse<OrderInvoice>>(spacePath(space_id, collection), {
         ...options,
@@ -79,7 +93,12 @@ export const createOrderInvoiceApi = (apiConfig: ApiConfig) => {
     attachOutside(params: AttachOutsideInvoiceParams, options?: RequestOptions): Promise<OrderInvoice> {
       return apiConfig.httpClient.post<OrderInvoice>(
         `${spacePath(params.space_id, collection)}/outside`,
-        { order_id: params.order_id, number: params.number, document: params.document },
+        {
+          order_id: params.order_id,
+          expected_updated_at: params.expected_updated_at,
+          number: params.number,
+          document: params.document,
+        },
         options,
       );
     },

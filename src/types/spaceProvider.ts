@@ -1,9 +1,11 @@
 import type { EpochMilliseconds } from "./time";
 import type { ProviderEffectError } from "./common";
-import type { MonriEnvironment, StripeWebhook } from "./payment";
+import type { StripeWebhook } from "./payment";
 import type { PhoneNumberSetup } from "./phoneNumber";
 
 export type ProviderStatus = "active" | "disabled";
+
+export type ProviderEnvironment = "test" | "live";
 
 export type StandardAddresses = { type: "off" } | { type: "domain"; domain: string };
 
@@ -18,7 +20,7 @@ export type StripeSecretKeyType = "standard" | "restricted";
 
 export interface SpaceStripeLogin {
   account_id: string;
-  livemode: boolean;
+  environment: ProviderEnvironment;
   publishable_key: string;
   secret_key: StripeSecretKeyType;
   charges_enabled: boolean;
@@ -47,19 +49,14 @@ export type PushCredentials =
   | { type: "fcm"; project_id: string; service_account: string }
   | { type: "web_push"; public_key: string; private_key: string; subject: string };
 
-export type PushConnection =
-  | { type: "expo" }
-  | { type: "fcm"; project_id: string }
-  | { type: "web_push"; public_key: string; subject: string };
-
 export type ProviderType =
-  | { type: "resend"; webhook_id: string; standard_addresses: StandardAddresses }
+  | { type: "resend"; standard_addresses: StandardAddresses }
   | { type: "resend_address"; provider_id: string; email: string; delegated: boolean }
   | ({ type: "stripe" } & SpaceStripeLogin)
-  | { type: "monri"; environment: MonriEnvironment }
+  | { type: "monri"; environment: ProviderEnvironment }
   | { type: "simulated_resend" }
   | ({ type: "simulated_stripe" } & SpaceStripeLogin)
-  | { type: "simulated_monri"; environment: MonriEnvironment }
+  | { type: "simulated_monri"; environment: ProviderEnvironment }
   | { type: "twilio"; account_sid: string }
   | { type: "simulated_twilio"; account_sid: string }
   | { type: "phone_number"; provider_id: string; number: string; setup: PhoneNumberSetup }
@@ -85,7 +82,9 @@ export type ProviderType =
   | { type: "simulated_viber" }
   | { type: "instagram"; account_id: string; callback_url: string; verify_token: string }
   | { type: "simulated_instagram" }
-  | { type: "push"; app_key: string; connection: PushConnection }
+  | { type: "expo_push"; app_key: string }
+  | { type: "fcm_push"; app_key: string; project_id: string }
+  | { type: "web_push"; app_key: string; public_key: string; subject: string }
   | { type: "simulated_push"; app_key: string }
   | { type: "turnstile"; site_key: string }
   | { type: "simulated_turnstile"; site_key: string };
@@ -118,8 +117,10 @@ export type SpaceParentLoginType =
   | "deepseek"
   | "open_ai"
   | "cerebras"
-  | "turnstile"
-  | "push";
+  | "expo_push"
+  | "fcm_push"
+  | "web_push"
+  | "turnstile";
 
 export interface SpaceParentLogin {
   id: string;
@@ -135,20 +136,6 @@ export interface FindProviderLoginsParams {
 
 export interface FindSpaceParentLoginsParams {
   space_id: string;
-}
-
-export type ResendSetupProblem =
-  | { type: "webhook_missing" }
-  | { type: "webhook_duplicated"; webhook_ids: string[] }
-  | { type: "webhook_secret_mismatch" }
-  | { type: "webhook_disabled" }
-  | { type: "webhook_events_missing"; events: string[] };
-
-export interface ResendSetup {
-  webhook_address: string;
-  events: string[];
-  webhook_id: string | null;
-  problems: ResendSetupProblem[];
 }
 
 export type ResendDomainStatus =
@@ -285,7 +272,7 @@ export interface ConnectStripeProviderParams {
 export interface ConnectMonriProviderParams {
   space_id: string;
   id: string;
-  environment: MonriEnvironment;
+  environment: ProviderEnvironment;
   merchant_key: string;
   authenticity_token: string;
 }
@@ -551,7 +538,3 @@ export interface FindResendDomainsParams {
   id: string;
 }
 
-export interface CheckResendSetupParams {
-  space_id: string;
-  id: string;
-}

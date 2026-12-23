@@ -1,7 +1,6 @@
 import type {
   ApiToken,
-  ApiTokenExpiry,
-  ApiTokenStandardSpaces,
+  ApiTokenSpaces,
   ArkyClient,
   ArkyStoreConfig,
   CalendarDate,
@@ -14,6 +13,7 @@ import type {
   CreateNetworkSpaceOwner,
   CreateNetworkSpaceParams,
   CreateNetworkSpaceResend,
+  CreateNetworkSpaceSms,
   CreateSpaceOwner,
   CreateSpaceParams,
   CreateSpaceType,
@@ -129,7 +129,7 @@ export type NetworkSpaceContracts = [
   Assert<
     Equal<
       CreateSpaceType,
-      { type: "standard"; network_space_id: string; owner: CreateSpaceOwner; initial_plan?: import("arky-sdk").InitialPlan } | { type: "standard_test"; standard_space_id: string }
+      { type: "standard"; network_space_id: string; owner: CreateSpaceOwner; network_access_ids: string[]; initial_plan?: import("arky-sdk").InitialPlan } | { type: "standard_test"; standard_space_id: string }
     >
   >,
   Assert<Equal<CreateSpaceOwner, { type: "caller" } | { type: "email"; email: string; language: string } | { type: "phone"; number: string; language: string }>>,
@@ -141,7 +141,7 @@ export type NetworkSpaceContracts = [
   Assert<Equal<Parameters<Arky["space"]["networkSpace"]["create"]>[0], CreateNetworkSpaceParams>>,
   Assert<Equal<Awaited<ReturnType<Arky["space"]["networkSpace"]["create"]>>, Space>>,
   Assert<Equal<CreateNetworkSpaceParams["owner"], CreateNetworkSpaceOwner>>,
-  Assert<Equal<CreateNetworkSpaceOwner, { type: "email"; email: string; language: string } | { type: "phone"; number: string; language: string }>>,
+  Assert<Equal<CreateNetworkSpaceOwner, { type: "email"; email: string; language: string } | { type: "phone"; number: string; language: string; sms: CreateNetworkSpaceSms }>>,
   Assert<Equal<CreateNetworkSpaceParams["resend"], CreateNetworkSpaceResend>>,
   Assert<Equal<keyof CreateNetworkSpaceResend, "id" | "api_key" | "webhook_secret" | "sender_provider_id" | "from_address" | "from_name" | "sign_in_rule_id">>,
   Assert<Parameters<Arky["defaultAccessGrant"]["create"]>[0] extends CreateDefaultAccessGrantParams ? true : false>,
@@ -226,9 +226,11 @@ export type NetworkSpaceContracts = [
   Assert<Missing<Identity, "access" | "email" | "test_spaces" | "type" | "blocks">>,
   Assert<Equal<Identity["space_id"], string>>,
   Assert<Equal<ApiToken["space_id"], string>>,
-  Assert<Equal<ApiToken["standard_spaces"], ApiTokenStandardSpaces>>,
-  Assert<Equal<ApiTokenStandardSpaces, { type: "none" } | { type: "all" } | { type: "selected"; space_ids: string[] }>>,
-  Assert<Equal<ApiToken["expiry"], ApiTokenExpiry>>,
+  Assert<Equal<ApiToken["spaces"], ApiTokenSpaces>>,
+  Assert<Equal<CreateApiTokenParams["spaces"], ApiTokenSpaces>>,
+  Assert<Equal<ApiToken["expires"], When>>,
+  Assert<Equal<CreateApiTokenParams["expires"], When>>,
+  Assert<Missing<ApiToken | CreateApiTokenParams, "standard_spaces" | "expiry">>,
   Assert<Missing<ApiToken, "permissions">>,
   Assert<Missing<CreateApiTokenParams, "permissions">>,
   Assert<Missing<Arky, "delegates" | "network">>,

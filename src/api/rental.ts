@@ -3,6 +3,7 @@ import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
   ActOnRentalParams,
+  FindRentalsByIdsParams,
   GetRentalParams,
   Rental,
   RentalDetail,
@@ -18,6 +19,13 @@ export const createRentalApi = (apiConfig: ApiConfig) => ({
     checkFlatQuery(params);
     const { space_id, ...body } = params;
     return apiConfig.httpClient.post<PaginatedResponse<RentalListItem>>(spacePath(space_id, "rentals/query"), body, options);
+  },
+
+  findByIds(params: FindRentalsByIdsParams, options?: RequestOptions): Promise<PaginatedResponse<RentalListItem>> {
+    return apiConfig.httpClient.get<PaginatedResponse<RentalListItem>>(spacePath(params.space_id, "rentals"), {
+      ...options,
+      params: { ids: params.ids },
+    });
   },
 
   get(params: GetRentalParams, options?: RequestOptions): Promise<RentalDetail> {

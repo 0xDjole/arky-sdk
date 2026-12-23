@@ -5,7 +5,7 @@ import { errorResponse, ids, recordFetch } from "./helpers/arky-fixtures.mjs";
 
 const SPACE_ID = "9a4c2e71-5d38-4b06-8f1a-2c7e9b3d5f40";
 const OTHER_SPACE_ID = "1f6b8d23-4e97-4a50-b2c8-7d0e5a9c3f16";
-const savedCardTerms = { bs: "Kartica će se koristiti za vaše prihvaćene obnove." };
+const savedCardTerms = { type: "enabled", terms: { bs: "Kartica će se koristiti za vaše prihvaćene obnove." } };
 
 const PROVIDER_ID = "3d8a5c17-6e29-4b40-9f1c-8a2e7d5b0c63";
 
@@ -92,12 +92,14 @@ test("a new Monri merchant key replaces the saved one with the login's version, 
 });
 
 test("payment option availability sends the version, wording and status without resending credentials", async (context) => {
-  const result = { id: ids.paymentOption, space_id: SPACE_ID, status: "disabled", type: { type: "monri", provider_id: PROVIDER_ID, provider_status: "active", provider_updated_at: 1, environment: "test", saved_card_terms: savedCardTerms } };
+  const result = { id: ids.paymentOption, space_id: SPACE_ID, key: "cards", status: "disabled", type: { type: "monri", provider_id: PROVIDER_ID, provider_status: "active", provider_updated_at: 1, environment: "test", saved_card_terms: savedCardTerms }, created_at: 1, updated_at: 2 };
   const calls = recordFetch(context, () => result);
   const input = { space_id: SPACE_ID, id: ids.paymentOption, expected_updated_at: 1000, status: "disabled", saved_card_terms: savedCardTerms };
   assert.deepEqual(await paymentOptions().update(input), result);
+  await paymentOptions().update({ ...input, saved_card_terms: { type: "disabled" } });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["PUT", `/v1/spaces/${SPACE_ID}/payment-options/${ids.paymentOption}`, { expected_updated_at: 1000, status: "disabled", saved_card_terms: savedCardTerms }],
+    ["PUT", `/v1/spaces/${SPACE_ID}/payment-options/${ids.paymentOption}`, { expected_updated_at: 1000, status: "disabled", saved_card_terms: { type: "disabled" } }],
   ]);
 });
 
@@ -118,6 +120,6 @@ test("payment options are queried through paymentOption.find and read by id or b
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/spaces/${SPACE_ID}/payment-options/query`, { index: "payment-options", limit: 5, cursor: "next" }],
     ["GET", `/v1/spaces/${SPACE_ID}/payment-options/${ids.paymentOption}`, null],
-    ["GET", `/v1/spaces/${SPACE_ID}/payment-options/key/cards%2Feu`, null],
+    ["GET", `/v1/spaces/${SPACE_ID}/payment-options/by-key/cards%2Feu`, null],
   ]);
 });

@@ -16,7 +16,6 @@ import type {
   InviteDelegateParams,
   ListedIdentityDelegate,
   ResendDelegateInviteParams,
-  SetDelegateStatusParams,
   SpaceDelegateParams,
   VerifyDelegateHandoverChannelParams,
 } from "../types/delegate";
@@ -83,14 +82,6 @@ function delegatesAt(httpClient: HttpClient, base: string) {
       return httpClient.post<IdentityDelegate>(
         `${base}/${segment(requireId(params.id, "delegate"))}/invitation`,
         { expected_updated_at: params.expected_updated_at },
-        options,
-      );
-    },
-
-    setStatus(params: SetDelegateStatusParams, options?: RequestOptions): Promise<IdentityDelegate> {
-      return httpClient.put<IdentityDelegate>(
-        `${base}/${segment(requireId(params.id, "delegate"))}/status`,
-        { expected_updated_at: params.expected_updated_at, status: params.status },
         options,
       );
     },
@@ -174,10 +165,6 @@ export function createSpaceDelegatesApi(httpClient: HttpClient) {
       options?: RequestOptions,
     ): Promise<IdentityDelegate> {
       return spaceDelegates(httpClient, params.space_id).resendInvite(params, options);
-    },
-
-    setStatus(params: SpaceDelegateParams<SetDelegateStatusParams>, options?: RequestOptions): Promise<IdentityDelegate> {
-      return spaceDelegates(httpClient, params.space_id).setStatus(params, options);
     },
 
     delete(params: SpaceDelegateParams<DeleteDelegateParams>, options?: RequestOptions): Promise<DeletedResponse> {

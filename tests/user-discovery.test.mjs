@@ -89,7 +89,7 @@ test('Identity query answers one row per person in the order of the server, with
 test('A list row names each of its identity channels as a verified or unverified contact, and its identity carries space_id directly', async context => {
   const channels = [
     { type: 'unverified_phone', number: '+38761111111', language: 'bs' },
-    { type: 'phone', number: '+38761222222', language: 'bs', since: 1, last_used_at: 2 },
+    { type: 'phone', number: '+38761222222', language: 'bs', since: 1, last_used_at: 2, alerts: true },
     { type: 'email', email: 'ana@example.test', language: 'en', since: 1, last_used_at: 3 },
   ];
   const contacts = [

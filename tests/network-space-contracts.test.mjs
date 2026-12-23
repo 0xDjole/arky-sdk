@@ -28,8 +28,8 @@ function storeSpace(overrides = {}) {
   };
 }
 
-test("a Standard space's create names its Network space, its owner and its first plan, and a test space names its live space", async (context) => {
-  const calls = recordFetch(context, (call) => ({ id: call.body.id, type: call.body.type }));
+test("a Standard space's create names its Network space, its owner, the owner's access in the network and its first plan, and a test space names its live space", async (context) => {
+  const calls = recordFetch(context, (call) => storeSpace({ id: call.body.id, key: call.body.key }));
   const space = {
     id: ids.space,
     key: "shop",
@@ -37,13 +37,13 @@ test("a Standard space's create names its Network space, its owner and its first
     sales_channel: firstChannel,
   };
   const client = admin();
-  const planned = { ...space, type: { type: "standard", network_space_id: ids.network, owner: { type: "caller" }, initial_plan: { offering_id: ids.accessOffering, plan_id: ids.plan } } };
-  assert.deepEqual(await client.space.create(planned), { id: ids.space, type: planned.type });
+  const planned = { ...space, type: { type: "standard", network_space_id: ids.network, owner: { type: "caller" }, network_access_ids: [ids.access], initial_plan: { access_offering_id: ids.accessOffering, access_plan_id: ids.plan } } };
+  assert.deepEqual(await client.space.create(planned), storeSpace({ key: "shop" }));
   assert.deepEqual(calls.at(-1).body, planned);
-  const owned = { ...space, type: { type: "standard", network_space_id: ids.network, owner: { type: "email", email: "owner@clinic.example.test", language: "bs" } } };
+  const owned = { ...space, type: { type: "standard", network_space_id: ids.network, owner: { type: "email", email: "owner@clinic.example.test", language: "bs" }, network_access_ids: [] } };
   await client.space.create(owned);
-  assert.deepEqual(calls.at(-1).body.type, { type: "standard", network_space_id: ids.network, owner: { type: "email", email: "owner@clinic.example.test", language: "bs" } });
-  await client.space.create({ ...space, type: { type: "standard", network_space_id: ids.network, owner: { type: "phone", number: "+38761222333", language: "bs" }, initial_plan: { offering_id: ids.accessOffering, plan_id: ids.plan } } });
+  assert.deepEqual(calls.at(-1).body.type, { type: "standard", network_space_id: ids.network, owner: { type: "email", email: "owner@clinic.example.test", language: "bs" }, network_access_ids: [] });
+  await client.space.create({ ...space, type: { type: "standard", network_space_id: ids.network, owner: { type: "phone", number: "+38761222333", language: "bs" }, network_access_ids: [ids.access], initial_plan: { access_offering_id: ids.accessOffering, access_plan_id: ids.plan } } });
   assert.deepEqual(calls.at(-1).body.type.owner, { type: "phone", number: "+38761222333", language: "bs" });
   await client.space.create({ ...space, id: ids.otherSpace, key: "shop-test", type: { type: "standard_test", standard_space_id: ids.space } });
   assert.deepEqual(calls.at(-1).body.type, { type: "standard_test", standard_space_id: ids.space });
@@ -141,7 +141,7 @@ test("a Network space's Turnstile login that an access still asks for is refused
 
 test("both named clinic reads send one JSON id list and return the server's listings in order", async (context) => {
   const wanted = [ids.space, ids.otherSpace];
-  const items = wanted.map((space_id) => ({ space_id, key: space_id, locations: [] }));
+  const items = wanted.map((space_id) => ({ space_id, network_space_id: ids.network, key: space_id, locations: [], sales_channels: [], markets: [] }));
   const calls = recordFetch(context, () => ({ items, cursor: null }));
   const { space } = createArky({ apiUrl });
   for (const load of [space.children, space.findChildrenByIds]) {
@@ -170,7 +170,7 @@ test("space children send only their own inputs and the wipe route is absent", a
 });
 
 test("the space list filters by type and status, and the test spaces of a page's live spaces come in one read", async (context) => {
-  const testSpace = { id: ids.otherSpace, type: { type: "standard_test", network_space_id: ids.network, standard_space_id: ids.space } };
+  const testSpace = { id: ids.otherSpace, type: { type: "standard_test", network_space_id: ids.network, standard_space_id: ids.space, status: { type: "active" } } };
   const calls = recordFetch(context, (call) => (call.path === "/v1/spaces/test-spaces" ? { items: [testSpace], cursor: "more" } : { items: [], cursor: null }));
   const space = admin().space;
   assert.equal("find" in space, false);
@@ -294,7 +294,7 @@ test("a Standard space's read names its Network space and itself and answers the
   assert.equal(calls.length, 2);
 });
 
-test("a space's own domain is added, verified, activated and removed by name, each answering the space with its domains", async (context) => {
+test("a space's own domain is added, activated and removed at the version read, and verified by name, each answering the space with its domains", async (context) => {
   const pending = { domain: "clinic.example.test", status: { type: "pending", txt_token: "arky-verify-1" } };
   const spaceRecord = storeSpace({
     type: {
@@ -308,16 +308,16 @@ test("a space's own domain is added, verified, activated and removed by name, ea
   const calls = recordFetch(context, () => spaceRecord);
   const domains = admin().space.domains;
   const target = { space_id: ids.space, domain: "clinic.example.test" };
-  assert.deepEqual(await domains.add(target), spaceRecord);
+  assert.deepEqual(await domains.add({ ...target, expected_updated_at: 2 }), spaceRecord);
   assert.deepEqual(await domains.verify(target), spaceRecord);
-  assert.deepEqual(await domains.activate(target), spaceRecord);
-  assert.deepEqual(await domains.remove(target), spaceRecord);
+  assert.deepEqual(await domains.activate({ ...target, expected_updated_at: 3 }), spaceRecord);
+  assert.deepEqual(await domains.remove({ ...target, expected_updated_at: 4 }), spaceRecord);
   const path = `/v1/spaces/${ids.space}/domains`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", path, {}, { domain: "clinic.example.test" }],
+    ["POST", path, {}, { domain: "clinic.example.test", expected_updated_at: 2 }],
     ["POST", `${path}/clinic.example.test/verify`, {}, null],
-    ["POST", `${path}/clinic.example.test/activate`, {}, null],
-    ["DELETE", `${path}/clinic.example.test`, {}, null],
+    ["POST", `${path}/clinic.example.test/activate`, {}, { expected_updated_at: 3 }],
+    ["DELETE", `${path}/clinic.example.test`, { expected_updated_at: "4" }, null],
   ]);
 });
 

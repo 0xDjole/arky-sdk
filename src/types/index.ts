@@ -79,6 +79,7 @@ export type {
 } from "./apiError";
 export { ArkyError, ArkyApiError, ArkyNetworkError, isArkyApiError, isIndexCursorConflict } from "./apiError";
 export type * from "./live";
+export type * from "./job";
 export type * from "./contentView";
 export type * from "./cartCheckout";
 export { CartPresentationChangedError } from "./cartCheckout";

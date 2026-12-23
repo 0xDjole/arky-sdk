@@ -12,6 +12,7 @@ import type {
   FiscalDeviceHeartbeat,
   FiscalDeviceHeartbeatParams,
   FiscalDeviceToken,
+  GetFiscalDeviceByKeyParams,
   GetFiscalDeviceParams,
   IssuedFiscalDeviceToken,
   ReleaseFiscalDeviceParams,
@@ -49,6 +50,13 @@ export const createFiscalDeviceApi = (apiConfig: ApiConfig) => {
 
     get(params: GetFiscalDeviceParams, options?: RequestOptions): Promise<FiscalDevice> {
       return apiConfig.httpClient.get<FiscalDevice>(devicePath(params.space_id, params.id), options);
+    },
+
+    getByKey(params: GetFiscalDeviceByKeyParams, options?: RequestOptions): Promise<FiscalDevice> {
+      return apiConfig.httpClient.get<FiscalDevice>(
+        `${spacePath(params.space_id, collection)}/by-key/${segment(params.key)}`,
+        options,
+      );
     },
 
     create(params: CreateFiscalDeviceParams, options?: RequestOptions): Promise<FiscalDevice> {

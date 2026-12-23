@@ -48,9 +48,7 @@ const rentalIssue = (overrides = {}) => ({
     type: "rental_issue",
     rental_id: factoryId(20),
     grant_version_id: factoryId(21),
-    quantity: 2,
-    cancelled_units: [],
-    moved_units: [],
+    status: { type: "included" },
     ...overrides,
   },
   selected_units: [],
@@ -75,7 +73,7 @@ const fulfillment = (overrides = {}) => ({
   id: factoryId(10),
   space_id,
   type: { type: "order_delivery", order_id: ids.order, order_delivery_id: factoryId(30), timing: { type: "asap" } },
-  method: { type: "manual_delivery", destination: address, location_id: factoryId(40), trackings: [] },
+  method: { type: "manual_delivery", destination: address, location: { type: "assigned", location_id: factoryId(40) }, trackings: [] },
   holds: [],
   status: { type: "open" },
   lines: [orderProduct()],
@@ -120,14 +118,14 @@ test("order execution queries keep empty continuations, the order filter and exa
   assert.equal("fulfillmentJob" in arky.commerce, false);
 });
 
-test("a line holds the units that were neither moved to another fulfillment nor cancelled", () => {
+test("a line holds the units that were neither moved to another fulfillment nor cancelled, and a rented machine is one unit", () => {
   const line = orderProduct();
   const before = structuredClone(line);
   assert.deepEqual(fulfillmentLineUnits(line), [{ first_unit: 0, quantity: 2 }, { first_unit: 4, quantity: 2 }, { first_unit: 7, quantity: 3 }]);
   assert.equal(fulfillmentLineQuantity(line), 7);
   assert.deepEqual(line, before);
-  assert.deepEqual(fulfillmentLineUnits(rentalIssue()), [{ first_unit: 0, quantity: 2 }]);
-  assert.deepEqual(fulfillmentLineUnits(rentalIssue({ moved_units: [{ first_unit: 0, quantity: 1 }] })), [{ first_unit: 1, quantity: 1 }]);
+  assert.deepEqual(fulfillmentLineUnits(rentalIssue()), [{ first_unit: 0, quantity: 1 }]);
+  for (const status of [{ type: "moved" }, { type: "cancelled" }]) assert.deepEqual(fulfillmentLineUnits(rentalIssue({ status })), []);
   assert.deepEqual(fulfillmentLineUnits(rentalReplacement()), [{ first_unit: 0, quantity: 1 }]);
   assert.equal(fulfillmentLineQuantity(orderProduct({ cancelled_units: [{ first_unit: 0, quantity: 10 }], moved_units: [] })), 0);
 });
@@ -164,7 +162,6 @@ test("line units refuse invalid, uncoalesced, overlapping and over-fragmented ra
   assert.throws(() => fulfillmentLineUnits(line({ order_unit_spans: many })), /supported bound/);
   assert.throws(() => fulfillmentLineUnits(line({ moved_units: [{ first_unit: 0, quantity: 1 }], cancelled_units: [{ first_unit: 0, quantity: 1 }] })), /disagree/);
   assert.throws(() => fulfillmentLineUnits(line({ cancelled_units: [{ first_unit: 10, quantity: 1 }] })), /disagree/);
-  assert.throws(() => fulfillmentLineUnits(rentalIssue({ cancelled_units: [{ first_unit: 2, quantity: 1 }] })), /disagree/);
 });
 
 test("splitting picks the first remaining units of a line and leaves the fulfillment as it was", () => {
@@ -174,13 +171,13 @@ test("splitting picks the first remaining units of a line and leaves the fulfill
     fulfillment_line_id: factoryId(1),
     unit_spans: [{ first_unit: 0, quantity: 2 }, { first_unit: 4, quantity: 2 }, { first_unit: 7, quantity: 1 }],
   });
-  assert.deepEqual(selectFulfillmentSplitUnits(work, factoryId(2), 2), {
+  assert.deepEqual(selectFulfillmentSplitUnits(work, factoryId(2), 1), {
     fulfillment_line_id: factoryId(2),
-    unit_spans: [{ first_unit: 0, quantity: 2 }],
+    unit_spans: [{ first_unit: 0, quantity: 1 }],
   });
   assert.deepEqual(work, before);
   assert.throws(() => selectFulfillmentSplitUnits(work, factoryId(1), 8), /exceeds/);
-  assert.throws(() => selectFulfillmentSplitUnits(work, factoryId(2), 3), /exceeds/);
+  assert.throws(() => selectFulfillmentSplitUnits(work, factoryId(2), 2), /exceeds/);
   assert.throws(() => selectFulfillmentSplitUnits(work, factoryId(9), 1), FulfillmentSelectionError);
   for (const quantity of [0, -1, 1.5, Infinity, NaN]) {
     assert.throws(() => selectFulfillmentSplitUnits(work, factoryId(1), quantity), FulfillmentSelectionError);
@@ -188,7 +185,7 @@ test("splitting picks the first remaining units of a line and leaves the fulfill
 });
 
 test("only a fulfillment that is still in the building can be split, and a replacement never", () => {
-  for (const status of [{ type: "open" }, { type: "preparing" }, { type: "ready", ready_at: now }]) {
+  for (const status of [{ type: "open" }, { type: "packed" }, { type: "ready", ready_at: now }]) {
     const work = fulfillment({ status });
     assert.equal(isFulfillmentUnfinished(work), true);
     assert.deepEqual(selectFulfillmentSplitUnits(work, factoryId(1), 1).unit_spans, [{ first_unit: 0, quantity: 1 }]);
@@ -217,12 +214,12 @@ test("execution, trackings, waiting time and holds are read from the fulfillment
     assert.deepEqual(fulfillmentExecution(fulfillment({ status })), execution);
   }
   const location_id = factoryId(40);
-  assert.deepEqual(fulfillmentTrackings(fulfillment({ method: { type: "manual_delivery", destination: address, location_id, trackings: [tracking] } })), [tracking]);
+  assert.deepEqual(fulfillmentTrackings(fulfillment({ method: { type: "manual_delivery", destination: address, location: { type: "unassigned" }, trackings: [tracking] } })), [tracking]);
   assert.deepEqual(fulfillmentTrackings(fulfillment({ method: { type: "automatic_delivery", destination: address, location_id, trackings: [tracking] } })), [tracking]);
   assert.deepEqual(fulfillmentTrackings(fulfillment({ method: { type: "pickup", location_id } })), []);
 
   const later = fulfillment({
-    type: { type: "order_delivery", order_id: ids.order, order_delivery_id: factoryId(30), timing: { type: "window", from: now + 1, to: now + 10 } },
+    type: { type: "order_delivery", order_id: ids.order, order_delivery_id: factoryId(30), timing: { type: "window", window: { from: now + 1, to: now + 10 } } },
   });
   assert.equal(isFulfillmentScheduled(later, now), true);
   assert.equal(isFulfillmentScheduled(later, now + 1), false);

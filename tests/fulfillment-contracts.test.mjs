@@ -56,7 +56,7 @@ test("warehouse slot resolution carries exact unit positions and returns the sel
 });
 
 test("a fulfillment is packed with exact unit selections and lot references, and packing is undone on the same fulfillment", async (context) => {
-  const packed = work({ status: { type: "preparing" } });
+  const packed = work({ status: { type: "packed" } });
   const calls = recordFetch(context, () => packed);
   const api = commerce().fulfillment;
   const lines = [
@@ -80,7 +80,7 @@ test("handing over carries the loaded version, the desk device and the command w
   const calls = recordFetch(context, () => work());
   const api = commerce().fulfillment;
   assert.deepEqual(Object.keys(api).sort(), [
-    "execute", "find", "findItems", "get", "getPickupCash", "getUnitSlots", "markDelivered", "recordPickupCash", "updateTracking",
+    "execute", "find", "findByOrder", "findByRental", "findItems", "get", "getPickupCash", "getUnitSlots", "markDelivered", "recordPickupCash", "updateTracking",
   ]);
   for (const removed of ["fulfillmentJob", "fulfillmentOrder", "fulfillmentPartner", "fulfillmentRoutingPolicy", "fulfillmentRouting", "shipment", "pickup", "shippingLabel", "shippingLabelRefund", "merchantDebit", "merchantDebitReversal", "invoice"]) {
     assert.equal(removed in commerce(), false, removed);
@@ -234,7 +234,7 @@ test("warehouse discovery sends the complete filter and leaves the continuation 
   const api = commerce().fulfillment;
   const query = { order_ids: ["order"], rental_id: "rental", location_id: "warehouse", hold: "out_of_stock", inventory_item_id: "stock-item", status: "open", scheduled_from: revision, scheduled_to: revision + 86_400_000, sort_field: "scheduled_at", sort_direction: "asc", limit: 20, cursor: null };
   assert.deepEqual(await api.find({ space_id: spaceId, index: "fulfillments", ...query }), response);
-  for (const status of ["preparing", "ready", "dispatched", "delivered", "collected", "cancelled"]) {
+  for (const status of ["packed", "ready", "dispatched", "delivered", "collected", "cancelled"]) {
     await api.find({ space_id: spaceId, index: "fulfillments", status });
     assert.deepEqual(calls.at(-1).body, { index: "fulfillments", status });
   }

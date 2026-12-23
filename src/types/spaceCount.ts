@@ -7,15 +7,15 @@ export interface SpaceStatusCountSegments {
   booking_resources_by_status: "active" | "draft" | "archived" | "deleting";
   collections_by_status: "active" | "draft" | "archived" | "deleting";
   records_by_status: "active" | "draft" | "scheduled" | "archived" | "deleting" | "final" | "withdrawn";
-  broadcasts_by_status: "draft" | "scheduled" | "sending" | "sent";
+  broadcasts_by_status: "draft" | "scheduled" | "sending" | "sent" | "stopped";
   conversations_by_status: "flow" | "agent" | "waiting_for_space" | "waiting_for_identity" | "active" | "snoozed" | "resolved";
   carts_by_status: "active" | "abandoned" | "converted" | "superseded" | "merged" | "expired";
   identities_by_verification: "anonymous" | "verified";
   orders_by_status: "pending" | "confirmed" | "partially_cancelled" | "cancelled";
-  order_product_items_by_status: "pending" | "confirmed" | "cancelled";
+  order_product_lines_by_status: "pending" | "confirmed" | "cancelled";
   open_recurring_subscriptions_by_status: "awaiting_activation" | "active" | "blocked" | "paused";
   open_rentals_by_status: "waiting" | "active" | "ending";
-  open_shipments_by_type: "fulfillment";
+  open_fulfillments: "open";
   open_payments_by_type: "stripe_checkout" | "stripe_card" | "monri_checkout" | "monri_card" | "recorded";
 }
 

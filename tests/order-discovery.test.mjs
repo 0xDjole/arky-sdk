@@ -28,7 +28,7 @@ const shared = {
 test("order query keeps combined filters, chosen ordering, opaque continuation via order.find", async (context) => {
   const calls = recordFetch(context, (_call, count) => ({ items: [], cursor: count === 1 ? "order:+/=" : null }));
   const arky = createArky({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA", ...fixedIdFactories });
-  const filters = { identity_id: ids.user, company_id: ids.company, grant_ids: [ids.accessGrant], delivery_steps: ["ready", "sent"], ...shared };
+  const filters = { identity_id: ids.user, company_id: ids.company, grant_ids: [ids.accessGrant], delivery_steps: ["ready", "dispatched"], ...shared };
   const first = await arky.commerce.order.find({ space_id: SPACE_ID, index: "orders", ...filters });
   assert.deepEqual(first, { items: [], cursor: "order:+/=" });
   assert.deepEqual(await arky.commerce.order.find({ space_id: SPACE_ID, index: "orders", ...filters, cursor: first.cursor }), { items: [], cursor: null });

@@ -1,5 +1,5 @@
 export { initialize } from "./initialize";
 export type { ArkyBookingCalendar, ArkyCartStore, ArkyCheckoutFlow, ArkyStore } from "./initialize";
 export { CheckoutFlowError } from "./checkoutFlow";
-export { preferredCatalogTier } from "../utils/catalog";
+export { canBrowseCatalog, preferredCatalogTier } from "../utils/catalog";
 export type * from "./types";

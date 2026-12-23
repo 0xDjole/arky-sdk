@@ -45,7 +45,7 @@ export const createPaymentOptionApi = (apiConfig: ApiConfig) => {
 
     getByKey(params: GetPaymentOptionByKeyParams, options?: RequestOptions): Promise<PaymentOption> {
       return apiConfig.httpClient.get<PaymentOption>(
-        spacePath(params.space_id, `${collection}/key/${segment(params.key)}`),
+        spacePath(params.space_id, `${collection}/by-key/${segment(params.key)}`),
         options,
       );
     },
@@ -66,14 +66,6 @@ export const createPaymentOptionApi = (apiConfig: ApiConfig) => {
 
     createMonri(params: CreateCardPaymentOptionParams, options?: RequestOptions): Promise<PaymentOption> {
       return createCard("monri", params, options);
-    },
-
-    createSimulatedStripe(params: CreateCardPaymentOptionParams, options?: RequestOptions): Promise<PaymentOption> {
-      return createCard("simulated-stripe", params, options);
-    },
-
-    createSimulatedMonri(params: CreateCardPaymentOptionParams, options?: RequestOptions): Promise<PaymentOption> {
-      return createCard("simulated-monri", params, options);
     },
 
     update(params: UpdatePaymentOptionParams, options?: RequestOptions): Promise<PaymentOption> {

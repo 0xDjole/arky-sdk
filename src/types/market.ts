@@ -1,7 +1,7 @@
 import type { EpochMilliseconds } from "./time";
 import type {
   Currency,
-  OptionalText,
+  OptionalLocalizedText,
   PostalAddress,
   PostalAddressInput,
   SortDirection,
@@ -9,9 +9,10 @@ import type {
 } from "./common";
 
 export type SellerTax =
-  | { type: "none" }
   | { type: "vat_registered"; tax_id: string; vat_id: string }
-  | { type: "tax_id"; tax_id: string };
+  | { type: "not_vat_registered"; tax_id: string };
+
+export type OptionalSellerTax = { type: "none" } | { type: "tax"; tax: SellerTax };
 
 export type SellerPaymentReference = { type: "plain" } | { type: "model97" } | { type: "creditor" };
 export type SellerBankAccount =
@@ -19,17 +20,23 @@ export type SellerBankAccount =
   | { type: "account"; bank: string; account: string; reference: SellerPaymentReference };
 
 export type SellerInvoicing =
-  | { type: "none" }
-  | { type: "outside" }
-  | { type: "platform"; bank_account: SellerBankAccount; invoice_footer: OptionalText };
+  | { type: "none"; tax: OptionalSellerTax }
+  | { type: "outside"; tax: OptionalSellerTax }
+  | {
+      type: "platform";
+      tax: SellerTax;
+      bank_account: SellerBankAccount;
+      invoice_footer: OptionalLocalizedText;
+    };
 
 export interface MarketSeller {
   name: string;
   address: PostalAddress;
   timezone: string;
-  tax: SellerTax;
   invoicing: SellerInvoicing;
 }
+
+export type MarketStatus = { type: "active" } | { type: "archived" };
 
 export interface Market {
   id: string;
@@ -40,6 +47,7 @@ export interface Market {
   countries: string[];
   payment_option_ids: string[];
   seller: MarketSeller;
+  status: MarketStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -62,12 +70,15 @@ export type ZoneArea =
   | { type: "postal_code"; country: string; postal_code: string }
   | { type: "postal_code_prefix"; country: string; prefix: string };
 
+export type ZoneStatus = { type: "active" } | { type: "archived" };
+
 export interface Zone {
   id: string;
   space_id: string;
   market_id: string;
   key: string;
   areas: ZoneArea[];
+  status: ZoneStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -129,6 +140,7 @@ export interface FindMarketsParams {
   space_id: string;
   key?: string;
   currency?: Currency;
+  status?: MarketStatus["type"];
   sort_field?: "created_at" | "updated_at";
   sort_direction?: SortDirection;
   limit?: number;
@@ -152,6 +164,7 @@ export interface UpdateMarketParams {
   countries?: string[];
   payment_option_ids?: string[];
   seller?: MarketSeller;
+  status?: MarketStatus;
 }
 
 export interface DeleteMarketParams {
@@ -196,6 +209,7 @@ export interface FindZonesParams {
   space_id: string;
   market_id?: string;
   key?: string;
+  status?: ZoneStatus["type"];
   sort_field?: "created_at" | "updated_at";
   sort_direction?: SortDirection;
   limit?: number;
@@ -208,6 +222,7 @@ export interface CreateZoneParams {
   market_id: string;
   key: string;
   areas: ZoneArea[];
+  status: ZoneStatus;
 }
 
 export interface UpdateZoneParams {
@@ -216,6 +231,7 @@ export interface UpdateZoneParams {
   expected_updated_at: EpochMilliseconds;
   key?: string;
   areas?: ZoneArea[];
+  status?: ZoneStatus;
 }
 
 export interface DeleteZoneParams {

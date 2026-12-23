@@ -1,14 +1,14 @@
 import type { EpochMilliseconds } from "./time";
-import type { Money, Schedule } from "./common";
+import type { Money, Schedule, SortDirection } from "./common";
 
 export type PromotionTarget =
   | { type: "all_eligible_items" }
   | { type: "products"; product_ids: string[] }
   | { type: "product_variants"; variant_ids: string[] }
   | { type: "booking_services"; booking_service_ids: string[] }
-  | { type: "access_offerings"; offering_ids: string[] }
-  | { type: "access"; access_ids: string[] }
-  | { type: "price_tiers"; tiers: string[] }
+  | { type: "access_offerings"; access_offering_ids: string[] }
+  | { type: "accesses"; access_ids: string[] }
+  | { type: "price_tiers"; price_tiers: string[] }
   | {
       type: "records";
       collection_id: string;
@@ -47,8 +47,8 @@ export type PromotionCondition =
   | { type: "signed_in" }
   | { type: "identity"; identity_ids: string[] }
   | { type: "access"; access_ids: string[] }
-  | { type: "access_offering"; offering_ids: string[] }
-  | { type: "access_plan"; plan_ids: string[] }
+  | { type: "access_offering"; access_offering_ids: string[] }
+  | { type: "access_plan"; access_plan_ids: string[] }
   | { type: "company"; company_ids: string[] }
   | { type: "company_location"; company_location_ids: string[] }
   | { type: "market"; market_ids: string[] }
@@ -158,7 +158,12 @@ export interface FindPromotionsBySearchParams {
   ids?: never;
   query?: string;
   key?: string;
+  activation?: PromotionActivation["type"];
+  stacking?: PromotionStacking["type"];
+  priority?: number;
   status?: PromotionStatus["type"];
+  sort_field?: "created_at" | "updated_at" | "priority";
+  sort_direction?: SortDirection;
   limit?: number;
   cursor?: string | null;
 }
@@ -168,7 +173,12 @@ export interface FindPromotionsByIdsParams {
   ids: string[];
   query?: never;
   key?: never;
+  activation?: never;
+  stacking?: never;
+  priority?: never;
   status?: never;
+  sort_field?: never;
+  sort_direction?: never;
   limit?: never;
   cursor?: never;
 }
@@ -229,9 +239,12 @@ export interface GetPromotionCodeByCodeParams {
 export interface FindPromotionCodesBySearchParams {
   space_id: string;
   ids?: never;
+  query?: string;
   promotion_id?: string;
   code?: string;
   status?: PromotionCodeStatus["type"];
+  sort_field?: "created_at" | "updated_at" | "code";
+  sort_direction?: SortDirection;
   limit?: number;
   cursor?: string | null;
 }
@@ -239,9 +252,12 @@ export interface FindPromotionCodesBySearchParams {
 export interface FindPromotionCodesByIdsParams {
   space_id: string;
   ids: string[];
+  query?: never;
   promotion_id?: never;
   code?: never;
   status?: never;
+  sort_field?: never;
+  sort_direction?: never;
   limit?: never;
   cursor?: never;
 }

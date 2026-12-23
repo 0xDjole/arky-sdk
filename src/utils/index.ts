@@ -51,8 +51,10 @@ export type { E164Conversion, E164Refusal } from "./phone";
 export type { PaymentAmounts } from "./paymentAmounts";
 
 export {
-  fieldContent,
+  childFields,
   collectFieldReferences,
+  collectionFieldInput,
+  fieldContent,
   findField,
   formatFieldValue,
   getFieldContentValue,
@@ -61,6 +63,7 @@ export {
   getFieldValue,
   getFieldValues,
   selectLocalizedText,
+  topLevelFields,
 } from "./fields";
 export type { FieldReferences } from "./fields";
 export {
@@ -96,5 +99,5 @@ export {
 export { FulfillmentSelectionError } from "../types/fulfillmentSelection";
 export { isCanonicalId, requireId } from "./ids";
 export { PIN_MIN_DIGITS, PIN_MAX_DIGITS, isValidPin } from "./pin";
-export { preferredCatalogTier } from "./catalog";
+export { canBrowseCatalog, preferredCatalogTier } from "./catalog";
 export { createOrderToken, isOrderToken, retainOrderToken, replaceOrderToken, readOrderToken } from "./orderToken";

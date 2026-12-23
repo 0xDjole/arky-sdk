@@ -11,8 +11,8 @@ const baseUrl = "https://api.example.test";
 const spaceId = "a7349ac4-b21a-46f5-b706-a9fa32f13f6b";
 const mediaId = "2b3026cf-a495-46a6-b34e-1514d80b0b0b";
 const otherMediaId = "6d1f8a42-3c95-4e07-b2a8-9c4e1d7f3b60";
-const storageKey = `arky:media-create:v4:${encodeURIComponent(spaceId)}:${mediaId}`;
-const otherStorageKey = `arky:media-create:v4:${encodeURIComponent(spaceId)}:${otherMediaId}`;
+const storageKey = `arky:media-create:v5:${encodeURIComponent(spaceId)}:${mediaId}`;
+const otherStorageKey = `arky:media-create:v5:${encodeURIComponent(spaceId)}:${otherMediaId}`;
 
 function installBrowserState(context) {
   const indexedDB = new MemoryIndexedDbFactory();
@@ -34,7 +34,7 @@ function media(id = mediaId, type = "public") {
     space_id: spaceId,
     file_name: "asset.png",
     type: type === "public"
-      ? { type: "public_image", generation_id: "4d8b2f61-9a37-4c05-8e1d-6b3f9a0c2e75", alt: {}, ...images }
+      ? { type: "public_image", generation_id: "4d8b2f61-9a37-4c05-8e1d-6b3f9a0c2e75", alt: { type: "none" }, ...images }
       : { type: "private_identity_image", identity_id: "0f4c7a29-5e13-4d86-b2a7-6c9e1f3d5b80", ...images },
     created_at: 1,
     updated_at: 1,
@@ -225,10 +225,10 @@ test("a browser create fails closed before sending without IndexedDB, and ids ar
 
 test("a create outside the browser is one plain upload with nothing saved", async (context) => {
   const calls = recordFetch(context, () => media());
-  assert.deepEqual(await admin().media.create({ space_id: spaceId, id: mediaId, file: asset(), alt: { en: "Logo" }, type: "public" }), media());
+  assert.deepEqual(await admin().media.create({ space_id: spaceId, id: mediaId, file: asset(), alt: { type: "text", text: { en: "Logo" } }, type: "public" }), media());
   assert.equal(calls.length, 1);
   assert.equal(calls[0].method, "PUT");
-  assert.equal(calls[0].body.get("alt"), JSON.stringify({ en: "Logo" }));
+  assert.equal(calls[0].body.get("alt"), JSON.stringify({ type: "text", text: { en: "Logo" } }));
   assert.equal(calls[0].body.get("file").name, "asset.png");
   assert.equal(calls[0].body.get("type"), "public");
 });

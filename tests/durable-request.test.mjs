@@ -442,7 +442,7 @@ test("a_403_keeps_the_kept_request", async (context) => {
   const windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
   installGlobal("window", globalThis);
   context.after(() => (windowDescriptor ? Object.defineProperty(globalThis, "window", windowDescriptor) : delete globalThis.window));
-  const keptKey = `arky:cart-checkout:v6:${encodeURIComponent(`client:${storefrontIdentity.spaceId}`)}`;
+  const keptKey = `arky:cart-checkout:v7:${encodeURIComponent(`client:${storefrontIdentity.spaceId}`)}`;
   for (const [status, code, keeps] of [
     [403, "GENERAL.FORBIDDEN", true],
     [401, "CART.TOKEN_REFUSED", true],

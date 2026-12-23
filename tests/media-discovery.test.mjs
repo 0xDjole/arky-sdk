@@ -59,7 +59,6 @@ test('A spoken prompt is made under the app-picked media id with its login and v
     type: {
       type: 'public_audio',
       generation_id: '4d8b2f61-9a37-4c05-8e1d-6b3f9a0c2e75',
-      alt: { bs: 'Dobar dan, ovdje ordinacija.' },
       format: 'mp3',
       original: { size_bytes: 24_000, sha256: 'b'.repeat(64), url: `https://media.test/${SPACE_ID}/${mediaId}.mp3` },
     },
@@ -103,10 +102,10 @@ test('The one type of a file says who may see it and what it is, and only a publ
     assert.equal(mediaVisibility({ type }), visibility, type);
     assert.equal(mediaContentType({ type }), content, type);
   }
-  const image = media({ type: 'public_image', generation_id: 'generation', alt: {}, format: 'png', ...sizes('https://media.test/logo') });
+  const image = media({ type: 'public_image', generation_id: 'generation', alt: { type: 'none' }, format: 'png', ...sizes('https://media.test/logo') });
   assert.equal(getImageUrl(image), 'https://media.test/logo/original');
   assert.equal(getImageUrl(image, 'small'), 'https://media.test/logo/small');
-  assert.equal(getImageUrl(media({ type: 'public_pdf', generation_id: 'generation', alt: {}, original: file('https://media.test/menu.pdf') })), 'https://media.test/menu.pdf');
+  assert.equal(getImageUrl(media({ type: 'public_pdf', generation_id: 'generation', original: file('https://media.test/menu.pdf') })), 'https://media.test/menu.pdf');
   assert.equal(getImageUrl(media({ type: 'private_space_image', format: 'png', ...sizes(null) })), null);
   assert.equal(getImageUrl(null), null);
 });

@@ -12,6 +12,8 @@ export interface ExperimentVariant {
   experiment_id: string;
   key: string;
   allocation_bps: number;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
 }
 
 export interface Experiment {
@@ -93,6 +95,11 @@ export interface GetExperimentParams {
   id: string;
 }
 
+export interface GetExperimentByKeyParams {
+  space_id: string;
+  key: string;
+}
+
 export interface FindExperimentsParams {
   space_id: string;
   status?: ExperimentStatus["type"];
@@ -127,15 +134,16 @@ export type ExperimentEligibility =
   | { type: "excluded_by_merge"; excluded_at: EpochMilliseconds }
   | { type: "displaced_by_merge"; excluded_at: EpochMilliseconds };
 
-export type ExperimentActionState = { type: "seen" } | { type: "converted"; action_id: string };
+export type ExperimentAssignmentState = { type: "seen" } | { type: "converted"; action_id: string };
 
-export interface ExperimentAction {
+export interface ExperimentAssignment {
   id: string;
   space_id: string;
   experiment_id: string;
   experiment_variant_id: string;
   identity_id: string;
   eligibility: ExperimentEligibility;
-  state: ExperimentActionState;
+  state: ExperimentAssignmentState;
   created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
 }

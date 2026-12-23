@@ -153,7 +153,7 @@ function media(id) {
     id,
     space_id: ids.space,
     file_name: `${id}.jpg`,
-    type: { type: "public_image", generation_id: id, alt: {}, format: "jpeg", original: image, thumbnail: image, small: image, medium: image, large: image },
+    type: { type: "public_image", generation_id: id, alt: { type: "none" }, format: "jpeg", original: image, thumbnail: image, small: image, medium: image, large: image },
     created_at: 1,
     updated_at: 1,
   };

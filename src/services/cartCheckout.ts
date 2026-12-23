@@ -24,7 +24,7 @@ import {
 const label = "Cart checkout";
 
 function slotKey(scope: string, slot: string | null): string {
-  const shared = `arky:cart-checkout:v6:${encodeURIComponent(scope)}`;
+  const shared = `arky:cart-checkout:v7:${encodeURIComponent(scope)}`;
   return slot === null ? shared : `${shared}:${encodeURIComponent(slot)}`;
 }
 
@@ -54,7 +54,7 @@ function skipDurableCheckout(): boolean {
 }
 
 function ownerKey(key: string): string {
-  return `arky:cart-checkout-owner:v1:${key.slice("arky:cart-checkout:v6:".length)}`;
+  return `arky:cart-checkout-owner:v1:${key.slice("arky:cart-checkout:v7:".length)}`;
 }
 
 function writeCheckoutOwner(key: string, identityId: string | null | undefined): void {
@@ -194,6 +194,9 @@ function checkoutConfirmation(value: unknown): CartConfirmationProof | null | un
 }
 
 export function cartCheckoutRequest(input: unknown): CartCheckoutRequest {
+  if (isRecord(input) && !isOrderToken(input.order_token)) {
+    throw new TypeError("order_token must be arky_ot_ and 32 random bytes in canonical base64url");
+  }
   const payment = isRecord(input) ? checkoutPayment(input.payment) : null;
   const confirmation = isRecord(input) ? checkoutConfirmation(input.confirmation) : false;
   const contact = isRecord(input) ? contactEmail(input.contact_email) : undefined;
@@ -207,7 +210,7 @@ export function cartCheckoutRequest(input: unknown): CartCheckoutRequest {
     typeof input.expected_updated_at !== "number" ||
     !Number.isSafeInteger(input.expected_updated_at) ||
     !text(input.presentation_digest, 256) ||
-    (input.language !== undefined && !text(input.language, 35)) ||
+    !text(input.language, 35) ||
     contact === undefined ||
     !isCheckoutContactPhone(phone) ||
     !isCheckoutContactName(name) ||
@@ -217,7 +220,7 @@ export function cartCheckoutRequest(input: unknown): CartCheckoutRequest {
     confirmation === false
   ) {
     throw new TypeError(
-      "Cart checkout needs the app's order id, the cart id, the cart's updated_at, the reviewed presentation, the contact email and language or null, an E.164 contact phone or none, a contact name that is none or complete, how the order is paid, and the cart confirmation proof or none",
+      "Cart checkout needs the app's order id, the cart id, the cart's updated_at, the reviewed presentation, the page's language, the contact email and language or null, an E.164 contact phone or none, a contact name that is none or complete, how the order is paid, and the cart confirmation proof or none",
     );
   }
   return {
@@ -226,7 +229,7 @@ export function cartCheckoutRequest(input: unknown): CartCheckoutRequest {
     cart_id: input.cart_id as string,
     expected_updated_at: input.expected_updated_at as CartCheckoutRequest["expected_updated_at"],
     presentation_digest: input.presentation_digest as string,
-    ...(input.language !== undefined ? { language: input.language } : {}),
+    language: input.language,
     contact_email: contact,
     ...(phone !== undefined ? { contact_phone: phone } : {}),
     ...(name !== undefined ? { contact_name: name } : {}),

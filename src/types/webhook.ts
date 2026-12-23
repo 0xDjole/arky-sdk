@@ -1,4 +1,4 @@
-import type { MessageCollections, MessageKeys } from "./notification";
+import type { WebhookCollections, WebhookKeys } from "./notification";
 import type {
   Order,
   OrderBookingLine,
@@ -46,17 +46,17 @@ export const WEBHOOK_UNIT_EVENT_TYPES = [
   "refund.succeeded",
   "refund.failed",
   "order.cancelled",
-  "order_product_item.created",
-  "order_product_item.updated",
-  "order_product_item.confirmed",
-  "order_product_item.cancelled",
-  "order_booking_item.created",
-  "order_booking_item.updated",
-  "order_booking_item.confirmed",
-  "order_booking_item.attended",
-  "order_booking_item.no_show",
-  "order_booking_item.cancelled",
-  "order_booking_item.reminder",
+  "order_product_line.created",
+  "order_product_line.updated",
+  "order_product_line.confirmed",
+  "order_product_line.cancelled",
+  "order_booking_line.created",
+  "order_booking_line.updated",
+  "order_booking_line.confirmed",
+  "order_booking_line.attended",
+  "order_booking_line.no_show",
+  "order_booking_line.cancelled",
+  "order_booking_line.reminder",
   "fulfillment.created",
   "fulfillment.opened",
   "fulfillment.held",
@@ -187,12 +187,12 @@ export interface OrderRefundSucceeded {
 }
 
 export type WebhookEvent =
-  | { type: "collection.created"; collections: MessageKeys }
-  | { type: "collection.updated"; collections: MessageCollections }
-  | { type: "collection.deleted"; collections: MessageCollections }
-  | { type: "record.created"; collections: MessageCollections; records: MessageKeys }
-  | { type: "record.updated"; collections: MessageCollections; records: MessageKeys }
-  | { type: "record.deleted"; collections: MessageCollections; records: MessageKeys }
+  | { type: "collection.created"; collections: WebhookKeys }
+  | { type: "collection.updated"; collections: WebhookCollections }
+  | { type: "collection.deleted"; collections: WebhookCollections }
+  | { type: "record.created"; collections: WebhookCollections; records: WebhookKeys }
+  | { type: "record.updated"; collections: WebhookCollections; records: WebhookKeys }
+  | { type: "record.deleted"; collections: WebhookCollections; records: WebhookKeys }
   | { type: WebhookUnitEventType };
 
 export type WebhookEventName = WebhookEvent["type"];

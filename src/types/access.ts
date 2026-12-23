@@ -1,17 +1,13 @@
 import type { EpochMilliseconds } from "./time";
-import type { CommerceParty, PlaceOfSale, When } from "./common";
+import type { CommerceParty, When } from "./common";
 import type { SpaceType } from "./space";
-import type { AccessPlanRef, AccessOfferingOwnership, EntitlementDelivery } from "./accessOffering";
+import type { AccessOfferingOwnership, GrantItemDelivery } from "./accessOffering";
 import type { AccessCondition, AccessRuleType } from "./permission";
-import type { IdentityAddress } from "./user";
+import type { IdentityScope } from "./session";
 import type {
-  AccessGrantPendingChange,
-  AccessGrantVersion,
-  AccessGrantVersionOutcome,
-  SubscriptionEveryStatus,
-  SubscriptionNeverStatus,
+  OneTimeGrantStatus,
+  RecurringGrantStatus,
   SubscriptionPaymentMethod,
-  SubscriptionProductChoice,
   SubscriptionTarget,
 } from "./subscription";
 
@@ -19,7 +15,7 @@ export interface AccessProductChoice {
   access_rule_id: string;
   variant_ids: string[];
   quantity: number;
-  delivery: EntitlementDelivery;
+  delivery: GrantItemDelivery;
   allocation_weight: number;
 }
 
@@ -66,12 +62,12 @@ export interface AccessEntry {
 
 export interface SpaceAccess {
   owner: boolean;
-  access_definitions: AccessEntry[];
+  accesses: AccessEntry[];
 }
 
 export type SpaceAccessLocations = { type: "all" } | { type: "at_locations"; location_ids: string[] };
 
-export type IdentityAccessStatus =
+export type SpaceGrantStatus =
   | { type: "invited_identity"; identity_id: string }
   | { type: "invited_email"; email: string; language: string }
   | { type: "invited_phone"; number: string; language: string }
@@ -80,9 +76,27 @@ export type IdentityAccessStatus =
   | { type: "active"; identity_id: string }
   | { type: "disabled"; identity_id: string };
 
-export type IdentityAccessStatusTypeName = IdentityAccessStatus["type"];
+export type SpaceGrantStatusTypeName = SpaceGrantStatus["type"];
 
-export type AccessGrantStatus = IdentityAccessStatus;
+export type DelegateGrantStatus =
+  | { type: "invited_identity"; delegate_identity_id: string }
+  | { type: "invited_email"; email: string; language: string }
+  | { type: "invited_phone"; number: string; language: string }
+  | { type: "active"; delegate_identity_id: string };
+
+export type AgentGrantStatus = { type: "active" } | { type: "paused" };
+
+export type CompanyGrantStatus =
+  | { type: "invited_email"; email: string; language: string }
+  | { type: "invited_phone"; number: string; language: string }
+  | { type: "invited_key_by_email"; key: string; email: string; language: string }
+  | { type: "invited_key_by_phone"; key: string; number: string; language: string }
+  | { type: "active"; identity_id: string }
+  | { type: "disabled"; identity_id: string };
+
+export type CompanyGrantStatusTypeName = CompanyGrantStatus["type"];
+
+export type DirectGrantStatus = { type: "active" } | { type: "ended"; at: EpochMilliseconds };
 
 export type CompanyGrantLocations =
   | { type: "all" }
@@ -96,26 +110,28 @@ export type DefaultGrantParty =
   | { type: "company" }
   | { type: "platform_self" };
 
-export type AccessGrantSubject =
-  | { type: "party"; party: CommerceParty }
-  | { type: "company_catalog"; company_id: string; locations: CompanyGrantLocations };
+export type DirectGrantSubject =
+  | { type: "identity"; identity_id: string }
+  | { type: "company"; company_id: string; locations: CompanyGrantLocations };
 
-export type CompanyIdentityScope = { type: "same_space" } | { type: "other_space"; space_id: string };
 export type RenewalLimit = { type: "unlimited" } | { type: "remaining"; count: number };
-
-export type CheckoutTool =
-  | { type: "book"; sales_channel_id: string; market_id: string }
-  | { type: "order"; sales_channel_id: string; market_id: string; place_of_sale: PlaceOfSale };
 
 export type AccessGrantType =
   | { type: "default"; parties: DefaultGrantParty[]; access_ids: string[] }
-  | { type: "space"; access_ids: string[]; status: AccessGrantStatus }
-  | { type: "delegate"; access_ids: string[]; identity_id: string; status: AccessGrantStatus }
-  | { type: "agent"; step_id: string; access_ids: string[]; checkout_tools: CheckoutTool[] }
-  | { type: "company"; access_ids: string[]; company_id: string; identity_scope: CompanyIdentityScope; locations: CompanyGrantLocations; status: AccessGrantStatus }
+  | { type: "space"; access_ids: string[]; status: SpaceGrantStatus }
+  | { type: "delegate"; access_ids: string[]; identity_id: string; status: DelegateGrantStatus }
+  | { type: "agent"; step_id: string; access_ids: string[]; status: AgentGrantStatus }
+  | {
+      type: "company";
+      access_ids: string[];
+      company_id: string;
+      identity_scope: IdentityScope;
+      locations: CompanyGrantLocations;
+      status: CompanyGrantStatus;
+    }
   | {
       type: "direct";
-      subject: AccessGrantSubject;
+      subject: DirectGrantSubject;
       target: SubscriptionTarget;
       access_id: string;
       by_identity_id: string;
@@ -123,64 +139,40 @@ export type AccessGrantType =
       effective_at: EpochMilliseconds;
       valid_until: When;
       timezone: string;
-      status: SubscriptionNeverStatus;
+      status: DirectGrantStatus;
     }
   | {
       type: "assigned_plan";
-      subject: AccessGrantSubject;
+      subject: CommerceParty;
       target: SubscriptionTarget;
-      access_id: string;
-      grant_version_id: string;
-      plan: AccessPlanRef;
+      access_offering_id: string;
       ownership: AccessOfferingOwnership;
-      by_identity_id: string;
-      entered_plan_at: EpochMilliseconds;
-      accepted_at: EpochMilliseconds;
       effective_at: EpochMilliseconds;
       valid_until: When;
-      timezone: string;
-      negotiated_minimum: boolean;
-      status: SubscriptionNeverStatus;
+      status: DirectGrantStatus;
     }
   | {
       type: "one_time";
-      subject: AccessGrantSubject;
+      subject: CommerceParty;
       target: SubscriptionTarget;
-      offering_id: string;
+      access_offering_id: string;
       ownership: AccessOfferingOwnership;
-      entered_plan_at: EpochMilliseconds;
       effective_at: EpochMilliseconds;
       valid_until: When;
-      version: AccessGrantVersion;
-      pending: AccessGrantPendingChange;
-      status: SubscriptionNeverStatus;
+      status: OneTimeGrantStatus;
     }
   | {
       type: "recurring";
-      subject: AccessGrantSubject;
+      subject: CommerceParty;
       target: SubscriptionTarget;
-      offering_id: string;
+      access_offering_id: string;
       ownership: AccessOfferingOwnership;
-      entered_plan_at: EpochMilliseconds;
       effective_at: EpochMilliseconds;
       valid_until: When;
-      version: AccessGrantVersion;
-      pending: AccessGrantPendingChange;
       renewals: RenewalLimit;
       next_occurrence_index: number;
       payment_method: SubscriptionPaymentMethod;
-      status: SubscriptionEveryStatus;
-    }
-  | {
-      type: "historical";
-      grant_id: string;
-      subject: AccessGrantSubject;
-      target: SubscriptionTarget;
-      offering_id: string;
-      ownership: AccessOfferingOwnership;
-      version: AccessGrantVersion;
-      outcome: AccessGrantVersionOutcome;
-      closed_at: EpochMilliseconds;
+      status: RecurringGrantStatus;
     };
 
 export interface AccessGrant {
@@ -191,12 +183,14 @@ export interface AccessGrant {
   updated_at: EpochMilliseconds;
 }
 
-export type IdentityAccessInvite =
+export type SpaceGrantInvite =
   | { type: "identity"; identity_id: string }
   | { type: "email"; email: string; language: string }
   | { type: "phone"; number: string; language: string }
   | { type: "key_by_email"; key: string; email: string; language: string }
   | { type: "key_by_phone"; key: string; number: string; language: string };
+
+export type CompanyGrantInvite = Exclude<SpaceGrantInvite, { type: "identity" }>;
 
 export type IdentityAccessEditableStatus = { type: "active" } | { type: "disabled" };
 
@@ -204,7 +198,7 @@ export interface SpaceIdentityAccess {
   id: string;
   space_id: string;
   access_ids: string[];
-  status: IdentityAccessStatus;
+  status: SpaceGrantStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -247,13 +241,13 @@ export interface UpdateDefaultAccessGrantParams {
 export interface DeleteDefaultAccessGrantParams {
   space_id: string;
   id: string;
+  expected_updated_at: EpochMilliseconds;
 }
 
 export interface ListedIdentity {
   id: string;
   email: string | null;
   number: string | null;
-  addresses: IdentityAddress[];
 }
 
 export interface ListedSpaceIdentityAccess {
@@ -336,8 +330,6 @@ export interface GetAccessGrantParams {
 export interface DirectIssuance {
   timezone?: string;
   target_space_id?: string;
-  choices?: SubscriptionProductChoice[];
-  minimum_amount?: number;
 }
 
 export interface CreateIdentityDirectAccessGrantParams {
@@ -426,7 +418,7 @@ export interface FindParentAccessParams {
 export interface InviteSpaceIdentityAccessParams {
   space_id: string;
   id: string;
-  invite: IdentityAccessInvite;
+  invite: SpaceGrantInvite;
   access_ids: string[];
 }
 

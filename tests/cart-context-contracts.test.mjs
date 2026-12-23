@@ -4,6 +4,7 @@ import { cartSubscriptionLines, createArky, CartPresentationChangedError, initia
 import {
   apiUrl,
   cartRecord,
+  checkoutBody,
   checkoutRequest,
   factoryOrderToken,
   fixedIdFactories,
@@ -25,9 +26,13 @@ const subscriptionLineId = ids.otherLine;
 const subscriptionLine = {
   id: subscriptionLineId, price_id: ids.price, record_ids: [],
   type: {
-    type: "subscription", offering_id: ids.accessOffering, plan_id: ids.plan, access_id: ids.access, target: { type: "self_subject" },
+    type: "subscription", access_plan_id: ids.plan, target: { type: "self_subject" },
     quantity: 1, minimum: { type: "negotiated", amount: 12000 }, choices: [], start: { type: "on_acceptance" }, deliveries: [],
   },
+};
+const savedSubscriptionLine = {
+  ...subscriptionLine,
+  type: { ...subscriptionLine.type, access_offering_id: ids.accessOffering, access_id: ids.access },
 };
 const companyBuyer = { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "number", number: "PO-7" } };
 const locationId = "3d7b9f15-2a64-4c80-9e1b-5f8a2c6d0e93";
@@ -252,15 +257,15 @@ test("direct client quotes keep the cart's sales channel with its market", async
   }
 });
 
-test("client quote and delivery quote carry optional body language and send no x-arky-locale header", async (context) => {
+test("a client's quote and delivery quote carry the language the caller names, never the one of the request options", async (context) => {
   const calls = recordFetch(context, (call) => call.path.endsWith("/quote") ? quoteRecord({ language: "en" }) : []);
   const client = storefront();
-  await client.commerce.cart.quote({ space_id: SPACE_ID, id: ids.cart, language: "en" });
-  await client.commerce.cart.quote({ space_id: SPACE_ID, id: ids.cart, token: "explicit-cart-token" });
-  await client.commerce.cart.quoteFutureDeliveries({ space_id: SPACE_ID, id: ids.cart, language: "en", subscriptions: [{ cart_line_id: subscriptionLineId, deliveries: [] }] });
+  await client.commerce.cart.quote({ space_id: SPACE_ID, id: ids.cart, language: "en" }, { locale: "it" });
+  await client.commerce.cart.quote({ space_id: SPACE_ID, id: ids.cart, language: "bs", token: "explicit-cart-token" });
+  await client.commerce.cart.quoteFutureDeliveries({ space_id: SPACE_ID, id: ids.cart, language: "en", subscriptions: [{ cart_line_id: subscriptionLineId, deliveries: [] }] }, { locale: "it" });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.body]), [
     ["POST", `${clientBase}/carts/${ids.cart}/quote`, {}, { language: "en" }],
-    ["POST", `${clientBase}/carts/${ids.cart}/quote`, {}, {}],
+    ["POST", `${clientBase}/carts/${ids.cart}/quote`, {}, { language: "bs" }],
     ["POST", `${clientBase}/carts/${ids.cart}/future-delivery-quote`, {}, { language: "en", subscriptions: [{ cart_line_id: subscriptionLineId, deliveries: [] }] }],
   ]);
   for (const call of calls) {
@@ -272,12 +277,12 @@ test("client quote and delivery quote carry optional body language and send no x
 
 test("quotes carry the buyer's contact email and phone when the caller has them, and nothing when it has none", async (context) => {
   const calls = recordFetch(context, () => quoteRecord());
-  await storefront().commerce.cart.quote({ space_id: SPACE_ID, id: ids.cart, contact_email: "buyer@example.test", contact_phone: "+38761222333" });
-  await storefront().commerce.cart.quote({ space_id: SPACE_ID, id: ids.cart, contact_phone: "+38761222333" });
+  await storefront().commerce.cart.quote({ space_id: SPACE_ID, id: ids.cart, language: "en", contact_email: "buyer@example.test", contact_phone: "+38761222333" });
+  await storefront().commerce.cart.quote({ space_id: SPACE_ID, id: ids.cart, language: "en", contact_phone: "+38761222333" });
   await admin().commerce.cart.quote({ space_id: SPACE_ID, id: ids.cart, language: "bs", contact_phone: "+38761222333" });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
-    ["POST", `${clientBase}/carts/${ids.cart}/quote`, { contact_email: "buyer@example.test", contact_phone: "+38761222333" }],
-    ["POST", `${clientBase}/carts/${ids.cart}/quote`, { contact_phone: "+38761222333" }],
+    ["POST", `${clientBase}/carts/${ids.cart}/quote`, { language: "en", contact_email: "buyer@example.test", contact_phone: "+38761222333" }],
+    ["POST", `${clientBase}/carts/${ids.cart}/quote`, { language: "en", contact_phone: "+38761222333" }],
     ["POST", `/v1/spaces/${SPACE_ID}/carts/${ids.cart}/quote`, { language: "bs", contact_phone: "+38761222333" }],
   ]);
 });
@@ -306,7 +311,7 @@ test("Client Cart lines carry their own ids, price ids and record ids and strip 
           session: { ...session, unlimited: true }, price_override: override,
         },
       },
-      { ...subscriptionLine, id: ids.submission, price_override: override, type: { ...subscriptionLine.type, price_override: override } },
+      { ...savedSubscriptionLine, id: ids.submission, price_override: override, type: { ...savedSubscriptionLine.type, price_override: override } },
     ],
   });
   assert.deepEqual(calls[0].body, {
@@ -348,7 +353,7 @@ test("Client Cart lines carry their own ids, price ids and record ids and strip 
   }
 });
 
-test("checkout throws CartPresentationChangedError on 409 presentation change and preserves optional language in body", async (context) => {
+test("checkout throws CartPresentationChangedError on 409 presentation change, the team's language in the body and the buyer's in the query", async (context) => {
   const calls = recordFetch(context, () => Response.json({ message: "Review the changed quote", error: "COMMERCE.PRESENTATION_CHANGED", status_code: 409, validation_errors: [], quote: quoteRecord() }, { status: 409 }));
   const request = checkoutRequest();
   await assert.rejects(admin().commerce.cart.checkout({ space_id: SPACE_ID, ...request, language: "bs" }), (error) => {
@@ -365,13 +370,14 @@ test("checkout throws CartPresentationChangedError on 409 presentation change an
     return true;
   });
   assert.deepEqual(calls.map((call) => call.path), [`/v1/spaces/${SPACE_ID}/carts/accept`, `${clientBase}/carts/accept`]);
-  assert.deepEqual(calls.map((call) => call.body), [{ ...request, language: "bs" }, request]);
+  assert.deepEqual(calls.map((call) => call.body), [{ ...request, language: "bs" }, checkoutBody(request)]);
+  assert.deepEqual(calls.map((call) => call.query), [{}, { language: "en" }]);
   await assert.rejects(async () => admin().commerce.cart.checkout({ space_id: SPACE_ID, ...request, language: "bs", order_id: "order-1" }), TypeError);
   assert.equal(calls.length, 2);
 });
 
 test("initialize quotes and checks out a subscription-only cart through the reviewed quote and keeps the cart when asked", async (context) => {
-  const current = cartRecord({ lines: [subscriptionLine] });
+  const current = cartRecord({ lines: [savedSubscriptionLine] });
   let quoted = quoteRecord({ ready: false });
   const calls = recordFetch(context, (call) => {
     if (call.path === `${clientBase}/carts`) return { type: "created", cart: current, recovery_token: "cart-recovery-token" };
@@ -384,8 +390,8 @@ test("initialize quotes and checks out a subscription-only cart through the revi
   const cart = store.commerce.cart({ buyer: { type: "identity" } });
   await cart.create({ id: ids.cart });
   assert.equal(cart.item_count.get(), 1);
-  assert.deepEqual(cart.subscription_lines.get(), [subscriptionLine]);
-  assert.deepEqual(cartSubscriptionLines(current), [subscriptionLine]);
+  assert.deepEqual(cart.subscription_lines.get(), [savedSubscriptionLine]);
+  assert.deepEqual(cartSubscriptionLines(current), [savedSubscriptionLine]);
   assert.deepEqual(cart.product_lines.get(), []);
   assert.deepEqual(cart.booking_lines.get(), []);
   const payment = { type: "free" };
@@ -405,6 +411,7 @@ test("initialize quotes and checks out a subscription-only cart through the revi
     contact_email: null,
     payment,
   });
+  assert.equal(accept.query.language, "bs");
   assert.equal(accept.headers.get("x-arky-cart-token"), "cart-recovery-token");
   assert.equal(calls.filter((call) => call.path.endsWith("/quote")).every((call) => call.headers.get("x-arky-locale") === null && call.query.language === "bs"), true);
   assert.equal(calls.at(-1).path, `${clientBase}/carts/accept`);
@@ -491,10 +498,10 @@ test("quotes carry transient receipt email without forwarding identity or persis
   const calls = recordFetch(context, () => quoteRecord());
   const contact_email = "guest@example.test";
   await admin().commerce.cart.quote({ space_id: SPACE_ID, id: ids.cart, language: "en", contact_email });
-  await storefront().commerce.cart.quote({ space_id: SPACE_ID, id: ids.cart, contact_email, identity_id: ids.otherUser });
+  await storefront().commerce.cart.quote({ space_id: SPACE_ID, id: ids.cart, language: "en", contact_email, identity_id: ids.otherUser });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
     ["POST", `/v1/spaces/${SPACE_ID}/carts/${ids.cart}/quote`, { language: "en", contact_email }],
-    ["POST", `${clientBase}/carts/${ids.cart}/quote`, { contact_email }],
+    ["POST", `${clientBase}/carts/${ids.cart}/quote`, { language: "en", contact_email }],
   ]);
 });
 

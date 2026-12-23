@@ -286,13 +286,13 @@ test("financial list failures are errors, not empty pages or replacement money c
     (error) => error.statusCode === 409,
   );
   await assert.rejects(
-    client.commerce.payment.findIncoming({ space_id: SPACE_ID }),
+    client.jobs.find({ space_id: SPACE_ID, type: "incoming_payment" }),
     (error) => error.statusCode === 409,
   );
   assert.deepEqual(methods, ["POST", "GET"]);
   for (const read of [
     () => client.commerce.payment.find({ space_id: "", index: "payments" }),
-    () => client.commerce.payment.findIncoming({}),
+    () => client.jobs.find({ type: "incoming_payment" }),
   ]) {
     await assert.rejects(async () => read(), {
       name: "TypeError",
@@ -434,7 +434,7 @@ test("hold resolution names the retained hold and leaves recorded history intact
           },
           status: {
             type: "returned",
-            sent: { reference: "Payout 1", recorded_at: 3, method: { type: "bank_transfer" } },
+            sent: { reference: { type: "text", text: "Payout 1" }, recorded_at: 3, method: { type: "bank_transfer" } },
             returned: { reference: "Return 1", recorded_at: 4 },
           },
         },
@@ -475,7 +475,7 @@ test("hold resolution names the retained hold and leaves recorded history intact
   );
   assert.equal(calls[1].method, "GET");
   const read = await api.get({ space_id: SPACE_ID, id: ids.payment });
-  assert.deepEqual(read.refunds[0].type.status.sent, { reference: "Payout 1", recorded_at: 3, method: { type: "bank_transfer" } });
+  assert.deepEqual(read.refunds[0].type.status.sent, { reference: { type: "text", text: "Payout 1" }, recorded_at: 3, method: { type: "bank_transfer" } });
   assert.deepEqual(read.refunds[0].type.status.returned, { reference: "Return 1", recorded_at: 4 });
 });
 

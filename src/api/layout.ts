@@ -6,6 +6,7 @@ import type {
   DeleteLayoutParams,
   FindLayoutElementsParams,
   GetLayoutByKeyParams,
+  GetLayoutElementByKeyParams,
   GetLayoutParams,
   Layout,
   LayoutElement,
@@ -57,6 +58,13 @@ export const createLayoutApi = (apiConfig: ApiConfig) => ({
       return apiConfig.httpClient.get<PaginatedResponse<LayoutElement>>(
         spacePath(space_id, `layouts/${segment(layout_id)}/elements`),
         { ...options, params: query },
+      );
+    },
+
+    getByKey(params: GetLayoutElementByKeyParams, options?: RequestOptions): Promise<LayoutElement> {
+      return apiConfig.httpClient.get<LayoutElement>(
+        spacePath(params.space_id, `layouts/${segment(params.layout_id)}/elements/by-key/${segment(params.key)}`),
+        options,
       );
     },
 

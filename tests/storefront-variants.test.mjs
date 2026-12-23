@@ -53,7 +53,7 @@ test("every client browse read sends the named tier, only priced reads name incl
   await client.commerce.catalog.getBookingService({ id: "service", ...scope });
   await client.commerce.catalog.getBookingServiceAvailability({ booking_service_id: "service", location_id: ids.companyLocation, from: 1, to: 2, limit: 5, ...scope });
   await client.commerce.catalog.getBookingOffering({ id: "offering", ...scope, include_price: true });
-  await client.commerce.catalog.getBookingResource({ id: "resource", offering_id: "offering", ...scope });
+  await client.commerce.catalog.getBookingResource({ id: "resource", booking_offering_id: "offering", ...scope });
   await client.commerce.accessOffering.catalog.get({ id: "monthly", ...channelScope });
   assert.deepEqual(calls.map((call) => call.pathname), [
     `${clientBase}/catalog-items/query`,

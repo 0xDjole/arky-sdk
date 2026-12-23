@@ -3,11 +3,17 @@ import type { Days, Duration, EpochMilliseconds } from "./time";
 import type { Currency } from "./common";
 import type { AccessForm, CheckoutMode, RecordCondition } from "./permission";
 import type { PlanFeatures } from "./space";
-import type { AccessBilling, CatalogAccessLevel, PriceComparison, SubscriptionFeeTax } from "./price";
+import type { AccessBilling, CatalogAccessLevel, PriceComparison } from "./price";
+import type { DocumentItem } from "./invoice";
 
 export type BillingInterval = "day" | "week" | "month" | "year";
 
 export interface RecurringCadence {
+  interval: BillingInterval;
+  interval_count: number;
+}
+
+export interface StayLength {
   interval: BillingInterval;
   interval_count: number;
 }
@@ -51,7 +57,7 @@ export type StayEnd = { type: "free_cancel" } | { type: "auto_end" };
 
 export type SubscriptionStay =
   | { type: "any_time" }
-  | { type: "at_least"; length: RecurringCadence; then: StayEnd }
+  | { type: "at_least"; length: StayLength; then: StayEnd }
   | { type: "renewals"; count: number; then: StayEnd };
 
 export type MinimumAmount =
@@ -70,18 +76,18 @@ export type MinimumCounts =
 
 export type MinimumScope = { type: "per_location" } | { type: "company_wide" };
 
-export type EntitlementDelivery =
+export type GrantItemDelivery =
   | { type: "none" }
   | { type: "once_per_period"; offset: Days; window: Days }
   | {
       type: "repeating_in_period";
       cadence: RecurringCadence;
-      count: EntitlementDeliveryCount;
+      count: GrantItemDeliveryCount;
       offset: Days;
       window: Days;
     };
 
-export type EntitlementDeliveryCount = { type: "per_period" } | { type: "per_delivery" };
+export type GrantItemDeliveryCount = { type: "per_period" } | { type: "per_delivery" };
 
 export type ItemReset =
   | { type: "lifetime" }
@@ -99,8 +105,8 @@ export interface MeasuredVariant {
 
 export type CatalogLevel =
   | { type: "browse" }
-  | { type: "see_prices" }
-  | { type: "buy"; mode: CheckoutMode; forms: AccessForm[] };
+  | { type: "see_prices"; price_tiers: string[] }
+  | { type: "buy"; price_tiers: string[]; mode: CheckoutMode; forms: AccessForm[] };
 
 export type CatalogTargetFilter =
   | { type: "products"; product_ids: string[] }
@@ -126,7 +132,11 @@ export type CatalogChannels =
 export type AccessOfferingErrorCode =
   | "ACCESS.PERMISSION_NOT_SUBSCRIBABLE"
   | "ACCESS.SPACE_FEATURES_NETWORK_ONLY"
-  | "ACCESS_GRANT.DIRECT_NON_STAFF_ONLY";
+  | "ACCESS_GRANT.DIRECT_NON_STAFF_ONLY"
+  | "ACCESS_GRANT.DIRECT_NO_PLAN_BENEFITS"
+  | "ACCESS_GRANT.SPACE_HAS_PLAN"
+  | "ACCESS_PLAN.KEY_TAKEN"
+  | "ACCESS_PLAN.LIMIT";
 
 export interface FindAccessOfferingsParams {
   space_id: string;
@@ -169,12 +179,11 @@ export interface DeleteAccessOfferingParams {
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface AccessPlanRef {
-  offering_id: string;
-  plan_id: string;
-}
-
 export type AccessPlanStatus = { type: "active" } | { type: "archived" };
+
+export type AccessPlanFeeTax =
+  | { type: "none" }
+  | { type: "taxed"; tax_category_id: string; document_item: DocumentItem };
 
 export type SwitchTiming = "on_confirmation" | "next_renewal" | "next_local_month" | "end_of_commitment";
 export type PeriodAdjustment = "prorate_difference" | "waive";
@@ -191,7 +200,7 @@ export type SwitchMode =
   | { type: "one_time_at_next_local_month" };
 
 export interface AccessPlanSwitch {
-  to_plan_id: string;
+  to_access_plan_id: string;
   actor: "buyer" | "operator";
   mode: SwitchMode;
   commitment: SwitchCommitment;
@@ -202,11 +211,12 @@ export interface ReviewedPrice {
   price_id: string;
   price_updated_at: EpochMilliseconds;
   unit_amount: number;
-  fee_tax: SubscriptionFeeTax;
+  fee_tax: AccessPlanFeeTax;
 }
 
 export interface ReviewedDestination {
-  plan_updated_at: EpochMilliseconds;
+  access_plan_id: string;
+  access_plan_updated_at: EpochMilliseconds;
   access_id: string;
   access_updated_at: EpochMilliseconds;
   price: ReviewedPrice;
@@ -220,7 +230,7 @@ export type MigrationBenefit =
       access_rule_id: string;
       variant_ids: string[];
       quantity: number;
-      delivery: EntitlementDelivery;
+      delivery: GrantItemDelivery;
       allocation_weight: number;
     }
   | {
@@ -287,34 +297,9 @@ export interface MigrationProgress {
   examined: number;
   applied: number;
   scheduled: number;
-  proposed: number;
   skipped: number;
   skip_reasons: MigrationSkipCount[];
 }
-
-export type MigrationCursor = { type: "start" } | { type: "after"; cursor: string };
-
-export interface MigrationRun {
-  generation: number;
-  by_identity_id: string;
-  started_at: EpochMilliseconds;
-  segments: MigrationSegment[];
-  cursor: MigrationCursor;
-  progress: MigrationProgress;
-}
-
-export interface MigrationSummary {
-  generation: number;
-  finished_at: EpochMilliseconds;
-  progress: MigrationProgress;
-}
-
-export type PlanMigration =
-  | { type: "none" }
-  | { type: "running"; run: MigrationRun }
-  | { type: "paused"; run: MigrationRun; reason: string }
-  | { type: "completed"; summary: MigrationSummary }
-  | { type: "stopped"; summary: MigrationSummary };
 
 export interface MigrationPreview {
   progress: MigrationProgress;
@@ -324,24 +309,25 @@ export interface MigrationPreview {
 export type OneTimeStay = Exclude<SubscriptionStay, { type: "renewals" }>;
 
 export type AccessPlanType =
-  | { type: "one_time"; stay: OneTimeStay; timezone: string }
+  | { type: "one_time"; stay: OneTimeStay }
   | {
       type: "recurring";
       cadence: RecurringCadence;
       commitment: SubscriptionStay;
       renewal: RenewalRules;
-      timezone: string;
     };
 
 export interface AccessPlan {
   id: string;
   space_id: string;
-  offering_id: string;
+  access_offering_id: string;
+  key: string;
   access_id: string;
   position: number;
   type: AccessPlanType;
+  timezone: string;
+  fee_tax: AccessPlanFeeTax;
   switches: AccessPlanSwitch[];
-  migration: PlanMigration;
   status: AccessPlanStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -349,26 +335,37 @@ export interface AccessPlan {
 
 export interface GetAccessPlanParams {
   space_id: string;
-  offering_id: string;
+  access_offering_id: string;
   id: string;
+}
+
+export interface GetAccessPlanByKeyParams {
+  space_id: string;
+  access_offering_id: string;
+  key: string;
+}
+
+export interface FindMigrationsParams extends GetAccessPlanParams {
+  limit?: number;
+  cursor?: string | null;
 }
 
 export interface DeleteAccessPlanParams {
   space_id: string;
-  offering_id: string;
+  access_offering_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
 export interface FindAccessPlansParams {
   space_id: string;
-  offering_id: string;
+  access_offering_id: string;
   status: AccessPlanStatus["type"];
   limit?: number;
   cursor?: string | null;
 }
 
-export type CreateAccessPlanParams = Omit<AccessPlan, "created_at" | "updated_at" | "migration"> & {
+export type CreateAccessPlanParams = Omit<AccessPlan, "created_at" | "updated_at"> & {
   archive_plan?: { id: string; expected_updated_at: EpochMilliseconds };
 };
 
@@ -377,16 +374,18 @@ export interface ControlMigrationParams extends GetAccessPlanParams {
 }
 
 export interface StartMigrationParams extends ControlMigrationParams {
+  job_id: string;
   segments: MigrationSegment[];
 }
 
-export interface PreviewMigrationParams extends StartMigrationParams {
+export interface PreviewMigrationParams extends ControlMigrationParams {
+  segments: MigrationSegment[];
   cursor?: string | null;
 }
 
 export type UpdateAccessPlanParams = Pick<
   AccessPlan,
-  "space_id" | "offering_id" | "id" | "position" | "switches" | "status"
+  "space_id" | "access_offering_id" | "id" | "key" | "position" | "fee_tax" | "switches" | "status"
 > & { expected_updated_at: EpochMilliseconds };
 
 export interface ClientAccessOfferingPrice {
@@ -399,24 +398,26 @@ export interface ClientAccessOfferingPrice {
   compare_at: PriceComparison;
   billing: AccessBilling;
   stay: SubscriptionStay;
-  fee_tax: SubscriptionFeeTax;
+  fee_tax: AccessPlanFeeTax;
   position: number;
 }
 
 export interface AccessOfferingDetail extends AccessOffering {
-  access_definitions: AccessDetail[];
+  accesses: AccessDetail[];
   plans: AccessPlan[];
 }
 
 export interface ClientAccessOfferingPlan {
+  access_plan_id: string;
+  access_plan_key: string;
   type: AccessPlanType;
-  plan_id: string;
+  timezone: string;
   switches: AccessPlanSwitch[];
   id: string;
   position: number;
   key: string;
-  rules: AccessRuleInput[];
   product_choices: AccessProductChoice[];
+  rules: AccessRuleInput[];
   prices: ClientAccessOfferingPrice[];
 }
 

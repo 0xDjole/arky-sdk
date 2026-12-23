@@ -68,7 +68,7 @@ test("known commerce definitions use exact key/binding reads without discovery o
 test("a known booking offering is read by its exact id for price labels", async () => {
   const original = globalThis.fetch;
   const calls = [];
-  const offering = { id: "offering/one", key: "cleaning-with-ana", booking_service_id: "service", locations: { type: "all" }, hours: { type: "all" }, rules: [], status: { type: "active" } };
+  const offering = { id: "offering/one", space_id: SPACE_ID, key: "cleaning-with-ana", booking_service_id: "service", locations: { type: "all" }, hours: { type: "all" }, rules: [], holds: { buyer_confirms_within: 900, prepared_cart_confirms_within: 86400, pays_within: 1800, max_per_buyer: 2 }, status: { type: "active" }, updated_at: 1 };
   globalThis.fetch = async (url, init) => {
     calls.push({ url: new URL(url), method: init.method });
     return new Response(JSON.stringify(offering), { headers: { "content-type": "application/json" } });
