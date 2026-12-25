@@ -45,6 +45,7 @@ export interface Rental {
   id: string;
   space_id: string;
   grant_id: string;
+  origin_order_id: string;
   grant_version_id: string;
   variant_id: string;
   status: RentalStatus;

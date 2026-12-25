@@ -69,7 +69,7 @@ test("Admin identity commands create under the app's id, update and merge by ver
 test("a signed-in identity proves a new channel and the client keeps the identity it reads back", async (context) => {
   const added = { type: "email", email: "added@example.test", language: "bs" };
   const me = signedInUser(identityId);
-  me.channels.push({ type: "email", email: added.email, language: "bs", since: 1, last_used_at: 1 });
+  me.type.channels.push({ type: "email", email: added.email, language: "bs", since: 1, last_used_at: 1 });
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/auth/channels/code") return { channel: { type: "email", email: added.email }, code_expires_at: 900 };
     if (call.path === "/v1/auth/channels/verify") return signedInSession;
@@ -79,8 +79,8 @@ test("a signed-in identity proves a new channel and the client keeps the identit
   const client = clientFor(signedInStorage());
   await client.auth.channel.requestCode({ channel: added });
   const read = await client.auth.channel.verify({ channel: { type: "email", email: added.email }, code: "123456" });
-  assert.equal(read.channels.length, 2);
-  assert.equal(client.session.identity.channels.length, 2);
+  assert.equal(read.type.channels.length, 2);
+  assert.equal(client.session.identity.type.channels.length, 2);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", "/v1/auth/channels/code", { channel: added }],
     ["POST", "/v1/auth/channels/verify", { channel: { type: "email", email: added.email }, code: "123456" }],
@@ -90,7 +90,8 @@ test("a signed-in identity proves a new channel and the client keeps the identit
 
 test("a signed-in identity saves its addresses with its profile", async (context) => {
   const addresses = [{ id: ids.picked, type: "saved", address: { name: "Ana", company: null, street1: "Main 1", street2: null, city: "Sarajevo", state: null, postal_code: "71000", country: "BA", phone: null, email: null } }];
-  const me = signedInUser(identityId, signedInEmail, { addresses, updated_at: 6 });
+  const me = signedInUser(identityId, signedInEmail, { updated_at: 6 });
+  me.type.addresses = addresses;
   const calls = recordFetch(context, (call) => {
     if (call.method === "PATCH" && call.path === mePath) return me;
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
@@ -155,9 +156,9 @@ test("removing another channel posts it to the shared auth route and the client 
   });
   const client = clientFor(signedInStorage());
   const read = await client.auth.channel.remove({ channel: removed });
-  assert.deepEqual(read.channels, me.channels);
+  assert.deepEqual(read.type.channels, me.type.channels);
   assert.equal(client.session.type, "signed_in");
-  assert.deepEqual(client.session.identity.channels, me.channels);
+  assert.deepEqual(client.session.identity.type.channels, me.type.channels);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", "/v1/auth/channels/remove", { channel: removed }],
     ["GET", mePath, null],
@@ -193,4 +194,45 @@ test("a visitor cannot change channels, and a signed-in user unsubscribes and re
     ["POST", `${contactsPath}/resubscribe`, { address: { type: "email", email: signedInEmail } }],
   ]);
   assert.equal("updateChannel" in client.auth.channel, false);
+});
+
+test("stored sessions accept every IdentityType variant and reject legacy flat identity records", async (context) => {
+  const { SessionStorage, authToken, visitorRecord } = await import("./helpers/arky-fixtures.mjs");
+  const variants = [
+    visitorRecord(identityId),
+    signedInUser(identityId),
+    { id: identityId, space_id: spaceId, type: { type: "merging", into_identity_id: ids.otherUser, at: 10 }, created_at: 1, updated_at: 10 },
+    { id: identityId, space_id: spaceId, type: { type: "merged", into_identity_id: ids.otherUser, at: 11 }, created_at: 1, updated_at: 11 },
+    { id: identityId, space_id: spaceId, type: { type: "erased", at: 12 }, created_at: 1, updated_at: 12 },
+  ];
+  for (const identity of variants) {
+    const storage = new SessionStorage(
+      JSON.stringify({
+        version: 10,
+        session: {
+          type: "signed_in",
+          token: authToken(identityId, ids.session),
+          signed_in_with: { type: "email", email: signedInEmail },
+          identity,
+        },
+      }),
+    );
+    const client = clientFor(storage);
+    assert.deepEqual(client.session.identity, identity);
+  }
+  const legacyStorage = new SessionStorage(
+    JSON.stringify({
+      version: 10,
+      session: {
+        type: "signed_in",
+        token: authToken(identityId, ids.session),
+        signed_in_with: { type: "email", email: signedInEmail },
+        identity: { id: identityId, space_id: spaceId, key: identityId, status: { type: "active" }, channels: [], pin: { type: "none" }, addresses: [], created_at: 1, updated_at: 1 },
+      },
+    }),
+  );
+  assert.equal(clientFor(legacyStorage).session, null);
+  const review = { identity_id: identityId, type: { type: "person", status: { type: "suspended", at: 5, reason: "Shared login" } }, updated_at: 5 };
+  recordFetch(context, () => review);
+  assert.deepEqual(await admin().identities.block({ space_id: spaceId, identity_id: identityId, reason: "Shared login" }), review);
 });

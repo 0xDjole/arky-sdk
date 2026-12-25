@@ -36,16 +36,22 @@ test('Media is read by id and searched by name on the named space', async contex
   const calls = [];
   const item = { id: mediaId, space_id: spaceId };
   context.mock.method(globalThis, 'fetch', async (url, init = {}) => {
+    const pathname = new URL(url).pathname;
     const body = init.body ? JSON.parse(init.body) : null;
     calls.push({ url: new URL(url), method: init.method ?? 'GET', body });
-    return new Response(JSON.stringify(init.method === 'POST' ? { items: [item], cursor: null } : item), { headers: { 'content-type': 'application/json' } });
+    const payload = pathname.endsWith('/media/by-ids') ? [item] : init.method === 'POST' ? { items: [item], cursor: null } : item;
+    return new Response(JSON.stringify(payload), { headers: { 'content-type': 'application/json' } });
   });
   const arky = createArky({ ...fixedIdFactories, apiUrl: 'https://media.test' });
   assert.deepEqual(await arky.media.get({ space_id: spaceId, id: mediaId }), item);
   assert.deepEqual(await arky.media.find({ space_id: spaceId, index: 'media', query: 'logo' }), { items: [item], cursor: null });
+  assert.deepEqual(await arky.media.findByIds({ space_id: spaceId, ids: [mediaId] }), [item]);
+  assert.deepEqual(await arky.media.findByIds({ space_id: spaceId, ids: [] }), []);
+  await assert.rejects(async () => arky.media.findByIds({ space_id: spaceId, ids: ['not-a-uuid'] }), TypeError);
   assert.deepEqual(calls.map(({ url, method, body }) => [method, url.pathname, body]), [
     ['GET', `/v1/spaces/${spaceId}/media/${mediaId}`, null],
     ['POST', `/v1/spaces/${spaceId}/media/query`, { index: 'media', query: 'logo' }],
+    ['POST', `/v1/spaces/${spaceId}/media/by-ids`, { ids: [mediaId] }],
   ]);
 });
 

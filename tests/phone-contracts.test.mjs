@@ -131,6 +131,124 @@ test("a space connects its own Anthropic key, and a test space the simulated Ant
   assert.equal(calls.length, 3);
 });
 
+test("a space connects its own Infobip login and a test space its simulated Infobip twin, and SMS/phone lines sit on it", async (context) => {
+  const own = {
+    id: loginId,
+    space_id: spaceId,
+    type: {
+      type: "infobip",
+      base_url: "https://example.api.infobip.com",
+      calls_configuration_id: "calls-cfg-1",
+      sip_trunk_id: "sip-trunk-1",
+      viber_sender: "Klinika",
+    },
+    status: "active",
+    created_at: 1,
+    updated_at: 2,
+  };
+  const simulated = {
+    id: loginId,
+    space_id: spaceId,
+    type: {
+      type: "simulated_infobip",
+      base_url: "https://sim.infobip.local",
+      calls_configuration_id: "sim-calls-cfg-1",
+      sip_trunk_id: "sim-sip-trunk-1",
+    },
+    status: "active",
+    created_at: 1,
+    updated_at: 2,
+  };
+  const readyLine = {
+    id: lineId,
+    space_id: spaceId,
+    provider_id: loginId,
+    number: "+38733000000",
+    setup: { type: "ready", provider: { type: "infobip", number_key: "KEY123", elevenlabs_phone_number_id: "el-pn-1" }, at: 5 },
+    status: "active",
+    created_at: 1,
+    updated_at: 5,
+  };
+  const calls = recordFetch(context, (call) => {
+    if (call.path.endsWith("/simulated-infobip")) return simulated;
+    if (call.path.includes("/phone-numbers")) return readyLine;
+    return own;
+  });
+  const api = admin().space.provider;
+  assert.deepEqual(
+    await api.connectInfobip({
+      space_id: spaceId,
+      id: loginId,
+      base_url: "https://example.api.infobip.com",
+      api_key: "ib-key",
+      webhook_secret: "ib-secret",
+      calls_configuration_id: "calls-cfg-1",
+      sip_trunk_id: "sip-trunk-1",
+      viber_sender: "Klinika",
+    }),
+    own,
+  );
+  assert.deepEqual(await api.connectSimulatedInfobip({ space_id: spaceId, id: loginId }), simulated);
+  assert.deepEqual(await api.replaceInfobipKeys({ space_id: spaceId, id: loginId, expected_updated_at: 2, api_key: "ib-next" }), own);
+  assert.deepEqual(
+    await api.updateInfobipConfig({
+      space_id: spaceId,
+      id: loginId,
+      expected_updated_at: 2,
+      calls_configuration_id: "calls-cfg-2",
+    }),
+    own,
+  );
+  await api.connectSmsNumber({ space_id: spaceId, id: lineId, provider_id: loginId, number: "+38761000111" });
+  assert.deepEqual(await admin().space.phoneNumber.get({ space_id: spaceId, id: lineId }), readyLine);
+  const base = `/v1/spaces/${spaceId}/space-providers`;
+  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
+    [
+      "POST",
+      `${base}/infobip`,
+      {
+        id: loginId,
+        base_url: "https://example.api.infobip.com",
+        api_key: "ib-key",
+        webhook_secret: "ib-secret",
+        calls_configuration_id: "calls-cfg-1",
+        sip_trunk_id: "sip-trunk-1",
+        viber_sender: "Klinika",
+      },
+    ],
+    ["POST", `${base}/simulated-infobip`, { id: loginId, viber_sender: null }],
+    ["PUT", `${base}/${loginId}/infobip-keys`, { expected_updated_at: 2, api_key: "ib-next", webhook_secret: null }],
+    [
+      "PUT",
+      `${base}/${loginId}/infobip-config`,
+      {
+        expected_updated_at: 2,
+        base_url: null,
+        calls_configuration_id: "calls-cfg-2",
+        sip_trunk_id: null,
+        viber_sender: null,
+      },
+    ],
+    ["POST", `${base}/sms-number`, { id: lineId, provider_id: loginId, number: "+38761000111" }],
+    ["GET", `/v1/spaces/${spaceId}/phone-numbers/${lineId}`, null],
+  ]);
+  await assert.rejects(
+    async () =>
+      api.connectInfobip({
+        space_id: spaceId,
+        id: "infobip",
+        base_url: "https://example.api.infobip.com",
+        api_key: "k",
+        webhook_secret: "s",
+        calls_configuration_id: "c",
+        sip_trunk_id: "t",
+      }),
+    TypeError,
+  );
+  await assert.rejects(async () => api.connectSimulatedInfobip({ space_id: spaceId, id: "sim" }), TypeError);
+  assert.equal(calls.length, 6);
+});
+
 test("a space connects its own DeepSeek key, and a test space the simulated DeepSeek with no key", async (context) => {
   const own = { id: loginId, space_id: spaceId, type: { type: "deepseek" }, status: "active", created_at: 1, updated_at: 2 };
   const simulated = { ...own, type: { type: "simulated_deepseek" } };

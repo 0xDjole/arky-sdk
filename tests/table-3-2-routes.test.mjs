@@ -214,22 +214,18 @@ test("Cerebras providers, step-embedded Agent config and WebRTC call routes send
                 tools: {
                   links: {
                     instructions: "Read links cleanly",
-                    preload: true,
-                    type: { type: "read_links", links: [], follow: { type: "all" }, max_uses: 3 },
+                    type: { type: "read_links", links: [], follow: { type: "all" }, max_uses: 3, preload: true },
                   },
                   save: {
                     instructions: "Save booking",
-                    preload: false,
                     type: { type: "save_record", collection_id: COLLECTION_ID, status: "draft", fields: { type: "selected", field_ids: [ids.line] } },
                   },
                   escalate: {
                     instructions: "Escalate when asked",
-                    preload: false,
                     type: { type: "hand_to_step", step_key: "team" },
                   },
                   callback: {
                     instructions: "Offer callback",
-                    preload: false,
                     type: { type: "request_callback" },
                   },
                 },

@@ -190,14 +190,15 @@ test("content.load resolves field media and reads fields in the call's locale", 
   });
   const calls = recordFetch(context, (call) => {
     if (call.path === `/v1/spaces/${ids.space}/collection-records/by-key/website`) return website;
-    if (call.path.startsWith(`/v1/spaces/${ids.space}/media/`)) return media(call.path.split("/").pop());
+    if (call.path === `/v1/spaces/${ids.space}/media/by-ids`) return call.body.ids.map((id) => media(id));
     throw new Error(`Unexpected request ${call.path}`);
   });
   const store = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "it", sessionStorage: visitorStorage() });
   const site = await store.content.load({ collection_id: ids.form, key: "website" }, { locale: "en" });
-  const mediaReads = calls.filter((call) => call.path.startsWith(`/v1/spaces/${ids.space}/media/`));
+  const mediaReads = calls.filter((call) => call.path === `/v1/spaces/${ids.space}/media/by-ids`);
   assert.deepEqual(calls[0].query, { collection_id: ids.form });
-  assert.equal(mediaReads.length, 150);
+  assert.equal(mediaReads.length, 2);
+  assert.deepEqual(mediaReads.map((call) => call.body.ids.length), [100, 50]);
   assert.ok(calls.every((call) => !call.headers.has("x-arky-locale")));
   assert.equal(site.record.key, "website");
   assert.equal(site.locale, "en");
@@ -222,7 +223,7 @@ test("loadRecords hydrates one named index page and rejects an ambiguous or repe
       assert.deepEqual(call.query, {});
       return page([contentRecord({ fields: [field(3000, "cover", { type: "media", media_id: mediaId(1) })] })], "next");
     }
-    if (call.path.startsWith(path + "/media/")) return media(call.path.split("/").pop());
+    if (call.path === `${path}/media/by-ids`) return call.body.ids.map((id) => media(id));
     throw new Error("Unexpected request " + call.path);
   });
   const store = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "it", sessionStorage: visitorStorage() });
@@ -236,7 +237,7 @@ test("loadRecords hydrates one named index page and rejects an ambiguous or repe
   await assert.rejects(read({ ...query, cursor: first.cursor }), { code: "answer_mismatch" });
   await assert.rejects(read({ index: query.index, limit: 1 }), TypeError);
   await assert.rejects(read({}), TypeError);
-  assert.deepEqual(calls.map((c) => c.path), [recordsQueryPath, `${path}/media/${mediaId(1)}`, recordsQueryPath]);
+  assert.deepEqual(calls.map((c) => c.path), [recordsQueryPath, `${path}/media/by-ids`, recordsQueryPath]);
 });
 
 test("content.load and loadRecords never swallow a failed read", async (context) => {
@@ -247,7 +248,7 @@ test("content.load and loadRecords never swallow a failed read", async (context)
         ? page([contentRecord({ id: ids.otherLine, key: "two" })], null)
         : page([contentRecord({ key: "one", fields: [field(3000, "cover", { type: "media", media_id: mediaId(1) })] })], "next");
     }
-    if (call.path.startsWith(`/v1/spaces/${ids.space}/media/`)) return failMedia ? errorResponse(503, "GENERAL.UNAVAILABLE", "Media is down") : media(call.path.split("/").pop());
+    if (call.path === `/v1/spaces/${ids.space}/media/by-ids`) return failMedia ? errorResponse(503, "GENERAL.UNAVAILABLE", "Media is down") : call.body.ids.map((id) => media(id));
     if (call.path === `/v1/spaces/${ids.space}/collection-records/by-key/broken`) return errorResponse(500, "GENERAL.INTERNAL", "Boom");
     if (call.path === `/v1/spaces/${ids.space}/collection-records/by-key/absent`) return errorResponse(404, "RECORD.NOT_FOUND", "Record not found");
     throw new Error(`Unexpected request ${call.path}`);
@@ -272,16 +273,15 @@ test("content.loadRecords reads one page of records and their media, never the w
       const item = (index) => contentRecord({ id: `00000000-0000-4000-a000-${String(index).padStart(12, "0")}`, key: `record-${index}`, fields: [field(index + 3000, "cover", { type: "media", media_id: mediaId(index) })] });
       return { items: [item(1), item(2)], cursor: "page-2" };
     }
-    if (call.path.startsWith(`/v1/spaces/${ids.space}/media/`)) return media(call.path.split("/").pop());
+    if (call.path === `/v1/spaces/${ids.space}/media/by-ids`) return call.body.ids.map((id) => media(id));
     throw new Error(`Unexpected request ${call.path}`);
   });
   const page = await client().content.loadRecords({ space_id: ids.space, collection_id: ids.form, limit: 2 }, { locale: "en" });
   assert.deepEqual(page.items.map((item) => item.record.key), ["record-1", "record-2"]);
   assert.equal(page.cursor, "page-2");
-  assert.deepEqual(calls.map((call) => [call.path, call.query.limit ?? null, call.query.cursor ?? null]), [
-    [`/v1/spaces/${ids.space}/collections/${ids.form}/records`, "2", null],
-    [`/v1/spaces/${ids.space}/media/${mediaId(1)}`, null, null],
-    [`/v1/spaces/${ids.space}/media/${mediaId(2)}`, null, null],
+  assert.deepEqual(calls.map((call) => [call.path, call.query.limit ?? null, call.query.cursor ?? null, call.body?.ids ?? null]), [
+    [`/v1/spaces/${ids.space}/collections/${ids.form}/records`, "2", null, null],
+    [`/v1/spaces/${ids.space}/media/by-ids`, null, null, [mediaId(1), mediaId(2)]],
   ]);
   await assert.rejects(client().content.loadRecords({ space_id: ids.space, collection_id: ids.form, cursor: "page-2" }, { locale: "en" }), (error) => error.code === "answer_mismatch");
   await client().content.loadRecords({ space_id: ids.space, collection_id: ids.form, identity_id: ids.user, identity_key: "guardian" }, { locale: "en" });
@@ -300,7 +300,7 @@ test("content.loadLinked reads the records of a whole page of items in one reque
         { target_id: ids.variant, records: [] },
       ];
     }
-    if (call.path.startsWith(`/v1/spaces/${ids.space}/media/`)) return media(call.path.split("/").pop());
+    if (call.path === `/v1/spaces/${ids.space}/media/by-ids`) return call.body.ids.map((id) => media(id));
     throw new Error(`Unexpected request ${call.path}`);
   });
   const store = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "it", sessionStorage: visitorStorage() });
@@ -313,7 +313,7 @@ test("content.loadLinked reads the records of a whole page of items in one reque
   assert.deepEqual(linked[ids.variant], []);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
     ["POST", `/v1/spaces/${ids.space}/collection-records/linked`, { collection_id: ids.form, link_field_id: linkFieldId, target_ids }],
-    ["GET", `/v1/spaces/${ids.space}/media/${mediaId(1)}`, null],
+    ["POST", `/v1/spaces/${ids.space}/media/by-ids`, { ids: [mediaId(1)] }],
   ]);
   const plain = await client().content.loadLinked({ space_id: ids.space, collection_id: ids.form, link_field_id: linkFieldId, target_ids, locale: "en" });
   assert.equal(plain[ids.product][0].text("name"), "Green tea");

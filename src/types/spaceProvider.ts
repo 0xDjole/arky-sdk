@@ -59,6 +59,20 @@ export type ProviderType =
   | { type: "simulated_monri"; environment: ProviderEnvironment }
   | { type: "twilio"; account_sid: string }
   | { type: "simulated_twilio"; account_sid: string }
+  | {
+      type: "infobip";
+      base_url: string;
+      calls_configuration_id: string;
+      sip_trunk_id: string;
+      viber_sender?: string;
+    }
+  | {
+      type: "simulated_infobip";
+      base_url: string;
+      calls_configuration_id: string;
+      sip_trunk_id: string;
+      viber_sender?: string;
+    }
   | { type: "phone_number"; provider_id: string; number: string; setup: PhoneNumberSetup }
   | { type: "sms_number"; provider_id: string; number: string }
   | { type: "sms_name"; provider_id: string; name: string }
@@ -109,6 +123,7 @@ export interface ProviderLogin {
 export type SpaceParentLoginType =
   | "resend"
   | "twilio"
+  | "infobip"
   | "whats_app"
   | "viber"
   | "instagram"
@@ -221,6 +236,41 @@ export interface ConnectTwilioProviderParams {
 export interface ConnectSimulatedTwilioProviderParams {
   space_id: string;
   id: string;
+}
+
+export interface ConnectInfobipProviderParams {
+  space_id: string;
+  id: string;
+  base_url: string;
+  api_key: string;
+  webhook_secret: string;
+  calls_configuration_id: string;
+  sip_trunk_id: string;
+  viber_sender?: string | null;
+}
+
+export interface ConnectSimulatedInfobipProviderParams {
+  space_id: string;
+  id: string;
+  viber_sender?: string | null;
+}
+
+export interface ReplaceInfobipKeysParams {
+  space_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  api_key: string;
+  webhook_secret?: string | null;
+}
+
+export interface UpdateInfobipConfigParams {
+  space_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  base_url?: string | null;
+  calls_configuration_id?: string | null;
+  sip_trunk_id?: string | null;
+  viber_sender?: string | null;
 }
 
 export interface ConnectSmsNumberProviderParams {

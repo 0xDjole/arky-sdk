@@ -64,11 +64,14 @@ test('Identity query answers one row per person in the order of the server, with
   const user = id => ({
     id,
     space_id: SPACE_ID,
-    key: id,
-    addresses: [],
-    status: { type: 'active' },
-    channels: [],
-    pin: { type: 'none' },
+    type: {
+      type: 'person',
+      key: id,
+      status: { type: 'active' },
+      channels: [],
+      pin: { type: 'none' },
+      addresses: [],
+    },
     created_at: 1_700_000_000_000,
     updated_at: 1_700_000_000_000,
     access: 'read',
@@ -102,11 +105,14 @@ test('A list row names each of its identity channels as a verified or unverified
       user: {
         id: FIRST_ID,
         space_id: SPACE_ID,
-        key: FIRST_ID,
-        addresses: [],
-        status: { type: 'suspended', at: 4 },
-        channels,
-        pin: { type: 'set', since: 1 },
+        type: {
+          type: 'person',
+          key: FIRST_ID,
+          status: { type: 'suspended', at: 4 },
+          channels,
+          pin: { type: 'set', since: 1 },
+          addresses: [],
+        },
         created_at: 1,
         updated_at: 4,
         access: 'read',
@@ -125,9 +131,9 @@ test('A list row names each of its identity channels as a verified or unverified
   const client = createArky({ apiUrl: 'https://users.test', apiToken: 'arky_api_ttttttttttttttttttttttttttttttttttttttttttA' });
   const page = await client.identities.find({ space_id: SPACE_ID, index: 'identities' });
   assert.deepEqual(page.items[0].contacts, contacts);
-  assert.deepEqual(page.items[0].user.channels, channels);
+  assert.deepEqual(page.items[0].user.type.channels, channels);
   assert.equal(page.items[0].user.space_id, SPACE_ID);
-  assert.equal('type' in page.items[0].user, false);
+  assert.equal(page.items[0].user.type.type, 'person');
   assert.equal('blocks' in page.items[0].user, false);
   assert.equal('records' in page.items[0].user, false);
   assert.equal('identity' in page.items[0], false);

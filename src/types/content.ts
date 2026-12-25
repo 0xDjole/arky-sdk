@@ -359,6 +359,11 @@ export interface GetMediaParams {
   id: string;
 }
 
+export interface FindMediaByIdsParams {
+  space_id: string;
+  ids: string[];
+}
+
 export interface FindMediaParams {
   space_id: string;
   ids?: string[];

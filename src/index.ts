@@ -738,7 +738,8 @@ function createArkyCore(
   }
 
   function heldEmail(current: StoredSession, email: string): EmailContact | null {
-    for (const channel of current.identity?.channels ?? []) {
+    const channels = current.identity?.type.type === "person" ? current.identity.type.channels : [];
+    for (const channel of channels) {
       if (channel.type === "email" && sameEmail(channel.email, email)) {
         return { email: channel.email, language: channel.language };
       }
@@ -749,7 +750,8 @@ function createArkyCore(
   function verifiedContact(): EmailContact | null {
     const current = storedSession();
     if (current?.type === "parent") {
-      for (const channel of current.identity?.channels ?? []) {
+      const channels = current.identity?.type.type === "person" ? current.identity.type.channels : [];
+      for (const channel of channels) {
         if (channel.type === "email") return { email: channel.email, language: channel.language };
       }
       return null;
@@ -1423,6 +1425,9 @@ function createArkyCore(
     },
     getMedia(params, options) {
       return mediaApi.get({ space_id: spaceId, id: params.id }, options);
+    },
+    getMediaByIds(params, options) {
+      return mediaApi.findByIds({ space_id: spaceId, ids: params.ids }, options);
     },
   });
 

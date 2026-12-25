@@ -1,5 +1,5 @@
 import type { EmailComplaint, EmailDeliveryState, EmailNotSentReason } from "./notification";
-import type { Days, Duration, EpochMilliseconds } from "./time";
+import type { CalendarDate, Days, Duration, EpochMilliseconds } from "./time";
 import type { CollectionFieldScope, PermissionAction } from "./permission";
 import type { LocationScope } from "./permissionFilter";
 import type {
@@ -17,7 +17,9 @@ import type {
   TimeRange,
   When,
 } from "./common";
-import type { PrivateFileLink } from "./content";
+import type { PrivateFileLink, QueryMode } from "./content";
+import type { FieldQueryOperation } from "./field";
+import type { CatalogItemRecordType, CatalogPriceBasis, CatalogPriceFilter } from "./price";
 import type { WeeklyHours, BookingPick } from "./product";
 
 export type InboxRefusalCode =
@@ -139,10 +141,37 @@ export type WebDomainFilter =
   | { type: "all" }
   | { type: "allow"; domains: string[] };
 
+export type AgentFieldFilter =
+  | { type: "text"; key: string; values: string[] }
+  | { type: "localized_text"; key: string; locale: string; values: string[] }
+  | { type: "number"; key: string; operation: FieldQueryOperation; value: number }
+  | { type: "boolean"; key: string; value: boolean }
+  | { type: "date"; key: string; operation: FieldQueryOperation; value: CalendarDate }
+  | { type: "date_time"; key: string; operation: FieldQueryOperation; value: EpochMilliseconds }
+  | { type: "select_one"; key: string; values: string[] }
+  | { type: "select_many"; key: string; values: string[] };
+
+export interface RecordPreload {
+  query?: string | null;
+  filters: AgentFieldFilter[];
+  limit: number;
+}
+
 export interface AgentRecordSearch {
   collection_id: string;
   index_id: string;
-  mode: "keyword" | "semantic" | "hybrid";
+  mode: QueryMode;
+  limit: number;
+  preload?: RecordPreload | null;
+}
+
+export interface CatalogPreload {
+  query?: string | null;
+  mode?: QueryMode | null;
+  types: CatalogItemRecordType[];
+  price?: CatalogPriceFilter | null;
+  price_basis?: CatalogPriceBasis | null;
+  limit: number;
 }
 
 export interface AgentLink {
@@ -167,24 +196,31 @@ export interface EndRecordExtract {
 }
 
 export type AgentToolType =
-  | { type: "read_records"; record_ids: string[] }
+  | { type: "read_records"; record_ids: string[]; preload: boolean }
   | { type: "search_records"; collections: AgentRecordSearch[] }
   | { type: "save_record"; collection_id: string; status: SavedRecordStatus; fields: CollectionFieldScope }
-  | { type: "read_links"; links: AgentLink[]; follow: WebDomainFilter; max_uses: number }
-  | { type: "read_identity" }
+  | { type: "read_links"; links: AgentLink[]; follow: WebDomainFilter; max_uses: number; preload: boolean }
+  | { type: "read_identity"; preload: boolean }
   | { type: "save_identity" }
-  | { type: "read_company" }
-  | { type: "find_items"; sales_channel_id: string; market_id: string }
+  | { type: "read_company"; preload: boolean }
+  | {
+      type: "find_items";
+      sales_channel_id: string;
+      market_id: string;
+      index_id?: string | null;
+      limit: number;
+      preload?: CatalogPreload | null;
+    }
   | { type: "check_stock"; sales_channel_id: string; locations: LocationScope }
-  | { type: "find_locations" }
-  | { type: "find_subscriptions" }
+  | { type: "find_locations"; preload?: number | null }
+  | { type: "find_subscriptions"; preload?: number | null }
   | { type: "cancel_subscription" }
-  | { type: "find_slots"; sales_channel_id: string; market_id: string }
+  | { type: "find_slots"; sales_channel_id: string; market_id: string; max_range_days: number; max_slots: number }
   | { type: "book"; sales_channel_id: string; market_id: string }
   | { type: "move_booking" }
   | { type: "cancel_booking" }
   | { type: "confirm_attendance" }
-  | { type: "find_orders" }
+  | { type: "find_orders"; preload?: number | null }
   | {
       type: "order";
       sales_channel_id: string;
@@ -200,7 +236,6 @@ export type AgentToolType =
 
 export interface AgentTool {
   instructions: string;
-  preload: boolean;
   type: AgentToolType;
 }
 
@@ -255,6 +290,8 @@ export type InboxStepType =
       greeting: LocalizedText;
       verification: CallerVerification;
       recording: CallRecordingSetting;
+      max_duration?: Duration | null;
+      silence_timeout?: Duration | null;
       hand_over_step_key: string;
     }
   | {
@@ -262,6 +299,8 @@ export type InboxStepType =
       config: AgentStepConfig;
       voice: CallVoice;
       greeting: LocalizedText;
+      max_duration?: Duration | null;
+      silence_timeout?: Duration | null;
       hand_over_step_key: string;
     };
 

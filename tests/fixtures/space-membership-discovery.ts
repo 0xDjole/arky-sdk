@@ -291,6 +291,6 @@ export type MembershipDiscoveryContracts = [
   Assert<Equal<Extract<Space["type"], { type: "isolated_network" | "shared_network" | "hybrid_network" | "standard" }>["identity_id"], string>>,
   Assert<Missing<Space, "owner_identity_id" | "mode">>,
   Assert<Missing<Arky["space"], "buildHook">>,
-  Assert<Equal<Identity["status"], IdentityStatus>>,
-  Assert<Missing<Identity, "status_detail" | "logins" | "name" | "type">>,
+  Assert<Equal<Extract<Identity["type"], { type: "person" }>["status"], IdentityStatus>>,
+  Assert<Missing<Identity, "status_detail" | "logins" | "name" | "status" | "channels" | "pin" | "addresses">>,
 ];

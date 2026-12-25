@@ -303,10 +303,12 @@ const authBase = `/v1/spaces/${ids.space}/auth`;
 const phone = { type: "phone", number: "+38761222333", language: "bs", since: 1_700_000_000_000, last_used_at: 1_700_000_000_000, alerts: false };
 
 function signedInWith(signedIn, channels) {
+  const identity = userRecord(ids.user);
+  identity.type.channels = channels;
   return new SessionStorage(
     JSON.stringify({
       version: 10,
-      session: { type: "signed_in", token: authToken(ids.user, ids.session), signed_in_with: signedIn, identity: userRecord(ids.user, { channels }) },
+      session: { type: "signed_in", token: authToken(ids.user, ids.session), signed_in_with: signedIn, identity },
     }),
   );
 }

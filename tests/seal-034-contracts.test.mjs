@@ -339,7 +339,7 @@ test("initialize exposes reactive catalog_access, preferredCatalogTier, content.
   const calls = recordFetch(context, (call) => {
     if (call.path.endsWith("/markets/by-key/hrv")) return marketRecord("hrv");
     if (call.path.endsWith("/catalog-access")) return accessA;
-    if (call.path.endsWith(`/media/${ids.picked}`)) return mediaItem;
+    if (call.path.endsWith("/media/by-ids")) return [mediaItem];
     if (call.path === "/v1/auth/logout") return true;
     throw new Error(`Unexpected ${call.path}`);
   }, { answerMarkets: false });

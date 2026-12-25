@@ -1,6 +1,7 @@
 import { createArky, getImageUrl, initialize, mediaContentType, mediaVisibility } from "arky-sdk";
 import type {
   CreateMediaParams,
+  FindMediaByIdsParams,
   Media,
   MediaContentType,
   MediaFile,
@@ -30,7 +31,9 @@ const exact: Promise<Media> = store.media.get({ id: "first" });
 void [page, exact];
 
 export type MediaDiscoveryContracts = [
-  Assert<Missing<typeof arky.media, "findByIds" | "query" | "createLarge" | "limits">>,
+  Assert<Missing<typeof arky.media, "query" | "createLarge" | "limits">>,
+  Assert<Equal<Parameters<typeof arky.media.findByIds>[0], FindMediaByIdsParams>>,
+  Assert<Equal<Awaited<ReturnType<typeof arky.media.findByIds>>, Media[]>>,
   Assert<Missing<typeof store.media, "find" | "findByIds" | "query">>,
   Assert<Equal<keyof Media, "id" | "space_id" | "file_name" | "type" | "created_at" | "updated_at">>,
   Assert<Equal<Extract<MediaType, { type: "public_pdf" }>["original"]["url"], string | undefined>>,

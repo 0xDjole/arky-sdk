@@ -223,7 +223,7 @@ export type NetworkSpaceContracts = [
   Assert<Equal<Extract<FeatureType, "inboxes" | "desks">, "inboxes">>,
   Assert<Equal<Extract<FeatureType, "space_locations" | "member_calendars">, "space_locations">>,
   Assert<Equal<Extract<FeatureType, "templates" | "email_and_phone_rules">, "email_and_phone_rules">>,
-  Assert<Missing<Identity, "access" | "email" | "test_spaces" | "type" | "blocks">>,
+  Assert<Missing<Identity, "access" | "email" | "test_spaces" | "blocks" | "status" | "channels" | "pin" | "addresses">>,
   Assert<Equal<Identity["space_id"], string>>,
   Assert<Equal<ApiToken["space_id"], string>>,
   Assert<Equal<ApiToken["spaces"], ApiTokenSpaces>>,

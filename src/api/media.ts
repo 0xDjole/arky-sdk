@@ -5,6 +5,7 @@ import type { PaginatedResponse } from "../types/common";
 import type {
   CreateMediaParams,
   DeleteMediaParams,
+  FindMediaByIdsParams,
   GetMediaParams,
   Media,
   MediaFindParams,
@@ -72,6 +73,13 @@ export const createMediaApi = (
       checkFlatQuery(params);
       const { space_id, ...body } = params;
       return apiConfig.httpClient.post<PaginatedResponse<Media>>(spacePath(space_id, "media/query"), body, options);
+    },
+
+    findByIds(params: FindMediaByIdsParams, options?: RequestOptions): Promise<Media[]> {
+      const spaceId = requireSpaceId(params.space_id);
+      const ids = params.ids.map((id) => requireId(id, "media"));
+      if (ids.length === 0) return Promise.resolve([]);
+      return apiConfig.httpClient.post<Media[]>(spacePath(spaceId, "media/by-ids"), { ids }, options);
     },
 
     async create(params: CreateMediaParams, options?: RequestOptions): Promise<Media> {

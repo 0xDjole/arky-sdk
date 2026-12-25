@@ -30,6 +30,7 @@ export interface ContentReads {
   queryRecords(params: IndexPage, options?: RequestOptions): Promise<PaginatedResponse<CollectionRecord>>;
   findLinkedRecords(params: LoadLinkedContentParams, options?: RequestOptions): Promise<LinkedCollectionRecords[]>;
   getMedia(params: { id: string }, options?: RequestOptions): Promise<Media>;
+  getMediaByIds?(params: { ids: string[] }, options?: RequestOptions): Promise<Media[]>;
 }
 
 function fieldOfType<T extends CollectionRecordField["type"]["type"]>(
@@ -75,13 +76,27 @@ function contentFields(fields: CollectionRecordField[], locale: string, mediaByI
   };
 }
 
+const MEDIA_BY_IDS_CHUNK_SIZE = 100;
+
 async function readMedia(
-  reads: Pick<ContentReads, "getMedia">,
+  reads: Pick<ContentReads, "getMedia" | "getMediaByIds">,
   records: readonly { fields: readonly CollectionRecordField[] }[],
   options?: RequestOptions,
 ): Promise<Record<string, Media>> {
   const ids = [...new Set(records.flatMap((record) => collectFieldReferences(record.fields).media_ids))];
   const media: Record<string, Media> = {};
+  if (ids.length === 0) return media;
+  if (reads.getMediaByIds) {
+    const chunks: string[][] = [];
+    for (let index = 0; index < ids.length; index += MEDIA_BY_IDS_CHUNK_SIZE) {
+      chunks.push(ids.slice(index, index + MEDIA_BY_IDS_CHUNK_SIZE));
+    }
+    const pages = await Promise.all(chunks.map((chunk) => reads.getMediaByIds!({ ids: chunk }, options)));
+    for (const items of pages) {
+      for (const item of items) media[item.id] = item;
+    }
+    return media;
+  }
   const loadedMedia = await Promise.all(ids.map((id) => reads.getMedia({ id }, options)));
   for (const item of loadedMedia) media[item.id] = item;
   return media;
@@ -97,7 +112,7 @@ async function readRecord(reads: ContentReads, params: LoadContentParams, option
 }
 
 export async function resolveFields(
-  reads: Pick<ContentReads, "getMedia">,
+  reads: Pick<ContentReads, "getMedia" | "getMediaByIds">,
   fields: CollectionRecordField[],
   locale: string,
   options?: RequestOptions,

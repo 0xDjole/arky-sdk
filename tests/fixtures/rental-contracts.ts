@@ -48,7 +48,7 @@ type BuyerWithdrawn = Extract<UserRentalStatus, { type: "withdrawn" }>;
 export type RentalContract = [
   Assert<Equal<Rental, PublicRental>>,
   Assert<Equal<RentalDetail, PublicDetail>>,
-  Assert<Equal<keyof Rental, "id" | "space_id" | "grant_id" | "grant_version_id" | "variant_id" | "status" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof Rental, "id" | "space_id" | "grant_id" | "origin_order_id" | "grant_version_id" | "variant_id" | "status" | "created_at" | "updated_at">>,
   Assert<Equal<Extract<RentalReturnState, { type: "missing" }>, { type: "missing" }>>,
   Assert<Equal<keyof FindRentalsParams, "space_id" | "ids" | "grant_ids" | "company_id" | "company_location_id" | "status" | "sort_field" | "sort_direction" | "limit" | "cursor">>,
   Assert<Equal<FindRentalsParams["grant_ids"], string[] | undefined>>,

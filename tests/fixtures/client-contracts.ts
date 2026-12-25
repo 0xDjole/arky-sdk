@@ -106,6 +106,7 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ?
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
 type OptionalField<T, K extends keyof T> = {} extends Pick<T, K> ? true : false;
+type IdentityPerson = Extract<Public.IdentityType, { type: "person" }>;
 type Arky = ReturnType<typeof createArky>;
 type Space = ReturnType<typeof initialize>;
 type Answer<F extends (...args: never[]) => unknown> = Awaited<ReturnType<F>>;
@@ -239,16 +240,16 @@ export type AdminSurfaceContracts = [
   Assert<Equal<MonriConfirmation["type"], "made" | "not_made">>,
   Assert<Equal<PaymentType["type"], "stripe_checkout" | "stripe_card" | "monri_checkout" | "monri_card" | "recorded">>,
   Assert<Missing<IdentityRead, "links" | "email" | "phone" | "language">>,
-  Assert<Equal<IdentityRead["status"], IdentityStatus>>,
+  Assert<Equal<Extract<IdentityPerson, { type: "person" }>["status"], IdentityStatus>>,
   Assert<Equal<Extract<IdentityStatus, { type: "suspended" }>, { type: "suspended"; at: Public.EpochMilliseconds }>>,
-  Assert<Equal<IdentityStatusReview["status"], IdentityStatusDetail>>,
+  Assert<Equal<Extract<IdentityStatusReview["type"], { type: "person" }>["status"], IdentityStatusDetail>>,
   Assert<Equal<Extract<IdentityStatusDetail, { type: "suspended" }>, { type: "suspended"; at: Public.EpochMilliseconds; reason: string }>>,
-  Assert<Equal<IdentityRead["channels"], IdentityChannel[]>>,
-  Assert<Missing<IdentityRead, "type">>,
+  Assert<Equal<Extract<IdentityRead["type"], { type: "person" }>["channels"], IdentityChannel[]>>,
+  Assert<Equal<IdentityRead["type"], Public.IdentityType>>,
   Assert<Equal<IdentityRead["access"], PermissionAction>>,
   Assert<Missing<OwnIdentity, "access" | "private_fields">>,
-  Assert<Equal<keyof OwnIdentity, "id" | "space_id" | "key" | "status" | "channels" | "pin" | "addresses" | "created_at" | "updated_at">>,
-  Assert<Equal<OwnIdentity["status"], Public.IdentityStatus>>,
+  Assert<Equal<keyof OwnIdentity, "id" | "space_id" | "type" | "created_at" | "updated_at">>,
+  Assert<Equal<OwnIdentity["type"], Public.IdentityType>>,
   Assert<Equal<IdentityChannel["type"], "email" | "phone" | "unverified_email" | "unverified_phone">>,
   Assert<Equal<keyof Extract<IdentityChannel, { type: "email" }>, "type" | "email" | "language" | "since" | "last_used_at">>,
   Assert<Equal<keyof Extract<IdentityChannel, { type: "phone" }>, "type" | "number" | "language" | "since" | "last_used_at" | "alerts">>,

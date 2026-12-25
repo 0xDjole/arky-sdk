@@ -149,18 +149,26 @@ export function recordFetch(context, respond, { answerMarkets = true } = {}) {
 }
 
 export function userRecord(id = ids.user, overrides = {}) {
+  const { type, ...rest } = overrides;
   return {
     id,
     space_id: ids.space,
-    key: id,
-    status: { type: "active" },
-    channels: [],
-    pin: { type: "none" },
-    addresses: [],
+    type: type ?? {
+      type: "person",
+      key: id,
+      status: { type: "active" },
+      channels: [],
+      pin: { type: "none" },
+      addresses: [],
+    },
     created_at: 1_700_000_000_000,
     updated_at: 1_700_000_000_000,
-    ...overrides,
+    ...rest,
   };
+}
+
+export function visitorRecord(id = ids.user, overrides = {}) {
+  return userRecord(id, { type: { type: "visitor" }, ...overrides });
 }
 
 export const signedInEmail = "user@example.test";
@@ -170,7 +178,18 @@ export function emailChannel(email = signedInEmail, language = "en") {
 }
 
 export function signedInUser(id = ids.user, email = signedInEmail, overrides = {}) {
-  return userRecord(id, { channels: [emailChannel(email)], ...overrides });
+  const { type, ...rest } = overrides;
+  return userRecord(id, {
+    type: type ?? {
+      type: "person",
+      key: id,
+      status: { type: "active" },
+      channels: [emailChannel(email)],
+      pin: { type: "none" },
+      addresses: [],
+    },
+    ...rest,
+  });
 }
 
 export function visitorSession(identityId = ids.user, sessionId = ids.session, token = visitorToken) {
@@ -219,7 +238,7 @@ export function serverSession(identityId = ids.user, sessionId = ids.session, si
 export function storedVisitor(identityId = ids.user, sessionId = ids.session) {
   return JSON.stringify({
     version: 10,
-    session: { type: "anonymous", session: visitorSession(identityId, sessionId), identity: userRecord(identityId) },
+    session: { type: "anonymous", session: visitorSession(identityId, sessionId), identity: visitorRecord(identityId) },
   });
 }
 

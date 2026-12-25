@@ -364,7 +364,8 @@ test("the walk never runs a getter and mirrors only methods and groups", () => {
 
 test("a person signed in at the Network space reads and deletes their own record with no-param reads, and their delegate calls get hooks", async (context) => {
   const me = signedInUser(ids.member);
-  const deleting = { ...userRecord(ids.member), status: { type: "deleting" }, updated_at: 1_700_000_000_001 };
+  const deleting = userRecord(ids.member, { updated_at: 1_700_000_000_001 });
+  deleting.type.status = { type: "deleting" };
   const calls = recordFetch(context, (call) => (call.method === "DELETE" ? deleting : me));
   const queryClient = new QueryClient();
   const { hooks: portal } = hooksFor(networkArky(signedInStorage(ids.member, ids.session)), queryClient);

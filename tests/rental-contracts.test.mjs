@@ -24,7 +24,7 @@ function commerce() {
 }
 
 test("rental query forwards its filters, keeps the empty continuation and reads the rented terms", async (context) => {
-  const rental = { id: rentalId, space_id: OTHER_SPACE_ID, grant_id: ids.accessGrant, grant_version_id: grantVersionId, variant_id: ids.variant, status: { type: "active", grant_item_id: grantItemId }, created_at: now, updated_at: now };
+  const rental = { id: rentalId, space_id: OTHER_SPACE_ID, grant_id: ids.accessGrant, origin_order_id: ids.order, grant_version_id: grantVersionId, variant_id: ids.variant, status: { type: "active", grant_item_id: grantItemId }, created_at: now, updated_at: now };
   const detail = { rental, terms: { product_id: ids.product, variant_id: ids.variant, inventory_item_id: "unit-item", product_key: "classic", variant_sku: null }, product: null, units: [] };
   const calls = recordFetch(context, (_call, count) => count <= 2 ? { items: [], cursor: count === 1 ? "next:/+=" : null } : detail);
   const client = arky();
@@ -32,7 +32,9 @@ test("rental query forwards its filters, keeps the empty continuation and reads 
   const query = { grant_ids: [ids.accessGrant, otherMemberId], status: "ending_manual", limit: 20, sort_field: "updated_at", sort_direction: "desc" };
   assert.deepEqual(await api.find({ space_id: SPACE_ID, index: "rentals", ...query }), { items: [], cursor: "next:/+=" });
   assert.deepEqual(await api.find({ space_id: SPACE_ID, index: "rentals", ...query, cursor: "next:/+=" }), { items: [], cursor: null });
-  assert.deepEqual(await api.get({ space_id: OTHER_SPACE_ID, id: "rental/id" }), detail);
+  const got = await api.get({ space_id: OTHER_SPACE_ID, id: "rental/id" });
+  assert.deepEqual(got, detail);
+  assert.equal(got.rental.origin_order_id, ids.order);
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [
     ["POST", `/v1/spaces/${SPACE_ID}/rentals/query`],
     ["POST", `/v1/spaces/${SPACE_ID}/rentals/query`],
@@ -47,7 +49,7 @@ test("rental query forwards its filters, keeps the empty continuation and reads 
 });
 
 test("rental commands send the loaded version and the typed command, and a replacement brings its app-picked fulfillment ids", async (context) => {
-  const calls = recordFetch(context, () => ({ id: rentalId, space_id: SPACE_ID, grant_id: ids.accessGrant, grant_version_id: grantVersionId, variant_id: ids.variant, status: { type: "active", grant_item_id: grantItemId }, created_at: now, updated_at: now }));
+  const calls = recordFetch(context, () => ({ id: rentalId, space_id: SPACE_ID, grant_id: ids.accessGrant, origin_order_id: ids.order, grant_version_id: grantVersionId, variant_id: ids.variant, status: { type: "active", grant_item_id: grantItemId }, created_at: now, updated_at: now }));
   const api = commerce().rental;
   const commands = [
     {
@@ -102,7 +104,7 @@ test("rental physical work uses the fulfillment routes with exact unit selection
 });
 
 test("a rental that waits for its terms or never started reads as stored, and staff list rentals by those statuses", async (context) => {
-  const waiting = { id: rentalId, space_id: SPACE_ID, grant_id: ids.accessGrant, grant_version_id: grantVersionId, variant_id: ids.variant, status: { type: "waiting" }, created_at: 1_700_000_000_000, updated_at: 1_700_000_000_000 };
+  const waiting = { id: rentalId, space_id: SPACE_ID, grant_id: ids.accessGrant, origin_order_id: ids.order, grant_version_id: grantVersionId, variant_id: ids.variant, status: { type: "waiting" }, created_at: 1_700_000_000_000, updated_at: 1_700_000_000_000 };
   const withdrawn = { ...waiting, id: otherRentalId, status: { type: "withdrawn", withdrawn_at: 1_700_000_100_000 }, updated_at: 1_700_000_100_000 };
   const terms = { product_id: ids.product, variant_id: ids.variant, inventory_item_id: "unit-item", product_key: "milkpal", variant_sku: null };
   const shown = { product: null, variant_sku: null, units: [] };
@@ -230,7 +232,7 @@ test("a subscription change's quote line states which rental continues with the 
 });
 
 test("the space team reads who ended a rental, manually with its reason or Arky with its cause, and finds each by its own status while the buyer reads one ending", async (context) => {
-  const base = { id: rentalId, space_id: SPACE_ID, grant_id: ids.accessGrant, grant_version_id: grantVersionId, variant_id: ids.variant, product: null, variant_sku: null, units: [], created_at: 1_700_000_000_000, updated_at: 1_700_000_100_000 };
+  const base = { id: rentalId, space_id: SPACE_ID, grant_id: ids.accessGrant, origin_order_id: ids.order, grant_version_id: grantVersionId, variant_id: ids.variant, product: null, variant_sku: null, units: [], created_at: 1_700_000_000_000, updated_at: 1_700_000_100_000 };
   const byMember = { ...base, status: { type: "ending_manual", grant_item_id: grantItemId, requested_at: 1_700_000_100_000, reason: "User ended the agreement", return_due: { type: "at", at: 1_700_600_000_000 } } };
   const bySystem = { ...base, id: otherRentalId, status: { type: "ending_platform", grant_item_id: grantItemId, requested_at: 1_700_000_100_000, cause: { type: "subscription_ended" } } };
   const buyerEnding = { id: otherRentalId, grant_id: ids.accessGrant, product_key: "milkpal", product: null, variant_sku: null, units: [], status: { type: "ending", grant_item_id: grantItemId, requested_at: 1_700_000_100_000, return_due: { type: "never" } }, created_at: 1_700_000_000_000, updated_at: 1_700_000_100_000 };
@@ -253,7 +255,7 @@ test("the space team reads who ended a rental, manually with its reason or Arky 
 });
 
 test("staff list closed rentals with each rental's product and units, and a closed rental keeps the ending it closed", async (context) => {
-  const base = { id: rentalId, space_id: SPACE_ID, grant_id: ids.accessGrant, grant_version_id: grantVersionId, variant_id: ids.variant, product: null, variant_sku: null, units: [], created_at: 1_700_000_000_000, updated_at: 1_700_000_200_000 };
+  const base = { id: rentalId, space_id: SPACE_ID, grant_id: ids.accessGrant, origin_order_id: ids.order, grant_version_id: grantVersionId, variant_id: ids.variant, product: null, variant_sku: null, units: [], created_at: 1_700_000_000_000, updated_at: 1_700_000_200_000 };
   const afterMember = { ...base, status: { type: "closed_manual", grant_item_id: grantItemId, requested_at: 1_700_000_100_000, reason: "User ended the agreement", return_due: { type: "never" }, closed_at: 1_700_000_200_000 } };
   const afterSystem = { ...base, id: otherRentalId, status: { type: "closed_platform", grant_item_id: grantItemId, requested_at: 1_700_000_100_000, cause: { type: "access_changed" }, closed_at: 1_700_000_200_000 } };
   const calls = recordFetch(context, (call) => ({ items: [afterMember, afterSystem].filter((rental) => rental.status.type === call.body.status), cursor: null }));

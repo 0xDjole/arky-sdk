@@ -40,7 +40,9 @@ import type {
   ConnectSimulatedTwilioProviderParams,
   ConnectCroatiaCisProviderParams,
   ConnectElevenLabsProviderParams,
+  ConnectInfobipProviderParams,
   ConnectMonriProviderParams,
+  ConnectSimulatedInfobipProviderParams,
   ConnectSmsNameProviderParams,
   ConnectSmsNumberProviderParams,
   ConnectOfsCloudProviderParams,
@@ -56,6 +58,7 @@ import type {
   RefreshStripeProviderParams,
   ReplaceCroatiaCisCertificateParams,
   ReplaceElevenLabsKeyParams,
+  ReplaceInfobipKeysParams,
   ReplaceMonriMerchantKeyParams,
   ReplaceResendKeyParams,
   ReplaceStripeKeysParams,
@@ -66,6 +69,7 @@ import type {
   SetUpSpaceElevenLabsAgainParams,
   SpaceParentLogin,
   SetResendStandardAddressesParams,
+  UpdateInfobipConfigParams,
   Provider,
   ProviderLogin,
 } from "../types/spaceProvider";
@@ -177,11 +181,66 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
       );
     },
 
+    connectInfobip(params: ConnectInfobipProviderParams, options?: RequestOptions): Promise<Provider> {
+      requireId(params.id, "space provider");
+      return apiConfig.httpClient.post<Provider>(
+        spacePath(params.space_id, `${collection}/infobip`),
+        {
+          id: params.id,
+          base_url: params.base_url,
+          api_key: params.api_key,
+          webhook_secret: params.webhook_secret,
+          calls_configuration_id: params.calls_configuration_id,
+          sip_trunk_id: params.sip_trunk_id,
+          viber_sender: params.viber_sender ?? null,
+        },
+        options,
+      );
+    },
+
+    connectSimulatedInfobip(params: ConnectSimulatedInfobipProviderParams, options?: RequestOptions): Promise<Provider> {
+      requireId(params.id, "space provider");
+      return apiConfig.httpClient.post<Provider>(
+        spacePath(params.space_id, `${collection}/simulated-infobip`),
+        {
+          id: params.id,
+          viber_sender: params.viber_sender ?? null,
+        },
+        options,
+      );
+    },
+
+    replaceInfobipKeys(params: ReplaceInfobipKeysParams, options?: RequestOptions): Promise<Provider> {
+      return apiConfig.httpClient.put<Provider>(
+        spacePath(params.space_id, `${collection}/${segment(requireId(params.id, "space provider"))}/infobip-keys`),
+        {
+          expected_updated_at: params.expected_updated_at,
+          api_key: params.api_key,
+          webhook_secret: params.webhook_secret ?? null,
+        },
+        options,
+      );
+    },
+
+    updateInfobipConfig(params: UpdateInfobipConfigParams, options?: RequestOptions): Promise<Provider> {
+      return apiConfig.httpClient.put<Provider>(
+        spacePath(params.space_id, `${collection}/${segment(requireId(params.id, "space provider"))}/infobip-config`),
+        {
+          expected_updated_at: params.expected_updated_at,
+          base_url: params.base_url ?? null,
+          calls_configuration_id: params.calls_configuration_id ?? null,
+          sip_trunk_id: params.sip_trunk_id ?? null,
+          viber_sender: params.viber_sender ?? null,
+        },
+        options,
+      );
+    },
+
     connectSmsNumber(params: ConnectSmsNumberProviderParams, options?: RequestOptions): Promise<Provider> {
       requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
         spacePath(params.space_id, `${collection}/sms-number`),
-        { id: params.id, provider_id: requireId(params.provider_id, "Twilio login"), number: params.number },
+        { id: params.id, provider_id: requireId(params.provider_id, "telephony login"), number: params.number },
         options,
       );
     },
@@ -190,7 +249,7 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
       requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
         spacePath(params.space_id, `${collection}/sms-name`),
-        { id: params.id, provider_id: requireId(params.provider_id, "Twilio login"), name: params.name },
+        { id: params.id, provider_id: requireId(params.provider_id, "telephony login"), name: params.name },
         options,
       );
     },

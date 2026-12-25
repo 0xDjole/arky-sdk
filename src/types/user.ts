@@ -34,18 +34,23 @@ export interface IdentityAddressInput {
 export type IdentityStatus =
   | { type: "active" }
   | { type: "suspended"; at: EpochMilliseconds }
-  | { type: "deleting" }
-  | { type: "erased"; at: EpochMilliseconds };
+  | { type: "deleting" };
 
 export type IdentityStatusDetail =
   | { type: "active" }
   | { type: "suspended"; at: EpochMilliseconds; reason: string }
-  | { type: "deleting" }
+  | { type: "deleting" };
+
+export type IdentityTypeReview =
+  | { type: "visitor" }
+  | { type: "person"; status: IdentityStatusDetail }
+  | { type: "merging"; into_identity_id: string; at: EpochMilliseconds }
+  | { type: "merged"; into_identity_id: string; at: EpochMilliseconds }
   | { type: "erased"; at: EpochMilliseconds };
 
 export interface IdentityStatusReview {
   identity_id: string;
-  status: IdentityStatusDetail;
+  type: IdentityTypeReview;
   updated_at: EpochMilliseconds;
 }
 
@@ -62,14 +67,24 @@ export type IdentityPin =
   | { type: "set"; since: EpochMilliseconds }
   | { type: "locked"; locked_until: EpochMilliseconds; since: EpochMilliseconds };
 
+export type IdentityType =
+  | { type: "visitor" }
+  | {
+      type: "person";
+      key: string;
+      status: IdentityStatus;
+      channels: IdentityChannel[];
+      pin: IdentityPin;
+      addresses: IdentityAddress[];
+    }
+  | { type: "merging"; into_identity_id: string; at: EpochMilliseconds }
+  | { type: "merged"; into_identity_id: string; at: EpochMilliseconds }
+  | { type: "erased"; at: EpochMilliseconds };
+
 export interface Identity {
   id: string;
   space_id: string;
-  key: string;
-  status: IdentityStatus;
-  channels: IdentityChannel[];
-  pin: IdentityPin;
-  addresses: IdentityAddress[];
+  type: IdentityType;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }

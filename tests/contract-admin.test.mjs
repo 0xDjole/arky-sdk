@@ -79,7 +79,7 @@ const arkySurface = {
   "me.cartConfirmations": ["accept", "decline", "find"],
   "me.session": ["find", "revoke"],
   "me.token": ["create", "delete", "find", "revoke"],
-  media: ["create", "delete", "find", "findVoices", "get", "replaceContent", "speak", "update"],
+  media: ["create", "delete", "find", "findByIds", "findVoices", "get", "replaceContent", "speak", "update"],
   messageBroadcast: ["create", "delete", "fields", "find", "get", "getByKey", "preview", "schedule", "send", "test", "unschedule", "unsubscribe", "update"],
   newsletter: ["join", "requestCode"],
   "notification.emailAddress": ["create", "delete", "find", "findParentDomains", "get", "getReadiness"],
@@ -105,7 +105,7 @@ const arkySurface = {
   "space.paymentOption": ["create", "createMonri", "createStripe", "find", "get", "getByKey", "update"],
   "space.phoneNumber": ["create", "delete", "find", "get", "setUpAgain"],
   "space.plan": ["get"],
-  "space.provider": ["checkStripeSetup", "connectAnthropic", "connectSimulatedAnthropic", "connectSimulatedCerebras", "connectSimulatedCroatiaCis", "connectSimulatedDeepSeek", "connectSimulatedElevenLabs", "connectSimulatedInstagram", "connectSimulatedMonri", "connectSimulatedOfsCloud", "connectSimulatedOpenAi", "connectSimulatedPush", "connectSimulatedResend", "connectSimulatedStripe", "connectSimulatedTurnstile", "connectSimulatedTwilio", "connectSimulatedViber", "connectSimulatedWhatsApp", "connectCerebras", "connectCroatiaCis", "connectDeepSeek", "connectElevenLabs", "connectInstagram", "connectMonri", "connectOfsCloud", "connectOpenAi", "connectPush", "connectResend", "connectSmsName", "connectSmsNumber", "connectStripe", "connectTurnstile", "connectTwilio", "connectViber", "connectWhatsApp", "delete", "find", "findLogins", "findParentLogins", "findResendDomains", "get", "refreshStripe", "replaceAnthropicKey", "replaceCerebrasKey", "replaceCroatiaCisCertificate", "replaceDeepSeekKey", "replaceElevenLabsKey", "replaceInstagramKeys", "replaceMonriMerchantKey", "replaceOpenAiKey", "replacePushKeys", "replaceResendKey", "replaceStripeKeys", "replaceTurnstileKey", "replaceTwilioAuthToken", "replaceViberKeys", "replaceWhatsAppKeys", "saveStripeWebhookSecret", "setResendStandardAddresses", "setStatus", "setUpElevenLabsAgain"],
+  "space.provider": ["checkStripeSetup", "connectAnthropic", "connectInfobip", "connectSimulatedAnthropic", "connectSimulatedCerebras", "connectSimulatedCroatiaCis", "connectSimulatedDeepSeek", "connectSimulatedElevenLabs", "connectSimulatedInfobip", "connectSimulatedInstagram", "connectSimulatedMonri", "connectSimulatedOfsCloud", "connectSimulatedOpenAi", "connectSimulatedPush", "connectSimulatedResend", "connectSimulatedStripe", "connectSimulatedTurnstile", "connectSimulatedTwilio", "connectSimulatedViber", "connectSimulatedWhatsApp", "connectCerebras", "connectCroatiaCis", "connectDeepSeek", "connectElevenLabs", "connectInstagram", "connectMonri", "connectOfsCloud", "connectOpenAi", "connectPush", "connectResend", "connectSmsName", "connectSmsNumber", "connectStripe", "connectTurnstile", "connectTwilio", "connectViber", "connectWhatsApp", "delete", "find", "findLogins", "findParentLogins", "findResendDomains", "get", "refreshStripe", "replaceAnthropicKey", "replaceCerebrasKey", "replaceCroatiaCisCertificate", "replaceDeepSeekKey", "replaceElevenLabsKey", "replaceInfobipKeys", "replaceInstagramKeys", "replaceMonriMerchantKey", "replaceOpenAiKey", "replacePushKeys", "replaceResendKey", "replaceStripeKeys", "replaceTurnstileKey", "replaceTwilioAuthToken", "replaceViberKeys", "replaceWhatsAppKeys", "saveStripeWebhookSecret", "setResendStandardAddresses", "setStatus", "setUpElevenLabsAgain", "updateInfobipConfig"],
   "space.salesChannel": ["create", "delete", "find", "get", "getByKey", "update"],
   "space.shippingMethod": ["create", "delete", "find", "get", "getByKey", "update"],
   "space.shippingProfile": ["create", "delete", "find", "get", "getByKey", "update"],
@@ -371,7 +371,7 @@ test("platform currencies, events, identity blocks, access byKey, and caller spa
     if (call.path === "/v1/identities/me/spaces") return [ids.space];
     if (call.path.includes("/access/by-key/")) return { id: ids.access, space_id: ids.space, key: "owner-indexes", conditions: [], rules: [], created_at: 1, updated_at: 1 };
     if (call.path.endsWith("/identity-access/me")) return null;
-    return { identity_id: identityId, status: { type: "active" }, updated_at: 1 };
+    return { identity_id: identityId, type: { type: "person", status: { type: "active" } }, updated_at: 1 };
   });
   const instance = arky();
   const platform = instance.platform;

@@ -49,16 +49,35 @@ export function sameChannel(left: ProvedChannel, right: ProvedChannel): boolean 
   return false;
 }
 
+function isStoredIdentityType(value: unknown): boolean {
+  if (!isRecord(value) || typeof value.type !== "string") return false;
+  switch (value.type) {
+    case "visitor":
+      return true;
+    case "person":
+      return (
+        typeof value.key === "string" &&
+        isRecord(value.status) &&
+        Array.isArray(value.channels) &&
+        isRecord(value.pin) &&
+        Array.isArray(value.addresses)
+      );
+    case "merging":
+    case "merged":
+      return typeof value.into_identity_id === "string" && isEpochMilliseconds(value.at);
+    case "erased":
+      return isEpochMilliseconds(value.at);
+    default:
+      return false;
+  }
+}
+
 export function isStoredIdentity(value: unknown): value is OwnIdentity {
   return (
     isRecord(value) &&
     typeof value.id === "string" &&
     typeof value.space_id === "string" &&
-    typeof value.key === "string" &&
-    isRecord(value.status) &&
-    Array.isArray(value.channels) &&
-    isRecord(value.pin) &&
-    Array.isArray(value.addresses) &&
+    isStoredIdentityType(value.type) &&
     isEpochMilliseconds(value.created_at) &&
     isEpochMilliseconds(value.updated_at)
   );
@@ -199,8 +218,8 @@ export function publicSession(current: StoredSession): ClientSession {
 
 export function afterChannelRemoved(current: StoredSession, channel: ProvedChannel): StoredSession | null {
   if (current.type === "signed_in" && sameChannel(current.signed_in_with, channel)) return null;
-  if (!current.identity) return current;
-  const channels = current.identity.channels.filter((held) => {
+  if (!current.identity || current.identity.type.type !== "person") return current;
+  const channels = current.identity.type.channels.filter((held) => {
     switch (held.type) {
       case "email":
       case "unverified_email":
@@ -210,5 +229,11 @@ export function afterChannelRemoved(current: StoredSession, channel: ProvedChann
         return !sameChannel({ type: "phone", number: held.number }, channel);
     }
   });
-  return { ...current, identity: { ...current.identity, channels } };
+  return {
+    ...current,
+    identity: {
+      ...current.identity,
+      type: { ...current.identity.type, channels },
+    },
+  };
 }

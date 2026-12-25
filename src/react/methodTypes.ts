@@ -95,6 +95,7 @@ export const ARKY_NON_INFINITE_FINDS = [
   "content.collectionRecord.findLinked",
   "me.bookingResource.findBookings",
   "me.cartConfirmations.find",
+  "media.findByIds",
   "notification.emailAddress.findParentDomains",
   "notification.messageRule.findStarters",
   "platform.findCurrencies",

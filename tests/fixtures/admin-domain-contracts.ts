@@ -21,7 +21,8 @@ export const tokenClient = createArky({ apiUrl: 'https://api.example.test', apiT
 export const madeToken: Promise<Public.ApiTokenCreated> = admin.me.token.create({ id: '9c4e1a73-2b58-4d06-8f3a-7e1d5b9c2a64', space_id: network_space_id, name: 'CI', spaces: { type: 'own_space_and_selected_standard', space_ids: [space_id] }, expires: { type: 'never' } });
 
 export type AdminDomainContracts = [
-  Assert<Missing<Public.Identity, 'test_spaces' | 'access' | 'email' | 'type'>>,
+  Assert<Missing<Public.Identity, 'test_spaces' | 'access' | 'email' | 'status' | 'channels' | 'pin' | 'addresses'>>,
+  Assert<Equal<Public.Identity['type'], Public.IdentityType>>,
   Assert<Equal<Extract<Public.SessionState, { type: 'signed_in' }>['signed_in_with'], Public.ProvedChannel>>,
   Assert<Missing<Public.ApiToken, 'permissions' | 'scope'>>,
   Assert<Missing<Arky['space'], 'apiKey'>>,
