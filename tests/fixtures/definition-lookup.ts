@@ -27,7 +27,7 @@ export type ExactDefinitions = [
   Assert<Missing<ImportProductRow, "collection_id" | "fields" | "records" | "slugs">>,
   Assert<Equal<ImportProductRow["key"], string>>,
   Assert<Equal<ImportProductRow["prices"], ImportProductItem[] | undefined>>,
-  Assert<Equal<keyof ImportProductItem, "tier" | "market_id" | "prices">>,
+  Assert<Equal<keyof ImportProductItem, "price_list_id" | "market_id" | "prices">>,
   Assert<Equal<ImportProductItem["prices"], ImportProductPrice[]>>,
   Assert<Equal<ImportProductPrice, { variant_id: string; price: ImportProductPriceFields }>>,
   Assert<Equal<keyof ImportProductPriceFields, "id" | "amount" | "compare_at" | "changes" | "schedule" | "status">>,

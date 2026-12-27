@@ -1,4 +1,10 @@
-import type { PostalAddress } from "../types/common";
+import type {
+  OptionalEmail,
+  OptionalPhone,
+  OptionalText,
+  PostalAddress,
+  PostalAddressInput,
+} from "../types/common";
 
 export const COUNTRIES_WITHOUT_POSTAL_CODES: readonly string[] = Object.freeze([
   "AE", "AG", "AO", "AQ", "AW", "BF", "BI", "BJ", "BO", "BQ", "BS", "BV", "BW", "BZ", "CD", "CF",
@@ -12,11 +18,61 @@ export const COUNTRIES_WITH_SHIPPING_STATES: readonly string[] = Object.freeze([
 
 export type ShippingAddressField = "name" | "street1" | "city" | "country" | "postal_code" | "state";
 
-function missing(value: string | null | undefined): boolean {
-  return value === null || value === undefined || value.trim() === "";
+export function optionalText(value: string | null | undefined): OptionalText {
+  return value == null ? { type: "none" } : { type: "text", text: value };
 }
 
-export function missingShippingFields(address: PostalAddress): ShippingAddressField[] {
+export function fromOptionalText(value: OptionalText | null | undefined): string | null {
+  return value && value.type === "text" ? value.text : null;
+}
+
+export function optionalPhone(value: string | null | undefined): OptionalPhone {
+  return value == null ? { type: "none" } : { type: "phone", number: value };
+}
+
+export function fromOptionalPhone(value: OptionalPhone | null | undefined): string | null {
+  return value && value.type === "phone" ? value.number : null;
+}
+
+export function optionalEmail(value: string | null | undefined): OptionalEmail {
+  return value == null ? { type: "none" } : { type: "email", email: value };
+}
+
+export function fromOptionalEmail(value: OptionalEmail | null | undefined): string | null {
+  return value && value.type === "email" ? value.email : null;
+}
+
+export function isPostalAddress(value: PostalAddress | PostalAddressInput): value is PostalAddress {
+  return typeof value.name === "object" && value.name !== null;
+}
+
+export function toPostalAddressInput(address: PostalAddress | PostalAddressInput): PostalAddressInput {
+  if (!isPostalAddress(address)) return address;
+  return {
+    name: fromOptionalText(address.name),
+    company: fromOptionalText(address.company),
+    street1: fromOptionalText(address.street1),
+    street2: fromOptionalText(address.street2),
+    city: fromOptionalText(address.city),
+    state: fromOptionalText(address.state),
+    postal_code: fromOptionalText(address.postal_code),
+    country: address.country,
+    phone: fromOptionalPhone(address.phone),
+    email: fromOptionalEmail(address.email),
+  };
+}
+
+function textValue(value: OptionalText | string | null | undefined): string | null {
+  if (typeof value === "string" || value == null) return value ?? null;
+  return fromOptionalText(value);
+}
+
+function missing(value: OptionalText | string | null | undefined): boolean {
+  const text = textValue(value);
+  return text === null || text.trim() === "";
+}
+
+export function missingShippingFields(address: PostalAddress | PostalAddressInput): ShippingAddressField[] {
   const country = address.country.trim().replace(/[a-z]/g, (letter) => letter.toUpperCase());
   const fields: ShippingAddressField[] = [];
   if (missing(address.name)) fields.push("name");

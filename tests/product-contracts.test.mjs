@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createArky } from "../dist/index.js";
-import { recordFetch } from "./helpers/arky-fixtures.mjs";
+import { ids, recordFetch } from "./helpers/arky-fixtures.mjs";
 
 const space = "75669224-5b13-4994-a4a7-98b0d3d90d89";
 const product = "52718a47-c06b-49aa-b3a7-1ac29f9756a3";
@@ -38,7 +38,7 @@ test("a product import sends up to a thousand app-picked rows in one call and an
     {
       id: other, key: "seasonal",
       prices: [{
-        tier: "retail", market_id: "05d89014-66bc-483b-8f1c-213c4dfa6ea4",
+        price_list_id: ids.priceList, market_id: "05d89014-66bc-483b-8f1c-213c4dfa6ea4",
         prices: [{
           variant_id: variant,
           price: {

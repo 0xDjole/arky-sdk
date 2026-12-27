@@ -37,6 +37,8 @@ export const ids = {
   member: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f",
   price: "2c9e4a7b-5d31-4f86-a0b2-7e3c9d1f5a64",
   otherPrice: "7f3b1d95-0c2e-4a68-b4d1-9e6a2c8f0b37",
+  priceList: "9a4c6e18-2b5d-4f07-8a3e-1c7d5b9f2e40",
+  otherPriceList: "3d8b1f42-6e9a-4c15-b7d2-8f4a0c3e6b19",
   accessOffering: "e4c8a2f6-1b73-4d95-a0e7-5f2c9b6d3a18",
   access: "5a8d2f61-3b7e-4c09-9f14-6d2b8e0a4c73",
   accessGrant: "d397ff50-690b-4da7-9fb9-17740e535d69",
@@ -97,8 +99,8 @@ export function marketSeller(overrides = {}) {
   return {
     name: "Test Company",
     address: {
-      name: null, company: "Test Company", street1: "1 Contract Way", street2: null,
-      city: "Sarajevo", state: null, postal_code: "71000", country: "BA", phone: null, email: null,
+      name: { type: "none" }, company: { type: "text", text: "Test Company" }, street1: { type: "text", text: "1 Contract Way" }, street2: { type: "none" },
+      city: { type: "text", text: "Sarajevo" }, state: { type: "none" }, postal_code: { type: "text", text: "71000" }, country: "BA", phone: { type: "none" }, email: { type: "none" },
     },
     timezone: "Europe/Sarajevo",
     invoicing: { type: "outside", tax: { type: "none" } },

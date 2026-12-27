@@ -283,10 +283,15 @@ export type PaymentRefundApplication =
 
 export type FiscalCashier = { type: "none" } | { type: "named"; name: string; tax_id: OptionalText };
 
+export type FiscalIdentityDocument =
+  | { type: "not_given" }
+  | { type: "given"; document_type: TaxCoreDocumentType; number: string };
+
 export interface PaymentRefundRequest {
   cashier: FiscalCashier;
   reason: RefundReason;
   application: PaymentRefundApplication;
+  identity_document: FiscalIdentityDocument;
   notify_buyer: boolean;
 }
 
@@ -299,7 +304,6 @@ export type StripeRefundStatus =
       type: "unknown";
       stripe_refund_id: string;
       error?: ProviderEffectError;
-      retry_at?: EpochMilliseconds;
     }
   | { type: "pending"; stripe_refund_id: string }
   | { type: "succeeded"; stripe_refund_id: string; balance_transaction_id: string }
@@ -318,15 +322,24 @@ export type StripeRefundStatus =
 
 export type DashboardRefundAllocation =
   | { type: "unallocated" }
-  | { type: "commercial_credit"; allocations: PaymentRefundAllocation[] }
-  | { type: "excess_collection"; reason: string };
+  | {
+      type: "commercial_credit";
+      allocations: PaymentRefundAllocation[];
+      cashier: FiscalCashier;
+      notify_buyer: boolean;
+    }
+  | {
+      type: "excess_collection";
+      reason: string;
+      cashier: FiscalCashier;
+      notify_buyer: boolean;
+    };
 
 export type StripeDashboardRefundStatus =
   | {
       type: "unknown";
       stripe_refund_id: string;
       error?: ProviderEffectError;
-      retry_at?: EpochMilliseconds;
     }
   | { type: "pending"; stripe_refund_id: string }
   | { type: "succeeded"; stripe_refund_id: string; balance_transaction_id: string }
@@ -401,8 +414,6 @@ export type PaymentRefundType =
   | {
       type: "stripe_dashboard";
       reason?: OptionalText;
-      cashier?: FiscalCashier;
-      notify_buyer?: boolean;
       allocation?: DashboardRefundAllocation;
       status: StripeDashboardRefundStatus;
     }
@@ -455,11 +466,12 @@ export type StripeCheckoutStatus =
   | { type: "unknown"; error?: ProviderEffectError; retry_at?: EpochMilliseconds }
   | { type: "open"; stripe_checkout_session_id: string }
   | { type: "closing"; stripe_checkout_session_id: string; call?: ProviderCallStatus }
-  | {
+    | {
       type: "paid";
       stripe_payment_intent_id: string;
       stripe_charge_id: string;
       amount: number;
+      paid_at: EpochMilliseconds;
     }
   | { type: "expired" }
   | { type: "failed"; error?: ProviderEffectError };
@@ -469,38 +481,44 @@ export type CardPaymentPurpose = "renewal" | "card_update";
 export type StripeCardPaymentStatus =
   | { type: "pending" }
   | { type: "charging"; claim?: ProviderOperationClaim }
-  | { type: "unknown"; error?: ProviderEffectError; retry_at?: EpochMilliseconds }
-  | { type: "requires_action"; stripe_payment_intent_id: string }
+  | { type: "unknown"; error?: ProviderEffectError }
+  | { type: "requires_action"; stripe_payment_intent_id: string; at: EpochMilliseconds }
   | { type: "closing"; stripe_payment_intent_id: string; call?: ProviderCallStatus }
   | {
       type: "paid";
       stripe_payment_intent_id: string;
       stripe_charge_id: string;
       amount: number;
+      paid_at: EpochMilliseconds;
     }
   | { type: "cancelled"; stripe_payment_intent_id: string }
   | { type: "failed"; error?: ProviderEffectError }
-  | { type: "confirmed_made"; stripe_payment_intent_id: string; stripe_charge_id: string }
+  | {
+      type: "confirmed_made";
+      stripe_payment_intent_id: string;
+      stripe_charge_id: string;
+      paid_at: EpochMilliseconds;
+    }
   | { type: "confirmed_not_made" };
 
 export type MonriCheckoutStatus =
   | { type: "pending" }
   | { type: "creating"; claim?: ProviderOperationClaim }
-  | { type: "unknown"; error?: ProviderEffectError; retry_at?: EpochMilliseconds }
+  | { type: "unknown"; error?: ProviderEffectError }
   | { type: "open" }
-  | { type: "paid"; transaction: MonriTransaction }
+  | { type: "paid"; transaction: MonriTransaction; paid_at: EpochMilliseconds }
   | { type: "failed"; error?: ProviderEffectError }
   | { type: "cancelled" }
-  | { type: "confirmed_made"; transaction_id: string };
+  | { type: "confirmed_made"; transaction_id: string; paid_at: EpochMilliseconds };
 
 export type MonriCardPaymentStatus =
   | { type: "pending" }
   | { type: "charging"; claim?: ProviderOperationClaim }
-  | { type: "unknown"; error?: ProviderEffectError; retry_at?: EpochMilliseconds }
-  | { type: "paid"; transaction: MonriTransaction }
+  | { type: "unknown"; error?: ProviderEffectError }
+  | { type: "paid"; transaction: MonriTransaction; paid_at: EpochMilliseconds }
   | { type: "declined"; transaction: MonriTransaction }
   | { type: "failed"; error?: ProviderEffectError }
-  | { type: "confirmed_made"; transaction_id: string }
+  | { type: "confirmed_made"; transaction_id: string; paid_at: EpochMilliseconds }
   | { type: "confirmed_not_made" };
 
 export type RecordedCashier = { type: "none" } | { type: "identity"; identity_id: string };

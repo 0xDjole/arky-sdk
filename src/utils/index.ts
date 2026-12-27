@@ -43,7 +43,15 @@ export { disputeWithdrawnAmount, paymentAmounts, refundAmounts } from "./payment
 export {
   COUNTRIES_WITHOUT_POSTAL_CODES,
   COUNTRIES_WITH_SHIPPING_STATES,
+  fromOptionalEmail,
+  fromOptionalPhone,
+  fromOptionalText,
+  isPostalAddress,
   missingShippingFields,
+  optionalEmail,
+  optionalPhone,
+  optionalText,
+  toPostalAddressInput,
 } from "./address";
 export type { ShippingAddressField } from "./address";
 export { toE164 } from "./phone";
@@ -99,5 +107,5 @@ export {
 export { FulfillmentSelectionError } from "../types/fulfillmentSelection";
 export { isCanonicalId, requireId } from "./ids";
 export { PIN_MIN_DIGITS, PIN_MAX_DIGITS, isValidPin } from "./pin";
-export { canBrowseCatalog, preferredCatalogTier } from "./catalog";
+export { canBrowseCatalog, preferredCatalogPriceList } from "./catalog";
 export { createOrderToken, isOrderToken, retainOrderToken, replaceOrderToken, readOrderToken } from "./orderToken";

@@ -68,7 +68,7 @@ function accessPrice(overrides = {}, amount = 0) {
   return {
     id: ids.price,
     level: { type: "buy", mode: { type: "instant" } },
-    tier: "default",
+    price_list_id: ids.priceList,
     market_id: ids.market,
     currency: "eur",
     amount,
@@ -217,18 +217,18 @@ test("a sign-up kept for another market is dropped, so a retry there never repla
   assert.equal(calls.filter((call) => call.path === `${clientBase}/carts`).at(-1).body.market_id, ids.market);
 });
 
-test("buying another tier cannot authorize a read-only price on the same plan", async (context) => {
+test("buying another price list cannot authorize a read-only price on the same plan", async (context) => {
   browser(context);
   const accessOffering = freeAccessOffering({ prices: [
-    accessPrice({ tier: "retail", level: { type: "see_prices" } }),
-    accessPrice({ id: ids.otherPrice, tier: "partner" }),
+    accessPrice({ price_list_id: ids.priceList, level: { type: "see_prices" } }),
+    accessPrice({ id: ids.otherPrice, price_list_id: ids.otherPriceList }),
   ] });
   const calls = joinServer(context, { accessOffering });
   const api = client(signedInStorage());
   const request = { access_offering_id: ids.accessOffering, access_id: ids.access, access_plan_id: ids.plan, language: "en" };
-  await assert.rejects(api.commerce.subscription.joinFree({ ...request, tier: "retail" }), (error) => error instanceof SubscriptionJoinError && error.code === "not_free");
+  await assert.rejects(api.commerce.subscription.joinFree({ ...request, price_list_id: ids.priceList }), (error) => error instanceof SubscriptionJoinError && error.code === "not_free");
   assert.equal(calls.some((call) => call.path.endsWith("/carts")), false);
-  await api.commerce.subscription.joinFree({ ...request, tier: "partner" });
+  await api.commerce.subscription.joinFree({ ...request, price_list_id: ids.otherPriceList });
   assert.equal(calls.find((call) => call.path.endsWith("/lines")).body.line.price_id, ids.otherPrice);
 });
 

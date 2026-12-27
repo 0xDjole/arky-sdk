@@ -54,22 +54,24 @@ for (const [name, read, path] of readsByKey) {
   });
 }
 
-test("a price is read by its market, tier and what it is for", async (context) => {
+test("a price is read by its market, price list and what it is for", async (context) => {
+  const priceListId = "8a2f4b6c-9d1e-4a7b-b3c5-0e2d4f6a8b1c";
   const targets = [
     { type: "product_variant", product_id: ids.product, variant_id: ids.variant },
     { type: "booking_offering_per_guest", booking_offering_id: ids.product },
-    { type: "booking_supplement_per_visit", booking_offering_id: ids.product, additional_booking_offering_id: ids.otherProduct },
+    { type: "booking_offering_per_visit", booking_offering_id: ids.product },
     { type: "access_plan", access_offering_id: ids.accessOffering, access_plan_id: ids.plan },
   ];
-  const calls = recordFetch(context, (call) => ({ id: ids.price, market_id: ids.market, tier: "retail", target: JSON.parse(call.query.target), amount: 1500 }));
+  const calls = recordFetch(context, (call) => ({ id: ids.price, market_id: ids.market, price_list_id: priceListId, target: JSON.parse(call.query.target), amount: 1500 }));
   const { price } = admin().commerce;
   for (const target of targets) {
-    assert.deepEqual((await price.getByTarget({ space_id: ids.space, market_id: ids.market, tier: "retail", target })).target, target);
+    assert.deepEqual((await price.getByTarget({ space_id: ids.space, market_id: ids.market, price_list_id: priceListId, target })).target, target);
   }
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.body]), targets.map((target) => [
-    "GET", `${spaceBase}/prices/by-target`, { market_id: ids.market, tier: "retail", target: JSON.stringify(target) }, null,
+    "GET", `${spaceBase}/prices/by-target`, { market_id: ids.market, price_list_id: priceListId, target: JSON.stringify(target) }, null,
   ]));
-  await assert.rejects(async () => price.getByTarget({ space_id: ids.space, market_id: "hrv", tier: "retail", target: targets[0] }), TypeError);
+  await assert.rejects(async () => price.getByTarget({ space_id: ids.space, market_id: "hrv", price_list_id: priceListId, target: targets[0] }), TypeError);
+  await assert.rejects(async () => price.getByTarget({ space_id: ids.space, market_id: ids.market, price_list_id: "retail", target: targets[0] }), TypeError);
   assert.equal(calls.length, targets.length);
 });
 

@@ -65,6 +65,7 @@ export type ListSource =
   | "tax_categories"
   | "shipping_profiles"
   | "shipping_methods"
+  | "price_lists"
   | "access_offerings"
   | "inboxes"
   | "access"
@@ -86,7 +87,7 @@ export type IndexType =
       type: "catalog_item_search";
       sales_channel_id: string;
       market_id: string;
-      tier: string;
+      price_list_id: string;
       language: IndexLanguage;
       fields: string[];
       links: IndexLink[];
@@ -290,6 +291,7 @@ export type IndexTarget =
   | "tax_categories"
   | "shipping_profiles"
   | "shipping_methods"
+  | "price_lists"
   | "inboxes"
   | "audit_logs"
   | "jobs"
@@ -427,7 +429,7 @@ export type ProductQueryParams = LookupQueryParams | ProductSearchQueryParams;
 export interface BookingServiceQueryParams {
   sales_channel_id?: string;
   market_id?: string;
-  tier?: string;
+  price_list_id?: string;
   company_id?: string;
   company_location_id?: string;
   include_price?: boolean;
@@ -441,7 +443,7 @@ export interface BookingServiceQueryParams {
 export interface BookingResourceQueryParams {
   sales_channel_id?: string;
   market_id?: string;
-  tier?: string;
+  price_list_id?: string;
   company_id?: string;
   company_location_id?: string;
   booking_offering_id?: string;

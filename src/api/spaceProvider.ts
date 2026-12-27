@@ -13,13 +13,12 @@ import type {
   ConnectSimulatedOpenAiProviderParams,
   ConnectSimulatedPushProviderParams,
   ConnectSimulatedTurnstileProviderParams,
-  ConnectSimulatedViberProviderParams,
   ConnectSimulatedWhatsAppProviderParams,
   ConnectInstagramProviderParams,
   ConnectOpenAiProviderParams,
   ConnectPushProviderParams,
   ConnectTurnstileProviderParams,
-  ConnectViberProviderParams,
+  ConnectViberSenderProviderParams,
   ConnectWhatsAppProviderParams,
   ReplaceAnthropicKeyParams,
   ReplaceCerebrasKeyParams,
@@ -28,7 +27,6 @@ import type {
   ReplaceOpenAiKeyParams,
   ReplacePushKeysParams,
   ReplaceTurnstileKeyParams,
-  ReplaceViberKeysParams,
   ReplaceWhatsAppKeysParams,
   CheckStripeSetupParams,
   ConnectSimulatedCroatiaCisProviderParams,
@@ -192,7 +190,6 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
           webhook_secret: params.webhook_secret,
           calls_configuration_id: params.calls_configuration_id,
           sip_trunk_id: params.sip_trunk_id,
-          viber_sender: params.viber_sender ?? null,
         },
         options,
       );
@@ -202,10 +199,7 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
       requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
         spacePath(params.space_id, `${collection}/simulated-infobip`),
-        {
-          id: params.id,
-          viber_sender: params.viber_sender ?? null,
-        },
+        { id: params.id },
         options,
       );
     },
@@ -230,7 +224,6 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
           base_url: params.base_url ?? null,
           calls_configuration_id: params.calls_configuration_id ?? null,
           sip_trunk_id: params.sip_trunk_id ?? null,
-          viber_sender: params.viber_sender ?? null,
         },
         options,
       );
@@ -250,6 +243,15 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.post<Provider>(
         spacePath(params.space_id, `${collection}/sms-name`),
         { id: params.id, provider_id: requireId(params.provider_id, "telephony login"), name: params.name },
+        options,
+      );
+    },
+
+    connectViberSender(params: ConnectViberSenderProviderParams, options?: RequestOptions): Promise<Provider> {
+      requireId(params.id, "space provider");
+      return apiConfig.httpClient.post<Provider>(
+        spacePath(params.space_id, `${collection}/viber-sender`),
+        { id: params.id, provider_id: requireId(params.provider_id, "infobip login"), sender: params.sender },
         options,
       );
     },
@@ -505,29 +507,6 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    connectViber(params: ConnectViberProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "space provider");
-      return apiConfig.httpClient.post<Provider>(
-        spacePath(params.space_id, `${collection}/viber`),
-        {
-          id: params.id,
-          sender: params.sender,
-          api_key: params.api_key,
-          webhook_secret: params.webhook_secret,
-        },
-        options,
-      );
-    },
-
-    connectSimulatedViber(params: ConnectSimulatedViberProviderParams, options?: RequestOptions): Promise<Provider> {
-      requireId(params.id, "space provider");
-      return apiConfig.httpClient.post<Provider>(
-        spacePath(params.space_id, `${collection}/simulated-viber`),
-        { id: params.id },
-        options,
-      );
-    },
-
     connectPush(params: ConnectPushProviderParams, options?: RequestOptions): Promise<Provider> {
       requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
@@ -580,14 +559,6 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
           access_token: params.access_token,
           webhook_secret: params.webhook_secret,
         },
-        options,
-      );
-    },
-
-    replaceViberKeys(params: ReplaceViberKeysParams, options?: RequestOptions): Promise<Provider> {
-      return apiConfig.httpClient.put<Provider>(
-        spacePath(params.space_id, `${collection}/${segment(requireId(params.id, "space provider"))}/viber-keys`),
-        { expected_updated_at: params.expected_updated_at, api_key: params.api_key, webhook_secret: params.webhook_secret },
         options,
       );
     },

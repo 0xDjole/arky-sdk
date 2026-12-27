@@ -1,3 +1,4 @@
+import { optionalEmail, optionalPhone, optionalText } from "arky-sdk";
 import type {
   createArky,
   CroatiaBuyer,
@@ -77,7 +78,7 @@ const finalBody: TaxCoreInvoiceBody = {
 };
 const seller: CroatiaSeller = {
   name: "Ordinacija Kovač d.o.o.",
-  address: { name: null, company: null, street1: "Ilica 1", street2: null, city: "Zagreb", state: null, postal_code: "10000", country: "HR", phone: null, email: null },
+  address: { name: optionalText(null), company: optionalText(null), street1: optionalText("Ilica 1"), street2: optionalText(null), city: optionalText("Zagreb"), state: optionalText(null), postal_code: optionalText("10000"), country: "HR", phone: optionalPhone(null), email: optionalEmail(null) },
   oib: "12345678903",
   vat: "in_vat_system",
 };

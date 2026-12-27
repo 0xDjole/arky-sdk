@@ -107,7 +107,6 @@ test("default access grants, a domain's subdomains, its Resend login's standard 
   await client.space.domains.setSubdomains({ space_id, domain: "clinics.example.test", expected_updated_at: 5, subdomains: { type: "off" } });
   await client.space.provider.setResendStandardAddresses({ space_id, id, expected_updated_at: 6, standard_addresses: { type: "domain", domain: "shops.clinics.example.test" } });
   await client.space.provider.replaceWhatsAppKeys({ space_id, id, expected_updated_at: 7, access_token: "wa-next", webhook_secret: "wa-secret-next" });
-  await client.space.provider.replaceViberKeys({ space_id, id, expected_updated_at: 8, api_key: "viber-next", webhook_secret: "viber-secret-next" });
   const path = `/v1/spaces/${space_id}`;
   const providers = `${path}/space-providers`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
@@ -117,12 +116,11 @@ test("default access grants, a domain's subdomains, its Resend login's standard 
     ["PUT", `${path}/domains/clinics.example.test/subdomains`, {}, { expected_updated_at: 5, subdomains: { type: "off" } }],
     ["PUT", `${providers}/resend/${id}/standard-addresses`, {}, { expected_updated_at: 6, standard_addresses: { type: "domain", domain: "shops.clinics.example.test" } }],
     ["PUT", `${providers}/${id}/whatsapp-keys`, {}, { expected_updated_at: 7, access_token: "wa-next", webhook_secret: "wa-secret-next" }],
-    ["PUT", `${providers}/${id}/viber-keys`, {}, { expected_updated_at: 8, api_key: "viber-next", webhook_secret: "viber-secret-next" }],
   ]);
   await assert.rejects(async () => client.space.provider.replaceWhatsAppKeys({ space_id, id: "login", expected_updated_at: 7, access_token: "wa", webhook_secret: "wa" }), TypeError);
   await assert.rejects(async () => client.defaultAccessGrant.create({ space_id: "network", id, parties: [{ type: "company" }], access_ids: [ids.plan] }), TypeError);
   await assert.rejects(async () => client.defaultAccessGrant.create({ space_id, id, parties: [{ type: "platform_self" }, { type: "identity_network" }], access_ids: [ids.plan] }), TypeError);
-  assert.equal(calls.length, 7);
+  assert.equal(calls.length, 6);
 });
 
 test("a Network space's Turnstile login that an access still asks for is refused as PROVIDER.IN_USE when disabled or deleted", async (context) => {

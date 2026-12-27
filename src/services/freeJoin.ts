@@ -116,7 +116,7 @@ function freeChoice(
   accessId: string,
   planId: string | undefined,
   marketId: string,
-  tier: string | undefined,
+  priceListId: string | undefined,
 ): Pick<FreeJoinRequest, "access_plan_id" | "price_id"> {
   const choices = group.plans
     .filter((candidate) => candidate.id === accessId && (planId === undefined || candidate.access_plan_id === planId))
@@ -126,12 +126,12 @@ function freeChoice(
         price.billing.type === "never" &&
         price.amount === 0 &&
         price.market_id === marketId &&
-        (tier === undefined || price.tier === tier),
+        (priceListId === undefined || price.price_list_id === priceListId),
       )
       .map((price) => ({ access_plan_id: candidate.access_plan_id, price_id: price.id })),
     );
   if (choices.length !== 1) {
-    throw new SubscriptionJoinError("not_free", "Choose one available free one-time plan and price tier");
+    throw new SubscriptionJoinError("not_free", "Choose one available free one-time plan and price list");
   }
   return {
     access_plan_id: requireId(choices[0].access_plan_id, "access plan"),
@@ -252,7 +252,7 @@ export async function joinFreeSubscription(
     if (group.id !== offeringId || group.status.type !== "active") {
       throw new SubscriptionJoinError("not_free", "This offering isn't a free sign-up in this shop");
     }
-    const choice = freeChoice(group, accessId, wanted, marketId, params.tier);
+    const choice = freeChoice(group, accessId, wanted, marketId, params.price_list_id);
     const range = group.plans
       .find((plan) => plan.access_plan_id === choice.access_plan_id)
       ?.rules.flatMap(({ type }) =>
@@ -267,7 +267,7 @@ export async function joinFreeSubscription(
     }
     return choice;
   }
-  const key = deps.pendingKey("free-subscription", JSON.stringify([offeringId, accessId, marketId, planId, params.tier, params.minimum_amount]));
+  const key = deps.pendingKey("free-subscription", JSON.stringify([offeringId, accessId, marketId, planId, params.price_list_id, params.minimum_amount]));
   return withDurableRequestLock(key, label, async () => {
     const saved = readDurableRequest(key, label);
     const savedRequest = saved ? savedJoin(saved) : null;

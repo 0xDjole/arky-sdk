@@ -16,8 +16,8 @@ const access = await arky.commerce.catalog.getAccess({
   sales_channel_id: salesChannelId,
   market_id: market.id,
 });
-const defaultTier = access.tiers.find((tier) => tier.tier === "default");
-if (!defaultTier) throw new Error("The catalog is not open to this buyer");
+const defaultPriceList = access.price_lists.find((priceList) => priceList.key === "default");
+if (!defaultPriceList) throw new Error("The catalog is not open to this buyer");
 
 const items = await readAllPages((cursor) =>
   arky.commerce.catalog.find({
@@ -41,7 +41,7 @@ const variant = await arky.commerce.catalog.getProductVariant({
   space_id: spaceId,
   sales_channel_id: salesChannelId,
   market_id: market.id,
-  tier: "default",
+  price_list_id: defaultPriceList.price_list_id,
   product_id: item.item.product_id,
   id: "0195f7c2-6a4b-7d8e-9f01-23456789abcd",
   include_price: true,

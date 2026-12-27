@@ -59,7 +59,7 @@ test("members who save inbox flows list the space's own logins and its parent's 
   const own = { id: loginId, type: "eleven_labs", status: "active" };
   const parent = [
     { id: ids.picked, type: "eleven_labs", status: "disabled" },
-    { id: "5d7f9b1d-3f5a-4c7e-9a1c-3e5a7c9e1b3d", type: "viber", status: "active" },
+    { id: "5d7f9b1d-3f5a-4c7e-9a1c-3e5a7c9e1b3d", type: "infobip", status: "active" },
     { id: "6e8a0c2e-4b6d-4f8a-a0c2-4e6a8c0e2b4d", type: "whats_app", status: "active" },
     { id: "7f9b1d3f-5c7e-4a9b-b1d3-5f7a9c1e3b5d", type: "turnstile", status: "active" },
   ];
@@ -140,7 +140,6 @@ test("a space connects its own Infobip login and a test space its simulated Info
       base_url: "https://example.api.infobip.com",
       calls_configuration_id: "calls-cfg-1",
       sip_trunk_id: "sip-trunk-1",
-      viber_sender: "Klinika",
     },
     status: "active",
     created_at: 1,
@@ -164,7 +163,7 @@ test("a space connects its own Infobip login and a test space its simulated Info
     space_id: spaceId,
     provider_id: loginId,
     number: "+38733000000",
-    setup: { type: "ready", provider: { type: "infobip", number_key: "KEY123", elevenlabs_phone_number_id: "el-pn-1" }, at: 5 },
+    setup: { type: "ready", provider: { type: "infobip", number_key: "KEY123", elevenlabs: { type: "imported", phone_number_id: "el-pn-1" } }, at: 5 },
     status: "active",
     created_at: 1,
     updated_at: 5,
@@ -184,7 +183,6 @@ test("a space connects its own Infobip login and a test space its simulated Info
       webhook_secret: "ib-secret",
       calls_configuration_id: "calls-cfg-1",
       sip_trunk_id: "sip-trunk-1",
-      viber_sender: "Klinika",
     }),
     own,
   );
@@ -213,10 +211,9 @@ test("a space connects its own Infobip login and a test space its simulated Info
         webhook_secret: "ib-secret",
         calls_configuration_id: "calls-cfg-1",
         sip_trunk_id: "sip-trunk-1",
-        viber_sender: "Klinika",
       },
     ],
-    ["POST", `${base}/simulated-infobip`, { id: loginId, viber_sender: null }],
+    ["POST", `${base}/simulated-infobip`, { id: loginId }],
     ["PUT", `${base}/${loginId}/infobip-keys`, { expected_updated_at: 2, api_key: "ib-next", webhook_secret: null }],
     [
       "PUT",
@@ -226,7 +223,6 @@ test("a space connects its own Infobip login and a test space its simulated Info
         base_url: null,
         calls_configuration_id: "calls-cfg-2",
         sip_trunk_id: null,
-        viber_sender: null,
       },
     ],
     ["POST", `${base}/sms-number`, { id: lineId, provider_id: loginId, number: "+38761000111" }],
@@ -268,36 +264,21 @@ test("a space connects its own DeepSeek key, and a test space the simulated Deep
   assert.equal(calls.length, 3);
 });
 
-test("a space connects its own Viber sender with its keys, and a test space the simulated Viber with no key", async (context) => {
-  const own = { id: loginId, space_id: spaceId, type: { type: "viber", sender: "Klinika" }, status: "active", created_at: 1, updated_at: 2 };
-  const simulated = { ...own, type: { type: "simulated_viber" } };
-  const calls = recordFetch(context, (call) => call.path.endsWith("/simulated-viber") ? simulated : own);
+test("a space connects its Viber sender on its Infobip login", async (context) => {
+  const own = { id: loginId, space_id: spaceId, type: { type: "viber_sender", provider_id: ids.picked, sender: "Klinika" }, status: "active", created_at: 1, updated_at: 2 };
+  const calls = recordFetch(context, () => own);
   const api = admin().space.provider;
-  assert.deepEqual(await api.connectViber({ space_id: spaceId, id: loginId, sender: "Klinika", api_key: "viber-key", webhook_secret: "viber-secret" }), own);
-  assert.deepEqual(await api.connectSimulatedViber({ space_id: spaceId, id: loginId }), simulated);
+  assert.deepEqual(await api.connectViberSender({ space_id: spaceId, id: loginId, provider_id: ids.picked, sender: "Klinika" }), own);
   const base = `/v1/spaces/${spaceId}/space-providers`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `${base}/viber`, { id: loginId, sender: "Klinika", api_key: "viber-key", webhook_secret: "viber-secret" }],
-    ["POST", `${base}/simulated-viber`, { id: loginId }],
+    ["POST", `${base}/viber-sender`, { id: loginId, provider_id: ids.picked, sender: "Klinika" }],
   ]);
-  await assert.rejects(async () => api.connectViber({ space_id: spaceId, id: "own", sender: "Klinika", api_key: "k", webhook_secret: "s" }), TypeError);
-  await assert.rejects(async () => api.connectSimulatedViber({ space_id: spaceId, id: "simulated" }), TypeError);
-  assert.equal(calls.length, 2);
-});
-
-test("a test space's own Viber, a second active Viber login and a live space's simulated Viber are refused with the Server's codes", async (context) => {
-  const refusals = [
-    errorResponse(409, "SPACE_PROVIDER.TEST_SPACE_NEEDS_SIMULATED_VIBER", "A test space's Viber messages go only through SimulatedViber"),
-    errorResponse(409, "SPACE_PROVIDER.PHONE_CHANNEL_TAKEN", "The space already holds an active login for this phone channel; disable it first"),
-    errorResponse(409, "SPACE_PROVIDER.SIMULATED_PROVIDER_NEEDS_TEST_SPACE", "Only a test space connects SimulatedViber"),
-  ];
-  const calls = recordFetch(context, () => refusals.shift());
-  const api = admin().space.provider;
-  const own = { space_id: spaceId, id: loginId, sender: "Klinika", api_key: "viber-key", webhook_secret: "viber-secret" };
-  await assert.rejects(api.connectViber(own), (error) => error.statusCode === 409 && error.code === "SPACE_PROVIDER.TEST_SPACE_NEEDS_SIMULATED_VIBER");
-  await assert.rejects(api.connectViber(own), (error) => error.statusCode === 409 && error.code === "SPACE_PROVIDER.PHONE_CHANNEL_TAKEN");
-  await assert.rejects(api.connectSimulatedViber({ space_id: spaceId, id: loginId }), (error) => error.statusCode === 409 && error.code === "SPACE_PROVIDER.SIMULATED_PROVIDER_NEEDS_TEST_SPACE");
-  assert.equal(calls.length, 3);
+  await assert.rejects(async () => api.connectViberSender({ space_id: spaceId, id: "own", provider_id: ids.picked, sender: "Klinika" }), TypeError);
+  await assert.rejects(async () => api.connectViberSender({ space_id: spaceId, id: loginId, provider_id: "infobip", sender: "Klinika" }), TypeError);
+  assert.equal("connectViber" in api, false);
+  assert.equal("connectSimulatedViber" in api, false);
+  assert.equal("replaceViberKeys" in api, false);
+  assert.equal(calls.length, 1);
 });
 
 test("replacing the Anthropic key on a login of another type is refused with the Server's code", async (context) => {

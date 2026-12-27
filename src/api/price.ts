@@ -10,15 +10,22 @@ import type {
   CatalogItem,
   CatalogReadOptions,
   CopyPricesParams,
+  CreatePriceListParams,
   CreatePriceParams,
+  DeletePriceListParams,
   DeletePriceParams,
   FindPricesParams,
   GetCatalogAccessParams,
   GetPriceByTargetParams,
+  GetPriceListByKeyParams,
+  GetPriceListParams,
   GetPriceParams,
   Price,
   PriceBatchItemResult,
   PriceCopyResult,
+  PriceList,
+  PriceListFindParams,
+  UpdatePriceListParams,
   UpdatePriceParams,
 } from "../types/price";
 import type {
@@ -50,12 +57,56 @@ import { checkFlatQuery } from "../utils/indexQuery";
 import { segment, spacePath, spaceRecordPath } from "./paths";
 
 const collection = "prices";
+const priceListCollection = "price-lists";
+
+export const createPriceListApi = (apiConfig: ApiConfig) => ({
+  find(params: PriceListFindParams, options?: RequestOptions): Promise<PaginatedResponse<PriceList>> {
+    checkFlatQuery(params);
+    const { space_id, ...body } = params;
+    return apiConfig.httpClient.post<PaginatedResponse<PriceList>>(
+      spacePath(space_id, `${priceListCollection}/query`),
+      body,
+      options,
+    );
+  },
+
+  get(params: GetPriceListParams, options?: RequestOptions): Promise<PriceList> {
+    return apiConfig.httpClient.get<PriceList>(spaceRecordPath(params.space_id, priceListCollection, params.id), options);
+  },
+
+  getByKey(params: GetPriceListByKeyParams, options?: RequestOptions): Promise<PriceList> {
+    return apiConfig.httpClient.get<PriceList>(
+      spacePath(params.space_id, `${priceListCollection}/by-key/${segment(params.key)}`),
+      options,
+    );
+  },
+
+  create(params: CreatePriceListParams, options?: RequestOptions): Promise<PriceList> {
+    requireId(params.id, "price list");
+    const { space_id, ...body } = params;
+    return apiConfig.httpClient.post<PriceList>(spacePath(space_id, priceListCollection), body, options);
+  },
+
+  update(params: UpdatePriceListParams, options?: RequestOptions): Promise<PriceList> {
+    const { space_id, id, ...body } = params;
+    return apiConfig.httpClient.put<PriceList>(spaceRecordPath(space_id, priceListCollection, id), body, options);
+  },
+
+  delete(params: DeletePriceListParams, options?: RequestOptions): Promise<DeletedResponse> {
+    return apiConfig.httpClient.delete<DeletedResponse>(spaceRecordPath(params.space_id, priceListCollection, params.id), {
+      ...options,
+      params: { expected_updated_at: params.expected_updated_at },
+    });
+  },
+});
 
 export function catalogContextQuery(params: CatalogContext) {
   return {
     sales_channel_id: requireId(params.sales_channel_id, "sales channel"),
     ...(params.market_id !== undefined ? { market_id: requireId(params.market_id, "market") } : {}),
-    ...(params.tier !== undefined ? { tier: params.tier } : {}),
+    ...(params.price_list_id !== undefined
+      ? { price_list_id: requireId(params.price_list_id, "price list") }
+      : {}),
     ...(params.company_id !== undefined ? { company_id: params.company_id } : {}),
     ...(params.company_location_id !== undefined ? { company_location_id: params.company_location_id } : {}),
   };
@@ -70,11 +121,11 @@ export function catalogQuery(params: CatalogReadOptions) {
 
 export const createPriceApi = (apiConfig: ApiConfig) => ({
   find(params: FindPricesParams, options?: RequestOptions): Promise<PaginatedResponse<Price>> {
-    const { space_id, tier, market_id, parent, limit, cursor } = params;
+    const { space_id, price_list_id, market_id, parent, limit, cursor } = params;
     return apiConfig.httpClient.get<PaginatedResponse<Price>>(spacePath(space_id, collection), {
       ...options,
       params: {
-        ...(tier !== undefined ? { tier } : {}),
+        ...(price_list_id !== undefined ? { price_list_id } : {}),
         ...(market_id !== undefined ? { market_id } : {}),
         ...(parent !== undefined ? { parent } : {}),
         ...(limit !== undefined ? { limit } : {}),
@@ -88,10 +139,14 @@ export const createPriceApi = (apiConfig: ApiConfig) => ({
   },
 
   getByTarget(params: GetPriceByTargetParams, options?: RequestOptions): Promise<Price> {
-    const { space_id, market_id, tier, target } = params;
+    const { space_id, market_id, price_list_id, target } = params;
     return apiConfig.httpClient.get<Price>(spacePath(space_id, `${collection}/by-target`), {
       ...options,
-      params: { market_id: requireId(market_id, "market"), tier, target },
+      params: {
+        market_id: requireId(market_id, "market"),
+        price_list_id: requireId(price_list_id, "price list"),
+        target,
+      },
     });
   },
 

@@ -19,7 +19,7 @@ import type {
 } from "./common";
 import type { PrivateFileLink, QueryMode } from "./content";
 import type { FieldQueryOperation } from "./field";
-import type { CatalogItemRecordType, CatalogPriceBasis, CatalogPriceFilter } from "./price";
+import type { CatalogItemRecordType } from "./price";
 import type { WeeklyHours, BookingPick } from "./product";
 
 export type InboxRefusalCode =
@@ -31,7 +31,6 @@ export type InboxRefusalCode =
   | "INBOX.EMAIL_ADDRESS_TAKEN"
   | "INBOX.SMS_PROVIDER_TAKEN"
   | "INBOX.WHATSAPP_PROVIDER_TAKEN"
-  | "INBOX.VIBER_PROVIDER_TAKEN"
   | "INBOX.INSTAGRAM_PROVIDER_TAKEN"
   | "INBOX.VOICE_PROVIDER_TAKEN"
   | "INBOX.FLOW_CYCLE"
@@ -96,7 +95,6 @@ export type InboxChannelType =
     }
   | { type: "sms"; provider_id: string }
   | { type: "whats_app"; provider_id: string }
-  | { type: "viber"; provider_id: string }
   | { type: "instagram"; provider_id: string }
   | { type: "phone"; provider_id: string }
   | { type: "web_voice" };
@@ -151,28 +149,58 @@ export type AgentFieldFilter =
   | { type: "select_one"; key: string; values: string[] }
   | { type: "select_many"; key: string; values: string[] };
 
-export interface RecordPreload {
-  query?: string | null;
-  filters: AgentFieldFilter[];
-  limit: number;
-}
+export type CountPreload =
+  | { type: "none" }
+  | { type: "count"; limit: number };
+
+export type RecordPreload =
+  | { type: "none" }
+  | { type: "preload"; query: OptionalText; filters: AgentFieldFilter[]; limit: number };
 
 export interface AgentRecordSearch {
   collection_id: string;
   index_id: string;
   mode: QueryMode;
   limit: number;
-  preload?: RecordPreload | null;
+  preload: RecordPreload;
 }
 
-export interface CatalogPreload {
-  query?: string | null;
-  mode?: QueryMode | null;
-  types: CatalogItemRecordType[];
-  price?: CatalogPriceFilter | null;
-  price_basis?: CatalogPriceBasis | null;
-  limit: number;
-}
+export type CatalogIndex =
+  | { type: "none" }
+  | { type: "index"; index_id: string };
+
+export type CatalogPreloadQuery =
+  | { type: "none" }
+  | { type: "text"; query: string }
+  | { type: "mode"; mode: QueryMode }
+  | { type: "text_and_mode"; query: string; mode: QueryMode };
+
+export type CatalogItemTypes =
+  | { type: "all" }
+  | { type: "types"; types: CatalogItemRecordType[] };
+
+export type CatalogPreloadPrice =
+  | { type: "none" }
+  | { type: "min"; min_amount: number }
+  | { type: "max"; max_amount: number }
+  | { type: "between"; min_amount: number; max_amount: number };
+
+export type AgentCatalogPriceBasis = "product_unit" | "booking_per_guest" | "booking_per_visit";
+
+export type CatalogPriceBasisFilter =
+  | { type: "any" }
+  | { type: "basis"; basis: AgentCatalogPriceBasis };
+
+export type CatalogPreload =
+  | { type: "none" }
+  | {
+      type: "preload";
+      query: CatalogPreloadQuery;
+      types: CatalogItemTypes;
+      price: CatalogPreloadPrice;
+      price_basis: CatalogPriceBasisFilter;
+      limit: number;
+    };
 
 export interface AgentLink {
   url: string;
@@ -207,20 +235,21 @@ export type AgentToolType =
       type: "find_items";
       sales_channel_id: string;
       market_id: string;
-      index_id?: string | null;
+      price_list_id: string;
+      index_id: CatalogIndex;
       limit: number;
-      preload?: CatalogPreload | null;
+      preload: CatalogPreload;
     }
   | { type: "check_stock"; sales_channel_id: string; locations: LocationScope }
-  | { type: "find_locations"; preload?: number | null }
-  | { type: "find_subscriptions"; preload?: number | null }
+  | { type: "find_locations"; preload: CountPreload }
+  | { type: "find_subscriptions"; preload: CountPreload }
   | { type: "cancel_subscription" }
   | { type: "find_slots"; sales_channel_id: string; market_id: string; max_range_days: number; max_slots: number }
   | { type: "book"; sales_channel_id: string; market_id: string }
   | { type: "move_booking" }
   | { type: "cancel_booking" }
   | { type: "confirm_attendance" }
-  | { type: "find_orders"; preload?: number | null }
+  | { type: "find_orders"; preload: CountPreload }
   | {
       type: "order";
       sales_channel_id: string;
@@ -290,8 +319,8 @@ export type InboxStepType =
       greeting: LocalizedText;
       verification: CallerVerification;
       recording: CallRecordingSetting;
-      max_duration?: Duration | null;
-      silence_timeout?: Duration | null;
+      max_duration: Duration;
+      silence_timeout: Duration;
       hand_over_step_key: string;
     }
   | {
@@ -299,8 +328,8 @@ export type InboxStepType =
       config: AgentStepConfig;
       voice: CallVoice;
       greeting: LocalizedText;
-      max_duration?: Duration | null;
-      silence_timeout?: Duration | null;
+      max_duration: Duration;
+      silence_timeout: Duration;
       hand_over_step_key: string;
     };
 
@@ -375,7 +404,7 @@ export type InboxConversationState =
 
 export type InboxConversationStateName = InboxConversationState["type"];
 
-export type InboxConversationContactName = "chat" | "email" | "collection" | "sms" | "whats_app" | "viber" | "instagram" | "voice";
+export type InboxConversationContactName = "chat" | "email" | "collection" | "sms" | "whats_app" | "instagram" | "voice";
 
 export type InboxConversationType =
   | { type: "chat"; language: string }
@@ -384,7 +413,6 @@ export type InboxConversationType =
   | { type: "collection"; language: string }
   | { type: "sms"; provider_id: string; number: string }
   | { type: "whats_app"; provider_id: string; number: string; last_inbound_at: When }
-  | { type: "viber"; provider_id: string; number: string }
   | { type: "instagram"; provider_id: string; igsid: string; last_inbound_at: When }
   | { type: "phone"; provider_id: string }
   | { type: "web_voice" };
@@ -577,8 +605,7 @@ export type AgentConfirmation =
   | { type: "auto"; proof: CallerProof }
   | { type: "tapped"; proof: CallerProof }
   | { type: "replied"; message_id: string; proof: CallerProof }
-  | { type: "spoken"; caller_text: string; proof: CallerProof }
-  | { type: "link"; credential_id: string };
+  | { type: "spoken"; caller_text: string; proof: CallerProof };
 
 export type AgentRefusal =
   | "slot_taken"
@@ -586,7 +613,6 @@ export type AgentRefusal =
   | "too_late"
   | "changes_disabled"
   | "payment_required"
-  | "no_caller_reply"
   | "not_sold"
   | "login_required"
   | "booking_overlap"
@@ -602,7 +628,6 @@ export type AgentProposalClosure =
   | "replaced"
   | "space_took_over"
   | "call_ended"
-  | "delivery_failed"
   | "conversation_resolved"
   | "party_joined";
 
@@ -798,16 +823,6 @@ export type InboxConversationMessageType =
       received_at: EpochMilliseconds;
     }
   | {
-      type: "received_viber";
-      provider_id: string;
-      provider_message_id: string;
-      from: string;
-      text: string;
-      media_ids: string[];
-      reply_link: OutgoingReplyLink;
-      received_at: EpochMilliseconds;
-    }
-  | {
       type: "received_instagram";
       provider_id: string;
       provider_message_id: string;
@@ -861,7 +876,6 @@ export type ClientInboxConversationType =
   | { type: "collection"; language: string }
   | { type: "sms" }
   | { type: "whats_app" }
-  | { type: "viber" }
   | { type: "instagram" }
   | { type: "voice" };
 
@@ -907,7 +921,6 @@ export type ClientInboxConversationMessageType =
     }
   | { type: "received_sms"; text: string; media_ids: string[] }
   | { type: "received_whats_app"; text: string; media_ids: string[] }
-  | { type: "received_viber"; text: string; media_ids: string[] }
   | { type: "received_instagram"; text: string; media_ids: string[] }
   | { type: "call"; outcome: ClientCallOutcome };
 
@@ -1171,7 +1184,6 @@ export type ReplyDeliveryName =
   | "note"
   | "sms"
   | "whats_app"
-  | "viber"
   | "instagram";
 
 export interface ReplyInboxConversationParams {
@@ -1277,8 +1289,8 @@ export type InboxConversationInviteRole = "identity" | "space";
 
 export type InboxConversationInviteTarget =
   | { type: "identity"; identity_id: string }
-  | { type: "email"; email: string; language: string }
-  | { type: "phone"; number: string; language: string };
+  | { type: "email"; email: string }
+  | { type: "phone"; number: string };
 
 export type InboxConversationInviteStatus =
   | { type: "pending" }

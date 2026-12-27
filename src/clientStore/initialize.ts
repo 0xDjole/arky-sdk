@@ -590,7 +590,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
         appOrderToken,
         ...marketContext(marketKey),
       },
-      { buyer: scope.buyer, ...(scope.tier !== undefined ? { tier: scope.tier } : {}) },
+      { buyer: scope.buyer, ...(scope.price_list_id !== undefined ? { price_list_id: scope.price_list_id } : {}) },
     );
     return storeCachedScope(cartStores, key, { value: store, invalidate });
   }

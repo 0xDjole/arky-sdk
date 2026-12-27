@@ -100,7 +100,7 @@ export type StaffLookups = [
     type: "catalog_item_search";
     sales_channel_id: string;
     market_id: string;
-    tier: string;
+    price_list_id: string;
     language: IndexLanguage;
     fields: string[];
     links: IndexLink[];

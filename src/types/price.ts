@@ -6,6 +6,62 @@ import type { CheckoutMode } from "./permission";
 
 export type { BillingInterval, RecurringCadence, SubscriptionStay, StayEnd } from "./accessOffering";
 
+export type PriceListStatus = { type: "active" } | { type: "archived" };
+
+export type PriceListStatusName = PriceListStatus["type"];
+
+export interface PriceList {
+  id: string;
+  space_id: string;
+  key: string;
+  status: PriceListStatus;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
+}
+
+export interface FindPriceListsParams {
+  space_id: string;
+  query?: string;
+  status?: PriceListStatusName;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface PriceListFindParams extends FindPriceListsParams {
+  index: string;
+}
+
+export interface GetPriceListParams {
+  space_id: string;
+  id: string;
+}
+
+export interface GetPriceListByKeyParams {
+  space_id: string;
+  key: string;
+}
+
+export interface CreatePriceListParams {
+  space_id: string;
+  id: string;
+  key: string;
+  status?: PriceListStatus;
+}
+
+export interface UpdatePriceListParams {
+  space_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  key: string;
+  status: PriceListStatus;
+}
+
+export interface DeletePriceListParams {
+  space_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+}
+
 export type PriceStatus = { type: "active" } | { type: "archived" };
 
 export type PriceStatusName = PriceStatus["type"];
@@ -16,16 +72,6 @@ export type PriceTarget =
   | { type: "product_variant"; product_id: string; variant_id: string }
   | { type: "booking_offering_per_guest"; booking_offering_id: string }
   | { type: "booking_offering_per_visit"; booking_offering_id: string }
-  | {
-      type: "booking_supplement_per_guest";
-      booking_offering_id: string;
-      additional_booking_offering_id: string;
-    }
-  | {
-      type: "booking_supplement_per_visit";
-      booking_offering_id: string;
-      additional_booking_offering_id: string;
-    }
   | { type: "access_plan"; access_offering_id: string; access_plan_id: string };
 
 export type PriceTargetType = PriceTarget["type"];
@@ -43,7 +89,7 @@ export interface PriceChange {
 export interface Price {
   id: string;
   space_id: string;
-  tier: string;
+  price_list_id: string;
   market_id: string;
   target: PriceTarget;
   amount: number;
@@ -67,7 +113,7 @@ export type CatalogAccessLevel =
 
 export interface ClientPrice {
   level: CatalogAccessLevel;
-  tier: string;
+  price_list_id: string;
   price_id: string;
   tax_mode: TaxMode;
   unit_price: Money;
@@ -82,7 +128,7 @@ export type PriceParentFilter =
 
 export interface FindPricesParams {
   space_id: string;
-  tier?: string;
+  price_list_id?: string;
   market_id?: string;
   parent?: PriceParentFilter;
   limit?: number;
@@ -97,14 +143,14 @@ export interface GetPriceParams {
 export interface GetPriceByTargetParams {
   space_id: string;
   market_id: string;
-  tier: string;
+  price_list_id: string;
   target: PriceTarget;
 }
 
 export interface CreatePriceParams {
   space_id: string;
   id: string;
-  tier: string;
+  price_list_id: string;
   market_id: string;
   target: PriceTarget;
   amount: number;
@@ -150,9 +196,9 @@ export type PriceBatchItemResult =
 export interface CopyPricesParams {
   space_id: string;
   source_market_id: string;
-  source_tier: string;
+  source_price_list_id: string;
   target_market_id: string;
-  target_tier: string;
+  target_price_list_id: string;
   cursor?: string | null;
 }
 
@@ -195,7 +241,7 @@ export interface CatalogItem {
   id: string;
   space_id: string;
   market_id: string;
-  tier: string;
+  price_list_id: string;
   type: CatalogItemRecordType;
   item: CatalogItemRef;
   currency: Currency;
@@ -203,12 +249,13 @@ export interface CatalogItem {
   price_summaries: CatalogPriceSummary[];
 }
 
-export type CatalogTierLevel = Exclude<CatalogAccessLevel, { type: "browse" }>;
+export type CatalogPriceListLevel = Exclude<CatalogAccessLevel, { type: "browse" }>;
 
-export interface CatalogAccessTier {
-  tier: string;
+export interface CatalogAccessPriceList {
+  price_list_id: string;
+  key: string;
   item_type: CatalogItemType;
-  level: CatalogTierLevel;
+  level: CatalogPriceListLevel;
 }
 
 export interface CatalogAccess {
@@ -216,14 +263,14 @@ export interface CatalogAccess {
   market_id: string;
   sales_channel_id: string;
   browse: CatalogItemType[];
-  tiers: CatalogAccessTier[];
+  price_lists: CatalogAccessPriceList[];
 }
 
 export interface CatalogContext {
   space_id: string;
   sales_channel_id: string;
   market_id?: string;
-  tier?: string;
+  price_list_id?: string;
   company_id?: string;
   company_location_id?: string;
 }

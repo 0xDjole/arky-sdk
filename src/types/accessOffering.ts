@@ -105,8 +105,8 @@ export interface MeasuredVariant {
 
 export type CatalogLevel =
   | { type: "browse" }
-  | { type: "see_prices"; price_tiers: string[] }
-  | { type: "buy"; price_tiers: string[]; mode: CheckoutMode; forms: AccessForm[] };
+  | { type: "see_prices"; price_list_ids: string[] }
+  | { type: "buy"; price_list_ids: string[]; mode: CheckoutMode; forms: AccessForm[] };
 
 export type CatalogTargetFilter =
   | { type: "products"; product_ids: string[] }
@@ -283,7 +283,7 @@ export type MigrationChange =
 export interface MigrationSegment {
   change: MigrationChange;
   market_id: string;
-  tier: string;
+  price_list_id: string;
   source_price_id: string;
   accepted_unit_price: number;
 }
@@ -391,7 +391,7 @@ export type UpdateAccessPlanParams = Pick<
 export interface ClientAccessOfferingPrice {
   level: CatalogAccessLevel;
   id: string;
-  tier: string;
+  price_list_id: string;
   market_id: string;
   currency: Currency;
   amount: number;

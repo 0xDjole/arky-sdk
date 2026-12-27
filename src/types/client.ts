@@ -1,7 +1,7 @@
 import type { Currency, PostalAddress, TaxMode } from "./common";
 import type { ClientPaymentOption } from "./payment";
 import type { Pin, Signup } from "./permission";
-import type { BookingServiceStatus, BookingWindow } from "./product";
+import type { BookingServiceStatus } from "./product";
 import type { DocumentItem } from "./invoice";
 import type { Duration, EpochMilliseconds } from "./time";
 
@@ -79,15 +79,16 @@ export interface NetworkBookingService {
   key: string;
   status: BookingServiceStatus;
   length: Duration;
-  slot_interval: Duration;
-  booking_window: BookingWindow;
   tax_category_id: string;
   document_item: DocumentItem;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export type SetupSeller = { type: "none" } | { type: "seller"; name: string; address: PostalAddress };
+export interface SetupSeller {
+  name: string;
+  address: PostalAddress;
+}
 
 export type SetupSignIn =
   | { type: "phone"; signup: Signup; pin: Pin }

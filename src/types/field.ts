@@ -1,5 +1,17 @@
 import type { CalendarDate, EpochMilliseconds } from "./time";
-import type { Coordinates, LocalizedMarkdown, LocalizedText, SelectOption } from "./common";
+import type { Coordinates, LocalizedMarkdown, LocalizedText, OptionalText, SelectOption } from "./common";
+
+export type CountBounds =
+  | { type: "none" }
+  | { type: "min"; min: number }
+  | { type: "max"; max: number }
+  | { type: "between"; min: number; max: number };
+
+export type NumberBounds =
+  | { type: "none" }
+  | { type: "min"; min: number }
+  | { type: "max"; max: number }
+  | { type: "between"; min: number; max: number };
 
 export type CollectionRecordLink =
   | { type: "access_offering"; access_offering_id: string }
@@ -10,6 +22,7 @@ export type CollectionRecordLink =
   | { type: "booking_offering"; booking_offering_id: string }
   | { type: "booking_resource"; booking_resource_id: string }
   | { type: "shipping_method"; shipping_method_id: string }
+  | { type: "price_list"; price_list_id: string }
   | { type: "market"; market_id: string }
   | { type: "sales_channel"; sales_channel_id: string }
   | { type: "location"; location_id: string }
@@ -101,6 +114,25 @@ export interface RecordReferenceRules {
   collections: CollectionFilter;
 }
 
+export interface ReferenceRulesInput {
+  required: boolean;
+  unique?: boolean;
+  on_delete?: FieldDelete;
+}
+
+export interface IdentityReferenceRulesInput {
+  required: boolean;
+  unique?: boolean;
+  on_delete?: IdentityFieldDelete;
+}
+
+export interface RecordReferenceRulesInput {
+  required: boolean;
+  unique?: boolean;
+  on_delete?: FieldDelete;
+  collections: CollectionFilter;
+}
+
 export type CollectionFieldType =
   | ({ type: "access_offering" } & ReferenceRules)
   | ({ type: "access_plan" } & ReferenceRules)
@@ -110,6 +142,7 @@ export type CollectionFieldType =
   | ({ type: "booking_offering" } & ReferenceRules)
   | ({ type: "booking_resource" } & ReferenceRules)
   | ({ type: "shipping_method" } & ReferenceRules)
+  | ({ type: "price_list" } & ReferenceRules)
   | ({ type: "market" } & ReferenceRules)
   | ({ type: "sales_channel" } & ReferenceRules)
   | ({ type: "location" } & ReferenceRules)
@@ -131,22 +164,20 @@ export type CollectionFieldType =
   | {
       type: "text";
       required: boolean;
-      min_length: number | null;
-      max_length: number | null;
-      pattern: string | null;
+      length: CountBounds;
+      pattern: OptionalText;
     }
   | { type: "localized_text"; required: boolean; languages: string[] }
   | {
       type: "markdown";
       required: boolean;
-      min_length: number | null;
-      max_length: number | null;
-      pattern: string | null;
+      length: CountBounds;
+      pattern: OptionalText;
     }
   | { type: "localized_markdown"; required: boolean; languages: string[] }
   | { type: "email"; required: boolean }
   | { type: "phone"; required: boolean }
-  | { type: "number"; required: boolean; min: number | null; max: number | null }
+  | { type: "number"; required: boolean; bounds: NumberBounds }
   | { type: "boolean"; required: boolean }
   | { type: "date"; required: boolean }
   | { type: "date_time"; required: boolean }
@@ -156,13 +187,74 @@ export type CollectionFieldType =
       type: "select_many";
       required: boolean;
       options: SelectOption[];
-      min_selected: number | null;
-      max_selected: number | null;
+      selected: CountBounds;
     }
-  | { type: "array"; required: boolean; min_items: number | null; max_items: number | null }
-  | { type: "object"; required: boolean; min_fields: number | null; max_fields: number | null };
+  | { type: "array"; required: boolean; items: CountBounds }
+  | { type: "object"; required: boolean; fields: CountBounds };
 
 export type CollectionFieldTypeName = CollectionFieldType["type"];
+
+export type CollectionFieldTypeInput =
+  | ({ type: "access_offering" } & ReferenceRulesInput)
+  | ({ type: "access_plan" } & ReferenceRulesInput)
+  | ({ type: "product" } & ReferenceRulesInput)
+  | ({ type: "product_variant" } & ReferenceRulesInput)
+  | ({ type: "booking_service" } & ReferenceRulesInput)
+  | ({ type: "booking_offering" } & ReferenceRulesInput)
+  | ({ type: "booking_resource" } & ReferenceRulesInput)
+  | ({ type: "shipping_method" } & ReferenceRulesInput)
+  | ({ type: "price_list" } & ReferenceRulesInput)
+  | ({ type: "market" } & ReferenceRulesInput)
+  | ({ type: "sales_channel" } & ReferenceRulesInput)
+  | ({ type: "location" } & ReferenceRulesInput)
+  | ({ type: "company" } & ReferenceRulesInput)
+  | ({ type: "company_location" } & ReferenceRulesInput)
+  | ({ type: "identity" } & IdentityReferenceRulesInput)
+  | ({ type: "inbox_conversation" } & ReferenceRulesInput)
+  | ({ type: "promotion" } & ReferenceRulesInput)
+  | ({ type: "payment_option" } & ReferenceRulesInput)
+  | ({ type: "layout" } & ReferenceRulesInput)
+  | ({ type: "layout_element" } & ReferenceRulesInput)
+  | ({ type: "inventory_item" } & ReferenceRulesInput)
+  | ({ type: "cart" } & ReferenceRulesInput)
+  | ({ type: "order" } & ReferenceRulesInput)
+  | ({ type: "order_line" } & ReferenceRulesInput)
+  | ({ type: "space" } & ReferenceRulesInput)
+  | ({ type: "record" } & RecordReferenceRulesInput)
+  | ({ type: "media" } & ReferenceRulesInput)
+  | {
+      type: "text";
+      required: boolean;
+      min_length?: number | null;
+      max_length?: number | null;
+      pattern?: string | null;
+    }
+  | { type: "localized_text"; required: boolean; languages: string[] }
+  | {
+      type: "markdown";
+      required: boolean;
+      min_length?: number | null;
+      max_length?: number | null;
+      pattern?: string | null;
+    }
+  | { type: "localized_markdown"; required: boolean; languages: string[] }
+  | { type: "email"; required: boolean }
+  | { type: "phone"; required: boolean }
+  | { type: "number"; required: boolean; min?: number | null; max?: number | null }
+  | { type: "boolean"; required: boolean }
+  | { type: "date"; required: boolean }
+  | { type: "date_time"; required: boolean }
+  | { type: "geo_location"; required: boolean }
+  | { type: "select_one"; required: boolean; options: SelectOption[] }
+  | {
+      type: "select_many";
+      required: boolean;
+      options: SelectOption[];
+      min_selected?: number | null;
+      max_selected?: number | null;
+    }
+  | { type: "array"; required: boolean; min_items?: number | null; max_items?: number | null }
+  | { type: "object"; required: boolean; min_fields?: number | null; max_fields?: number | null };
 
 export type CollectionFieldParent = { type: "top_level" } | { type: "field"; parent_field_id: string };
 
@@ -184,7 +276,7 @@ export interface CollectionFieldInput {
   parent: CollectionFieldParent;
   key: string;
   label: LocalizedText;
-  type: CollectionFieldType;
+  type: CollectionFieldTypeInput;
 }
 
 export type FieldQueryOperation =
@@ -203,6 +295,7 @@ export type FieldQuery =
   | { type: "booking_offering"; key: string; booking_offering_ids: string[] }
   | { type: "booking_resource"; key: string; booking_resource_ids: string[] }
   | { type: "shipping_method"; key: string; shipping_method_ids: string[] }
+  | { type: "price_list"; key: string; price_list_ids: string[] }
   | { type: "market"; key: string; market_ids: string[] }
   | { type: "sales_channel"; key: string; sales_channel_ids: string[] }
   | { type: "location"; key: string; location_ids: string[] }

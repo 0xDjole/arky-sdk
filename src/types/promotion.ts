@@ -8,7 +8,7 @@ export type PromotionTarget =
   | { type: "booking_services"; booking_service_ids: string[] }
   | { type: "access_offerings"; access_offering_ids: string[] }
   | { type: "accesses"; access_ids: string[] }
-  | { type: "price_tiers"; price_tiers: string[] }
+  | { type: "price_lists"; price_list_ids: string[] }
   | {
       type: "records";
       collection_id: string;

@@ -159,7 +159,7 @@ export type OrderContracts = [
   Assert<RequiredField<OrderPromotion, "activation">>,
   Assert<Equal<OrderPromotion["activation"], OrderPromotionActivation>>,
   Assert<Equal<OrderPromotionActivation, { type: "code"; promotion_code_id: string; code: string } | { type: "automatic" }>>,
-  Assert<Equal<keyof OrderPromotion, "promotion_id" | "promotion_key" | "activation">>,
+  Assert<Equal<keyof OrderPromotion, "promotion_id" | "promotion_key" | "activation" | "usage">>,
   Assert<Missing<OrderPromotion, "promotion_usage_id" | "code">>,
   Assert<Equal<Public.CartQuote["promotions"], OrderPromotion[]>>,
   Assert<Equal<OrderCreditSource["type"], "cancellation" | "return" | "space" | "booking_supplement_removed" | "platform">>,

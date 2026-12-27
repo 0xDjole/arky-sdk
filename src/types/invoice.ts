@@ -2,6 +2,7 @@ import type { CalendarDate, EpochMilliseconds } from "./time";
 import type {
   Currency,
   OptionalAddress,
+  OptionalAddressInput,
   OptionalText,
   PostalAddress,
   PostalAddressInput,
@@ -222,7 +223,7 @@ export interface OrderInvoice {
 
 export type InvoiceBuyerInput =
   | { type: "order" }
-  | { type: "identity"; name: string; address: OptionalAddress }
+  | { type: "identity"; name: string; address: OptionalAddressInput }
   | { type: "company"; name: string; address: PostalAddressInput; tax: InvoiceBuyerTax; purchase_order: InvoicePurchaseOrder }
   | {
       type: "company_location";

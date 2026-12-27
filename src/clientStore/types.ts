@@ -1,4 +1,4 @@
-import type { ContactName, EmailContact, PlaceOfSale, PostalAddress, TimeRange } from "../types/common";
+import type { ContactName, EmailContact, PlaceOfSale, PostalAddress, PostalAddressInput, TimeRange } from "../types/common";
 import type { IdentityScope } from "../types/session";
 import type { EpochMilliseconds } from "../types/time";
 import type { ClientContext, CreateArkyConfig } from "../index";
@@ -8,7 +8,8 @@ import type {
   CartBookingSession,
   CartBuyer,
   CartDeliveryDestination,
-  CartDelivery,
+  CartDeliveryDestinationInput,
+  CartDeliveryInput,
   CartLineInput,
   CartSubscriptionDeliveries,
   ClientCartQuote,
@@ -37,7 +38,7 @@ import type {
 
 export type ArkyStoreConfig = Omit<CreateArkyConfig, "sessionContext"> & ClientContext & { identity_scope?: IdentityScope };
 
-export type ArkyCartScope = ClientCurrentCartParams & { tier?: string };
+export type ArkyCartScope = ClientCurrentCartParams & { price_list_id?: string };
 
 export interface ArkyCartStatus {
   loading: boolean;
@@ -74,17 +75,17 @@ export interface ArkyLineForm extends QuoteForm {
 }
 
 export interface ArkySetDeliveriesParams {
-  deliveries: CartDelivery[];
+  deliveries: CartDeliveryInput[];
 }
 
 export interface ArkyShipToParams {
-  destination: CartDeliveryDestination;
+  destination: CartDeliveryDestinationInput;
   contact_email?: string;
   contact_phone?: string;
 }
 
 export interface ArkySetBillingAddressParams {
-  billing_address: PostalAddress | null;
+  billing_address: PostalAddressInput | null;
 }
 
 export interface ArkySetBuyerParams {
@@ -201,7 +202,7 @@ export interface ArkySetContactParams {
 }
 
 export interface ArkyCheckoutShipToParams {
-  destination: CartDeliveryDestination;
+  destination: CartDeliveryDestinationInput;
 }
 
 export interface ArkySelectShippingParams {

@@ -19,7 +19,7 @@ import type { CheckoutPaymentAction, Payment } from "../types/payment";
 import type { ArkyClient } from "../index";
 import { DurableRequestError, isDefiniteRefusal } from "../utils/durableRequest";
 import { latestPayment, paymentOutcome } from "../utils/paymentOutcome";
-import type { CartScope, CartStore } from "./cart";
+import { cartDeliveryInput, type CartScope, type CartStore } from "./cart";
 import type { CartConfirmation, CartConfirmationProof, CartReview } from "../types/checkoutPolicy";
 import type {
   ArkyCartQuoteParams,
@@ -511,8 +511,8 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
         await cart.setDeliveries({
           deliveries: current.deliveries.map((item) =>
             item.id === params.delivery_id
-              ? { ...item, shipping: { type: "selected", shipping_rate_id: params.shipping_rate_id } }
-              : item,
+              ? cartDeliveryInput({ ...item, shipping: { type: "selected", shipping_rate_id: params.shipping_rate_id } })
+              : cartDeliveryInput(item),
           ),
         });
         await quote(operation);

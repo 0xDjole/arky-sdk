@@ -65,11 +65,20 @@ const definitions = [
     deletion: "deleted",
   },
   {
+    path: ["commerce", "priceList"],
+    route: "price-lists",
+    index: "price-lists",
+    create: { key: "wholesale", status: { type: "active" } },
+    update: { key: "wholesale-2", status: { type: "archived" } },
+    query: { key: "wholesale", status: "archived" },
+    deletion: "deleted",
+  },
+  {
     path: ["commerce", "price"],
     route: "prices",
-    create: { tier: "wholesale", market_id: otherId, target: { type: "access_plan", access_offering_id: otherId, access_plan_id: selectedSpaceId }, amount: 1500, compare_at: { type: "none" }, changes: [], schedule: { type: "always" }, status: { type: "active" }, position: 0 },
+    create: { price_list_id: ids.priceList, market_id: otherId, target: { type: "access_plan", access_offering_id: otherId, access_plan_id: selectedSpaceId }, amount: 1500, compare_at: { type: "none" }, changes: [], schedule: { type: "always" }, status: { type: "active" }, position: 0 },
     update: { amount: 1800, compare_at: { type: "none" }, changes: [], schedule: { type: "always" }, status: { type: "archived" }, position: 1 },
-    query: { tier: "wholesale", market_id: otherId },
+    query: { price_list_id: ids.priceList, market_id: otherId },
     deletion: "deleted",
   },
   {

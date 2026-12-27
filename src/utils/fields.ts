@@ -1,5 +1,15 @@
-import type { CollectionField, CollectionFieldInput, CollectionFieldParent, CollectionRecordFieldInput } from "../types/field";
+import type {
+  CollectionField,
+  CollectionFieldInput,
+  CollectionFieldParent,
+  CollectionFieldType,
+  CollectionFieldTypeInput,
+  CollectionRecordFieldInput,
+  CountBounds,
+  NumberBounds,
+} from "../types/field";
 import type { LocalizedMarkdown, LocalizedText } from "../types/common";
+import { fromOptionalText } from "./address";
 import { collectRecordLinks, isRecordLink, recordLinkTarget } from "./links";
 
 type FieldContainer<F extends CollectionRecordFieldInput = CollectionRecordFieldInput> = {
@@ -21,9 +31,63 @@ export function childFields<F extends { parent: CollectionFieldParent }>(fields:
   return fields.filter((field) => field.parent.type === "field" && field.parent.parent_field_id === parentFieldId);
 }
 
+function countBounds(bounds: CountBounds): { min: number | null; max: number | null } {
+  switch (bounds.type) {
+    case "none":
+      return { min: null, max: null };
+    case "min":
+      return { min: bounds.min, max: null };
+    case "max":
+      return { min: null, max: bounds.max };
+    case "between":
+      return { min: bounds.min, max: bounds.max };
+  }
+}
+
+function numberBounds(bounds: NumberBounds): { min: number | null; max: number | null } {
+  switch (bounds.type) {
+    case "none":
+      return { min: null, max: null };
+    case "min":
+      return { min: bounds.min, max: null };
+    case "max":
+      return { min: null, max: bounds.max };
+    case "between":
+      return { min: bounds.min, max: bounds.max };
+  }
+}
+
+function collectionFieldTypeInput(type: CollectionFieldType): CollectionFieldTypeInput {
+  switch (type.type) {
+    case "text":
+    case "markdown": {
+      const { min, max } = countBounds(type.length);
+      return { type: type.type, required: type.required, min_length: min, max_length: max, pattern: fromOptionalText(type.pattern) };
+    }
+    case "number": {
+      const { min, max } = numberBounds(type.bounds);
+      return { type: "number", required: type.required, min, max };
+    }
+    case "select_many": {
+      const { min, max } = countBounds(type.selected);
+      return { type: "select_many", required: type.required, options: type.options, min_selected: min, max_selected: max };
+    }
+    case "array": {
+      const { min, max } = countBounds(type.items);
+      return { type: "array", required: type.required, min_items: min, max_items: max };
+    }
+    case "object": {
+      const { min, max } = countBounds(type.fields);
+      return { type: "object", required: type.required, min_fields: min, max_fields: max };
+    }
+    default:
+      return type;
+  }
+}
+
 export function collectionFieldInput(field: CollectionField): CollectionFieldInput {
   const { id, parent, key, label, type } = field;
-  return { id, parent, key, label, type };
+  return { id, parent, key, label, type: collectionFieldTypeInput(type) };
 }
 
 export function selectLocalizedText(

@@ -29,8 +29,6 @@ function bookingService(overrides = {}) {
     key: "consultation",
     status: { type: "active" },
     length: 3_600_000,
-    slot_interval: 1_800_000,
-    booking_window: { type: "advance_limit", opens_before_start: 2_592_000_000, closes_before_start: 7_200_000 },
     tax_category_id: taxCategoryId,
     document_item: { type: "named", name: "Consultation", unit: "h" },
     created_at: 1,
@@ -85,17 +83,20 @@ const offeringRules = [
       times: [{ type: "fixed", from: 0, to: 3_600_000 }],
     },
   },
-  { id: childRuleId, required: false, type: { type: "during", booking_offering_ids: [supplementOfferingId], from: 0 } },
+  { id: childRuleId, required: false, type: { type: "addon", booking_offering_ids: [supplementOfferingId], timing: { type: "offset", anchor: "main_start", offset: 0 } } },
 ];
+
+const offeringHolds = { buyer_confirms_within: 900_000, prepared_cart_confirms_within: 86_400_000, pays_within: 1_800_000, max_per_buyer: 3 };
 
 const offeringInput = {
   id: offeringId,
   key: "consultation-room-one",
   booking_service_id: serviceId,
+  type: { type: "regular", holds: offeringHolds, slot_interval: 1_800_000 },
+  booking_window: { type: "advance_limit", opens_before_start: 2_592_000_000, closes_before_start: 7_200_000 },
   locations: { type: "ids", location_ids: [locationId] },
   hours: { type: "all" },
   rules: offeringRules,
-  holds: { buyer_confirms_within: 900_000, prepared_cart_confirms_within: 86_400_000, pays_within: 1_800_000, max_per_buyer: 3 },
   status: { type: "active" },
 };
 
@@ -118,7 +119,7 @@ function bookingOffering(overrides = {}) {
 
 const offeringPrice = {
   level: { type: "buy", mode: { type: "instant" } },
-  tier: "default",
+  price_list_id: ids.priceList,
   price_id: ids.price,
   tax_mode: "inclusive",
   unit_price: { amount: 5000, currency: "eur" },
@@ -127,8 +128,8 @@ const offeringPrice = {
 };
 
 function storefrontOffering(overrides = {}) {
-  const { holds: _holds, ...offering } = bookingOffering();
-  return { ...offering, price: offeringPrice, price_unit: "per_visit", ...overrides };
+  const { ...offering } = bookingOffering();
+  return { ...offering, type: { type: "regular", slot_interval: 1_800_000 }, price: offeringPrice, price_unit: "per_visit", ...overrides };
 }
 
 function offeringChoice(bookingOfferingId = offeringId, priceId = ids.price) {
@@ -298,8 +299,8 @@ test("Admin booking runtime creates service, resource and offering under app-pic
   assert.deepEqual(calls[1].body.schedule.daily_limits, [{ booking_service_id: serviceId, bookings: 8 }]);
   assert.deepEqual(calls[7].body.schedule.daily_limits, []);
   assert.equal(calls[0].body.length, 3_600_000);
-  assert.equal(calls[0].body.slot_interval, 1_800_000);
-  for (const removed of ["segments", "buffer_before_minutes", "buffer_after_minutes", "slot_interval_minutes"]) assert.equal(removed in calls[0].body, false, removed);
+  assert.equal(calls[2].body.type.slot_interval, 1_800_000);
+  for (const removed of ["segments", "buffer_before_minutes", "buffer_after_minutes", "slot_interval_minutes", "slot_interval", "booking_window"]) assert.equal(removed in calls[0].body, false, removed);
   for (const [create, record] of [
     [admin.commerce.bookingService.create, service],
     [admin.commerce.bookingResource.create, resource],
@@ -335,12 +336,12 @@ test("client booking runtime reads one offering and its resource and sends the s
   });
   const client = storefront();
   const selection = { guests: 2, booking_offering_id: offeringId, picks: [{ type: "resource", rule_id: roomRuleId, booking_resource_id: resourceId }] };
-  const offering = await client.commerce.catalog.getBookingOffering({ space_id: spaceId, sales_channel_id: ids.channel, market_id: ids.market, id: offeringId, tier: "default", company_location_id: ids.companyLocation, include_price: true });
+  const offering = await client.commerce.catalog.getBookingOffering({ space_id: spaceId, sales_channel_id: ids.channel, market_id: ids.market, id: offeringId, price_list_id: ids.priceList, company_location_id: ids.companyLocation, include_price: true });
   assert.equal(offering.price.price_id, ids.price);
-  const resource = await client.commerce.catalog.getBookingResource({ space_id: spaceId, sales_channel_id: ids.channel, market_id: ids.market, id: resourceId, booking_offering_id: offeringId, tier: "default" });
+  const resource = await client.commerce.catalog.getBookingResource({ space_id: spaceId, sales_channel_id: ids.channel, market_id: ids.market, id: resourceId, booking_offering_id: offeringId, price_list_id: ids.priceList });
   assert.equal(resource.id, resourceId);
   await client.commerce.catalog.getBookingServiceAvailability({
-    space_id: spaceId, sales_channel_id: ids.channel, market_id: ids.market, booking_service_id: serviceId, location_id: locationId, booking_resource_id: resourceId, from: 1_800_000_000_000, to: 1_800_086_400_000, tier: "default", selection,
+    space_id: spaceId, sales_channel_id: ids.channel, market_id: ids.market, booking_service_id: serviceId, location_id: locationId, booking_resource_id: resourceId, from: 1_800_000_000_000, to: 1_800_086_400_000, price_list_id: ids.priceList, selection,
   });
   const line = {
     id: lineId,
@@ -373,10 +374,10 @@ test("client booking runtime reads one offering and its resource and sends the s
   assert.equal("service" in client.commerce, false);
   assert.equal("provider" in client.commerce, false);
   assert.deepEqual(calls.slice(0, 3).map((call) => [call.method, call.url.pathname, Object.fromEntries(call.url.searchParams)]), [
-    ["GET", `${clientBase}/catalog-items/booking-offerings/${offeringId}`, { sales_channel_id: ids.channel, market_id: ids.market, tier: "default", company_location_id: ids.companyLocation, include_price: "true" }],
-    ["GET", `${clientBase}/catalog-items/booking-resources/${resourceId}`, { sales_channel_id: ids.channel, market_id: ids.market, tier: "default", booking_offering_id: offeringId }],
+    ["GET", `${clientBase}/catalog-items/booking-offerings/${offeringId}`, { sales_channel_id: ids.channel, market_id: ids.market, price_list_id: ids.priceList, company_location_id: ids.companyLocation, include_price: "true" }],
+    ["GET", `${clientBase}/catalog-items/booking-resources/${resourceId}`, { sales_channel_id: ids.channel, market_id: ids.market, price_list_id: ids.priceList, booking_offering_id: offeringId }],
     ["GET", `${clientBase}/catalog-items/booking-services/availability`, {
-      sales_channel_id: ids.channel, market_id: ids.market, tier: "default", selection: JSON.stringify(selection), booking_service_id: serviceId, location_id: locationId, booking_resource_id: resourceId, from: "1800000000000", to: "1800086400000",
+      sales_channel_id: ids.channel, market_id: ids.market, price_list_id: ids.priceList, selection: JSON.stringify(selection), booking_service_id: serviceId, location_id: locationId, booking_resource_id: resourceId, from: "1800000000000", to: "1800086400000",
     }],
   ]);
   const addition = calls.find((call) => call.url.pathname.endsWith("/lines"));
@@ -428,15 +429,15 @@ test("a booking service is read by its id or its key and sends no price flag", a
     return jsonResponse(storefrontService());
   });
   const client = storefront();
-  const party = { space_id: spaceId, sales_channel_id: ids.channel, market_id: ids.market, tier: "default", company_location_id: ids.companyLocation };
+  const party = { space_id: spaceId, sales_channel_id: ids.channel, market_id: ids.market, price_list_id: ids.priceList, company_location_id: ids.companyLocation };
   const byKey = await client.commerce.catalog.getBookingServiceByKey({ ...party, key: "consultation", include_price: true });
   const byId = await client.commerce.catalog.getBookingService({ ...party, id: serviceId, include_price: true });
   assert.deepEqual(byKey, byId);
   assert.equal(byKey.key, "consultation");
   assert.equal("price" in byKey, false);
   assert.deepEqual(calls.map(({ method, url }) => [method, url.pathname, Object.fromEntries(url.searchParams)]), [
-    ["GET", `${clientBase}/catalog-items/booking-services/by-key/consultation`, { sales_channel_id: ids.channel, market_id: ids.market, tier: "default", company_location_id: ids.companyLocation }],
-    ["GET", `${clientBase}/catalog-items/booking-services/${serviceId}`, { sales_channel_id: ids.channel, market_id: ids.market, tier: "default", company_location_id: ids.companyLocation }],
+    ["GET", `${clientBase}/catalog-items/booking-services/by-key/consultation`, { sales_channel_id: ids.channel, market_id: ids.market, price_list_id: ids.priceList, company_location_id: ids.companyLocation }],
+    ["GET", `${clientBase}/catalog-items/booking-services/${serviceId}`, { sales_channel_id: ids.channel, market_id: ids.market, price_list_id: ids.priceList, company_location_id: ids.companyLocation }],
   ]);
 });
 
@@ -582,7 +583,7 @@ test("the booking calendar keeps the company location context of its cart, reads
     if (request.pathname.endsWith("/markets/by-key/bih")) return jsonResponse(marketRecord("bih"));
     assert.equal(request.searchParams.has("company_id"), false);
     assert.equal(request.searchParams.get("company_location_id"), ids.companyLocation);
-    assert.equal(request.searchParams.get("tier"), "wholesale");
+    assert.equal(request.searchParams.get("price_list_id"), ids.otherPriceList);
     if (request.pathname.endsWith(`/booking-services/${serviceId}`)) return jsonResponse(storefrontService());
     if (request.pathname.endsWith("/booking-offerings")) {
       choiceCalls.push(request);
@@ -618,7 +619,7 @@ test("the booking calendar keeps the company location context of its cart, reads
   });
   const calendar = store().commerce.bookingCalendar({
     buyer: { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } },
-    tier: "wholesale",
+    price_list_id: ids.otherPriceList,
   });
   await calendar.select({ booking_service_id: serviceId, location_id: locationId });
   assert.equal(choiceCalls.length, 1);
@@ -725,7 +726,7 @@ test("a booking offering sends its rules, branches, hours and holds, and an upda
         times: [{ type: "until_visit_end", from: 0, offset: 900_000 }],
       },
     },
-    { id: childRuleId, required: false, type: { type: "next", booking_offering_ids: [supplementOfferingId] } },
+    { id: childRuleId, required: false, type: { type: "addon", booking_offering_ids: [supplementOfferingId], timing: { type: "offset", anchor: "main_end", offset: 0 } } },
   ];
   await admin.commerce.bookingOffering.update({ space_id: spaceId, id: offeringId, expected_updated_at: 2, key: "at-home", locations: elsewhere, hours: onlyHours });
   await admin.commerce.bookingOffering.update({ space_id: spaceId, id: offeringId, expected_updated_at: 3, rules });
@@ -781,14 +782,14 @@ test("a client resource read keeps its offering visibility context and answers t
     return jsonResponse(storefrontResource());
   });
   const client = storefront();
-  const resource = await client.commerce.catalog.getBookingResource({ space_id: spaceId, sales_channel_id: ids.channel, id: resourceId, booking_offering_id: offeringId, tier: "default" });
+  const resource = await client.commerce.catalog.getBookingResource({ space_id: spaceId, sales_channel_id: ids.channel, id: resourceId, booking_offering_id: offeringId, price_list_id: ids.priceList });
   assert.equal(resource.id, resourceId);
   assert.equal(resource.type, "general");
   assert.deepEqual(resource.schedule, openHours);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url.pathname, `${clientBase}/catalog-items/booking-resources/${resourceId}`);
   assert.equal(calls[0].headers.get("x-arky-locale"), null);
-  assert.deepEqual(Object.fromEntries(calls[0].url.searchParams), { sales_channel_id: ids.channel, tier: "default", booking_offering_id: offeringId });
+  assert.deepEqual(Object.fromEntries(calls[0].url.searchParams), { sales_channel_id: ids.channel, price_list_id: ids.priceList, booking_offering_id: offeringId });
 });
 
 test("staff read booking offerings by ids, pages by service or resource, and find services and resources by their linked records", async (context) => {
@@ -836,11 +837,11 @@ test("a client reads several booking offerings, or several resources beside one 
     return jsonResponse({ items: [], cursor: null });
   });
   const shop = createArky({ ...fixedIdFactories, apiUrl });
-  assert.deepEqual(await shop.commerce.catalog.findBookingOfferingsByIds({ space_id: spaceId, sales_channel_id: ids.channel, ids: [offeringId], tier: "default", include_price: true }), { items: [], cursor: null });
-  await shop.commerce.catalog.findBookingResourcesByIds({ space_id: spaceId, sales_channel_id: ids.channel, ids: [resourceId], booking_offering_id: offeringId, tier: "default", company_id: ids.company });
+  assert.deepEqual(await shop.commerce.catalog.findBookingOfferingsByIds({ space_id: spaceId, sales_channel_id: ids.channel, ids: [offeringId], price_list_id: ids.priceList, include_price: true }), { items: [], cursor: null });
+  await shop.commerce.catalog.findBookingResourcesByIds({ space_id: spaceId, sales_channel_id: ids.channel, ids: [resourceId], booking_offering_id: offeringId, price_list_id: ids.priceList, company_id: ids.company });
   assert.deepEqual(calls.map(({ method, url }) => [method, url.pathname, Object.fromEntries(url.searchParams)]), [
-    ["GET", `${clientBase}/catalog-items/booking-offerings`, { ids: JSON.stringify([offeringId]), sales_channel_id: ids.channel, tier: "default", include_price: "true" }],
-    ["GET", `${clientBase}/catalog-items/booking-resources`, { ids: JSON.stringify([resourceId]), booking_offering_id: offeringId, sales_channel_id: ids.channel, tier: "default", company_id: ids.company }],
+    ["GET", `${clientBase}/catalog-items/booking-offerings`, { ids: JSON.stringify([offeringId]), sales_channel_id: ids.channel, price_list_id: ids.priceList, include_price: "true" }],
+    ["GET", `${clientBase}/catalog-items/booking-resources`, { ids: JSON.stringify([resourceId]), booking_offering_id: offeringId, sales_channel_id: ids.channel, price_list_id: ids.priceList, company_id: ids.company }],
   ]);
   assert.equal("query" in shop.commerce.bookingOffering, false);
   assert.equal("query" in shop.commerce.bookingResource, false);

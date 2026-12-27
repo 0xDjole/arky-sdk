@@ -151,7 +151,7 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
       space_id: spaceId,
       sales_channel_id: salesChannelId,
       ...(marketId !== undefined ? { market_id: marketId } : {}),
-      ...(scope.tier !== undefined ? { tier: scope.tier } : {}),
+      ...(scope.price_list_id !== undefined ? { price_list_id: scope.price_list_id } : {}),
       ...buyerParty(scope.buyer),
     };
   };

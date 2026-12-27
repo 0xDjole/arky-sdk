@@ -125,7 +125,7 @@ export type PromotionContracts = [
   Assert<Equal<Promotion["schedule"], Schedule>>,
   Assert<Missing<CreatePromotionParams, "starts_at" | "ends_at">>,
   Assert<Equal<Schedule, { type: "always" } | { type: "from"; starts_at: EpochMilliseconds } | { type: "window"; starts_at: EpochMilliseconds; ends_at: EpochMilliseconds }>>,
-  Assert<Equal<PromotionTarget["type"], "products" | "product_variants" | "booking_services" | "access_offerings" | "accesses" | "price_tiers" | "records" | "all_eligible_items">>,
+  Assert<Equal<PromotionTarget["type"], "products" | "product_variants" | "booking_services" | "access_offerings" | "accesses" | "price_lists" | "records" | "all_eligible_items">>,
   Assert<Equal<Extract<PromotionTarget, { type: "access_offerings" }>, { type: "access_offerings"; access_offering_ids: string[] }>>,
   Assert<Equal<Extract<PromotionTarget, { type: "accesses" }>, { type: "accesses"; access_ids: string[] }>>,
   Assert<Equal<Extract<PromotionCondition, { type: "access_offering" }>, { type: "access_offering"; access_offering_ids: string[] }>>,

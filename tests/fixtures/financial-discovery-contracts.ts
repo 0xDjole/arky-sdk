@@ -124,7 +124,7 @@ export type FinancialContracts = [
   Assert<Missing<Extract<PaymentType, { type: "recorded" }>, "collections" | "requested">>,
   Assert<Equal<RecordedMethod, { type: "cash" } | { type: "card" } | { type: "bank_transfer"; received_on: CalendarDate } | { type: "other" }>>,
   Assert<Equal<RecordedPaymentStatus, { type: "active" } | { type: "voided"; reason?: string; at: EpochMilliseconds }>>,
-  Assert<Equal<DashboardRefundAllocation, { type: "unallocated" } | { type: "commercial_credit"; allocations: PaymentRefundAllocation[] } | { type: "excess_collection"; reason: string }>>,
+  Assert<Equal<DashboardRefundAllocation, { type: "unallocated" } | { type: "commercial_credit"; allocations: PaymentRefundAllocation[]; cashier: import("arky-sdk").FiscalCashier; notify_buyer: boolean } | { type: "excess_collection"; reason: string; cashier: import("arky-sdk").FiscalCashier; notify_buyer: boolean }>>,
   Assert<Equal<Extract<PaymentRefundType, { type: "stripe" }>["request"], PaymentRefundRequest | undefined>>,
   Assert<Equal<Extract<PaymentRefundType, { type: "stripe" }>["status"], StripeRefundStatus>>,
   Assert<Equal<StripeRefundStatus["type"], "requested" | "sending" | "unknown_before_id" | "unknown_before_id_exhausted" | "unknown" | "pending" | "succeeded" | "returned" | "failed" | "cancelled" | "refused" | "not_sent" | "confirmed_made" | "confirmed_not_made">>,

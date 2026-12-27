@@ -394,7 +394,7 @@ test("space access helpers follow the Server's space-wide and area checks", () =
     { type: "book_services", services: { type: "all" }, conditions: [], forms: [{ type: "required_once", collection_id: resourceId, link_field_id: linkFieldId }] },
     { type: "change_own_bookings", services: { type: "selected", booking_service_ids: [resourceId] }, closes_before_start: 3_600_000 },
     { type: "apply_promotions", promotion_ids: [resourceId], conditions: [] },
-    { type: "catalog", level: { type: "see_prices", price_tiers: [] }, targets: { type: "all" }, channels: { type: "all" } },
+    { type: "catalog", level: { type: "see_prices", price_list_ids: [] }, targets: { type: "all" }, channels: { type: "all" } },
   );
   assert.equal(spaceAccessPermits(everyService, "book_services"), true);
   assert.equal(spaceAccessHolds(everyService, "change_own_bookings"), true);

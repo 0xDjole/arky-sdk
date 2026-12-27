@@ -32,7 +32,7 @@ export type IncomingPhone =
   | { type: "instagram"; from_igsid: string };
 
 export type CallCopy =
-  | { type: "twilio_recording"; provider_recording_id: string }
+  | { type: "phone_recording"; provider_recording_id: string }
   | { type: "eleven_labs_conversation"; provider_conversation_id: string };
 
 export interface AccessPlanMigration {

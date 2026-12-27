@@ -20,7 +20,7 @@ test("admin commerce price CRUD, batch, and copy hit exact routes", async (conte
   const price = {
     id: priceId,
     space_id: spaceId,
-    tier: "retail",
+    price_list_id: ids.priceList,
     market_id: marketId,
     target: { type: "product_variant", product_id: productId, variant_id: variantId },
     amount: 2500,
@@ -44,7 +44,7 @@ test("admin commerce price CRUD, batch, and copy hit exact routes", async (conte
 
   await admin.commerce.price.find({
     space_id: spaceId,
-    tier: "retail",
+    price_list_id: ids.priceList,
     market_id: marketId,
     parent: { type: "product", product_id: productId },
   });
@@ -52,7 +52,7 @@ test("admin commerce price CRUD, batch, and copy hit exact routes", async (conte
   await admin.commerce.price.create({
     space_id: spaceId,
     id: priceId,
-    tier: "retail",
+    price_list_id: ids.priceList,
     market_id: marketId,
     target: { type: "product_variant", product_id: productId, variant_id: variantId },
     amount: 2500,
@@ -80,15 +80,15 @@ test("admin commerce price CRUD, batch, and copy hit exact routes", async (conte
   await admin.commerce.price.copy({
     space_id: spaceId,
     source_market_id: marketId,
-    source_tier: "retail",
+    source_price_list_id: ids.priceList,
     target_market_id: targetMarketId,
-    target_tier: "wholesale",
+    target_price_list_id: ids.otherPriceList,
   });
   await admin.commerce.price.delete({ space_id: spaceId, id: priceId, expected_updated_at: 3 });
 
   assert.equal(calls[0].url.pathname, `/v1/spaces/${spaceId}/prices`);
   assert.deepEqual(Object.fromEntries(calls[0].url.searchParams), {
-    tier: "retail",
+    price_list_id: ids.priceList,
     market_id: marketId,
     parent: JSON.stringify({ type: "product", product_id: productId }),
   });
@@ -97,15 +97,15 @@ test("admin commerce price CRUD, batch, and copy hit exact routes", async (conte
   assert.equal(calls[2].url.pathname, `/v1/spaces/${spaceId}/prices`);
   assert.deepEqual(calls[2].body.changes, []);
   assert.equal(calls[3].method, "PUT");
-  assert.equal("tier" in calls[3].body, false);
+  assert.equal("price_list_id" in calls[3].body, false);
   assert.equal("market_id" in calls[3].body, false);
   assert.equal("target" in calls[3].body, false);
   assert.deepEqual(calls[3].body.changes, []);
   assert.equal(calls[4].url.pathname, `/v1/spaces/${spaceId}/prices/batch`);
   assert.deepEqual(calls[4].body, { operations: [{ type: "delete", id: priceId, expected_updated_at: 2 }] });
   assert.equal(calls[5].url.pathname, `/v1/spaces/${spaceId}/prices/copy`);
-  assert.equal(calls[5].body.source_tier, "retail");
-  assert.equal(calls[5].body.target_tier, "wholesale");
+  assert.equal(calls[5].body.source_price_list_id, ids.priceList);
+  assert.equal(calls[5].body.target_price_list_id, ids.otherPriceList);
   assert.equal(calls[6].method, "DELETE");
   assert.equal(calls[6].url.pathname, `/v1/spaces/${spaceId}/prices/${priceId}`);
   assert.deepEqual(Object.fromEntries(calls[6].url.searchParams), { expected_updated_at: "3" });
@@ -116,13 +116,13 @@ test("client commerce catalog endpoints forward query scope cleanly without head
     space_id: spaceId,
     market_id: marketId,
     sales_channel_id: salesChannelId,
-    tiers: [{ tier: "retail", level: { type: "buy", mode: { type: "instant" } }, targets: { type: "all" } }],
+    price_lists: [{ price_list_id: ids.priceList, key: "retail", item_type: "product", level: { type: "buy", mode: { type: "instant" } } }],
   };
   const item = {
     id: productId,
     space_id: spaceId,
     market_id: marketId,
-    tier: "retail",
+    price_list_id: ids.priceList,
     type: "product",
     item: { type: "product", product_id: productId },
     level: { type: "buy", mode: { type: "instant" } },
@@ -187,7 +187,7 @@ test("client and store catalog.find forward params straight to POST /v1/spaces/{
     id: productId,
     space_id: spaceId,
     market_id: marketId,
-    tier: "retail",
+    price_list_id: ids.priceList,
     type: "product",
     item: { type: "product", product_id: productId },
     currency: "usd",
@@ -259,7 +259,7 @@ test("client and store catalog.find forward params straight to POST /v1/spaces/{
   assert.equal("sales_channel_id" in calls[2].body, false);
   assert.equal("market_id" in calls[2].body, false);
   assert.equal("language" in calls[2].body, false);
-  assert.equal("tier" in calls[2].body, false);
+  assert.equal("price_list_id" in calls[2].body, false);
   assert.equal("space_id" in calls[2].body, false);
 
   await store.space.load();
@@ -272,7 +272,7 @@ test("client and store catalog.find forward params straight to POST /v1/spaces/{
   assert.equal("sales_channel_id" in forwardedCall.body, false);
   assert.equal("market_id" in forwardedCall.body, false);
   assert.equal("language" in forwardedCall.body, false);
-  assert.equal("tier" in forwardedCall.body, false);
+  assert.equal("price_list_id" in forwardedCall.body, false);
   assert.equal("space_id" in forwardedCall.body, false);
 });
 

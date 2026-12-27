@@ -109,8 +109,6 @@ export interface BookingService {
   key: string;
   status: BookingServiceStatus;
   length: Duration;
-  slot_interval: Duration;
-  booking_window: BookingWindow;
   tax_category_id: string;
   document_item: DocumentItem;
   created_at: EpochMilliseconds;
@@ -210,6 +208,13 @@ export type BookingOfferingTime =
   | { type: "until_service_end"; from: Duration; offset: Duration }
   | { type: "until_visit_end"; from: Duration; offset: Duration };
 
+export type BookingAddonAnchor = "visit_start" | "main_start" | "main_end" | "visit_end";
+
+export interface BookingAddonTiming {
+  anchor: BookingAddonAnchor;
+  offset: Duration;
+}
+
 export type BookingOfferingRuleType =
   | {
       type: "resource";
@@ -217,8 +222,11 @@ export type BookingOfferingRuleType =
       demand: BookingResourceDemand;
       times: BookingOfferingTime[];
     }
-  | { type: "during"; booking_offering_ids: string[]; from: Duration }
-  | { type: "next"; booking_offering_ids: string[] };
+  | {
+      type: "addon";
+      booking_offering_ids: string[];
+      timing: BookingAddonTiming;
+    };
 
 export interface BookingOfferingRule {
   id: string;
@@ -247,15 +255,22 @@ export type BookingOfferingStatus =
 
 export type BookingOfferingEditableStatus = BookingOfferingStatus;
 
+export type BookingOfferingType =
+  | { type: "regular"; holds: BookingOfferingHolds; slot_interval: Duration }
+  | { type: "addon" };
+
+export type ClientBookingOfferingType = { type: "regular"; slot_interval: Duration };
+
 export interface BookingOffering {
   id: string;
   space_id: string;
   key: string;
   booking_service_id: string;
+  type: BookingOfferingType;
   locations: BookingOfferingLocations;
   hours: BookingOfferingHours;
+  booking_window: BookingWindow;
   rules: BookingOfferingRule[];
-  holds: BookingOfferingHolds;
   status: BookingOfferingStatus;
   updated_at: EpochMilliseconds;
 }
@@ -333,7 +348,8 @@ export interface ClientProductVariant {
 
 export type ClientBookingService = Omit<BookingService, "access">;
 
-export type ClientBookingOffering = Omit<BookingOffering, "holds"> & {
+export type ClientBookingOffering = Omit<BookingOffering, "type"> & {
+  type: ClientBookingOfferingType;
   price: ClientPrice | null;
   price_unit: BookingPriceUnit | null;
 };
@@ -504,7 +520,7 @@ export interface ImportProductPrice {
 }
 
 export interface ImportProductItem {
-  tier: string;
+  price_list_id: string;
   market_id: string;
   prices: ImportProductPrice[];
 }
@@ -647,8 +663,6 @@ export interface CreateBookingServiceParams {
   key: string;
   status?: BookingServiceEditableStatus;
   length: Duration;
-  slot_interval: Duration;
-  booking_window: BookingWindow;
   tax_category_id: string;
   document_item: DocumentItem;
 }
@@ -660,8 +674,6 @@ export interface UpdateBookingServiceParams {
   key?: string;
   status?: BookingServiceEditableStatus;
   length?: Duration;
-  slot_interval?: Duration;
-  booking_window?: BookingWindow;
   tax_category_id?: string;
   document_item?: DocumentItem;
 }
@@ -762,10 +774,11 @@ export interface CreateBookingOfferingParams {
   id: string;
   key: string;
   booking_service_id: string;
+  type: BookingOfferingType;
   locations?: BookingOfferingLocations;
   hours?: BookingOfferingHours;
+  booking_window: BookingWindow;
   rules: BookingOfferingRuleInput[];
-  holds?: BookingOfferingHolds;
   status?: BookingOfferingEditableStatus;
 }
 
@@ -774,10 +787,11 @@ export interface UpdateBookingOfferingParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
+  type?: BookingOfferingType;
   locations?: BookingOfferingLocations;
   hours?: BookingOfferingHours;
+  booking_window?: BookingWindow;
   rules?: BookingOfferingRuleInput[];
-  holds?: BookingOfferingHolds;
   status?: BookingOfferingEditableStatus;
 }
 

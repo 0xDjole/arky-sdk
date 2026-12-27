@@ -2,9 +2,13 @@ import type { EpochMilliseconds } from "./time";
 import type { ProviderEffectError } from "./common";
 import type { ProviderStatus } from "./spaceProvider";
 
+export type InfobipElevenLabs =
+  | { type: "none" }
+  | { type: "imported"; phone_number_id: string };
+
 export type PhoneNumberProvider =
   | { type: "twilio"; phone_number_sid: string }
-  | { type: "infobip"; number_key: string; elevenlabs_phone_number_id?: string };
+  | { type: "infobip"; number_key: string; elevenlabs: InfobipElevenLabs };
 
 export type PhoneNumberSetup =
   | { type: "waiting" }

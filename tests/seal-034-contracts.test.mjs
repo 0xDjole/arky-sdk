@@ -15,7 +15,7 @@ import {
   isOrderToken,
   isValidPin,
   mountChallenge,
-  preferredCatalogTier,
+  preferredCatalogPriceList,
   sendWithChallenge,
 } from "../dist/index.js";
 import {
@@ -315,16 +315,16 @@ test("LiveSocketMultiplexer supports LiveSubscribeInput per-topic tokens and ful
   await new Promise((resolve) => setTimeout(resolve, 35));
 });
 
-test("initialize exposes reactive catalog_access, preferredCatalogTier, content.resolveFields, and bounded scope caches", async (context) => {
+test("initialize exposes reactive catalog_access, preferredCatalogPriceList, content.resolveFields, and bounded scope caches", async (context) => {
   const accessA = {
     space_id: ids.space,
     market_id: ids.market,
     sales_channel_id: ids.channel,
     browse: ["product"],
-    tiers: [
-      { tier: "list-tier", item_type: "product", level: { type: "see_prices" } },
-      { tier: "member-tier", item_type: "product", level: { type: "buy", mode: { type: "instant" } } },
-      { tier: "see-tier", item_type: "booking_service", level: { type: "see_prices" } },
+    price_lists: [
+      { price_list_id: ids.priceList, key: "list-tier", item_type: "product", level: { type: "see_prices" } },
+      { price_list_id: ids.otherPriceList, key: "member-tier", item_type: "product", level: { type: "buy", mode: { type: "instant" } } },
+      { price_list_id: ids.picked, key: "see-tier", item_type: "booking_service", level: { type: "see_prices" } },
     ],
   };
   const picture = { size_bytes: 10, sha256: "a".repeat(64), width_px: 10, height_px: 10, url: "https://media.example.test/photo.webp" };
@@ -361,13 +361,13 @@ test("initialize exposes reactive catalog_access, preferredCatalogTier, content.
   assert.equal(accessCalls[0].url.searchParams.has("language"), false);
   await store.commerce.catalog.getAccess();
   assert.equal(calls.at(-1).url.searchParams.has("language"), false);
-  assert.equal(preferredCatalogTier(first, "product")?.tier, "member-tier");
-  assert.equal(preferredCatalogTier(first, "booking_service")?.tier, "see-tier");
-  assert.equal(preferredCatalogTier(null, "product"), null);
+  assert.equal(preferredCatalogPriceList(first, "product")?.price_list_id, ids.otherPriceList);
+  assert.equal(preferredCatalogPriceList(first, "booking_service")?.price_list_id, ids.picked);
+  assert.equal(preferredCatalogPriceList(null, "product"), null);
   assert.equal(canBrowseCatalog(first, "product"), true);
   assert.equal(canBrowseCatalog(first, "booking_service"), true);
-  const browsing = { browse: ["product"], tiers: [] };
-  assert.equal(preferredCatalogTier(browsing, "product"), null);
+  const browsing = { browse: ["product"], price_lists: [] };
+  assert.equal(preferredCatalogPriceList(browsing, "product"), null);
   assert.equal(canBrowseCatalog(browsing, "product"), true);
   assert.equal(canBrowseCatalog(browsing, "booking_service"), false);
   assert.equal(canBrowseCatalog(null, "product"), false);
@@ -418,6 +418,8 @@ test("bookingCalendar.days marks days without priced offerings as unavailable", 
     space_id: ids.space,
     key: `offering-${id.slice(0, 8)}`,
     booking_service_id: serviceId,
+    type: { type: "regular", slot_interval: 1_800_000 },
+    booking_window: { type: "no_advance_limit", closes_before_start: 0 },
     locations: { type: "all" },
     hours: { type: "all" },
     rules: [],
@@ -446,8 +448,6 @@ test("bookingCalendar.days marks days without priced offerings as unavailable", 
         key: "svc",
         status: { type: "active" },
         length: 1_800_000,
-        slot_interval: 1_800_000,
-        booking_window: { type: "no_advance_limit", closes_before_start: 0 },
         tax_category_id: ids.product,
         document_item: { type: "none" },
         created_at: 1,
@@ -457,7 +457,7 @@ test("bookingCalendar.days marks days without priced offerings as unavailable", 
     if (call.path.endsWith("/catalog-items/booking-offerings")) {
       return {
         items: [
-          offering(pricedOffering, { level: { type: "buy", mode: { type: "instant" } }, tier: "default", price_id: ids.price, tax_mode: "inclusive", unit_price: { amount: 1000, currency: "eur" }, compare_at: null, priced_at: 1 }),
+          offering(pricedOffering, { level: { type: "buy", mode: { type: "instant" } }, price_list_id: ids.priceList, price_id: ids.price, tax_mode: "inclusive", unit_price: { amount: 1000, currency: "eur" }, compare_at: null, priced_at: 1 }),
           offering(unpricedOffering, null),
         ],
       };

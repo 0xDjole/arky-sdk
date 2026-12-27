@@ -1174,9 +1174,9 @@ requirePattern("api/identityMe.ts", /\$\{mePath\}\/spaces/, "authenticated accou
 forbidPattern("services/createHttpClient.ts", /X-Arky-(?:Space-Id|Sales-Channel-Id|Locale|Market)/i, "requests pass space and commerce context via URL paths and parameters, never routing headers");
 forbidPattern("index.ts", /X-Arky-(?:Space-Id|Sales-Channel-Id|Locale|Market)/i, "the client never injects routing headers");
 forbidPattern("index.ts", /"X-Arky-(?:Space-Id|Sales-Channel-Id|Locale|Market)"/i, "the client never injects routing headers");
-forbidPattern("utils/indexQuery.ts", /\b(?:sales_channel_id|market_id|language|tier)\b/, "catalog query runtime params forbid sales_channel_id, market_id, language, and tier");
-forbidPattern("types/price.ts", /export interface CatalogQueryParamsBase\s*\{[^}]*\b(?:sales_channel_id|market_id|language|tier)\b/, "runtime CatalogQueryParams omit definition-bound scope fields");
-requirePattern("types/lookup.ts", /type: "catalog_item_search";\s*sales_channel_id: string;\s*market_id: string;\s*tier: string;\s*language: IndexLanguage;/, "a catalog_item_search index binds its sales channel, market, tier and language");
+forbidPattern("utils/indexQuery.ts", /\b(?:sales_channel_id|market_id|language|price_list_id)\b/, "catalog query runtime params forbid sales_channel_id, market_id, language, and price_list_id");
+forbidPattern("types/price.ts", /export interface CatalogQueryParamsBase\s*\{[^}]*\b(?:sales_channel_id|market_id|language|price_list_id)\b/, "runtime CatalogQueryParams omit definition-bound scope fields");
+requirePattern("types/lookup.ts", /type: "catalog_item_search";\s*sales_channel_id: string;\s*market_id: string;\s*price_list_id: string;\s*language: IndexLanguage;/, "a catalog_item_search index binds its sales channel, market, price_list_id and language");
 requirePattern("types/lookup.ts", /type: "identity_record_search";/, "IdentityRecordSearch replaces IdentityRegisterSearch");
 requirePattern("types/permission.ts", /type: "parent_read_indexes"; keys: string\[\]; join_records: boolean/, "a Network opens its lists of people in the stores with an Access rule, never on the index");
 for (const file of listTypeScriptFiles(sourceDir)) {

@@ -1,4 +1,4 @@
-import { epochMilliseconds } from "arky-sdk";
+import { epochMilliseconds, optionalEmail, optionalPhone, optionalText } from "arky-sdk";
 import type { LineMoney, Order, PostalAddress } from "arky-sdk";
 
 const placedAt = epochMilliseconds(1788870000000);
@@ -6,16 +6,16 @@ const bookingFrom = epochMilliseconds(1788900000000);
 const bookingTo = epochMilliseconds(1788903600000);
 
 const billingAddress: PostalAddress = {
-  name: "Ana Buyer",
-  company: null,
-  street1: "1 Main Street",
-  street2: null,
-  city: "Boston",
-  state: "MA",
-  postal_code: "02108",
+  name: optionalText("Ana Buyer"),
+  company: optionalText(null),
+  street1: optionalText("1 Main Street"),
+  street2: optionalText(null),
+  city: optionalText("Boston"),
+  state: optionalText("MA"),
+  postal_code: optionalText("02108"),
   country: "US",
-  phone: null,
-  email: "ana@example.test",
+  phone: optionalPhone(null),
+  email: optionalEmail("ana@example.test"),
 };
 
 const productMoney: LineMoney = {
@@ -147,7 +147,7 @@ export const typedRetainedOrder: Order = {
   deliveries: [],
   delivery_step: "none",
   currency: "usd",
-  promotions: [{ promotion_id: "promotion", promotion_key: "spring", activation: { type: "code", promotion_code_id: "code", code: "SPRING" } }],
+  promotions: [{ promotion_id: "promotion", promotion_key: "spring", activation: { type: "code", promotion_code_id: "code", code: "SPRING" }, usage: { type: "applied" } }],
   billing_address: { type: "address", address: billingAddress },
   language: "en",
   created_at: placedAt,

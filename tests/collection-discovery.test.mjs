@@ -8,7 +8,17 @@ const COLLECTION_ID = "2c4e6a8b-0d1f-4a3c-9e5b-7d9f1b3d5e6a";
 const RECORD_ID = "3d5f7b9c-1e2a-4b4d-8f6c-8e0a2c4e6f7b";
 const HEADING_ID = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
 const headingFields = [{ id: HEADING_ID, parent: { type: "top_level" }, key: "heading", label: { en: "Heading" }, type: { type: "localized_text", required: true, languages: ["en"] } }];
-const storedFields = (fields) => fields.map((field, position) => ({ ...field, space_id: SPACE_ID, collection_id: COLLECTION_ID, position, created_at: 1, updated_at: 1 }));
+function storedFieldType(type) {
+  switch (type.type) {
+    case "object":
+      return { type: "object", required: type.required, fields: { type: "none" } };
+    case "text":
+      return { type: "text", required: type.required, length: { type: "none" }, pattern: { type: "none" } };
+    default:
+      return type;
+  }
+}
+const storedFields = (fields) => fields.map((field, position) => ({ ...field, type: storedFieldType(field.type), space_id: SPACE_ID, collection_id: COLLECTION_ID, position, created_at: 1, updated_at: 1 }));
 const storefrontIdentity = { spaceId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" };
 
 function admin() {

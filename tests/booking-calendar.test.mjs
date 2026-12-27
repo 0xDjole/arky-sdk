@@ -66,8 +66,6 @@ function bookingService() {
     key: "apartment",
     status: { type: "active" },
     length: 79_200_000,
-    slot_interval: 86_400_000,
-    booking_window: { type: "no_advance_limit", closes_before_start: 0 },
     tax_category_id: ids.paymentOption,
     document_item: { type: "none" },
     created_at: 1,
@@ -81,18 +79,20 @@ function offeringChoice(bookingOfferingId = offeringId, priceId = ids.price, boo
     space_id: ids.space,
     key: `offering-${bookingOfferingId.slice(0, 8)}`,
     booking_service_id: bookingServiceId,
+    type: { type: "regular", slot_interval: 86_400_000 },
+    booking_window: { type: "no_advance_limit", closes_before_start: 0 },
     locations: { type: "all" },
     hours: { type: "all" },
     rules: [
       { id: roomRuleId, required: true, type: { type: "resource", candidates: { type: "ids", booking_resource_ids: [resourceId] }, demand: { type: "party" }, times: [] } },
-      { id: massageRuleId, required: false, type: { type: "next", booking_offering_ids: [massageOfferingId] } },
+      { id: massageRuleId, required: false, type: { type: "addon", booking_offering_ids: [massageOfferingId], timing: { type: "offset", anchor: "main_end", offset: 0 } } },
     ],
     status: { type: "active" },
     created_at: 1,
     updated_at: 1,
     price: {
       level: { type: "buy", mode: { type: "instant" } },
-      tier: "default",
+      price_list_id: ids.priceList,
       price_id: priceId,
       tax_mode: "inclusive",
       unit_price: { amount: 5000, currency: "eur" },
@@ -181,7 +181,6 @@ function bookingLine(bookingOfferingId, to) {
       guests: 1,
       picks: [],
       session: { type: "none" },
-      allow_overbook: false,
     },
   };
 }
@@ -255,10 +254,10 @@ test("an overnight stay is a slot across midnight, shown as a date range", async
   assert.equal(calendar.month_label.get(), now.toLocaleString("en", { month: "long", year: "numeric" }));
 });
 
-test("addToCart creates the cart of the calendar's buyer and tier and takes the line id from the factory", async (context) => {
+test("addToCart creates the cart of the calendar's buyer and price list and takes the line id from the factory", async (context) => {
   const calls = calendarServer(context);
   const store = calendarStore();
-  const scope = { buyer: user, tier: "wholesale" };
+  const scope = { buyer: user, price_list_id: ids.otherPriceList };
   const calendar = store.commerce.bookingCalendar(scope);
   const slot = await pickStay(calendar);
   const cart = await calendar.addToCart({ slot });

@@ -4,7 +4,9 @@ import type {
   ClientCart,
   CartBuyer,
   CartDeliveryDestination,
+  CartDeliveryDestinationInput,
   CartDelivery,
+  CartDeliveryInput,
   CartLineInput,
   CartLineTypeInput,
   ClientCartQuote,
@@ -27,6 +29,7 @@ import type { ClientCheckoutCartRequest } from "../services/visitorStoreSupport"
 import type { ArkyClient } from "../index";
 import { cartBuyerKey } from "../services/cartSelection";
 import { DurableRequestError, isDefiniteRefusal } from "../utils/durableRequest";
+import { toPostalAddressInput } from "../utils/address";
 import { fingerprint } from "../utils/fingerprint";
 import type { CartConfirmation, CartReview } from "../types/checkoutPolicy";
 import type {
@@ -122,6 +125,21 @@ function buyerFitsScope(buyer: CartBuyer, scope: CartBuyer | undefined): boolean
   return cartBuyerKey(buyer) === cartBuyerKey(scope);
 }
 
+function cartDeliveryDestinationInput(
+  destination: CartDeliveryDestination | CartDeliveryDestinationInput,
+): CartDeliveryDestinationInput {
+  return destination.type === "delivery"
+    ? { type: "delivery", address: toPostalAddressInput(destination.address) }
+    : { type: "pickup", location_id: destination.location_id };
+}
+
+export function cartDeliveryInput(delivery: CartDelivery | CartDeliveryInput): CartDeliveryInput {
+  return {
+    ...delivery,
+    destination: cartDeliveryDestinationInput(delivery.destination),
+  };
+}
+
 function cartLineTypeInput(type: ClientCartLineType): CartLineTypeInput {
   switch (type.type) {
     case "product":
@@ -145,7 +163,10 @@ function cartLineTypeInput(type: ClientCartLineType): CartLineTypeInput {
         minimum: type.minimum,
         choices: type.choices,
         start: subscriptionStartInput(type.start),
-        deliveries: type.deliveries,
+        deliveries: type.deliveries.map((delivery) => ({
+          ...delivery,
+          destination: cartDeliveryDestinationInput(delivery.destination),
+        })),
       };
   }
 }
@@ -189,9 +210,9 @@ export function buyerParty(buyer: CartBuyer | undefined): CompanyPartyQuery {
 export function deliveriesFor(
   cart: ClientCart,
   profileByLine: ReadonlyMap<string, string>,
-  destination: CartDeliveryDestination,
+  destination: CartDeliveryDestinationInput,
   appId: () => string,
-): CartDelivery[] {
+): CartDeliveryInput[] {
   const holdsProducts = (delivery: CartDelivery) => delivery.allocations.some((allocation) => allocation.type === "product");
   if (
     cart.deliveries.some(
@@ -207,7 +228,7 @@ export function deliveriesFor(
     quantities.set(profile, [...(quantities.get(profile) ?? []), { id: line.id, quantity: line.type.quantity }]);
   }
   const used = new Set<string>();
-  const deliveries: CartDelivery[] = [];
+  const deliveries: CartDeliveryInput[] = [];
   for (const lines of quantities.values()) {
     const ids = new Set(lines.map((line) => line.id));
     const previous = cart.deliveries.find(
@@ -216,7 +237,9 @@ export function deliveriesFor(
         delivery.allocations.some((allocation) => allocation.type === "product" && ids.has(allocation.cart_line_id)),
     );
     if (previous) used.add(previous.id);
-    const sameDestination = previous !== undefined && fingerprint(previous.destination) === fingerprint(destination);
+    const sameDestination =
+      previous !== undefined &&
+      fingerprint(cartDeliveryDestinationInput(previous.destination)) === fingerprint(destination);
     deliveries.push({
       id: previous?.id ?? appId(),
       allocations: lines.map((line) => ({ type: "product", cart_line_id: line.id, quantity: line.quantity })),
@@ -225,7 +248,7 @@ export function deliveriesFor(
       timing: previous?.timing ?? { type: "asap" },
     });
   }
-  return [...deliveries, ...cart.deliveries.filter((delivery) => !holdsProducts(delivery))];
+  return [...deliveries, ...cart.deliveries.filter((delivery) => !holdsProducts(delivery)).map(cartDeliveryInput)];
 }
 
 export function createCartStore(context: CartStoreContext, scope: ArkyCartScope) {
@@ -438,7 +461,7 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
       const deliveries =
         holders.length === 1
           ? current.deliveries.map((delivery) => ({
-              ...delivery,
+              ...cartDeliveryInput(delivery),
               allocations: delivery.allocations.map((allocation) =>
                 allocation.type === "product" && allocation.cart_line_id === cart_line_id
                   ? { ...allocation, quantity }

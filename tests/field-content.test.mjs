@@ -139,9 +139,9 @@ test("field content decodes repeated structured array items as objects", () => {
   ]);
 });
 
-test("a record links to any of the twenty-six kinds, and the link names its target by that kind's own id", () => {
-  assert.equal(RECORD_LINK_TYPES.length, 26);
-  assert.equal(new Set(RECORD_LINK_TYPES).size, 26);
+test("a record links to any of the twenty-seven kinds, and the link names its target by that kind's own id", () => {
+  assert.equal(RECORD_LINK_TYPES.length, 27);
+  assert.equal(new Set(RECORD_LINK_TYPES).size, 27);
   for (const type of RECORD_LINK_TYPES) {
     const link = recordLink(type, PLAN_ID);
     assert.equal(link.type, type);

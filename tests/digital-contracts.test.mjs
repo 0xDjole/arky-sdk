@@ -27,8 +27,8 @@ test("digital goods are products: catalog.find queries the catalog index and rea
     }),
     { items: [], cursor: "opaque-next" },
   );
-  await client.commerce.catalog.getProduct({ ...scope, id: ids.product, tier: "default", ...buyer });
-  await client.commerce.catalog.getProductByKey({ ...scope, key: "guide", tier: "default", ...buyer });
+  await client.commerce.catalog.getProduct({ ...scope, id: ids.product, price_list_id: ids.priceList, ...buyer });
+  await client.commerce.catalog.getProductByKey({ ...scope, key: "guide", price_list_id: ids.priceList, ...buyer });
   assert.equal(calls[0].method, "POST");
   assert.equal(calls[0].path, `${clientBase}/catalog-items/query`);
   assert.deepEqual(calls[0].body, {
@@ -42,7 +42,7 @@ test("digital goods are products: catalog.find queries the catalog index and rea
   });
   assert.equal(calls[1].path, `${clientBase}/catalog-items/products/${ids.product}`);
   assert.equal(calls[2].path, `${clientBase}/catalog-items/products/by-key/guide`);
-  for (const call of calls.slice(1)) assert.deepEqual(call.query, { sales_channel_id: ids.channel, market_id: ids.market, tier: "default", ...buyer });
+  for (const call of calls.slice(1)) assert.deepEqual(call.query, { sales_channel_id: ids.channel, market_id: ids.market, price_list_id: ids.priceList, ...buyer });
   assert.equal("query" in client.commerce.catalog, false);
   assert.equal("findItems" in client.commerce.catalog, false);
   assert.equal("digital" in client.commerce, false);

@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { OptionalText, PostalAddress, SortDirection, When } from "./common";
+import type { OptionalText, PostalAddressInput, SortDirection, When } from "./common";
 import type { ProductReference } from "./product";
 import type { ReturnStatus } from "./return";
 
@@ -71,7 +71,7 @@ export interface RentalDetail {
 export type RentalListItem = Rental & { product: ProductReference | null; variant_sku: string | null; units: UserRentalUnit[] };
 
 export type RentalReplacementMethod =
-  | { type: "delivery"; destination: PostalAddress }
+  | { type: "delivery"; destination: PostalAddressInput }
   | { type: "pickup" };
 
 export interface RentalReplacement {

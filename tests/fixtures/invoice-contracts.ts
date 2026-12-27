@@ -1,5 +1,5 @@
-import { createArky, epochMilliseconds, initialize } from "arky-sdk";
-import type { AttachOutsideInvoiceParams, CalendarDate, CorrectedInvoice, CreateOutsideCreditNoteParams, CreateMarketParams, DeletedResponse, ConfirmInvoiceNumbersParams, EpochMilliseconds, FindOrderInvoicesParams, FindUnissuedOrderInvoicesParams, UnissuedOrderInvoice, UnissuedInvoiceReason, UnissuedInvoiceExplanation, FiscalReceiptDetail, GetOrderInvoiceParams, OrderInvoice, InvoiceBuyer, InvoiceBuyerInput, InvoiceBuyerTax, InvoiceNumbers, InvoiceNumbersSeries, NumberingStatus, OrderInvoiceDocument, InvoiceFiscalReceipt, InvoiceFiscalReceiptNumber, OptionalText, InvoiceItem, OrderInvoiceLine, InvoicePaymentDetails, InvoicePaymentReference, InvoicePlace, InvoicePurchaseOrder, InvoiceSupply, InvoiceTaxCalculation, InvoiceTotalGroup, OrderInvoiceType, OrderInvoiceTypeName, OrderInvoiceFindParams, IssuedInvoice, OptionalLocalizedText, OptionalSellerTax, TaxMode, IssueFiscalReceiptsParams, IssueOrderInvoiceParams, OptionalAddress, Order, OrderInvoiceSummary, OrderInvoiceSummaryType, ClientOrderInvoiceParams, OutsideDocument, PostalAddress, PostalAddressInput, ReissuedOrderInvoice, ReissueOrderInvoiceParams, Market, SellerInvoicing, MarketSeller, SellerBankAccount, SellerPaymentReference, SellerTax, TaxRate, UpdateMarketParams } from 'arky-sdk';
+import { createArky, epochMilliseconds, initialize, optionalEmail, optionalPhone, optionalText } from "arky-sdk";
+import type { AttachOutsideInvoiceParams, CalendarDate, CorrectedInvoice, CreateOutsideCreditNoteParams, CreateMarketParams, DeletedResponse, ConfirmInvoiceNumbersParams, EpochMilliseconds, FindOrderInvoicesParams, FindUnissuedOrderInvoicesParams, UnissuedOrderInvoice, UnissuedInvoiceReason, UnissuedInvoiceExplanation, FiscalReceiptDetail, GetOrderInvoiceParams, OrderInvoice, InvoiceBuyer, InvoiceBuyerInput, InvoiceBuyerTax, InvoiceNumbers, InvoiceNumbersSeries, NumberingStatus, OrderInvoiceDocument, InvoiceFiscalReceipt, InvoiceFiscalReceiptNumber, OptionalText, InvoiceItem, OrderInvoiceLine, InvoicePaymentDetails, InvoicePaymentReference, InvoicePlace, InvoicePurchaseOrder, InvoiceSupply, InvoiceTaxCalculation, InvoiceTotalGroup, OrderInvoiceType, OrderInvoiceTypeName, OrderInvoiceFindParams, IssuedInvoice, OptionalLocalizedText, OptionalSellerTax, TaxMode, IssueFiscalReceiptsParams, IssueOrderInvoiceParams, OptionalAddress, OptionalAddressInput, Order, OrderInvoiceSummary, OrderInvoiceSummaryType, ClientOrderInvoiceParams, OutsideDocument, PostalAddress, PostalAddressInput, ReissuedOrderInvoice, ReissueOrderInvoiceParams, Market, SellerInvoicing, MarketSeller, SellerBankAccount, SellerPaymentReference, SellerTax, TaxRate, UpdateMarketParams } from 'arky-sdk';
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -12,16 +12,16 @@ type SpaceApi = Arky["space"];
 const issuedAt = epochMilliseconds(1_788_870_000_000);
 
 const sellerAddress: PostalAddress = {
-  name: null,
-  company: "Klinika d.o.o.",
-  street1: "Titova 1",
-  street2: null,
-  city: "Sarajevo",
-  state: null,
-  postal_code: "71000",
+  name: optionalText(null),
+  company: optionalText("Klinika d.o.o."),
+  street1: optionalText("Titova 1"),
+  street2: optionalText(null),
+  city: optionalText("Sarajevo"),
+  state: optionalText(null),
+  postal_code: optionalText("71000"),
   country: "BA",
-  phone: null,
-  email: null,
+  phone: optionalPhone(null),
+  email: optionalEmail(null),
 };
 
 const invoiceDocument: OrderInvoiceDocument = {
@@ -143,7 +143,7 @@ export type InvoiceContract = [
   Assert<Equal<IssueOrderInvoiceParams["memo"], OptionalText>>,
   Assert<Equal<ReissueOrderInvoiceParams["memo"], OptionalText>>,
   Assert<Equal<InvoiceBuyerInput["type"], "order" | "identity" | "company" | "company_location">>,
-  Assert<Equal<Extract<InvoiceBuyerInput, { type: "identity" }>["address"], OptionalAddress>>,
+  Assert<Equal<Extract<InvoiceBuyerInput, { type: "identity" }>["address"], OptionalAddressInput>>,
   Assert<Equal<Extract<InvoiceBuyerInput, { type: "company" }>, { type: "company"; name: string; address: PostalAddressInput; tax: InvoiceBuyerTax; purchase_order: InvoicePurchaseOrder }>>,
   Assert<Equal<AttachOutsideInvoiceParams["document"], OutsideDocument>>,
   Assert<Missing<AttachOutsideInvoiceParams, "url">>,

@@ -33,19 +33,16 @@ export interface IdentityAddressInput {
 
 export type IdentityStatus =
   | { type: "active" }
-  | { type: "suspended"; at: EpochMilliseconds }
-  | { type: "deleting" };
+  | { type: "suspended"; at: EpochMilliseconds };
 
 export type IdentityStatusDetail =
   | { type: "active" }
-  | { type: "suspended"; at: EpochMilliseconds; reason: string }
-  | { type: "deleting" };
+  | { type: "suspended"; at: EpochMilliseconds; reason: string };
 
 export type IdentityTypeReview =
   | { type: "visitor" }
   | { type: "person"; status: IdentityStatusDetail }
   | { type: "merging"; into_identity_id: string; at: EpochMilliseconds }
-  | { type: "merged"; into_identity_id: string; at: EpochMilliseconds }
   | { type: "erased"; at: EpochMilliseconds };
 
 export interface IdentityStatusReview {
@@ -78,7 +75,6 @@ export type IdentityType =
       addresses: IdentityAddress[];
     }
   | { type: "merging"; into_identity_id: string; at: EpochMilliseconds }
-  | { type: "merged"; into_identity_id: string; at: EpochMilliseconds }
   | { type: "erased"; at: EpochMilliseconds };
 
 export interface Identity {

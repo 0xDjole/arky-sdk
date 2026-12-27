@@ -10,7 +10,7 @@ import type {
   OptionalPhone,
   OptionalText,
   PlaceOfSale,
-  PostalAddress,
+  PostalAddressInput,
   PurchaseOrder,
   SortDirection,
   TaxMode,
@@ -167,17 +167,15 @@ export type OrderLineFulfillment =
   | { type: "none" }
   | { type: "digital_files"; media_ids: string[]; revocation: AccessRevocationStatus }
   | { type: "digital_current_files"; revocation: AccessRevocationStatus }
-  | { type: "physical"; inventory_requirements: OrderInventoryRequirement[]; allow_backorder: boolean }
+  | { type: "physical"; inventory_requirements: OrderInventoryRequirement[] }
   | {
       type: "physical_grams";
       inventory_requirements: OrderInventoryRequirement[];
-      allow_backorder: boolean;
       grams_per_unit: number;
     }
   | {
       type: "physical_millilitres";
       inventory_requirements: OrderInventoryRequirement[];
-      allow_backorder: boolean;
       millilitres_per_unit: number;
     };
 
@@ -449,7 +447,6 @@ export type OrderLineType =
       order_line_id: string;
       sku: OptionalText;
       inventory_requirements: OrderInventoryRequirement[];
-      allow_backorder: boolean;
       money: RentalMoney;
       status: OrderLineStatus;
     };
@@ -511,10 +508,23 @@ export type OrderPromotionActivation =
   | { type: "code"; promotion_code_id: string; code: string }
   | { type: "automatic" };
 
+export type PromotionBuyerKey =
+  | { type: "identity"; identity_id: string }
+  | { type: "email"; email: string }
+  | { type: "phone"; number: string }
+  | { type: "company"; company_id: string }
+  | { type: "company_location"; company_location_id: string };
+
+export type OrderPromotionUsage =
+  | { type: "applied" }
+  | { type: "applied_for_buyer"; buyer: PromotionBuyerKey }
+  | { type: "returned" };
+
 export interface OrderPromotion {
   promotion_id: string;
   promotion_key: string;
   activation: OrderPromotionActivation;
+  usage: OrderPromotionUsage;
 }
 
 export type OrderStatus = "pending" | "confirmed" | "partially_cancelled" | "cancelled";
@@ -804,7 +814,7 @@ export interface CorrectOrderDeliveryAddressParams {
   order_id: string;
   delivery_id: string;
   expected_updated_at: EpochMilliseconds;
-  address: PostalAddress;
+  address: PostalAddressInput;
 }
 
 export interface FindOrderBookingItemsParams {
@@ -973,6 +983,7 @@ export interface OrderFinancialSummary {
   refunded: number;
   refund_pending: number;
   disputed: number;
+  transferred_out: number;
   net_paid: number;
   outstanding: number;
   excess: number;

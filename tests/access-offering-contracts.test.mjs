@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createArky } from "../dist/index.js";
-import { fixedIdFactories, recordFetch } from "./helpers/arky-fixtures.mjs";
+import { fixedIdFactories, ids, recordFetch } from "./helpers/arky-fixtures.mjs";
 
 const baseUrl = "https://api.access-offerings.test";
 const spaceId = "8ccad9a6-502e-440b-8373-b0fbaf36154c";
@@ -257,7 +257,7 @@ test("a move of customers previews one page, starts under the app's id and is co
   const plan = `/v1/spaces/${spaceId}/access-offerings/${offeringId}/plans/${grantId}`;
   const progress = { examined: 5, applied: 1, scheduled: 2, skipped: 2, skip_reasons: [{ reason: "conflict", count: 2 }] };
   const segments = [{
-    market_id: companyId, tier: "retail", source_price_id: accessId, accepted_unit_price: 1500,
+    market_id: companyId, price_list_id: ids.priceList, source_price_id: accessId, accepted_unit_price: 1500,
     change: {
       type: "reprice", timing: "next_renewal",
       price: { price_id: accessId, price_updated_at: 105, unit_amount: 1200, fee_tax: { type: "none" } },

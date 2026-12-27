@@ -64,18 +64,17 @@ export type ProviderType =
       base_url: string;
       calls_configuration_id: string;
       sip_trunk_id: string;
-      viber_sender?: string;
     }
   | {
       type: "simulated_infobip";
       base_url: string;
       calls_configuration_id: string;
       sip_trunk_id: string;
-      viber_sender?: string;
     }
   | { type: "phone_number"; provider_id: string; number: string; setup: PhoneNumberSetup }
   | { type: "sms_number"; provider_id: string; number: string }
   | { type: "sms_name"; provider_id: string; name: string }
+  | { type: "viber_sender"; provider_id: string; sender: string }
   | { type: "eleven_labs"; region: ElevenLabsRegion; setup: ElevenLabsSetup }
   | { type: "simulated_eleven_labs"; setup: SimulatedElevenLabsSetup }
   | { type: "croatia_cis"; certificate: CroatiaCertificate }
@@ -92,8 +91,6 @@ export type ProviderType =
   | { type: "simulated_cerebras" }
   | { type: "whats_app"; phone_number_id: string; callback_url: string; verify_token: string }
   | { type: "simulated_whats_app" }
-  | { type: "viber"; sender: string }
-  | { type: "simulated_viber" }
   | { type: "instagram"; account_id: string; callback_url: string; verify_token: string }
   | { type: "simulated_instagram" }
   | { type: "expo_push"; app_key: string }
@@ -125,7 +122,6 @@ export type SpaceParentLoginType =
   | "twilio"
   | "infobip"
   | "whats_app"
-  | "viber"
   | "instagram"
   | "eleven_labs"
   | "anthropic"
@@ -246,13 +242,11 @@ export interface ConnectInfobipProviderParams {
   webhook_secret: string;
   calls_configuration_id: string;
   sip_trunk_id: string;
-  viber_sender?: string | null;
 }
 
 export interface ConnectSimulatedInfobipProviderParams {
   space_id: string;
   id: string;
-  viber_sender?: string | null;
 }
 
 export interface ReplaceInfobipKeysParams {
@@ -270,7 +264,6 @@ export interface UpdateInfobipConfigParams {
   base_url?: string | null;
   calls_configuration_id?: string | null;
   sip_trunk_id?: string | null;
-  viber_sender?: string | null;
 }
 
 export interface ConnectSmsNumberProviderParams {
@@ -285,6 +278,13 @@ export interface ConnectSmsNameProviderParams {
   id: string;
   provider_id: string;
   name: string;
+}
+
+export interface ConnectViberSenderProviderParams {
+  space_id: string;
+  id: string;
+  provider_id: string;
+  sender: string;
 }
 
 export interface ConnectElevenLabsProviderParams {
@@ -437,19 +437,6 @@ export interface ConnectSimulatedWhatsAppProviderParams {
   id: string;
 }
 
-export interface ConnectViberProviderParams {
-  space_id: string;
-  id: string;
-  sender: string;
-  api_key: string;
-  webhook_secret: string;
-}
-
-export interface ConnectSimulatedViberProviderParams {
-  space_id: string;
-  id: string;
-}
-
 export interface ConnectInstagramProviderParams {
   space_id: string;
   id: string;
@@ -508,14 +495,6 @@ export interface ReplaceWhatsAppKeysParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   access_token: string;
-  webhook_secret: string;
-}
-
-export interface ReplaceViberKeysParams {
-  space_id: string;
-  id: string;
-  expected_updated_at: EpochMilliseconds;
-  api_key: string;
   webhook_secret: string;
 }
 

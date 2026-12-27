@@ -78,7 +78,7 @@ export interface OrderCreditLine {
 }
 
 export type OrderCreditStatus =
-  | { type: "active" }
+  | { type: "active"; credit_note_held: boolean }
   | { type: "voided"; reason?: string; voided_at: EpochMilliseconds };
 
 export interface OrderCredit {

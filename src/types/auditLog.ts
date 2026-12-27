@@ -17,6 +17,7 @@ export type AuditSubjectType =
   | "space"
   | "promotion_code"
   | "promotion"
+  | "price_list"
   | "inventory_item"
   | "product"
   | "product_variant"
@@ -110,7 +111,6 @@ export type AuditLogType =
   | { type: "identity_delegate_revoked"; identity_id: string; delegate_identity_id: string; grant_id: string }
   | { type: "identity_created"; identity_id: string }
   | { type: "identity_updated"; identity_id: string }
-  | { type: "identity_deleted"; identity_id: string }
   | { type: "identity_read"; identity_id: string }
   | { type: "identity_list_read" }
   | { type: "identity_erased"; identity_id: string }
@@ -267,6 +267,9 @@ export type AuditLogType =
   | { type: "booking_service_created"; booking_service_id: string }
   | { type: "booking_service_updated"; booking_service_id: string }
   | { type: "booking_service_deleted"; booking_service_id: string }
+  | { type: "price_list_created"; price_list_id: string }
+  | { type: "price_list_updated"; price_list_id: string }
+  | { type: "price_list_deleted"; price_list_id: string }
   | { type: "layout_created"; layout_id: string }
   | { type: "layout_updated"; layout_id: string }
   | { type: "layout_deleted"; layout_id: string }

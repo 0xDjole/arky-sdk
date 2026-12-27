@@ -4,6 +4,7 @@ import type {
   CommerceParty,
   Currency,
   DeliveryDestination,
+  DeliveryDestinationInput,
   Money,
   EmailContact,
   OptionalAddress,
@@ -189,12 +190,20 @@ export interface SubscriptionDeliveryTerms {
   base_fee: number;
 }
 
+export interface SubscriptionDeliveryTermsInput {
+  id: string;
+  access_rule_ids: string[];
+  destination: DeliveryDestinationInput;
+  shipping_method_id: string;
+  shipping_profile_id: string;
+  base_fee: number;
+}
+
 export interface SubscriptionPricedTerms {
   price: AcceptedPrice;
   unit_price: number;
   quantity: number;
   fee_tax: AccessPlanFeeTax;
-  fresh_on_switch: boolean;
   deliveries: SubscriptionDeliveryTerms[];
   billing_address: OptionalAddress;
   purchase_order: PurchaseOrder;
@@ -204,7 +213,6 @@ export type AccessGrantVersionType =
   | {
       type: "assigned";
       by_identity_id?: string;
-      negotiated_minimum: boolean;
       effective_at: EpochMilliseconds;
       timezone: string;
     }
@@ -221,7 +229,6 @@ export type AccessGrantVersionType =
       renewal: RenewalRules;
       cadence: RecurringCadence;
       commitment: SubscriptionStay;
-      restart_commitment: boolean;
       effective_from_occurrence: number;
       timezone: string;
       anchor: EpochMilliseconds;
@@ -507,7 +514,7 @@ export interface ReviewSwitchSubscriptionParams {
   access_id: string;
   price_id: string;
   choices?: SubscriptionProductChoice[];
-  deliveries?: SubscriptionDeliveryTerms[];
+  deliveries?: SubscriptionDeliveryTermsInput[];
   reason?: string;
 }
 
@@ -520,7 +527,7 @@ export interface SwitchSubscriptionParams {
   target_access_id: string;
   price_id: string;
   choices?: SubscriptionProductChoice[];
-  deliveries?: SubscriptionDeliveryTerms[];
+  deliveries?: SubscriptionDeliveryTermsInput[];
   reason?: string;
 }
 
@@ -537,7 +544,7 @@ export interface ChangeSubscriptionTermsParams {
   expected_updated_at: EpochMilliseconds;
   quantity: number;
   choices?: SubscriptionProductChoice[];
-  deliveries?: SubscriptionDeliveryTerms[];
+  deliveries?: SubscriptionDeliveryTermsInput[];
   billing_address: PostalAddressInput | null;
   purchase_order: PurchaseOrder;
   reason: string;
@@ -626,7 +633,7 @@ export interface GetSubscriptionDeliveryOptionsParams {
   language: string;
   quantity: number;
   choices?: SubscriptionProductChoice[];
-  deliveries?: SubscriptionDeliveryTerms[];
+  deliveries?: SubscriptionDeliveryTermsInput[];
   billing_address: PostalAddressInput | null;
   purchase_order: PurchaseOrder;
 }
@@ -643,7 +650,7 @@ export interface GetSubscriptionSwitchDeliveryOptionsParams {
   to_access_id: string;
   choices?: SubscriptionProductChoice[];
   price_id: string;
-  deliveries?: SubscriptionDeliveryTerms[];
+  deliveries?: SubscriptionDeliveryTermsInput[];
 }
 
 export interface SubscriptionSwitchReview {
@@ -693,7 +700,7 @@ export interface JoinFreeSubscriptionParams {
   access_offering_id: string;
   access_id: string;
   language: string;
-  tier?: string;
+  price_list_id?: string;
   email?: string;
 }
 

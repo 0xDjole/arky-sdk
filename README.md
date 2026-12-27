@@ -17,7 +17,7 @@ Pin the exact version so the Server, Admin, and storefront apps move together.
 | A website or storefront web app | `initialize({ spaceId, salesChannelId }, options)` — reactive store (`catalog_access`, entity `.find`, `store.live`, `content.resolveFields`, cart, checkout, booking calendar, `store.arky`) | `arky-sdk` |
 | Staff consoles, scripts, agents, custom state | `createArky(config)` — unified client (`arky.index`, entity `.find`, `arky.me.find*`, `arky.live`, domain namespaces) | `arky-sdk` |
 | A React app | `createArkyReact<ArkyClient>()` / `createArkyReact<ArkyStore>()` — `.useQuery`, `.useInfiniteQuery`, `.useMutation`, `.options`, `.key`, `.infiniteOptions`, `.infiniteKey`, plus explicit `useLive(spaceId, topics, queryKeys, enabled?)` | `arky-sdk/react` |
-| Standalone helpers | `PIN_MIN_DIGITS`, `PIN_MAX_DIGITS`, `isValidPin`, `mountChallenge`, `preferredCatalogTier`, `canBrowseCatalog`, price formatting, field extraction, collection fields (`topLevelFields`, `childFields`, `collectionFieldInput`), image URLs, pagination, record links (`recordLink`, `recordField`, `RECORD_LINK_TYPES`), payment outcomes, order tokens | `arky-sdk` / `arky-sdk/utils` |
+| Standalone helpers | `PIN_MIN_DIGITS`, `PIN_MAX_DIGITS`, `isValidPin`, `mountChallenge`, `preferredCatalogPriceList`, `canBrowseCatalog`, price formatting, field extraction, collection fields (`topLevelFields`, `childFields`, `collectionFieldInput`), image URLs, pagination, record links (`recordLink`, `recordField`, `RECORD_LINK_TYPES`), payment outcomes, order tokens | `arky-sdk` / `arky-sdk/utils` |
 | Types & errors only | TypeScript types, `ArkyError`, `ArkyApiError`, `ArkyNetworkError` | `arky-sdk/types` |
 
 ## Unified Index & Entity `.find` Model
@@ -38,7 +38,7 @@ Every indexed search across spaces uses entity-owned flat `.find` methods on `cr
 
 ### Defining and Querying a Catalog Index
 
-A `catalog_item_search` index binds `sales_channel_id`, `market_id`, `tier` and `language` when it is created. Its `links` say which records describe the items: the collection, its field that names the item (`link_field_id`), the fields to search and filter by (`field_ids`) and the fields that lead to a parent record (`parent_field_ids`). `fields` names the text values that free text search covers, as `<collection_id>.<link_field_id>.<field_id>`; an empty list covers all of them. Runtime `commerce.catalog.find` calls pass flat query and filter fields directly (`query`, `mode`, `types`, `records`, `choices`, `price`, `price_basis`, `buy_only`, `include_price`, `company_id`, `company_location_id`, `sort`, `direction`, `limit`, `cursor`) — never `sales_channel_id`, `market_id`, `tier`, `language`, or a `context` wrapper.
+A `catalog_item_search` index binds `sales_channel_id`, `market_id`, `price_list_id` and `language` when it is created. Its `links` say which records describe the items: the collection, its field that names the item (`link_field_id`), the fields to search and filter by (`field_ids`) and the fields that lead to a parent record (`parent_field_ids`). `fields` names the text values that free text search covers, as `<collection_id>.<link_field_id>.<field_id>`; an empty list covers all of them. Runtime `commerce.catalog.find` calls pass flat query and filter fields directly (`query`, `mode`, `types`, `records`, `choices`, `price`, `price_basis`, `buy_only`, `include_price`, `company_id`, `company_location_id`, `sort`, `direction`, `limit`, `cursor`) — never `sales_channel_id`, `market_id`, `price_list_id`, `language`, or a `context` wrapper.
 
 ```typescript
 import { createArky } from "arky-sdk";
@@ -53,7 +53,7 @@ await arky.index.create({
     type: "catalog_item_search",
     sales_channel_id: salesChannelId,
     market_id: marketId,
-    tier: "default",
+    price_list_id: "9a4c6e18-2b5d-4f07-8a3e-1c7d5b9f2e40",
     language: { type: "language", language: "en" },
     fields: [],
     links: [
@@ -86,7 +86,7 @@ const page = await typedArky.commerce.catalog.find({
 ## 1. Set Up the Store (`initialize`)
 
 ```typescript
-import { initialize, preferredCatalogTier } from "arky-sdk";
+import { initialize, preferredCatalogPriceList } from "arky-sdk";
 
 const store = initialize(
   { spaceId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" },
@@ -98,7 +98,7 @@ const store = initialize(
 
 const setup = await store.space.load();
 const access = await store.loadCatalogAccess();
-console.log(setup.key, store.market.get()?.seller, store.currency.get(), preferredCatalogTier(access, "product"));
+console.log(setup.key, store.market.get()?.seller, store.currency.get(), preferredCatalogPriceList(access, "product"));
 ```
 
 - **Web Crypto defaults for IDs & order tokens**: `createId`, `createSessionId`, and `createOrderToken` default automatically via `globalThis.crypto` (`randomUUID` / `getRandomValues`) and can still be overridden in runtimes without Web Crypto.
@@ -150,10 +150,10 @@ if (address?.type === "product") {
 
 ## 3. Cart, Checkout & Bookings
 
-- **Cart store**: `store.commerce.cart({ buyer, tier })` gives reactive atoms (`cart`, `product_lines`, `booking_lines`, `subscription_lines`, `forms`, `quote_result`, `confirmation`, `status`, `item_count`) and actions (`ensure`, `addLine`, `setProductQuantity`, `setLineRecords`, `removeLine`, `shipTo`, `selectShippingMethod`, `setBillingAddress`, `setBuyer`, `setPlaceOfSale`, `setPromotionCodes`, `quote`, `precheck`, `review`, `issueChallenge`, `proveCode`, `checkout`, `retainCheckout`, `pendingCheckout`, `recoverCheckout`).
+- **Cart store**: `store.commerce.cart({ buyer, price_list_id })` gives reactive atoms (`cart`, `product_lines`, `booking_lines`, `subscription_lines`, `forms`, `quote_result`, `confirmation`, `status`, `item_count`) and actions (`ensure`, `addLine`, `setProductQuantity`, `setLineRecords`, `removeLine`, `shipTo`, `selectShippingMethod`, `setBillingAddress`, `setBuyer`, `setPlaceOfSale`, `setPromotionCodes`, `quote`, `precheck`, `review`, `issueChallenge`, `proveCode`, `checkout`, `retainCheckout`, `pendingCheckout`, `recoverCheckout`).
 - **Forms**: a store's Access rules say which forms a buyer fills in. After `quote()` the atom `forms` lists them for each line with `answered`. Create the answer as a record of that collection and hand its id to `setLineRecords({ cart_line_id, record_ids })`. A `required_once` form counts as answered as soon as the person has a record in its collection.
-- **Headless checkout**: `store.commerce.checkoutFlow({ buyer, tier })` coordinates steps (`cart`, `details`, `shipping`, `payment`, `paying`, `placed`), multi-channel checkout confirmation (`precheck`, `reviewConfirmation`, `continueConfirmation`, `issueChallenge`, `proveCode`), B2B `on_account` placement, presentation digest changes (`CheckoutFlowError` with `code === "presentation_changed"`), `mountCheckoutAction`, `resumePayment`, `refreshPayment`, and `openOrder`.
-- **Booking calendar**: `store.commerce.bookingCalendar({ buyer, tier })` loads service availability, builds month days and slots, and adds selected slots directly to the cart. `select({ booking_service_id, location_id, selection })` and `setSelection({ guests, booking_offering_id, picks })` set the party and the picked extra services; a slot carries the complete `picks`, the price of every extra service and the whole visit in `from` and `to`.
+- **Headless checkout**: `store.commerce.checkoutFlow({ buyer, price_list_id })` coordinates steps (`cart`, `details`, `shipping`, `payment`, `paying`, `placed`), multi-channel checkout confirmation (`precheck`, `reviewConfirmation`, `continueConfirmation`, `issueChallenge`, `proveCode`), B2B `on_account` placement, presentation digest changes (`CheckoutFlowError` with `code === "presentation_changed"`), `mountCheckoutAction`, `resumePayment`, `refreshPayment`, and `openOrder`.
+- **Booking calendar**: `store.commerce.bookingCalendar({ buyer, price_list_id })` loads service availability, builds month days and slots, and adds selected slots directly to the cart. `select({ booking_service_id, location_id, selection })` and `setSelection({ guests, booking_offering_id, picks })` set the party and the picked extra services; a slot carries the complete `picks`, the price of every extra service and the whole visit in `from` and `to`.
 
 ## 4. Collections, Records & Access
 

@@ -9,6 +9,7 @@ import type {
   OptionalText,
   PlaceOfSale,
   PostalAddress,
+  PostalAddressInput,
   PurchaseOrder,
   SortDirection,
   TaxMode,
@@ -72,8 +73,8 @@ export type CartOrigin =
   | { type: "client"; session_id: string }
   | { type: "reorder"; session_id: string; order_id: string }
   | { type: "space" }
-  | { type: "agent_call"; step_id: string; conversation_message_id: string; caller_verified: boolean }
-  | { type: "agent_chat"; step_id: string; conversation_message_id: string; identity_verified: boolean };
+  | { type: "agent_call"; step_id: string; conversation_message_id: string; verified: boolean }
+  | { type: "agent_chat"; step_id: string; conversation_message_id: string; verified: boolean };
 
 export type CartBookingSession =
   | { type: "none" }
@@ -85,12 +86,23 @@ export type CartDeliveryDestination =
   | { type: "delivery"; address: PostalAddress }
   | { type: "pickup"; location_id: string };
 
+export type CartDeliveryDestinationInput =
+  | { type: "delivery"; address: PostalAddressInput }
+  | { type: "pickup"; location_id: string };
+
 export type CartShipping = { type: "unselected" } | { type: "selected"; shipping_rate_id: string };
 
 export interface CartSubscriptionDelivery {
   id: string;
   access_rule_ids: string[];
   destination: CartDeliveryDestination;
+  shipping: CartShipping;
+}
+
+export interface CartSubscriptionDeliveryInput {
+  id: string;
+  access_rule_ids: string[];
+  destination: CartDeliveryDestinationInput;
   shipping: CartShipping;
 }
 
@@ -146,7 +158,7 @@ export type CartLineTypeInput =
       minimum?: SubscriptionMinimum;
       choices: SubscriptionProductChoice[];
       start: SubscriptionStartInput;
-      deliveries?: CartSubscriptionDelivery[];
+      deliveries?: CartSubscriptionDeliveryInput[];
     };
 
 export interface CartLineInput {
@@ -171,6 +183,14 @@ export interface CartDelivery {
   id: string;
   allocations: CartDeliveryAllocation[];
   destination: CartDeliveryDestination;
+  shipping: CartShipping;
+  timing: CartDeliveryTiming;
+}
+
+export interface CartDeliveryInput {
+  id: string;
+  allocations: CartDeliveryAllocation[];
+  destination: CartDeliveryDestinationInput;
   shipping: CartShipping;
   timing: CartDeliveryTiming;
 }
@@ -243,7 +263,7 @@ export type ClientCartOrigin =
 
 export type ClientCartLineType =
   | Extract<CartLineType, { type: "product" }>
-  | Extract<CartLineType, { type: "booking" }>
+  | Omit<Extract<CartLineType, { type: "booking" }>, "allow_overbook">
   | (Omit<Extract<CartLineType, { type: "subscription" }>, "start"> & { start: ClientSubscriptionStart });
 
 export interface ClientCartLine {
@@ -306,13 +326,13 @@ export interface ClientReorderedCart {
 
 export interface CartSubscriptionDeliveries {
   cart_line_id: string;
-  deliveries: CartSubscriptionDelivery[];
+  deliveries: CartSubscriptionDeliveryInput[];
 }
 
 export interface SubscriptionDeliveryChoice {
   id: string;
   access_rule_ids: string[];
-  destination: CartDeliveryDestination;
+  destination: CartDeliveryDestinationInput;
 }
 
 export interface SubscriptionDeliveryChoices {
@@ -776,8 +796,8 @@ export interface CreateCartParams {
   market_id: string;
   place_of_sale?: PlaceOfSale;
   lines?: CartLineInput[];
-  deliveries?: CartDelivery[];
-  billing_address?: PostalAddress | null;
+  deliveries?: CartDeliveryInput[];
+  billing_address?: PostalAddressInput | null;
   promotion_codes?: string[];
 }
 
@@ -790,8 +810,8 @@ export interface UpdateCartParams {
   market_id?: string;
   place_of_sale?: PlaceOfSale;
   lines?: CartLineInput[];
-  deliveries?: CartDelivery[];
-  billing_address?: PostalAddress | null;
+  deliveries?: CartDeliveryInput[];
+  billing_address?: PostalAddressInput | null;
   promotion_codes?: string[];
 }
 
@@ -882,8 +902,8 @@ export interface QuotePurchaseParams {
   market_id: string;
   place_of_sale?: PlaceOfSale;
   lines: CartLineInput[];
-  deliveries: CartDelivery[];
-  billing_address: PostalAddress | null;
+  deliveries: CartDeliveryInput[];
+  billing_address: PostalAddressInput | null;
   promotion_codes: string[];
 }
 
@@ -970,8 +990,8 @@ export interface ClientUpdateCartParams extends ClientCartTarget {
   market_id?: string;
   place_of_sale?: PlaceOfSale;
   lines?: CartLineInput[];
-  deliveries?: CartDelivery[];
-  billing_address?: PostalAddress | null;
+  deliveries?: CartDeliveryInput[];
+  billing_address?: PostalAddressInput | null;
   promotion_codes?: string[];
 }
 

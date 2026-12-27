@@ -449,7 +449,7 @@ test("client cart reads send the recovery credential only in the cart-token head
 test("client money helpers preserve exact zero, need an explicit locale and reject invalid minor units", () => {
   const client = createArky({ ...fixedIdFactories, apiUrl: baseUrl });
   assert.equal("utils" in client, false);
-  const price = { level: { type: "buy", mode: { type: "instant" } }, tier: "default", price_id: ids.price, tax_mode: "inclusive", unit_price: { amount: 0, currency: "eur" }, compare_at: null, priced_at: 1 };
+  const price = { level: { type: "buy", mode: { type: "instant" } }, price_list_id: ids.priceList, price_id: ids.price, tax_mode: "inclusive", unit_price: { amount: 0, currency: "eur" }, compare_at: null, priced_at: 1 };
   assert.equal(getPriceAmount(price), 0);
   assert.equal(formatPrice(price, "it"), formatMinor(0, "eur", "it"));
   assert.notEqual(formatPrice(price, "it"), "");
@@ -464,7 +464,7 @@ test("client money helpers preserve exact zero, need an explicit locale and reje
 test("SDK_VERSION equals the package version", async () => {
   const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   assert.equal(SDK_VERSION, packageJson.version);
-  assert.equal(SDK_VERSION, "0.36.0");
+  assert.equal(SDK_VERSION, "0.37.1");
 });
 
 test("recursive storefront declarations never degrade to any", async () => {

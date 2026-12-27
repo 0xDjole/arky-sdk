@@ -25,19 +25,30 @@ export interface SelectOption {
 }
 
 export interface PostalAddress {
-  name: string | null;
-  company: string | null;
-  street1: string | null;
-  street2: string | null;
-  city: string | null;
-  state: string | null;
-  postal_code: string | null;
+  name: OptionalText;
+  company: OptionalText;
+  street1: OptionalText;
+  street2: OptionalText;
+  city: OptionalText;
+  state: OptionalText;
+  postal_code: OptionalText;
   country: string;
-  phone: string | null;
-  email: string | null;
+  phone: OptionalPhone;
+  email: OptionalEmail;
 }
 
-export type PostalAddressInput = Pick<PostalAddress, "country"> & Partial<Omit<PostalAddress, "country">>;
+export interface PostalAddressInput {
+  country: string;
+  name?: string | null;
+  company?: string | null;
+  street1?: string | null;
+  street2?: string | null;
+  city?: string | null;
+  state?: string | null;
+  postal_code?: string | null;
+  phone?: string | null;
+  email?: string | null;
+}
 
 export interface EmailContact {
   email: string;
@@ -148,15 +159,23 @@ export type OptionalLocalizedText = { type: "none" } | { type: "text"; text: Loc
 
 export type OptionalPhone = { type: "none" } | { type: "phone"; number: string };
 
+export type OptionalEmail = { type: "none" } | { type: "email"; email: string };
+
 export type Weight = { type: "none" } | { type: "grams"; grams: number };
 
 export type OptionalEmailContact = { type: "none" } | { type: "email"; email: string; language: string };
 
 export type OptionalAddress = { type: "none" } | { type: "address"; address: PostalAddress };
 
+export type OptionalAddressInput = { type: "none" } | { type: "address"; address: PostalAddressInput };
+
 export type DeliveryDestination =
   | { type: "delivery"; address: PostalAddress }
   | { type: "pickup"; location_id: string; address: PostalAddress };
+
+export type DeliveryDestinationInput =
+  | { type: "delivery"; address: PostalAddressInput }
+  | { type: "pickup"; location_id: string; address: PostalAddressInput };
 
 export type PurchaseOrder = { type: "none" } | { type: "number"; number: string };
 

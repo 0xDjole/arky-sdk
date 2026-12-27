@@ -196,7 +196,7 @@ import { createPaymentOptionApi } from "./api/paymentOption";
 import { createPhoneNumberApi } from "./api/phoneNumber";
 import { createNetworkSpaceApi, createStandardSpaceApi } from "./api/networkSpace";
 import { createPlatformApi } from "./api/platform";
-import { createCatalogApi, createPriceApi } from "./api/price";
+import { createCatalogApi, createPriceApi, createPriceListApi } from "./api/price";
 import { createProductApi, createProductVariantApi } from "./api/product";
 import { createPromotionApi, createPromotionCodeApi } from "./api/promotion";
 import { createRentalApi } from "./api/rental";
@@ -298,7 +298,17 @@ export {
   getPriceAmount,
 } from "./utils/price";
 export { PIN_MIN_DIGITS, PIN_MAX_DIGITS, isValidPin } from "./utils/pin";
-export { canBrowseCatalog, preferredCatalogTier } from "./utils/catalog";
+export { canBrowseCatalog, preferredCatalogPriceList } from "./utils/catalog";
+export {
+  fromOptionalEmail,
+  fromOptionalPhone,
+  fromOptionalText,
+  isPostalAddress,
+  optionalEmail,
+  optionalPhone,
+  optionalText,
+  toPostalAddressInput,
+} from "./utils/address";
 export {
   ChallengeUnavailableError,
   challengeScriptUrl,
@@ -1467,7 +1477,7 @@ function createArkyCore(
         access_offering_id: params.access_offering_id,
         access_id: params.access_id,
         ...(params.access_plan_id !== undefined ? { access_plan_id: params.access_plan_id } : {}),
-        ...(params.tier !== undefined ? { tier: params.tier } : {}),
+        ...(params.price_list_id !== undefined ? { price_list_id: params.price_list_id } : {}),
         language: params.language,
         email: params.email,
       },
@@ -1803,6 +1813,7 @@ function createArkyCore(
         bookingService: createBookingServiceApi(apiConfig),
         bookingResource: createBookingResourceApi(apiConfig),
         bookingOffering: createBookingOfferingApi(apiConfig),
+        priceList: createPriceListApi(apiConfig),
         price: createPriceApi(apiConfig),
         cart: visitorCartApi,
         order: {
