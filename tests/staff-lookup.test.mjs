@@ -35,7 +35,7 @@ test("staff create, inspect and delete unified lookup and search indexes by exac
       id: factoryId(3),
       key: "staff-posts",
       type: {
-        type: "staff_record_search",
+        type: "record_search",
         collection_id,
         embedding: { type: "embedded", config: { fields: [factoryId(3), factoryId(4)], provider_id, model: "text-embedding-3-large", dimensions: 3072 } },
       },

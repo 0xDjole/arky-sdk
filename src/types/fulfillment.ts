@@ -38,21 +38,24 @@ export type FulfillmentType =
 
 export type ManualDeliveryLocation = { type: "unassigned" } | { type: "assigned"; location_id: string };
 
+export type FulfillmentDestination =
+  | { type: "address"; address: PostalAddress }
+  | { type: "erased"; country: string };
+
 export type FulfillmentMethod =
   | {
       type: "automatic_delivery";
-      destination: PostalAddress;
+      destination: FulfillmentDestination;
       location_id: string;
       trackings: Tracking[];
     }
   | {
       type: "manual_delivery";
-      destination: PostalAddress;
+      destination: FulfillmentDestination;
       location: ManualDeliveryLocation;
       trackings: Tracking[];
     }
-  | { type: "pickup"; location_id: string }
-  | { type: "erased"; country: string };
+  | { type: "pickup"; location_id: string };
 
 export type FulfillmentHoldReason =
   | { type: "awaiting_payment" }

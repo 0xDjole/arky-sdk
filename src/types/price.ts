@@ -4,7 +4,7 @@ import type { IndexRecordQuery } from "./lookup";
 import type { RecurringCadence } from "./accessOffering";
 import type { CheckoutMode } from "./permission";
 
-export type { BillingInterval, RecurringCadence, SubscriptionStay, StayEnd } from "./accessOffering";
+export type { BillingInterval, GrantStay, OneTimeStay, RecurringCadence, SubscriptionStay, StayEnd } from "./accessOffering";
 
 export type PriceListStatus = { type: "active" } | { type: "archived" };
 
@@ -189,6 +189,13 @@ export type CatalogAccessLevel =
   | { type: "see_prices" }
   | { type: "buy"; mode: CheckoutMode };
 
+export type BookingDeposit =
+  | { type: "full" }
+  | { type: "percentage"; basis_points: number }
+  | { type: "fixed_per_guest"; amount: number }
+  | { type: "fixed_per_booking"; amount: number }
+  | { type: "fixed"; amount: number };
+
 export interface ClientPrice {
   level: CatalogAccessLevel;
   price_list_id: string;
@@ -197,6 +204,16 @@ export interface ClientPrice {
   unit_price: Money;
   compare_at: number | null;
   priced_at: EpochMilliseconds;
+}
+
+export interface ClientProductPrice extends ClientPrice {
+  pricing: VolumePricing;
+  deposit: ProductDeposit;
+}
+
+export interface ClientBookingPrice extends ClientPrice {
+  pricing: VolumePricing;
+  deposit: BookingDeposit;
 }
 
 export type PriceParentFilter =

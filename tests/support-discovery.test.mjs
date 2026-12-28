@@ -69,7 +69,7 @@ function conversationRecord(overrides = {}) {
     subject: { type: "text", text: "Delivery" },
     participants: { [ids.user]: { type: "identity", read: { type: "unread" } } },
     assignee: { type: "none" },
-    type: { type: "email", contact, automation_trigger_id: replyRuleId },
+    type: { type: "email", contact, automation_node_id: replyRuleId },
     state: { type: "waiting_for_space", reason: "direct" },
     context: { inputs: {}, extractions: [] },
     next_message_sequence: 2,
@@ -137,7 +137,7 @@ test("staff starts an email conversation for a contact with the automation trigg
     message: messageRecord(staffReply("We can help.", emailDelivery)),
   };
   const calls = recordFetch(context, () => answer);
-  const params = { space_id: SPACE_ID, id: conversationId, message_id: messageId, inbox_id: inboxId, identity_id: ids.user, contact, subject: "Delivery", automation_trigger_id: replyRuleId, text: "We can help." };
+  const params = { space_id: SPACE_ID, id: conversationId, message_id: messageId, inbox_id: inboxId, identity_id: ids.user, contact, subject: "Delivery", automation_node_id: replyRuleId, text: "We can help." };
   assert.deepEqual(await support().inboxConversation.startEmail(params), answer);
   assert.deepEqual(await support().inboxConversation.startEmail(params), answer);
   assert.equal(calls.length, 2);
@@ -149,14 +149,14 @@ test("staff starts an email conversation for a contact with the automation trigg
 });
 
 test("staff choose the automation trigger a conversation's replies are sent under, and a reply sends its own text without a template", async (context) => {
-  const chosen = conversationRecord({ type: { type: "email", contact, automation_trigger_id: returnsRuleId } });
+  const chosen = conversationRecord({ type: { type: "email", contact, automation_node_id: returnsRuleId } });
   const answer = { conversation: chosen, message: messageRecord(staffReply("Your parcel ships today.", emailDelivery), { id: promptId, sequence: 2 }) };
   const calls = recordFetch(context, (call) => call.path.endsWith("/reply-email") ? chosen : answer);
   const api = support().inboxConversation;
-  assert.deepEqual(await api.selectReplyEmail({ space_id: SPACE_ID, conversation_id: conversationId, expected_automation_trigger_id: replyRuleId, automation_trigger_id: returnsRuleId }), chosen);
+  assert.deepEqual(await api.selectReplyEmail({ space_id: SPACE_ID, conversation_id: conversationId, expected_automation_node_id: replyRuleId, automation_node_id: returnsRuleId }), chosen);
   await api.reply({ space_id: SPACE_ID, conversation_id: conversationId, id: promptId, newest_message_sequence: 6, text: "Your parcel ships today.", delivery: "email" });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/spaces/${SPACE_ID}/inbox-conversations/${conversationId}/reply-email`, { expected_automation_trigger_id: replyRuleId, automation_trigger_id: returnsRuleId }],
+    ["POST", `/v1/spaces/${SPACE_ID}/inbox-conversations/${conversationId}/reply-email`, { expected_automation_node_id: replyRuleId, automation_node_id: returnsRuleId }],
     ["POST", `/v1/spaces/${SPACE_ID}/inbox-conversations/${conversationId}/messages`, { id: promptId, newest_message_sequence: 6, text: "Your parcel ships today.", delivery: "email" }],
   ]);
   assert.equal("expected_updated_at" in calls[0].body, false);
@@ -241,7 +241,7 @@ test("conversation history pages its messages with the empty-page continuation a
       [ids.member]: { type: "space", read: { type: "unread" } },
     },
     assignee: { type: "identity", identity_id: ids.member },
-    type: { type: "chat_and_email", contact, identity_id: ids.user, automation_trigger_id: replyRuleId },
+    type: { type: "chat_and_email", contact, identity_id: ids.user, automation_node_id: replyRuleId },
     access: "read",
   });
   const message = messageRecord({ type: "chat", ...chatSender, text: "Help", media_ids: [] });
@@ -375,12 +375,12 @@ test("channel-owned inboxes with embedded agent steps and conversation lifecycle
         type: "upgrade_to_email",
         text: { en: "Your email?" },
         subject: { en: "Chat follow-up" },
-        reply_automation_trigger_id: replyRuleId,
+        reply_automation_node_id: replyRuleId,
         next_step_key: "name",
       },
     },
     { key: "name", type: { type: "input_text", text: { en: "Your name?" }, next_step_key: "thanks" } },
-    { key: "thanks", type: { type: "send_email", automation_trigger_id: "2c4e6a8c-0e1f-4b3d-9f5a-7c9e1b3d5f7a", next_step_key: "team" } },
+    { key: "thanks", type: { type: "send_email", automation_node_id: "2c4e6a8c-0e1f-4b3d-9f5a-7c9e1b3d5f7a", next_step_key: "team" } },
     { key: "team", type: { type: "hand_off_to_team" } },
     { key: "peer", type: { type: "peer_chat" } },
     { key: "doctor", type: { type: "agent", config: agentConfig, hand_over_step_key: "team" } },

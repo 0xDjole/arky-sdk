@@ -501,8 +501,8 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         return apiConfig.httpClient.post<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/reply-email`,
           {
-            expected_automation_trigger_id: params.expected_automation_trigger_id,
-            automation_trigger_id: params.automation_trigger_id,
+            expected_automation_node_id: params.expected_automation_node_id,
+            automation_node_id: params.automation_node_id,
           },
           options,
         );

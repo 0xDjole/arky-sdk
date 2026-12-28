@@ -558,6 +558,10 @@ export interface OrderTotals {
 
 export type OrderDeliveryStep = "on_hold" | "scheduled" | "open" | "packed" | "ready" | "dispatched" | "delivered" | "none";
 
+export type OrderPrivacy =
+  | { type: "active" }
+  | { type: "erased"; at: EpochMilliseconds };
+
 export interface Order {
   id: string;
   number: string;
@@ -578,6 +582,7 @@ export interface Order {
   currency: Currency;
   promotions: OrderPromotion[];
   billing_address: OptionalAddress;
+  privacy: OrderPrivacy;
   language: string;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -699,7 +704,7 @@ export type OrderBookingItemRow = OrderBookingItemFullRow | OrderBookingItemTake
 
 export interface OrderBookingItemReminder {
   automation_id: string;
-  automation_trigger_id: string;
+  automation_node_id: string;
   result: ReminderResult | null;
   sent_at: EpochMilliseconds | null;
 }

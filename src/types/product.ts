@@ -13,7 +13,8 @@ import type {
   BookingPriceUnit,
   CatalogContext,
   CatalogReadOptions,
-  ClientPrice,
+  ClientBookingPrice,
+  ClientProductPrice,
   PriceStatus,
   ProductDeposit,
   ProductPriceChange,
@@ -344,14 +345,14 @@ export interface ClientProductVariant {
   fulfillment: ClientVariantFulfillment;
   in_stock: boolean;
   status: ProductVariantStatus;
-  price: ClientPrice | null;
+  price: ClientProductPrice | null;
 }
 
 export type ClientBookingService = Omit<BookingService, "access">;
 
 export type ClientBookingOffering = Omit<BookingOffering, "type"> & {
   type: ClientBookingOfferingType;
-  price: ClientPrice | null;
+  price: ClientBookingPrice | null;
   price_unit: BookingPriceUnit | null;
 };
 

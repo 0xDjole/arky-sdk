@@ -38,14 +38,35 @@ export type TestSpaceStatus =
   | { type: "active" }
   | { type: "deleting" };
 
+export type NetworkPeopleScope = "isolated" | "shared" | "hybrid";
+
 export type SpaceType =
-  | { type: "isolated_network"; identity_id: string; status: NetworkSpaceStatus; domains: NetworkSpaceDomain[] }
-  | { type: "shared_network"; identity_id: string; status: NetworkSpaceStatus; domains: NetworkSpaceDomain[] }
-  | { type: "hybrid_network"; identity_id: string; status: NetworkSpaceStatus; domains: NetworkSpaceDomain[] }
+  | {
+      type: "isolated_network";
+      identity_id: string;
+      residency: DataResidency;
+      status: NetworkSpaceStatus;
+      domains: NetworkSpaceDomain[];
+    }
+  | {
+      type: "shared_network";
+      identity_id: string;
+      residency: DataResidency;
+      status: NetworkSpaceStatus;
+      domains: NetworkSpaceDomain[];
+    }
+  | {
+      type: "hybrid_network";
+      identity_id: string;
+      residency: DataResidency;
+      status: NetworkSpaceStatus;
+      domains: NetworkSpaceDomain[];
+    }
   | {
       type: "standard";
       network_space_id: string;
       identity_id: string;
+      residency: DataResidency;
       status: StandardSpaceStatus;
       domains: SpaceDomain[];
     }
@@ -92,6 +113,7 @@ export interface Space {
   id: string;
   key: string;
   type: SpaceType;
+  network_people_scope: NetworkPeopleScope;
   residency: DataResidency;
   retention: SpaceRetention;
   created_at: EpochMilliseconds;
@@ -118,7 +140,7 @@ export type FeatureType =
   | "automations"
   | "webhooks"
   | "inboxes"
-  | "audience_campaigns"
+  | "identity_batches"
   | "test_spaces"
   | "space_locations";
 

@@ -48,6 +48,7 @@ export const typedRetainedOrder: Order = {
     phone: { type: "none" },
   },
   buyer: { type: "identity" },
+  privacy: { type: "active" },
   market_id: "9c1d5e83-4a27-4f60-b8e2-6d3a0f7c1b94",
   sales_channel_id: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28",
   place_of_sale: { type: "none" },

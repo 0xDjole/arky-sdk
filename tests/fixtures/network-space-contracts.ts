@@ -17,6 +17,7 @@ import type {
   CreateSpaceOwner,
   CreateSpaceParams,
   CreateSpaceType,
+  DataResidency,
   DayFeatureType,
   EpochMilliseconds,
   FeatureType,
@@ -74,20 +75,21 @@ export type NetworkSpaceContracts = [
   Assert<Equal<Arky["carrier"]["signedIn"], CarriedSignIn | null>>,
   Assert<Missing<CreateArkyConfig, "networkIdentity">>,
   Assert<Equal<Space["type"], SpaceType>>,
-  Assert<Equal<keyof Space, "id" | "key" | "type" | "residency" | "retention" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof Space, "id" | "key" | "type" | "residency" | "network_people_scope" | "retention" | "created_at" | "updated_at">>,
   Assert<Missing<Space, "status" | "seller" | "invoicing" | "fulfillment">>,
   Assert<
     Equal<
       SpaceType,
-      | { type: "isolated_network"; identity_id: string; status: NetworkSpaceStatus; domains: NetworkSpaceDomain[] }
-      | { type: "shared_network"; identity_id: string; status: NetworkSpaceStatus; domains: NetworkSpaceDomain[] }
-      | { type: "hybrid_network"; identity_id: string; status: NetworkSpaceStatus; domains: NetworkSpaceDomain[] }
+      | { type: "isolated_network"; identity_id: string; status: NetworkSpaceStatus; domains: NetworkSpaceDomain[]; residency: DataResidency }
+      | { type: "shared_network"; identity_id: string; status: NetworkSpaceStatus; domains: NetworkSpaceDomain[]; residency: DataResidency }
+      | { type: "hybrid_network"; identity_id: string; status: NetworkSpaceStatus; domains: NetworkSpaceDomain[]; residency: DataResidency }
       | {
           type: "standard";
           network_space_id: string;
           identity_id: string;
           status: StandardSpaceStatus;
           domains: SpaceDomain[];
+          residency: DataResidency;
         }
       | {
           type: "standard_test";

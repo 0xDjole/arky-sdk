@@ -169,6 +169,8 @@ export type OptionalAddress = { type: "none" } | { type: "address"; address: Pos
 
 export type OptionalAddressInput = { type: "none" } | { type: "address"; address: PostalAddressInput };
 
+export type SecretInput = { type: "keep" } | { type: "replace"; value: string };
+
 export type DataResidency = "any" | "eu_only";
 
 export type RetentionPolicy = { type: "forever" } | { type: "delete_after"; days: Days };

@@ -56,15 +56,15 @@ test("message history and an automation preview send only their own fields, and 
   const signal = new AbortController().signal;
   await api.message.find({ space_id: spaceId, index: "messages", to: "buyer@example.test", type: "email", order_id: ids.order, limit: 25, cursor: "opaque:+/=" }, { signal, headers: { "x-request-trace": "delivery-contract" } });
   await api.message.find({ space_id: spaceId, index: "messages", type: "phone", automation_id: ids.form, automation_run_id: ids.cart });
-  await api.message.find({ space_id: spaceId, index: "messages", type: "webhook", automation_trigger_id: ruleId });
+  await api.message.find({ space_id: spaceId, index: "messages", type: "webhook", automation_node_id: ruleId });
   await api.message.get({ space_id: spaceId, id: notificationId });
-  await client.automation.preview({ space_id: spaceId, id: ruleId, step_key: "send", language: "bs" });
+  await client.automation.preview({ space_id: spaceId, id: ruleId, node_key: "send", language: "bs" });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `/v1/spaces/${spaceId}/messages/query`, {}, { index: "messages", to: "buyer@example.test", type: "email", order_id: ids.order, limit: 25, cursor: "opaque:+/=" }],
     ["POST", `/v1/spaces/${spaceId}/messages/query`, {}, { index: "messages", type: "phone", automation_id: ids.form, automation_run_id: ids.cart }],
-    ["POST", `/v1/spaces/${spaceId}/messages/query`, {}, { index: "messages", type: "webhook", automation_trigger_id: ruleId }],
+    ["POST", `/v1/spaces/${spaceId}/messages/query`, {}, { index: "messages", type: "webhook", automation_node_id: ruleId }],
     ["GET", `/v1/spaces/${spaceId}/messages/${notificationId}`, {}, null],
-    ["POST", `/v1/spaces/${spaceId}/automations/${ruleId}/preview`, {}, { step_key: "send", language: "bs" }],
+    ["POST", `/v1/spaces/${spaceId}/automations/${ruleId}/preview`, {}, { node_key: "send", language: "bs" }],
   ]);
   assert.equal(calls[0].signal, signal);
   assert.equal(calls[0].headers.get("x-request-trace"), "delivery-contract");
@@ -102,18 +102,18 @@ test("minimum progress is read for exactly one user, company or company location
 test("staff send one booking line's reminder at once by naming the reminder automation trigger", async (context) => {
   const answered = {
     automation_id: ruleId,
-    automation_trigger_id: notificationId,
+    automation_node_id: notificationId,
     result: { type: "sent", outgoing_message_ids: [notificationId] },
     sent_at: 1_700_000_000_000,
   };
   const calls = recordFetch(context, () => answered);
   const api = admin().automation;
   assert.deepEqual(
-    await api.sendBookingReminder({ space_id: spaceId, order_id: ids.order, order_booking_item_id: "line/one", automation_trigger_id: notificationId }),
+    await api.sendBookingReminder({ space_id: spaceId, order_id: ids.order, order_booking_item_id: "line/one", automation_node_id: notificationId }),
     answered,
   );
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `/v1/spaces/${spaceId}/orders/${ids.order}/booking-items/line%2Fone/reminder`, {}, { automation_trigger_id: notificationId }],
+    ["POST", `/v1/spaces/${spaceId}/orders/${ids.order}/booking-items/line%2Fone/reminder`, {}, { automation_node_id: notificationId }],
   ]);
   assert.equal("notification" in admin().notification, false);
 });

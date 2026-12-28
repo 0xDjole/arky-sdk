@@ -1,7 +1,6 @@
 import type {
   AcceptSpaceInviteParams,
   Access,
-  AccessCondition,
   AccessDetail,
   AccessEntry,
   AccessGrantItemType,
@@ -13,7 +12,8 @@ import type {
   AccessRuleType,
   AccessRuleTypeName,
   AccessSource,
-  AutomationClass,
+  AutomationTriggerName,
+  AutomationType,
   BookingResource,
   BookingResourceType,
   BookingServiceScope,
@@ -170,9 +170,9 @@ export type MembershipDiscoveryContracts = [
     | "sign_in_phone" | "sign_in_email" | "create_dependent_identity" | "identity_recovery"
     | "identities" | "identities_deny" | "access_grants" | "delegates"
     | "collections" | "create_records" | "read_indexes" | "inboxes" | "conversations" | "start_conversations"
-    | "call_recordings" | "messaging" | "ai_tools" | "bookings" | "booking_resources" | "booking_services"
+    | "call_recordings" | "messages" | "ai_tools" | "bookings" | "booking_resources" | "booking_services"
     | "book_services" | "change_own_bookings" | "receive_bookings" | "layouts" | "products" | "subscriptions"
-    | "catalog" | "apply_promotions" | "own_orders" | "orders" | "payments" | "fulfillment" | "inventory" | "promotions" | "experiments" | "automations" | "analytics"
+    | "catalog" | "apply_promotions" | "own_orders" | "orders" | "payments" | "fulfillment" | "inventory" | "promotions" | "experiments" | "automations" | "run_automations" | "analytics"
     | "get_product" | "rent_product" | "booking_sessions" | "product_allowance" | "purchase_limit"
     | "purchase_minimum" | "space_features"
     | "company_admin" | "company_profile" | "company_addresses" | "company_access_grants"
@@ -193,7 +193,8 @@ export type MembershipDiscoveryContracts = [
   Assert<Equal<PermissionInboxScope, { type: "all" } | { type: "ids"; inbox_ids: string[] } | { type: "keys"; keys: string[] }>>,
   Assert<Equal<CollectionFieldScope, { type: "all" } | { type: "selected"; field_ids: string[] }>>,
   Assert<Equal<Extract<AccessRuleType, { type: "ai_tools" }>, { type: "ai_tools" }>>,
-  Assert<Equal<Extract<AccessRuleType, { type: "messaging" }>, { type: "messaging"; action: PermissionAction }>>,
+  Assert<Equal<Extract<AccessRuleType, { type: "messages" }>, { type: "messages"; action: PermissionAction }>>,
+  Assert<Equal<Extract<AccessRuleType, { type: "run_automations" }>, { type: "run_automations"; scope: PermissionAutomationScope }>>,
   Assert<Equal<Extract<AccessRuleType, { type: "inboxes" }>, { type: "inboxes"; action: PermissionAction }>>,
   Assert<Equal<Extract<AccessRuleType, { type: "book_services" }>, { type: "book_services"; services: BookingServiceScope; conditions: RecordCondition[]; forms: AccessForm[] }>>,
   Assert<Equal<Extract<AccessRuleType, { type: "change_own_bookings" }>, { type: "change_own_bookings"; services: BookingServiceScope; closes_before_start: Duration }>>,
@@ -204,11 +205,7 @@ export type MembershipDiscoveryContracts = [
   Assert<Equal<BookingServiceScope, { type: "all" } | { type: "all_except"; booking_service_ids: string[] } | { type: "selected"; booking_service_ids: string[] }>>,
   Assert<Equal<AccessForm["type"], "required_once" | "required_every_time" | "optional">>,
   Assert<Equal<Omit<Extract<AccessForm, { type: "required_once" }>, "type">, { collection_id: string; link_field_id: string }>>,
-  Assert<Equal<RecordCondition["type"], "in_records" | "not_in_records" | "field_present" | "select_in" | "boolean_equals" | "number_at_least" | "number_at_most" | "number_between" | "date_years_at_least" | "date_years_at_most" | "date_years_between">>,
-  Assert<RequiredField<RecordCondition, "collection_id">>,
-  Assert<RequiredField<RecordCondition, "link_field_id">>,
-  Assert<RequiredField<RecordCondition, "field_id">>,
-  Assert<Equal<AccessCondition["type"], "phone" | "email" | "pin" | RecordCondition["type"]>>,
+  Assert<Equal<RecordCondition["type"], "phone" | "email" | "pin" | "in_records" | "not_in_records" | "field_present" | "select_in" | "boolean_equals" | "number_at_least" | "number_at_most" | "number_between" | "date_years_at_least" | "date_years_at_most" | "date_years_between">>,
   Assert<Equal<PermissionCollectionFilter["type"], "in_collections" | "in_collection_keys" | "text" | "number" | "boolean" | "identity" | "booking_resource">>,
   Assert<Equal<Extract<AccessRuleType, { type: "fulfillment" }>, { type: "fulfillment"; action: PermissionAction; scope: LocationScope }>>,
   Assert<Equal<Extract<AccessRuleType, { type: "inventory" }>, { type: "inventory"; action: PermissionAction; scope: LocationScope }>>,
@@ -252,11 +249,11 @@ export type MembershipDiscoveryContracts = [
   Assert<Equal<PermissionStandardSpaceAccessScope, { type: "all" } | { type: "filtered"; filters: PermissionStandardSpaceAccessFilter[] }>>,
   Assert<Equal<PermissionStandardSpaceAccessFilter, { type: "spaces"; space_ids: string[] } | { type: "accesses"; access_ids: string[] }>>,
   Assert<RequiredField<Extract<AccessRuleType, { type: "orders" }>, "action">>,
-  Assert<Missing<Extract<AccessRuleType, { type: "subscriptions" | "promotions" | "experiments" | "admin" | "inboxes" | "messaging" | "analytics" | "ai_tools" }>, "filters">>,
+  Assert<Missing<Extract<AccessRuleType, { type: "subscriptions" | "promotions" | "experiments" | "admin" | "inboxes" | "messages" | "analytics" | "ai_tools" }>, "filters">>,
   Assert<Equal<Extract<AccessRuleType, { type: "promotions" }>, { type: "promotions"; action: PermissionAction }>>,
   Assert<Equal<Extract<AccessRuleType, { type: "experiments" }>, { type: "experiments"; action: PermissionAction }>>,
   Assert<Equal<Extract<AccessRuleType, { type: "automations" }>, { type: "automations"; action: PermissionAction; scope: PermissionAutomationScope }>>,
-  Assert<Equal<PermissionAutomationScope, { type: "all" } | { type: "classes"; classes: AutomationClass[] } | { type: "ids"; automation_ids: string[] }>>,
+  Assert<Equal<PermissionAutomationScope, { type: "all" } | { type: "types"; types: AutomationType[] } | { type: "triggers"; triggers: AutomationTriggerName[] } | { type: "ids"; automation_ids: string[] } | { type: "keys"; keys: string[] }>>,
   Assert<Equal<PermissionIdentityFilter, { type: "ids"; identity_ids: string[] } | { type: "with_access"; access_ids: string[] } | { type: "booked_on_resources"; booking_resource_ids: string[] } | { type: "booked_on_services"; booking_service_ids: string[] } | { type: "booked_on_service_keys"; keys: string[] } | { type: "booked_at_locations"; location_ids: string[] } | { type: "in_companies"; company_ids: string[] } | { type: "in_records"; collection_id: string; link_field_id: string; field_id: string; record_ids: string[] } | { type: "own" }>>,
   Assert<Equal<PermissionFilterOperation, "equals" | "greater_than" | "greater_than_or_equal" | "less_than" | "less_than_or_equal">>,
   Assert<Equal<Extract<PermissionRefusalCode, "PERMISSION.DENY_EMPTY" | "PERMISSION.FIELDS_WITHOUT_COLLECTION" | "PERMISSION.TOO_MANY">, "PERMISSION.DENY_EMPTY" | "PERMISSION.FIELDS_WITHOUT_COLLECTION" | "PERMISSION.TOO_MANY">>,
@@ -272,9 +269,9 @@ export type MembershipDiscoveryContracts = [
   Assert<Missing<UpdateAccessParams, "product_choices" | "expected_indexes">>,
   Assert<Missing<Access, "expected_indexes" | "status">>,
   Assert<Equal<keyof CreateAccessParams, "space_id" | "id" | "key" | "conditions" | "rules">>,
-  Assert<Equal<Access["conditions"], AccessCondition[]>>,
-  Assert<Equal<CreateAccessParams["conditions"], AccessCondition[] | undefined>>,
-  Assert<Equal<UpdateAccessParams["conditions"], AccessCondition[] | undefined>>,
+  Assert<Equal<Access["conditions"], RecordCondition[]>>,
+  Assert<Equal<CreateAccessParams["conditions"], RecordCondition[] | undefined>>,
+  Assert<Equal<UpdateAccessParams["conditions"], RecordCondition[] | undefined>>,
   Assert<Equal<CreateAccessParams["rules"], AccessRuleInput[]>>,
   Assert<Equal<UpdateAccessParams["rules"], AccessRuleInput[]>>,
   Assert<Equal<keyof UpdateAccessParams, "space_id" | "id" | "expected_updated_at" | "key" | "conditions" | "rules">>,

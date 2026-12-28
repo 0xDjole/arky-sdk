@@ -27,7 +27,7 @@ const arkySurface = {
   auth: ["changePin", "ensureSession", "enterPin", "enterSessionPin", "getSession", "logout", "openAnonymous", "refresh", "requestCode", "verify"],
   "auth.channel": ["remove", "requestCode", "verify"],
   "auth.push": ["register", "stop"],
-  automation: ["cancelRun", "create", "delete", "fields", "find", "findRuns", "findStarters", "get", "getByKey", "getRun", "preview", "send", "sendBookingReminder", "test", "unsubscribe", "update"],
+  automation: ["cancelRun", "create", "delete", "fields", "find", "findRuns", "findStarters", "get", "getByKey", "getRun", "preview", "run", "sendBookingReminder", "test", "unsubscribe", "update"],
   carrier: ["onSignedInChanged"],
   "carrier.credentials": ["getTokens", "refresh"],
   "commerce.accessOffering": ["create", "createPlan", "delete", "deletePlan", "find", "findMigrations", "findPlans", "get", "getByKey", "getPlan", "getPlanByKey", "pauseMigration", "previewMigration", "resumeMigration", "startMigration", "stopMigration", "update", "updatePlan"],
@@ -105,7 +105,7 @@ const arkySurface = {
   "space.paymentOption": ["create", "createMonri", "createStripe", "find", "get", "getByKey", "update"],
   "space.phoneNumber": ["create", "delete", "find", "get", "setUpAgain"],
   "space.plan": ["get"],
-  "space.provider": ["checkStripeSetup", "connectAnthropic", "connectInfobip", "connectSimulatedAnthropic", "connectSimulatedCerebras", "connectSimulatedCroatiaCis", "connectSimulatedDeepSeek", "connectSimulatedElevenLabs", "connectSimulatedInfobip", "connectSimulatedInstagram", "connectSimulatedMonri", "connectSimulatedOfsCloud", "connectSimulatedOpenAi", "connectSimulatedPush", "connectSimulatedResend", "connectSimulatedStripe", "connectSimulatedTurnstile", "connectSimulatedTwilio", "connectSimulatedWhatsApp", "connectCerebras", "connectCroatiaCis", "connectDeepSeek", "connectElevenLabs", "connectInstagram", "connectMonri", "connectOfsCloud", "connectOpenAi", "connectPush", "connectResend", "connectSmsName", "connectSmsNumber", "connectStripe", "connectTurnstile", "connectTwilio", "connectViberSender", "connectWhatsApp", "delete", "find", "findLogins", "findParentLogins", "findResendDomains", "get", "refreshStripe", "replaceAnthropicKey", "replaceCerebrasKey", "replaceCroatiaCisCertificate", "replaceDeepSeekKey", "replaceElevenLabsKey", "replaceInfobipKeys", "replaceInstagramKeys", "replaceMonriMerchantKey", "replaceOpenAiKey", "replacePushKeys", "replaceResendKey", "replaceStripeKeys", "replaceTurnstileKey", "replaceTwilioAuthToken", "replaceWhatsAppKeys", "saveStripeWebhookSecret", "setResendStandardAddresses", "setStatus", "setUpElevenLabsAgain", "updateInfobipConfig"],
+  "space.provider": ["checkStripeSetup", "connectAnthropic", "connectHttpConnection", "connectInfobip", "connectSimulatedAnthropic", "connectSimulatedCerebras", "connectSimulatedCroatiaCis", "connectSimulatedDeepSeek", "connectSimulatedElevenLabs", "connectSimulatedInfobip", "connectSimulatedInstagram", "connectSimulatedMonri", "connectSimulatedOfsCloud", "connectSimulatedOpenAi", "connectSimulatedPush", "connectSimulatedResend", "connectSimulatedStripe", "connectSimulatedTurnstile", "connectSimulatedTwilio", "connectSimulatedWhatsApp", "connectCerebras", "connectCroatiaCis", "connectDeepSeek", "connectElevenLabs", "connectInstagram", "connectMonri", "connectOfsCloud", "connectOpenAi", "connectPush", "connectResend", "connectSmsName", "connectSmsNumber", "connectStripe", "connectTurnstile", "connectTwilio", "connectViberSender", "connectWhatsApp", "delete", "find", "findLogins", "findParentLogins", "findResendDomains", "get", "refreshStripe", "replaceAnthropicKey", "replaceCerebrasKey", "replaceCroatiaCisCertificate", "replaceDeepSeekKey", "replaceElevenLabsKey", "replaceInfobipKeys", "replaceInstagramKeys", "replaceMonriMerchantKey", "replaceOpenAiKey", "replacePushKeys", "replaceResendKey", "replaceStripeKeys", "replaceTurnstileKey", "replaceTwilioAuthToken", "replaceWhatsAppKeys", "saveStripeWebhookSecret", "setResendStandardAddresses", "setStatus", "setUpElevenLabsAgain", "updateHttpConnection", "updateInfobipConfig"],
   "space.salesChannel": ["create", "delete", "find", "get", "getByKey", "update"],
   "space.shippingMethod": ["create", "delete", "find", "get", "getByKey", "update"],
   "space.shippingProfile": ["create", "delete", "find", "get", "getByKey", "update"],
@@ -216,18 +216,20 @@ test("deleted features, split index managers, and discovery list methods are abs
   assert.equal("users" in client, false);
 });
 
-test("automations are created under the app-picked id, queried, previewed, tested, sent, and runs cancelled with explicit versions and language", async (context) => {
+test("automations are created under the app-picked id, queried, previewed, tested, run, and runs cancelled with explicit versions and language", async (context) => {
   const automationId = "6e2b9d41-3c58-4a07-9f1e-2d7c5b0a8e63";
   const testId = "1a5c8e27-4b39-4d60-a2f7-9e3d0c6b5a18";
   const runId = "7b3c9e12-5d48-4a16-8f2b-3e9d1c7a6b40";
   const calls = recordFetch(context, (call) => call.method === "DELETE" ? { deleted: true } : { id: automationId });
   const api = arky().automation;
-  const audience = { type: "subscribers", include: [{ type: "access_offering", access_offering_id: "accessOffering" }], exclude: [], conditions: [] };
-  const offeringAudience = { type: "subscribers", include: [{ type: "access", access_id: "access" }], exclude: [{ type: "access_offering", access_offering_id: "accessOffering" }], conditions: [{ type: "ordered_within", within: 30, timezone: "Europe/Sarajevo" }] };
+  const conditions = [{ type: "has_any_access", access_ids: ["accessOffering"] }];
+  const updatedConditions = [
+    { type: "has_any_access", access_ids: ["access"] },
+    { type: "without_access", access_ids: ["accessOffering"] },
+    { type: "ordered_within", within: 30, timezone: "Europe/Sarajevo" },
+  ];
   const content = { en: { subject: "Spring", preheader: { type: "none" }, html: "<p>Spring</p>", text: "Spring" } };
-  const triggers = [{ key: "audience", entry_step_key: "email", type: { type: "scheduled_audience", send_at: 1_900_000_000_000, audience } }];
-  const updatedTriggers = [{ key: "audience", entry_step_key: "email", type: { type: "manual_audience", audience: offeringAudience } }];
-  const steps = [{
+  const emailStep = {
     key: "email",
     type: {
       type: "send_email",
@@ -235,30 +237,38 @@ test("automations are created under the app-picked id, queried, previewed, teste
       email: { sender_provider_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", from_name: "Shop", reply_to_provider_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", default_language: "en", content },
       next: { type: "end" },
     },
-  }];
+  };
+  const nodes = [
+    { key: "audience", type: { type: "identity_batch_scheduled", send_at: 1_900_000_000_000, conditions, node_key: "email" } },
+    emailStep,
+  ];
+  const updatedNodes = [
+    { key: "audience", type: { type: "identity_batch_manual", conditions: updatedConditions, node_key: "email" } },
+    emailStep,
+  ];
   await api.get({ space_id: SPACE_ID, id: automationId });
-  await api.create({ space_id: SPACE_ID, id: automationId, key: "spring", status: "active", triggers, steps });
-  await api.update({ space_id: SPACE_ID, id: automationId, expected_updated_at: 1, key: "spring", status: "active", triggers: updatedTriggers, steps });
-  await api.preview({ space_id: SPACE_ID, id: automationId, step_key: "email", language: "en" });
-  await api.test({ space_id: SPACE_ID, automation_id: automationId, id: testId, step_key: "email", language: "en" });
-  await api.send({ space_id: SPACE_ID, id: automationId });
+  await api.create({ space_id: SPACE_ID, id: automationId, key: "spring", type: "identity_batch", status: "active", nodes });
+  await api.update({ space_id: SPACE_ID, id: automationId, expected_updated_at: 1, key: "spring", status: "active", nodes: updatedNodes });
+  await api.preview({ space_id: SPACE_ID, id: automationId, node_key: "email", language: "en" });
+  await api.test({ space_id: SPACE_ID, automation_id: automationId, id: testId, node_key: "email", language: "en" });
+  await api.run({ space_id: SPACE_ID, automation_id: automationId, input: {} });
   await api.getRun({ space_id: SPACE_ID, run_id: runId });
   await api.cancelRun({ space_id: SPACE_ID, run_id: runId });
   await api.delete({ space_id: SPACE_ID, id: automationId, expected_updated_at: 5 });
   const base = `/v1/spaces/${SPACE_ID}/automations`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", `${base}/${automationId}`, {}, null],
-    ["POST", base, {}, { id: automationId, key: "spring", status: "active", triggers, steps }],
-    ["PUT", `${base}/${automationId}`, {}, { expected_updated_at: 1, key: "spring", status: "active", triggers: updatedTriggers, steps }],
-    ["POST", `${base}/${automationId}/preview`, {}, { step_key: "email", language: "en" }],
-    ["POST", `${base}/${automationId}/test`, {}, { id: testId, step_key: "email", language: "en" }],
-    ["POST", `${base}/${automationId}/send`, {}, null],
+    ["POST", base, {}, { id: automationId, key: "spring", type: "identity_batch", status: "active", nodes }],
+    ["PUT", `${base}/${automationId}`, {}, { expected_updated_at: 1, key: "spring", status: "active", nodes: updatedNodes }],
+    ["POST", `${base}/${automationId}/preview`, {}, { node_key: "email", language: "en" }],
+    ["POST", `${base}/${automationId}/test`, {}, { id: testId, node_key: "email", language: "en" }],
+    ["POST", `${base}/${automationId}/run`, {}, { input: {} }],
     ["GET", `${base}/runs/${runId}`, {}, null],
     ["POST", `${base}/runs/${runId}/cancel`, {}, null],
     ["DELETE", `${base}/${automationId}`, { expected_updated_at: "5" }, null],
   ]);
-  await assert.rejects(async () => api.create({ space_id: SPACE_ID, id: "spring", key: "spring", status: "active", triggers, steps }), TypeError);
-  await assert.rejects(async () => api.test({ space_id: SPACE_ID, automation_id: automationId, id: "test-1", step_key: "email", language: "en" }), {
+  await assert.rejects(async () => api.create({ space_id: SPACE_ID, id: "spring", key: "spring", type: "identity_batch", status: "active", nodes }), TypeError);
+  await assert.rejects(async () => api.test({ space_id: SPACE_ID, automation_id: automationId, id: "test-1", node_key: "email", language: "en" }), {
     name: "TypeError",
     message: "The test message id must be a canonical UUID v4 picked by the app",
   });

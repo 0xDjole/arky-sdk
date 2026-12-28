@@ -237,7 +237,7 @@ export type CartContracts = [
   Assert<Equal<Extract<SubscriptionSnapshot, { type: "recurring" }>["renewal"], RenewalRules>>,
   Assert<Equal<SubscriptionSnapshot["fee_tax"], AccessPlanFeeTax>>,
   Assert<Equal<SubscriptionSnapshot["access_plan_id"], string>>,
-  Assert<Equal<Extract<SubscriptionStay,{ type: "renewals" }>["count"], number>>,
+  Assert<Equal<Extract<SubscriptionStay, { type: "periods" }>["count"], number>>,
   Assert<Equal<SubscriptionSnapshot["benefits"], AccessRuleChoice[]>>,
   Assert<Equal<SubscriptionSnapshot["price"], AcceptedPrice>>,
   Assert<Equal<SubscriptionSnapshot["unit_price"], number>>,

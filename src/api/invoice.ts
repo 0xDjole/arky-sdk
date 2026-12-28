@@ -140,8 +140,8 @@ export const createInvoiceNumbersApi = (apiConfig: ApiConfig) => ({
 
   confirm(params: ConfirmInvoiceNumbersParams, options?: RequestOptions): Promise<InvoiceNumbers> {
     return apiConfig.httpClient.post<InvoiceNumbers>(
-      `${spaceRecordPath(params.space_id, "invoice-counters", params.count_id)}/confirm`,
-      { expected_updated_at: params.expected_updated_at, next_number: params.next_number },
+      `${spacePath(params.space_id, "invoice-counters")}/confirm`,
+      { target: params.target, expected_updated_at: params.expected_updated_at, next_number: params.next_number },
       options,
     );
   },

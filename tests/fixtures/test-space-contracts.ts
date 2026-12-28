@@ -208,7 +208,7 @@ export type TestSpaceContracts = [
   Assert<Equal<Parameters<Providers["updateInfobipConfig"]>[0], UpdateInfobipConfigParams>>,
   Assert<Equal<Extract<PhoneNumberSetup, { type: "ready" }>["provider"], PhoneNumberProvider>>,
   Assert<Equal<PhoneNumberProvider, { type: "twilio"; phone_number_sid: string } | { type: "infobip"; number_key: string; elevenlabs: InfobipElevenLabs }>>,
-  Assert<Equal<SpaceParentLoginType, "resend" | "twilio" | "infobip" | "whats_app" | "instagram" | "eleven_labs" | "anthropic" | "deepseek" | "open_ai" | "cerebras" | "turnstile" | "expo_push" | "fcm_push" | "web_push">>,
+  Assert<Equal<SpaceParentLoginType, "resend" | "twilio" | "infobip" | "whats_app" | "instagram" | "eleven_labs" | "anthropic" | "deepseek" | "open_ai" | "cerebras" | "turnstile" | "expo_push" | "fcm_push" | "web_push" | "http_connection">>,
   Assert<Equal<Extract<Provider["type"], { type: "viber_sender" }>, { type: "viber_sender"; provider_id: string; sender: string }>>,
   Assert<Equal<Extract<Provider["type"], { type: "whats_app" }>, { type: "whats_app"; phone_number_id: string; callback_url: string; verify_token: string }>>,
   Assert<Equal<Parameters<Providers["connectViberSender"]>[0], ConnectViberSenderProviderParams>>,

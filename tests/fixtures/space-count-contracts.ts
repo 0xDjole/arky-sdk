@@ -38,7 +38,7 @@ export type SpaceCountContracts = [
   Assert<Equal<SpaceStatusCountSegments["identities_by_verification"], "anonymous" | "verified">>,
   Assert<Equal<"users_by_link" extends SpaceStatusCountType ? true : false, false>>,
   Assert<Equal<SpaceStatusCountSegments["open_fulfillments"], "open">>,
-  Assert<Equal<SpaceStatusCountSegments["automations_by_status"], "draft" | "active" | "paused" | "completed">>,
+  Assert<Equal<SpaceStatusCountSegments["automations_by_status"], "draft" | "active" | "paused">>,
   Assert<Equal<SpaceStatusCountSegments["booking_services_by_status"], "active" | "draft" | "archived">>,
   Assert<Equal<SpaceStatusCountSegments["conversations_by_status"], "flow" | "agent" | "waiting_for_space" | "waiting_for_identity" | "active" | "snoozed" | "resolved">>,
   Assert<Equal<Segment<"conversations_by_status">, SpaceStatusCountSegments["conversations_by_status"]>>,

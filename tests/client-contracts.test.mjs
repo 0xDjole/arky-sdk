@@ -47,8 +47,8 @@ test("Space reads need no Market or Space context and invent none", async (conte
 });
 
 test("emails and webhook posts are both messages, queried by type, and keep their public delivery states", async (context) => {
-  const email = { id: ids.payment, space_id: spaceId, source: { type: "order_receipt_copy", automation_id: ids.credit, trigger_id: ids.credit, automation_step_id: ids.credit }, order_ref: { type: "order", order_id: ids.order }, lane: { type: "urgent" }, type: { type: "email", sender_provider_id: ids.paymentOption, suppression: { type: "bypass" }, inbound_replies: { type: "ignore" } }, to: "buyer@example.test", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "waiting" }, created_at: 1, updated_at: 1 };
-  const webhook = { id: ids.credit, space_id: spaceId, source: { type: "automation", automation_id: ids.form, trigger_id: ids.form, automation_step_id: ids.form, run: { type: "none" } }, order_ref: { type: "none" }, lane: { type: "urgent" }, type: { type: "webhook", event_id: ids.submission, event_type: "order.created" }, to: "https://events.example.test/hook", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "webhook_acknowledged", at: 2 }, created_at: 1, updated_at: 2 };
+  const email = { id: ids.payment, space_id: spaceId, source: { type: "order_receipt_copy", automation_id: ids.credit, trigger_node_id: ids.credit, automation_node_id: ids.credit }, order_ref: { type: "order", order_id: ids.order }, lane: { type: "urgent" }, type: { type: "email", sender_provider_id: ids.paymentOption, suppression: { type: "bypass" }, inbound_replies: { type: "ignore" } }, to: "buyer@example.test", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "waiting" }, created_at: 1, updated_at: 1 };
+  const webhook = { id: ids.credit, space_id: spaceId, source: { type: "automation", automation_id: ids.form, trigger_node_id: ids.form, automation_node_id: ids.form, run: { type: "none" } }, order_ref: { type: "none" }, lane: { type: "urgent" }, type: { type: "webhook", event_id: ids.submission, event_type: "order.created" }, to: "https://events.example.test/hook", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "webhook_acknowledged", at: 2 }, created_at: 1, updated_at: 2 };
   const responses = [{ items: [email], cursor: null }, email, { items: [webhook], cursor: null }];
   const calls = recordFetch(context, () => responses.shift());
   const client = admin();
@@ -475,7 +475,7 @@ test("client money helpers preserve exact zero, need an explicit locale and reje
 test("SDK_VERSION equals the package version", async () => {
   const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   assert.equal(SDK_VERSION, packageJson.version);
-  assert.equal(SDK_VERSION, "0.39.0");
+  assert.equal(SDK_VERSION, "0.40.0");
 });
 
 test("recursive storefront declarations never degrade to any", async () => {

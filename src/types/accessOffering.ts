@@ -57,8 +57,16 @@ export type StayEnd = { type: "free_cancel" } | { type: "auto_end" };
 
 export type SubscriptionStay =
   | { type: "any_time" }
+  | { type: "periods"; count: number; then: StayEnd };
+
+export type OneTimeStay =
+  | { type: "any_time" }
+  | { type: "at_least"; length: StayLength; then: StayEnd };
+
+export type GrantStay =
+  | { type: "any_time" }
   | { type: "at_least"; length: StayLength; then: StayEnd }
-  | { type: "renewals"; count: number; then: StayEnd };
+  | { type: "periods"; count: number; then: StayEnd };
 
 export type MinimumAmount =
   | { type: "fixed"; amount: number }
@@ -306,8 +314,6 @@ export interface MigrationPreview {
   cursor: string | null;
 }
 
-export type OneTimeStay = Exclude<SubscriptionStay, { type: "renewals" }>;
-
 export type AccessPlanType =
   | { type: "one_time"; stay: OneTimeStay }
   | {
@@ -397,7 +403,7 @@ export interface ClientAccessOfferingPrice {
   amount: number;
   compare_at: PriceComparison;
   billing: AccessBilling;
-  stay: SubscriptionStay;
+  stay: GrantStay;
   fee_tax: AccessPlanFeeTax;
   position: number;
 }

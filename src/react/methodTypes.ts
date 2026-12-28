@@ -3,6 +3,7 @@ export type ArkyMethodType = "read" | "write";
 export const ARKY_METHOD_TYPES = {
   "automation.fields": "read",
   "automation.preview": "read",
+  "automation.run": "write",
   "commerce.accessOffering.previewMigration": "read",
   "commerce.cart.offer.quote": "read",
   "commerce.cart.pendingCheckout": "read",

@@ -2,7 +2,7 @@ import type { EpochMilliseconds } from "./time";
 import type { CommerceParty, When } from "./common";
 import type { SpaceType } from "./space";
 import type { AccessOfferingOwnership, GrantItemDelivery } from "./accessOffering";
-import type { AccessCondition, AccessRuleType } from "./permission";
+import type { AccessRuleType, RecordCondition } from "./permission";
 import type { IdentityScope } from "./session";
 import type {
   OneTimeGrantStatus,
@@ -37,7 +37,7 @@ export interface Access {
   id: string;
   space_id: string;
   key: string;
-  conditions: AccessCondition[];
+  conditions: RecordCondition[];
   rules: AccessRule[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -374,7 +374,7 @@ export interface CreateAccessParams {
   space_id: string;
   id: string;
   key: string;
-  conditions?: AccessCondition[];
+  conditions?: RecordCondition[];
   rules: AccessRuleInput[];
 }
 
@@ -393,7 +393,7 @@ export interface UpdateAccessParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
-  conditions?: AccessCondition[];
+  conditions?: RecordCondition[];
   rules: AccessRuleInput[];
 }
 

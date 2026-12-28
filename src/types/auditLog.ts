@@ -1,5 +1,6 @@
 import type { DataResidency, RetentionPolicy, SpaceRetention } from "./common";
 import type { EpochMilliseconds } from "./time";
+import type { InvoiceNumberingTarget } from "./invoice";
 import type { CheckoutMode } from "./permission";
 
 export type AuditActor =
@@ -55,7 +56,7 @@ export type AuditSubjectType =
   | "booking_resource"
   | "booking_service"
   | "automation"
-  | "automation_trigger"
+  | "automation_node"
   | "automation_run"
   | "payment_option"
   | "location"
@@ -75,7 +76,6 @@ export type AuditSubjectType =
   | "shipping_method"
   | "order_credit"
   | "invoice"
-  | "count"
   | "payment_method"
   | "experiment"
   | "session"
@@ -306,7 +306,7 @@ export type AuditLogType =
   | { type: "order_booking_line_attended"; order_id: string; order_line_id: string }
   | { type: "order_booking_line_no_show"; order_id: string; order_line_id: string }
   | { type: "order_booking_line_cancelled"; order_id: string; order_line_id: string }
-  | { type: "order_booking_line_reminder_requested"; order_id: string; order_line_id: string; automation_trigger_id: string }
+  | { type: "order_booking_line_reminder_requested"; order_id: string; order_line_id: string; automation_node_id: string }
   | { type: "order_credit_created"; order_id: string; order_credit_id: string }
   | { type: "order_credit_voided"; reason: string; order_id: string; order_credit_id: string }
   | { type: "subscription_activated"; grant_id: string }
@@ -370,7 +370,7 @@ export type AuditLogType =
   | { type: "outside_invoice_detached"; order_invoice_id: string }
   | { type: "outside_credit_note_attached"; order_invoice_id: string }
   | { type: "outside_credit_note_detached"; order_invoice_id: string }
-  | { type: "invoice_numbers_confirmed"; count_id: string }
+  | { type: "invoice_numbers_confirmed"; target: InvoiceNumberingTarget }
   | { type: "payment_method_created"; payment_method_id: string }
   | { type: "payment_method_updated"; payment_method_id: string }
   | { type: "payment_method_revoked"; payment_method_id: string };

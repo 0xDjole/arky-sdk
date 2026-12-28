@@ -1091,6 +1091,37 @@ const removedIdentifiers = [
   "staff_record_search",
   "staff_space_search",
   "transferMinimum",
+  "AccessCondition",
+  "AgentModel",
+  "AutomationAudience",
+  "AutomationAudienceChannelFields",
+  "AutomationAudienceCondition",
+  "AutomationAudienceFields",
+  "AutomationAudienceTarget",
+  "AutomationClass",
+  "AutomationStep",
+  "AutomationStepInput",
+  "AutomationStepNext",
+  "AutomationStepNextInput",
+  "AutomationStepType",
+  "AutomationStepTypeInput",
+  "AutomationStepTypeName",
+  "AutomationTrigger",
+  "AutomationTriggerInput",
+  "AutomationTriggerType",
+  "AutomationTriggerTypeName",
+  "InfobipDialogKind",
+  "SendAutomationParams",
+  "audience_batch",
+  "audience_campaigns",
+  "audience_sending",
+  "automation_step_id",
+  "automation_trigger_id",
+  "entry_automation_step_id",
+  "manual_audience",
+  "monthly_audience",
+  "scheduled_audience",
+  "weekly_audience",
 ];
 
 const removedIdentifierPattern = new RegExp(`\\b(?:${removedIdentifiers.join("|")})\\b`, "g");
@@ -1264,7 +1295,7 @@ requirePattern("services/visitorStoreSupport.ts", /recordSignInMerge\(/, "verify
 requirePattern("services/visitorStoreSupport.ts", /\.reorder\(rest, options\)/, "a reordered cart becomes the cart selection, as a created one does");
 requirePattern("types/accessOffering.ts", /export interface AccessOffering\b[^}]*\bownership:\s*AccessOfferingOwnership;\s*conditions:\s*RecordCondition\[\];/, "an offering owns the entry conditions");
 requirePattern("types/accessOffering.ts", /export interface AccessPlan\b[^}]*\baccess_offering_id:\s*string;\s*key:\s*string;\s*access_id:\s*string;\s*position:\s*number;/, "a plan has its own key and links and orders its access in one offering");
-requirePattern("types/access.ts", /export interface Access\b[^}]*\bconditions:\s*AccessCondition\[\];\s*rules:\s*AccessRule\[\];/, "Access carries its conditions and rules");
+requirePattern("types/access.ts", /export interface Access\b[^}]*\bconditions:\s*RecordCondition\[\];\s*rules:\s*AccessRule\[\];/, "Access carries its conditions and rules");
 forbidPattern("types/access.ts", /export interface (?:Access|(?:Create|Update)AccessParams)\s*\{[^}]*\b(?:fields|offering_id|position|product_choices)\b/, "Access is independent of offerings and plans");
 requirePattern("types/subscription.ts", /export interface ReviewSwitchSubscriptionParams\b[^}]*\baccess_id:\s*string;\s*price_id:\s*string;/, "a subscription switch review names the exact price it is priced from");
 requirePattern("types/cart.ts", /export interface CartLine \{\s*id: string;\s*price_id: string;\s*record_ids: string\[\];\s*type: CartLineType;\s*\}/, "a cart line names its exact price and the answers to its forms");
@@ -1322,7 +1353,7 @@ for (const path of [
 }
 requirePattern("types/support.ts", /export interface InboxChannel\b/, "omnichannel InboxChannel interface exists in types/support.ts");
 requirePattern("types/support.ts", /export type InboxChannelType\b/, "omnichannel InboxChannelType union exists in types/support.ts");
-requirePattern("types/support.ts", /export type AgentModel\b/, "modality-agnostic AgentModel union exists in types/support.ts");
+requirePattern("types/automation.ts", /export type AiModel\b/, "modality-agnostic AiModel union exists in types/automation.ts");
 requirePattern("types/space.ts", /ai_spend_nanodollars_month/, "nanodollar metering uses ai_spend_nanodollars_month");
 forbidPattern("types/webhook.ts", /order: Omit<Order\b/, "an Order webhook carries the stored Order, whose lines name no product_id or package");
 requirePattern("services/createHttpClient.ts", /redirect: cfg\.redirect \?\? "follow",/, "every request passes the client's redirect choice to fetch, following redirects as before when none is named");
@@ -1367,6 +1398,24 @@ requirePattern("api/subscription.ts", /\/changes`/, "subscription API exposes fi
 requirePattern("api/subscription.ts", /\/delivery-options\/\$\{segment\(delivery_id\)\}`/, "subscription API exposes getDeliveryOptions");
 requirePattern("types/live.ts", /export interface LiveSubscribeItem\b/, "live subscriptions support per-topic token items");
 forbidPattern("types/live.ts", /\b(?:cart_token|order_token)\b/, "LiveAuthCredentials never carries cart_token or order_token");
+
+forbidPattern("types/permission.ts", /type:\s*"messaging"/, "AccessRuleType::Messaging is renamed to messages");
+requirePattern("types/permission.ts", /type:\s*"messages"/, "AccessRuleType supports messages");
+requirePattern("types/permission.ts", /type:\s*"run_automations";\s*scope:\s*PermissionAutomationScope/, "AccessRuleType supports run_automations");
+requirePattern("types/automation.ts", /export type AutomationType =/, "AutomationType replaces AutomationClass");
+requirePattern("types/automation.ts", /export interface AutomationNode\b/, "AutomationNode unifies triggers and steps");
+requirePattern("types/automation.ts", /outputs:\s*Record<string, unknown>/, "AutomationRun carries outputs");
+requirePattern("api/automation.ts", /\brun\s*\(/, "automation API exposes run()");
+forbidPattern("api/automation.ts", /\bsend\s*\(/, "legacy automation.send() is removed in favor of automation.run()");
+requirePattern("api/spaceProvider.ts", /connectHttpConnection\b/, "spaceProvider API exposes connectHttpConnection");
+requirePattern("types/fulfillment.ts", /export type FulfillmentDestination =/, "FulfillmentDestination models address or erased");
+requirePattern("types/order.ts", /export type OrderPrivacy =/, "OrderPrivacy models active or erased");
+requirePattern("types/space.ts", /export type NetworkPeopleScope =/, "NetworkPeopleScope models isolated, shared, or hybrid");
+requirePattern("types/accessOffering.ts", /export type OneTimeStay =/, "OneTimeStay is declared explicitly without Exclude");
+requirePattern("types/accessOffering.ts", /export type GrantStay =/, "GrantStay models full stay variants");
+requirePattern("types/price.ts", /export interface ClientProductPrice extends ClientPrice\b/, "ClientProductPrice extends ClientPrice with pricing and deposit");
+requirePattern("types/price.ts", /export interface ClientBookingPrice extends ClientPrice\b/, "ClientBookingPrice extends ClientPrice with pricing and deposit");
+requirePattern("types/invoice.ts", /export type InvoiceNumberingTarget =/, "InvoiceNumberingTarget replaces count_id on invoice counter confirmation");
 
 if (failures > 0) {
   console.error(`Found ${failures} public SDK surface issue(s).`);

@@ -387,9 +387,13 @@ export interface FindInvoiceNumbersParams {
   cursor?: string | null;
 }
 
+export type InvoiceNumberingTarget =
+  | { type: "space_invoice"; year: number }
+  | { type: "fiscal_device_receipt"; fiscal_device_id: string; year: number };
+
 export interface ConfirmInvoiceNumbersParams {
   space_id: string;
-  count_id: string;
+  target: InvoiceNumberingTarget;
   expected_updated_at: EpochMilliseconds;
   next_number: number;
 }

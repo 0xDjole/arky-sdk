@@ -15,7 +15,7 @@ export function fulfillmentExecution(fulfillment: Fulfillment): FulfillmentExecu
 }
 
 export function fulfillmentTrackings(fulfillment: Fulfillment): Tracking[] {
-  return fulfillment.method.type === "pickup" || fulfillment.method.type === "erased"
+  return fulfillment.method.type === "pickup"
     ? []
     : fulfillment.method.trackings;
 }

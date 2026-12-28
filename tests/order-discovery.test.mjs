@@ -79,7 +79,7 @@ test("staff query Orders and order booking lines and read invoices of several Or
 
 test("staff read a booking line's reminder outcomes and the products an Order's lines name, and a buyer reads the same products under the Order token", async (context) => {
   const products = [{ type: "found", id: ids.product, key: "milkpal" }, { type: "gone", id: ids.variant }];
-  const calls = recordFetch(context, (call) => call.path.endsWith("/reminders") ? [{ automation_trigger_id: ids.line, result: null, sent_at: null }] : products);
+  const calls = recordFetch(context, (call) => call.path.endsWith("/reminders") ? [{ automation_node_id: ids.line, result: null, sent_at: null }] : products);
   const admin = createArky({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce.order;
   await admin.findBookingReminders({ space_id: SPACE_ID, order_id: ids.order, order_booking_item_id: ids.line });
   assert.deepEqual(await admin.findProducts({ space_id: SPACE_ID, order_id: ids.order, ids: [ids.product, ids.variant] }), products);

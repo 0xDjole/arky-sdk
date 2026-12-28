@@ -16,7 +16,7 @@ import type {
   PermissionStandardSpaceAccessScope,
 } from "./permissionFilter";
 import type { PlanFeatures } from "./space";
-import type { AutomationClass } from "./automation";
+import type { AutomationTriggerName, AutomationType } from "./automation";
 import type { PromotionCondition } from "./promotion";
 import type { Duration } from "./time";
 import type {
@@ -70,8 +70,10 @@ export type PermissionLayoutScope =
 
 export type PermissionAutomationScope =
   | { type: "all" }
-  | { type: "classes"; classes: AutomationClass[] }
-  | { type: "ids"; automation_ids: string[] };
+  | { type: "types"; types: AutomationType[] }
+  | { type: "triggers"; triggers: AutomationTriggerName[] }
+  | { type: "ids"; automation_ids: string[] }
+  | { type: "keys"; keys: string[] };
 
 export type CollectionFieldScope =
   | { type: "all" }
@@ -133,7 +135,7 @@ export type AccessRuleType =
   | { type: "conversations"; action: PermissionAction; scope: PermissionConversationScope }
   | { type: "start_conversations"; scope: PermissionInboxScope }
   | { type: "call_recordings"; scope: PermissionCallScope }
-  | { type: "messaging"; action: PermissionAction }
+  | { type: "messages"; action: PermissionAction }
   | { type: "ai_tools" }
   | { type: "bookings"; action: PermissionAction; scope: PermissionBookingScope }
   | { type: "booking_resources"; action: PermissionAction; scope: PermissionBookingResourceScope }
@@ -159,6 +161,7 @@ export type AccessRuleType =
   | { type: "promotions"; action: PermissionAction }
   | { type: "experiments"; action: PermissionAction }
   | { type: "automations"; action: PermissionAction; scope: PermissionAutomationScope }
+  | { type: "run_automations"; scope: PermissionAutomationScope }
   | { type: "analytics" }
   | {
       type: "get_product";
@@ -193,6 +196,9 @@ export type AccessRuleType =
 export type AccessRuleTypeName = AccessRuleType["type"];
 
 export type RecordCondition =
+  | { type: "phone" }
+  | { type: "email" }
+  | { type: "pin" }
   | {
       type: "in_records";
       collection_id: string;
@@ -269,12 +275,6 @@ export type RecordCondition =
       max: number;
       timezone: string;
     };
-
-export type AccessCondition =
-  | { type: "phone" }
-  | { type: "email" }
-  | { type: "pin" }
-  | RecordCondition;
 
 export type PermissionRefusalCode =
   | "PERMISSION.DUPLICATE"

@@ -1,7 +1,8 @@
 import type { EmailComplaint, EmailDeliveryState, EmailNotSentReason } from "./notification";
 import type { CalendarDate, Days, Duration, EpochMilliseconds } from "./time";
-import type { CollectionFieldScope, PermissionAction } from "./permission";
+import type { CollectionFieldScope, PermissionAction, RecordCondition } from "./permission";
 import type { LocationScope } from "./permissionFilter";
+import type { AiModel, IdentityCondition, JsonCondition, JsonTransformValue } from "./automation";
 import type {
   Acting,
   AttachedRecord,
@@ -86,12 +87,12 @@ export type InboxChannelType =
       type: "collection_email";
       collection_id: string;
       email_field_id: string;
-      reply_automation_trigger_id: string;
+      reply_automation_node_id: string;
     }
   | {
       type: "email";
       provider_id: string;
-      reply_automation_trigger_id: string;
+      reply_automation_node_id: string;
     }
   | { type: "sms"; provider_id: string }
   | { type: "whats_app"; provider_id: string }
@@ -117,18 +118,6 @@ export type CallRecordingSetting = { type: "off" } | { type: "keep"; period: Day
 export type CallVoice = { type: "eleven_labs"; provider_id: string; voice_id: string };
 
 export type AgentStatus = { type: "active" } | { type: "paused" };
-
-export type CerebrasEffort = "low" | "medium" | "high";
-
-export type AnthropicEffort = "low" | "medium" | "high" | "xhigh" | "max";
-
-export type OpenAiEffort = "none" | "low" | "medium" | "high" | "xhigh";
-
-export type AgentModel =
-  | { type: "cerebras"; provider_id: string; model_id: string; effort: CerebrasEffort }
-  | { type: "anthropic"; provider_id: string; model_id: string; effort: AnthropicEffort }
-  | { type: "open_ai"; provider_id: string; model_id: string; effort: OpenAiEffort }
-  | { type: "deepseek"; provider_id: string; model_id: string };
 
 export type AgentConfirmationMode = "explicit" | "auto";
 
@@ -261,6 +250,7 @@ export type AgentToolType =
   | { type: "get_invoices" }
   | { type: "request_return" }
   | { type: "request_callback" }
+  | { type: "run_function"; automation_id: string; input_fields: string[] }
   | { type: "hand_to_step"; step_key: string };
 
 export interface AgentTool {
@@ -273,7 +263,7 @@ export type AgentToolTypeName = AgentToolType["type"];
 export interface AgentStepConfig {
   timezone: string;
   status: AgentStatus;
-  model: AgentModel;
+  model: AiModel;
   instructions: string;
   confirmation: AgentConfirmationMode;
   access_ids: string[];
@@ -283,6 +273,16 @@ export interface AgentStepConfig {
 
 export type InboxStepType =
   | { type: "working_hours"; timezone: string; hours: WeeklyHours; open_step_key: string; closed_step_key: string }
+  | { type: "branch_identity"; conditions: IdentityCondition[]; yes_step_key: string; no_step_key: string }
+  | { type: "branch_record"; conditions: RecordCondition[]; yes_step_key: string; no_step_key: string }
+  | { type: "branch_json"; conditions: JsonCondition[]; yes_step_key: string; no_step_key: string }
+  | {
+      type: "run_function";
+      automation_id: string;
+      input: Record<string, JsonTransformValue>;
+      next_step_key: string;
+      on_failure_step_key: string;
+    }
   | { type: "move_inbox"; step_id: string }
   | { type: "hand_off_to_team" }
   | { type: "peer_chat" }
@@ -296,10 +296,10 @@ export type InboxStepType =
       type: "upgrade_to_email";
       text: LocalizedText;
       subject: LocalizedText;
-      reply_automation_trigger_id: string;
+      reply_automation_node_id: string;
       next_step_key: string;
     }
-  | { type: "send_email"; automation_trigger_id: string; next_step_key: string }
+  | { type: "send_email"; automation_node_id: string; next_step_key: string }
   | { type: "say_speak"; text: LocalizedText; next_step_key: string }
   | { type: "say_play"; media_id: string; next_step_key: string }
   | { type: "menu_speak"; text: LocalizedText; options: VoiceMenuOption[]; no_answer_step_key: string }
@@ -408,8 +408,8 @@ export type InboxConversationContactName = "chat" | "email" | "collection" | "sm
 
 export type InboxConversationType =
   | { type: "chat"; language: string }
-  | { type: "chat_and_email"; contact: EmailContact; identity_id: string; automation_trigger_id: string }
-  | { type: "email"; contact: EmailContact; automation_trigger_id: string }
+  | { type: "chat_and_email"; contact: EmailContact; identity_id: string; automation_node_id: string }
+  | { type: "email"; contact: EmailContact; automation_node_id: string }
   | { type: "collection"; language: string }
   | { type: "sms"; provider_id: string; number: string }
   | { type: "whats_app"; provider_id: string; number: string; last_inbound_at: When }
@@ -522,7 +522,7 @@ export type StepPromptContent =
   | { type: "input_phone"; text: string }
   | { type: "input_email"; text: string }
   | { type: "upgrade_to_email"; text: string }
-  | { type: "email_sent"; automation_trigger_id: string };
+  | { type: "email_sent"; automation_node_id: string };
 
 export interface EmailLeftOutAttachment {
   file_name: string;
@@ -872,7 +872,7 @@ export interface CallListItem {
 
 export type ClientInboxConversationType =
   | { type: "chat"; language: string }
-  | { type: "chat_and_email"; contact: EmailContact; automation_trigger_id: string }
+  | { type: "chat_and_email"; contact: EmailContact; automation_node_id: string }
   | { type: "collection"; language: string }
   | { type: "sms" }
   | { type: "whats_app" }
@@ -1114,7 +1114,7 @@ export interface StartEmailInboxConversationParams {
   identity_id: string;
   contact: EmailContact;
   subject: string;
-  automation_trigger_id: string;
+  automation_node_id: string;
   text: string;
   media_ids?: string[];
 }
@@ -1233,8 +1233,8 @@ export interface ChangeInboxConversationChatVisibilityParams {
 export interface SelectInboxConversationReplyEmailParams {
   space_id: string;
   conversation_id: string;
-  expected_automation_trigger_id: string;
-  automation_trigger_id: string;
+  expected_automation_node_id: string;
+  automation_node_id: string;
 }
 
 export interface UpdateInboxConversationDetailsParams {

@@ -6,6 +6,7 @@ import type {
   ConnectAnthropicProviderParams,
   ConnectCerebrasProviderParams,
   ConnectDeepSeekProviderParams,
+  ConnectHttpConnectionProviderParams,
   ConnectSimulatedAnthropicProviderParams,
   ConnectSimulatedCerebrasProviderParams,
   ConnectSimulatedDeepSeekProviderParams,
@@ -67,6 +68,7 @@ import type {
   SetUpSpaceElevenLabsAgainParams,
   SpaceParentLogin,
   SetResendStandardAddressesParams,
+  UpdateHttpConnectionProviderParams,
   UpdateInfobipConfigParams,
   Provider,
   ProviderLogin,
@@ -663,6 +665,33 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
           expected_updated_at: params.expected_updated_at,
           access_token: params.access_token,
           webhook_secret: params.webhook_secret,
+        },
+        options,
+      );
+    },
+
+    connectHttpConnection(params: ConnectHttpConnectionProviderParams, options?: RequestOptions): Promise<Provider> {
+      requireId(params.id, "space provider");
+      return apiConfig.httpClient.post<Provider>(
+        spacePath(params.space_id, `${collection}/http-connection`),
+        {
+          id: params.id,
+          origin: params.origin,
+          headers: params.headers,
+          ...(params.residency !== undefined ? { residency: params.residency } : {}),
+        },
+        options,
+      );
+    },
+
+    updateHttpConnection(params: UpdateHttpConnectionProviderParams, options?: RequestOptions): Promise<Provider> {
+      return apiConfig.httpClient.put<Provider>(
+        spacePath(params.space_id, `${collection}/${segment(requireId(params.id, "space provider"))}/http-connection`),
+        {
+          expected_updated_at: params.expected_updated_at,
+          origin: params.origin,
+          headers: params.headers,
+          ...(params.residency !== undefined ? { residency: params.residency } : {}),
         },
         options,
       );

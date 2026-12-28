@@ -7,7 +7,7 @@ export interface SpaceStatusCountSegments {
   booking_resources_by_status: "active" | "draft" | "archived" | "deleting";
   collections_by_status: "active" | "draft" | "archived" | "deleting";
   records_by_status: "active" | "draft" | "scheduled" | "archived" | "deleting" | "final" | "withdrawn";
-  automations_by_status: "draft" | "active" | "paused" | "completed";
+  automations_by_status: "draft" | "active" | "paused";
   conversations_by_status: "flow" | "agent" | "waiting_for_space" | "waiting_for_identity" | "active" | "snoozed" | "resolved";
   carts_by_status: "active" | "abandoned" | "converted" | "superseded" | "merged" | "expired";
   identities_by_verification: "anonymous" | "verified";

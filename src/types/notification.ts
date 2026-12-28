@@ -3,7 +3,7 @@ import type { AutomationRunRef } from "./automation";
 import type { ProviderStatus } from "./spaceProvider";
 import type { EpochMilliseconds } from "./time";
 
-export type SuppressionPolicy = { type: "bypass" } | { type: "space" } | { type: "audience" };
+export type SuppressionPolicy = { type: "bypass" } | { type: "space" } | { type: "identity_batch" };
 
 export type EmailReplyHandling = { type: "allow" } | { type: "ignore" };
 
@@ -15,11 +15,11 @@ export type PhoneRecipientCheck =
   | { type: "customer_number" };
 
 export type MessageSource =
-  | { type: "automation"; automation_id: string; trigger_id: string; automation_step_id: string; run: AutomationRunRef }
-  | { type: "order_receipt_copy"; automation_id: string; trigger_id: string; automation_step_id: string }
+  | { type: "automation"; automation_id: string; trigger_node_id: string; automation_node_id: string; run: AutomationRunRef }
+  | { type: "order_receipt_copy"; automation_id: string; trigger_node_id: string; automation_node_id: string }
   | { type: "conversation"; conversation_id: string; message_id: string }
-  | { type: "conversation_email"; conversation_id: string; message_id: string; automation_trigger_id: string }
-  | { type: "automation_test"; automation_id: string; automation_step_id: string };
+  | { type: "conversation_email"; conversation_id: string; message_id: string; automation_node_id: string }
+  | { type: "automation_test"; automation_id: string; automation_node_id: string };
 
 export type MessageOrderRef = { type: "none" } | { type: "order"; order_id: string };
 
@@ -311,7 +311,7 @@ export interface FindMessagesParams {
   to?: string;
   type?: MessageTypeName;
   automation_id?: string;
-  automation_trigger_id?: string;
+  automation_node_id?: string;
   automation_run_id?: string;
   order_id?: string;
   limit?: number;

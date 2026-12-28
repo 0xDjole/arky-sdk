@@ -89,7 +89,7 @@ test("sent history lists summaries and reads one message with its rendered previ
   const summary = {
     id: event,
     space_id: space,
-    source: { type: "automation", automation_id: provider, trigger_id: provider, automation_step_id: provider, run: { type: "none" } },
+    source: { type: "automation", automation_id: provider, trigger_node_id: provider, automation_node_id: provider, run: { type: "none" } },
     order_ref: { type: "none" },
     lane: { type: "urgent" },
     type: { type: "email", sender_provider_id: address, suppression: { type: "bypass" }, inbound_replies: { type: "ignore" } },

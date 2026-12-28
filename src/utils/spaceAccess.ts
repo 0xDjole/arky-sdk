@@ -62,6 +62,7 @@ function isAreaWide(permission: AccessRuleType): boolean {
       return permission.targets.type === "all" && permission.channels.type === "all";
     case "layouts":
     case "automations":
+    case "run_automations":
       return permission.scope.type === "all";
     case "standard_space_access_grants":
     case "parent_identities":

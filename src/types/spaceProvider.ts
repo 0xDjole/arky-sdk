@@ -1,5 +1,5 @@
 import type { EpochMilliseconds } from "./time";
-import type { ProviderEffectError } from "./common";
+import type { DataResidency, ProviderEffectError, SecretInput } from "./common";
 import type { StripeWebhook } from "./payment";
 import type { PhoneNumberSetup } from "./phoneNumber";
 
@@ -106,7 +106,8 @@ export type ProviderType =
   | { type: "web_push"; app_key: string; public_key: string; subject: string }
   | { type: "simulated_push"; app_key: string }
   | { type: "turnstile"; site_key: string }
-  | { type: "simulated_turnstile"; site_key: string };
+  | { type: "simulated_turnstile"; site_key: string }
+  | { type: "http_connection"; origin: string; header_names: string[]; residency: DataResidency };
 
 export interface Provider {
   id: string;
@@ -139,7 +140,8 @@ export type SpaceParentLoginType =
   | "expo_push"
   | "fcm_push"
   | "web_push"
-  | "turnstile";
+  | "turnstile"
+  | "http_connection";
 
 export interface SpaceParentLogin {
   id: string;
@@ -576,5 +578,22 @@ export interface ReplaceElevenLabsKeyParams {
 export interface FindResendDomainsParams {
   space_id: string;
   id: string;
+}
+
+export interface ConnectHttpConnectionProviderParams {
+  space_id: string;
+  id: string;
+  origin: string;
+  headers: Record<string, string>;
+  residency?: DataResidency;
+}
+
+export interface UpdateHttpConnectionProviderParams {
+  space_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  origin: string;
+  headers: Record<string, SecretInput>;
+  residency?: DataResidency;
 }
 

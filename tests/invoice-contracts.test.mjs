@@ -328,11 +328,12 @@ test("invoice numbers are listed and numbers held after a restore are confirmed 
   const api = admin().space.invoiceNumbers;
   assert.deepEqual(await api.find({ space_id: spaceId, limit: 20 }), { items: [numbers], cursor: "counters" });
   await api.find({ space_id: spaceId, cursor: "counters" });
-  assert.equal((await api.confirm({ space_id: spaceId, count_id: counterId, expected_updated_at: numbers.updated_at, next_number: 42 })).status, "open");
+  const target = { type: "space_invoice", year: 2026 };
+  assert.equal((await api.confirm({ space_id: spaceId, target, expected_updated_at: numbers.updated_at, next_number: 42 })).status, "open");
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", `/v1/spaces/${spaceId}/invoice-counters`, { limit: "20" }, null],
     ["GET", `/v1/spaces/${spaceId}/invoice-counters`, { cursor: "counters" }, null],
-    ["POST", `/v1/spaces/${spaceId}/invoice-counters/${counterId}/confirm`, {}, { expected_updated_at: numbers.updated_at, next_number: 42 }],
+    ["POST", `/v1/spaces/${spaceId}/invoice-counters/confirm`, {}, { target, expected_updated_at: numbers.updated_at, next_number: 42 }],
   ]);
 });
 
