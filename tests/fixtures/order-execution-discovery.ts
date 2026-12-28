@@ -98,7 +98,7 @@ export type FulfillmentModelContract = [
   Assert<Missing<Fulfillment, "fulfillment_job_id" | "source" | "request_id" | "tracking" | "delivered_at" | "order" | "recipient">>,
   Assert<Equal<FulfillmentType["type"], "order_delivery" | "rental_replacement">>,
   Assert<Equal<Extract<FulfillmentType, { type: "order_delivery" }>, { type: "order_delivery"; order_id: string; order_delivery_id: string; timing: DeliveryTiming }>>,
-  Assert<Equal<FulfillmentMethod["type"], "automatic_delivery" | "manual_delivery" | "pickup">>,
+  Assert<Equal<FulfillmentMethod["type"], "automatic_delivery" | "manual_delivery" | "pickup" | "erased">>,
   Assert<Equal<Extract<FulfillmentMethod, { type: "automatic_delivery" }>, { type: "automatic_delivery"; destination: PostalAddress; location_id: string; trackings: Tracking[] }>>,
   Assert<Equal<Extract<FulfillmentMethod, { type: "manual_delivery" }>, { type: "manual_delivery"; destination: PostalAddress; location: ManualDeliveryLocation; trackings: Tracking[] }>>,
   Assert<Equal<ManualDeliveryLocation, { type: "unassigned" } | { type: "assigned"; location_id: string }>>,

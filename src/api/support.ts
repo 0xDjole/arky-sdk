@@ -500,7 +500,10 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       selectReplyEmail(params: SelectInboxConversationReplyEmailParams, options?: RequestOptions): Promise<InboxConversation> {
         return apiConfig.httpClient.post<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/reply-email`,
-          { expected_message_rule_id: params.expected_message_rule_id, message_rule_id: params.message_rule_id },
+          {
+            expected_automation_trigger_id: params.expected_automation_trigger_id,
+            automation_trigger_id: params.automation_trigger_id,
+          },
           options,
         );
       },

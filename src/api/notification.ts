@@ -3,36 +3,22 @@ import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
   CreateEmailAddressParams,
-  CreateSpaceMessageRuleParams,
   DeleteEmailAddressParams,
-  DeleteSpaceMessageRuleParams,
   EmailAddress,
   EmailAddressReadiness,
   FindEmailAddressParentDomainsParams,
   FindEmailAddressesParams,
-  FindSpaceMessageRuleStartersParams,
   GetEmailAddressParams,
   GetEmailAddressReadinessParams,
   GetMessageParams,
-  GetSpaceMessageRuleByKeyParams,
-  GetSpaceMessageRuleParams,
-  MessageRule,
-  MessageRuleFindParams,
-  MessageRulePreview,
-  MessageRuleStarter,
   Message,
   MessageFindParams,
   MessageSummary,
   ParentEmailDomain,
-  PreviewSpaceMessageRuleParams,
-  ReminderResult,
-  SendBookingReminderParams,
-  TestSpaceMessageRuleParams,
-  UpdateSpaceMessageRuleParams,
 } from "../types/notification";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
-import { segment, spacePath, spaceRecordPath } from "./paths";
+import { spacePath, spaceRecordPath } from "./paths";
 
 export const createMessageApi = (apiConfig: ApiConfig) => ({
   find(params: MessageFindParams, options?: RequestOptions): Promise<PaginatedResponse<MessageSummary>> {
@@ -47,73 +33,6 @@ export const createMessageApi = (apiConfig: ApiConfig) => ({
 
   get(params: GetMessageParams, options?: RequestOptions): Promise<Message> {
     return apiConfig.httpClient.get<Message>(spaceRecordPath(params.space_id, "messages", params.id), options);
-  },
-});
-
-export const createSpaceMessageRuleApi = (apiConfig: ApiConfig) => ({
-  find(params: MessageRuleFindParams, options?: RequestOptions): Promise<PaginatedResponse<MessageRule>> {
-    checkFlatQuery(params);
-    const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<PaginatedResponse<MessageRule>>(
-      spacePath(space_id, "message-rules/query"),
-      body,
-      options,
-    );
-  },
-
-  findStarters(params: FindSpaceMessageRuleStartersParams, options?: RequestOptions): Promise<MessageRuleStarter[]> {
-    return apiConfig.httpClient.get<MessageRuleStarter[]>(spacePath(params.space_id, "message-rules/starters"), options);
-  },
-
-  get(params: GetSpaceMessageRuleParams, options?: RequestOptions): Promise<MessageRule> {
-    return apiConfig.httpClient.get<MessageRule>(spaceRecordPath(params.space_id, "message-rules", params.id), options);
-  },
-
-  getByKey(params: GetSpaceMessageRuleByKeyParams, options?: RequestOptions): Promise<MessageRule> {
-    return apiConfig.httpClient.get<MessageRule>(
-      spacePath(params.space_id, `message-rules/by-key/${segment(params.key)}`),
-      options,
-    );
-  },
-
-  create(params: CreateSpaceMessageRuleParams, options?: RequestOptions): Promise<MessageRule> {
-    requireId(params.id, "message rule");
-    const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<MessageRule>(spacePath(space_id, "message-rules"), body, options);
-  },
-
-  update(params: UpdateSpaceMessageRuleParams, options?: RequestOptions): Promise<MessageRule> {
-    const { space_id, id, ...body } = params;
-    return apiConfig.httpClient.put<MessageRule>(spaceRecordPath(space_id, "message-rules", id), body, options);
-  },
-
-  delete(params: DeleteSpaceMessageRuleParams, options?: RequestOptions): Promise<boolean> {
-    return apiConfig.httpClient.delete<boolean>(spaceRecordPath(params.space_id, "message-rules", params.id), {
-      ...options,
-      params: { expected_updated_at: params.expected_updated_at },
-    });
-  },
-
-  preview(params: PreviewSpaceMessageRuleParams, options?: RequestOptions): Promise<MessageRulePreview> {
-    const { space_id, id, ...body } = params;
-    return apiConfig.httpClient.post<MessageRulePreview>(`${spaceRecordPath(space_id, "message-rules", id)}/preview`, body, options);
-  },
-
-  test(params: TestSpaceMessageRuleParams, options?: RequestOptions): Promise<Message> {
-    requireId(params.id, "test message");
-    const { space_id, message_rule_id, ...body } = params;
-    return apiConfig.httpClient.post<Message>(`${spaceRecordPath(space_id, "message-rules", message_rule_id)}/test`, body, options);
-  },
-
-  sendBookingReminder(params: SendBookingReminderParams, options?: RequestOptions): Promise<ReminderResult> {
-    return apiConfig.httpClient.post<ReminderResult>(
-      spacePath(
-        params.space_id,
-        `orders/${segment(params.order_id)}/booking-items/${segment(params.order_booking_item_id)}/reminder`,
-      ),
-      { message_rule_id: params.message_rule_id },
-      options,
-    );
   },
 });
 

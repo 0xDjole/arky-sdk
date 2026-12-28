@@ -1,6 +1,8 @@
 export type ArkyMethodType = "read" | "write";
 
 export const ARKY_METHOD_TYPES = {
+  "automation.fields": "read",
+  "automation.preview": "read",
   "commerce.accessOffering.previewMigration": "read",
   "commerce.cart.offer.quote": "read",
   "commerce.cart.pendingCheckout": "read",
@@ -20,6 +22,8 @@ export const ARKY_METHOD_TYPES = {
   "commerce.subscription.reviewTerms": "read",
   "companies.location.reviewTaxRegistration": "write",
   "companies.reviewTaxRegistration": "write",
+  "content.collection.backfillRetention": "write",
+  "content.collectionRecord.aggregate": "read",
   "content.collectionRecord.fileLink": "read",
   "content.load": "read",
   "content.loadLinked": "read",
@@ -34,9 +38,6 @@ export const ARKY_METHOD_TYPES = {
   "loadCatalogAccess": "read",
   "me.export": "read",
   "media.speak": "write",
-  "messageBroadcast.fields": "read",
-  "messageBroadcast.preview": "read",
-  "notification.messageRule.preview": "read",
   "space.children": "read",
   "space.delegates.handoverChannel": "write",
   "space.listing": "read",
@@ -60,7 +61,6 @@ export const ARKY_METHODS_WITHOUT_PARAMS = [
   "getSetup",
   "logout",
   "me.delete",
-  "me.export",
   "me.getMe",
   "me.getSpaces",
   "platform.findCurrencies",
@@ -72,6 +72,7 @@ export const ARKY_METHODS_WITHOUT_PARAMS = [
 ] as const;
 
 export const ARKY_NON_INFINITE_FINDS = [
+  "automation.findStarters",
   "actions.findKeys",
   "commerce.bookingOffering.findByIds",
   "commerce.bookingResource.findByIds",
@@ -97,7 +98,6 @@ export const ARKY_NON_INFINITE_FINDS = [
   "me.cartConfirmations.find",
   "media.findByIds",
   "notification.emailAddress.findParentDomains",
-  "notification.messageRule.findStarters",
   "platform.findCurrencies",
   "platform.findWebhookEvents",
   "space.country.find",

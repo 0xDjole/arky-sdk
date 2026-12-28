@@ -80,21 +80,99 @@ export type BookingPriceUnit = { type: "per_guest" } | { type: "per_visit" };
 
 export type PriceComparison = { type: "none" } | { type: "compare_at"; amount: number };
 
-export interface PriceChange {
+export interface PriceBreak {
+  min_quantity: number;
+  amount: number;
+  compare_at: PriceComparison;
+}
+
+export type VolumePricing =
+  | { type: "flat"; amount: number; compare_at: PriceComparison }
+  | { type: "volume"; amount: number; compare_at: PriceComparison; breaks: PriceBreak[] };
+
+export type ProductDeposit =
+  | { type: "full" }
+  | { type: "percentage"; basis_points: number }
+  | { type: "fixed_per_unit"; amount: number }
+  | { type: "fixed_per_line"; amount: number };
+
+export type PerGuestDeposit =
+  | { type: "full" }
+  | { type: "percentage"; basis_points: number }
+  | { type: "fixed_per_guest"; amount: number }
+  | { type: "fixed_per_booking"; amount: number };
+
+export type BookingVisitDeposit =
+  | { type: "full" }
+  | { type: "percentage"; basis_points: number }
+  | { type: "fixed"; amount: number };
+
+export interface ProductPriceChange {
+  effective_at: EpochMilliseconds;
+  pricing: VolumePricing;
+  deposit: ProductDeposit;
+}
+
+export interface PerGuestPriceChange {
+  effective_at: EpochMilliseconds;
+  pricing: VolumePricing;
+  deposit: PerGuestDeposit;
+}
+
+export interface BookingVisitPriceChange {
+  effective_at: EpochMilliseconds;
+  amount: number;
+  compare_at: PriceComparison;
+  deposit: BookingVisitDeposit;
+}
+
+export interface AccessPlanPriceChange {
   effective_at: EpochMilliseconds;
   amount: number;
   compare_at: PriceComparison;
 }
+
+export type PriceType =
+  | {
+      type: "product_variant";
+      product_id: string;
+      variant_id: string;
+      pricing: VolumePricing;
+      deposit: ProductDeposit;
+      changes: ProductPriceChange[];
+    }
+  | {
+      type: "booking_offering_per_guest";
+      booking_offering_id: string;
+      pricing: VolumePricing;
+      deposit: PerGuestDeposit;
+      changes: PerGuestPriceChange[];
+    }
+  | {
+      type: "booking_offering_per_visit";
+      booking_offering_id: string;
+      amount: number;
+      compare_at: PriceComparison;
+      deposit: BookingVisitDeposit;
+      changes: BookingVisitPriceChange[];
+    }
+  | {
+      type: "access_plan";
+      access_offering_id: string;
+      access_plan_id: string;
+      amount: number;
+      compare_at: PriceComparison;
+      changes: AccessPlanPriceChange[];
+    };
+
+export type PriceTypeName = PriceType["type"];
 
 export interface Price {
   id: string;
   space_id: string;
   price_list_id: string;
   market_id: string;
-  target: PriceTarget;
-  amount: number;
-  compare_at: PriceComparison;
-  changes: PriceChange[];
+  type: PriceType;
   schedule: Schedule;
   status: PriceStatus;
   position: number;
@@ -152,10 +230,7 @@ export interface CreatePriceParams {
   id: string;
   price_list_id: string;
   market_id: string;
-  target: PriceTarget;
-  amount: number;
-  compare_at: PriceComparison;
-  changes: PriceChange[];
+  type: PriceType;
   schedule: Schedule;
   status: PriceStatus;
   position: number;
@@ -165,9 +240,7 @@ export interface UpdatePriceParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  amount: number;
-  compare_at: PriceComparison;
-  changes: PriceChange[];
+  type: PriceType;
   schedule: Schedule;
   status: PriceStatus;
   position: number;
@@ -180,8 +253,8 @@ export interface DeletePriceParams {
 }
 
 export type PriceBatchOperation =
-  | ({ type: "create" } & Omit<CreatePriceParams, "space_id">)
-  | ({ type: "update" } & Omit<UpdatePriceParams, "space_id">)
+  | { type: "create"; price: Omit<CreatePriceParams, "space_id"> }
+  | { type: "update"; price: Omit<UpdatePriceParams, "space_id"> }
   | ({ type: "delete" } & Omit<DeletePriceParams, "space_id">);
 
 export interface BatchPricesParams {
@@ -190,7 +263,7 @@ export interface BatchPricesParams {
 }
 
 export type PriceBatchItemResult =
-  | ({ type: "saved" } & Price)
+  | { type: "saved"; price: Price }
   | { type: "deleted"; id: string; deleted: boolean };
 
 export interface CopyPricesParams {

@@ -51,7 +51,8 @@ export type FulfillmentMethod =
       location: ManualDeliveryLocation;
       trackings: Tracking[];
     }
-  | { type: "pickup"; location_id: string };
+  | { type: "pickup"; location_id: string }
+  | { type: "erased"; country: string };
 
 export type FulfillmentHoldReason =
   | { type: "awaiting_payment" }

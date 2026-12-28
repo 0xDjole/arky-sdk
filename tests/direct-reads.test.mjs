@@ -30,7 +30,7 @@ function buyer() {
 const readsByKey = [
   ["a product's variant", (client, target) => client.commerce.productVariant.getByKey({ ...target, product_id: ids.product }), `products/${ids.product}/variants/by-key`],
   ["a fiscal device", (client, target) => client.space.fiscalDevice.getByKey(target), "fiscal-devices/by-key"],
-  ["a message rule", (client, target) => client.notification.messageRule.getByKey(target), "message-rules/by-key"],
+  ["an automation", (client, target) => client.automation.getByKey(target), "automations/by-key"],
   ["a layout's element", (client, target) => client.layout.element.getByKey({ ...target, layout_id: layoutId }), `layouts/${layoutId}/elements/by-key`],
   ["an experiment", (client, target) => client.experiments.getByKey(target), "experiments/by-key"],
   ["an index", (client, target) => client.index.getByKey(target), "indexes/by-key"],

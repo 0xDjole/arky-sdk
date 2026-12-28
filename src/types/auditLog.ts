@@ -1,3 +1,4 @@
+import type { DataResidency, RetentionPolicy, SpaceRetention } from "./common";
 import type { EpochMilliseconds } from "./time";
 import type { CheckoutMode } from "./permission";
 
@@ -53,7 +54,9 @@ export type AuditSubjectType =
   | "rental"
   | "booking_resource"
   | "booking_service"
-  | "broadcast"
+  | "automation"
+  | "automation_trigger"
+  | "automation_run"
   | "payment_option"
   | "location"
   | "market"
@@ -61,7 +64,6 @@ export type AuditSubjectType =
   | "fiscal_device"
   | "fiscal_device_token"
   | "fiscal_receipt"
-  | "message_rule"
   | "suppression"
   | "phone_number"
   | "email_address"
@@ -123,6 +125,13 @@ export type AuditLogType =
   | { type: "identity_unsuspended"; identity_id: string }
   | { type: "space_created" }
   | { type: "space_updated" }
+  | {
+      type: "space_privacy_changed";
+      residency_from: DataResidency;
+      residency_to: DataResidency;
+      retention_from: SpaceRetention;
+      retention_to: SpaceRetention;
+    }
   | { type: "space_deleted" }
   | { type: "location_created"; location_id: string }
   | { type: "location_updated"; location_id: string }
@@ -174,6 +183,7 @@ export type AuditLogType =
   | { type: "collection_updated"; collection_id: string }
   | { type: "collection_deleted"; collection_id: string }
   | { type: "collection_audit_changed"; collection_id: string; from: AuditCollectionAudit; to: AuditCollectionAudit }
+  | { type: "collection_retention_changed"; collection_id: string; from: RetentionPolicy; to: RetentionPolicy }
   | { type: "record_file_read"; collection_id: string; record_id: string; media_id: string; identity_ids: string[] }
   | { type: "record_read"; collection_id: string; record_id: string; identity_ids: string[] }
   | { type: "record_created"; collection_id: string; record_id: string; identity_ids: string[] }
@@ -208,12 +218,11 @@ export type AuditLogType =
   | { type: "conversation_message_file_read"; conversation_id: string; conversation_message_id: string; identity_id: string; media_id: string }
   | { type: "call_read"; conversation_id: string; conversation_message_id: string; identity_id: string }
   | { type: "call_recording_read"; conversation_id: string; conversation_message_id: string; identity_id: string }
-  | { type: "broadcast_created"; broadcast_id: string }
-  | { type: "broadcast_updated"; broadcast_id: string }
-  | { type: "broadcast_deleted"; broadcast_id: string }
-  | { type: "message_rule_created"; message_rule_id: string }
-  | { type: "message_rule_updated"; message_rule_id: string }
-  | { type: "message_rule_deleted"; message_rule_id: string }
+  | { type: "automation_created"; automation_id: string }
+  | { type: "automation_updated"; automation_id: string }
+  | { type: "automation_deleted"; automation_id: string }
+  | { type: "automation_run_started"; automation_id: string; automation_run_id: string }
+  | { type: "automation_run_cancelled"; automation_id: string; automation_run_id: string }
   | { type: "suppression_created"; suppression_id: string }
   | { type: "suppression_released"; suppression_id: string }
   | { type: "inbox_created"; inbox_id: string }
@@ -297,7 +306,7 @@ export type AuditLogType =
   | { type: "order_booking_line_attended"; order_id: string; order_line_id: string }
   | { type: "order_booking_line_no_show"; order_id: string; order_line_id: string }
   | { type: "order_booking_line_cancelled"; order_id: string; order_line_id: string }
-  | { type: "order_booking_line_reminder_requested"; order_id: string; order_line_id: string; message_rule_id: string }
+  | { type: "order_booking_line_reminder_requested"; order_id: string; order_line_id: string; automation_trigger_id: string }
   | { type: "order_credit_created"; order_id: string; order_credit_id: string }
   | { type: "order_credit_voided"; reason: string; order_id: string; order_credit_id: string }
   | { type: "subscription_activated"; grant_id: string }

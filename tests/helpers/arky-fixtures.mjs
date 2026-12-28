@@ -262,6 +262,14 @@ export class SessionStorage {
     this.initial = initial;
   }
 
+  get length() {
+    return this.values.size;
+  }
+
+  key(index) {
+    return [...this.values.keys()][index] ?? null;
+  }
+
   getItem(key) {
     if (this.values.has(key)) return this.values.get(key);
     return key.startsWith("arky_identity_session:") ? this.initial : null;

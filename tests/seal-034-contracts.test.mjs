@@ -78,6 +78,12 @@ test("challenge helpers detect refusals, extract site keys, switch script URLs, 
     challengeScriptUrl("https://api.example.test/extra"),
     "https://api.example.test/v1/simulator/turnstile/turnstile/v0/api.js",
   );
+  assert.equal(
+    challengeScriptUrl("   "),
+    "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit",
+  );
+  assert.throws(() => challengeScriptUrl("javascript:alert(1)"), TypeError);
+  assert.throws(() => challengeScriptUrl("not a url"), TypeError);
 
   let rendered = null;
   let resets = 0;
@@ -153,6 +159,57 @@ test("challenge helpers detect refusals, extract site keys, switch script URLs, 
   formChallenge.remove();
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(removed, 1);
+
+  formChallenge.reset();
+  await assert.rejects(formChallenge.take(), (error) => error instanceof ChallengeUnavailableError && error.code === "CHALLENGE_UNAVAILABLE");
+});
+
+test("mountChallenge rejects concurrent take() without dropping the first waiter", async (context) => {
+  let solveCallback = null;
+  const fakeTurnstile = {
+    render(_container, options) {
+      solveCallback = options.callback;
+      return "wid-concurrent";
+    },
+    reset() {},
+    remove() {},
+  };
+  const fakeDocument = {
+    head: {
+      append(script) {
+        globalThis.turnstile = fakeTurnstile;
+        for (const listener of script.listeners.load ?? []) listener();
+      },
+    },
+    querySelector: () => null,
+    createElement: () => {
+      const listeners = {};
+      return {
+        src: "",
+        async: false,
+        listeners,
+        addEventListener(event, handler) {
+          (listeners[event] ??= []).push(handler);
+        },
+        remove() {},
+      };
+    },
+  };
+  installGlobal(context, "window", globalThis);
+  installGlobal(context, "document", fakeDocument);
+  context.after(() => {
+    delete globalThis.turnstile;
+  });
+
+  const formChallenge = mountChallenge({}, { type: "turnstile", site_key: "site-sim" }, { apiUrl });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const first = formChallenge.take();
+  await assert.rejects(
+    formChallenge.take(),
+    (error) => error instanceof ChallengeUnavailableError && error.code === "CHALLENGE_UNAVAILABLE",
+  );
+  solveCallback("tok-first");
+  assert.equal(await first, "tok-first");
 });
 
 test("Web Crypto defaults fall back to getRandomValues and generate valid order tokens", () => {

@@ -165,7 +165,12 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
       requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
         spacePath(params.space_id, `${collection}/twilio`),
-        { id: params.id, account_sid: params.account_sid, auth_token: params.auth_token },
+        {
+          id: params.id,
+          account_sid: params.account_sid,
+          auth_token: params.auth_token,
+          ...(params.region !== undefined ? { region: params.region } : {}),
+        },
         options,
       );
     },
@@ -190,6 +195,7 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
           webhook_secret: params.webhook_secret,
           calls_configuration_id: params.calls_configuration_id,
           sip_trunk_id: params.sip_trunk_id,
+          ...(params.region !== undefined ? { region: params.region } : {}),
         },
         options,
       );
@@ -575,7 +581,11 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
       requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
         spacePath(params.space_id, `${collection}/openai`),
-        { id: params.id, api_key: params.api_key },
+        {
+          id: params.id,
+          api_key: params.api_key,
+          ...(params.region !== undefined ? { region: params.region } : {}),
+        },
         options,
       );
     },

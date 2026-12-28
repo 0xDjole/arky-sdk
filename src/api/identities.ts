@@ -140,7 +140,17 @@ export const createIdentitiesApi = (apiConfig: ApiConfig) => {
     },
 
     export(params: ExportIdentityParams, options?: RequestOptions): Promise<IdentityExport> {
-      return apiConfig.httpClient.get<IdentityExport>(`${identityPath(params.space_id, params.id)}/export`, options);
+      return apiConfig.httpClient.get<IdentityExport>(
+        `${identityPath(params.space_id, params.id)}/export`,
+        {
+          ...options,
+          params: {
+            section: params.section,
+            limit: params.limit,
+            cursor: params.cursor,
+          },
+        },
+      );
     },
 
     addChannel(params: AddIdentityChannelParams, options?: RequestOptions): Promise<IdentityRead> {

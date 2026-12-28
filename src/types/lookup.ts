@@ -73,13 +73,18 @@ export type ListSource =
   | "default_access_grants"
   | "audit_logs"
   | "jobs"
-  | "message_rules"
+  | "automations"
+  | "automation_runs"
   | "fiscal_devices"
   | "fiscal_receipts"
   | "experiments"
   | "layouts"
   | "standard_spaces"
   | "network_spaces";
+
+export type RecordAggregateMetric =
+  | { type: "count" }
+  | { type: "average"; field_id: string };
 
 export type IndexType =
   | { type: "product_search"; fields: string[]; links: IndexLink[]; embedding: IndexEmbedding }
@@ -93,8 +98,13 @@ export type IndexType =
       links: IndexLink[];
       embedding: IndexEmbedding;
     }
-  | { type: "record_search"; collection_id: string; embedding: IndexEmbedding }
-  | { type: "staff_record_search"; collection_id: string; embedding: IndexEmbedding }
+  | { type: "record_search"; collection_id: string; sort_field_ids?: string[]; embedding: IndexEmbedding }
+  | {
+      type: "record_aggregate";
+      collection_id: string;
+      group_by_field_id: string;
+      metric: RecordAggregateMetric;
+    }
   | {
       type: "booking_service_search";
       links: IndexLink[];
@@ -107,7 +117,6 @@ export type IndexType =
       required: IndexRequiredRecords[];
       embedding: IndexEmbedding;
     }
-  | { type: "staff_booking_resource_search"; links: IndexLink[]; required: IndexRequiredRecords[] }
   | {
       type: "network_space_search";
       spaces: IndexSpaces;
@@ -142,8 +151,7 @@ export type IndexType =
     }
   | { type: "platform_identity_search" }
   | { type: "platform_space_search" }
-  | { type: "staff_space_search" }
-  | { type: "identity_space_search" }
+  | { type: "space_search" }
   | { type: "space_identity_access_search" }
   | { type: "identity_space_grant_search" }
   | { type: "own_identity_access_search" }
@@ -168,7 +176,6 @@ export type IndexType =
   | { type: "inventory_unit_search" }
   | { type: "cart_search" }
   | { type: "order_search" }
-  | { type: "staff_order_search" }
   | { type: "order_booking_line_search" }
   | { type: "order_invoice_search" }
   | { type: "payment_search" }
@@ -177,7 +184,6 @@ export type IndexType =
   | { type: "return_search" }
   | { type: "conversation_search" }
   | { type: "call_search" }
-  | { type: "broadcast_search" }
   | { type: "record_lookup"; collection_id: string; field_ids: string[]; unique: boolean }
   | { type: "product_lookup"; fields: ProductLookupField[]; unique: boolean }
   | { type: "list"; source: ListSource };
@@ -277,7 +283,6 @@ export type IndexTarget =
   | "returns"
   | "conversations"
   | "calls"
-  | "broadcasts"
   | "messages"
   | "suppressions"
   | "actions"
@@ -295,7 +300,8 @@ export type IndexTarget =
   | "inboxes"
   | "audit_logs"
   | "jobs"
-  | "message_rules"
+  | "automations"
+  | "automation_runs"
   | "fiscal_devices"
   | "fiscal_receipts"
   | "experiments"
@@ -377,7 +383,7 @@ export interface CollectionRecordSearchParams {
   mode?: "keyword" | "semantic" | "hybrid";
   status?: "active" | "draft" | "scheduled" | "archived" | "deleting" | "final" | "withdrawn";
   filters?: FieldQuery[];
-  sort_field?: "key" | "status" | "created_at" | "updated_at";
+  sort_field?: "key" | "status" | "created_at" | "updated_at" | (string & {});
   sort_direction?: SortDirection;
   created_at_from?: EpochMilliseconds;
   created_at_to?: EpochMilliseconds;
@@ -515,24 +521,6 @@ export type IdentityRecordEntry = { type: "no_local_record" } | { type: "local_r
 export interface IdentityRecordRow {
   identity: IdentitySearchSnapshot;
   entry: IdentityRecordEntry;
-}
-
-export interface StaffOrderQueryParams {
-  query?: string;
-  status?: "pending" | "confirmed" | "partially_cancelled" | "cancelled";
-  source?: string;
-  identity_id?: string;
-  market_id?: string;
-  sales_channel_id?: string;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface OrderQueryParams {
-  query?: string;
-  status?: "pending" | "confirmed" | "partially_cancelled" | "cancelled";
-  limit?: number;
-  cursor?: string | null;
 }
 
 export type CatalogItemQueryParams = import("./price").CatalogQueryParams;

@@ -8,6 +8,7 @@ import type {
   ReleaseMessageSuppressionParams,
   MessageSuppression,
   MessageSuppressionFindParams,
+  UnblockEmailMessageSuppressionParams,
 } from "../types/user";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
@@ -60,8 +61,16 @@ export const createMessageSuppressionApi = (apiConfig: ApiConfig) => {
       return activate("block-phone", params, options);
     },
 
-    unblockEmail(params: ReleaseMessageSuppressionParams, options?: RequestOptions): Promise<MessageSuppression> {
-      return release("unblock-email", params, options);
+    unblockEmail(params: UnblockEmailMessageSuppressionParams, options?: RequestOptions): Promise<MessageSuppression> {
+      return apiConfig.httpClient.post<MessageSuppression>(
+        `${spaceRecordPath(params.space_id, collection, params.id)}/unblock-email`,
+        {
+          note: params.note,
+          expected_updated_at: params.expected_updated_at,
+          ...(params.email !== undefined ? { email: params.email } : {}),
+        },
+        options,
+      );
     },
 
     recordResubscribe(params: ReleaseMessageSuppressionParams, options?: RequestOptions): Promise<MessageSuppression> {

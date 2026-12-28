@@ -1,11 +1,18 @@
 import type { IdentityScope } from "./session";
 import type { EpochMilliseconds } from "./time";
-import type { EmailContact, PostalAddress, PostalAddressInput, TimeRange } from "./common";
+import type { EmailContact, PostalAddress, PostalAddressInput, TimeRange, When } from "./common";
+import type { Action } from "./action";
 import type { ApiErrorResponse } from "./apiError";
+import type { Cart } from "./cart";
 import type { CollectionRecord, MediaImageSize, PrivateFileLink } from "./content";
-import type { OrderBookingItem, OrderBookingStatus } from "./order";
+import type { OrderInvoice } from "./invoice";
+import type { Order, OrderBookingStatus } from "./order";
+import type { CardDetails, Payment, PaymentMethod, PaymentMethodConsent } from "./payment";
+import type { Subscription, SubscriptionTarget } from "./subscription";
 import type {
+  CallLine,
   CallRecordingLink,
+  ClientCallOutcome,
   ClientInboxConversation,
   ClientInboxConversationMessage,
   InboxConversation,
@@ -138,24 +145,30 @@ export type PhoneSuppressionSource =
   | { type: "provider_refusal" }
   | { type: "incoming"; evidence: IncomingEvidence };
 
+export type StoredEmail = { type: "email"; email: string } | { type: "erased" };
+
+export type StoredPhone = { type: "phone"; number: string } | { type: "erased" };
+
+export type SuppressionNote = { type: "text"; text: string } | { type: "erased" };
+
 export type MessageSuppressionType =
-  | { type: "email_unsubscribe_client"; email: string }
-  | { type: "email_unsubscribe_link"; email: string; broadcast_id: string }
-  | { type: "email_unsubscribe_space"; email: string; note: string }
-  | { type: "email_unsubscribe_released_client"; email: string }
-  | { type: "email_unsubscribe_released_space"; email: string; note: string }
-  | { type: "email_block"; email: string; note: string }
-  | { type: "email_block_released"; email: string; note: string }
-  | { type: "email_hard_bounce"; email: string }
-  | { type: "email_hard_bounce_released"; email: string; note: string }
-  | { type: "email_complaint"; email: string }
-  | { type: "email_complaint_released"; email: string; note: string }
-  | { type: "phone_block"; number: string; note: string }
-  | { type: "phone_block_released"; number: string; note: string }
-  | { type: "phone_unsubscribe"; number: string; source: PhoneSuppressionSource }
-  | { type: "phone_unsubscribe_released"; number: string; source: PhoneSuppressionSource; note: string }
-  | { type: "phone_opt_out"; number: string; source: PhoneSuppressionSource }
-  | { type: "phone_opt_out_released"; number: string; source: PhoneSuppressionSource; note: string };
+  | { type: "email_unsubscribe_client"; email: StoredEmail }
+  | { type: "email_unsubscribe_link"; email: StoredEmail; automation_id: string }
+  | { type: "email_unsubscribe_space"; email: StoredEmail; note: SuppressionNote }
+  | { type: "email_unsubscribe_released_client"; email: StoredEmail }
+  | { type: "email_unsubscribe_released_space"; email: StoredEmail; note: SuppressionNote }
+  | { type: "email_block"; email: StoredEmail; note: SuppressionNote }
+  | { type: "email_block_released"; email: StoredEmail; note: SuppressionNote }
+  | { type: "email_hard_bounce"; email: StoredEmail }
+  | { type: "email_hard_bounce_released"; email: StoredEmail; note: SuppressionNote }
+  | { type: "email_complaint"; email: StoredEmail }
+  | { type: "email_complaint_released"; email: StoredEmail; note: SuppressionNote }
+  | { type: "phone_block"; number: StoredPhone; note: SuppressionNote }
+  | { type: "phone_block_released"; number: StoredPhone; note: SuppressionNote }
+  | { type: "phone_unsubscribe"; number: StoredPhone; source: PhoneSuppressionSource }
+  | { type: "phone_unsubscribe_released"; number: StoredPhone; source: PhoneSuppressionSource; note: SuppressionNote }
+  | { type: "phone_opt_out"; number: StoredPhone; source: PhoneSuppressionSource }
+  | { type: "phone_opt_out_released"; number: StoredPhone; source: PhoneSuppressionSource; note: SuppressionNote };
 
 export type MessageSuppressionStatusName = "active" | "released";
 
@@ -366,6 +379,10 @@ export interface ReleaseMessageSuppressionParams {
   expected_updated_at: EpochMilliseconds;
 }
 
+export interface UnblockEmailMessageSuppressionParams extends ReleaseMessageSuppressionParams {
+  email?: string;
+}
+
 export interface UpdateIdentityMeParams {
   expected_updated_at: EpochMilliseconds;
   addresses?: IdentityAddressInput[];
@@ -425,23 +442,36 @@ export interface RemoveIdentityChannelParams {
   channel: ProvedChannel;
 }
 
-export interface ExportIdentityParams {
-  space_id: string;
-  id: string;
-}
-
-export type IdentityExportPart =
+export type IdentityExportSection =
+  | "profile"
   | "company_identity_access"
-  | "booking_lines"
   | "records"
+  | "orders"
+  | "invoices"
+  | "payments"
+  | "payment_methods"
+  | "carts"
+  | "actions"
+  | "message_suppressions"
+  | "access_grants"
+  | "space_access"
+  | "subscriptions"
+  | "delegates"
   | "conversations"
   | "calls";
 
-export type IdentityExportCutReason = "grant" | "size";
+export interface ExportIdentityParams {
+  space_id: string;
+  id: string;
+  section: IdentityExportSection;
+  limit?: number;
+  cursor?: string | null;
+}
 
-export interface IdentityExportCut {
-  part: IdentityExportPart;
-  reason: IdentityExportCutReason;
+export interface ExportOwnIdentityParams {
+  section: IdentityExportSection;
+  limit?: number;
+  cursor?: string | null;
 }
 
 export interface IdentityExportRecordFile {
@@ -478,6 +508,21 @@ export interface OwnIdentityExportConversation {
   attachments: IdentityExportAttachment[];
 }
 
+export interface IdentityExportCall {
+  conversation_id: string;
+  message: InboxConversationMessage;
+  recording: CallRecordingLink | null;
+}
+
+export interface OwnIdentityExportCall {
+  conversation_id: string;
+  message_id: string;
+  outcome: ClientCallOutcome;
+  transcript: CallLine[];
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
+}
+
 export interface IdentityExportCompanyIdentityAccess {
   company_id: string;
   company_name: string;
@@ -488,14 +533,134 @@ export interface IdentityExportCompanyIdentityAccess {
   updated_at: EpochMilliseconds;
 }
 
-export interface IdentityExport {
-  identity: Identity;
-  company_identity_access: IdentityExportCompanyIdentityAccess[];
-  booking_lines: OrderBookingItem[];
-  records: IdentityExportRecord[];
-  conversations: IdentityExportConversation[];
-  cut: IdentityExportCut[];
-  exported_at: EpochMilliseconds;
+export interface DirectAccessGrantExport {
+  id: string;
+  space_id: string;
+  access_id: string;
+  target: SubscriptionTarget;
+  effective_at: EpochMilliseconds;
+  valid_until: When;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
 }
 
-export type OwnIdentityExport = Omit<IdentityExport, "conversations"> & { conversations: OwnIdentityExportConversation[] };
+export type SpaceAccessExportStatus = "active" | "disabled" | "invited_identity";
+
+export interface SpaceAccessExport {
+  id: string;
+  space_id: string;
+  identity_id: string;
+  access_ids: string[];
+  status: SpaceAccessExportStatus;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
+}
+
+export type IdentityExportDelegateStatus = "active" | "invited_identity" | "invited_email" | "invited_phone";
+
+export interface IdentityExportDelegate {
+  id: string;
+  space_id: string;
+  holder_identity_id: string | null;
+  target_identity_id: string;
+  access_ids: string[];
+  status: IdentityExportDelegateStatus;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
+}
+
+export type OwnIdentityExportCardStatus =
+  | { type: "pending" }
+  | { type: "requires_action" }
+  | { type: "ready"; details: CardDetails }
+  | { type: "failed" }
+  | { type: "cancelled" }
+  | { type: "removed"; details: CardDetails };
+
+export type OwnIdentityExportPaymentMethodType =
+  | { type: "stripe_dedicated"; status: OwnIdentityExportCardStatus }
+  | { type: "stripe_from_payment"; payment_id: string; status: OwnIdentityExportCardStatus }
+  | { type: "monri"; payment_id: string; status: OwnIdentityExportCardStatus };
+
+export interface OwnIdentityExportPaymentMethod {
+  id: string;
+  space_id: string;
+  payment_option_id: string;
+  consent: PaymentMethodConsent;
+  type: OwnIdentityExportPaymentMethodType;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
+}
+
+export type OwnMessageSuppressionType =
+  | { type: "email_unsubscribe_client"; email: StoredEmail }
+  | { type: "email_unsubscribe_link"; email: StoredEmail; automation_id: string }
+  | { type: "email_unsubscribe_space"; email: StoredEmail }
+  | { type: "email_unsubscribe_released_client"; email: StoredEmail }
+  | { type: "email_unsubscribe_released_space"; email: StoredEmail }
+  | { type: "email_block"; email: StoredEmail }
+  | { type: "email_block_released"; email: StoredEmail }
+  | { type: "email_hard_bounce"; email: StoredEmail }
+  | { type: "email_hard_bounce_released"; email: StoredEmail }
+  | { type: "email_complaint"; email: StoredEmail }
+  | { type: "email_complaint_released"; email: StoredEmail }
+  | { type: "phone_block"; number: StoredPhone }
+  | { type: "phone_block_released"; number: StoredPhone }
+  | { type: "phone_unsubscribe"; number: StoredPhone; source: PhoneSuppressionSource }
+  | { type: "phone_unsubscribe_released"; number: StoredPhone; source: PhoneSuppressionSource }
+  | { type: "phone_opt_out"; number: StoredPhone; source: PhoneSuppressionSource }
+  | { type: "phone_opt_out_released"; number: StoredPhone; source: PhoneSuppressionSource };
+
+export interface OwnMessageSuppression {
+  id: string;
+  space_id: string;
+  type: OwnMessageSuppressionType;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
+}
+
+export type IdentityExportSectionData =
+  | { section: "profile"; items: Identity[] }
+  | { section: "company_identity_access"; items: IdentityExportCompanyIdentityAccess[] }
+  | { section: "records"; items: IdentityExportRecord[] }
+  | { section: "orders"; items: Order[] }
+  | { section: "invoices"; items: OrderInvoice[] }
+  | { section: "payments"; items: Payment[] }
+  | { section: "payment_methods"; items: PaymentMethod[] }
+  | { section: "carts"; items: Cart[] }
+  | { section: "actions"; items: Action[] }
+  | { section: "message_suppressions"; items: MessageSuppression[] }
+  | { section: "access_grants"; items: DirectAccessGrantExport[] }
+  | { section: "space_access"; items: SpaceAccessExport[] }
+  | { section: "subscriptions"; items: Subscription[] }
+  | { section: "delegates"; items: IdentityExportDelegate[] }
+  | { section: "conversations"; items: IdentityExportConversation[] }
+  | { section: "calls"; items: IdentityExportCall[] };
+
+export type IdentityExport = {
+  cursor: string | null;
+  exported_at: EpochMilliseconds;
+} & IdentityExportSectionData;
+
+export type OwnIdentityExportSectionData =
+  | { section: "profile"; items: OwnIdentity[] }
+  | { section: "company_identity_access"; items: IdentityExportCompanyIdentityAccess[] }
+  | { section: "records"; items: IdentityExportRecord[] }
+  | { section: "orders"; items: Order[] }
+  | { section: "invoices"; items: OrderInvoice[] }
+  | { section: "payments"; items: Payment[] }
+  | { section: "payment_methods"; items: OwnIdentityExportPaymentMethod[] }
+  | { section: "carts"; items: Cart[] }
+  | { section: "actions"; items: Action[] }
+  | { section: "message_suppressions"; items: OwnMessageSuppression[] }
+  | { section: "access_grants"; items: DirectAccessGrantExport[] }
+  | { section: "space_access"; items: SpaceAccessExport[] }
+  | { section: "subscriptions"; items: Subscription[] }
+  | { section: "delegates"; items: IdentityExportDelegate[] }
+  | { section: "conversations"; items: OwnIdentityExportConversation[] }
+  | { section: "calls"; items: OwnIdentityExportCall[] };
+
+export type OwnIdentityExport = {
+  cursor: string | null;
+  exported_at: EpochMilliseconds;
+} & OwnIdentityExportSectionData;

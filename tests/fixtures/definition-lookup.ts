@@ -30,7 +30,7 @@ export type ExactDefinitions = [
   Assert<Equal<keyof ImportProductItem, "price_list_id" | "market_id" | "prices">>,
   Assert<Equal<ImportProductItem["prices"], ImportProductPrice[]>>,
   Assert<Equal<ImportProductPrice, { variant_id: string; price: ImportProductPriceFields }>>,
-  Assert<Equal<keyof ImportProductPriceFields, "id" | "amount" | "compare_at" | "changes" | "schedule" | "status">>,
+  Assert<Equal<keyof ImportProductPriceFields, "id" | "pricing" | "deposit" | "changes" | "schedule" | "status">>,
   Assert<Equal<Required<ImportProductPriceFields>, ImportProductPriceFields>>,
   Assert<Equal<PublicAccessOfferingKey, GetAccessOfferingByKeyParams>>,
   Assert<Equal<Parameters<Arky["commerce"]["accessOffering"]["getByKey"]>[0], GetAccessOfferingByKeyParams>>,

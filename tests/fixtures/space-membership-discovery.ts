@@ -13,6 +13,7 @@ import type {
   AccessRuleType,
   AccessRuleTypeName,
   AccessSource,
+  AutomationClass,
   BookingResource,
   BookingResourceType,
   BookingServiceScope,
@@ -26,6 +27,8 @@ import type {
   CreateAccessParams,
   CreateRecordMode,
   CreateRecordModeTypeName,
+  CreateRecordRequirement,
+  CreateRecordStatus,
   Days,
   DeleteSpaceIdentityAccessParams,
   Duration,
@@ -47,6 +50,7 @@ import type {
   PaginatedResponse,
   PermissionAccessScope,
   PermissionAction,
+  PermissionAutomationScope,
   PermissionBookingFilter,
   PermissionBookingResourceFilter,
   PermissionBookingResourceScope,
@@ -168,7 +172,7 @@ export type MembershipDiscoveryContracts = [
     | "collections" | "create_records" | "read_indexes" | "inboxes" | "conversations" | "start_conversations"
     | "call_recordings" | "messaging" | "ai_tools" | "bookings" | "booking_resources" | "booking_services"
     | "book_services" | "change_own_bookings" | "receive_bookings" | "layouts" | "products" | "subscriptions"
-    | "catalog" | "apply_promotions" | "own_orders" | "orders" | "payments" | "fulfillment" | "inventory" | "marketing" | "analytics"
+    | "catalog" | "apply_promotions" | "own_orders" | "orders" | "payments" | "fulfillment" | "inventory" | "promotions" | "experiments" | "automations" | "analytics"
     | "get_product" | "rent_product" | "booking_sessions" | "product_allowance" | "purchase_limit"
     | "purchase_minimum" | "space_features"
     | "company_admin" | "company_profile" | "company_addresses" | "company_access_grants"
@@ -182,7 +186,7 @@ export type MembershipDiscoveryContracts = [
   Assert<Equal<Extract<AccessRuleType, { type: "get_product" }>["delivery"], GrantItemDelivery>>,
   Assert<Equal<GrantItemDelivery, { type: "none" } | { type: "once_per_period"; offset: Days; window: Days } | { type: "repeating_in_period"; cadence: RecurringCadence; count: GrantItemDeliveryCount; offset: Days; window: Days }>>,
   Assert<Equal<GrantItemDeliveryCount, { type: "per_period" } | { type: "per_delivery" }>>,
-  Assert<Equal<Extract<AccessRuleType, { type: "create_records" | "start_conversations" }>, { type: "create_records"; mode: CreateRecordMode; scope: PermissionCollectionScope; fields: CollectionFieldScope } | { type: "start_conversations"; scope: PermissionInboxScope }>>,
+  Assert<Equal<Extract<AccessRuleType, { type: "create_records" | "start_conversations" }>, { type: "create_records"; mode: CreateRecordMode; status: CreateRecordStatus; requirement: CreateRecordRequirement; conditions: RecordCondition[]; scope: PermissionCollectionScope; fields: CollectionFieldScope } | { type: "start_conversations"; scope: PermissionInboxScope }>>,
   Assert<Equal<CreateRecordMode, { type: "instant" } | { type: "challenge"; provider_id: string }>>,
   Assert<Equal<CreateRecordModeTypeName, "instant" | "challenge">>,
   Assert<Equal<Extract<PermissionRefusalCode, "PERMISSION.CHALLENGE_PROVIDER_UNUSABLE">, "PERMISSION.CHALLENGE_PROVIDER_UNUSABLE">>,
@@ -248,7 +252,11 @@ export type MembershipDiscoveryContracts = [
   Assert<Equal<PermissionStandardSpaceAccessScope, { type: "all" } | { type: "filtered"; filters: PermissionStandardSpaceAccessFilter[] }>>,
   Assert<Equal<PermissionStandardSpaceAccessFilter, { type: "spaces"; space_ids: string[] } | { type: "accesses"; access_ids: string[] }>>,
   Assert<RequiredField<Extract<AccessRuleType, { type: "orders" }>, "action">>,
-  Assert<Missing<Extract<AccessRuleType, { type: "subscriptions" | "marketing" | "admin" | "inboxes" | "messaging" | "analytics" | "ai_tools" }>, "filters">>,
+  Assert<Missing<Extract<AccessRuleType, { type: "subscriptions" | "promotions" | "experiments" | "admin" | "inboxes" | "messaging" | "analytics" | "ai_tools" }>, "filters">>,
+  Assert<Equal<Extract<AccessRuleType, { type: "promotions" }>, { type: "promotions"; action: PermissionAction }>>,
+  Assert<Equal<Extract<AccessRuleType, { type: "experiments" }>, { type: "experiments"; action: PermissionAction }>>,
+  Assert<Equal<Extract<AccessRuleType, { type: "automations" }>, { type: "automations"; action: PermissionAction; scope: PermissionAutomationScope }>>,
+  Assert<Equal<PermissionAutomationScope, { type: "all" } | { type: "classes"; classes: AutomationClass[] } | { type: "ids"; automation_ids: string[] }>>,
   Assert<Equal<PermissionIdentityFilter, { type: "ids"; identity_ids: string[] } | { type: "with_access"; access_ids: string[] } | { type: "booked_on_resources"; booking_resource_ids: string[] } | { type: "booked_on_services"; booking_service_ids: string[] } | { type: "booked_on_service_keys"; keys: string[] } | { type: "booked_at_locations"; location_ids: string[] } | { type: "in_companies"; company_ids: string[] } | { type: "in_records"; collection_id: string; link_field_id: string; field_id: string; record_ids: string[] } | { type: "own" }>>,
   Assert<Equal<PermissionFilterOperation, "equals" | "greater_than" | "greater_than_or_equal" | "less_than" | "less_than_or_equal">>,
   Assert<Equal<Extract<PermissionRefusalCode, "PERMISSION.DENY_EMPTY" | "PERMISSION.FIELDS_WITHOUT_COLLECTION" | "PERMISSION.TOO_MANY">, "PERMISSION.DENY_EMPTY" | "PERMISSION.FIELDS_WITHOUT_COLLECTION" | "PERMISSION.TOO_MANY">>,

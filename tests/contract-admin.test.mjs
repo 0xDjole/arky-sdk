@@ -27,6 +27,7 @@ const arkySurface = {
   auth: ["changePin", "ensureSession", "enterPin", "enterSessionPin", "getSession", "logout", "openAnonymous", "refresh", "requestCode", "verify"],
   "auth.channel": ["remove", "requestCode", "verify"],
   "auth.push": ["register", "stop"],
+  automation: ["cancelRun", "create", "delete", "fields", "find", "findRuns", "findStarters", "get", "getByKey", "getRun", "preview", "send", "sendBookingReminder", "test", "unsubscribe", "update"],
   carrier: ["onSignedInChanged"],
   "carrier.credentials": ["getTokens", "refresh"],
   "commerce.accessOffering": ["create", "createPlan", "delete", "deletePlan", "find", "findMigrations", "findPlans", "get", "getByKey", "getPlan", "getPlanByKey", "pauseMigration", "previewMigration", "resumeMigration", "startMigration", "stopMigration", "update", "updatePlan"],
@@ -44,7 +45,7 @@ const arkySurface = {
   "commerce.inventoryUnit": ["allocate", "correctSerial", "find", "get", "makeAvailable", "move", "receive", "setAside", "unassign", "writeOff"],
   "commerce.library": ["download", "findAssets", "findGrants", "findProducts", "getProduct"],
   "commerce.minimumProgress": ["get"],
-  "commerce.order": ["answerBookingByLink", "answerBookingItem", "cancel", "cancelBookingItem", "cancelBookingSeries", "cancelProductItem", "correctDeliveryAddress", "disputeIdentity", "downloadAsset", "find", "findBookingItems", "findBookingReminders", "findFinancialSummaries", "findFulfillments", "findOrdersPayments", "findPayments", "findProducts", "fromLink", "get", "getFinancialSummary", "getPayment", "rescheduleBookingItem", "rescheduleBookingSeries", "resendReceipt", "resizeBookingItem", "resumePayment", "retainedToken", "revokeAccess", "stepBookingItem", "takeOffBookingSupplement", "update", "updateBookingItem"],
+  "commerce.order": ["answerBookingByLink", "answerBookingItem", "cancel", "cancelBookingItem", "cancelBookingSeries", "cancelProductItem", "checkoutPayment", "correctDeliveryAddress", "disputeIdentity", "downloadAsset", "find", "findBookingItems", "findBookingReminders", "findFinancialSummaries", "findFulfillments", "findOrdersPayments", "findPayments", "findProducts", "fromLink", "get", "getFinancialSummary", "getPayment", "rescheduleBookingItem", "rescheduleBookingSeries", "resendReceipt", "resizeBookingItem", "resumePayment", "retainedToken", "revokeAccess", "stepBookingItem", "takeOffBookingSupplement", "update", "updateBookingItem"],
   "commerce.order.fiscalReceipt": ["copy", "correct", "deliver", "find", "findByOrder", "get", "issue", "settle"],
   "commerce.order.credit": ["create", "find", "get", "void"],
   "commerce.orderInvoice": ["attachOutside", "createOutsideCreditNote", "deleteOutsideCreditNote", "detachOutside", "find", "findUnissued", "get", "issue", "reissue"],
@@ -64,8 +65,8 @@ const arkySurface = {
   "companies.identityAccess": ["create", "delete", "find", "get", "resendInvite", "update"],
   "companies.location": ["create", "createForMember", "delete", "find", "get", "getByKey", "reviewTaxRegistration", "setPurchasing", "setTax", "submitTaxRegistration", "update", "updateForMember"],
   content: ["load", "loadLinked", "loadRecords", "resolveFields"],
-  "content.collection": ["create", "delete", "find", "findRecords", "get", "getByKey", "getCleanup", "update"],
-  "content.collectionRecord": ["create", "delete", "fileLink", "find", "findLinked", "get", "getByKey", "import", "print", "update"],
+  "content.collection": ["backfillRetention", "create", "delete", "find", "findRecords", "get", "getByKey", "getCleanup", "update"],
+  "content.collectionRecord": ["aggregate", "create", "delete", "fileLink", "find", "findLinked", "get", "getByKey", "import", "print", "update"],
   defaultAccessGrant: ["create", "delete", "find", "get", "update"],
   experiments: ["complete", "create", "delete", "find", "get", "getByKey", "getResults", "pause", "recordExposure", "resume", "start", "update", "use", "useMany"],
   identities: ["addChannel", "block", "create", "erase", "export", "find", "findRecords", "findSessions", "get", "getByKey", "getFile", "import", "merge", "previewImport", "removeChannel", "revokeAllSessions", "revokeSession", "startRecovery", "unblock", "update", "verifyRecovery"],
@@ -81,10 +82,8 @@ const arkySurface = {
   "me.session": ["find", "revoke"],
   "me.token": ["create", "delete", "find", "revoke"],
   media: ["create", "delete", "find", "findByIds", "findVoices", "get", "replaceContent", "speak", "update"],
-  messageBroadcast: ["create", "delete", "fields", "find", "get", "getByKey", "preview", "schedule", "send", "test", "unschedule", "unsubscribe", "update"],
   newsletter: ["join", "requestCode"],
   "notification.emailAddress": ["create", "delete", "find", "findParentDomains", "get", "getReadiness"],
-  "notification.messageRule": ["create", "delete", "find", "findStarters", "get", "getByKey", "preview", "sendBookingReminder", "test", "update"],
   "notification.message": ["find", "get"],
   pageViews: ["send"],
   parentAccess: ["find"],
@@ -217,40 +216,51 @@ test("deleted features, split index managers, and discovery list methods are abs
   assert.equal("users" in client, false);
 });
 
-test("broadcasts are created under the app-picked id, scheduled, sent and tested with explicit versions and language", async (context) => {
-  const broadcastId = "6e2b9d41-3c58-4a07-9f1e-2d7c5b0a8e63";
+test("automations are created under the app-picked id, queried, previewed, tested, sent, and runs cancelled with explicit versions and language", async (context) => {
+  const automationId = "6e2b9d41-3c58-4a07-9f1e-2d7c5b0a8e63";
   const testId = "1a5c8e27-4b39-4d60-a2f7-9e3d0c6b5a18";
-  const calls = recordFetch(context, (call) => call.method === "DELETE" ? { deleted: true } : { id: broadcastId });
-  const api = arky().messageBroadcast;
+  const runId = "7b3c9e12-5d48-4a16-8f2b-3e9d1c7a6b40";
+  const calls = recordFetch(context, (call) => call.method === "DELETE" ? { deleted: true } : { id: automationId });
+  const api = arky().automation;
   const audience = { type: "subscribers", include: [{ type: "access_offering", access_offering_id: "accessOffering" }], exclude: [], conditions: [] };
   const offeringAudience = { type: "subscribers", include: [{ type: "access", access_id: "access" }], exclude: [{ type: "access_offering", access_offering_id: "accessOffering" }], conditions: [{ type: "ordered_within", within: 30, timezone: "Europe/Sarajevo" }] };
   const content = { en: { subject: "Spring", preheader: { type: "none" }, html: "<p>Spring</p>", text: "Spring" } };
-  const type = { type: "email", email: { sender_provider_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", from_name: "Shop", reply_to_provider_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", default_language: "en", content } };
-  await api.get({ space_id: SPACE_ID, id: broadcastId });
-  await api.create({ space_id: SPACE_ID, id: broadcastId, key: "spring", type, audience });
-  await api.update({ space_id: SPACE_ID, id: broadcastId, expected_updated_at: 1, audience: offeringAudience });
-  await api.preview({ space_id: SPACE_ID, id: broadcastId, language: "en" });
-  await api.test({ space_id: SPACE_ID, id: broadcastId, outgoing_message_id: testId, language: "en" });
-  await api.schedule({ space_id: SPACE_ID, id: broadcastId, expected_updated_at: 2, send_at: 1_900_000_000_000 });
-  await api.unschedule({ space_id: SPACE_ID, id: broadcastId, expected_updated_at: 3 });
-  await api.send({ space_id: SPACE_ID, id: broadcastId, expected_updated_at: 4 });
-  await api.delete({ space_id: SPACE_ID, id: broadcastId, expected_updated_at: 5 });
-  const base = `/v1/spaces/${SPACE_ID}/message-broadcasts`;
+  const triggers = [{ key: "audience", entry_step_key: "email", type: { type: "scheduled_audience", send_at: 1_900_000_000_000, audience } }];
+  const updatedTriggers = [{ key: "audience", entry_step_key: "email", type: { type: "manual_audience", audience: offeringAudience } }];
+  const steps = [{
+    key: "email",
+    type: {
+      type: "send_email",
+      recipients: [{ type: "subject" }],
+      email: { sender_provider_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", from_name: "Shop", reply_to_provider_id: "3f7b0d26-9a41-4c85-b2e6-1d5a8f3c7e09", default_language: "en", content },
+      next: { type: "end" },
+    },
+  }];
+  await api.get({ space_id: SPACE_ID, id: automationId });
+  await api.create({ space_id: SPACE_ID, id: automationId, key: "spring", status: "active", triggers, steps });
+  await api.update({ space_id: SPACE_ID, id: automationId, expected_updated_at: 1, key: "spring", status: "active", triggers: updatedTriggers, steps });
+  await api.preview({ space_id: SPACE_ID, id: automationId, step_key: "email", language: "en" });
+  await api.test({ space_id: SPACE_ID, automation_id: automationId, id: testId, step_key: "email", language: "en" });
+  await api.send({ space_id: SPACE_ID, id: automationId });
+  await api.getRun({ space_id: SPACE_ID, run_id: runId });
+  await api.cancelRun({ space_id: SPACE_ID, run_id: runId });
+  await api.delete({ space_id: SPACE_ID, id: automationId, expected_updated_at: 5 });
+  const base = `/v1/spaces/${SPACE_ID}/automations`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["GET", `${base}/${broadcastId}`, {}, null],
-    ["POST", base, {}, { id: broadcastId, key: "spring", type, audience }],
-    ["PUT", `${base}/${broadcastId}`, {}, { expected_updated_at: 1, audience: offeringAudience }],
-    ["POST", `${base}/${broadcastId}/preview`, {}, { language: "en" }],
-    ["POST", `${base}/${broadcastId}/test`, {}, { id: testId, language: "en" }],
-    ["POST", `${base}/${broadcastId}/schedule`, {}, { expected_updated_at: 2, send_at: 1_900_000_000_000 }],
-    ["POST", `${base}/${broadcastId}/unschedule`, {}, { expected_updated_at: 3 }],
-    ["POST", `${base}/${broadcastId}/send`, {}, { expected_updated_at: 4 }],
-    ["DELETE", `${base}/${broadcastId}`, { expected_updated_at: "5" }, null],
+    ["GET", `${base}/${automationId}`, {}, null],
+    ["POST", base, {}, { id: automationId, key: "spring", status: "active", triggers, steps }],
+    ["PUT", `${base}/${automationId}`, {}, { expected_updated_at: 1, key: "spring", status: "active", triggers: updatedTriggers, steps }],
+    ["POST", `${base}/${automationId}/preview`, {}, { step_key: "email", language: "en" }],
+    ["POST", `${base}/${automationId}/test`, {}, { id: testId, step_key: "email", language: "en" }],
+    ["POST", `${base}/${automationId}/send`, {}, null],
+    ["GET", `${base}/runs/${runId}`, {}, null],
+    ["POST", `${base}/runs/${runId}/cancel`, {}, null],
+    ["DELETE", `${base}/${automationId}`, { expected_updated_at: "5" }, null],
   ]);
-  await assert.rejects(async () => api.create({ space_id: SPACE_ID, id: "spring", key: "spring", type, audience }), TypeError);
-  await assert.rejects(async () => api.test({ space_id: SPACE_ID, id: broadcastId, outgoing_message_id: "test-1", language: "en" }), {
+  await assert.rejects(async () => api.create({ space_id: SPACE_ID, id: "spring", key: "spring", status: "active", triggers, steps }), TypeError);
+  await assert.rejects(async () => api.test({ space_id: SPACE_ID, automation_id: automationId, id: "test-1", step_key: "email", language: "en" }), {
     name: "TypeError",
-    message: "The test email id must be a canonical UUID v4 picked by the app",
+    message: "The test message id must be a canonical UUID v4 picked by the app",
   });
   assert.equal(calls.length, 9);
 });

@@ -107,16 +107,16 @@ test("a signed-in identity saves its addresses with its profile", async (context
 test("a signed-in identity reads itself, a Private file of its picks and its own export on the one /me surface", async (context) => {
   const me = signedInUser(identityId);
   const link = { url: "https://files.test/own", expires_at: 1_900_000_000_000 };
-  const exported = { identity: me, company_identity_access: [], booking_lines: [], records: [], conversations: [], cut: [], exported_at: 1_900_000_000_000 };
+  const exported = { section: "profile", items: [me], cursor: null, exported_at: 1_900_000_000_000 };
   const calls = recordFetch(context, (call) => (call.path === mePath ? me : call.path === `${mePath}/export` ? exported : link));
   const client = clientFor(signedInStorage());
   assert.deepEqual(await client.me.getMe(), me);
   assert.deepEqual(await client.me.getFile({ media_id: mediaId, variant: "original" }), link);
-  assert.deepEqual(await client.me.export(), exported);
+  assert.deepEqual(await client.me.export({ section: "profile", limit: 25 }), exported);
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", mePath, {}],
     ["GET", `${mePath}/files/${mediaId}`, { variant: "original" }],
-    ["GET", `${mePath}/export`, {}],
+    ["GET", `${mePath}/export`, { section: "profile", limit: "25" }],
   ]);
 });
 
@@ -141,9 +141,28 @@ test("a visitor without a sign-in never reads or changes /me: getMe answers null
   assert.equal(await client.me.getMe(), null);
   await assert.rejects(client.me.updateProfile({ expected_updated_at: 5, addresses: [] }), (error) => error.code === "no_session");
   await assert.rejects(client.me.getFile({ media_id: mediaId, variant: "original" }), (error) => error.code === "no_session");
-  await assert.rejects(client.me.export(), (error) => error.code === "no_session");
+  await assert.rejects(client.me.export({ section: "profile" }), (error) => error.code === "no_session");
   assert.equal(client.session.type, "anonymous");
   assert.deepEqual(calls, []);
+});
+
+test("an anonymous session is kept on member-only 401 and cleared on /v1/auth/session 401", async (context) => {
+  const calls = recordFetch(context, () => errorResponse(401, "GENERAL.UNAUTHENTICATED", "Signed-in callers only"));
+  const client = clientFor(visitorStorage());
+  await assert.rejects(
+    client.commerce.subscription.find({ space_id: spaceId, index: "subscriptions" }),
+    (error) => error.statusCode === 401 && error.code === "GENERAL.UNAUTHENTICATED",
+  );
+  assert.equal(client.session?.type, "anonymous");
+  assert.equal(client.hasSession, true);
+
+  await assert.rejects(
+    client.auth.getSession(),
+    (error) => error.statusCode === 401 && error.code === "GENERAL.UNAUTHENTICATED",
+  );
+  assert.equal(client.session, null);
+  assert.equal(client.hasSession, false);
+  assert.equal(calls.length, 2);
 });
 
 test("removing another channel posts it to the shared auth route and the client keeps the identity it reads back", async (context) => {

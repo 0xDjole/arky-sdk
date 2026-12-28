@@ -120,7 +120,7 @@ export type OrderContracts = [
   Assert<Equal<OrderSource["type"], "client" | "reorder" | "space" | "agent_call" | "agent_chat" | "renewal">>,
   Assert<Equal<Exclude<OrderSource, { type: "renewal" }>, { type: "client"; cart_id: string; session_id?: string; acting?: Acting; identity: OrderIdentity } | { type: "reorder"; cart_id: string; session_id?: string; order_id: string; identity: OrderIdentity; acting?: Acting } | { type: "space"; cart_id: string; identity: OrderIdentity } | { type: "agent_call"; cart_id: string; step_id: string; conversation_message_id?: string; caller?: OrderCaller; identity: OrderIdentity } | { type: "agent_chat"; cart_id: string; step_id: string; conversation_message_id?: string; identity: OrderIdentity }>>,
   Assert<Equal<OrderIdentity, { type: "created_unconfirmed" } | { type: "created_confirmed" } | { type: "existing_unconfirmed" } | { type: "existing_confirmed" } | { type: "disputed_unconfirmed" } | { type: "unconfirmed" } | { type: "confirmed" }>>,
-  Assert<Equal<OrderCaller, { type: "number"; number: string } | { type: "withheld" }>>,
+  Assert<Equal<OrderCaller, { type: "number"; number: string } | { type: "withheld" } | { type: "erased" }>>,
   Assert<RequiredField<Order, "identity_id">>,
   Assert<RequiredField<Order, "contact">>,
   Assert<Missing<Order, "fields">>,

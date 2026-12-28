@@ -165,6 +165,7 @@ export const typedRetainedOrder: Order = {
     ],
     deliveries: [],
   },
+  due_now: 2900,
   access: "write",
 };
 

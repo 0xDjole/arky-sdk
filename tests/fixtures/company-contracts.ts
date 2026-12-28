@@ -88,7 +88,7 @@ export type CompanyContracts = [
   True<Missing<Arky["space"], "apiKey">>,
   True<Equal<PublicTypes.Company, Company>>,
   True<Equal<PublicTypes.CompanyLocation, CompanyLocation>>,
-  True<Equal<keyof Space, "id" | "key" | "type" | "created_at" | "updated_at">>,
+  True<Equal<keyof Space, "id" | "key" | "type" | "residency" | "retention" | "created_at" | "updated_at">>,
   True<Missing<Space, "default_location_id" | "agreement" | "status" | "access_definitions" | "invoicing">>,
   True<Equal<Awaited<ReturnType<Arky["space"]["get"]>>, SpaceRead>>,
   True<Equal<SpaceRead["owner_email"], string | undefined>>,

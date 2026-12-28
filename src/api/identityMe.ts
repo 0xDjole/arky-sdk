@@ -19,6 +19,7 @@ import type {
 import type { Space } from "../types/space";
 import type {
   ClientOwnChannelParams,
+  ExportOwnIdentityParams,
   GetOwnIdentityFileParams,
   Identity,
   IdentityBooking,
@@ -134,8 +135,15 @@ export function createIdentityMeApi(apiConfig: ApiConfig) {
       );
     },
 
-    export(options?: RequestOptions): Promise<OwnIdentityExport> {
-      return apiConfig.httpClient.get<OwnIdentityExport>(`${mePath}/export`, options);
+    export(params: ExportOwnIdentityParams, options?: RequestOptions): Promise<OwnIdentityExport> {
+      return apiConfig.httpClient.get<OwnIdentityExport>(`${mePath}/export`, {
+        ...options,
+        params: {
+          section: params.section,
+          limit: params.limit,
+          cursor: params.cursor,
+        },
+      });
     },
 
     delete(options?: RequestOptions): Promise<OwnIdentity> {

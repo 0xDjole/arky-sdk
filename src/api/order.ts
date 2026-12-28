@@ -11,6 +11,7 @@ import type {
   CancelOrderBookingItemParams,
   CancelOrderParams,
   CancelOrderProductItemParams,
+  CheckoutOrderPaymentParams,
   ClientAnswerOrderBookingItemParams,
   ClientCancelOrderBookingItemParams,
   ClientDisputeOrderIdentityParams,
@@ -53,7 +54,7 @@ import type {
   OrderCredit,
   VoidOrderCreditParams,
 } from "../types/orderCredit";
-import type { CheckoutPaymentAction, OrderPayments, Payment } from "../types/payment";
+import type { CheckoutPaymentAction, OrderCheckoutPayment, OrderPayments, Payment } from "../types/payment";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
 import { segment, spacePath, spaceRecordPath } from "./paths";
@@ -384,6 +385,19 @@ export const createOrderApi = (apiConfig: ApiConfig, publicHttpClient: HttpClien
       return apiConfig.httpClient.post<CheckoutPaymentAction>(
         `${orderPath(params.space_id, params.order_id)}/payment-action`,
         params.return_url !== undefined ? { return_url: params.return_url } : undefined,
+        options,
+      );
+    },
+
+    checkoutPayment(params: CheckoutOrderPaymentParams, options?: RequestOptions): Promise<OrderCheckoutPayment> {
+      if (params.id !== undefined) requireId(params.id, "payment");
+      return apiConfig.httpClient.post<OrderCheckoutPayment>(
+        `${orderPath(params.space_id, params.order_id)}/payments/checkout`,
+        {
+          ...(params.id !== undefined ? { id: params.id } : {}),
+          payment_option_id: params.payment_option_id,
+          ...(params.return_url !== undefined ? { return_url: params.return_url } : {}),
+        },
         options,
       );
     },

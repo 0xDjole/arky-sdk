@@ -3,6 +3,9 @@ import { runDurableCreate } from "../services/durableCreate";
 import type { RequestOptions } from "../types/api";
 import type { DeletedResponse, PaginatedResponse } from "../types/common";
 import type {
+  AggregateCollectionRecordsParams,
+  BackfillCollectionRetentionParams,
+  BackfillCollectionRetentionResult,
   Collection,
   CollectionCleanup,
   CollectionRecord,
@@ -22,6 +25,7 @@ import type {
   LinkedCollectionRecords,
   PrintCollectionRecordParams,
   PrivateFileLink,
+  RecordAggregateGroup,
   CollectionRecordFileLinkParams,
   UpdateCollectionParams,
   UpdateCollectionRecordParams,
@@ -95,6 +99,18 @@ export const createCollectionApi = (apiConfig: ApiConfig) => ({
       options,
     );
   },
+
+  backfillRetention(
+    params: BackfillCollectionRetentionParams,
+    options?: RequestOptions,
+  ): Promise<BackfillCollectionRetentionResult> {
+    const { space_id, id, ...body } = params;
+    return apiConfig.httpClient.post<BackfillCollectionRetentionResult>(
+      `${spaceRecordPath(space_id, "collections", id)}/retention/backfill`,
+      body,
+      options,
+    );
+  },
 });
 
 export const createCollectionRecordApi = (apiConfig: ApiConfig, writeContext?: ClientWriteContext) => ({
@@ -104,6 +120,20 @@ export const createCollectionRecordApi = (apiConfig: ApiConfig, writeContext?: C
     const collectionId = requireId(collection_id, "collection");
     return apiConfig.httpClient.post<PaginatedResponse<CollectionRecord>>(
       spacePath(space_id, `collections/${segment(collectionId)}/records/query`),
+      body,
+      options,
+    );
+  },
+
+  aggregate(
+    params: AggregateCollectionRecordsParams,
+    options?: RequestOptions,
+  ): Promise<PaginatedResponse<RecordAggregateGroup>> {
+    checkFlatQuery(params);
+    const { space_id, collection_id, ...body } = params;
+    const collectionId = requireId(collection_id, "collection");
+    return apiConfig.httpClient.post<PaginatedResponse<RecordAggregateGroup>>(
+      spacePath(space_id, `collections/${segment(collectionId)}/records/aggregate`),
       body,
       options,
     );

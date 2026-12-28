@@ -1,5 +1,8 @@
 import { ArkyError } from "../types/apiError";
 
+export type DurableRequestStorage = Pick<Storage, "getItem" | "setItem" | "removeItem"> &
+  Partial<Pick<Storage, "key" | "length">>;
+
 export interface DurableRequest {
   storageKey: string;
   requestJson: string;
@@ -52,18 +55,19 @@ function unavailable(
   );
 }
 
-function requestStorage(label: string): Storage {
+function requestStorage(label: string, storage?: DurableRequestStorage): DurableRequestStorage {
+  if (storage) return storage;
   try {
-    const storage = globalThis.localStorage;
-    if (!storage) throw new Error("localStorage is unavailable");
-    return storage;
+    const defaultStorage = globalThis.localStorage;
+    if (!defaultStorage) throw new Error("localStorage is unavailable");
+    return defaultStorage;
   } catch {
     throw unavailable(label, "storage is unavailable");
   }
 }
 
 function readStoredRequest(
-  storage: Storage,
+  storage: DurableRequestStorage,
   storageKey: string,
   label: string,
 ): StoredDurableRequest | null {
@@ -111,8 +115,9 @@ function serializeRequest(request: unknown, label: string): string {
 export function readDurableRequest(
   storageKey: string,
   label: string,
+  storage?: DurableRequestStorage,
 ): DurableRequest | null {
-  const stored = readStoredRequest(requestStorage(label), storageKey, label);
+  const stored = readStoredRequest(requestStorage(label, storage), storageKey, label);
   return stored ? { storageKey, ...stored } : null;
 }
 
@@ -120,8 +125,15 @@ export function durableRequestPayload(request: DurableRequest): unknown {
   return JSON.parse(request.requestJson);
 }
 
-export function durableRequestKeys(prefix: string, label: string): string[] {
-  const storage = requestStorage(label);
+export function durableRequestKeys(
+  prefix: string,
+  label: string,
+  storageOverride?: DurableRequestStorage,
+): string[] {
+  const storage = requestStorage(label, storageOverride);
+  if (typeof storage.key !== "function" || typeof storage.length !== "number") {
+    throw unavailable(label, "storage cannot list keys");
+  }
   const keys: string[] = [];
   try {
     for (let index = 0; index < storage.length; index += 1) {
@@ -190,8 +202,9 @@ export function getOrCreateDurableRequest(
   storageKey: string,
   payload: unknown,
   label: string,
+  storageOverride?: DurableRequestStorage,
 ): DurableRequest {
-  const storage = requestStorage(label);
+  const storage = requestStorage(label, storageOverride);
   const requestJson = serializeRequest(payload, label);
   const stored = readStoredRequest(storage, storageKey, label);
   if (stored) {
@@ -219,8 +232,9 @@ export function getOrCreateDurableRequest(
 export function clearDurableRequest(
   request: DurableRequest,
   label: string,
+  storageOverride?: DurableRequestStorage,
 ): void {
-  const storage = requestStorage(label);
+  const storage = requestStorage(label, storageOverride);
   const stored = readStoredRequest(storage, request.storageKey, label);
   if (stored?.requestJson !== request.requestJson) {
     throw unavailable(label, "state changed before it could be cleared");

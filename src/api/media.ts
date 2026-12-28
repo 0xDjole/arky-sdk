@@ -88,15 +88,16 @@ export const createMediaApi = (
       requireMediaVisibility(params.type);
       await writeContext?.prepareSession?.(spaceId);
       if (oneContext()) return send(params, options);
-      const storageKey = mediaCreateStorageKey(spaceId, params.id);
+      const scope = { apiUrl: apiConfig.baseUrl, identityId: writeContext?.identityId?.() ?? null };
+      const storageKey = mediaCreateStorageKey(spaceId, params.id, scope);
       return withDurableRequestLock(storageKey, mediaCreateLabel, async () => {
-        const pending = await getOrCreatePendingMediaCreate(spaceId, params);
+        const pending = await getOrCreatePendingMediaCreate(spaceId, params, scope);
         let result: Media;
         try {
           result = await send(pending.params, options);
         } catch (error) {
           if (isDefiniteRefusal(error)) {
-            await clearPendingMediaCreate(pending.durable);
+            await clearPendingMediaCreate(pending.durable, scope);
             throw error;
           }
           if (isAmbiguousMediaResult(error)) {
@@ -105,7 +106,7 @@ export const createMediaApi = (
                 spaceRecordPath(spaceId, "media", pending.params.id),
               );
               if (matchingMedia(reconciled, spaceId, pending.params.id, pending.params.type)) {
-                await clearPendingMediaCreate(pending.durable);
+                await clearPendingMediaCreate(pending.durable, scope);
                 return reconciled;
               }
             } catch {}
@@ -118,7 +119,7 @@ export const createMediaApi = (
             `${mediaCreateLabel} was answered with another media; the request is kept for a retry`,
           );
         }
-        await clearPendingMediaCreate(pending.durable);
+        await clearPendingMediaCreate(pending.durable, scope);
         return result;
       });
     },
@@ -130,7 +131,11 @@ export const createMediaApi = (
     update(params: UpdateMediaParams, options?: RequestOptions): Promise<Media> {
       return apiConfig.httpClient.patch<Media>(
         spaceRecordPath(params.space_id, "media", params.id),
-        { expected_updated_at: params.expected_updated_at, alt: params.alt },
+        {
+          expected_updated_at: params.expected_updated_at,
+          alt: params.alt,
+          ...(params.focal_point !== undefined ? { focal_point: params.focal_point } : {}),
+        },
         options,
       );
     },

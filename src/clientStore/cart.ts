@@ -128,9 +128,13 @@ function buyerFitsScope(buyer: CartBuyer, scope: CartBuyer | undefined): boolean
 function cartDeliveryDestinationInput(
   destination: CartDeliveryDestination | CartDeliveryDestinationInput,
 ): CartDeliveryDestinationInput {
-  return destination.type === "delivery"
-    ? { type: "delivery", address: toPostalAddressInput(destination.address) }
-    : { type: "pickup", location_id: destination.location_id };
+  if (destination.type === "delivery") {
+    return { type: "delivery", address: toPostalAddressInput(destination.address) };
+  }
+  if (destination.type === "pickup") {
+    return { type: "pickup", location_id: destination.location_id };
+  }
+  throw new CartError("not_ready", "Cannot reuse an erased delivery destination");
 }
 
 export function cartDeliveryInput(delivery: CartDelivery | CartDeliveryInput): CartDeliveryInput {

@@ -50,7 +50,7 @@ export type FulfillmentSourceContract = [
   Assert<Equal<keyof Fulfillment, "id" | "space_id" | "type" | "method" | "holds" | "status" | "lines" | "order_number" | "contact" | "place_of_sale" | "created_at" | "updated_at">>,
   Assert<Equal<FulfillmentType["type"], "order_delivery" | "rental_replacement">>,
   Assert<Equal<keyof Replacement, "type" | "predecessor_inventory_unit_id" | "predecessor_fulfillment_line_id" | "predecessor_unit_index" | "overlap_authorized">>,
-  Assert<Equal<FulfillmentMethod["type"], "manual_delivery" | "automatic_delivery" | "pickup">>,
+  Assert<Equal<FulfillmentMethod["type"], "manual_delivery" | "automatic_delivery" | "pickup" | "erased">>,
   Assert<Equal<FulfillmentStatus["type"], "open" | "packed" | "ready" | "dispatched" | "delivered" | "collected" | "cancelled">>,
   Assert<Equal<keyof FulfillmentLine, "id" | "space_id" | "fulfillment_id" | "position" | "type" | "selected_units" | "lot_reference" | "created_at" | "updated_at">>,
   Assert<Equal<FulfillmentLine["type"], FulfillmentLineType>>,

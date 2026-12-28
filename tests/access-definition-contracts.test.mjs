@@ -342,7 +342,25 @@ test("space access helpers follow the Server's space-wide and area checks", () =
   assert.equal(spaceAccessPermits(bookkeeping, "orders"), false);
   assert.equal(spaceAccessPermits(bookkeeping, "payments"), true);
   assert.equal(spaceAccessPermits(bookkeeping, "subscriptions"), true);
-  assert.equal(spaceAccessHolds(bookkeeping, "marketing"), false);
+  assert.equal(spaceAccessHolds(bookkeeping, "promotions"), false);
+  assert.equal(spaceAccessHolds(bookkeeping, "experiments"), false);
+  assert.equal(spaceAccessHolds(bookkeeping, "automations"), false);
+
+  const growthOps = accessOf(
+    { type: "promotions", action: "write" },
+    { type: "experiments", action: "read" },
+    { type: "automations", action: "write", scope: { type: "classes", classes: ["template", "webhook"] } },
+  );
+  assert.equal(spaceAccessPermits(growthOps, "promotions"), true);
+  assert.equal(spaceAccessReads(growthOps, "experiments"), true);
+  assert.equal(spaceAccessPermits(growthOps, "experiments"), false);
+  assert.equal(spaceAccessHolds(growthOps, "automations"), true);
+  assert.equal(spaceAccessReads(growthOps, "automations"), false, "class-scoped automations rule is not area-wide");
+  assert.equal(spaceAccessPermits(growthOps, "automations"), false);
+
+  const allAutomations = accessOf({ type: "automations", action: "write", scope: { type: "all" } });
+  assert.equal(spaceAccessReads(allAutomations, "automations"), true);
+  assert.equal(spaceAccessPermits(allAutomations, "automations"), true);
 
   const atSarajevo = filtered({ type: "booked_at_locations", location_ids: [locationA] });
   const nurse = accessOf(
@@ -356,7 +374,7 @@ test("space access helpers follow the Server's space-wide and area checks", () =
       type: "collections", action: "write", fields: { type: "all" },
       scope: filtered({ type: "in_collections", collection_ids: [resourceId] }, { type: "identity", collection_id: resourceId, field_id: fieldId, filter: { type: "own" } }),
     },
-    { type: "layouts", action: "read" },
+    { type: "layouts", action: "read", scope: everything },
     { type: "identities_deny", filters: [{ type: "in_records", collection_id: resourceId, link_field_id: linkFieldId, field_id: fieldId, record_ids: ["1b7d3f95-6c28-4a40-8e13-5f9a2c7e0d64"] }] },
   );
   assert.equal(spaceAccessHolds(nurse, "identities"), true);

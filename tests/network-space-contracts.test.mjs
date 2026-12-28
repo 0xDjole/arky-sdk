@@ -2,7 +2,7 @@ import { marketSeller } from "./helpers/arky-fixtures.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createArky } from "../dist/index.js";
-import { apiUrl, errorResponse, fixedIdFactories, ids, recordFetch } from "./helpers/arky-fixtures.mjs";
+import { apiUrl, errorResponse, fixedIdFactories, ids, recordFetch, signedInStorage } from "./helpers/arky-fixtures.mjs";
 
 function admin() {
   return createArky({ apiUrl, apiToken: `arky_api_${"a".repeat(42)}A` });
@@ -176,11 +176,22 @@ test("the space list filters by type and status, and the test spaces of a page's
   await space.standardSpaces.find({ space_id: ids.network, index: "standard_spaces", status: "suspended" });
   assert.deepEqual(await space.testSpaces.findByLiveSpaces({ live_space_ids: [ids.space, ids.otherSpace], limit: 50 }), { items: [testSpace], cursor: "more" });
   await space.testSpaces.findByLiveSpaces({ live_space_ids: [ids.space, ids.otherSpace], cursor: "more" });
+  const scoped = createArky({
+    apiUrl,
+    sessionContext: { space_id: ids.space },
+    sessionStorage: signedInStorage(),
+  });
+  await scoped.space.testSpaces.findByLiveSpaces({ live_space_ids: [ids.space, ids.otherSpace] });
+  await assert.rejects(
+    scoped.space.get({ id: ids.otherSpace }),
+    (error) => error.code === "context_changed",
+  );
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `/v1/spaces/${ids.network}/standard-spaces/query`, {}, { index: "standard_spaces", status: "active", limit: 20 }],
     ["POST", `/v1/spaces/${ids.network}/standard-spaces/query`, {}, { index: "standard_spaces", status: "suspended" }],
     ["GET", "/v1/spaces/test-spaces", { live_space_ids: JSON.stringify([ids.space, ids.otherSpace]), limit: "50" }, null],
     ["GET", "/v1/spaces/test-spaces", { live_space_ids: JSON.stringify([ids.space, ids.otherSpace]), cursor: "more" }, null],
+    ["GET", "/v1/spaces/test-spaces", { live_space_ids: JSON.stringify([ids.space, ids.otherSpace]) }, null],
   ]);
 });
 

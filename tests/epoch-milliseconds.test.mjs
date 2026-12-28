@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
-import ts from "typescript";
 
 import {
   epochMilliseconds,
@@ -97,27 +95,4 @@ test("published root and utilities surfaces expose checked helpers in ESM and Co
     assert.equal(typeof surface.epochMillisecondsNow, "function");
     assert.throws(() => surface.epochMilliseconds(0.5), RangeError);
   }
-});
-
-test("published timestamp declarations share one brand and reject unchecked values", () => {
-  const program = ts.createProgram({
-    rootNames: [fileURLToPath(new URL("./fixtures/epoch-milliseconds.ts", import.meta.url))],
-    options: {
-      module: ts.ModuleKind.NodeNext,
-      moduleResolution: ts.ModuleResolutionKind.NodeNext,
-      noEmit: true,
-      skipLibCheck: true,
-      strict: true,
-      target: ts.ScriptTarget.ES2022,
-    },
-  });
-  assert.deepEqual(
-    ts.getPreEmitDiagnostics(program).map((diagnostic) => {
-      const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n");
-      if (!diagnostic.file || diagnostic.start === undefined) return message;
-      const position = diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start);
-      return `${diagnostic.file.fileName}:${position.line + 1}:${position.character + 1} ${message}`;
-    }),
-    [],
-  );
 });

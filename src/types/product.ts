@@ -14,9 +14,10 @@ import type {
   CatalogContext,
   CatalogReadOptions,
   ClientPrice,
-  PriceChange,
-  PriceComparison,
   PriceStatus,
+  ProductDeposit,
+  ProductPriceChange,
+  VolumePricing,
 } from "./price";
 import type { BookingResourceQueryParams, BookingServiceQueryParams, ProductQueryParams } from "./lookup";
 import type { DocumentItem } from "./invoice";
@@ -507,9 +508,9 @@ export interface ImportProductVariant {
 
 export interface ImportProductPriceFields {
   id: string;
-  amount: number;
-  compare_at: PriceComparison;
-  changes: PriceChange[];
+  pricing: VolumePricing;
+  deposit: ProductDeposit;
+  changes: ProductPriceChange[];
   schedule: Schedule;
   status: PriceStatus;
 }

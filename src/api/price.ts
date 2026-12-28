@@ -152,19 +152,19 @@ export const createPriceApi = (apiConfig: ApiConfig) => ({
 
   create(params: CreatePriceParams, options?: RequestOptions): Promise<Price> {
     requireId(params.id, "price");
-    const { space_id, changes, ...body } = params;
+    const { space_id, ...body } = params;
     return apiConfig.httpClient.post<Price>(
       spacePath(space_id, collection),
-      { ...body, changes: changes ?? [] },
+      body,
       options,
     );
   },
 
   update(params: UpdatePriceParams, options?: RequestOptions): Promise<Price> {
-    const { space_id, id, changes, ...body } = params;
+    const { space_id, id, ...body } = params;
     return apiConfig.httpClient.put<Price>(
       spaceRecordPath(space_id, collection, id),
-      { ...body, changes: changes ?? [] },
+      body,
       options,
     );
   },
@@ -178,13 +178,9 @@ export const createPriceApi = (apiConfig: ApiConfig) => ({
 
   batch(params: BatchPricesParams, options?: RequestOptions): Promise<PriceBatchItemResult[]> {
     const { space_id, operations } = params;
-    const normalized = operations.map((operation) => {
-      if (operation.type === "delete") return operation;
-      return { ...operation, changes: operation.changes ?? [] };
-    });
     return apiConfig.httpClient.post<PriceBatchItemResult[]>(
       spacePath(space_id, `${collection}/batch`),
-      { operations: normalized },
+      { operations },
       options,
     );
   },

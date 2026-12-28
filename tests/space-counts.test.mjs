@@ -162,14 +162,14 @@ test("conversation counts name the team's waiting segment as the Server does", a
           { segment: "resolved", value: 9 },
         ],
       },
-      { type: "broadcasts_by_status", segments: [{ segment: "draft", value: 1 }, { segment: "scheduled", value: 0 }, { segment: "sending", value: 0 }, { segment: "sent", value: 3 }, { segment: "stopped", value: 1 }] },
+      { type: "automations_by_status", segments: [{ segment: "draft", value: 1 }, { segment: "active", value: 3 }, { segment: "paused", value: 1 }, { segment: "completed", value: 2 }] },
     ],
   };
   const calls = recordFetch(context, () => answer);
-  const read = await admin().space.counts.getStatuses({ space_id: spaceId, types: ["conversations_by_status", "broadcasts_by_status"] });
+  const read = await admin().space.counts.getStatuses({ space_id: spaceId, types: ["conversations_by_status", "automations_by_status"] });
   assert.deepEqual(read, answer);
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
-    ["GET", `/v1/spaces/${spaceId}/counts/statuses`, { types: JSON.stringify(["conversations_by_status", "broadcasts_by_status"]) }],
+    ["GET", `/v1/spaces/${spaceId}/counts/statuses`, { types: JSON.stringify(["conversations_by_status", "automations_by_status"]) }],
   ]);
 });
 

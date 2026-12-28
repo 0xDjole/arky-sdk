@@ -186,13 +186,18 @@ export interface OrderRefundSucceeded {
   refund_id: string;
 }
 
+export type WebhookRecordFields =
+  | { type: "none" }
+  | { type: "all" }
+  | { type: "selected"; field_ids: string[] };
+
 export type WebhookEvent =
   | { type: "collection.created"; collections: WebhookKeys }
   | { type: "collection.updated"; collections: WebhookCollections }
   | { type: "collection.deleted"; collections: WebhookCollections }
-  | { type: "record.created"; collections: WebhookCollections; records: WebhookKeys }
-  | { type: "record.updated"; collections: WebhookCollections; records: WebhookKeys }
-  | { type: "record.deleted"; collections: WebhookCollections; records: WebhookKeys }
+  | { type: "record.created"; collections: WebhookCollections; records: WebhookKeys; fields: WebhookRecordFields }
+  | { type: "record.updated"; collections: WebhookCollections; records: WebhookKeys; fields: WebhookRecordFields }
+  | { type: "record.deleted"; collections: WebhookCollections; records: WebhookKeys; fields: WebhookRecordFields }
   | { type: WebhookUnitEventType };
 
 export type WebhookEventName = WebhookEvent["type"];

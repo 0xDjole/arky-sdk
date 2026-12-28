@@ -74,7 +74,7 @@ export type NetworkSpaceContracts = [
   Assert<Equal<Arky["carrier"]["signedIn"], CarriedSignIn | null>>,
   Assert<Missing<CreateArkyConfig, "networkIdentity">>,
   Assert<Equal<Space["type"], SpaceType>>,
-  Assert<Equal<keyof Space, "id" | "key" | "type" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof Space, "id" | "key" | "type" | "residency" | "retention" | "created_at" | "updated_at">>,
   Assert<Missing<Space, "status" | "seller" | "invoicing" | "fulfillment">>,
   Assert<
     Equal<
@@ -143,7 +143,7 @@ export type NetworkSpaceContracts = [
   Assert<Equal<CreateNetworkSpaceParams["owner"], CreateNetworkSpaceOwner>>,
   Assert<Equal<CreateNetworkSpaceOwner, { type: "email"; email: string; language: string } | { type: "phone"; number: string; language: string; sms: CreateNetworkSpaceSms }>>,
   Assert<Equal<CreateNetworkSpaceParams["resend"], CreateNetworkSpaceResend>>,
-  Assert<Equal<keyof CreateNetworkSpaceResend, "id" | "api_key" | "webhook_secret" | "sender_provider_id" | "from_address" | "from_name" | "sign_in_rule_id">>,
+  Assert<Equal<keyof CreateNetworkSpaceResend, "id" | "api_key" | "webhook_secret" | "sender_provider_id" | "from_address" | "from_name" | "sign_in_automation_id">>,
   Assert<Parameters<Arky["defaultAccessGrant"]["create"]>[0] extends CreateDefaultAccessGrantParams ? true : false>,
   Assert<Equal<Parameters<Arky["space"]["domains"]["setSubdomains"]>[0], SetDomainSubdomainsParams>>,
   Assert<Equal<SetDomainSubdomainsParams["subdomains"], StandardSubdomains>>,
@@ -222,7 +222,7 @@ export type NetworkSpaceContracts = [
   Assert<Equal<DayFeatureType, "phone_messages_day">>,
   Assert<Equal<Extract<FeatureType, "inboxes" | "desks">, "inboxes">>,
   Assert<Equal<Extract<FeatureType, "space_locations" | "member_calendars">, "space_locations">>,
-  Assert<Equal<Extract<FeatureType, "templates" | "email_and_phone_rules">, "email_and_phone_rules">>,
+  Assert<Equal<Extract<FeatureType, "templates" | "automations">, "automations">>,
   Assert<Missing<Identity, "access" | "email" | "test_spaces" | "blocks" | "status" | "channels" | "pin" | "addresses">>,
   Assert<Equal<Identity["space_id"], string>>,
   Assert<Equal<ApiToken["space_id"], string>>,

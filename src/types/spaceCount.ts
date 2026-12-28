@@ -7,7 +7,7 @@ export interface SpaceStatusCountSegments {
   booking_resources_by_status: "active" | "draft" | "archived" | "deleting";
   collections_by_status: "active" | "draft" | "archived" | "deleting";
   records_by_status: "active" | "draft" | "scheduled" | "archived" | "deleting" | "final" | "withdrawn";
-  broadcasts_by_status: "draft" | "scheduled" | "sending" | "sent" | "stopped";
+  automations_by_status: "draft" | "active" | "paused" | "completed";
   conversations_by_status: "flow" | "agent" | "waiting_for_space" | "waiting_for_identity" | "active" | "snoozed" | "resolved";
   carts_by_status: "active" | "abandoned" | "converted" | "superseded" | "merged" | "expired";
   identities_by_verification: "anonymous" | "verified";
@@ -45,7 +45,7 @@ export type SpaceCountSegmentedDayType =
   | "booked_minutes_by_resource_day"
   | "booking_lines_by_status_day"
   | "bookings_by_sales_channel_day"
-  | "messages_sent_by_rule_day"
+  | "messages_sent_by_automation_day"
   | "booking_lines_by_resource_day"
   | "booking_lines_by_start_hour_day"
   | "invoices_issued_by_location_day"

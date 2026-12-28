@@ -1,18 +1,27 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  blankPostalAddressDraft,
   collectionFieldInput,
   createArky,
+  firstLocalizedText,
   fromOptionalEmail,
+  fromOptionalLocalizedText,
   fromOptionalPhone,
   fromOptionalText,
   isPostalAddress,
+  localizedText,
   optionalEmail,
+  optionalLocalizedText,
   optionalPhone,
   optionalText,
+  postalAddressDraft,
+  postalAddressField,
   recordField,
   recordLink,
   recordLinkTarget,
+  samePostalAddress,
+  toPostalAddress,
   toPostalAddressInput,
 } from "../dist/index.js";
 import { missingShippingFields } from "../dist/utils.js";
@@ -20,19 +29,42 @@ import { apiUrl, ids, recordFetch } from "./helpers/arky-fixtures.mjs";
 
 const adminToken = "arky_api_ttttttttttttttttttttttttttttttttttttttttttA";
 
-test("OptionalText, OptionalPhone, OptionalEmail, and PostalAddress helpers convert cleanly", () => {
+test("OptionalText, OptionalPhone, OptionalEmail, OptionalLocalizedText, and PostalAddress helpers convert cleanly", () => {
   assert.deepEqual(optionalText("Sarajevo"), { type: "text", text: "Sarajevo" });
+  assert.deepEqual(optionalText("  Sarajevo "), { type: "text", text: "  Sarajevo " });
+  assert.deepEqual(optionalText(""), { type: "none" });
+  assert.deepEqual(optionalText("   "), { type: "none" });
   assert.deepEqual(optionalText(null), { type: "none" });
+  assert.deepEqual(optionalText(undefined), { type: "none" });
   assert.equal(fromOptionalText({ type: "text", text: "Sarajevo" }), "Sarajevo");
   assert.equal(fromOptionalText({ type: "none" }), null);
 
   assert.deepEqual(optionalPhone("+38761111222"), { type: "phone", number: "+38761111222" });
+  assert.deepEqual(optionalPhone("  +38761111222 "), { type: "phone", number: "+38761111222" });
+  assert.deepEqual(optionalPhone(""), { type: "none" });
+  assert.deepEqual(optionalPhone("   "), { type: "none" });
   assert.equal(fromOptionalPhone({ type: "phone", number: "+38761111222" }), "+38761111222");
   assert.equal(fromOptionalPhone({ type: "none" }), null);
 
   assert.deepEqual(optionalEmail("a@example.test"), { type: "email", email: "a@example.test" });
+  assert.deepEqual(optionalEmail("  a@example.test "), { type: "email", email: "a@example.test" });
+  assert.deepEqual(optionalEmail(""), { type: "none" });
+  assert.deepEqual(optionalEmail("   "), { type: "none" });
   assert.equal(fromOptionalEmail({ type: "email", email: "a@example.test" }), "a@example.test");
   assert.equal(fromOptionalEmail({ type: "none" }), null);
+
+  assert.deepEqual(optionalLocalizedText(null), { type: "none" });
+  assert.deepEqual(optionalLocalizedText({}), { type: "none" });
+  assert.deepEqual(optionalLocalizedText({ en: "", bs: "   " }), { type: "none" });
+  assert.deepEqual(optionalLocalizedText({ en: "Hello", bs: "  " }), { type: "text", text: { en: "Hello" } });
+  assert.deepEqual(fromOptionalLocalizedText({ type: "text", text: { en: "Hello" } }), { en: "Hello" });
+  assert.equal(fromOptionalLocalizedText({ type: "none" }), null);
+
+  assert.equal(firstLocalizedText({ bs: "Zdravo", en: "Hello" }, ["hr", "en"]), "Hello");
+  assert.equal(firstLocalizedText({ bs: "Zdravo", en: " " }, ["en"]), "Zdravo");
+  assert.equal(firstLocalizedText({ en: "   " }), null);
+  assert.equal(localizedText({ bs: "Zdravo", en: "Hello" }, "en"), "Hello");
+  assert.equal(localizedText({ bs: "Zdravo", en: "" }, "en", ["bs"]), "Zdravo");
 
   const wire = {
     name: optionalText("Ana"),
@@ -62,6 +94,21 @@ test("OptionalText, OptionalPhone, OptionalEmail, and PostalAddress helpers conv
     phone: "+38761111222",
     email: "ana@example.test",
   });
+  assert.deepEqual(toPostalAddressInput({ ...dto, country: " ba ", name: "  ", company: "" }), {
+    ...dto,
+    country: "BA",
+    name: null,
+    company: null,
+  });
+  const blank = blankPostalAddressDraft();
+  assert.equal(blank.country, "");
+  assert.equal(postalAddressField(wire, "name"), "Ana");
+  assert.equal(postalAddressField(wire, "country"), "BA");
+  assert.deepEqual(toPostalAddress(postalAddressDraft(wire)), wire);
+  assert.equal(toPostalAddress(null), null);
+  assert.equal(postalAddressDraft(null), null);
+  assert.equal(samePostalAddress(wire, postalAddressDraft(wire)), true);
+  assert.equal(samePostalAddress(wire, { ...dto, city: "Mostar" }), false);
   assert.deepEqual(missingShippingFields({ ...wire, postal_code: optionalText(null) }), ["postal_code"]);
 });
 

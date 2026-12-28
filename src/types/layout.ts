@@ -325,6 +325,7 @@ export type LayoutElementType =
       type: "wall";
       from: LayoutPoint;
       to: LayoutPoint;
+      z_cm: number;
       thickness_cm: number;
       height_cm: number;
       openings: LayoutWallOpening[];

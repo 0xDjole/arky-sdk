@@ -98,6 +98,30 @@ export function selectLocalizedText(
   return Object.prototype.hasOwnProperty.call(value, locale) ? value[locale] : null;
 }
 
+export function firstLocalizedText(
+  value: Readonly<LocalizedText | LocalizedMarkdown> | null | undefined,
+  preferredLocales: readonly string[] = [],
+): string | null {
+  if (!value) return null;
+  for (const locale of preferredLocales) {
+    const selected = selectLocalizedText(value, locale);
+    if (typeof selected === "string" && selected.trim() !== "") return selected;
+  }
+  for (const text of Object.values(value)) {
+    if (typeof text === "string" && text.trim() !== "") return text;
+  }
+  return null;
+}
+
+export function localizedText(
+  value: Readonly<LocalizedText | LocalizedMarkdown> | null | undefined,
+  locale?: string,
+  fallbackLocales: readonly string[] = [],
+): string | null {
+  const preferred = locale ? [locale, ...fallbackLocales] : fallbackLocales;
+  return firstLocalizedText(value, preferred);
+}
+
 export function fieldContent(field: CollectionRecordFieldInput, locale: string): unknown {
   const value = field.type;
   if (isRecordLink(value)) return recordLinkTarget(value);

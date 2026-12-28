@@ -1,3 +1,4 @@
+import { DEFAULT_API_URL } from "../constants";
 import type { OptionalLocalizedText } from "../types/common";
 import type { CreateMediaParams, MediaVisibility } from "../types/content";
 import { DurableRequestError, withDurableRequestLock } from "./durableRequest";
@@ -8,6 +9,17 @@ const databaseName = "arky-durable-requests-v1";
 const objectStoreName = "media-create";
 const databaseVersion = 1;
 export const mediaCreateLabel = "Media create";
+
+export interface MediaCreateScope {
+  apiUrl?: string;
+  identityId?: string | null;
+}
+
+function normalizedScope(scope?: MediaCreateScope): { apiUrl: string; identityId: string } {
+  const rawApiUrl = scope?.apiUrl?.trim() || DEFAULT_API_URL;
+  const identityId = scope?.identityId?.trim() || "api_token";
+  return { apiUrl: rawApiUrl.replace(/\/+$/, ""), identityId };
+}
 
 interface DurableMediaCreate {
   storageKey: string;
@@ -293,10 +305,11 @@ function durableRecord(value: unknown, storageKey: string): DurableMediaCreate {
 async function decodeDurable(
   value: unknown,
   storageKey: string,
+  scope?: MediaCreateScope,
 ): Promise<{ durable: DurableMediaCreate; payload: MediaCreatePayload }> {
   const durable = durableRecord(value, storageKey);
   const payload = parsePayload(durable.requestJson);
-  if (storageKey !== mediaCreateStorageKey(payload.space_id, payload.media_id)) {
+  if (storageKey !== mediaCreateStorageKey(payload.space_id, payload.media_id, scope)) {
     throw unavailable("key does not match its exact media operation");
   }
   if (payload.type === "source_url") {
@@ -381,12 +394,13 @@ function paramsFrom(
   };
 }
 
-export function mediaCreateStoragePrefix(spaceId: string): string {
-  return `arky:media-create:v5:${encodeURIComponent(spaceId)}:`;
+export function mediaCreateStoragePrefix(spaceId: string, scope?: MediaCreateScope): string {
+  const { apiUrl, identityId } = normalizedScope(scope);
+  return `arky:media-create:v6:${encodeURIComponent(apiUrl)}:${encodeURIComponent(spaceId)}:${encodeURIComponent(identityId)}:`;
 }
 
-export function mediaCreateStorageKey(spaceId: string, mediaId: string): string {
-  return `${mediaCreateStoragePrefix(spaceId)}${encodeURIComponent(mediaId)}`;
+export function mediaCreateStorageKey(spaceId: string, mediaId: string, scope?: MediaCreateScope): string {
+  return `${mediaCreateStoragePrefix(spaceId, scope)}${encodeURIComponent(mediaId)}`;
 }
 
 function rawStorageKey(value: unknown): string | null {
@@ -396,34 +410,36 @@ function rawStorageKey(value: unknown): string | null {
 export async function readPendingMediaCreate(
   spaceId: string,
   mediaId?: string,
+  scope?: MediaCreateScope,
 ): Promise<CreateMediaParams | null> {
   if (mediaId !== undefined) {
-    const storageKey = mediaCreateStorageKey(spaceId, mediaId);
+    const storageKey = mediaCreateStorageKey(spaceId, mediaId, scope);
     const value = await readRaw(storageKey);
     if (value === null) return null;
-    const decoded = await decodeDurable(value, storageKey);
+    const decoded = await decodeDurable(value, storageKey, scope);
     return paramsFrom(decoded.durable, decoded.payload);
   }
-  const prefix = mediaCreateStoragePrefix(spaceId);
+  const prefix = mediaCreateStoragePrefix(spaceId, scope);
   const rows = (await readAllRaw()).filter((row) => rawStorageKey(row)?.startsWith(prefix));
   if (rows.length === 0) return null;
   const first = rows[0];
   const key = rawStorageKey(first);
   if (!key) throw unavailable("state is invalid");
-  const decoded = await decodeDurable(first, key);
+  const decoded = await decodeDurable(first, key, scope);
   return paramsFrom(decoded.durable, decoded.payload);
 }
 
 export async function getOrCreatePendingMediaCreate(
   spaceId: string,
   params: CreateMediaParams,
+  scope?: MediaCreateScope,
 ): Promise<{ durable: DurableMediaCreate; params: CreateMediaParams }> {
-  const storageKey = mediaCreateStorageKey(spaceId, params.id);
+  const storageKey = mediaCreateStorageKey(spaceId, params.id, scope);
   const candidate = await payloadFor(spaceId, params);
   const requestJson = JSON.stringify(candidate.payload);
   const existing = await readRaw(storageKey);
   if (existing !== null) {
-    const decoded = await decodeDurable(existing, storageKey);
+    const decoded = await decodeDurable(existing, storageKey, scope);
     if (decoded.durable.requestJson !== requestJson) {
       throw new DurableRequestError("pending", `${mediaCreateLabel} still keeps a different unresolved request; finish that one first`);
     }
@@ -435,7 +451,7 @@ export async function getOrCreatePendingMediaCreate(
   await writeRaw({ storageKey, requestJson, blob: candidate.blob });
   const persisted = await readRaw(storageKey);
   if (persisted === null) throw unavailable("state was not saved exactly");
-  const decoded = await decodeDurable(persisted, storageKey);
+  const decoded = await decodeDurable(persisted, storageKey, scope);
   if (decoded.durable.requestJson !== requestJson) {
     throw unavailable("state was not saved exactly");
   }
@@ -447,10 +463,11 @@ export async function getOrCreatePendingMediaCreate(
 
 export async function clearPendingMediaCreate(
   durable: DurableMediaCreate,
+  scope?: MediaCreateScope,
 ): Promise<void> {
   const stored = await readRaw(durable.storageKey);
   if (stored === null) throw unavailable("state changed before it could be cleared");
-  const decoded = await decodeDurable(stored, durable.storageKey);
+  const decoded = await decodeDurable(stored, durable.storageKey, scope);
   if (decoded.durable.requestJson !== durable.requestJson) {
     throw unavailable("state changed before it could be cleared");
   }
@@ -460,19 +477,44 @@ export async function clearPendingMediaCreate(
   }
 }
 
-export async function discardPendingMediaCreate(spaceId: string, mediaId?: string): Promise<void> {
+export async function discardPendingMediaCreate(
+  spaceId: string,
+  mediaId?: string,
+  scope?: MediaCreateScope,
+): Promise<void> {
   if (mediaId !== undefined) {
-    const storageKey = mediaCreateStorageKey(spaceId, mediaId);
+    const storageKey = mediaCreateStorageKey(spaceId, mediaId, scope);
     await withDurableRequestLock(storageKey, mediaCreateLabel, async () => {
       await deleteRaw(storageKey);
       if ((await readRaw(storageKey)) !== null) throw unavailable("state was not cleared");
     });
     return;
   }
-  const prefix = mediaCreateStoragePrefix(spaceId);
+  const prefix = mediaCreateStoragePrefix(spaceId, scope);
   const keys = (await readAllRaw())
     .map(rawStorageKey)
     .filter((key): key is string => typeof key === "string" && key.startsWith(prefix));
+  for (const storageKey of keys) {
+    await withDurableRequestLock(storageKey, mediaCreateLabel, async () => {
+      await deleteRaw(storageKey);
+      if ((await readRaw(storageKey)) !== null) throw unavailable("state was not cleared");
+    });
+  }
+}
+
+export async function clearPendingMediaCreates(apiUrl: string, identityId?: string | null): Promise<void> {
+  const normalizedApi = apiUrl.trim().replace(/\/+$/, "") || DEFAULT_API_URL;
+  const apiPrefix = `arky:media-create:v6:${encodeURIComponent(normalizedApi)}:`;
+  const identitySegment = identityId ? `:${encodeURIComponent(identityId)}:` : null;
+  const keys = (await readAllRaw())
+    .map(rawStorageKey)
+    .filter((key): key is string => {
+      if (typeof key !== "string" || !key.startsWith(apiPrefix)) return false;
+      if (identitySegment === null) return true;
+      const rest = key.slice(apiPrefix.length);
+      const sep = rest.indexOf(":");
+      return sep >= 0 && rest.slice(sep).startsWith(identitySegment);
+    });
   for (const storageKey of keys) {
     await withDurableRequestLock(storageKey, mediaCreateLabel, async () => {
       await deleteRaw(storageKey);

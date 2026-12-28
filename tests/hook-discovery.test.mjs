@@ -11,47 +11,48 @@ function admin() {
   return createArky({ apiUrl: "https://hooks.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 }
 
-test("webhook rules are queried via notification.messageRule.find and keep the empty-page continuation", async (context) => {
+test("webhook automations are queried via automation.find and keep the empty-page continuation", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: "opaque:+/=" }));
   const client = admin();
   assert.equal("buildHook" in client.space, false);
   assert.equal("webhook" in client.space, false);
-  const api = client.notification.messageRule;
-  const params = { space_id: SPACE_ID, index: "message_rules", type: "webhook", limit: 1 };
+  const api = client.automation;
+  const params = { space_id: SPACE_ID, index: "automations", limit: 1 };
   const page = await api.find(params);
   assert.deepEqual(page, { items: [], cursor: "opaque:+/=" });
   assert.deepEqual(await api.find({ ...params, cursor: page.cursor }), page);
   assert.equal(calls.length, 2);
   for (const [index, call] of calls.entries()) {
     assert.equal(call.method, "POST");
-    assert.equal(call.path, `/v1/spaces/${SPACE_ID}/message-rules/query`);
-    assert.deepEqual(call.body, { index: "message_rules", type: "webhook", limit: 1, ...(index === 1 ? { cursor: "opaque:+/=" } : {}) });
+    assert.equal(call.path, `/v1/spaces/${SPACE_ID}/automations/query`);
+    assert.deepEqual(call.body, { index: "automations", limit: 1, ...(index === 1 ? { cursor: "opaque:+/=" } : {}) });
   }
 });
 
-test("webhook rules keep scoped event types, carry the app-picked id and the version, and a test posts under the rule", async (context) => {
-  const calls = recordFetch(context, (call) => call.method === "DELETE" ? true : { id: hookId, ...(call.body ?? {}) });
-  const api = admin().notification.messageRule;
+test("webhook automations keep scoped event types, carry the app-picked id and the version, and a test posts under the automation", async (context) => {
+  const calls = recordFetch(context, (call) => call.method === "DELETE" ? { deleted: true } : { id: hookId, ...(call.body ?? {}) });
+  const api = admin().automation;
   const events = [
-    { type: "record.updated", collections: { type: "all" }, records: { type: "keys", keys: ["guide"] } },
+    { type: "record.updated", collections: { type: "all" }, records: { type: "keys", keys: ["guide"] }, fields: { type: "all" } },
     { type: "order.created" },
     { type: "subscription.renewed" },
   ];
-  const type = { type: "webhook", events, url: "https://receiver.test", headers: {}, secret: "secret" };
-  const created = await api.create({ space_id: SPACE_ID, id: hookId, key: "receiver", type, status: "active" });
-  assert.deepEqual(created.type.events, events);
-  await api.update({ space_id: SPACE_ID, id: hookId, expected_updated_at: 2, key: "receiver", type, status: "paused" });
+  const triggers = [{ key: "events", entry_step_key: "deliver", type: { type: "webhook_events", events } }];
+  const steps = [{ key: "deliver", type: { type: "send_webhook", url: "https://receiver.test", headers: {}, secret: "secret", next: { type: "end" } } }];
+  const created = await api.create({ space_id: SPACE_ID, id: hookId, key: "receiver", status: "active", triggers, steps });
+  assert.deepEqual(created.triggers[0].type.events, events);
+  await api.update({ space_id: SPACE_ID, id: hookId, expected_updated_at: 2, key: "receiver", status: "paused", triggers, steps });
   await api.delete({ space_id: SPACE_ID, id: hookId, expected_updated_at: 3 });
-  await api.test({ space_id: SPACE_ID, message_rule_id: hookId, id: testId, language: "en", wording: "main" });
-  const base = `/v1/spaces/${SPACE_ID}/message-rules`;
+  await api.test({ space_id: SPACE_ID, automation_id: hookId, id: testId, step_key: "deliver", language: "en" });
+  const base = `/v1/spaces/${SPACE_ID}/automations`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", base, {}, { id: hookId, key: "receiver", type, status: "active" }],
-    ["PUT", `${base}/${hookId}`, {}, { expected_updated_at: 2, key: "receiver", type, status: "paused" }],
+    ["POST", base, {}, { id: hookId, key: "receiver", status: "active", triggers, steps }],
+    ["PUT", `${base}/${hookId}`, {}, { expected_updated_at: 2, key: "receiver", status: "paused", triggers, steps }],
     ["DELETE", `${base}/${hookId}`, { expected_updated_at: "3" }, null],
-    ["POST", `${base}/${hookId}/test`, {}, { id: testId, language: "en", wording: "main" }],
+    ["POST", `${base}/${hookId}/test`, {}, { id: testId, step_key: "deliver", language: "en" }],
   ]);
-  await assert.rejects(async () => api.create({ space_id: SPACE_ID, id: "hook", key: "receiver", type, status: "active" }), TypeError);
-  await assert.rejects(async () => api.test({ space_id: SPACE_ID, message_rule_id: hookId, id: "test", language: "en", wording: "main" }), {
+  await assert.rejects(async () => api.create({ space_id: SPACE_ID, id: "hook", key: "receiver", status: "active", triggers, steps }), TypeError);
+  await assert.rejects(async () => api.test({ space_id: SPACE_ID, automation_id: hookId, id: "test", step_key: "deliver", language: "en" }), {
     name: "TypeError",
     message: "The test message id must be a canonical UUID v4 picked by the app",
   });

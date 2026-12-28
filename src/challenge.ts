@@ -66,11 +66,20 @@ export function challengeSiteKey(challenge: ChallengeWidget | null | undefined):
 }
 
 export function challengeScriptUrl(apiUrl?: string): string {
-  const origin = new URL(apiUrl ?? DEFAULT_API_URL).origin;
+  const input = apiUrl?.trim() || DEFAULT_API_URL;
+  let parsed: URL;
+  try {
+    parsed = new URL(input);
+  } catch {
+    throw new TypeError("Arky apiUrl must be a valid HTTP(S) URL");
+  }
+  if ((parsed.protocol !== "http:" && parsed.protocol !== "https:") || parsed.origin === "null") {
+    throw new TypeError("Arky apiUrl must use HTTP or HTTPS");
+  }
   const defaultOrigin = new URL(DEFAULT_API_URL).origin;
-  return origin === defaultOrigin
+  return parsed.origin === defaultOrigin
     ? "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-    : `${origin}/v1/simulator/turnstile/turnstile/v0/api.js`;
+    : `${parsed.origin}/v1/simulator/turnstile/turnstile/v0/api.js`;
 }
 
 const loadingByUrl = new Map<string, Promise<TurnstileApi>>();
@@ -80,15 +89,16 @@ function globalTurnstile(): TurnstileApi | undefined {
 }
 
 function loadTurnstile(url: string): Promise<TurnstileApi> {
-  const existing = loadingByUrl.get(url);
-  if (existing) return existing;
   if (typeof document === "undefined") {
     return Promise.reject(new ChallengeUnavailableError());
   }
   const current = globalTurnstile();
-  if (current) {
-    const existingScript = document.querySelector(`script[src="${url}"]`);
-    if (existingScript) return Promise.resolve(current);
+  const existingScript = document.querySelector(`script[src="${url}"]`);
+  const existing = loadingByUrl.get(url);
+  if (existing && (current || existingScript)) return existing;
+  if (existing) loadingByUrl.delete(url);
+  if (current && existingScript) {
+    return Promise.resolve(current);
   }
   const promise = new Promise<TurnstileApi>((resolve, reject) => {
     const script = document.createElement("script");
@@ -179,17 +189,21 @@ export function mountChallenge(
 
   return {
     take() {
+      if (removed || failed) return Promise.reject(new ChallengeUnavailableError());
       if (token !== null) {
         const value = token;
         token = null;
         return Promise.resolve(value);
       }
-      if (failed) return Promise.reject(new ChallengeUnavailableError());
+      if (waiter !== null) {
+        return Promise.reject(new ChallengeUnavailableError("A form challenge token request is already in progress"));
+      }
       return new Promise<string>((resolve, reject) => {
         waiter = { resolve, reject };
       });
     },
     reset() {
+      if (removed) return;
       token = null;
       failed = unloaded;
       options?.onToken?.(null);

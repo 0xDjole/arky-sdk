@@ -86,12 +86,12 @@ export type InboxChannelType =
       type: "collection_email";
       collection_id: string;
       email_field_id: string;
-      reply_message_rule_id: string;
+      reply_automation_trigger_id: string;
     }
   | {
       type: "email";
       provider_id: string;
-      reply_message_rule_id: string;
+      reply_automation_trigger_id: string;
     }
   | { type: "sms"; provider_id: string }
   | { type: "whats_app"; provider_id: string }
@@ -296,10 +296,10 @@ export type InboxStepType =
       type: "upgrade_to_email";
       text: LocalizedText;
       subject: LocalizedText;
-      reply_message_rule_id: string;
+      reply_automation_trigger_id: string;
       next_step_key: string;
     }
-  | { type: "send_email"; message_rule_id: string; next_step_key: string }
+  | { type: "send_email"; automation_trigger_id: string; next_step_key: string }
   | { type: "say_speak"; text: LocalizedText; next_step_key: string }
   | { type: "say_play"; media_id: string; next_step_key: string }
   | { type: "menu_speak"; text: LocalizedText; options: VoiceMenuOption[]; no_answer_step_key: string }
@@ -408,8 +408,8 @@ export type InboxConversationContactName = "chat" | "email" | "collection" | "sm
 
 export type InboxConversationType =
   | { type: "chat"; language: string }
-  | { type: "chat_and_email"; contact: EmailContact; identity_id: string; message_rule_id: string }
-  | { type: "email"; contact: EmailContact; message_rule_id: string }
+  | { type: "chat_and_email"; contact: EmailContact; identity_id: string; automation_trigger_id: string }
+  | { type: "email"; contact: EmailContact; automation_trigger_id: string }
   | { type: "collection"; language: string }
   | { type: "sms"; provider_id: string; number: string }
   | { type: "whats_app"; provider_id: string; number: string; last_inbound_at: When }
@@ -522,7 +522,7 @@ export type StepPromptContent =
   | { type: "input_phone"; text: string }
   | { type: "input_email"; text: string }
   | { type: "upgrade_to_email"; text: string }
-  | { type: "email_sent"; message_rule_id: string };
+  | { type: "email_sent"; automation_trigger_id: string };
 
 export interface EmailLeftOutAttachment {
   file_name: string;
@@ -872,7 +872,7 @@ export interface CallListItem {
 
 export type ClientInboxConversationType =
   | { type: "chat"; language: string }
-  | { type: "chat_and_email"; contact: EmailContact; message_rule_id: string }
+  | { type: "chat_and_email"; contact: EmailContact; automation_trigger_id: string }
   | { type: "collection"; language: string }
   | { type: "sms" }
   | { type: "whats_app" }
@@ -1114,7 +1114,7 @@ export interface StartEmailInboxConversationParams {
   identity_id: string;
   contact: EmailContact;
   subject: string;
-  message_rule_id: string;
+  automation_trigger_id: string;
   text: string;
   media_ids?: string[];
 }
@@ -1233,8 +1233,8 @@ export interface ChangeInboxConversationChatVisibilityParams {
 export interface SelectInboxConversationReplyEmailParams {
   space_id: string;
   conversation_id: string;
-  expected_message_rule_id: string;
-  message_rule_id: string;
+  expected_automation_trigger_id: string;
+  automation_trigger_id: string;
 }
 
 export interface UpdateInboxConversationDetailsParams {

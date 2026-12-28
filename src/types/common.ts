@@ -1,4 +1,4 @@
-import type { EpochMilliseconds } from "./time";
+import type { Days, EpochMilliseconds } from "./time";
 
 export interface PaginatedResponse<T> {
   items: T[];
@@ -169,9 +169,20 @@ export type OptionalAddress = { type: "none" } | { type: "address"; address: Pos
 
 export type OptionalAddressInput = { type: "none" } | { type: "address"; address: PostalAddressInput };
 
+export type DataResidency = "any" | "eu_only";
+
+export type RetentionPolicy = { type: "forever" } | { type: "delete_after"; days: Days };
+
+export interface SpaceRetention {
+  audit_logs: RetentionPolicy;
+  actions: RetentionPolicy;
+  call_transcripts: RetentionPolicy;
+}
+
 export type DeliveryDestination =
   | { type: "delivery"; address: PostalAddress }
-  | { type: "pickup"; location_id: string; address: PostalAddress };
+  | { type: "pickup"; location_id: string; address: PostalAddress }
+  | { type: "erased"; country: string };
 
 export type DeliveryDestinationInput =
   | { type: "delivery"; address: PostalAddressInput }

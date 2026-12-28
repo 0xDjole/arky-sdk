@@ -49,25 +49,26 @@ test("staff email matching is explicit merge and never reserve", () => {
   assert.equal(typeof admin().identities.merge, "function");
 });
 
-test("message history and a message rule preview send only their own fields, and a queued message has no stop", async (context) => {
+test("message history and an automation preview send only their own fields, and a queued message has no stop", async (context) => {
   const calls = recordFetch(context, (call) => call.method === "POST" && call.path.endsWith("/query") ? { items: [], cursor: "opaque:+/=" } : { id: notificationId });
-  const api = admin().notification;
+  const client = admin();
+  const api = client.notification;
   const signal = new AbortController().signal;
-  await api.message.find({ space_id: spaceId, index: "messages", to: "buyer@example.test", type: "order_created_copy_email", order_id: ids.order, limit: 25, cursor: "opaque:+/=" }, { signal, headers: { "x-request-trace": "delivery-contract" } });
-  await api.message.find({ space_id: spaceId, index: "messages", type: "broadcast_phone", broadcast_id: ids.form });
-  await api.message.find({ space_id: spaceId, index: "messages", type: "webhook", message_rule_id: ruleId });
+  await api.message.find({ space_id: spaceId, index: "messages", to: "buyer@example.test", type: "email", order_id: ids.order, limit: 25, cursor: "opaque:+/=" }, { signal, headers: { "x-request-trace": "delivery-contract" } });
+  await api.message.find({ space_id: spaceId, index: "messages", type: "phone", automation_id: ids.form, automation_run_id: ids.cart });
+  await api.message.find({ space_id: spaceId, index: "messages", type: "webhook", automation_trigger_id: ruleId });
   await api.message.get({ space_id: spaceId, id: notificationId });
-  await api.messageRule.preview({ space_id: spaceId, id: ruleId, language: "bs", wording: "main" });
+  await client.automation.preview({ space_id: spaceId, id: ruleId, step_key: "send", language: "bs" });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `/v1/spaces/${spaceId}/messages/query`, {}, { index: "messages", to: "buyer@example.test", type: "order_created_copy_email", order_id: ids.order, limit: 25, cursor: "opaque:+/=" }],
-    ["POST", `/v1/spaces/${spaceId}/messages/query`, {}, { index: "messages", type: "broadcast_phone", broadcast_id: ids.form }],
-    ["POST", `/v1/spaces/${spaceId}/messages/query`, {}, { index: "messages", type: "webhook", message_rule_id: ruleId }],
+    ["POST", `/v1/spaces/${spaceId}/messages/query`, {}, { index: "messages", to: "buyer@example.test", type: "email", order_id: ids.order, limit: 25, cursor: "opaque:+/=" }],
+    ["POST", `/v1/spaces/${spaceId}/messages/query`, {}, { index: "messages", type: "phone", automation_id: ids.form, automation_run_id: ids.cart }],
+    ["POST", `/v1/spaces/${spaceId}/messages/query`, {}, { index: "messages", type: "webhook", automation_trigger_id: ruleId }],
     ["GET", `/v1/spaces/${spaceId}/messages/${notificationId}`, {}, null],
-    ["POST", `/v1/spaces/${spaceId}/message-rules/${ruleId}/preview`, {}, { language: "bs", wording: "main" }],
+    ["POST", `/v1/spaces/${spaceId}/automations/${ruleId}/preview`, {}, { step_key: "send", language: "bs" }],
   ]);
   assert.equal(calls[0].signal, signal);
   assert.equal(calls[0].headers.get("x-request-trace"), "delivery-contract");
-  for (const removed of ["save", "delivery", "preview", "stop", "cancel", "outgoingEmail", "outgoingMessage", "template", "notification"]) assert.equal(removed in api, false, removed);
+  for (const removed of ["save", "delivery", "preview", "stop", "cancel", "outgoingEmail", "outgoingMessage", "template", "notification", "messageRule"]) assert.equal(removed in api, false, removed);
 });
 
 test("minimum progress is read for exactly one user, company or company location by staff and by the buyer", async (context) => {
@@ -98,16 +99,21 @@ test("minimum progress is read for exactly one user, company or company location
   assert.equal("minimumProgress" in shop.companies, false);
 });
 
-test("staff send one booking line's reminder at once by naming the reminder message rule", async (context) => {
-  const answered = { type: "sent", outgoing_message_ids: [notificationId] };
+test("staff send one booking line's reminder at once by naming the reminder automation trigger", async (context) => {
+  const answered = {
+    automation_id: ruleId,
+    automation_trigger_id: notificationId,
+    result: { type: "sent", outgoing_message_ids: [notificationId] },
+    sent_at: 1_700_000_000_000,
+  };
   const calls = recordFetch(context, () => answered);
-  const api = admin().notification.messageRule;
+  const api = admin().automation;
   assert.deepEqual(
-    await api.sendBookingReminder({ space_id: spaceId, order_id: ids.order, order_booking_item_id: "line/one", message_rule_id: notificationId }),
+    await api.sendBookingReminder({ space_id: spaceId, order_id: ids.order, order_booking_item_id: "line/one", automation_trigger_id: notificationId }),
     answered,
   );
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `/v1/spaces/${spaceId}/orders/${ids.order}/booking-items/line%2Fone/reminder`, {}, { message_rule_id: notificationId }],
+    ["POST", `/v1/spaces/${spaceId}/orders/${ids.order}/booking-items/line%2Fone/reminder`, {}, { automation_trigger_id: notificationId }],
   ]);
   assert.equal("notification" in admin().notification, false);
 });

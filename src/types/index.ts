@@ -44,7 +44,7 @@ export type * from "./company";
 export type * from "./subscription";
 export { SubscriptionJoinError } from "./subscription";
 export type * from "./product";
-export type * from "./broadcast";
+export type * from "./automation";
 export type * from "./support";
 export type * from "./transcription";
 export type * from "./cart";

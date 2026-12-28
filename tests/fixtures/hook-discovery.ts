@@ -1,35 +1,41 @@
 import { createArky } from "arky-sdk";
-import type { MessageRule, MessageRuleType, WebhookEvent } from "arky-sdk";
+import type { Automation, AutomationStepInput, AutomationTriggerInput, WebhookEvent, WebhookRecordFields } from "arky-sdk";
 
 type True<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 
 declare const arky: ReturnType<typeof createArky>;
-type WebhookRule = Extract<MessageRuleType, { type: "webhook" }>;
-const hook: WebhookRule = {
-  type: "webhook",
-  events: [{ type: "record.updated", collections: { type: "all" }, records: { type: "keys", keys: ["guide"] } }],
+type WebhookTrigger = Extract<AutomationTriggerInput["type"], { type: "webhook_events" }>;
+type WebhookStep = Extract<AutomationStepInput["type"], { type: "send_webhook" }>;
+const hookTrigger: WebhookTrigger = {
+  type: "webhook_events",
+  events: [{ type: "record.updated", collections: { type: "all" }, records: { type: "keys", keys: ["guide"] }, fields: { type: "all" } }],
+};
+const hookStep: WebhookStep = {
+  type: "send_webhook",
   url: "https://hooks.example.test/arky",
   headers: { "x-shop": "one" },
   secret: "whsec_test",
+  next: { type: "end" },
 };
-const webhooks: Promise<{ items: MessageRule[]; cursor: string | null }> = arky.notification.messageRule.find({
+const webhooks: Promise<{ items: Automation[]; cursor: string | null }> = arky.automation.find({
   space_id: "space",
-  index: "message-rules",
+  index: "automations",
   limit: 20,
 });
-const created: Promise<MessageRule> = arky.notification.messageRule.create({
+const created: Promise<Automation> = arky.automation.create({
   space_id: "space",
   id: "3c5e7a9b-1d2f-4a6c-8e0b-2d4f6a8c0e1f",
   key: "record-hook",
-  type: hook,
   status: "active",
+  triggers: [{ key: "events", entry_step_key: "deliver", type: hookTrigger }],
+  steps: [{ key: "deliver", type: hookStep }],
 });
-const scoped: WebhookEvent = { type: "record.updated", collections: { type: "all" }, records: { type: "keys", keys: ["guide"] } };
-const createdRecord: WebhookEvent = { type: "record.created", collections: { type: "ids", collection_ids: ["collection"] }, records: { type: "all" } };
-const updatedRecord: WebhookEvent = { type: "record.updated", collections: { type: "all" }, records: { type: "all" } };
-const removedRecord: WebhookEvent = { type: "record.deleted", collections: { type: "ids", collection_ids: [] }, records: { type: "all" } };
+const scoped: WebhookEvent = { type: "record.updated", collections: { type: "all" }, records: { type: "keys", keys: ["guide"] }, fields: { type: "all" } };
+const createdRecord: WebhookEvent = { type: "record.created", collections: { type: "ids", collection_ids: ["collection"] }, records: { type: "all" }, fields: { type: "none" } };
+const updatedRecord: WebhookEvent = { type: "record.updated", collections: { type: "all" }, records: { type: "all" }, fields: { type: "selected", field_ids: ["field"] } };
+const removedRecord: WebhookEvent = { type: "record.deleted", collections: { type: "ids", collection_ids: [] }, records: { type: "all" }, fields: { type: "none" } };
 const subscription: WebhookEvent = { type: "subscription.payment_method_changed" };
 const conversation: WebhookEvent = { type: "conversation_message.created" };
 const priceEvent: WebhookEvent = { type: "price.updated" };
@@ -37,12 +43,14 @@ void [webhooks, created, scoped, createdRecord, updatedRecord, removedRecord, su
 
 export type HookDiscoveryContracts = [
   True<Missing<typeof arky.space, "buildHook" | "webhook">>,
-  True<"find" extends keyof typeof arky.notification.messageRule ? true : false>,
-  True<Equal<keyof WebhookRule, "type" | "events" | "url" | "headers" | "secret">>,
-  True<Equal<WebhookRule["events"], WebhookEvent[]>>,
-  True<Equal<WebhookRule["headers"], Record<string, string>>>,
+  True<"find" extends keyof typeof arky.automation ? true : false>,
+  True<Equal<keyof WebhookTrigger, "type" | "events">>,
+  True<Equal<keyof WebhookStep, "type" | "url" | "headers" | "secret" | "next">>,
+  True<Equal<WebhookTrigger["events"], WebhookEvent[]>>,
+  True<Equal<WebhookStep["headers"], Record<string, string>>>,
   True<"event" extends keyof WebhookEvent ? false : true>,
   True<Equal<Extract<WebhookEvent, { type: "record.created" }>["collections"], { type: "all" } | { type: "ids"; collection_ids: string[] }>>,
+  True<Equal<Extract<WebhookEvent, { type: "record.created" }>["fields"], WebhookRecordFields>>,
   True<Equal<Extract<WebhookEvent, { type: "record.updated" }>["collections"], { type: "all" } | { type: "ids"; collection_ids: string[] }>>,
   True<Equal<Extract<WebhookEvent, { type: "record.deleted" }>["collections"], { type: "all" } | { type: "ids"; collection_ids: string[] }>>,
   True<Equal<Extract<WebhookEvent["type"], `record.${string}`>, "record.created" | "record.updated" | "record.deleted">>,

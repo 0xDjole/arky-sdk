@@ -16,6 +16,7 @@ import type {
   PermissionStandardSpaceAccessScope,
 } from "./permissionFilter";
 import type { PlanFeatures } from "./space";
+import type { AutomationClass } from "./automation";
 import type { PromotionCondition } from "./promotion";
 import type { Duration } from "./time";
 import type {
@@ -54,6 +55,23 @@ export type CheckoutModeTypeName = CheckoutMode["type"];
 export type CreateRecordMode = { type: "instant" } | { type: "challenge"; provider_id: string };
 
 export type CreateRecordModeTypeName = CreateRecordMode["type"];
+
+export type CreateRecordStatus = "draft" | "active" | "final";
+
+export type CreateRecordRequirement =
+  | { type: "none" }
+  | { type: "purchased_product"; collection_id: string; field_id: string }
+  | { type: "attended_booking"; collection_id: string; field_id: string };
+
+export type PermissionLayoutScope =
+  | { type: "all" }
+  | { type: "ids"; layout_ids: string[] }
+  | { type: "keys"; keys: string[] };
+
+export type PermissionAutomationScope =
+  | { type: "all" }
+  | { type: "classes"; classes: AutomationClass[] }
+  | { type: "ids"; automation_ids: string[] };
 
 export type CollectionFieldScope =
   | { type: "all" }
@@ -104,6 +122,9 @@ export type AccessRuleType =
   | {
       type: "create_records";
       mode: CreateRecordMode;
+      status: CreateRecordStatus;
+      requirement: CreateRecordRequirement;
+      conditions: RecordCondition[];
       scope: PermissionCollectionScope;
       fields: CollectionFieldScope;
     }
@@ -125,7 +146,7 @@ export type AccessRuleType =
     }
   | { type: "change_own_bookings"; services: BookingServiceScope; closes_before_start: Duration }
   | { type: "receive_bookings" }
-  | { type: "layouts"; action: PermissionAction }
+  | { type: "layouts"; action: PermissionAction; scope: PermissionLayoutScope }
   | { type: "products"; action: PermissionAction }
   | { type: "subscriptions"; action: PermissionAction }
   | { type: "catalog"; level: CatalogLevel; targets: CatalogTargets; channels: CatalogChannels }
@@ -135,7 +156,9 @@ export type AccessRuleType =
   | { type: "payments"; action: PermissionAction }
   | { type: "fulfillment"; action: PermissionAction; scope: LocationScope }
   | { type: "inventory"; action: PermissionAction; scope: LocationScope }
-  | { type: "marketing"; action: PermissionAction }
+  | { type: "promotions"; action: PermissionAction }
+  | { type: "experiments"; action: PermissionAction }
+  | { type: "automations"; action: PermissionAction; scope: PermissionAutomationScope }
   | { type: "analytics" }
   | {
       type: "get_product";

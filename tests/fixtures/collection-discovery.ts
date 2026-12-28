@@ -9,11 +9,13 @@ import {
   type CollectionStatus,
   type CollectionRecord,
   type CreateCollectionParams,
+  type DraftTarget,
   type GetCollectionCleanupParams,
   type CollectionRecordStatus,
   type UpdateCollectionParams,
   type UpdateCollectionRecordParams,
   type ClientCollection,
+  type When,
   type initialize,
 } from "arky-sdk";
 
@@ -24,10 +26,10 @@ type OptionalField<T, K extends keyof T> = {} extends Pick<T, K> ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 
 export type ScheduledRecordContracts = [
-  Assert<Equal<Extract<CollectionRecordStatus, { type: "scheduled" }>, { type: "scheduled"; publish_at: ReturnType<typeof epochMilliseconds> }>>,
+  Assert<Equal<Extract<CollectionRecordStatus, { type: "scheduled" }>, { type: "scheduled"; publish_at: ReturnType<typeof epochMilliseconds>; unpublish: When; target: DraftTarget }>>,
   Assert<OptionalField<CollectionRecord, "validation_errors">>,
   Assert<Equal<CollectionRecord["validation_errors"], { field: string; error: string }[] | undefined>>,
-  Assert<Equal<Extract<NonNullable<UpdateCollectionRecordParams["status"]>, { type: "scheduled" }>, Extract<CollectionRecordStatus, { type: "scheduled" }>>>,
+  Assert<Equal<Extract<NonNullable<UpdateCollectionRecordParams["status"]>, { type: "scheduled" }>, { type: "scheduled"; publish_at: ReturnType<typeof epochMilliseconds>; unpublish?: When; target?: DraftTarget }>>,
 ];
 
 const space_id = "7a3f9e21-5c84-4d06-b2e9-0f1d6c8a4b73";

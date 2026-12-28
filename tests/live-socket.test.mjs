@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import test from "node:test";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -23,7 +24,24 @@ import {
   storefrontIdentity,
 } from "./helpers/arky-fixtures.mjs";
 
-const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const flush = async (t) => {
+  for (let i = 0; i < 6; i += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+    t?.mock.timers.tick(0);
+    await Promise.resolve();
+  }
+};
+
+async function waitForEvent(t, emitter, eventName, ready) {
+  for (let i = 0; i < 50; i += 1) {
+    if (ready()) return;
+    t.mock.timers.tick(0);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  if (!ready()) {
+    throw new Error(`Timed out waiting for ${eventName}`);
+  }
+}
 
 function createFakeSocketPool() {
   const sockets = [];
@@ -159,7 +177,8 @@ test("buildLiveSocketUrl, liveTopicKey and isIndexCursorConflict preserve exact 
   assert.equal(isIndexCursorConflict(new Error("INDEX.CURSOR_CONFLICT")), false);
 });
 
-test("LiveSocketMultiplexer shares one socket per (apiUrl, space_id), batches topics over 25 ms, refcounts and closes after grace", async () => {
+test("LiveSocketMultiplexer shares one socket per (apiUrl, space_id), batches topics over 25 ms, refcounts and closes after grace", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
   const { sockets, FakeWebSocket } = createFakeSocketPool();
   let credentials = { token: accessToken, act_as: ids.member };
   const mux = new LiveSocketMultiplexer({
@@ -216,7 +235,7 @@ test("LiveSocketMultiplexer shares one socket per (apiUrl, space_id), batches to
   assert.deepEqual(sockets[0].sent[2], { type: "auth", token: accessToken, act_as: ids.otherUser });
 
   unsubA();
-  await delay(40);
+  t.mock.timers.tick(40);
   assert.equal(sockets[0].sent.length, 4);
   assert.deepEqual(sockets[0].sent[3], {
     type: "unsubscribe",
@@ -235,7 +254,7 @@ test("LiveSocketMultiplexer shares one socket per (apiUrl, space_id), batches to
     onEvent: () => {},
   });
   assert.equal(sockets[0].sent.length, 4);
-  await delay(40);
+  t.mock.timers.tick(40);
   assert.equal(sockets[0].sent.length, 5);
   assert.equal(sockets[0].sent[4].type, "subscribe");
   assert.equal(sockets[0].sent[4].topics.length, 3);
@@ -244,7 +263,7 @@ test("LiveSocketMultiplexer shares one socket per (apiUrl, space_id), batches to
   unsubC();
   unsubD();
   assert.equal(sockets[0].closedCalls.length, 0);
-  await delay(80);
+  t.mock.timers.tick(80);
   assert.equal(sockets[0].closedCalls.length, 1);
   assert.equal(statusesA.at(-1), "ready");
 });
@@ -266,7 +285,8 @@ function patchGlobal(name, value) {
   };
 }
 
-test("LiveSocketMultiplexer enforces 128-topic cap, isolates refused topics, debounces events and pauses while hidden", async () => {
+test("LiveSocketMultiplexer enforces 128-topic cap, isolates refused topics, debounces events and pauses while hidden", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
   const { doc } = createFakeDocument("hidden");
   const restoreDocument = patchGlobal("document", doc);
   const { sockets, FakeWebSocket } = createFakeSocketPool();
@@ -317,7 +337,7 @@ test("LiveSocketMultiplexer enforces 128-topic cap, isolates refused topics, deb
 
     sockets[0].emitMessage({ type: "event", topic: { type: "product", id: "p1" }, updated_at: 100 });
     sockets[0].emitMessage({ type: "event", topic: { type: "product", id: "p1" }, updated_at: 200 });
-    await delay(50);
+    t.mock.timers.tick(50);
     assert.equal(validEvents.length, 0);
 
     doc.dispatchVisibility("visible");
@@ -328,7 +348,7 @@ test("LiveSocketMultiplexer enforces 128-topic cap, isolates refused topics, deb
     sockets[0].emitMessage({ type: "event", topic: { type: "product", id: "p1" }, updated_at: 300 });
     sockets[0].emitMessage({ type: "event", topic: { type: "product", id: "p1" }, updated_at: 400 });
     assert.equal(validEvents.length, 1);
-    await delay(50);
+    t.mock.timers.tick(50);
     assert.deepEqual(validEvents, [
       { type: "event", topic: { type: "product", id: "p1" }, updated_at: 200 },
       { type: "event", topic: { type: "product", id: "p1" }, updated_at: 400 },
@@ -336,14 +356,15 @@ test("LiveSocketMultiplexer enforces 128-topic cap, isolates refused topics, deb
 
     u1();
     u2();
-    await delay(40);
+    t.mock.timers.tick(40);
     assert.equal(doc.listenerCount("visibilitychange"), 0);
   } finally {
     restoreDocument();
   }
 });
 
-test("a confirmed subscription asks only its own subscribers to read again, once per confirmation", async () => {
+test("a confirmed subscription asks only its own subscribers to read again, once per confirmation", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
   const { sockets, FakeWebSocket } = createFakeSocketPool();
   const mux = new LiveSocketMultiplexer({
     apiUrl,
@@ -367,24 +388,25 @@ test("a confirmed subscription asks only its own subscribers to read again, once
   });
   sockets[0].emitOpen();
   sockets[0].emitMessage({ type: "ready" });
-  await delay(25);
+  t.mock.timers.tick(25);
   assert.deepEqual([orders, product], [[], []]);
 
   sockets[0].emitMessage({ type: "subscribed", topics: [{ type: "index", index: "orders" }] });
-  await delay(25);
+  t.mock.timers.tick(25);
   assert.deepEqual([orders, product], [[{ type: "resync" }], []]);
 
   sockets[0].emitMessage({ type: "subscribed", topics: [{ type: "product", id: ids.product }] });
   sockets[0].emitMessage({ type: "event", topic: { type: "product", id: ids.product }, updated_at: 5 });
-  await delay(25);
+  t.mock.timers.tick(25);
   assert.deepEqual([orders, product], [[{ type: "resync" }], [{ type: "resync" }]]);
 
   unsubOrders();
   unsubProduct();
-  await delay(40);
+  t.mock.timers.tick(40);
 });
 
-test("LiveSocketMultiplexer reconnects with backoff, replays topics and emits resync once they stand again", async () => {
+test("LiveSocketMultiplexer reconnects with backoff, replays topics and emits resync once they stand again", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
   const { sockets, FakeWebSocket } = createFakeSocketPool();
   const mux = new LiveSocketMultiplexer({
     apiUrl,
@@ -413,7 +435,7 @@ test("LiveSocketMultiplexer reconnects with backoff, replays topics and emits re
   sockets[0].emitClose();
   assert.equal(statuses.at(-1), "reconnecting");
 
-  await delay(50);
+  t.mock.timers.tick(50);
   assert.equal(sockets.length, 2);
   sockets[1].emitOpen();
   sockets[1].emitMessage({ type: "ready" });
@@ -421,18 +443,20 @@ test("LiveSocketMultiplexer reconnects with backoff, replays topics and emits re
     { type: "auth", token: accessToken },
     { type: "subscribe", topics: [{ topic: { type: "indexes" } }] },
   ]);
-  await delay(30);
+  t.mock.timers.tick(30);
   assert.deepEqual(events, []);
 
   sockets[1].emitMessage({ type: "subscribed", topics: [{ type: "indexes" }] });
-  await delay(30);
+  t.mock.timers.tick(30);
   assert.deepEqual(events, [{ type: "resync" }]);
 
   unsub();
-  await delay(40);
+  t.mock.timers.tick(40);
 });
 
 test("arky.live.subscribe and store.live.subscribe wire client auth and explicit react useLive hook", async (context) => {
+  context.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const emitter = new EventEmitter();
   const { doc, makeNode } = createFakeDocument("visible");
   const prevISAct = globalThis.IS_REACT_ACT_ENVIRONMENT;
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
@@ -532,11 +556,16 @@ test("arky.live.subscribe and store.live.subscribe wire client auth and explicit
     }
 
     const root = createRoot(makeNode("div"));
+    const unsubscribeCache = queryClient.getQueryCache().subscribe(() => emitter.emit("update"));
+    context.after(unsubscribeCache);
     root.render(createElement(ArkyProvider, { client, queryClient }, createElement(Probe)));
-    const deadline = Date.now() + 5000;
-    while (Date.now() < deadline && ![results.record, results.memberships, results.catalog, results.product].every((query) => query?.isFetched)) {
-      await delay(10);
-    }
+    await waitForEvent(
+      context,
+      emitter,
+      "update",
+      () => [results.record, results.memberships, results.catalog, results.product].every((query) => query?.isFetched),
+    );
+    await flush(context);
 
     assert.equal(results.record.data?.space_id, ids.network);
     assert.equal(results.memberships.data?.items?.length, 1);
@@ -550,7 +579,7 @@ test("arky.live.subscribe and store.live.subscribe wire client auth and explicit
     const activeSocket = spaceSockets.at(-1);
     activeSocket.emitOpen();
     activeSocket.emitMessage({ type: "ready" });
-    await delay(50);
+    context.mock.timers.tick(50);
 
     const subscribed = activeSocket.sent
       .filter((frame) => frame.type === "subscribe")
@@ -566,14 +595,16 @@ test("arky.live.subscribe and store.live.subscribe wire client auth and explicit
     activeSocket.emitMessage({ type: "event", topic: { type: "record", id: ids.submission }, updated_at: 10 });
     activeSocket.emitMessage({ type: "event", topic: { type: "index", index: "storefront" }, updated_at: 11 });
     activeSocket.emitMessage({ type: "event", topic: { type: "product", id: ids.product }, updated_at: 12 });
-    await delay(80);
+    context.mock.timers.tick(80);
+    await flush(context);
 
     assert.ok(recordFetches > beforeRecord);
     assert.ok(catalogFetches > beforeCatalog);
     assert.ok(customFetches > beforeProduct);
 
     root.unmount();
-    await delay(600);
+    await flush(context);
+    context.mock.timers.tick(600);
   } finally {
     restoreWebSocket();
     restoreWindow();
@@ -582,7 +613,8 @@ test("arky.live.subscribe and store.live.subscribe wire client auth and explicit
   }
 });
 
-test("LiveSocketMultiplexer refreshes auth on 4001 close, isolates separate clients, and avoids re-subscribing refused topics on reauth", async () => {
+test("LiveSocketMultiplexer refreshes auth on 4001 close, isolates separate clients, and avoids re-subscribing refused topics on reauth", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
   const { sockets, FakeWebSocket } = createFakeSocketPool();
   let currentToken = "expired-token";
   let refreshCalls = 0;
@@ -630,7 +662,7 @@ test("LiveSocketMultiplexer refreshes auth on 4001 close, isolates separate clie
   assert.deepEqual(sockets[1].sent[0], { type: "auth", token: "other-client-token" });
 
   sockets[0].emitClose(4001, "unauthorized");
-  await delay(30);
+  await flush(t);
   assert.equal(refreshCalls, 1);
   assert.equal(sockets.length, 3);
   sockets[2].emitOpen();
@@ -651,10 +683,11 @@ test("LiveSocketMultiplexer refreshes auth on 4001 close, isolates separate clie
 
   unsubA();
   unsubB();
-  await delay(40);
+  t.mock.timers.tick(40);
 });
 
-test("LiveSocketMultiplexer emits resync on fast reconnects via online event, 4001 auth recovery, and notifyAuthChange", async () => {
+test("LiveSocketMultiplexer emits resync on fast reconnects via online event, 4001 auth recovery, and notifyAuthChange", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
   const windowListeners = new Map();
   const fakeWindow = {
     addEventListener(type, fn) {
@@ -715,13 +748,13 @@ test("LiveSocketMultiplexer emits resync on fast reconnects via online event, 40
 
     sockets[0].emitOpen();
     sockets[0].emitMessage({ type: "ready" });
-    await delay(25);
+    t.mock.timers.tick(25);
     assert.deepEqual(events, []);
 
     currentToken = "token-1b";
     mux.notifyAuthChange();
     sockets[0].emitMessage({ type: "ready" });
-    await delay(25);
+    t.mock.timers.tick(25);
     assert.deepEqual(events, []);
 
     sockets[0].emitClose();
@@ -732,33 +765,33 @@ test("LiveSocketMultiplexer emits resync on fast reconnects via online event, 40
     sockets[1].emitOpen();
     sockets[1].emitMessage({ type: "ready" });
     sockets[1].emitMessage({ type: "subscribed", topics: [{ type: "indexes" }] });
-    await delay(25);
+    t.mock.timers.tick(25);
     assert.deepEqual(events, [{ type: "resync" }]);
 
     authFailureMode = "recover";
     sockets[1].emitClose(4001, "unauthorized");
-    await delay(25);
+    await flush(t);
     assert.equal(sockets.length, 3);
     assert.equal(statuses.at(-1), "reconnecting");
     sockets[2].emitOpen();
     sockets[2].emitMessage({ type: "ready" });
     sockets[2].emitMessage({ type: "subscribed", topics: [{ type: "indexes" }] });
-    await delay(25);
+    t.mock.timers.tick(25);
     assert.deepEqual(events, [{ type: "resync" }, { type: "resync" }]);
 
     authFailureMode = "external";
     sockets[2].emitClose(4001, "unauthorized");
-    await delay(25);
+    await flush(t);
     assert.equal(sockets.length, 4);
     sockets[3].emitOpen();
     sockets[3].emitMessage({ type: "ready" });
     sockets[3].emitMessage({ type: "subscribed", topics: [{ type: "indexes" }] });
-    await delay(25);
+    t.mock.timers.tick(25);
     assert.deepEqual(events, [{ type: "resync" }, { type: "resync" }, { type: "resync" }]);
 
     authFailureMode = "fail";
     sockets[3].emitClose(4001, "unauthorized");
-    await delay(25);
+    await flush(t);
     assert.equal(statuses.at(-1), "closed");
     assert.equal(sockets.length, 4);
 
@@ -769,11 +802,11 @@ test("LiveSocketMultiplexer emits resync on fast reconnects via online event, 40
     sockets[4].emitOpen();
     sockets[4].emitMessage({ type: "ready" });
     sockets[4].emitMessage({ type: "subscribed", topics: [{ type: "indexes" }] });
-    await delay(25);
+    t.mock.timers.tick(25);
     assert.deepEqual(events, [{ type: "resync" }, { type: "resync" }, { type: "resync" }, { type: "resync" }]);
 
     unsub();
-    await delay(40);
+    t.mock.timers.tick(40);
     assert.equal(windowListeners.get("online")?.size ?? 0, 0);
   } finally {
     restoreWindow();
@@ -781,6 +814,8 @@ test("LiveSocketMultiplexer emits resync on fast reconnects via online event, 40
 });
 
 async function openLiveList(context) {
+  context.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const emitter = new EventEmitter();
   const { doc, makeNode } = createFakeDocument("visible");
   const prevISAct = globalThis.IS_REACT_ACT_ENVIRONMENT;
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
@@ -792,15 +827,18 @@ async function openLiveList(context) {
   recordFetch(context, (call) => {
     if (!call.path.endsWith("/catalog-items/query")) return { items: [], cursor: null };
     const answer = { items: [{ id: ids.product, key: page.stored }], cursor: null };
-    return new Promise((resolve) => page.waiting.push(() => resolve(answer)));
+    return new Promise((resolve) => {
+      page.waiting.push(() => resolve(answer));
+      emitter.emit("update");
+    });
   });
-  const until = async (ready) => {
-    const deadline = Date.now() + 5000;
-    while (!ready() && Date.now() < deadline) await delay(5);
-    assert.ok(ready());
-  };
   const client = createArky({ apiUrl, ...fixedIdFactories, sessionStorage: signedInStorage() });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const unsubscribeCache = queryClient.getQueryCache().subscribe(() => emitter.emit("update"));
+  const until = async (ready) => {
+    await waitForEvent(context, emitter, "update", ready);
+    await flush(context);
+  };
   const { ArkyProvider, useArky } = createArkyReact();
   const topic = { type: "index", index: "storefront" };
   let queryKey;
@@ -810,6 +848,7 @@ async function openLiveList(context) {
     queryKey = hooks.commerce.catalog.find.key(scope);
     page.list = hooks.commerce.catalog.find.useQuery(scope);
     page.shown = { live, furtherKeys };
+    emitter.emit("update");
     useLive(ids.space, [topic], [queryKey, ...furtherKeys], live);
     return null;
   }
@@ -817,12 +856,14 @@ async function openLiveList(context) {
   const show = async (shown) => {
     root.render(createElement(ArkyProvider, { client, queryClient }, createElement(Probe, shown)));
     await until(() => page.shown?.live === shown.live && page.shown.furtherKeys === shown.furtherKeys);
-    await delay(20);
+    await flush(context);
   };
   root.render(createElement(ArkyProvider, { client, queryClient }, createElement(Probe)));
   context.after(async () => {
+    unsubscribeCache();
     root.unmount();
-    await delay(600);
+    await flush(context);
+    context.mock.timers.tick(600);
     restoreWebSocket();
     restoreWindow();
     restoreDocument();
@@ -837,7 +878,10 @@ async function openLiveList(context) {
     confirmed: () => sockets[0].emitMessage({ type: "subscribed", topics: [topic] }),
     changed: (updated_at) => sockets[0].emitMessage({ type: "event", topic, updated_at }),
     show,
-    unmount: () => root.unmount(),
+    unmount: async () => {
+      root.unmount();
+      await flush(context);
+    },
     isOld: () => queryClient.getQueryState(queryKey).isInvalidated,
   };
 }
@@ -847,7 +891,8 @@ test("useLive reads a list again when its subscription is confirmed or an event 
   const { waiting } = page;
   page.stored = "changed while the page opened";
   confirmed();
-  await delay(60);
+  context.mock.timers.tick(60);
+  await flush(context);
   assert.equal(waiting.length, 1);
   waiting[0]();
   await until(() => waiting.length === 2);
@@ -857,10 +902,12 @@ test("useLive reads a list again when its subscription is confirmed or an event 
 
   page.stored = "changed later";
   changed(9);
+  context.mock.timers.tick(1030);
   await until(() => waiting.length === 3);
   waiting[2]();
   await until(() => page.list.data.items[0].key === "changed later");
-  await delay(60);
+  context.mock.timers.tick(60);
+  await flush(context);
   assert.equal(waiting.length, 3);
 });
 
@@ -870,35 +917,42 @@ test("useLive reads changes that land shortly after one another once, and a chan
   waiting[0]();
   await until(() => page.list.data?.items[0].key === "before");
   confirmed();
+  context.mock.timers.tick(30);
   await until(() => waiting.length === 2);
   waiting[1]();
+  await until(() => page.list.fetchStatus === "idle");
   for (const version of [10, 11, 12, 13]) {
     page.stored = `version ${version}`;
     changed(version);
-    await delay(80);
+    context.mock.timers.tick(80);
   }
   assert.equal(waiting.length, 2);
+  context.mock.timers.tick(1000);
   await until(() => waiting.length === 3);
   waiting[2]();
   await until(() => page.list.data.items[0].key === "version 13");
-  await delay(1200);
+  context.mock.timers.tick(1200);
+  await flush(context);
   assert.equal(waiting.length, 3);
 
   page.stored = "after a while";
   const asked = Date.now();
   changed(20);
+  context.mock.timers.tick(30);
   await until(() => waiting.length === 4);
   assert.ok(Date.now() - asked < 500);
   waiting[3]();
   await until(() => page.list.data.items[0].key === "after a while");
 
   changed(21);
-  await delay(80);
+  context.mock.timers.tick(80);
+  await flush(context);
   assert.equal(waiting.length, 4);
   assert.equal(isOld(), false);
-  unmount();
+  await unmount();
   await until(isOld);
-  await delay(1200);
+  context.mock.timers.tick(1200);
+  await flush(context);
   assert.equal(waiting.length, 4);
 });
 
@@ -908,16 +962,19 @@ test("useLive only marks a list as old once it is switched off, and reads it no 
   waiting[0]();
   await until(() => page.list.data?.items[0].key === "before");
   confirmed();
+  context.mock.timers.tick(30);
   await until(() => waiting.length === 2);
   waiting[1]();
   await until(() => page.list.fetchStatus === "idle");
   changed(10);
-  await delay(80);
+  context.mock.timers.tick(80);
+  await flush(context);
   assert.equal(waiting.length, 2);
   assert.equal(isOld(), false);
   await show({ live: false, furtherKeys: [] });
   assert.equal(isOld(), true);
-  await delay(1200);
+  context.mock.timers.tick(1200);
+  await flush(context);
   assert.equal(waiting.length, 2);
 });
 
@@ -926,13 +983,15 @@ test("useLive doesn't repeat a first read that ends after it was switched off", 
   const { waiting } = page;
   page.stored = "changed while the page opened";
   confirmed();
-  await delay(60);
+  context.mock.timers.tick(60);
+  await flush(context);
   assert.equal(waiting.length, 1);
   await show({ live: false, furtherKeys: [] });
   waiting[0]();
   await until(() => page.list.data?.items[0].key === "before");
   await until(isOld);
-  await delay(100);
+  context.mock.timers.tick(100);
+  await flush(context);
   assert.equal(waiting.length, 1);
 });
 
@@ -942,17 +1001,20 @@ test("useLive reads a change that waits when the page begins to read more", asyn
   waiting[0]();
   await until(() => page.list.data?.items[0].key === "before");
   confirmed();
+  context.mock.timers.tick(30);
   await until(() => waiting.length === 2);
   waiting[1]();
   await until(() => page.list.fetchStatus === "idle");
   page.stored = "changed just before";
   changed(10);
-  await delay(80);
+  context.mock.timers.tick(80);
+  await flush(context);
   assert.equal(waiting.length, 2);
   await show({ live: true, furtherKeys: [["the page's second list"]] });
   assert.equal(waiting.length, 3);
   waiting[2]();
   await until(() => page.list.data.items[0].key === "changed just before");
-  await delay(1200);
+  context.mock.timers.tick(1200);
+  await flush(context);
   assert.equal(waiting.length, 3);
 });

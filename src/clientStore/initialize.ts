@@ -50,6 +50,7 @@ import type {
   ClientGetCompanyAccessParams,
 } from "../types/company";
 import type {
+  AggregateCollectionRecordsParams,
   ClientCollection,
   ClientCreateCollectionRecordParams,
   ClientUpdateCollectionRecordParams,
@@ -65,6 +66,7 @@ import type {
   CollectionRecordFileLinkParams,
   FindLinkedCollectionRecordsParams,
   LinkedCollectionRecords,
+  RecordAggregateGroup,
   ReplaceMediaContentParams,
   UpdateMediaParams,
 } from "../types/content";
@@ -96,6 +98,7 @@ import type {
   CancelOrderProductItemParams,
   ClientAnswerOrderBookingItemParams,
   ClientCancelOrderBookingItemParams,
+  ClientCheckoutOrderPaymentParams,
   ClientDisputeOrderIdentityParams,
   ClientDownloadOrderAssetParams,
   ClientFindOrderPaymentsParams,
@@ -706,7 +709,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
           );
         },
       },
-      messageBroadcast: client.messageBroadcast,
+      automation: client.automation,
       space: {
         country: {
           find: (options?: RequestOptions) => client.space.country.find(options),
@@ -788,6 +791,11 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
         collectionRecord: {
           find: (params: ClientCollectionRecordFindParams, options?: RequestOptions): Promise<PaginatedResponse<CollectionRecord>> =>
             withCursorReset(params, (next) => client.content.collectionRecord.find({ space_id: spaceId, ...next }, options)),
+          aggregate: (
+            params: WithoutSpace<AggregateCollectionRecordsParams>,
+            options?: RequestOptions,
+          ): Promise<PaginatedResponse<RecordAggregateGroup>> =>
+            withCursorReset(params, (next) => client.content.collectionRecord.aggregate({ space_id: spaceId, ...next }, options)),
           findLinked: (
             params: WithoutSpace<FindLinkedCollectionRecordsParams>,
             options?: RequestOptions,
@@ -995,6 +1003,8 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
             client.commerce.orderInvoice.get({ space_id: spaceId, ...params }, options),
           resumePayment: (params: Omit<ClientResumeOrderPaymentParams, "space_id">, options?: RequestOptions) =>
             client.commerce.order.resumePayment({ space_id: spaceId, ...params }, options),
+          checkoutPayment: (params: Omit<ClientCheckoutOrderPaymentParams, "space_id">, options?: RequestOptions) =>
+            client.commerce.order.checkoutPayment({ space_id: spaceId, ...params }, options),
           downloadAsset: (params: Omit<ClientDownloadOrderAssetParams, "space_id">, options?: RequestOptions) =>
             client.commerce.order.downloadAsset({ space_id: spaceId, ...params }, options),
           cancelProductItem: (params: Omit<CancelOrderProductItemParams, "space_id">, options?: RequestOptions) =>

@@ -47,16 +47,16 @@ test("Space reads need no Market or Space context and invent none", async (conte
 });
 
 test("emails and webhook posts are both messages, queried by type, and keep their public delivery states", async (context) => {
-  const email = { id: ids.payment, space_id: spaceId, type: { type: "order_created_copy_email", message_rule_id: ids.credit, sender_provider_id: ids.paymentOption, order_id: ids.order }, to: "buyer@example.test", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "waiting" }, created_at: 1, updated_at: 1 };
-  const webhook = { id: ids.credit, space_id: spaceId, type: { type: "webhook", message_rule_id: ids.form, event_id: ids.submission, event_type: "order.created" }, to: "https://events.example.test/hook", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "webhook_acknowledged", at: 2 }, created_at: 1, updated_at: 2 };
+  const email = { id: ids.payment, space_id: spaceId, source: { type: "order_receipt_copy", automation_id: ids.credit, trigger_id: ids.credit, automation_step_id: ids.credit }, order_ref: { type: "order", order_id: ids.order }, lane: { type: "urgent" }, type: { type: "email", sender_provider_id: ids.paymentOption, suppression: { type: "bypass" }, inbound_replies: { type: "ignore" } }, to: "buyer@example.test", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "waiting" }, created_at: 1, updated_at: 1 };
+  const webhook = { id: ids.credit, space_id: spaceId, source: { type: "automation", automation_id: ids.form, trigger_id: ids.form, automation_step_id: ids.form, run: { type: "none" } }, order_ref: { type: "none" }, lane: { type: "urgent" }, type: { type: "webhook", event_id: ids.submission, event_type: "order.created" }, to: "https://events.example.test/hook", delivery_report: null, complained_at: null, preview: null, send_before: null, status: { type: "webhook_acknowledged", at: 2 }, created_at: 1, updated_at: 2 };
   const responses = [{ items: [email], cursor: null }, email, { items: [webhook], cursor: null }];
   const calls = recordFetch(context, () => responses.shift());
   const client = admin();
-  assert.deepEqual((await client.notification.message.find({ space_id: spaceId, index: "messages", to: email.to, type: "order_created_copy_email", order_id: ids.order, limit: 25 })).items, [email]);
+  assert.deepEqual((await client.notification.message.find({ space_id: spaceId, index: "messages", to: email.to, type: "email", order_id: ids.order, limit: 25 })).items, [email]);
   assert.deepEqual(await client.notification.message.get({ space_id: spaceId, id: email.id }), email);
   assert.deepEqual((await client.notification.message.find({ space_id: spaceId, index: "messages", type: "webhook" })).items, [webhook]);
   assert.deepEqual(calls.map((call) => [call.method, call.href, call.body]), [
-    ["POST", `${baseUrl}/v1/spaces/${spaceId}/messages/query`, { index: "messages", to: email.to, type: "order_created_copy_email", order_id: ids.order, limit: 25 }],
+    ["POST", `${baseUrl}/v1/spaces/${spaceId}/messages/query`, { index: "messages", to: email.to, type: "email", order_id: ids.order, limit: 25 }],
     ["GET", `${baseUrl}/v1/spaces/${spaceId}/messages/${email.id}`, null],
     ["POST", `${baseUrl}/v1/spaces/${spaceId}/messages/query`, { index: "messages", type: "webhook" }],
   ]);
@@ -274,26 +274,37 @@ test("Space deletion request names the confirmation and version and answers the 
   ]);
 });
 
-test("Space locations and webhook rules carry app-picked ids and versions; a webhook rule's test answers its outgoing post", async (context) => {
+test("Space locations and webhook automations carry app-picked ids and versions; a webhook automation's test answers its outgoing post", async (context) => {
   const address = { street1: "1 Contract Way", city: "Sarajevo", postal_code: "71000", country: "BA" };
   const calls = recordFetch(context, () => ({}));
   const client = admin();
   await client.space.location.create({ space_id: spaceId, id: ids.companyLocation, key: "main", address, timezone: "Europe/Sarajevo" });
   await client.space.location.update({ space_id: spaceId, id: ids.companyLocation, expected_updated_at: 4, status: { type: "archived" } });
   await client.space.location.delete({ space_id: spaceId, id: ids.companyLocation, expected_updated_at: 5 });
-  const webhook = { type: "webhook", url: "https://events.example.test/hook", events: [{ type: "identity.updated" }, { type: "record.created", collections: { type: "ids", collection_ids: [ids.form, ids.submission] }, records: { type: "all" } }, { type: "subscription.activated" }], headers: {}, secret: "s".repeat(32) };
-  await client.notification.messageRule.create({ space_id: spaceId, id: ids.form, key: "events", type: webhook, status: "paused" });
-  await client.notification.messageRule.update({ space_id: spaceId, id: ids.form, expected_updated_at: 6, key: "events", type: webhook, status: "active" });
-  await client.notification.messageRule.test({ space_id: spaceId, message_rule_id: ids.form, id: ids.submission, language: "en", wording: "main" });
+  const triggers = [{
+    key: "events",
+    entry_step_key: "deliver",
+    type: {
+      type: "webhook_events",
+      events: [{ type: "identity.updated" }, { type: "record.created", collections: { type: "ids", collection_ids: [ids.form, ids.submission] }, records: { type: "all" }, fields: { type: "none" } }, { type: "subscription.activated" }],
+    },
+  }];
+  const steps = [{
+    key: "deliver",
+    type: { type: "send_webhook", url: "https://events.example.test/hook", headers: {}, secret: "s".repeat(32), next: { type: "end" } },
+  }];
+  await client.automation.create({ space_id: spaceId, id: ids.form, key: "events", status: "paused", triggers, steps });
+  await client.automation.update({ space_id: spaceId, id: ids.form, expected_updated_at: 6, key: "events", status: "active", triggers, steps });
+  await client.automation.test({ space_id: spaceId, automation_id: ids.form, id: ids.submission, step_key: "deliver", language: "en" });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.body]), [
     ["POST", `/v1/spaces/${spaceId}/locations`, {}, { id: ids.companyLocation, key: "main", address, timezone: "Europe/Sarajevo" }],
     ["PUT", `/v1/spaces/${spaceId}/locations/${ids.companyLocation}`, {}, { expected_updated_at: 4, status: { type: "archived" } }],
     ["DELETE", `/v1/spaces/${spaceId}/locations/${ids.companyLocation}`, { expected_updated_at: "5" }, null],
-    ["POST", `/v1/spaces/${spaceId}/message-rules`, {}, { id: ids.form, key: "events", type: webhook, status: "paused" }],
-    ["PUT", `/v1/spaces/${spaceId}/message-rules/${ids.form}`, {}, { expected_updated_at: 6, key: "events", type: webhook, status: "active" }],
-    ["POST", `/v1/spaces/${spaceId}/message-rules/${ids.form}/test`, {}, { id: ids.submission, language: "en", wording: "main" }],
+    ["POST", `/v1/spaces/${spaceId}/automations`, {}, { id: ids.form, key: "events", status: "paused", triggers, steps }],
+    ["PUT", `/v1/spaces/${spaceId}/automations/${ids.form}`, {}, { expected_updated_at: 6, key: "events", status: "active", triggers, steps }],
+    ["POST", `/v1/spaces/${spaceId}/automations/${ids.form}/test`, {}, { id: ids.submission, step_key: "deliver", language: "en" }],
   ]);
-  await assert.rejects(async () => client.notification.messageRule.test({ space_id: spaceId, message_rule_id: ids.form, id: "test-1", language: "en", wording: "main" }), TypeError);
+  await assert.rejects(async () => client.automation.test({ space_id: spaceId, automation_id: ids.form, id: "test-1", step_key: "deliver", language: "en" }), TypeError);
   assert.equal("webhook" in client.space, false);
   assert.equal(calls.length, 6);
 });
@@ -464,7 +475,7 @@ test("client money helpers preserve exact zero, need an explicit locale and reje
 test("SDK_VERSION equals the package version", async () => {
   const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   assert.equal(SDK_VERSION, packageJson.version);
-  assert.equal(SDK_VERSION, "0.37.1");
+  assert.equal(SDK_VERSION, "0.39.0");
 });
 
 test("recursive storefront declarations never degrade to any", async () => {

@@ -2,6 +2,7 @@ import { ArkyApiError, ArkyError, ArkyNetworkError, isArkyApiError, isIndexCurso
 import { LiveSocketMultiplexer, buildLiveSocketUrl, liveTopicKey } from "./services/liveSocket";
 import type { LiveSubscribeOptions, LiveSubscribeParams } from "./types/live";
 import { defaultCreateId, requireId } from "./utils/ids";
+import { clearPendingMediaCreates } from "./utils/durableMediaCreate";
 import { isDefiniteRefusal } from "./utils/durableRequest";
 import { createOrderToken, isOrderToken } from "./utils/orderToken";
 import { requireSpaceId } from "./utils/spaceTarget";
@@ -42,6 +43,7 @@ import type {
   AddOwnChannelParams,
   ChangeOwnPinParams,
   EnterOwnPinParams,
+  ExportOwnIdentityParams,
   GetOwnIdentityFileParams,
   Identity,
   OwnIdentity,
@@ -159,7 +161,7 @@ import type { PaginatedResponse } from "./types/common";
 import { createIdentityMeApi } from "./api/identityMe";
 import { createActionsApi } from "./api/actions";
 import { createBookingOfferingApi, createBookingResourceApi, createBookingServiceApi } from "./api/booking";
-import { createMessageBroadcastApi } from "./api/broadcast";
+import { createAutomationApi } from "./api/automation";
 import { createCountsApi } from "./api/counts";
 import {
   createCompanyApi,
@@ -184,7 +186,6 @@ import { createMediaApi } from "./api/media";
 import {
   createEmailAddressApi,
   createMessageApi,
-  createSpaceMessageRuleApi,
 } from "./api/notification";
 import { createOrderApi } from "./api/order";
 import { createInvoiceNumbersApi, createOrderInvoiceApi } from "./api/invoice";
@@ -266,12 +267,14 @@ export {
   collectionFieldInput,
   fieldContent,
   findField,
+  firstLocalizedText,
   formatFieldValue,
   getFieldContentValue,
   getFieldLabel,
   getFieldTextValue,
   getFieldValue,
   getFieldValues,
+  localizedText,
   selectLocalizedText,
   topLevelFields,
 } from "./utils/fields";
@@ -300,15 +303,24 @@ export {
 export { PIN_MIN_DIGITS, PIN_MAX_DIGITS, isValidPin } from "./utils/pin";
 export { canBrowseCatalog, preferredCatalogPriceList } from "./utils/catalog";
 export {
+  POSTAL_ADDRESS_FIELDS,
+  blankPostalAddressDraft,
   fromOptionalEmail,
+  fromOptionalLocalizedText,
   fromOptionalPhone,
   fromOptionalText,
   isPostalAddress,
   optionalEmail,
+  optionalLocalizedText,
   optionalPhone,
   optionalText,
+  postalAddressDraft,
+  postalAddressField,
+  samePostalAddress,
+  toPostalAddress,
   toPostalAddressInput,
 } from "./utils/address";
+export type { PostalAddressDraft, PostalAddressField, PostalAddressTextField } from "./utils/address";
 export {
   ChallengeUnavailableError,
   challengeScriptUrl,
@@ -357,6 +369,7 @@ export interface CreateArkyConfig {
   apiUrl?: string;
   apiToken?: string;
   sessionStorage?: ArkySessionStorage;
+  sessionLock?: <T>(key: string, operation: () => Promise<T>) => Promise<T>;
   sessionContext?: ClientSessionContext;
   parentSession?: ParentSession;
   refreshPath?: string | (() => string);
@@ -416,9 +429,10 @@ function createArkyCore(
   config: CreateArkyConfig = {},
 ) {
   const apiToken = config.apiToken === undefined ? null : validateApiToken(config.apiToken);
-  if (apiToken && (config.sessionStorage || config.sessionContext || config.parentSession)) {
+  if (apiToken && (config.sessionStorage || config.sessionContext || config.parentSession || config.sessionLock)) {
     throw new TypeError("An Arky client with an API token keeps no session to store or carry");
   }
+  const lockSession = config.sessionLock ?? exclusive;
   const parent = config.parentSession?.carrier ?? null;
   const apiUrl = normalizeApiUrl(config.apiUrl);
   const listeners = new Set<AuthStateListener<ArkySession>>();
@@ -681,7 +695,8 @@ function createArkyCore(
     forcedHeaders: config.forcedHeaders,
     authStorage,
     assertTarget(path) {
-      const space = /^\/v1\/spaces\/([^/]+)/.exec(path)?.[1];
+      if (/^\/v1\/spaces\/test-spaces(?:$|[/?])/.test(path)) return;
+      const space = /^\/v1\/spaces\/([^/?]+)/.exec(path)?.[1];
       if (space) scopeFor(space);
     },
     ...credentialRenewal,
@@ -827,15 +842,19 @@ function createArkyCore(
     return result;
   }
 
-  recoverUnauthorized = async (failedAuthorizationToken, _path, response) => {
+  recoverUnauthorized = async (failedAuthorizationToken, path, response) => {
     if (!failedAuthorizationToken || !refusedByArky(response)) return false;
     const lifetime = authority.current();
     const stored = storedSession();
     const storedToken = authorizationToken(stored);
     if (storedToken && storedToken !== failedAuthorizationToken) return true;
+    if (storedToken === failedAuthorizationToken && stored?.type === "anonymous") {
+      const expired = Date.now() >= stored.session.expires_at;
+      if (!expired && path !== "/v1/auth/session") return false;
+    }
     if (storedToken === failedAuthorizationToken && stored && hasRefreshToken(stored)) {
       try {
-        await exclusive(`${storageKey}:refresh`, async () => {
+        await lockSession(`${storageKey}:refresh`, async () => {
           if (lifetime !== authority.current()) throw sessionChanged();
           if (authorizationToken(storedSession()) !== failedAuthorizationToken) return;
           if (!automaticRefreshPromise) {
@@ -1141,19 +1160,32 @@ function createArkyCore(
     return client.post<boolean>("/v1/auth/logout", undefined);
   }
 
+  async function clearPendingMediaOnSignOut(identityIds: (string | null | undefined)[]): Promise<void> {
+    if (typeof globalThis.indexedDB === "undefined") return;
+    const seen = new Set<string>();
+    for (const id of identityIds) {
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      await clearPendingMediaCreates(apiUrl, id).catch(() => undefined);
+    }
+  }
+
   async function logout(): Promise<ArkyLogoutResult> {
     if (apiToken) return { type: "api_token" };
     refuseParentCarried("Signing out");
+    const actingId = authority.actAs();
     anonymousPromise = null;
     pendingSignIn = null;
     authority.reset();
-    return exclusive(`${storageKey}:refresh`, async () => {
+    return lockSession(`${storageKey}:refresh`, async () => {
       const requested = storedSession();
       if (!requested || !authorizationToken(requested)) {
         updateSession(() => null);
+        await clearPendingMediaOnSignOut([actingId, requested ? storedIdentityId(requested) : null]);
         return { type: "local_only" };
       }
       const sessionId = storedSessionId(requested);
+      const identityId = storedIdentityId(requested);
       try {
         let currentToken = authorizationToken(requested)!;
         let confirmed = false;
@@ -1169,9 +1201,11 @@ function createArkyCore(
           }
         }
         updateSession((latest) => (latest && storedSessionId(latest) === sessionId ? null : latest));
+        await clearPendingMediaOnSignOut([identityId, actingId]);
         return confirmed ? { type: "revoked", session_id: sessionId } : { type: "unconfirmed", session_id: sessionId };
       } catch {
         updateSession((latest) => (latest && storedSessionId(latest) === sessionId ? null : latest));
+        await clearPendingMediaOnSignOut([identityId, actingId]);
         return { type: "unconfirmed", session_id: sessionId };
       }
     });
@@ -1223,7 +1257,7 @@ function createArkyCore(
   }
 
   async function refreshCarried(expected: TokenSet | null): Promise<void> {
-    await exclusive(`${storageKey}:refresh`, async () => {
+    await lockSession(`${storageKey}:refresh`, async () => {
       const current = storedSession();
       if (!expected || !current || current.type !== "signed_in" || current.token.id !== expected.id) {
         throw Object.assign(new ArkyError("session_changed", "The sign-in changed while this request was pending"), {
@@ -1364,7 +1398,15 @@ function createArkyCore(
   }
 
   const canPrepareSession = !apiToken && !parent;
-  const mediaApi = createMediaApi(apiConfig, canPrepareSession ? { prepareSession: prepareMediaSession } : undefined);
+  const mediaApi = createMediaApi(
+    apiConfig,
+    apiToken
+      ? undefined
+      : {
+          ...(canPrepareSession ? { prepareSession: prepareMediaSession } : {}),
+          identityId: () => currentIdentityId(),
+        },
+  );
 
   const collectionRecordApi = createCollectionRecordApi(
     apiConfig,
@@ -1544,22 +1586,26 @@ function createArkyCore(
     return meApi.getFile(params, options);
   };
 
-  const exportMe = async (options?: RequestOptions): Promise<OwnIdentityExport> => {
+  const exportMe = async (params: ExportOwnIdentityParams, options?: RequestOptions): Promise<OwnIdentityExport> => {
     requireSignedInSession("Exporting account");
-    return meApi.export(options);
+    return meApi.export(params, options);
   };
 
   const deleteMe = async (requestOptions?: RequestOptions): Promise<Identity> => {
     refuseApiToken("Deleting an identity");
     refuseParentCarried("Deleting the account");
-    if (!isSignedIn(storedSession())) {
+    const current = storedSession();
+    if (!isSignedIn(current)) {
       throw new ArkyError("no_session", "Deleting the account needs a signed-in session");
     }
+    const actingId = authority.actAs();
+    const sessionIdentityId = current ? storedIdentityId(current) : null;
     const identity = await meApi.delete(requestOptions);
     anonymousPromise = null;
     pendingSignIn = null;
     authority.setActAs(null);
     updateSession(() => null);
+    await clearPendingMediaOnSignOut([sessionIdentityId, actingId]);
     return identity;
   };
 
@@ -1629,7 +1675,7 @@ function createArkyCore(
           refuseApiToken("Refreshing a session");
           refuseParentCarried("Refreshing the session");
           const requestedRefreshToken = params?.refresh_token;
-          return exclusive(`${storageKey}:refresh`, () => refreshWithToken(requestedRefreshToken));
+          return lockSession(`${storageKey}:refresh`, () => refreshWithToken(requestedRefreshToken));
         },
         getSession(options?: RequestOptions): Promise<Session> {
           return httpClient.get<Session>("/v1/auth/session", options);
@@ -1684,9 +1730,12 @@ function createArkyCore(
             anonymousPromise = null;
             const current = storedSession();
             if (current?.type === "signed_in" && sameProvedChannel(current.signed_in_with, params.channel)) {
+              const actingId = authority.actAs();
+              const sessionIdentityId = storedIdentityId(current);
               pendingSignIn = null;
               authority.setActAs(null);
               updateSession(() => null);
+              await clearPendingMediaOnSignOut([sessionIdentityId, actingId]);
               return null;
             }
             return apiToken ? meApi.getMe(options) : hydrateSignedInIdentity(options);
@@ -1843,12 +1892,11 @@ function createArkyCore(
       support: supportApi,
 
       notification: {
-        messageRule: createSpaceMessageRuleApi(apiConfig),
         message: createMessageApi(apiConfig),
         emailAddress: createEmailAddressApi(apiConfig),
       },
 
-      messageBroadcast: createMessageBroadcastApi(apiConfig, publicHttpClient),
+      automation: createAutomationApi(apiConfig, publicHttpClient),
       jobs: createJobsApi(apiConfig),
       newsletter: {
         requestCode: requestNewsletterCode,

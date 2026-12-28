@@ -30,6 +30,12 @@ export interface SpaceStripeLogin {
 
 export type ElevenLabsRegion = "global" | "us" | "eu" | "in" | "sg";
 
+export type OpenAiRegion = "global" | "eu";
+
+export type TwilioRegion = "us1" | "ie1";
+
+export type InfobipRegion = "standard" | "eu_residency";
+
 export type ElevenLabsSetup =
   | { type: "waiting" }
   | { type: "ready"; agent_id: string; at: EpochMilliseconds }
@@ -57,17 +63,19 @@ export type ProviderType =
   | { type: "simulated_resend" }
   | ({ type: "simulated_stripe" } & SpaceStripeLogin)
   | { type: "simulated_monri"; environment: ProviderEnvironment }
-  | { type: "twilio"; account_sid: string }
-  | { type: "simulated_twilio"; account_sid: string }
+  | { type: "twilio"; account_sid: string; region: TwilioRegion }
+  | { type: "simulated_twilio"; account_sid: string; region: TwilioRegion }
   | {
       type: "infobip";
       base_url: string;
+      region: InfobipRegion;
       calls_configuration_id: string;
       sip_trunk_id: string;
     }
   | {
       type: "simulated_infobip";
       base_url: string;
+      region: InfobipRegion;
       calls_configuration_id: string;
       sip_trunk_id: string;
     }
@@ -85,8 +93,8 @@ export type ProviderType =
   | { type: "simulated_anthropic" }
   | { type: "deepseek" }
   | { type: "simulated_deepseek" }
-  | { type: "open_ai" }
-  | { type: "simulated_open_ai" }
+  | { type: "open_ai"; region: OpenAiRegion }
+  | { type: "simulated_open_ai"; region: OpenAiRegion }
   | { type: "cerebras" }
   | { type: "simulated_cerebras" }
   | { type: "whats_app"; phone_number_id: string; callback_url: string; verify_token: string }
@@ -227,6 +235,7 @@ export interface ConnectTwilioProviderParams {
   id: string;
   account_sid: string;
   auth_token: string;
+  region?: TwilioRegion;
 }
 
 export interface ConnectSimulatedTwilioProviderParams {
@@ -242,6 +251,7 @@ export interface ConnectInfobipProviderParams {
   webhook_secret: string;
   calls_configuration_id: string;
   sip_trunk_id: string;
+  region?: InfobipRegion;
 }
 
 export interface ConnectSimulatedInfobipProviderParams {
@@ -523,6 +533,7 @@ export interface ConnectOpenAiProviderParams {
   space_id: string;
   id: string;
   api_key: string;
+  region?: OpenAiRegion;
 }
 
 export interface ConnectSimulatedOpenAiProviderParams {

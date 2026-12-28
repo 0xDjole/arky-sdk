@@ -89,7 +89,10 @@ test("sent history lists summaries and reads one message with its rendered previ
   const summary = {
     id: event,
     space_id: space,
-    type: { type: "identity_code_email", message_rule_id: provider, sender_provider_id: address },
+    source: { type: "automation", automation_id: provider, trigger_id: provider, automation_step_id: provider, run: { type: "none" } },
+    order_ref: { type: "none" },
+    lane: { type: "urgent" },
+    type: { type: "email", sender_provider_id: address, suppression: { type: "bypass" }, inbound_replies: { type: "ignore" } },
     to: "owner@example.test",
     delivery_report: { type: "delivered", at: 3 },
     complained_at: null,
@@ -100,16 +103,16 @@ test("sent history lists summaries and reads one message with its rendered previ
     updated_at: 3,
   };
   const preview = { from_email: "orders@example.test", from_name: "Shop", reply_to_email: "help@example.test", rendered_language: "en", subject: "Order 42" };
-  const detail = { ...summary, type: { type: "event_email", message_rule_id: provider, sender_provider_id: address, event_id: "event" }, preview: { ...preview, html: "<p>Thanks</p>", text: "Thanks" } };
+  const detail = { ...summary, preview: { ...preview, html: "<p>Thanks</p>", text: "Thanks" } };
   const calls = recordFetch(context, (call) => call.path.endsWith("/query") ? { items: [summary, { ...detail, preview }], cursor: null } : detail);
   const client = admin();
   const api = client.notification.message;
-  const page = await api.find({ space_id: space, index: "messages", type: "space_identity_access_invite_email", limit: 2 });
+  const page = await api.find({ space_id: space, index: "messages", type: "email", limit: 2 });
   assert.equal(page.items[1].preview.subject, "Order 42");
   assert.equal("html" in page.items[1].preview, false);
   assert.deepEqual(await api.get({ space_id: space, id: event }), detail);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/spaces/${space}/messages/query`, { index: "messages", type: "space_identity_access_invite_email", limit: 2 }],
+    ["POST", `/v1/spaces/${space}/messages/query`, { index: "messages", type: "email", limit: 2 }],
     ["GET", `/v1/spaces/${space}/messages/${event}`, null],
   ]);
   for (const gone of ["outgoingMessage", "resendEvent", "incomingMail"]) assert.equal(gone in client.notification, false, gone);

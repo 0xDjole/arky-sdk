@@ -24,6 +24,7 @@ export {
 export {
   DurableRequestError,
   clearDurableRequest,
+  durableRequestKeys,
   durableRequestPayload,
   getOrCreateDurableRequest,
   isDefiniteRefusal,
@@ -31,9 +32,10 @@ export {
   refusalClearsKeptRequest,
   withDurableRequestLock,
 } from "./durableRequest";
-export type { DurableRequest, DurableRequestErrorCode } from "./durableRequest";
+export type { DurableRequest, DurableRequestErrorCode, DurableRequestStorage } from "./durableRequest";
 
 export { discardPendingMediaCreate, readPendingMediaCreate } from "./durableMediaCreate";
+export type { MediaCreateScope } from "./durableMediaCreate";
 
 export { paginate, readAllPages } from "./paginate";
 export type { PageRead, PaginateOptions } from "./paginate";
@@ -43,17 +45,30 @@ export { disputeWithdrawnAmount, paymentAmounts, refundAmounts } from "./payment
 export {
   COUNTRIES_WITHOUT_POSTAL_CODES,
   COUNTRIES_WITH_SHIPPING_STATES,
+  POSTAL_ADDRESS_FIELDS,
+  blankPostalAddressDraft,
   fromOptionalEmail,
+  fromOptionalLocalizedText,
   fromOptionalPhone,
   fromOptionalText,
   isPostalAddress,
   missingShippingFields,
   optionalEmail,
+  optionalLocalizedText,
   optionalPhone,
   optionalText,
+  postalAddressDraft,
+  postalAddressField,
+  samePostalAddress,
+  toPostalAddress,
   toPostalAddressInput,
 } from "./address";
-export type { ShippingAddressField } from "./address";
+export type {
+  PostalAddressDraft,
+  PostalAddressField,
+  PostalAddressTextField,
+  ShippingAddressField,
+} from "./address";
 export { toE164 } from "./phone";
 export type { E164Conversion, E164Refusal } from "./phone";
 export type { PaymentAmounts } from "./paymentAmounts";
@@ -64,12 +79,14 @@ export {
   collectionFieldInput,
   fieldContent,
   findField,
+  firstLocalizedText,
   formatFieldValue,
   getFieldContentValue,
   getFieldLabel,
   getFieldTextValue,
   getFieldValue,
   getFieldValues,
+  localizedText,
   selectLocalizedText,
   topLevelFields,
 } from "./fields";

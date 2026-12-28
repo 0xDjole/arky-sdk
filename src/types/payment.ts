@@ -622,6 +622,11 @@ export interface OrderPayments {
   payments: Payment[];
 }
 
+export interface OrderCheckoutPayment {
+  payment: Payment;
+  action: CheckoutPaymentAction;
+}
+
 export type PaymentStatusName =
   | "pending"
   | "open"

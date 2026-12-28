@@ -21,6 +21,7 @@ export interface ClientFlowContext {
 export interface ClientWriteContext {
   flows?: ClientFlowContext;
   prepareSession?: (spaceId: string) => Promise<void>;
+  identityId?: () => string | null;
   hasSession?: () => boolean;
   authority?: () => AbortSignal;
   onRefused?: (error: ArkyApiError) => void;

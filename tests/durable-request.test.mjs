@@ -465,3 +465,18 @@ test("a_403_keeps_the_kept_request", async (context) => {
     context.mock.restoreAll();
   }
 });
+
+test("durableRequest helpers support an explicit pluggable Storage when localStorage is unavailable", async () => {
+  delete globalThis.localStorage;
+  const operations = await importDurableRequests();
+  const storage = new MemoryStorage();
+  const key = "arky:pluggable:item-1";
+  const payload = { id: "item-1", amount: 100 };
+
+  assert.throws(() => operations.readDurableRequest(key, "pluggable"), /storage is unavailable/);
+  const saved = operations.getOrCreateDurableRequest(key, payload, "pluggable", storage);
+  assert.deepEqual(operations.durableRequestKeys("arky:pluggable:", "pluggable", storage), [key]);
+  assert.deepEqual(operations.readDurableRequest(key, "pluggable", storage), saved);
+  operations.clearDurableRequest(saved, "pluggable", storage);
+  assert.equal(operations.readDurableRequest(key, "pluggable", storage), null);
+});

@@ -1,6 +1,7 @@
 import type { CalendarMonth, EpochMilliseconds } from "./time";
 import type {
   Acting,
+  CommerceParty,
   CompanyPartyQuery,
   ContactName,
   Currency,
@@ -52,7 +53,7 @@ export type OrderIdentity =
   | { type: "unconfirmed" }
   | { type: "confirmed" };
 
-export type OrderCaller = { type: "number"; number: string } | { type: "withheld" };
+export type OrderCaller = { type: "number"; number: string } | { type: "withheld" } | { type: "erased" };
 
 export type OrderSource =
   | { type: "client"; cart_id: string; session_id?: string; acting?: Acting; identity: OrderIdentity }
@@ -372,6 +373,7 @@ export type OrderLineType =
       type: "product";
       product_id: string | null;
       variant_id: string;
+      buyer?: CommerceParty;
       origin: OrderLineOrigin;
       quantity: number;
       cancelled_units: UnitSpan[];
@@ -572,6 +574,7 @@ export interface Order {
   lines: OrderLine[];
   deliveries: OrderDelivery[];
   delivery_step?: OrderDeliveryStep;
+  due_now: number;
   currency: Currency;
   promotions: OrderPromotion[];
   billing_address: OptionalAddress;
@@ -695,7 +698,8 @@ export interface OrderBookingItemTakenRow {
 export type OrderBookingItemRow = OrderBookingItemFullRow | OrderBookingItemTakenRow;
 
 export interface OrderBookingItemReminder {
-  message_rule_id: string;
+  automation_id: string;
+  automation_trigger_id: string;
   result: ReminderResult | null;
   sent_at: EpochMilliseconds | null;
 }
@@ -791,8 +795,11 @@ export interface FindOrdersByIdsParams {
 
 export type FindOrdersParams = FindOrdersBySearchParams | FindOrdersByIdsParams;
 
+export type OrderSearchScope = "own" | "company" | "space";
+
 export interface OrderFindParams extends Omit<FindOrdersBySearchParams, "ids"> {
   index: string;
+  scope?: OrderSearchScope;
 }
 
 export type ClientOrderFindParams = Omit<OrderFindParams, "delivery_steps">;
@@ -1017,6 +1024,14 @@ export interface ResumeOrderPaymentParams {
   return_url?: string | null;
 }
 
+export interface CheckoutOrderPaymentParams {
+  space_id: string;
+  order_id: string;
+  id?: string;
+  payment_option_id: string;
+  return_url?: string;
+}
+
 export type ClientFindOrdersParams = CompanyPartyQuery & {
   space_id: string;
 } & Omit<FindOrdersBySearchParams, "space_id" | "ids" | "identity_id" | "company_id" | "company_location_id" | "delivery_steps">;
@@ -1085,6 +1100,8 @@ export interface ClientResumeOrderPaymentParams {
   order_id: string;
   return_url?: string | null;
 }
+
+export type ClientCheckoutOrderPaymentParams = CheckoutOrderPaymentParams;
 
 export interface ClientRetainedOrderTokenParams {
   space_id: string;

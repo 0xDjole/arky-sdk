@@ -536,14 +536,14 @@ test('the signed-in member picks its alert phone with a PUT on its own identity 
   ]);
 });
 
-test('a signed-in identity exports its own data with a GET on its own identity', async (t) => {
+test('a signed-in identity exports its own data section by section with GET on /me/export', async (t) => {
   const calls = [];
-  const exported = { identity: { id: ids.user }, company_identity_access: [], booking_lines: [], records: [], conversations: [], cut: [], exported_at: 1_900_000_000_000 };
+  const exported = { section: 'orders', items: [], cursor: 'next_page', exported_at: 1_900_000_000_000 };
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     calls.push([init.method, new URL(url).pathname, new URL(url).search]);
     return Response.json(exported);
   });
   const admin = createArky({ apiUrl: 'https://api.example.test', apiToken: 'arky_api_ttttttttttttttttttttttttttttttttttttttttttA' });
-  assert.deepEqual(await admin.me.export(), exported);
-  assert.deepEqual(calls, [['GET', '/v1/identities/me/export', '']]);
+  assert.deepEqual(await admin.me.export({ section: 'orders', limit: 50, cursor: 'cur_0' }), exported);
+  assert.deepEqual(calls, [['GET', '/v1/identities/me/export', '?section=orders&limit=50&cursor=cur_0']]);
 });

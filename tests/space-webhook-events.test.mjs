@@ -6,7 +6,7 @@ import { recordFetch } from "./helpers/arky-fixtures.mjs";
 const spaceId = "3b21b61d-7162-414c-a73a-888ccbc57c3e";
 const webhookId = "8a2c4e6b-0d1f-4a3c-9e5b-7d9f1b3d5f7a";
 
-test("space webhook rules subscribe to price events by their Server names", async (context) => {
+test("space webhook automations subscribe to price events by their Server names", async (context) => {
   for (const event of ["price.created", "price.updated", "price.deleted"]) {
     assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(event), event);
   }
@@ -15,16 +15,18 @@ test("space webhook rules subscribe to price events by their Server names", asyn
   }
   const calls = recordFetch(context, () => ({ id: webhookId }));
   const events = [{ type: "price.created" }, { type: "price.deleted" }];
-  const type = { type: "webhook", events, url: "https://hooks.example.test/arky", headers: {}, secret: "whsec_contract" };
-  await createArky({ apiUrl: "https://webhooks.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).notification.messageRule.create({
+  const triggers = [{ key: "events", entry_step_key: "deliver", type: { type: "webhook_events", events } }];
+  const steps = [{ key: "deliver", type: { type: "send_webhook", url: "https://hooks.example.test/arky", headers: {}, secret: "whsec_contract", next: { type: "end" } } }];
+  await createArky({ apiUrl: "https://webhooks.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).automation.create({
     space_id: spaceId,
     id: webhookId,
     key: "prices",
-    type,
     status: "active",
+    triggers,
+    steps,
   });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/spaces/${spaceId}/message-rules`, { id: webhookId, key: "prices", type, status: "active" }],
+    ["POST", `/v1/spaces/${spaceId}/automations`, { id: webhookId, key: "prices", status: "active", triggers, steps }],
   ]);
 });
 
@@ -35,7 +37,7 @@ test("space webhook rules subscribe to fulfillment events under the one name of 
   assert.deepEqual(WEBHOOK_UNIT_EVENT_TYPES.filter((event) => event.startsWith("fulfillment_job.") || event.startsWith("shipment.")), []);
 });
 
-test("space webhook rules subscribe to fiscal receipt, invoice and credit note events by their Server names", async (context) => {
+test("space webhook automations subscribe to fiscal receipt, invoice and credit note events by their Server names", async (context) => {
   const events = [
     { type: "fiscal_receipt.done" },
     { type: "fiscal_receipt.refused" },
@@ -48,12 +50,13 @@ test("space webhook rules subscribe to fiscal receipt, invoice and credit note e
   ];
   for (const { type } of events) assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(type), type);
   const calls = recordFetch(context, () => ({ id: webhookId }));
-  await createArky({ apiUrl: "https://webhooks.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).notification.messageRule.create({
+  await createArky({ apiUrl: "https://webhooks.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).automation.create({
     space_id: spaceId,
     id: webhookId,
     key: "accounting",
-    type: { type: "webhook", events, url: "https://hooks.example.test/accounting", headers: {}, secret: "whsec_contract" },
     status: "active",
+    triggers: [{ key: "events", entry_step_key: "deliver", type: { type: "webhook_events", events } }],
+    steps: [{ key: "deliver", type: { type: "send_webhook", url: "https://hooks.example.test/accounting", headers: {}, secret: "whsec_contract", next: { type: "end" } } }],
   });
-  assert.deepEqual(calls[0].body.type.events, events);
+  assert.deepEqual(calls[0].body.triggers[0].type.events, events);
 });

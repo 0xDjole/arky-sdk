@@ -6,6 +6,7 @@ import type {
   DeliveryDestination,
   EmailContact,
   OptionalAddress,
+  OptionalEmailContact,
   OptionalText,
   PlaceOfSale,
   PostalAddress,
@@ -84,7 +85,8 @@ export type SubscriptionMinimum = { type: "from_plan" } | { type: "negotiated"; 
 
 export type CartDeliveryDestination =
   | { type: "delivery"; address: PostalAddress }
-  | { type: "pickup"; location_id: string };
+  | { type: "pickup"; location_id: string }
+  | { type: "erased"; country: string };
 
 export type CartDeliveryDestinationInput =
   | { type: "delivery"; address: PostalAddressInput }
@@ -202,7 +204,7 @@ export type CartOfferLine =
   | { type: "subscription"; cart_line_id: string; terms: SubscriptionSnapshot; rebate_per_unit: number };
 
 export interface CartOfferReview {
-  contact: EmailContact;
+  contact: OptionalEmailContact;
   reviewed_at: EpochMilliseconds;
   lines: CartOfferLine[];
   supersession: CartSupersession;
@@ -278,7 +280,7 @@ export type ClientCartOfferLine =
   | { type: "subscription"; cart_line_id: string; terms: SubscriptionSelfSnapshot; rebate_per_unit: number };
 
 export interface ClientCartOfferReview {
-  contact: EmailContact;
+  contact: OptionalEmailContact;
   reviewed_at: EpochMilliseconds;
   lines: ClientCartOfferLine[];
   supersession: CartSupersession;

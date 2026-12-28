@@ -1,5 +1,5 @@
 import type { CalendarDate, CalendarMonth, EpochMilliseconds } from "./time";
-import type { Currency, SortDirection, TaxMode, When } from "./common";
+import type { Currency, DataResidency, SortDirection, SpaceRetention, TaxMode, When } from "./common";
 import type { QueryMode } from "./content";
 import type { IndexRecordQuery } from "./lookup";
 
@@ -92,6 +92,8 @@ export interface Space {
   id: string;
   key: string;
   type: SpaceType;
+  residency: DataResidency;
+  retention: SpaceRetention;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -113,10 +115,10 @@ export type FeatureType =
   | "subscription_access"
   | "media"
   | "team_seats"
-  | "email_and_phone_rules"
+  | "automations"
   | "webhooks"
   | "inboxes"
-  | "broadcasts"
+  | "audience_campaigns"
   | "test_spaces"
   | "space_locations";
 
@@ -213,7 +215,7 @@ export interface CreateNetworkSpaceSms {
   auth_token: string;
   sender_provider_id: string;
   sender: SmsSender;
-  sign_in_rule_id: string;
+  sign_in_automation_id: string;
 }
 
 export type CreateNetworkSpaceOwner =
@@ -227,7 +229,7 @@ export interface CreateNetworkSpaceResend {
   sender_provider_id: string;
   from_address: string;
   from_name: string;
-  sign_in_rule_id: string;
+  sign_in_automation_id: string;
 }
 
 export interface ChangeNetworkTypeParams {
@@ -255,6 +257,8 @@ export interface UpdateSpaceParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
+  residency?: DataResidency;
+  retention?: SpaceRetention;
 }
 
 export interface ArchiveSpaceParams {

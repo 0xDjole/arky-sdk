@@ -120,7 +120,7 @@ export type CalendarContracts = [
   Assert<
     Equal<
       Extract<AuditLogType, { type: "order_booking_line_reminder_requested" }>,
-      { type: "order_booking_line_reminder_requested"; order_id: string; order_line_id: string; message_rule_id: string }
+      { type: "order_booking_line_reminder_requested"; order_id: string; order_line_id: string; automation_trigger_id: string }
     >
   >,
   Assert<Equal<Extract<AuditLogType, { type: "space_access_grant_created" }>, { type: "space_access_grant_created"; grant_id: string }>>,

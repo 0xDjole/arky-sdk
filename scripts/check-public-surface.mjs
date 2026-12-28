@@ -23,9 +23,6 @@ const removedIdentifiers = [
   "Mailbox",
   "MailboxProvider",
   "createMailboxApi",
-  "Automation",
-  "AutomationRun",
-  "createAutomationApi",
   "LeadResearch",
   "createLeadResearchApi",
   "SocialConnection",
@@ -138,7 +135,6 @@ const removedIdentifiers = [
   "createWebhookApi",
   "createEmailTemplateApi",
   "createNotificationApi",
-  "EmailTemplate",
   "IncomingWebhook",
   "createIncomingWebhookApi",
   "PackageMemberRevision",
@@ -1029,9 +1025,12 @@ const removedIdentifiers = [
   "InvoicePricing",
   "InvoiceSellerTax",
   "LayoutElementLink",
+  "MessageBroadcast",
   "MessageBroadcastEmail",
   "MessageCollections",
   "MessageKeys",
+  "MessageRule",
+  "MessageRuleType",
   "MigrationRun",
   "MigrationSummary",
   "MonriEnvironment",
@@ -1046,6 +1045,7 @@ const removedIdentifiers = [
   "PermissionStandardAccessDefinitionFilter",
   "PermissionStartConversationFilter",
   "PlanMigration",
+  "PriceChange",
   "PriceRef",
   "PushConnection",
   "ReplyWindow",
@@ -1071,14 +1071,25 @@ const removedIdentifiers = [
   "VisitMark",
   "allow_identity_records",
   "access_definitions",
+  "booking_resource_date_overrides",
+  "broadcast_search",
   "checkResendSetup",
   "createIncomingMailApi",
+  "createMessageBroadcastApi",
+  "createSpaceMessageRuleApi",
+  "identity_space_search",
   "incomingMail",
   "incomingPhone",
   "invited_by",
+  "messageBroadcast",
+  "messageRule",
   "receiving_provider_id",
   "recording_sid",
   "shared_with",
+  "staff_booking_resource_search",
+  "staff_order_search",
+  "staff_record_search",
+  "staff_space_search",
   "transferMinimum",
 ];
 
@@ -1152,10 +1163,9 @@ function forbidPattern(path, pattern, message) {
 }
 
 requirePattern("api/notification.ts", /export const createMessageApi\b/, "message history has its own surface");
-requirePattern("api/notification.ts", /export const createSpaceMessageRuleApi\b/, "message rules replace notifications, email templates and webhooks");
+requirePattern("api/automation.ts", /export const createAutomationApi\b/, "automations replace message rules and broadcasts");
 requirePattern("api/spaceProvider.ts", /export const createProviderApi\b/, "a space's Resend login exposes live domain discovery");
 requirePattern("api/notification.ts", /export const createEmailAddressApi\b/, "email addresses replace email senders and support channels");
-requirePattern("api/broadcast.ts", /export const createMessageBroadcastApi\b/, "message broadcasts replace campaigns");
 requirePattern("api/support.ts", /"inboxes"/, "inboxes and conversations replace support desks and standalone agents");
 requirePattern("api/support.ts", /"inbox-conversations\/invites\/redeem"/, "inbox conversations expose invite redemption");
 requirePattern("api/support.ts", /\/hand-back/, "conversations expose handBack");
@@ -1191,7 +1201,7 @@ for (const file of listTypeScriptFiles(sourceDir)) {
 requirePattern("index.ts", /export function createArky\(/, "the unified entrypoint is createArky");
 requirePattern("index.ts", /export function resolveSpace\(/, "public domain resolution uses resolveSpace on /v1/resolve");
 requirePattern("index.ts", /index: createIndexRegistryApi\(httpClient\)/, "index lifecycle uses unified arky.index registry");
-requirePattern("index.ts", /messageBroadcast: createMessageBroadcastApi\(apiConfig, publicHttpClient\)/, "a broadcast's unsubscribe uses the public client without a user session");
+requirePattern("index.ts", /automation: createAutomationApi\(apiConfig, publicHttpClient\)/, "an automation's unsubscribe uses the public client without a user session");
 requirePattern("index.ts", /parentSession\?: ParentSession;/, "a Standard space's client carries its Network space's sign-in through parentSession");
 requirePattern("api/lookup.ts", /export const createIndexRegistryApi\b/, "index registry lives on api/lookup.ts");
 forbidPattern("api/lookup.ts", /spacePath\(request\.space_id,\s*"query"\)/, "central arky.query is removed; every entity owns its .find route");
@@ -1282,7 +1292,7 @@ forbidPattern("types/fiscalReceipt.ts", /export interface Find[A-Za-z]*FiscalRec
 requirePattern("types/fiscalReceipt.ts", /export interface FiscalReceiptDetail extends FiscalReceipt \{\s*deliverable: boolean;\s*\}/, "every staff receipt answer says whether deliver takes the receipt now");
 forbidPattern("types/fiscalReceipt.ts", /export interface FiscalReceipt \{[^}]*\bdeliverable\b/, "the desk agent's claim and recorded payments answer the plain receipt, with no deliverable");
 forbidPattern("api/fiscalReceipt.ts", /Promise<(?:PaginatedResponse<)?FiscalReceipt(?:\[\])?>/, "the staff receipt routes answer FiscalReceiptDetail");
-requirePattern("types/order.ts", /type: "product";\s*product_id: string \| null;\s*variant_id: string;\s*origin: OrderLineOrigin;/, "a product line names its product, null only when its variant is gone");
+requirePattern("types/order.ts", /type: "product";\s*product_id: string \| null;\s*variant_id: string;\s*buyer\?: CommerceParty;\s*origin: OrderLineOrigin;/, "a product line names its product, null only when its variant is gone, and operators read its buyer");
 requirePattern("types/order.ts", /type: "rental";\s*rental_id: string;\s*product_id: string \| null;/, "a rental line names the product it rents, null only when its variant is gone");
 requirePattern("types/order.ts", /access_offering: OrderLineAccessOffering;\s*access: OrderLineAccess;/, "a subscription line carries its access summary");
 requirePattern("types/order.ts", /delivery_step\?: OrderDeliveryStep;/, "unified Order gates operator delivery_step as optional");
