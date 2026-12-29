@@ -70,7 +70,6 @@ const refund: PaymentRefund = {
         ],
       },
       notify_buyer: false,
-      identity_document: { type: "not_given" },
     },
     status: { type: "succeeded", transaction },
   },
@@ -128,14 +127,13 @@ export const recordedPayment: Payment = {
           cashier: { type: "named", name: "Ana Kovač", tax_id: { type: "none" } },
           reason: "buyer_request",
           application: { type: "excess_collection", reason: "Extra cash" },
-          identity_document: { type: "not_given" },
           notify_buyer: true,
         },
         status: {
           type: "returned",
           sent: { reference: { type: "text", text: "Payout 1" }, recorded_at: at, method: { type: "cash" } },
           returned: {
-            reference: "Returned cash",
+            reference: { type: "text", text: "Returned cash" },
             recorded_at: at,
           },
         },
@@ -269,7 +267,7 @@ export type PaymentRecordContracts = [
   Assert<
     Equal<
       RecordedRefundReturned,
-      { reference?: string; recorded_at: EpochMilliseconds }
+      { reference?: OptionalText; recorded_at: EpochMilliseconds }
     >
   >,
   Assert<Missing<RefundOf<"recorded">, "receipts">>,

@@ -104,7 +104,7 @@ export type FulfillmentModelContract = [
   Assert<Equal<Extract<FulfillmentMethod, { type: "manual_delivery" }>, { type: "manual_delivery"; destination: FulfillmentDestination; location: ManualDeliveryLocation; trackings: Tracking[] }>>,
   Assert<Equal<ManualDeliveryLocation, { type: "unassigned" } | { type: "assigned"; location_id: string }>>,
   Assert<Equal<Extract<FulfillmentMethod, { type: "pickup" }>, { type: "pickup"; location_id: string }>>,
-  Assert<Equal<FulfillmentHoldReason["type"], "awaiting_payment" | "awaiting_location_choice" | "out_of_stock" | "space" | "handed_back">>,
+  Assert<Equal<FulfillmentHoldReason["type"], "awaiting_payment" | "awaiting_location_choice" | "out_of_stock" | "space" | "space_erased" | "handed_back" | "handed_back_erased">>,
   Assert<Equal<FulfillmentStatusName, "open" | "packed" | "ready" | "dispatched" | "delivered" | "collected" | "cancelled">>,
   Assert<Equal<Extract<FulfillmentStatus, { type: "dispatched" }>["execution"], FulfillmentExecution>>,
   Assert<Equal<Extract<FulfillmentStatus, { type: "delivered" }>, { type: "delivered"; execution: FulfillmentExecution; delivered_at: EpochMilliseconds }>>,

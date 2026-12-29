@@ -119,16 +119,22 @@ function freeChoice(
   priceListId: string | undefined,
 ): Pick<FreeJoinRequest, "access_plan_id" | "price_id"> {
   const choices = group.plans
-    .filter((candidate) => candidate.id === accessId && (planId === undefined || candidate.access_plan_id === planId))
-    .flatMap((candidate) => candidate.prices
-      .filter((price) =>
-        price.level.type === "buy" &&
-        price.billing.type === "never" &&
-        price.amount === 0 &&
-        price.market_id === marketId &&
-        (priceListId === undefined || price.price_list_id === priceListId),
-      )
-      .map((price) => ({ access_plan_id: candidate.access_plan_id, price_id: price.id })),
+    .filter(
+      (candidate) =>
+        candidate.id === accessId &&
+        (planId === undefined || candidate.access_plan_id === planId) &&
+        candidate.type.type === "one_time",
+    )
+    .flatMap((candidate) =>
+      candidate.prices
+        .filter(
+          (price) =>
+            price.level.type === "buy" &&
+            price.amount === 0 &&
+            price.market_id === marketId &&
+            (priceListId === undefined || price.price_list_id === priceListId),
+        )
+        .map((price) => ({ access_plan_id: candidate.access_plan_id, price_id: price.id })),
     );
   if (choices.length !== 1) {
     throw new SubscriptionJoinError("not_free", "Choose one available free one-time plan and price list");

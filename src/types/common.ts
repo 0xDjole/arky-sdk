@@ -179,6 +179,10 @@ export interface SpaceRetention {
   audit_logs: RetentionPolicy;
   actions: RetentionPolicy;
   call_transcripts: RetentionPolicy;
+  messages: RetentionPolicy;
+  automation_runs: RetentionPolicy;
+  abandoned_carts: RetentionPolicy;
+  conversations: RetentionPolicy;
 }
 
 export type DeliveryDestination =

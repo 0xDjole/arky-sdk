@@ -314,7 +314,7 @@ export type SupportContracts = [
   Assert<Equal<AgentProposal, { id: string; step_id: string; identity_id: string; acting: Acting; command: AgentCommand; state: AgentProposalState }>>,
   Assert<Equal<AgentProposalClosure, "declined" | "expired" | "replaced" | "space_took_over" | "call_ended" | "conversation_resolved" | "party_joined">>,
   Assert<Equal<Extract<InboxRefusalCode, "INBOX.KEY_TAKEN" | "INBOX.LIMIT" | "INBOX.DUPLICATE_WEB_VOICE" | "INBOX.FLOW_CYCLE" | "INBOX.SIZE_EXCEEDED" | "INBOX.NOT_FOR_CHAT">, "INBOX.KEY_TAKEN" | "INBOX.LIMIT" | "INBOX.DUPLICATE_WEB_VOICE" | "INBOX.FLOW_CYCLE" | "INBOX.SIZE_EXCEEDED" | "INBOX.NOT_FOR_CHAT">>,
-  Assert<Equal<AgentRefusalCode, "AGENT.WRONG_PROVIDER" | "AGENT.MODEL_UNKNOWN" | "AGENT.MODEL_EFFORT_INVALID" | "AGENT.TOOL_KEY_INVALID" | "AGENT.TOOL_KEY_RESERVED" | "AGENT.TOOL_WITHOUT_FIND" | "AGENT.CHANNEL_NOT_ACTIVE" | "AGENT.MARKET_NOT_LISTED" | "AGENT.HAND_TO_SELF" | "AGENT.INVALID_LINK_URL" | "AGENT.INVALID_WEB_MAX_USES" | "AGENT.INVALID_WEB_DOMAIN" | "AGENT.RECORD_FIELD_UNKNOWN" | "AGENT.INDEX_NOT_READY" | "AGENT.ELEVENLABS_FAILED" | "AGENT.NOT_READY">>,
+  Assert<Equal<AgentRefusalCode, "AGENT.WRONG_PROVIDER" | "AGENT.MODEL_UNKNOWN" | "AGENT.MODEL_EFFORT_INVALID" | "AGENT.TOOL_KEY_INVALID" | "AGENT.TOOL_KEY_RESERVED" | "AGENT.TOOL_WITHOUT_FIND" | "AGENT.TOOL_NOT_ALLOWED" | "AGENT.CHANNEL_NOT_ACTIVE" | "AGENT.MARKET_NOT_LISTED" | "AGENT.HAND_TO_SELF" | "AGENT.INVALID_LINK_URL" | "AGENT.INVALID_WEB_MAX_USES" | "AGENT.INVALID_WEB_DOMAIN" | "AGENT.RECORD_FIELD_UNKNOWN" | "AGENT.INDEX_NOT_READY" | "AGENT.ELEVENLABS_FAILED" | "AGENT.NOT_READY" | "AGENT.NOT_SOLD" | "AGENT.LOGIN_REQUIRED" | "AGENT.LIMIT_REACHED" | "AGENT.BOOKING_NOT_REACHED">>,
   Assert<Equal<Extract<InboxConversationRefusalCode, "CONVERSATION.PARTICIPANT_NOT_MEMBER" | "CONVERSATION.AGENT_NOT_ALLOWED" | "CONVERSATION.FLOW_RUNNING" | "CONVERSATION.USER_STAYS" | "CONVERSATION.NO_CHAT">, "CONVERSATION.PARTICIPANT_NOT_MEMBER" | "CONVERSATION.AGENT_NOT_ALLOWED" | "CONVERSATION.FLOW_RUNNING" | "CONVERSATION.USER_STAYS" | "CONVERSATION.NO_CHAT">>,
   Assert<Equal<Extract<InboxConversationRefusalCode, `SUPPORT_FLOW.${string}` | `DESK.${string}`>, never>>,
   Assert<Equal<Extract<InboxConversationRefusalCode, "CONVERSATION.FILES_CHAT_ONLY" | "CONVERSATION.LANGUAGE_NOT_SUPPORTED" | "CONVERSATION.AGENT_NOT_LISTED">, never>>,
@@ -571,7 +571,7 @@ export type SupportContracts = [
   Assert<Equal<Awaited<ReturnType<Support["inboxConversation"]["createInvite"]>>, CreateInboxConversationInviteReply>>,
   Assert<Equal<CreateInboxConversationInviteReply, { invite: InboxConversationInvite; token?: string }>>,
   Assert<Equal<Pick<EmailHeaders, "message_id" | "auto_submitted" | "precedence">, { message_id: string; auto_submitted: OptionalText; precedence: OptionalText }>>,
-  Assert<Equal<Extract<WebCaller, { type: "authenticated" }>, { type: "authenticated"; identity_id: string; pin_verified: boolean }>>,
+  Assert<Equal<Extract<WebCaller, { type: "authenticated" }>, { type: "authenticated"; identity_id: string }>>,
 ];
 
 void [filters, reply, send, steps, flow, replyEmail, assignment];

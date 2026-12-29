@@ -77,7 +77,7 @@ test("a platform admin opens a Network space with its owner and its first Resend
       sender_provider_id: ids.thirdCart,
       from_address: "sign-in@clinics.example.test",
       from_name: "Klinike",
-      sign_in_rule_id: ids.form,
+      sign_in_automation_id: ids.form,
     },
   };
   assert.deepEqual(await api.create(create), network);

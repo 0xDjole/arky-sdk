@@ -146,3 +146,22 @@ test("an unsubscribe with a token the Server can't read comes back as its refusa
   await assert.rejects(client.automation.unsubscribe({ token: "unreadable" }), (error) => error.statusCode === 404 && error.code === "GENERAL.NOT_FOUND");
   assert.equal(calls.length, 1);
 });
+
+test("storefront automation is space-bound and run_automation anonymous challenge forwards challenge_token", async (context) => {
+  const run = { id: runId, space_id: storefrontIdentity.spaceId, automation_id: automationId, trigger_node_id: testId, subject: { type: "function" }, exit_on: [], status: { type: "completed", at: 1_700_000_000_000 }, values: {}, outputs: {}, created_at: 1, updated_at: 1 };
+  const calls = recordFetch(context, (call) => {
+    if (call.path.endsWith("/auth/anonymous")) {
+      return { id: testId, token: "anon_tok", identity_id: "3c8e1a64-7b29-4d05-9f3e-2a6c8b0d4e17", expires_at: 2_000_000_000_000 };
+    }
+    if (call.path.endsWith("/run")) return { type: "ran", run };
+    throw new Error(`Unexpected ${call.method} ${call.path}`);
+  });
+  const store = initialize(storefrontIdentity, { ...idFactories, apiUrl, sessionStorage: new SessionStorage() });
+  assert.deepEqual(Object.keys(store.automation).sort(), ["run", "unsubscribe"]);
+  await store.auth.openAnonymous({ type: "run_automation" }, { challenge_token: "cf-turnstile-token" });
+  assert.deepEqual(await store.automation.run({ automation_id: automationId, input: { hello: "world" } }), { type: "ran", run });
+  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
+    ["POST", `/v1/spaces/${storefrontIdentity.spaceId}/auth/anonymous`, { action: { type: "run_automation" }, challenge_token: "cf-turnstile-token" }],
+    ["POST", `/v1/spaces/${storefrontIdentity.spaceId}/automations/${automationId}/run`, { input: { hello: "world" } }],
+  ]);
+});

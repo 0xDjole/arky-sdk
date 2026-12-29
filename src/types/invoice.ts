@@ -364,17 +364,11 @@ export interface DeleteOutsideCreditNoteParams {
   expected_updated_at: EpochMilliseconds;
 }
 
-export type InvoiceNumbersSeries =
-  | { type: "space" }
-  | { type: "croatia_device"; fiscal_device_id: string };
-
 export type NumberingStatus = "open" | "held_after_restore";
 
 export interface InvoiceNumbers {
-  id: string;
   space_id: string;
-  series: InvoiceNumbersSeries;
-  year: number;
+  target: InvoiceNumberingTarget;
   last_number: number;
   status: NumberingStatus;
   created_at: EpochMilliseconds;

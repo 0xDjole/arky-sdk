@@ -256,8 +256,6 @@ export interface PushContent {
   body: string;
 }
 
-export type MessageServices = { type: "all" } | { type: "ids"; booking_service_ids: string[] };
-
 export type WebhookCollections = { type: "all" } | { type: "ids"; collection_ids: string[] };
 
 export type WebhookKeys = { type: "all" } | { type: "keys"; keys: string[] };

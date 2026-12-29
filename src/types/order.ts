@@ -196,7 +196,6 @@ export type TaxLineCalculation =
   | { type: "fixed_per_unit"; unit_amount: number };
 
 export interface TaxLine {
-  base_amount: number;
   title: string;
   code: OptionalText;
   calculation: TaxLineCalculation;
@@ -1169,6 +1168,8 @@ export function orderBookingSupplementLines(
 export function orderSubscriptionLines<L extends OrderLine>(order: { lines: readonly L[] } | null) {
   return orderLinesOfType(order, "subscription");
 }
+
+export type OrderRefusalCode = "ORDER.ERASED";
 
 export function orderRentalLines<L extends OrderLine>(order: { lines: readonly L[] } | null) {
   return orderLinesOfType(order, "rental");

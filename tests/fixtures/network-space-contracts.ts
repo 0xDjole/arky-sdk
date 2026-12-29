@@ -75,7 +75,7 @@ export type NetworkSpaceContracts = [
   Assert<Equal<Arky["carrier"]["signedIn"], CarriedSignIn | null>>,
   Assert<Missing<CreateArkyConfig, "networkIdentity">>,
   Assert<Equal<Space["type"], SpaceType>>,
-  Assert<Equal<keyof Space, "id" | "key" | "type" | "residency" | "network_people_scope" | "retention" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof Space, "id" | "key" | "type" | "effective_residency" | "network_people_scope" | "retention" | "created_at" | "updated_at">>,
   Assert<Missing<Space, "status" | "seller" | "invoicing" | "fulfillment">>,
   Assert<
     Equal<

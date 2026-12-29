@@ -4,7 +4,7 @@ import type { IndexRecordQuery } from "./lookup";
 import type { RecurringCadence } from "./accessOffering";
 import type { CheckoutMode } from "./permission";
 
-export type { BillingInterval, GrantStay, OneTimeStay, RecurringCadence, SubscriptionStay, StayEnd } from "./accessOffering";
+export type { BillingInterval, OneTimeStay, RecurringCadence, SubscriptionStay, StayEnd } from "./accessOffering";
 
 export type PriceListStatus = { type: "active" } | { type: "archived" };
 
@@ -193,8 +193,7 @@ export type BookingDeposit =
   | { type: "full" }
   | { type: "percentage"; basis_points: number }
   | { type: "fixed_per_guest"; amount: number }
-  | { type: "fixed_per_booking"; amount: number }
-  | { type: "fixed"; amount: number };
+  | { type: "fixed_per_booking"; amount: number };
 
 export interface ClientPrice {
   level: CatalogAccessLevel;

@@ -115,7 +115,8 @@ export type CommonActionKey = (typeof COMMON_ACTION_KEYS)[number];
 export type AnonymousAction =
   | { type: "checkout" }
   | { type: "create_record" }
-  | { type: "start_conversation" };
+  | { type: "start_conversation" }
+  | { type: "run_automation" };
 
 export interface RequestClientSignInCodeParams {
   space_id: string;

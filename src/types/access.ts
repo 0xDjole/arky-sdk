@@ -114,8 +114,6 @@ export type DirectGrantSubject =
   | { type: "identity"; identity_id: string }
   | { type: "company"; company_id: string; locations: CompanyGrantLocations };
 
-export type RenewalLimit = { type: "unlimited" } | { type: "remaining"; count: number };
-
 export type AccessGrantType =
   | { type: "default"; parties: DefaultGrantParty[]; access_ids: string[] }
   | { type: "space"; access_ids: string[]; status: SpaceGrantStatus }
@@ -166,7 +164,6 @@ export type AccessGrantType =
       ownership: AccessOfferingOwnership;
       effective_at: EpochMilliseconds;
       valid_until: When;
-      renewals: RenewalLimit;
       next_occurrence_index: number;
       payment_method: SubscriptionPaymentMethod;
       status: RecurringGrantStatus;

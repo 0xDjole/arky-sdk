@@ -37,7 +37,7 @@ function browser(context) {
 }
 
 function freeAccessOffering(overrides = {}) {
-  const { prices, ...rest } = overrides;
+  const { prices, planType, ...rest } = overrides;
   return {
     id: ids.accessOffering,
     space_id: ids.space,
@@ -49,7 +49,7 @@ function freeAccessOffering(overrides = {}) {
       {
         access_plan_id: ids.plan,
         access_plan_key: "free",
-        type: { type: "one_time", stay: { type: "any_time" } },
+        type: planType ?? { type: "one_time", stay: { type: "any_time" } },
         timezone: "Europe/Sarajevo",
         switches: [],
         id: ids.access,
@@ -73,8 +73,6 @@ function accessPrice(overrides = {}, amount = 0) {
     currency: "eur",
     amount,
     compare_at: { type: "none" },
-    billing: { type: "never" },
-    stay: { type: "any_time" },
     fee_tax: { type: "none" },
     position: 0,
     ...overrides,
@@ -258,6 +256,12 @@ test("a negotiated purchase minimum requires an agreed amount and retains it on 
   assert.deepEqual(calls.filter((call) => call.path.endsWith("/lines")).map((call) => call.body.line.type.minimum), [{ type: "negotiated", amount: 2000 }]);
 });
 
+const recurringPlanType = {
+  type: "recurring",
+  billing: { cadence: { interval: "month", interval_count: 1 }, length: { type: "forever" } },
+  access: { type: "follows_billing" },
+};
+
 test("a recurring plan isn't a free sign-up and is refused before any cart", async (context) => {
   browser(context);
   let accessOffering = freeAccessOffering();
@@ -265,35 +269,36 @@ test("a recurring plan isn't a free sign-up and is refused before any cart", asy
     if (call.path === groupPath) return accessOffering;
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
-  accessOffering = freeAccessOffering({ prices: [accessPrice({ billing: { type: "every", cadence: { interval: "month", interval_count: 1 } } })] });
+  accessOffering = freeAccessOffering({ planType: recurringPlanType });
   await assert.rejects(client(signedInStorage()).commerce.subscription.joinFree({ access_offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), (error) => error instanceof SubscriptionJoinError && error.code === "not_free");
   assert.deepEqual(calls.map((call) => call.path), [groupPath]);
 });
 
-test("a free sign-up picks the access's zero-amount never price and refuses a priced or missing one", async (context) => {
+test("a free sign-up picks the access's zero-amount one-time price and refuses a priced, recurring, or missing one", async (context) => {
   browser(context);
-  const groupWithExtra = freeAccessOffering({
-    prices: [
-      accessPrice({ id: ids.otherPrice, billing: { type: "every", cadence: { interval: "month", interval_count: 1 } } }),
-      accessPrice({}, 500),
-      accessPrice(),
+  const baseOffering = freeAccessOffering({ prices: [accessPrice({}, 500), accessPrice()] });
+  const groupWithExtra = {
+    ...baseOffering,
+    plans: [
+      { ...baseOffering.plans[0], access_plan_id: ids.otherOrder, type: recurringPlanType, prices: [accessPrice({ id: ids.otherPrice })] },
+      baseOffering.plans[0],
     ],
-  });
+  };
   const calls = joinServer(context, { accessOffering: groupWithExtra });
   assert.deepEqual(await client(signedInStorage()).commerce.subscription.joinFree({ access_offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), { type: "joined", order_id: ids.order });
   const line = calls.find((call) => call.path.endsWith("/lines"));
   assert.equal(line.body.line.price_id, ids.price);
   assert.equal(line.body.line.type.access_plan_id, ids.plan);
   for (const derived of ["access_offering_id", "access_id"]) assert.equal(derived in line.body.line.type, false, derived);
-  for (const prices of [
-    [accessPrice({}, 500)],
-    [accessPrice({ level: { type: "see_prices" } })],
-    [accessPrice({ level: { type: "browse" } })],
-    [accessPrice({ billing: { type: "every", cadence: { interval: "month", interval_count: 1 } } })],
-    [],
+  for (const planOverrides of [
+    { prices: [accessPrice({}, 500)] },
+    { prices: [accessPrice({ level: { type: "see_prices" } })] },
+    { prices: [accessPrice({ level: { type: "browse" } })] },
+    { planType: recurringPlanType },
+    { prices: [] },
   ]) {
     context.mock.restoreAll();
-    const refusedCalls = joinServer(context, { accessOffering: freeAccessOffering({ prices }) });
+    const refusedCalls = joinServer(context, { accessOffering: freeAccessOffering(planOverrides) });
     await assert.rejects(client(signedInStorage()).commerce.subscription.joinFree({ access_offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), (error) => error instanceof SubscriptionJoinError && error.code === "not_free");
     assert.equal(refusedCalls.some((call) => call.path === `${clientBase}/carts`), false);
   }

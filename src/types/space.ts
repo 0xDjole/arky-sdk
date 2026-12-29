@@ -114,7 +114,7 @@ export interface Space {
   key: string;
   type: SpaceType;
   network_people_scope: NetworkPeopleScope;
-  residency: DataResidency;
+  effective_residency: DataResidency;
   retention: SpaceRetention;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;

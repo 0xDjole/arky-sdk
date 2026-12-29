@@ -53,7 +53,7 @@ test("membership rules use an exact space read while me.findMemberships preserve
   const calls = [];
   const cursor = "memberships:/+==";
   const membership = { id: "member", space_id: spaceId, space_key: "contract-space", space_type: { type: "standard", network_space_id: parentSpaceId, identity_id: identityId, status: { type: "active" }, domains: [] }, access_ids: [accessId],
-    access: accessOf({ type: "fulfillment", action: "write", scope: atBranches([locationA]) }), status: { type: "active", identity_id: identityId },
+    access: accessOf({ type: "fulfillment_at_locations", action: "write", location_ids: [locationA] }), status: { type: "active", identity_id: identityId },
     created_at: 1, updated_at: 1 };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     const parsed = new URL(url);
@@ -210,7 +210,7 @@ test("an access and an API token give orders, payments and identities read-only 
   const rules = ruleRows([
     { type: "orders", action: "read" },
     { type: "payments", action: "write" },
-    { type: "identities", action: "read", scope: everything },
+    { type: "identities", action: "read" },
     { type: "subscriptions", action: "write" },
   ]);
   const tokenId = "6a1c3e85-7b29-4d04-9f6e-2c8a0d4b6e13";
@@ -232,12 +232,12 @@ test("an access and an API token give orders, payments and identities read-only 
 test("a create_records rule names its mode and fields, Instant or a challenge provider, and a provider the space can't use is refused at its permission", async (context) => {
   const providerId = "4f2a8c61-9d37-4b05-a1e8-6c3d9f7b2e50";
   const visitors = ruleRows([{
-    type: "create_records",
+    type: "create_records_filtered",
     mode: { type: "challenge", provider_id: providerId },
-    scope: filtered({ type: "in_collection_keys", keys: ["kontakt"] }),
-    fields: { type: "selected", field_ids: ["7d9f1b3c-5e2a-4c4d-8f6b-0a1c3e5d7f92"] },
+    filters: [{ type: "in_collection_keys", keys: ["kontakt"] }],
+    fields: { type: "ids", field_ids: ["7d9f1b3c-5e2a-4c4d-8f6b-0a1c3e5d7f92"] },
   }]);
-  const patients = ruleRows([{ type: "create_records", mode: { type: "instant" }, scope: everything, fields: { type: "all" } }]);
+  const patients = ruleRows([{ type: "create_records", mode: { type: "instant" }, fields: { type: "all" } }]);
   const refusal = errorResponse(400, "GENERAL.VALIDATION_FAILED", "Validation failed", {
     validation_errors: [{ field: "rules.0", error: "PERMISSION.CHALLENGE_PROVIDER_UNUSABLE" }],
   });
@@ -302,8 +302,8 @@ test("space access helpers follow the Server's space-wide and area checks", () =
   const linkFieldId = "0b2d4f6a-8c1e-4a3b-9d5f-7e9a1c3d5b70";
   const fieldId = "2c4e6a8b-0d1f-4b3c-8e5a-9f1b3d5c7e82";
   const picker = accessOf(
-    { type: "fulfillment", action: "write", scope: atBranches([locationB]) },
-    { type: "inventory", action: "write", scope: atBranches([locationA]) },
+    { type: "fulfillment_at_locations", action: "write", location_ids: [locationB] },
+    { type: "inventory_at_locations", action: "write", location_ids: [locationA] },
   );
   assert.equal(spaceAccessIsAdmin(picker), false);
   assert.equal(spaceAccessHolds(picker, "fulfillment"), true);
@@ -315,20 +315,20 @@ test("space access helpers follow the Server's space-wide and area checks", () =
   assert.deepEqual(spaceAccessLocations(picker, "fulfillment"), { type: "at_locations", location_ids: [locationB] });
   assert.equal(spaceAccessHolds(picker, "orders"), false);
 
-  const bothBranches = accessOf({ type: "fulfillment", action: "write", scope: atBranches([locationB, locationA]) });
+  const bothBranches = accessOf({ type: "fulfillment_at_locations", action: "write", location_ids: [locationB, locationA] });
   assert.deepEqual(spaceAccessLocations(bothBranches, "fulfillment"), { type: "at_locations", location_ids: [locationA, locationB].sort() }, "one rule may name several branches");
   assert.equal(spaceAccessCovers(bothBranches, "fulfillment", locationA), true);
   assert.equal(spaceAccessCovers(bothBranches, "fulfillment", locationB), true);
   assert.equal(spaceAccessPermits(bothBranches, "fulfillment"), false);
 
   const twoBranches = { owner: false, accesses: [
-    accessEntry(accessId, [{ type: "fulfillment", action: "write", scope: atBranches([locationB]) }]),
-    accessEntry(otherAccessId, [{ type: "fulfillment", action: "write", scope: atBranches([locationA]) }]),
+    accessEntry(accessId, [{ type: "fulfillment_at_locations", action: "write", location_ids: [locationB] }]),
+    accessEntry(otherAccessId, [{ type: "fulfillment_at_locations", action: "write", location_ids: [locationA] }]),
   ] };
   assert.deepEqual(spaceAccessLocations(twoBranches, "fulfillment"), { type: "at_locations", location_ids: [locationA, locationB].sort() }, "the rules of every access add up");
   assert.equal(spaceAccessLocations(twoBranches, "inventory"), null);
   assert.equal(spaceAccessCovers(twoBranches, "fulfillment", locationA), true);
-  const everywhere = { ...twoBranches, accesses: [...twoBranches.accesses, accessEntry(thirdAccessId, [{ type: "fulfillment", action: "write", scope: everything }])] };
+  const everywhere = { ...twoBranches, accesses: [...twoBranches.accesses, accessEntry(thirdAccessId, [{ type: "fulfillment", action: "write" }])] };
   assert.deepEqual(spaceAccessLocations(everywhere, "fulfillment"), { type: "all" });
   assert.equal(spaceAccessReads(everywhere, "fulfillment"), true);
   assert.equal(spaceAccessPermits(everywhere, "fulfillment"), true);
@@ -349,32 +349,38 @@ test("space access helpers follow the Server's space-wide and area checks", () =
   const growthOps = accessOf(
     { type: "promotions", action: "write" },
     { type: "experiments", action: "read" },
-    { type: "automations", action: "write", scope: { type: "classes", classes: ["template", "webhook"] } },
+    { type: "automations_by_type", action: "write", types: ["flow", "webhook"] },
   );
   assert.equal(spaceAccessPermits(growthOps, "promotions"), true);
   assert.equal(spaceAccessReads(growthOps, "experiments"), true);
   assert.equal(spaceAccessPermits(growthOps, "experiments"), false);
   assert.equal(spaceAccessHolds(growthOps, "automations"), true);
-  assert.equal(spaceAccessReads(growthOps, "automations"), false, "class-scoped automations rule is not area-wide");
+  assert.equal(spaceAccessReads(growthOps, "automations"), false, "type-scoped automations rule is not area-wide");
   assert.equal(spaceAccessPermits(growthOps, "automations"), false);
+  assert.equal(spaceAccessHolds(growthOps, "run_automations"), true, "automations write satisfies run_automations");
+  assert.equal(spaceAccessPermits(growthOps, "run_automations"), false, "type-scoped automations write is not space-wide run_automations");
 
-  const allAutomations = accessOf({ type: "automations", action: "write", scope: { type: "all" } });
+  const allAutomations = accessOf({ type: "automations", action: "write" });
   assert.equal(spaceAccessReads(allAutomations, "automations"), true);
   assert.equal(spaceAccessPermits(allAutomations, "automations"), true);
+  assert.equal(spaceAccessHolds(allAutomations, "run_automations"), true);
+  assert.equal(spaceAccessPermits(allAutomations, "run_automations"), true);
 
-  const atSarajevo = filtered({ type: "booked_at_locations", location_ids: [locationA] });
+  const readAutomations = accessOf({ type: "automations", action: "read" });
+  assert.equal(spaceAccessHolds(readAutomations, "run_automations"), false, "read-only automations never grants run_automations");
+
   const nurse = accessOf(
-    { type: "identities", action: "write", scope: atSarajevo },
-    { type: "identities", action: "read", scope: everything },
+    { type: "identities_filtered", action: "write", filters: [{ type: "booked_at_locations", location_ids: [locationA] }] },
+    { type: "identities", action: "read" },
     {
-      type: "bookings", action: "write",
-      scope: filtered({ type: "on_resources", booking_resource_ids: [resourceId] }, { type: "at_locations", location_ids: [locationA] }),
+      type: "bookings_filtered", action: "write",
+      filters: [{ type: "on_resources", booking_resource_ids: [resourceId] }, { type: "at_locations", location_ids: [locationA] }],
     },
     {
-      type: "collections", action: "write", fields: { type: "all" },
-      scope: filtered({ type: "in_collections", collection_ids: [resourceId] }, { type: "identity", collection_id: resourceId, field_id: fieldId, filter: { type: "own" } }),
+      type: "collections_filtered", action: "write", fields: { type: "all" },
+      filters: [{ type: "in_collections", collection_ids: [resourceId] }, { type: "identity", collection_id: resourceId, field_id: fieldId, filter: { type: "own" } }],
     },
-    { type: "layouts", action: "read", scope: everything },
+    { type: "layouts", action: "read" },
     { type: "identities_deny", filters: [{ type: "in_records", collection_id: resourceId, link_field_id: linkFieldId, field_id: fieldId, record_ids: ["1b7d3f95-6c28-4a40-8e13-5f9a2c7e0d64"] }] },
   );
   assert.equal(spaceAccessHolds(nurse, "identities"), true);
@@ -389,7 +395,7 @@ test("space access helpers follow the Server's space-wide and area checks", () =
   assert.equal(spaceAccessHolds(nurse, "identities_deny"), true);
 
   const reception = accessOf(
-    { type: "conversations", action: "write", scope: filtered({ type: "in_inboxes", inbox_ids: [resourceId] }) },
+    { type: "conversations_filtered", action: "write", filters: [{ type: "in_inboxes", inbox_ids: [resourceId] }] },
     { type: "ai_tools" },
   );
   assert.equal(spaceAccessHolds(reception, "conversations"), true);
@@ -397,20 +403,20 @@ test("space access helpers follow the Server's space-wide and area checks", () =
   assert.equal(spaceAccessPermits(reception, "ai_tools"), true);
   assert.equal(spaceAccessHolds(nurse, "ai_tools"), false);
 
-  const formReader = accessOf({ type: "collections", action: "read", scope: everything, fields: { type: "selected", field_ids: [fieldId] } });
+  const formReader = accessOf({ type: "collections", action: "read", fields: { type: "ids", field_ids: [fieldId] } });
   assert.equal(spaceAccessHolds(formReader, "collections"), true);
   assert.equal(spaceAccessReads(formReader, "collections"), false, "a rule that names fields reaches only those fields");
-  const formFiller = accessOf({ type: "collections", action: "fill", scope: everything, fields: { type: "all" } });
+  const formFiller = accessOf({ type: "collections", action: "fill", fields: { type: "all" } });
   assert.equal(spaceAccessHolds(formFiller, "collections"), true);
   assert.equal(spaceAccessReads(formFiller, "collections"), false, "filling empty fields gives no reading");
   assert.equal(spaceAccessPermits(formFiller, "collections"), false, "filling empty fields is no write");
-  const editor = accessOf({ type: "collections", action: "write", scope: everything, fields: { type: "all" } });
+  const editor = accessOf({ type: "collections", action: "write", fields: { type: "all" } });
   assert.equal(spaceAccessReads(editor, "collections"), true);
   assert.equal(spaceAccessPermits(editor, "collections"), true);
 
   const everyService = accessOf(
-    { type: "book_services", services: { type: "all" }, conditions: [], forms: [{ type: "required_once", collection_id: resourceId, link_field_id: linkFieldId }] },
-    { type: "change_own_bookings", services: { type: "selected", booking_service_ids: [resourceId] }, closes_before_start: 3_600_000 },
+    { type: "book_services", conditions: [], forms: [{ type: "required_once", collection_id: resourceId, link_field_id: linkFieldId }] },
+    { type: "change_own_selected_bookings", booking_service_ids: [resourceId], closes_before_start: 3_600_000 },
     { type: "apply_promotions", promotion_ids: [resourceId], conditions: [] },
     { type: "catalog", level: { type: "see_prices", price_list_ids: [] }, targets: { type: "all" }, channels: { type: "all" } },
   );
@@ -424,8 +430,8 @@ test("space access helpers follow the Server's space-wide and area checks", () =
   assert.equal(spaceAccessHolds(webShopOnly, "catalog"), true);
   assert.equal(spaceAccessReads(webShopOnly, "catalog"), false, "a catalog rule for one sales channel covers only that channel");
   const adults = accessOf({
-    type: "book_services",
-    services: { type: "all_except", booking_service_ids: [resourceId] },
+    type: "book_services_except",
+    booking_service_ids: [resourceId],
     conditions: [{ type: "date_years_at_least", collection_id: resourceId, link_field_id: linkFieldId, field_id: fieldId, min: 18, timezone: "Europe/Sarajevo" }],
     forms: [],
   });
@@ -434,6 +440,12 @@ test("space access helpers follow the Server's space-wide and area checks", () =
 
   const admin = accessOf({ type: "admin" });
   assert.equal(spaceAccessIsAdmin(admin), true);
+  for (const networkOnly of ["usage_billing", "standard_spaces", "standard_space_access_grants"]) {
+    assert.equal(spaceAccessHolds(admin, networkOnly, "standard"), false, `${networkOnly} not held by admin on standard space`);
+    assert.equal(spaceAccessReads(admin, networkOnly, "standard"), false);
+    assert.equal(spaceAccessPermits(admin, networkOnly, "standard_test"), false);
+    assert.equal(spaceAccessHolds(admin, networkOnly, "isolated_network"), true);
+  }
   for (const type of [
     "admin",
     "orders",
@@ -493,13 +505,13 @@ test("space access helpers follow the Server's space-wide and area checks", () =
     assert.equal(spaceAccessPermits(admin, excluded), false, excluded);
   }
   const grantManager = accessOf(
-    { type: "access_grants", action: "write", scope: { type: "keys", keys: ["cashier"] } },
-    { type: "delegates", action: "write", scope: filtered({ type: "on_identity", filters: [{ type: "own" }] }) },
-    { type: "parent_access_grants", action: "write", scope: { type: "ids", access_ids: [otherAccessId] } },
-    { type: "parent_delegates", action: "write", scope: everything },
+    { type: "access_grants_by_access_key", action: "write", keys: ["cashier"] },
+    { type: "delegates_filtered", action: "write", filters: [{ type: "on_identity", filters: [{ type: "own" }] }] },
+    { type: "parent_access_grants_by_access", action: "write", access_ids: [otherAccessId] },
+    { type: "parent_delegates", action: "write" },
     { type: "own_orders", action: "write" },
     { type: "parent_read_indexes", keys: ["patients"], join_records: true },
-    { type: "start_conversations", scope: { type: "keys", keys: ["reception"] } },
+    { type: "start_conversations_by_inbox_key", keys: ["reception"] },
     { type: "company_access_grants" },
   );
   assert.equal(spaceAccessPermits(grantManager, "parent_delegates"), true);
@@ -513,10 +525,10 @@ test("space access helpers follow the Server's space-wide and area checks", () =
   assert.equal(spaceAccessReads(grantManager, "parent_read_indexes"), false);
   assert.equal(spaceAccessHolds(grantManager, "start_conversations"), true);
   assert.equal(spaceAccessReads(grantManager, "start_conversations"), false);
-  const adminWithCalls = { ...admin, accesses: [...admin.accesses, accessEntry(otherAccessId, [{ type: "call_recordings", scope: everything }])] };
+  const adminWithCalls = { ...admin, accesses: [...admin.accesses, accessEntry(otherAccessId, [{ type: "call_recordings" }])] };
   assert.equal(spaceAccessReads(adminWithCalls, "call_recordings"), true);
   assert.equal(spaceAccessPermits(adminWithCalls, "call_recordings"), true);
-  const oneLine = accessOf({ type: "call_recordings", scope: filtered({ type: "on_providers", provider_ids: [resourceId] }) });
+  const oneLine = accessOf({ type: "call_recordings_filtered", filters: [{ type: "on_providers", provider_ids: [resourceId] }] });
   assert.equal(spaceAccessHolds(oneLine, "call_recordings"), true);
   assert.equal(spaceAccessReads(oneLine, "call_recordings"), false);
 

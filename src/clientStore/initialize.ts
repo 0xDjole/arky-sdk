@@ -4,6 +4,12 @@ import { CartError } from "../types/cartSelection";
 import { isIndexCursorConflict } from "../types/apiError";
 import type { PublicLocation, PublicMarket, SpaceListing, SpaceSetup } from "../types/client";
 import type { GetCountryParams, Market, Location, LocationFindParams, MarketFindParams } from "../types/market";
+import type {
+  AutomationUnsubscribeResponse,
+  RunAutomationParams,
+  RunAutomationResult,
+  UnsubscribeAutomationParams,
+} from "../types/automation";
 import type { PaginatedResponse } from "../types/common";
 import type { RequestOptions } from "../types/api";
 import type { ClientCollectionRecordFindParams } from "../types/lookup";
@@ -680,8 +686,18 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
         get visitorToken(): string | null {
           return client.auth.visitorToken;
         },
-        openAnonymous: (action: AnonymousAction, options?: RequestOptions) =>
-          client.auth.openAnonymous({ space_id: spaceId, action }, options),
+        openAnonymous: (
+          action: AnonymousAction,
+          options?: RequestOptions & { challenge_token?: string },
+        ) => {
+          if (!options) return client.auth.openAnonymous({ space_id: spaceId, action });
+          const { challenge_token, ...requestOptions } = options;
+          const hasRequestOptions = Object.keys(requestOptions).length > 0;
+          return client.auth.openAnonymous(
+            { space_id: spaceId, action, ...(challenge_token !== undefined ? { challenge_token } : {}) },
+            hasRequestOptions ? requestOptions : undefined,
+          );
+        },
         ensureSession: (action: AnonymousAction = { type: "checkout" }) => client.auth.ensureSession(spaceId, action),
         requestCode: (params: Omit<RequestClientSignInCodeParams, "space_id">) =>
           client.auth.requestCode({ space_id: spaceId, ...params }),
@@ -709,7 +725,12 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
           );
         },
       },
-      automation: client.automation,
+      automation: {
+        run: (params: Omit<RunAutomationParams, "space_id">, options?: RequestOptions): Promise<RunAutomationResult> =>
+          client.automation.run({ space_id: spaceId, ...params }, options),
+        unsubscribe: (params: UnsubscribeAutomationParams, options?: RequestOptions): Promise<AutomationUnsubscribeResponse> =>
+          client.automation.unsubscribe(params, options),
+      },
       space: {
         country: {
           find: (options?: RequestOptions) => client.space.country.find(options),

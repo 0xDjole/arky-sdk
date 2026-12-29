@@ -62,7 +62,9 @@ export type FulfillmentHoldReason =
   | { type: "awaiting_location_choice" }
   | { type: "out_of_stock" }
   | { type: "space"; note: string }
-  | { type: "handed_back"; note: string };
+  | { type: "handed_back"; note: string }
+  | { type: "space_erased" }
+  | { type: "handed_back_erased" };
 
 export interface FulfillmentHold {
   id: string;

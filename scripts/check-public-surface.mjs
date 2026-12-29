@@ -948,6 +948,16 @@ const removedIdentifiers = [
   "capacity_units",
   "money_runs",
   "fulfillment_job_id",
+  "SimulatedElevenLabsSetup",
+  "GrantStay",
+  "RenewalLimit",
+  "InvoiceNumbersSeries",
+  "PermissionAutomationScope",
+  "PermissionLayoutScope",
+  "CompanyOrderScope",
+  "BookingServiceScope",
+  "MessageServices",
+  "FiscalIdentityDocument",
   "fulfillment_job_line_id",
   "fulfillment_unit_index",
   "terms_id",
@@ -1301,7 +1311,7 @@ requirePattern("types/subscription.ts", /export interface ReviewSwitchSubscripti
 requirePattern("types/cart.ts", /export interface CartLine \{\s*id: string;\s*price_id: string;\s*record_ids: string\[\];\s*type: CartLineType;\s*\}/, "a cart line names its exact price and the answers to its forms");
 requirePattern("types/cart.ts", /export interface CartLineInput \{\s*id: string;\s*price_id: string;/, "a new cart line names its exact price");
 requirePattern("services/cartSelection.ts", /export function cartScopeKey\(scope: ClientCurrentCartParams, market: string \| null\)/, "a cart scope is one buyer and market");
-requirePattern("services/freeJoin.ts", /price\.level\.type === "buy" &&\s*price\.billing\.type === "never" &&\s*price\.amount === 0/, "a free sign-up requires authority to buy a free one-time plan");
+requirePattern("services/freeJoin.ts", /candidate\.type\.type === "one_time"[\s\S]*price\.level\.type === "buy" &&\s*price\.amount === 0/, "a free sign-up requires authority to buy a free one-time plan");
 requirePattern("api/price.ts", /\/copy`/, "prices can be copied across tiers and markets");
 forbidPattern("api/cart.ts", /(?:member-price|access-product)-preview/, "member prices are ordinary items and promotions; no cart previews them");
 requirePattern("types/accessOffering.ts", /type: "per_period"/, "deliveries use per_period or per_delivery");
@@ -1401,7 +1411,7 @@ forbidPattern("types/live.ts", /\b(?:cart_token|order_token)\b/, "LiveAuthCreden
 
 forbidPattern("types/permission.ts", /type:\s*"messaging"/, "AccessRuleType::Messaging is renamed to messages");
 requirePattern("types/permission.ts", /type:\s*"messages"/, "AccessRuleType supports messages");
-requirePattern("types/permission.ts", /type:\s*"run_automations";\s*scope:\s*PermissionAutomationScope/, "AccessRuleType supports run_automations");
+requirePattern("types/permission.ts", /type:\s*"run_automations"\s*\}/, "AccessRuleType supports flat run_automations");
 requirePattern("types/automation.ts", /export type AutomationType =/, "AutomationType replaces AutomationClass");
 requirePattern("types/automation.ts", /export interface AutomationNode\b/, "AutomationNode unifies triggers and steps");
 requirePattern("types/automation.ts", /outputs:\s*Record<string, unknown>/, "AutomationRun carries outputs");
@@ -1412,7 +1422,8 @@ requirePattern("types/fulfillment.ts", /export type FulfillmentDestination =/, "
 requirePattern("types/order.ts", /export type OrderPrivacy =/, "OrderPrivacy models active or erased");
 requirePattern("types/space.ts", /export type NetworkPeopleScope =/, "NetworkPeopleScope models isolated, shared, or hybrid");
 requirePattern("types/accessOffering.ts", /export type OneTimeStay =/, "OneTimeStay is declared explicitly without Exclude");
-requirePattern("types/accessOffering.ts", /export type GrantStay =/, "GrantStay models full stay variants");
+requirePattern("types/space.ts", /effective_residency:\s*DataResidency/, "SpaceDto exposes computed effective_residency");
+forbidPattern("clientStore/initialize.ts", /automation:\s*client\.automation\b/, "storefront exposes space-bound automation facade rather than client.automation");
 requirePattern("types/price.ts", /export interface ClientProductPrice extends ClientPrice\b/, "ClientProductPrice extends ClientPrice with pricing and deposit");
 requirePattern("types/price.ts", /export interface ClientBookingPrice extends ClientPrice\b/, "ClientBookingPrice extends ClientPrice with pricing and deposit");
 requirePattern("types/invoice.ts", /export type InvoiceNumberingTarget =/, "InvoiceNumberingTarget replaces count_id on invoice counter confirmation");

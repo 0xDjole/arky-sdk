@@ -52,6 +52,7 @@ export type AgentRefusalCode =
   | "AGENT.TOOL_KEY_INVALID"
   | "AGENT.TOOL_KEY_RESERVED"
   | "AGENT.TOOL_WITHOUT_FIND"
+  | "AGENT.TOOL_NOT_ALLOWED"
   | "AGENT.CHANNEL_NOT_ACTIVE"
   | "AGENT.MARKET_NOT_LISTED"
   | "AGENT.HAND_TO_SELF"
@@ -61,7 +62,11 @@ export type AgentRefusalCode =
   | "AGENT.RECORD_FIELD_UNKNOWN"
   | "AGENT.INDEX_NOT_READY"
   | "AGENT.ELEVENLABS_FAILED"
-  | "AGENT.NOT_READY";
+  | "AGENT.NOT_READY"
+  | "AGENT.NOT_SOLD"
+  | "AGENT.LOGIN_REQUIRED"
+  | "AGENT.LIMIT_REACHED"
+  | "AGENT.BOOKING_NOT_REACHED";
 
 export type InboxConversationRefusalCode =
   | "CONVERSATION.NO_EMAIL"
@@ -78,6 +83,7 @@ export type InboxConversationRefusalCode =
   | "CONVERSATION.USER_STAYS"
   | "CONVERSATION.ENDED"
   | "CONVERSATION.STALE_PROMPT"
+  | "CONVERSATION.STOREFRONT_DOMAIN_MISSING"
   | "SUPPORT.REPLY_RULE_UNSUITABLE";
 
 export type InboxChannelType =
@@ -732,7 +738,7 @@ export type CallRecording =
 
 export type WebCaller =
   | { type: "anonymous"; session_id: string }
-  | { type: "authenticated"; identity_id: string; pin_verified: boolean };
+  | { type: "authenticated"; identity_id: string };
 
 export type CallSource =
   | {

@@ -283,15 +283,10 @@ export type PaymentRefundApplication =
 
 export type FiscalCashier = { type: "none" } | { type: "named"; name: string; tax_id: OptionalText };
 
-export type FiscalIdentityDocument =
-  | { type: "not_given" }
-  | { type: "given"; document_type: TaxCoreDocumentType; number: string };
-
 export interface PaymentRefundRequest {
   cashier: FiscalCashier;
   reason: RefundReason;
   application: PaymentRefundApplication;
-  identity_document: FiscalIdentityDocument;
   notify_buyer: boolean;
 }
 
@@ -395,7 +390,7 @@ export interface RecordedRefundSent {
 }
 
 export interface RecordedRefundReturned {
-  reference?: string;
+  reference?: OptionalText;
   recorded_at: EpochMilliseconds;
 }
 
@@ -446,9 +441,9 @@ export type DisputeStatus =
   | { type: "prevented" };
 
 export type DisputeBalanceChange =
-  | { type: "withdrawn"; balance_transaction_id: string; money: Money }
-  | { type: "reinstated"; balance_transaction_id: string; money: Money }
-  | { type: "fee"; balance_transaction_id: string; money: Money };
+  | { type: "withdrawn"; balance_transaction_id?: string; money: Money }
+  | { type: "reinstated"; balance_transaction_id?: string; money: Money }
+  | { type: "fee"; balance_transaction_id?: string; money: Money };
 
 export interface StripeDispute {
   id: string;
@@ -562,6 +557,8 @@ export type PaymentTypeName = PaymentType["type"];
 
 export type AccountPaymentOperation = "charge" | "refund" | "void" | "refund_not_made";
 
+export type MonriMovementOperation = "charge" | "refund" | "void";
+
 export type PaymentHoldReason =
   | { type: "money_after_end" }
   | { type: "amount_mismatch" }
@@ -571,7 +568,7 @@ export type PaymentHoldReason =
   | {
       type: "monri_movement_disagrees";
       transaction_id: string;
-      operation: Exclude<AccountPaymentOperation, "refund_not_made">;
+      operation: MonriMovementOperation;
       amount: number;
       currency: string;
     }
@@ -949,3 +946,5 @@ export interface ResolvePaymentHoldParams {
   hold_id: string;
   note: string;
 }
+
+export type PaymentRefusalCode = "PAYMENT.LIMIT";

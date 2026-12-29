@@ -30,7 +30,6 @@ import type {
   GetAutomationByKeyParams,
   InstagramNotSentReason,
   Message,
-  MessageServices,
   MessageSummary,
   OptionalText,
   OutgoingPhoneLogin,
@@ -85,7 +84,7 @@ const reminder: CreateAutomationParams = {
   type: "flow",
   status: "paused",
   nodes: [
-    { key: "reminder", type: { type: "order_booking_line_reminder", before: 86400, services: { type: "all" }, exit_on: [], reentry: "always", node_key: "sms" } },
+    { key: "reminder", type: { type: "order_booking_line_reminder", before: 86400, exit_on: [], reentry: "always", node_key: "sms" } },
     { key: "sms", type: { type: "send_phone", recipients: [{ type: "subject" }], phone: phoneTemplate, next: { type: "end" } } },
   ],
 };
@@ -135,7 +134,7 @@ export type AutomationDiscoveryContracts = [
   Assert<Equal<Extract<WebhookEventName, `order_product_${string}` | `order_booking_${string}`>, "order_product_line.created" | "order_product_line.updated" | "order_product_line.confirmed" | "order_product_line.cancelled" | "order_booking_line.created" | "order_booking_line.updated" | "order_booking_line.confirmed" | "order_booking_line.attended" | "order_booking_line.no_show" | "order_booking_line.cancelled" | "order_booking_line.reminder">>,
   Assert<Equal<PushNotSentReason["type"], "no_text" | "push_stopped" | "sender_unavailable" | "space_closing" | "space_unavailable" | "target_gone" | "send_before_passed" | "provider_rejected">>,
   Assert<Equal<InstagramNotSentReason["type"], "sender_unavailable" | "space_closing" | "space_unavailable" | "send_before_passed" | "provider_rejected">>,
-  Assert<Equal<MessageServices, { type: "all" } | { type: "ids"; booking_service_ids: string[] }>>,
+  Assert<Equal<Extract<AutomationNodeType, { type: "order_booking_line_reminder_for_services" }>["booking_service_ids"], string[]>>,
   Assert<Equal<keyof AutomationStarter, "automation_type" | "trigger_type" | "name" | "wording" | "allowed_fields" | "list_fields">>,
   Assert<Equal<AutomationStarter["trigger_type"], AutomationTriggerName>>,
   Assert<Equal<AutomationPreview["type"], "email" | "phone">>,

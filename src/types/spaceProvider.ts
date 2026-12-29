@@ -41,11 +41,6 @@ export type ElevenLabsSetup =
   | { type: "ready"; agent_id: string; at: EpochMilliseconds }
   | { type: "failed"; error: ProviderEffectError; at: EpochMilliseconds };
 
-export type SimulatedElevenLabsSetup =
-  | { type: "waiting" }
-  | { type: "ready"; agent_id: string; at: EpochMilliseconds }
-  | { type: "failed"; error: ProviderEffectError; at: EpochMilliseconds };
-
 export type CroatiaCertificate =
   | { type: "readable"; oib: string; expires_at: EpochMilliseconds }
   | { type: "unreadable" };
@@ -84,7 +79,7 @@ export type ProviderType =
   | { type: "sms_name"; provider_id: string; name: string }
   | { type: "viber_sender"; provider_id: string; sender: string }
   | { type: "eleven_labs"; region: ElevenLabsRegion; setup: ElevenLabsSetup }
-  | { type: "simulated_eleven_labs"; setup: SimulatedElevenLabsSetup }
+  | { type: "simulated_eleven_labs"; region: ElevenLabsRegion; setup: ElevenLabsSetup }
   | { type: "croatia_cis"; certificate: CroatiaCertificate }
   | { type: "simulated_croatia_cis"; certificate: CroatiaCertificate }
   | { type: "ofs_cloud" }
@@ -309,6 +304,7 @@ export interface ConnectElevenLabsProviderParams {
 export interface ConnectSimulatedElevenLabsProviderParams {
   space_id: string;
   id: string;
+  region?: ElevenLabsRegion;
 }
 
 export interface SetUpSpaceElevenLabsAgainParams {

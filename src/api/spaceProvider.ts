@@ -277,7 +277,7 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
       requireId(params.id, "space provider");
       return apiConfig.httpClient.post<Provider>(
         spacePath(params.space_id, `${collection}/simulated-elevenlabs`),
-        { id: params.id },
+        { id: params.id, ...(params.region !== undefined ? { region: params.region } : {}) },
         options,
       );
     },

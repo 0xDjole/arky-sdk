@@ -3,7 +3,7 @@ import type { Days, Duration, EpochMilliseconds } from "./time";
 import type { Currency } from "./common";
 import type { AccessForm, CheckoutMode, RecordCondition } from "./permission";
 import type { PlanFeatures } from "./space";
-import type { AccessBilling, CatalogAccessLevel, PriceComparison } from "./price";
+import type { CatalogAccessLevel, PriceComparison } from "./price";
 import type { DocumentItem } from "./invoice";
 
 export type BillingInterval = "day" | "week" | "month" | "year";
@@ -62,11 +62,6 @@ export type SubscriptionStay =
 export type OneTimeStay =
   | { type: "any_time" }
   | { type: "at_least"; length: StayLength; then: StayEnd };
-
-export type GrantStay =
-  | { type: "any_time" }
-  | { type: "at_least"; length: StayLength; then: StayEnd }
-  | { type: "periods"; count: number; then: StayEnd };
 
 export type MinimumAmount =
   | { type: "fixed"; amount: number }
@@ -138,11 +133,17 @@ export type CatalogChannels =
   | { type: "ids"; sales_channel_ids: string[] };
 
 export type AccessOfferingErrorCode =
+  | "ACCESS.AUTOMATIC_ENTITLEMENT_LIMIT"
+  | "ACCESS.NOT_SUBSCRIBABLE"
   | "ACCESS.PERMISSION_NOT_SUBSCRIBABLE"
   | "ACCESS.SPACE_FEATURES_NETWORK_ONLY"
+  | "ACCESS.STAFF_RULES_ONLY"
   | "ACCESS_GRANT.DIRECT_NON_STAFF_ONLY"
   | "ACCESS_GRANT.DIRECT_NO_PLAN_BENEFITS"
+  | "ACCESS_GRANT.ITEMS_TOO_LARGE"
+  | "ACCESS_GRANT.LOGIN_REQUIRED"
   | "ACCESS_GRANT.SPACE_HAS_PLAN"
+  | "ACCESS_GRANT.WRONG_TYPE"
   | "ACCESS_PLAN.KEY_TAKEN"
   | "ACCESS_PLAN.LIMIT";
 
@@ -402,8 +403,6 @@ export interface ClientAccessOfferingPrice {
   currency: Currency;
   amount: number;
   compare_at: PriceComparison;
-  billing: AccessBilling;
-  stay: GrantStay;
   fee_tax: AccessPlanFeeTax;
   position: number;
 }

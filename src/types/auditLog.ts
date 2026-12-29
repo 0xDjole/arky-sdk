@@ -192,7 +192,6 @@ export type AuditLogType =
   | { type: "record_printed"; collection_id: string; record_id: string; identity_ids: string[] }
   | { type: "record_finalized"; collection_id: string; record_id: string; identity_ids: string[] }
   | { type: "record_withdrawn"; collection_id: string; record_id: string; identity_ids: string[] }
-  | { type: "record_identity_deleted"; collection_id: string; record_id: string; identity_id: string }
   | { type: "record_identity_erased"; collection_id: string; record_id: string; identity_id: string }
   | { type: "record_identity_merged"; collection_id: string; record_id: string; source_identity_id: string; target_identity_id: string }
   | { type: "transcription_started"; identity_ids: string[] }
@@ -298,7 +297,6 @@ export type AuditLogType =
   | { type: "order_receipt_resend_requested"; order_id: string }
   | { type: "order_product_line_updated"; order_id: string; order_line_id: string }
   | { type: "order_product_line_cancelled"; order_id: string; order_line_id: string }
-  | { type: "order_booking_line_created"; order_id: string; order_line_id: string }
   | { type: "order_booking_line_updated"; order_id: string; order_line_id: string }
   | { type: "order_booking_line_upcoming"; order_id: string; order_line_id: string }
   | { type: "order_booking_line_waiting"; order_id: string; order_line_id: string }

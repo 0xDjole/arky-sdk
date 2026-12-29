@@ -1,5 +1,5 @@
 import type { OptionalText, SecretInput } from "./common";
-import type { EmailContent, MessageServices, PhoneContent, PushContent } from "./notification";
+import type { EmailContent, PhoneContent, PushContent } from "./notification";
 import type { RecordCondition } from "./permission";
 import type { Weekday, WeeklyHours } from "./product";
 import type { Days, Duration, EpochMilliseconds } from "./time";
@@ -252,21 +252,39 @@ type AutomationTriggerNodeVariants<TargetField extends Record<string, string>> =
   | ({
       type: "order_booking_line_reminder";
       before: Duration;
-      services: MessageServices;
+      exit_on: FlowExitEvent[];
+      reentry: FlowReentry;
+    } & TargetField)
+  | ({
+      type: "order_booking_line_reminder_for_services";
+      before: Duration;
+      booking_service_ids: string[];
       exit_on: FlowExitEvent[];
       reentry: FlowReentry;
     } & TargetField)
   | ({
       type: "order_booking_line_after_visit";
       after: Duration;
-      services: MessageServices;
+      exit_on: FlowExitEvent[];
+      reentry: FlowReentry;
+    } & TargetField)
+  | ({
+      type: "order_booking_line_after_visit_for_services";
+      after: Duration;
+      booking_service_ids: string[];
       exit_on: FlowExitEvent[];
       reentry: FlowReentry;
     } & TargetField)
   | ({
       type: "order_booking_line_recall";
       after_visit: Days;
-      services: MessageServices;
+      exit_on: FlowExitEvent[];
+      reentry: FlowReentry;
+    } & TargetField)
+  | ({
+      type: "order_booking_line_recall_for_services";
+      after_visit: Days;
+      booking_service_ids: string[];
       exit_on: FlowExitEvent[];
       reentry: FlowReentry;
     } & TargetField)
@@ -508,6 +526,7 @@ export type AutomationSubject =
   | { type: "company"; company_id: string }
   | { type: "anonymous_email"; email: string }
   | { type: "anonymous_phone"; number: string }
+  | { type: "erased" }
   | { type: "cart"; cart_id: string; party: SubjectParty }
   | { type: "order"; order_id: string; party: SubjectParty }
   | { type: "booking_line"; order_id: string; order_line_id: string; party: SubjectParty; starts_at: EpochMilliseconds }
@@ -554,6 +573,7 @@ export interface AutomationRun {
   automation_id: string;
   trigger_node_id: string;
   subject: AutomationSubject;
+  request_hash?: OptionalText;
   exit_on: FlowExitEvent[];
   status: AutomationRunStatus;
   values: Record<string, string>;
@@ -736,6 +756,8 @@ export type AutomationRefusalCode =
   | "AUTOMATION.WRONG_TYPE"
   | "AUTOMATION.WRONG_SUPPORT_OPERATION"
   | "AUTOMATION.LANGUAGE_LIMIT"
+  | "AUTOMATION.LANGUAGE_MISSING"
+  | "AUTOMATION.TEMPLATE_MISSING"
   | "AUTOMATION.MEDIA_NOT_IN_SPACE"
   | "AUTOMATION.DATE_PATTERN"
   | "AUTOMATION.WORDING_UNAVAILABLE"
